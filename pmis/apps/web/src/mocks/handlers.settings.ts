@@ -4,6 +4,7 @@ import { threadCfg } from './commentThreads';
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
+import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
 import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
@@ -125,6 +126,9 @@ const pmfRecon = () => {
 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+/** 0.15.9635 (migration 9635): whether a Google Maps API key is stored (the key itself is never kept here, only the flag). */
+let mapGoogleKey = false;
+let mapGoogleKeyVersion = 0;
 const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
 let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -649,8 +653,8 @@ const finReaders: { enabled: boolean; role_codes: string[]; version: number; upd
   { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
 // 0920: the product name (setting ui.product_name): the default until an admin edits it
-const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
-const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
+const DEFAULT_PRODUCT_NAME = DEFAULT_DISPLAY_NAME;
+const productName: { name: string; version: number } = { name: DEFAULT_PRODUCT_NAME, version: 1 };
 const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 // 10860: Client Setup (client branding + trial period), off by default, in-memory like the product name above.
@@ -670,7 +674,7 @@ const clientSetupView = () => ({
   can_edit: isAdmin(),
 });
 
-// 12230: standard system footer. Sham/year are derived, never stored in the mock state.
+// 12230: standard system footer. The internal code identifier/year are derived, never stored in the mock state.
 const FOOTER_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
 const footerLink = () => ({ visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' });
 const systemFooter = {
@@ -682,7 +686,7 @@ const systemFooter = {
   updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
 };
 const systemFooterView = (publicOnly = false) => ({
-  identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230',
+  identifier: SYSTEM_IDENTIFIER, year: new Date().getFullYear(), system_version: '0.15.12230',
   responsible_entity_en: systemFooter.responsible_entity_en, responsible_entity_ar: systemFooter.responsible_entity_ar,
   contact_email: systemFooter.contact_email, contact_url: systemFooter.contact_url,
   jurisdiction_en: systemFooter.jurisdiction_en, jurisdiction_ar: systemFooter.jurisdiction_ar, effective_date: systemFooter.effective_date,
@@ -752,6 +756,18 @@ const importsView = () => {
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
+// 10910: Excel security settings (defaults mirror imports/excel-security.ts)
+const EXCEL_SEC = {
+  enabled: true, require_signed_template: false, allow_legacy_unsigned: true,
+  accept_compatible_versions: true, compatible_version_lag: 5,
+  max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
+  max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
+  worker_enabled: true, worker_timeout_ms: 15000, worker_cpu_ms: 10000, worker_memory_mb: 256, worker_rss_mb: 512, worker_max_concurrent: 2, worker_queue_max: 32, worker_queue_timeout_ms: 15000,
+  virus_scan_required: true, scan_failure: 'fail_closed' as 'fail_closed' | 'fail_open',
+  rate_limit_per_minute: 10, download_rate_limit_per_minute: 10, retention_days: 30, audit_rejections: true, audit_acceptances: true,
+  version: 1, updated_at: null as string | null,
+};
+const excelSecView = () => ({ ...EXCEL_SEC, updated_by: null, can_edit: isAdmin() });
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
   const c = IM();
@@ -2439,6 +2455,20 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.931 (0931, DI-2): the thresholds of the match engine and a test of written names
+  http.get(`${B}/settings/imports/excel-security`, () => { const g = guard(); if (g) return g; const j = excelSecView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/imports/excel-security`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, EXCEL_SEC.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const value = { ...b }; delete value.reason;
+    Object.assign(EXCEL_SEC, value, { version: EXCEL_SEC.version + 1, updated_at: new Date().toISOString() });
+    const j = excelSecView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/imports/match`, () => { const g = guard(); if (g) return g; return HttpResponse.json(matchView(), tag(MATCH.version)); }),
   http.put(`${B}/settings/imports/match`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -3090,110 +3120,6 @@ export const settingsHandlers = [
     aiAskSessions().splice(i, 1); save();
     return HttpResponse.json({ ok: true });
   }),
-
-  // ------------------------------------------------------------------ GET /ai/records/:kind/:id (0.15.9586: the AI record reader; caller RLS, masked fields omitted, hidden record = 404)
-  http.get(`${B}/ai/records/:kind/:id`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    const kind = String(params.kind);
-    const id = String(params.id);
-    if (!['register-record', 'task', 'document', 'company', 'warehouse-item'].includes(kind)) return problem(400, 'validation_failed', 'Unknown record kind.');
-    const i = siteIndex(id);
-    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The resource does not exist or is not visible to you.');
-    const m = siteMeta(i);
-    return HttpResponse.json({ kind, id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }, { code: 'status', value: m.status }] });
-  }),
-
-  // ------------------------------------------------------------------ POST /ai/records/list|open|aggregate (0.15.9587: the multi-record path over the reader, capped per call from Settings)
-  http.post(`${B}/ai/records/list`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    const b = (await request.json()) as { kind: string; q?: string; cursor?: number; limit?: number };
-    const cap = 20;
-    const all = Array.from({ length: SITE_COUNT }, (_, i) => ({ id: siteIdOf(i), display: `${siteMeta(i).code} ${siteMeta(i).name}` }))
-      .filter((x) => !b.q || x.display.toLowerCase().includes(b.q.toLowerCase()));
-    const take = Math.max(1, Math.min(b.limit ?? cap, cap));
-    const skip = Math.max(0, b.cursor ?? 0);
-    const items = all.slice(skip, skip + take);
-    return HttpResponse.json({ kind: b.kind, items, total: all.length, next_cursor: skip + items.length < all.length ? skip + items.length : null, max_records: cap });
-  }),
-  http.post(`${B}/ai/records/open`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    const b = (await request.json()) as { items: { kind: string; id: string }[] };
-    const cap = 20;
-    if (b.items.length > cap) return problem(422, 'validation_failed', `One call opens at most ${cap} records.`);
-    const records = b.items
-      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
-      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { kind: it.kind, id: it.id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }] }; });
-    return HttpResponse.json({ records, max_records: cap });
-  }),
-  http.post(`${B}/ai/records/aggregate`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    const b = (await request.json()) as { kind: string; q?: string };
-    const cap = 20;
-    const all = Array.from({ length: SITE_COUNT }, (_, i) => `${siteMeta(i).code} ${siteMeta(i).name}`)
-      .filter((x) => !b.q || x.toLowerCase().includes(b.q.toLowerCase()));
-    return HttpResponse.json({ kind: b.kind, total: all.length, max_records: cap });
-  }),
-
-  // ------------------------------------------------------------------ POST /ai/ask (0.15.9588: the free-form ask over the reader; the answer cites the records read; audited ai_calls)
-  http.post(`${B}/ai/ask`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    if (!(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[]; session_id?: string; context?: Record<string, unknown>; clarification_answer?: string };
-    const cap = 20;
-    if (b.records && b.records.length > cap) return problem(422, 'validation_failed', `One call reads at most ${cap} records.`);
-    let session: AiAskSessionRec | undefined;
-    if (b.session_id) {
-      if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-      session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
-      if (!session) return problem(404, 'not_found', 'No such session.');
-    }
-    const state: Record<string, unknown> = { ...(session?.state ?? {}), ...(b.context ? { context: b.context } : {}), ...(b.clarification_answer ? { clarification_answer: b.clarification_answer } : {}) };
-    if (!b.clarification_answer && /(fix|correct)/i.test(b.question) && /(number|value)/i.test(b.question)) {
-      const clarification = { code: 'ambiguous_correction', question_en: 'Do you mean correcting the report definition, or the source data itself?', question_ar: 'هل تقصد تصحيح تعريف التقرير أم البيانات المصدر نفسها؟', options: [
-        { id: 'report_definition', label_en: 'Report definition', label_ar: 'تعريف التقرير', effect_en: 'No data changes.', effect_ar: 'لا تتغير أي بيانات.' },
-        { id: 'source_data', label_en: 'Source data', label_ar: 'البيانات المصدر', effect_en: 'Only a proposal is prepared.', effect_ar: 'يُجهَّز مقترح فقط.' } ] };
-      if (session) { session.state = state; save(); }
-      return HttpResponse.json({ id: null, text: clarification.question_en, sources: [], bundle: { version: 1, request_id: null, execution_status: 'needs_clarification', answer: clarification.question_en, table: { columns: [], rows: [], truncated: false }, chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [] }, citations: [], plan: { intent: 'clarify', entities: [], filters: {}, period: null, grain: 'record', limit: 0, records_read: 0, semantic: false, as_of: new Date().toISOString() }, qc_warnings: [], clarification, proposed_actions: [], state } });
-    }
-    const sources = (b.records ?? [])
-      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
-      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { entity: it.kind, id: it.id, display: `${m.code} ${m.name}` }; });
-    const now = new Date().toISOString();
-    const text = sources.length ? 'From the records: all in order.' : 'General wording, no records used.';
-    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
-    aiCalls().push(rec);
-    if (session) {
-      session.state = { ...state, turn_count: session.turns.length + 1, last_question: b.question.slice(0, 500), last_sources: sources };
-      session.turns.push({ seq: session.turns.length + 1, question: b.question, answer: text, sources, created_at: now });
-      if (session.title === '') session.title = b.question.slice(0, 120);
-      session.updated_at = now;
-      session.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-      save();
-    }
-    const citations = sources.map((s) => ({ ...s, citation_id: `${s.entity}:${s.id}`, open: { api: `/ai/records/${s.entity}/${s.id}`, web: s.entity === 'company' ? `/companies/${s.id}` : null }, as_of: now }));
-    const byKind = new Map<string, string[]>();
-    for (const c of citations) byKind.set(c.entity, [...(byKind.get(c.entity) ?? []), c.citation_id]);
-    const bundle = { version: 1, request_id: rec.id, execution_status: sources.length ? 'answered' : 'no_evidence', answer: text,
-      table: { columns: ['kind', 'display', 'field', 'value', 'citation_id'], rows: sources.map((s) => ({ kind: s.entity, display: s.display, field: 'display', value: s.display, citation_id: `${s.entity}:${s.id}` })), truncated: false },
-      chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [...byKind.entries()].map(([label, ids]) => ({ label, value: ids.length, citation_ids: ids })) },
-      citations, plan: { intent: 'answer_from_permitted_records', entities: [...byKind.keys()], filters: ((b.context?.filters as Record<string, unknown>) ?? {}), period: (b.context?.period as { from: string; to: string } | undefined) ?? null, grain: 'record', limit: cap, records_read: sources.length, semantic: false, as_of: now },
-      qc_warnings: sources.length ? [] : [{ code: 'no_evidence', detail_en: 'No permitted records support an answer; nothing was invented.', detail_ar: 'لا سجلات مصرح بها تدعم إجابة؛ لم يُختلق شيء.' }],
-      clarification: null,
-      proposed_actions: session ? ['task', 'report', 'decision'].map((kind) => ({ kind, status: 'proposed', endpoint: '/ai/ask/convert', requires_session: true })) : [],
-      state: session?.state ?? state };
-    return HttpResponse.json({ id: rec.id, text, sources, bundle });
-  }),
-  // ------------------------------------------------------------------ 0.15.9734: ask memory sessions (ITEM-ASK-MEMORY; owner-only, 24-hour expiry, switch off by default)
   // ------------------------------------------------------------------ AI-11.01: training on simulation data only (approved catalogue, server-side grading)
   http.get(`${B}/ai/training/modules`, () => {
     const g = guard(); if (g) return g;
@@ -3223,53 +3149,6 @@ export const settingsHandlers = [
     const score = total === 0 ? 100 : Math.round((correct / total) * 100);
     const passed = score >= m.pass;
     return HttpResponse.json({ module_id: b.module_id, content_version: 1, answered: Object.keys(b.answers ?? {}).length, correct, score_percent: score, passed, completed_module_ids: passed ? [b.module_id] : [] });
-  }),
-  http.post(`${B}/ai/ask/convert`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const b = (await request.json()) as { session_id: string; kind: string; title: string; note?: string };
-    const session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
-    if (!session) return problem(404, 'not_found', 'No such session.');
-    const proposal = { id: `a3000000-0000-4000-8000-${String(((session.state?.proposals as unknown[]) ?? []).length + 1).padStart(12, '0')}`, kind: b.kind, title: b.title, note: b.note ?? '', status: 'proposed', created_at: new Date().toISOString() };
-    session.state = { ...(session.state ?? {}), proposals: [...(((session.state?.proposals as unknown[]) ?? [])), proposal] };
-    save();
-    return HttpResponse.json({ proposal, execution_status: 'proposed' });
-  }),
-  http.post(`${B}/ai/ask/sessions`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
-    if (!(c as { features?: Record<string, boolean> }).features?.ask || !(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const now = new Date().toISOString();
-    const live = aiAskSessions().filter((s) => s.expires_at > now);
-    if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
-    const reqBody = (await request.json().catch(() => ({}))) as { context?: Record<string, unknown> };
-    const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), state: reqBody.context ? { context: reqBody.context } : {}, turns: [] };
-    aiAskSessions().push(s); save();
-    const pub = { ...s, turns: undefined };
-    return HttpResponse.json(pub);
-  }),
-  http.get(`${B}/ai/ask/sessions`, () => {
-    const g = guard(); if (g) return g;
-    const c = aiConfig();
-    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const now = new Date().toISOString();
-    return HttpResponse.json(aiAskSessions().filter((s) => s.expires_at > now).sort((a, b2) => b2.updated_at.localeCompare(a.updated_at)).slice(0, 20).map((s) => ({ ...s, turns: undefined })));
-  }),
-  http.get(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const now = new Date().toISOString();
-    const s = aiAskSessions().find((x) => x.id === params.session_id && x.expires_at > now);
-    if (!s) return problem(404, 'not_found', 'No such session.');
-    return HttpResponse.json(s);
-  }),
-  http.delete(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const i = aiAskSessions().findIndex((x) => x.id === params.session_id);
-    if (i < 0) return problem(404, 'not_found', 'No such session.');
-    aiAskSessions().splice(i, 1); save();
-    return HttpResponse.json({ ok: true });
   }),
   // ------------------------------------------------------------------ 0.15.9589: saved AI answers (owner only; the AI mode must be read_write)
   http.post(`${B}/ai/answers`, async ({ request }) => {
@@ -3463,7 +3342,7 @@ export const settingsHandlers = [
   http.get(`${B}/sites/:id/field-forms`, ({ params }) => {
     const g = guard(); if (g) return g;
     const items = fieldFormRows().filter((r) => r.site_id === String(params.id)).sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
-      .map((r) => ({ id: r.id, form_code: r.form_code, answers: r.answers, signed: r.signature !== null, photo_keys: Object.keys(r.photos ?? {}).sort(), signer_name: r.signer_name, captured_at: r.captured_at, submitted_at: r.submitted_at, submitted_by: r.submitted_by }));
+      .map((r) => ({ id: r.id, form_code: r.form_code, answers: r.answers, signed: r.signature !== null, photo_keys: Object.keys(r.photos ?? {}).sort((a, b) => a.localeCompare(b)), signer_name: r.signer_name, captured_at: r.captured_at, submitted_at: r.submitted_at, submitted_by: r.submitted_by }));
     return HttpResponse.json({ items });
   }),
   http.get(`${B}/field-forms/:id/photos/:key`, ({ params }) => {
@@ -4977,7 +4856,7 @@ export const settingsHandlers = [
           if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'map') {
-        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url', 'tile_source', 'google_enabled', 'google_layer', 'geocoding_provider', 'google_region', 'gis_enabled', 'gis_provider', 'gis_layers_visible', 'gis_cluster_radius_px', 'gis_geofence_radius_m', 'gis_field_collection_enabled', 'gis_offline_enabled', 'gis_require_geofence', 'gis_max_accuracy_m', 'gis_notify_on_collection', 'gis_ai_draft_enabled', 'gis_route_max_stops'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (typeof o.tile_url !== 'string' || !isSafeTileTemplate(o.tile_url)) errs.push({ path: `${path}/tile_url`, code: 'invalid' });
         if (o.route_link_url !== undefined && (typeof o.route_link_url !== 'string' || (o.route_link_url !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(o.route_link_url) || !o.route_link_url.includes('{points}'))))) errs.push({ path: `${path}/route_link_url`, code: 'invalid' });
@@ -4989,6 +4868,18 @@ export const settingsHandlers = [
         if (!['off', 'manual', 'forecast'].includes(o.weather_mode as string)) errs.push({ path: `${path}/weather_mode`, code: 'invalid' });
         if (typeof o.weather_note_en !== 'string' || o.weather_note_en.length > 500) errs.push({ path: `${path}/weather_note_en`, code: 'invalid' });
         if (typeof o.weather_note_ar !== 'string' || o.weather_note_ar.length > 500) errs.push({ path: `${path}/weather_note_ar`, code: 'invalid' });
+        oneOf(o, path, 'tile_source', ['self_hosted', 'google']);
+        oneOf(o, path, 'google_layer', ['roadmap', 'satellite']);
+        oneOf(o, path, 'geocoding_provider', ['none', 'google']);
+        if (typeof o.google_enabled !== 'boolean') errs.push({ path: `${path}/google_enabled`, code: 'invalid' });
+        if (typeof o.google_region !== 'string' || (o.google_region !== '' && !/^[A-Za-z]{2}$/.test(o.google_region))) errs.push({ path: `${path}/google_region`, code: 'invalid' });
+        if ((o.tile_source === 'google' || o.geocoding_provider === 'google') && o.google_enabled !== true) errs.push({ path: `${path}/google_enabled`, code: 'invalid' });
+        // 0.15.12308 (migration 12308): the GIS layer keys are optional in a stored section; when present they are checked exactly as the database checks them.
+        for (const k of ['gis_enabled', 'gis_field_collection_enabled', 'gis_offline_enabled', 'gis_require_geofence', 'gis_notify_on_collection', 'gis_ai_draft_enabled'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        if (o.gis_provider !== undefined && o.gis_provider !== 'osm' && o.gis_provider !== 'google') errs.push({ path: `${path}/gis_provider`, code: 'invalid' });
+        if (o.gis_provider === 'google' && o.google_enabled !== true) errs.push({ path: `${path}/gis_provider`, code: 'invalid' });
+        if (o.gis_layers_visible !== undefined && (!Array.isArray(o.gis_layers_visible) || o.gis_layers_visible.length > 50 || o.gis_layers_visible.some((e) => typeof e !== 'string' || e.length > 60))) errs.push({ path: `${path}/gis_layers_visible`, code: 'invalid' });
+        for (const [k, lo, hi] of [['gis_cluster_radius_px', 0, 200], ['gis_geofence_radius_m', 10, 100000], ['gis_max_accuracy_m', 1, 10000], ['gis_route_max_stops', 1, 200]] as const) if (o[k] !== undefined && (!Number.isInteger(o[k]) || (o[k] as number) < lo || (o[k] as number) > hi)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
       } else if (name === 'derived_dates') {
         for (const k of Object.keys(o)) {
           if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -5107,6 +4998,36 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
+  }),
+  // 0.15.9635 (migration 9635): Google Maps as a settings option (status, geocoding, the write-only API key)
+  http.get(`${B}/maps/google/status`, () => {
+    const g = guard(); if (g) return g;
+    const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
+    const enabled = m.google_enabled === true;
+    const available = enabled && mapGoogleKey;
+    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
+  }),
+  http.get(`${B}/maps/google/geocode`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams.get('q') ?? '';
+    if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
+    return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
+  }),
+  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion)); }),
+  http.put(`${B}/settings/map-google-key`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, mapGoogleKeyVersion); if (p) return p;
+    const b = await body<{ reason?: string; key?: string; clear?: boolean }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'invalid' });
+    if (b.clear === true) { if (b.key) errs.push({ path: '/key', code: 'invalid' }); }
+    else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    mapGoogleKey = b.clear === true ? false : true;
+    mapGoogleKeyVersion += 1;
+    save();
+    return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),
@@ -6691,3 +6612,332 @@ function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: s
   return SEC_LOG.filter((e) => (!ev.length || ev.includes(e.event)) && (!out || e.outcome === out) && (!from || e.at >= from) && (!to || e.at <= to)
     && (!q || `${e.user?.display_name ?? ''} ${e.user?.employee_id ?? ''} ${e.identifier_masked ?? ''} ${e.request_id ?? ''}`.toLowerCase().includes(q)));
 }
+
+// Client Setup migration/import + commercial checklist handlers (contract 0.15.10870), folded into the
+// settings handlers file: the mocks file count only shrinks (C4-20261215-13). State is in memory.
+export const clientSetupHandlers = (() => {
+// MSW handlers for Client Setup (contract 0.15.10870, migration 10870): migration / import and the commercial
+// checklist. Synthetic data only; both features start off, as on the server. State is kept in memory, so a test
+// that enables a feature sees it enabled until the page is reloaded.
+
+const B = `${API_BASE}/settings/client-setup`;
+const isAdmin = () => viewer()?.key === 'pm';
+const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
+const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
+const now = () => new Date().toISOString();
+const bad = (path: string, code: string, title = 'Validation failed') => problem(422, 'validation_failed', title, { errors: [{ path, code }] });
+const noReason = (b: { reason?: string }) => ((b.reason ?? '').trim().length < 3 ? bad('/reason', 'required', 'A reason is required') : null);
+const body = async <T,>(request: Request): Promise<T> => (await request.json().catch(() => ({}))) as T;
+const stale = (request: Request, version: number) => {
+  const h = request.headers.get('If-Match');
+  if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+  return Number(h.replace(/"/g, '')) === version ? null : problem(412, 'precondition_failed', 'The setting changed; reload and retry');
+};
+
+// ---------------------------------------------------------------- migration / import
+const importSettings = {
+  enabled: false, allowed_entities: ['sites', 'users', 'companies', 'document_types'], max_rows: 5000, max_file_mb: 10,
+  duplicate_policy: 'skip', allow_update_existing: false, require_reason: true, allow_undo: true,
+  default_region_code: null as string | null, notify_on_complete: false, version: 1,
+  updated_at: null as string | null, updated_by: null as { id: string; display_name: string } | null,
+};
+const importView = () => ({ ...importSettings, can_edit: isAdmin() });
+const FIELDS: Record<string, { natural_key: string; fields: { code: string; required: boolean; type: string }[] }> = {
+  sites: { natural_key: 'site_code', fields: [['site_code', 1, 'text'], ['name', 1, 'text'], ['name_ar', 0, 'text'], ['region_code', 0, 'text'], ['address', 0, 'text'], ['latitude', 0, 'number'], ['longitude', 0, 'number'], ['site_type', 0, 'text'], ['project_phase', 0, 'text'], ['is_active', 0, 'boolean']].map(([code, required, type]) => ({ code: code as string, required: !!required, type: type as string })) },
+  users: { natural_key: 'email', fields: [['email', 1, 'text'], ['display_name', 1, 'text'], ['phone', 0, 'text'], ['locale', 0, 'text'], ['employee_id', 0, 'text']].map(([code, required, type]) => ({ code: code as string, required: !!required, type: type as string })) },
+  companies: { natural_key: 'name', fields: [['name', 1, 'text'], ['type', 0, 'text'], ['company_type', 0, 'text'], ['contract_ref', 0, 'text'], ['contract_start', 0, 'date'], ['contract_end', 0, 'date'], ['is_active', 0, 'boolean']].map(([code, required, type]) => ({ code: code as string, required: !!required, type: type as string })) },
+  document_types: { natural_key: 'code', fields: [['code', 1, 'text'], ['name_en', 1, 'text'], ['name_ar', 0, 'text'], ['kind', 0, 'text'], ['is_mandatory', 0, 'boolean'], ['has_expiry', 0, 'boolean'], ['is_active', 0, 'boolean']].map(([code, required, type]) => ({ code: code as string, required: !!required, type: type as string })) },
+};
+interface MockRow { row_no: number; source_key: string | null; action: string; status: string; errors: string[]; mapped: Record<string, unknown>; target_id: string | null }
+interface MockRun {
+  id: string; entity: string; source_name: string; file_name: string; format: string; status: string;
+  mapping: Record<string, string>; counts: { total: number; create: number; update: number; skip: number; error: number };
+  rows: MockRow[]; row_total: number; version: number; created_at: string; created_by: null;
+}
+const runs: MockRun[] = [];
+let runSeq = 0;
+const runSummary = (r: MockRun) => ({ ...r, rows: undefined });
+
+function parseRows(format: string, text: string): Record<string, string>[] {
+  if (format === 'json') {
+    const parsed: unknown = JSON.parse(text || '[]');
+    const list = Array.isArray(parsed) ? parsed : ((parsed as { rows?: unknown[] }).rows ?? []);
+    return list.map((x) => Object.fromEntries(Object.entries(x as Record<string, unknown>).map(([k, v]) => [k, String(v ?? '')])));
+  }
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
+  const split = (l: string) => l.split(format === 'tsv' ? '\t' : ',').map((c) => c.trim().replace(/^"|"$/g, ''));
+  const head = split(lines[0]);
+  return lines.slice(1).map((l) => Object.fromEntries(split(l).map((v, i) => [head[i] ?? `col_${i}`, v])));
+}
+
+// ---------------------------------------------------------------- commercial checklist
+const checklistSettings = {
+  enabled: false, require_owner: false, require_evidence: false, notify_overdue: false, overdue_grace_days: 0,
+  allow_custom_steps: true, version: 1, updated_at: null as string | null,
+  updated_by: null as { id: string; display_name: string } | null,
+};
+const checklistView = () => ({ ...checklistSettings, can_edit: isAdmin() });
+const DEFAULT_STEPS: [string, string, string][] = [
+  ['installation', 'Installation', 'التركيب'], ['branding', 'Branding', 'الهوية البصرية'], ['trial', 'Trial', 'الفترة التجريبية'],
+  ['users', 'Users', 'المستخدمون'], ['permissions', 'Permissions', 'الصلاحيات'], ['data_import', 'Data import', 'استيراد البيانات'],
+  ['documents', 'Documents', 'المستندات'], ['training', 'Training', 'التدريب'], ['go_live', 'Go-live', 'بدء التشغيل'],
+];
+interface MockItem {
+  id: string; step_key: string; title_en: string; title_ar: string; description_en: string | null; description_ar: string | null;
+  sort_order: number; status: string; owner_id: string | null; owner_name: string | null; due_date: string | null;
+  completed_at: string | null; completed_by: null; evidence_link: string | null; notes: string | null;
+  verify: { state: string; detail: string | null }; version: number; updated_at: string;
+}
+let itemSeq = 0;
+const seedItem = ([step_key, title_en, title_ar]: [string, string, string], sort_order: number): MockItem => ({
+  id: `00000000-0000-4000-8000-${String(++itemSeq).padStart(12, '0')}`, step_key, title_en, title_ar,
+  description_en: null, description_ar: null, sort_order, status: 'pending', owner_id: null, owner_name: null,
+  due_date: null, completed_at: null, completed_by: null, evidence_link: null, notes: null,
+  verify: { state: step_key === 'training' || step_key === 'go_live' ? 'manual' : 'not_verified', detail: null },
+  version: 1, updated_at: now(),
+});
+const items: MockItem[] = DEFAULT_STEPS.map((s, i) => seedItem(s, (i + 1) * 10));
+const checklistBody = () => {
+  const total = items.length;
+  const done = items.filter((i) => i.status === 'done' || i.status === 'not_applicable').length;
+  return {
+    items: [...items].sort((a, b) => a.sort_order - b.sort_order),
+    summary: {
+      total, done, blocked: items.filter((i) => i.status === 'blocked').length,
+      overdue: items.filter((i) => i.due_date && i.due_date < now().slice(0, 10) && i.status !== 'done' && i.status !== 'not_applicable').length,
+      percent: total ? Math.round((done / total) * 100) : 0,
+    },
+  };
+};
+
+const handlers = [
+  // ---- migration / import settings and catalogue
+  http.get(`${B}/migration-import`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(importView(), tag(importSettings.version)); }),
+  http.put(`${B}/migration-import`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = stale(request, importSettings.version); if (p) return p;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = noReason(b); if (r) return r;
+    Object.assign(importSettings, {
+      enabled: !!b.enabled, allowed_entities: b.allowed_entities ?? importSettings.allowed_entities,
+      max_rows: Number(b.max_rows ?? importSettings.max_rows), max_file_mb: Number(b.max_file_mb ?? importSettings.max_file_mb),
+      duplicate_policy: b.duplicate_policy ?? importSettings.duplicate_policy,
+      allow_update_existing: !!b.allow_update_existing, require_reason: !!b.require_reason, allow_undo: !!b.allow_undo,
+      default_region_code: (b.default_region_code as string | null) ?? null, notify_on_complete: !!b.notify_on_complete,
+      version: importSettings.version + 1, updated_at: now(),
+    });
+    return HttpResponse.json(importView(), tag(importSettings.version));
+  }),
+  http.get(`${B}/migration-import/entities`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: Object.entries(FIELDS).map(([entity, d]) => ({ entity, ...d })) });
+  }),
+  // ---- import runs: preview, list, read, apply, undo, report
+  http.post(`${B}/migration-import/runs`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity: string; source_name: string; file_name: string; format: string; content_text?: string; mapping: Record<string, string>; reason?: string }>(request);
+    const r = noReason(b); if (r) return r;
+    if (!importSettings.enabled) return problem(422, 'feature_disabled', 'Migration / import is off');
+    if (!importSettings.allowed_entities.includes(b.entity)) return problem(403, 'action_forbidden', 'This data type is not allowed');
+    const def = FIELDS[b.entity];
+    if (!def) return bad('/entity', 'invalid');
+    const source = b.format === 'xlsx' ? [] : parseRows(b.format, b.content_text ?? '');
+    const rows: MockRow[] = source.map((src, i) => {
+      const mapped = Object.fromEntries(Object.entries(b.mapping ?? {}).map(([target, col]) => [target, src[col] ?? '']));
+      const errors = def.fields.filter((f) => f.required && !String(mapped[f.code] ?? '').trim()).map((f) => `${f.code} is required`);
+      return {
+        row_no: i + 1, source_key: String(mapped[def.natural_key] ?? '') || null,
+        action: errors.length ? 'error' : 'create', status: errors.length ? 'error' : 'pending',
+        errors, mapped, target_id: null,
+      };
+    });
+    const counts = { total: rows.length, create: rows.filter((x) => x.action === 'create').length, update: 0, skip: 0, error: rows.filter((x) => x.action === 'error').length };
+    const run: MockRun = {
+      id: `00000000-0000-4000-8000-${String(++runSeq).padStart(12, '0')}`, entity: b.entity, source_name: b.source_name,
+      file_name: b.file_name, format: b.format, status: 'previewed', mapping: b.mapping ?? {}, counts, rows,
+      row_total: rows.length, version: 1, created_at: now(), created_by: null,
+    };
+    runs.unshift(run);
+    return HttpResponse.json(run, { status: 201, ...tag(run.version) });
+  }),
+  http.get(`${B}/migration-import/runs`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const limit = Number(q.get('limit') ?? 20), offset = Number(q.get('offset') ?? 0);
+    return HttpResponse.json({ items: runs.slice(offset, offset + limit).map(runSummary), total: runs.length });
+  }),
+  http.get(`${B}/migration-import/runs/:id/report.csv`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const run = runs.find((x) => x.id === params.id);
+    if (!run) return problem(404, 'not_found', 'Run not found');
+    const csv = ['row_no,source_key,action,status,errors,target_id',
+      ...run.rows.map((r) => [r.row_no, r.source_key ?? '', r.action, r.status, r.errors.join('; '), r.target_id ?? ''].join(','))].join('\n');
+    return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': `attachment; filename="import-report-${run.id}.csv"` } });
+  }),
+  http.get(`${B}/migration-import/runs/:id`, ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const run = runs.find((x) => x.id === params.id);
+    if (!run) return problem(404, 'not_found', 'Run not found');
+    const q = new URL(request.url).searchParams;
+    const status = q.get('row_status');
+    const rows = run.rows.filter((r) => !status || r.status === status)
+      .slice(Number(q.get('rows_offset') ?? 0), Number(q.get('rows_offset') ?? 0) + Number(q.get('rows_limit') ?? 200));
+    return HttpResponse.json({ ...run, rows }, tag(run.version));
+  }),
+  http.post(`${B}/migration-import/runs/:id/apply`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const run = runs.find((x) => x.id === params.id);
+    if (!run) return problem(404, 'not_found', 'Run not found');
+    const p = stale(request, run.version); if (p) return p;
+    const r = noReason(await body<{ reason?: string }>(request)); if (r) return r;
+    if (run.status !== 'previewed') return problem(409, 'invalid_transition', 'Only a previewed run can be applied');
+    run.rows.forEach((row) => { if (row.status === 'pending') { row.status = 'applied'; row.target_id = `mock-${run.id.slice(-4)}-${row.row_no}`; } });
+    run.status = 'applied'; run.version += 1;
+    return HttpResponse.json(run, tag(run.version));
+  }),
+  http.post(`${B}/migration-import/runs/:id/undo`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const run = runs.find((x) => x.id === params.id);
+    if (!run) return problem(404, 'not_found', 'Run not found');
+    const r = noReason(await body<{ reason?: string }>(request)); if (r) return r;
+    if (!importSettings.allow_undo) return problem(422, 'feature_disabled', 'Undo is off');
+    if (run.status !== 'applied') return problem(409, 'invalid_transition', 'Only an applied run can be undone');
+    run.rows.forEach((row) => { if (row.status === 'applied') row.status = 'undone'; });
+    run.status = 'undone'; run.version += 1;
+    return HttpResponse.json(run, tag(run.version));
+  }),
+  // ---- commercial checklist settings and steps
+  http.get(`${B}/commercial-checklist`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(checklistView(), tag(checklistSettings.version)); }),
+  http.put(`${B}/commercial-checklist`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = stale(request, checklistSettings.version); if (p) return p;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = noReason(b); if (r) return r;
+    Object.assign(checklistSettings, {
+      enabled: !!b.enabled, require_owner: !!b.require_owner, require_evidence: !!b.require_evidence,
+      notify_overdue: !!b.notify_overdue, overdue_grace_days: Number(b.overdue_grace_days ?? 0),
+      allow_custom_steps: !!b.allow_custom_steps, version: checklistSettings.version + 1, updated_at: now(),
+    });
+    return HttpResponse.json(checklistView(), tag(checklistSettings.version));
+  }),
+  http.get(`${B}/commercial-checklist/items`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(checklistBody()); }),
+  http.post(`${B}/commercial-checklist/items`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ step_key: string; title_en: string; title_ar: string; description_en?: string | null; description_ar?: string | null; sort_order?: number; reason?: string }>(request);
+    const r = noReason(b); if (r) return r;
+    if (!checklistSettings.allow_custom_steps) return problem(422, 'feature_disabled', 'Custom steps are off');
+    if (items.some((i) => i.step_key === b.step_key)) return bad('/step_key', 'duplicate', 'A step with this code already exists');
+    const item = seedItem([b.step_key, b.title_en, b.title_ar], b.sort_order ?? (items.length + 1) * 10);
+    item.description_en = b.description_en ?? null; item.description_ar = b.description_ar ?? null;
+    item.verify = { state: 'manual', detail: null };
+    items.push(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+  http.patch(`${B}/commercial-checklist/items/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const item = items.find((i) => i.id === params.id);
+    if (!item) return problem(404, 'not_found', 'Step not found');
+    const b = await body<{ status?: string; owner_id?: string | null; due_date?: string | null; evidence_link?: string | null; notes?: string | null; reason?: string; version?: number }>(request);
+    const r = noReason(b); if (r) return r;
+    if (b.version !== undefined && b.version !== item.version) return problem(412, 'precondition_failed', 'The step changed; reload and retry');
+    if (b.status === 'done' && checklistSettings.require_evidence && !(b.evidence_link ?? item.evidence_link)) return bad('/evidence_link', 'required', 'Evidence is required');
+    if (checklistSettings.require_owner && !(b.owner_id ?? item.owner_id)) return bad('/owner_id', 'required', 'An owner is required');
+    Object.assign(item, {
+      status: b.status ?? item.status, owner_id: b.owner_id === undefined ? item.owner_id : b.owner_id,
+      due_date: b.due_date === undefined ? item.due_date : b.due_date,
+      evidence_link: b.evidence_link === undefined ? item.evidence_link : b.evidence_link,
+      notes: b.notes === undefined ? item.notes : b.notes, version: item.version + 1, updated_at: now(),
+      completed_at: b.status === 'done' ? now() : b.status ? null : item.completed_at,
+    });
+    return HttpResponse.json(item);
+  }),
+  http.post(`${B}/commercial-checklist/reset`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = noReason(await body<{ reason?: string }>(request)); if (r) return r;
+    DEFAULT_STEPS.forEach((s, i) => { if (!items.some((x) => x.step_key === s[0])) items.push(seedItem(s, (i + 1) * 10)); });
+    return HttpResponse.json(checklistBody());
+  }),
+];
+  return handlers;
+})();
+
+// ISDP-08 GIS mocks (consolidated here: mocks file-count ratchet).
+
+
+/** ISDP-08 (migration 12308): GIS network layer mocks — one project, one network, no sites yet. */
+const overview = {
+  settings: { gis_enabled: true, gis_provider: 'osm', gis_geofence_radius_m: 500 },
+  projects: [{ id: null, code: 'program', name_en: 'Program', name_ar: null, status: 'active' }],
+  layers: [
+    { code: 'networks', name_en: 'Networks', name_ar: 'الشبكات', kind: 'networks', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#0f766e', sort_order: 10, is_active: true },
+    { code: 'sites', name_en: 'Sites', name_ar: 'المواقع', kind: 'sites', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#1d4ed8', sort_order: 20, is_active: true },
+    { code: 'geofence', name_en: 'Geofence', name_ar: 'السياج الجغرافي', kind: 'geofence', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#9333ea', sort_order: 40, is_active: true },
+  ],
+  networks: [],
+  summary: {
+    networks: 0, assigned_sites: 0, unassigned_sites: 0, sites_without_coordinates: 0,
+    open_tasks: 0, late_tasks: 0, field_pending: 0, field_outside_geofence: 0,
+  },
+  as_of: '2026-12-15T00:00:00.000Z',
+};
+
+export const gisHandlers = [
+  http.get(`${B}/gis/overview`, () => guard() ?? HttpResponse.json(overview)),
+  http.post(`${B}/gis/networks`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: crypto.randomUUID(), project_code: b.project_code ?? 'program', code: b.code, name_en: b.name_en, sites: [], site_count: 0 }, { status: 201 });
+  }),
+  http.put(`${B}/gis/networks/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, ...b, sites: [], site_count: 0 });
+  }),
+  http.post(`${B}/gis/networks/:id/sites`, ({ params }) => guard() ?? HttpResponse.json({ id: params.id, sites: [], site_count: 0 })),
+  http.delete(`${B}/gis/networks/:id/sites/:siteId`, ({ params }) => guard() ?? HttpResponse.json({ id: params.id, sites: [], site_count: 0 })),
+  http.put(`${B}/gis/layers`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { layers: unknown[] };
+    return HttpResponse.json(b.layers);
+  }),
+  http.get(`${B}/gis/route`, () => guard() ?? HttpResponse.json({
+    network_id: '', provider: 'osm', start: { lat: 32.9, lon: 13.2 }, stops: [], total_m: 0,
+    navigation_link: '', sites_without_coordinates: 0,
+  })),
+  http.post(`${B}/gis/field-collections`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      id: crypto.randomUUID(), client_id: b.client_id, site_id: b.site_id,
+      geofence_status: 'unknown', distance_m: null, state: 'pending', replayed: false,
+      created_at: new Date().toISOString(),
+    }, { status: 201 });
+  }),
+  http.get(`${B}/gis/field-collections`, () => guard() ?? HttpResponse.json([])),
+  http.post(`${B}/gis/field-collections/:id/review`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, state: b.state });
+  }),
+  http.get(`${B}/gis/report`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (new URL(request.url).searchParams.get('format') === 'csv') {
+      return new HttpResponse('project_code,network_code,site_code\n', { headers: { 'Content-Type': 'text/csv' } });
+    }
+    return HttpResponse.json({ rows: [] });
+  }),
+  http.post(`${B}/gis/ai-drafts`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      id: crypto.randomUUID(), state: 'draft', prompt: b.prompt,
+      draft: { findings: [], applied: false }, created_at: new Date().toISOString(),
+    }, { status: 201 });
+  }),
+  http.post(`${B}/gis/ai-drafts/:id/decide`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, state: b.state, draft: { applied: false } });
+  }),
+];

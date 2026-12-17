@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { randomBytes } from "node:crypto";
-import ExcelJS from "exceljs";
+import * as Xlsx from './workbook';
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
@@ -42,7 +42,7 @@ const patch = async (path: string, body: Record<string, unknown>) => {
 
 // a workbook like the ones the template issues: the Data sheet with the issued header row, and the hidden _tpl sheet
 const workbook = async (tplId: string, version: number, rows: (string | number)[][]) => {
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   const data = wb.addWorksheet("Data");
   data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Parent value", "Sort order"]);
   for (const r of rows) data.addRow(r);
@@ -300,8 +300,8 @@ describe("dropdown lists (migration 0102)", () => {
         r.on("end", () => cb(null, Buffer.concat(chunks)));
       });
     expect(res.status).toBe(200);
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
     const data = book.getWorksheet("Data")!;
     const cells = (r: number) => [1, 2, 3, 4, 5, 6, 7].map((c) => (data.getRow(r).getCell(c).text ?? "").toString());
     expect(cells(2).slice(0, 2)).toEqual(["Alpha", "Alpha EN"]);

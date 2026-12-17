@@ -2,7 +2,7 @@
    Primer (GitHub's design system) supplies the presentation grammar - Box, Button, FormControl,
    UnderlineNav, SegmentedControl, DataTable, ActionList, Token - while every colour below is an
    alias of this product's semantic tokens (styles/tokens.css). That is deliberate: the switchable
-   colour/identity profiles (current, sham, executive, field, obsidian, sahara and primer) and the
+   colour/identity profiles (current, sapphire, executive, field, obsidian, sahara and primer) and the
    light/dark theme keep recolouring these surfaces, the status colours (--done/--open/--wait/
    --late/--lock) are never redefined here, Cairo/RTL stay as they are (logical properties only),
    and the luxury Dashboard shapes, cards, charts and pipeline keep their own geometry - this file

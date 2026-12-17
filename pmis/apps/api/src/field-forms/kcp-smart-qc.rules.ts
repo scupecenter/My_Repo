@@ -8,11 +8,11 @@
  * in the same transaction as the submission, and the point links to it;
  * approval is per point by somebody other than the executor.
  */
-export type QcKind = 'kcp' | 'smart_qc';
+type QcKind = 'kcp' | 'smart_qc';
 export type QcSeverity = 'critical' | 'major' | 'minor';
-export type QcOnFail = 'none' | 'snag' | 'ncr' | 'snag_ncr';
+type QcOnFail = 'none' | 'snag' | 'ncr' | 'snag_ncr';
 
-export interface QcMeasurementSetting {
+interface QcMeasurementSetting {
   unit: string;
   /** Acceptance limits: a measurement outside [min, max] fails the point. */
   min?: number | null;
@@ -22,7 +22,7 @@ export interface QcMeasurementSetting {
 
 export type QcSnagScope = 'CW' | 'TE';
 export type QcNcrStage = 'CW QC' | 'TE QC' | 'CW PAC' | 'CW FAC' | 'TE PAC' | 'TE FAC';
-export const QC_NCR_STAGES: QcNcrStage[] = ['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'];
+const QC_NCR_STAGES: QcNcrStage[] = ['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'];
 
 export interface QcPointSetting {
   kind: QcKind;
@@ -71,7 +71,7 @@ export interface QcFormSettings {
   notify_on_decision: boolean;
 }
 
-export const QC_FORM_SEED: QcFormSettings = {
+const QC_FORM_SEED: QcFormSettings = {
   enabled: true, independent_approver: true,
   require_task: false, require_work_order: false, require_acceptance: false,
   decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0,
@@ -176,7 +176,7 @@ export function qcLinkErrors(settings: QcFormSettings, links: QcLinks): string[]
   return errs;
 }
 
-export interface QcPointResult {
+interface QcPointResult {
   key: string; kind: QcKind; severity: QcSeverity; blocking: boolean;
   result: 'pass' | 'fail' | 'skipped'; photo: boolean;
   followup: QcOnFail; status: 'pending' | 'skipped';
