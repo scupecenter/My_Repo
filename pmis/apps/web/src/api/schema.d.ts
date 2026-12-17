@@ -49854,6 +49854,8 @@ export interface components {
             /** Format: email */
             email?: string | null;
             phone?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
             hidden_fields: components["schemas"]["StaffField"][];
             /** @description Row version for If-Match (admins). */
             version: number;
