@@ -79901,6 +79901,9 @@ components:
         require_in_app_camera:
           type: boolean
           description: 'MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false).'
+        web_upload_allowed:
+          type: boolean
+          description: 'MB-04: true (default) lets proof photos be uploaded from the web; false (after go-live) refuses a snag fix photo or a camera-only photo slot file without the camera signature (in_app_camera and stamp), 422 file_rejected with reason camera_signature_required.'
         exif_time_zone:
           type: string
           readOnly: true
@@ -79943,6 +79946,7 @@ components:
             exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168 }
             photo_geofence_m: { type: integer, minimum: 50, maximum: 100000 }
             require_in_app_camera: { type: boolean }
+            web_upload_allowed: { type: boolean }
     SnagPhoto:
       type: object
       required: [id, file_id, status]

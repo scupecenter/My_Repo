@@ -1,6 +1,6 @@
 import { GeoService } from '../documents/geo.service';
 import { readMediaGeo } from '../documents/geo';
-import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
+import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../common/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -87,7 +87,7 @@ const severitiesBody = z
   })
   .strict();
 const settingsBody = z
-  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(), require_in_app_camera: z.boolean().optional() })
+  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), web_upload_allowed: z.boolean().optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(), require_in_app_camera: z.boolean().optional() })
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
@@ -275,6 +275,7 @@ export class SnagsService {
       exif_tolerance_hours: j.exif_tolerance_hours,
       geofence_radius_m: j.geofence_radius_m,
       require_in_app_camera: j.require_in_app_camera,
+      web_upload_allowed: j.web_upload_allowed,
       exif_time_zone: 'Africa/Tripoli',
       // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
       scan: {
@@ -530,6 +531,10 @@ export class SnagsService {
     // MB-02: the stamp of the in-app camera is stored with the photo and drawn on the image (the EXIF date above was read from the original bytes)
     const parsedStamp = parseStamp(body?.stamp);
     if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
+    // MB-04: once the admin has switched the web upload off, a fix photo needs the camera signature (in-app camera flag and stamp)
+    if (!hasCameraSignature(body?.in_app_camera, parsedStamp.stamp) && !(await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT qc_web_upload_allowed() AS ok`)[0]!.ok) {
+      throw new ProblemException(422, 'file_rejected', { detail: CAMERA_SIGNATURE_DETAIL, extra: { reason: 'camera_signature_required' }, errors: [{ path: '/file', code: 'camera_signature_required', message: CAMERA_SIGNATURE_DETAIL }] });
+    }
     let bytes = file.buffer;
     let stampMeta: Record<string, unknown> | null = null;
     if (parsedStamp.stamp) {
@@ -538,7 +543,7 @@ export class SnagsService {
       const burned = await burnStamp(file.buffer, sn.mime, trusted);
       const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
       if (usable) bytes = burned;
-      stampMeta = { ...trusted, burned_in: usable };
+      stampMeta = { ...trusted, burned_in: usable, received_at: new Date().toISOString() };
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);

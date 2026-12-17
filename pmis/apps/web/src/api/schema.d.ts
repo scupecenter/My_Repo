@@ -61621,6 +61621,8 @@ export interface components {
             new_version_inherit: boolean;
             /** @description Q232: tolerance of the EXIF date of a fix photo (default 24). */
             exif_tolerance_hours: number;
+            /** @description MB-04: true (default) lets proof photos be uploaded from the web; false (after go-live) refuses a snag fix photo or a camera-only photo slot file without the camera signature (in_app_camera and stamp), 422 file_rejected with reason camera_signature_required. */
+            web_upload_allowed?: boolean;
             /** @description MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way. */
             geofence_radius_m?: number;
             /** @description MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false). */
@@ -61646,6 +61648,7 @@ export interface components {
             exif_tolerance_hours?: number;
             photo_geofence_m?: number;
             require_in_app_camera?: boolean;
+            web_upload_allowed?: boolean;
         };
         SnagPhoto: {
             /** Format: uuid */
