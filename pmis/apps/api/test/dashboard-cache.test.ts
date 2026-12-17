@@ -1,9 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
+import { CLEARING, DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
 import { startApp, superDb } from './helpers';
-import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
  * The short /dashboard cache (30 s, scope-keyed, single-flight, cleared by configuration writes). The checks that matter: an entry never serves another
@@ -16,13 +16,14 @@ let admin: Actor;
 let reg1: Actor;
 let reg2: Actor;
 let none: Actor;
+let site1: Awaited<ReturnType<typeof makeSite>>;
 const G = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view']] as [string, string][];
 
 beforeAll(async () => {
   process.env.DASHBOARD_CACHE_TTL_MS = '30000';
   app = await startApp();
   db = await superDb();
-  await makeSite(db, 1);
+  site1 = await makeSite(db, 1);
   await makeSite(db, 2);
   admin = await plainAdmin(app, db);
   reg1 = await actor(app, db, { regions: [1], grants: G });
@@ -71,6 +72,17 @@ describe('GET /dashboard cache', () => {
     expect(after.meta.as_of).not.toBe(before.meta.as_of); // recomputed
     await admin.api.call('put', '/dashboard/pipeline-variant', { variant: before.meta.pipeline_variant, reason: 'Cache test back' });
   });
+
+  it('an execution write clears the cache at once, so the next read returns the live figure (PMO item 8)', async () => {
+    const tid = await makeTask(db, site1, 'A1', 'open');
+    const editor = await actor(app, db, { level: 'entry', grants: [['sites', 'view'], ['sites', 'edit']], regions: [1], modules: null });
+    const before = await get(reg1);
+    expect((await get(reg1)).meta.as_of).toBe(before.meta.as_of); // served from the cache
+    const write = await editor.api.call('post', `/tasks/${tid}/checklist`, { label: 'Earthing checked' });
+    expect(write.status, JSON.stringify(write.body).slice(0, 300)).toBe(201);
+    const after = await get(reg1);
+    expect(after.meta.as_of).not.toBe(before.meta.as_of); // recomputed after the execution write, not after the TTL
+  });
 });
 
 describe('DashboardCacheService', () => {
@@ -93,6 +105,21 @@ describe('DashboardCacheService', () => {
     expect((await c.getOrLoad('k', load)).value).toEqual({ n: 1, list: [1, 2] });
     await sleep(90);
     expect((await c.getOrLoad('k', load)).value.n).toBe(2);
+  });
+
+  it('carries Decimal figures as numbers, instance or stripped {d, e, s} shape alike (PMO item 8)', async () => {
+    const c = make('5000');
+    const load = async () => ({
+      progress_pct: { d: [123, 4560000], e: 2, s: 1 },
+      spi: { d: [85], e: -1, s: 1 },
+      planned_pct: { d: [0], e: 0, s: 1, toNumber: () => 0 },
+      nested: [{ progress_pct: { d: [5], e: 1, s: -1 } }],
+    });
+    const first = await c.getOrLoad('figures', load);
+    expect(first.value).toEqual({
+      progress_pct: 123.456, spi: 0.85, planned_pct: 0, nested: [{ progress_pct: -50 }],
+    });
+    expect((await c.getOrLoad('figures', load)).value).toEqual(first.value);
   });
 
   it('runs one load for many concurrent callers of the same key, and one per key', async () => {
@@ -123,5 +150,29 @@ describe('DashboardCacheService', () => {
     const big = make('5000');
     for (let i = 0; i < 230; i++) await big.getOrLoad(`k${i}`, async () => ({ i }));
     expect(big.size()).toBe(200);
+  });
+});
+
+describe('DashboardCacheInvalidator CLEARING pattern', () => {
+  it('matches the actual portfolio write paths', () => {
+    expect(CLEARING.test('/api/v1/project-portfolios')).toBe(true);
+    expect(CLEARING.test('/api/v1/project-portfolios/assign')).toBe(true);
+    expect(CLEARING.test('/api/v1/project-portfolios?x=1')).toBe(true);
+  });
+
+  it('matches the execution write paths, so live execution returns to the dashboard and the rollup (PMO item 8)', () => {
+    expect(CLEARING.test('/api/v1/tasks/123/approve')).toBe(true);
+    expect(CLEARING.test('/api/v1/tasks/123/delay-periods')).toBe(true);
+    expect(CLEARING.test('/api/v1/sites/123')).toBe(true);
+    expect(CLEARING.test('/api/v1/sites')).toBe(true);
+  });
+
+  it('does not match unrelated paths', () => {
+    expect(CLEARING.test('/api/v1/portfolios')).toBe(false);
+    expect(CLEARING.test('/api/v1/portfolios/assign')).toBe(false);
+    expect(CLEARING.test('/api/v1/project-portfolios-extra')).toBe(false);
+    expect(CLEARING.test('/api/v1/projects')).toBe(false);
+    expect(CLEARING.test('/api/v1/tasks-extra/123')).toBe(false);
+    expect(CLEARING.test('/api/v1/sites-extra')).toBe(false);
   });
 });
