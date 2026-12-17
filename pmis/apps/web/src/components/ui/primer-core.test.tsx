@@ -9,7 +9,7 @@ import { applyBrand, BRANDS, BRAND_SWATCHES, isBrand, savedBrand } from '@/lib/b
 
 describe('primer colour/identity profile', () => {
   it('is the seventh design, applies as data-brand, and is remembered', () => {
-    expect(BRANDS).toEqual(['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
+    expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
     expect(isBrand('primer')).toBe(true);
     expect(BRAND_SWATCHES.primer.accent).toBe('#0969DA');
     applyBrand('primer');

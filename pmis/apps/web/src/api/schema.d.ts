@@ -4,563 +4,6 @@
  */
 
 export interface paths {
-    "/sales-readiness/entitlements/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Entitlement settings */
-        get: operations["salesEntitlementsSettings"];
-        /** Save entitlement settings (audited, step-up) */
-        put: operations["salesEntitlementsSettingsSave"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/entitlements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Seat/module/expiry entitlements, support contracts and offline packages */
-        get: operations["licenseEntitlements"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/entitlements/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Save entitlements, a support contract, a diagnostics or offline package (audited, step-up) */
-        post: operations["salesEntitlementsSave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/entitlements/module/{module}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether a module is licensed */
-        get: operations["licenseModuleAllowed"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/update-trust/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Signed-update trust settings */
-        get: operations["salesUpdateTrustSettings"];
-        /** Save signed-update trust settings (audited, step-up) */
-        put: operations["salesUpdateTrustSettingsSave"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/protection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Protection screen state (version, key fingerprint, license, integrity, log) */
-        get: operations["salesProtection"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/protection/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Signed-license protection settings */
-        get: operations["salesProtectionSettings"];
-        /** Save signed-license protection settings (audited, step-up) */
-        put: operations["salesProtectionSettingsSave"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license/import-signed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import a vendor-signed license (Ed25519 verified offline, audited, step-up) */
-        post: operations["salesLicenseImportSigned"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The sales-readiness status of this installation (0.15.9960)
-         * @description 0.15.9960-0.15.9965. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["getSalesReadinessStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/installation/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The recorded installer runs (0.15.9960)
-         * @description 0.15.9960. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["listInstallerRuns"];
-        put?: never;
-        /**
-         * Record an installer run (0.15.9960)
-         * @description 0.15.9960. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["recordInstallerRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The license of this installation (0.15.9961)
-         * @description 0.15.9961. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["getSalesLicense"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Activate the license key (0.15.9961)
-         * @description 0.15.9961. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["activateSalesLicense"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke the license (0.15.9961)
-         * @description 0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
-         */
-        post: operations["revokeSalesLicense"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The setup wizard state (0.15.9962)
-         * @description 0.15.9962. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["getSalesSetup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup/step": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record one setup step (0.15.9962)
-         * @description 0.15.9962. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["recordSalesSetupStep"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete the setup wizard (0.15.9962)
-         * @description 0.15.9962. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
-         */
-        post: operations["completeSalesSetup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The backup and restore journal (0.15.9963)
-         * @description 0.15.9963. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["getSalesBackups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/record": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a backup run (0.15.9963)
-         * @description 0.15.9963. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["recordSalesBackup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/{id}/drill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a restore drill (0.15.9963)
-         * @description 0.15.9963. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
-         */
-        post: operations["recordSalesBackupDrill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/{id}/restore-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Request a restore (0.15.9963)
-         * @description 0.15.9963. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
-         */
-        post: operations["requestSalesBackupRestore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The sealed audit exports and seals (0.15.9964)
-         * @description 0.15.9964. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["listSalesAuditExports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Export a sealed slice of the audit log (0.15.9964)
-         * @description 0.15.9964. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["exportSalesAudit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/exports/{id}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify a sealed audit export (0.15.9964)
-         * @description 0.15.9964. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
-         */
-        post: operations["verifySalesAuditExport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/seal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seal the audit log since the previous seal (0.15.9964)
-         * @description 0.15.9964. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
-         */
-        post: operations["sealSalesAudit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/sla": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The support SLA plans (0.15.9965)
-         * @description 0.15.9965. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["getSalesSla"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/sla/{plan}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plan: "standard" | "premium";
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save one SLA plan (0.15.9965)
-         * @description 0.15.9965. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        put: operations["saveSalesSla"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/cases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The support cases (0.15.9965)
-         * @description 0.15.9965. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
-         */
-        get: operations["listSalesCases"];
-        put?: never;
-        /**
-         * Open a support case (0.15.9965)
-         * @description 0.15.9965. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
-         */
-        post: operations["openSalesCase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/cases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Move a support case (0.15.9965)
-         * @description 0.15.9965. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
-         */
-        patch: operations["setSalesCaseStatus"];
-        trace?: never;
-    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -1895,6 +1338,762 @@ export interface paths {
         get: operations["listRecordLinks"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/advanced/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advanced report settings (0.15.11710)
+         * @description 0.15.11710. Calculated fields, comparison, packs, layout consistency and performance analytics settings, with the version for If-Match.
+         */
+        get: operations["getReportAdvancedSettings"];
+        /**
+         * Save advanced report settings (0.15.11710)
+         * @description 0.15.11710. System Admin only, with a reason and If-Match; before/after audit.
+         */
+        put: operations["saveReportAdvancedSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/ask-presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ask presence in Report Center, tables and reports (0.15.11720)
+         * @description Visible only with the reports read permission and a membership scope, and never on an excluded surface. Wide screens get a fixed header (or navigation) entry with a contextual panel; mobile, Connect and field get a restricted bottom or navigation entry with a bottom panel. The answer carries placement, panel, entry, contextual, size and shortcut from the Ask settings.
+         */
+        get: operations["getReportAskPresence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/board-pack/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board pack settings (0.15.11619)
+         * @description Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
+         */
+        get: operations["getReportBoardPackSettings"];
+        /**
+         * Save board pack settings (0.15.11619)
+         * @description Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        put: operations["putReportBoardPackSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/cache/invalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invalidate materialized report snapshots (0.15.11710)
+         * @description 0.15.11710. Settings editors only, with a reason and audit. One report when report_key is given, otherwise all snapshots.
+         */
+        post: operations["invalidateReportCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin report catalogue entries (0.15.11010)
+         * @description 0.15.11010. The admin-added catalogue entries over the same report_key. New entries are off by default (enabled false) and appear in the ready catalogue only once an admin enables them.
+         */
+        get: operations["getReportCatalogue"];
+        /**
+         * Add or change an admin report catalogue entry (0.15.11010)
+         * @description 0.15.11010. Settings admin only. The key must not shadow a built-in report; enabled defaults to false. A reason is required and the change is audited.
+         */
+        put: operations["saveReportCatalogueEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/catalogue/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an admin report catalogue entry (0.15.11010)
+         * @description 0.15.11010. Settings admin only. The entry is hidden and disabled; a reason is required and the change is audited.
+         */
+        delete: operations["removeReportCatalogueEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My and shared customized reports (0.15.11720)
+         * @description My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        get: operations["listCustomReports"];
+        /**
+         * Create a draft or edit a definition, as a new version (0.15.11720)
+         * @description Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        put: operations["saveCustomReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/ask-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One Ask round over one report draft definition by reference and version (0.15.11720)
+         * @description The first round creates one draft definition; later rounds send draft_id with expected_version and a columns/filters/grouping patch, and that same draft is saved as its next version and re-previewed, so table, chart and narrative move together. The question goes to the one shared Ask with the draft as context; while Ask is off there is no fallback engine. Nothing is published and no source data is written. Read previews, draft creates, edit_definition edits; publish and data permissions are separate.
+         */
+        post: operations["askDraftCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drill down to the records composing a cited total or group (0.15.11720)
+         * @description Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["drillCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export with a citations appendix (0.15.11720)
+         * @description Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["exportCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visible query plan before execution (0.15.11720)
+         * @description Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["planCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a customized report with plan, citations and QC (0.15.11720)
+         * @description Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["previewCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customized Reports settings (0.15.11720)
+         * @description Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        get: operations["getReportCustomSettings"];
+        /**
+         * Save Customized Reports settings (0.15.11720)
+         * @description Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        put: operations["putReportCustomSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a customized report definition (0.15.11720)
+         * @description Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        delete: operations["removeCustomReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diff two definition versions (0.15.11720)
+         * @description Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        get: operations["diffCustomReportVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a report definition (not a data approval) (0.15.11720)
+         * @description Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["publishCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll back to a version as a new version (0.15.11720)
+         * @description Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["rollbackCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store a schedule definition for the existing schedule carriers (0.15.11720)
+         * @description Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        put: operations["scheduleCustomReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze a snapshot with citations (0.15.11720)
+         * @description Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["snapshotCustomReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/custom/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Definition versions (0.15.11720)
+         * @description Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        get: operations["listCustomReportVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data-change proposals (0.15.11720)
+         * @description Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        get: operations["listReportDataChanges"];
+        put?: never;
+        /**
+         * Propose a data change with diff and QC, no execution (0.15.11720)
+         * @description Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["proposeReportDataChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-changes/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve and execute, reject, or roll back a data change (0.15.11720)
+         * @description Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        post: operations["decideReportDataChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved designs of a report (0.15.10810)
+         * @description 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
+         */
+        get: operations["listReportDesigns"];
+        /**
+         * Save a report design (0.15.10810)
+         * @description 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
+         */
+        put: operations["saveReportDesign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designs/from-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a report design from a saved view in one click
+         * @description 0.15.10980 (migration 10980): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+         */
+        post: operations["createReportDesignFromView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a saved report design (0.15.10810)
+         * @description 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
+         */
+        delete: operations["removeReportDesign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custom report packs (0.15.11710)
+         * @description 0.15.11710. The caller's own packs and the shared ones of other people. Section definitions only, no figures.
+         */
+        get: operations["listReportPacks"];
+        /**
+         * Save a custom report pack (0.15.11710)
+         * @description 0.15.11710. Creates a pack or changes one of the caller's own. Off by default in the advanced settings.
+         */
+        put: operations["saveReportPack"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/packs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a custom report pack (0.15.11710)
+         * @description 0.15.11710. Only the owner hides a pack; the row stays.
+         */
+        delete: operations["removeReportPack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/packs/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a custom report pack (0.15.11710)
+         * @description 0.15.11710. Every section in order, each report read under the caller's own access with its saved layout; a required section that cannot be read is named missing.
+         */
+        post: operations["runReportPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report performance analytics (0.15.11710)
+         * @description 0.15.11710. Settings editors only. Runs, duration, failures and slow/unused flags from counts-and-durations telemetry.
+         */
+        get: operations["getReportPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pmi/assemble": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assemble an official PMI/PRINCE2 report from live data (0.15.12111)
+         * @description Exception reports require tolerance and decision references; checkpoint/end-stage require a stage reference; sustainability is assembled from the one business case named by business_case_ref (ESG metrics with unit/source/factor and the ethics register aggregates computed server-side; manual metrics/counts are refused while sustainability_requires_business_case is on, declaration/supplier thresholds judged from the register). Initiation reflection carries the upcoming gate, committee decision refs and quorum (judged server-side) and benefit planned/actual with unit+source (deviation computed and flagged by threshold); acceptance carries criteria total/met and sign-off ref, handover the receiving owner and asset refs, benefits-realisation sourced planned/actual lines. The dedupe key identifies template+project+period+source versions; a duplicate is refused as complete.
+         */
+        post: operations["assembleReportPmi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pmi/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMI/PRINCE2 reporting settings and official template catalogue (0.15.12111)
+         * @description Off by default; no template is offered until enabled. Templates assemble from live ready-report runs, never a parallel source.
+         */
+        get: operations["getReportPmiSettings"];
+        /**
+         * Save PMI/PRINCE2 reporting settings (0.15.12111)
+         * @description Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
+        put: operations["putReportPmiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-run report quality history (0.15.11710)
+         * @description 0.15.11710. Settings editors only. Average and worst quality score, alert runs and last alerts per report.
+         */
+        get: operations["getReportQuality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready reports the caller may run (0.15.10810)
+         * @description 0.15.10810. Groups and the reports whose register the caller can view in at least one region. `GET /reports/library` is the folder-and-tag organisation of the library, not this catalogue.
+         */
+        get: operations["getReadyReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/ready/{key}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare two runs of a ready report (0.15.11710)
+         * @description 0.15.11710. Runs the report twice under the caller's own grants and answers added, removed and changed rows with totals and group deltas.
+         */
+        post: operations["compareReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/ready/{key}/consistency-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cross-format consistency check (0.15.11710)
+         * @description 0.15.11710. Runs the report once and proves screen, print, PDF, XLSX, CSV and schedule carry the same columns, totals, direction and numerals from one rendering model.
+         */
+        post: operations["checkReportConsistency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/ready/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a ready report (0.15.10810)
+         * @description 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+         */
+        post: operations["runReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10132,7 +10331,7 @@ export interface paths {
         put?: never;
         /**
          * Add a slot to the task (one more candidate, or a conditional document that applies)
-         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham PMIS cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham EPM cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
          *     (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
          */
         post: operations["addTaskSlot"];
@@ -11933,7 +12132,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside Sham PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside Sham EPM (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -12380,6 +12579,221 @@ export interface paths {
         get: operations["getPublicClientBranding"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Setup migration/import settings (client.migration_import)
+         * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Migration/import, the one section for client installation topics. Off by default: nothing imports until an admin enables it. Admin settings view; `can_edit` for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getClientSetupMigrationImport"];
+        /**
+         * Change migration/import settings (reason, If-Match, audited)
+         * @description 0.15.10870. Reason and If-Match required; audited with values before and after.
+         */
+        put: operations["setClientSetupMigrationImport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entities and fields migration/import can bring in
+         * @description 0.15.10870. Sites, users, companies and document types, each with its natural key and mappable fields. Register data keeps using the template import.
+         */
+        get: operations["getClientSetupImportEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Migration/import runs, newest first */
+        get: operations["listClientSetupImportRuns"];
+        put?: never;
+        /**
+         * Stage a file and preview it (writes no target rows)
+         * @description 0.15.10870. Upload the client's CSV, TSV, JSON or Excel file with a field mapping; every row is staged and answered as create, update, skip or error with reasons. Refused while the feature is disabled or the entity is not allowed. Audited with a reason.
+         */
+        post: operations["createClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One migration/import run with its rows */
+        get: operations["getClientSetupImportRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a previewed run, row by row
+         * @description 0.15.10870. Each row applies in its own savepoint: a bad row is recorded with its error and never corrupts the good rows. Reason and If-Match required; audited.
+         */
+        post: operations["applyClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an applied run
+         * @description 0.15.10870. Rows the run created are deactivated and rows it updated are restored from their before-snapshot; nothing is hard-deleted. Reason required; audited.
+         */
+        post: operations["undoClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The run report as CSV (what imported, what failed and why) */
+        get: operations["getClientSetupImportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Setup commercial checklist settings (client.commercial_checklist)
+         * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Commercial checklist. Off by default.
+         */
+        get: operations["getClientSetupChecklistSettings"];
+        /** Change commercial checklist settings (reason, If-Match, audited) */
+        put: operations["setClientSetupChecklistSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checklist steps with live verification and progress summary
+         * @description 0.15.10870. Each step answers status, owner, due date, evidence and a verification computed from live system state, so completion is checked, not just ticked.
+         */
+        get: operations["listClientSetupChecklistItems"];
+        put?: never;
+        /** Add a custom checklist step (reason, audited) */
+        post: operations["createClientSetupChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a checklist step (status, owner, due date, evidence; reason, audited) */
+        patch: operations["updateClientSetupChecklistItem"];
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-add missing default steps (never deletes progress; reason, audited) */
+        post: operations["resetClientSetupChecklist"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14188,7 +14602,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The 45 SLA sheet columns D:AV and Sham PMIS task of each (Q14)
+         * The 45 SLA sheet columns D:AV and Sham EPM task of each (Q14)
          * @description 0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).
          */
         get: operations["listSlaMasterColumns"];
@@ -15904,8 +16318,8 @@ export interface paths {
          */
         get: operations["getMfaExemption"];
         /**
-         * Exempt a user from Sham PMIS MFA requirement
-         * @description Removes only Sham PMIS `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+         * Exempt a user from Sham EPM MFA requirement
+         * @description Removes only Sham EPM `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
          */
         put: operations["setMfaExemption"];
         post?: never;
@@ -16582,6 +16996,30 @@ export interface paths {
          * @description 0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce` or `accept_incomplete` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.
          */
         put: operations["setImportsUploadPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/excel-security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The complete Excel security settings (imports.excel_security)
+         * @description 0.15.10910. Every signed-in user may read them; `can_edit` says who may change them. Defaults keep the previous behaviour: security layer on, legacy unsigned templates accepted, 5 MiB file and 40 MiB uncompressed limits, worker and virus scan on, 10 uploads per person per minute.
+         */
+        get: operations["getExcelSecuritySettings"];
+        /**
+         * Change the Excel security settings (reason, If-Match, audited)
+         * @description 0.15.10910. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason and If-Match. Every value is checked against its bound by the API and again by the database (422 `validation_failed`, unknown key 422 `unknown_field`). Audited as `excel_security_update` with before and after; the next Excel upload follows the new values.
+         */
+        put: operations["setExcelSecuritySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -22171,10 +22609,17 @@ export interface paths {
         };
         /**
          * The caller's effective safe-performance settings (PERF-20261213-08/09/10)
+         * @description Stored hierarchical settings under `perf.ui` (global, tenant, project, role, user; migration
+         *     12232, no new table) for duplicate-request prevention, stale-search cancellation and debounce,
+         *     fixed-dimension skeletons, and modern images with lazy loading and a safe fallback. Any signed-in
+         *     person may read the effective settings; the client applies them at boot. Read only.
          */
         get: operations["getPerfSettings"];
         /**
          * Save one stored safe-performance settings layer (PERF-20261213-08/09/10)
+         * @description Shared layers need edit on `admin.settings`; the user layer id is server-derived from the caller.
+         *     Strict body (scope, scopeId, value, reason); scope and permissions in the body are never trusted.
+         *     Every save is versioned, history-kept and audited `perf_settings_save`.
          */
         put: operations["savePerfSettings"];
         post?: never;
@@ -22195,6 +22640,7 @@ export interface paths {
         put?: never;
         /**
          * Roll one safe-performance settings layer back to a stored version
+         * @description Restores one stored safe-performance settings layer to an earlier version and records the reason in the audit trail.
          */
         post: operations["rollbackPerfSettings"];
         delete?: never;
@@ -22212,6 +22658,7 @@ export interface paths {
         };
         /**
          * Export the effective safe-performance settings and their layers
+         * @description Needs view on `admin.settings`. Read only.
          */
         get: operations["exportPerfSettings"];
         put?: never;
@@ -22233,6 +22680,8 @@ export interface paths {
         put?: never;
         /**
          * Compute-only safe-performance decision under the caller's effective settings
+         * @description One operation per item: `dedupe-key` and `debounce-plan` (PERF-20261213-08), `skeleton-plan`
+         *     (PERF-20261213-09), `image-plan` (PERF-20261213-10). Strict body; nothing is stored or written.
          */
         post: operations["perfPlan"];
         delete?: never;
@@ -22250,6 +22699,9 @@ export interface paths {
         };
         /**
          * The persisted Connect Mobile surface, its items, grants and effective settings (migration 12231)
+         * @description Stored hierarchical settings under `ai48.mobile` (global, tenant, project, role, user; migration
+         *     12231) with the caller's server-derived scope and grants. Scope in the request is never trusted.
+         *     Read only.
          */
         get: operations["getDesign48MobileSurface"];
         put?: never;
@@ -22269,10 +22721,13 @@ export interface paths {
         };
         /**
          * The caller's effective Connect Mobile settings (migration 12231)
+         * @description Returns the resolved Connect Mobile settings layers and the effective settings for the caller.
          */
         get: operations["getDesign48MobileSettings"];
         /**
          * Save one stored Connect Mobile settings layer (migration 12231)
+         * @description Strict body (scope, scopeId, value, reason); the user layer id is server-derived from the caller
+         *     and scope in the body is never trusted. Every save is versioned, history-kept and audited.
          */
         put: operations["saveDesign48MobileSettings"];
         post?: never;
@@ -22293,6 +22748,7 @@ export interface paths {
         put?: never;
         /**
          * Roll one Connect Mobile settings layer back to a stored version (migration 12231)
+         * @description Restores one stored Connect Mobile settings layer to an earlier version and records the reason in the audit trail.
          */
         post: operations["rollbackDesign48MobileSettings"];
         delete?: never;
@@ -22310,6 +22766,7 @@ export interface paths {
         };
         /**
          * Export the effective Connect Mobile settings and their layers (migration 12231)
+         * @description Read only.
          */
         get: operations["exportDesign48MobileSettings"];
         put?: never;
@@ -22329,11 +22786,14 @@ export interface paths {
         };
         /**
          * The caller's persisted Connect Mobile records for one surface item (migration 12231)
+         * @description Needs view on the item's module; scope is server-derived. Read only.
          */
         get: operations["listDesign48MobileRecords"];
         put?: never;
         /**
          * Save one persisted Connect Mobile record (migration 12231)
+         * @description Needs edit on the item's module. Strict body; scope is server-derived in the database door and
+         *     scope in the body is never trusted. Links, events and audit ride the same door.
          */
         post: operations["createDesign48MobileRecord"];
         delete?: never;
@@ -22353,6 +22813,7 @@ export interface paths {
         put?: never;
         /**
          * Move one persisted Connect Mobile record to a new status (migration 12231)
+         * @description Strict body (to, reason, patch); the transition, its event and its audit row ride the database door.
          */
         post: operations["transitionDesign48MobileRecord"];
         delete?: never;
@@ -22372,6 +22833,7 @@ export interface paths {
         put?: never;
         /**
          * Run the Connect Mobile trigger tick now (migration 12231)
+         * @description Needs edit on `ai` or a System Admin; the same tick also runs in the background.
          */
         post: operations["tickDesign48Mobile"];
         delete?: never;
@@ -22391,8 +22853,183 @@ export interface paths {
         put?: never;
         /**
          * Run one Connect Mobile operation under the caller's effective settings (migration 12231)
+         * @description Strict body (op, body); forged scope in the body is refused and every operation checks view or
+         *     edit on its item's module before it runs.
          */
         post: operations["runDesign48Mobile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The persisted report22 surface, its items, grants and effective settings (migration 12048)
+         * @description Stored hierarchical settings under `ai48.report22` (global, tenant, project, role, user; migration
+         *     12048) with the caller's server-derived scope and grants. Scope in the request is never trusted.
+         *     Read only.
+         */
+        get: operations["getDesign48Report22Surface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's effective report22 settings (migration 12048)
+         * @description Returns the resolved report22 settings layers and the effective settings for the caller.
+         */
+        get: operations["getDesign48Report22Settings"];
+        /**
+         * Save one stored report22 settings layer (migration 12048)
+         * @description Strict body (scope, scopeId, value, reason); the user layer id is server-derived from the caller
+         *     and scope in the body is never trusted. Every save is versioned, history-kept and audited.
+         */
+        put: operations["saveDesign48Report22Settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll one report22 settings layer back to a stored version (migration 12048)
+         * @description Restores one stored report22 settings layer to an earlier version and records the reason in the audit trail.
+         */
+        post: operations["rollbackDesign48Report22Settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the effective report22 settings and their layers (migration 12048)
+         * @description Read only.
+         */
+        get: operations["exportDesign48Report22Settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's persisted report22 records for one surface item (migration 12048)
+         * @description Needs view on the item's module; scope is server-derived. Read only.
+         */
+        get: operations["listDesign48Report22Records"];
+        put?: never;
+        /**
+         * Save one persisted report22 record (migration 12048)
+         * @description Needs edit on the item's module. Strict body; scope is server-derived in the database door and
+         *     scope in the body is never trusted. Links, events and audit ride the same door.
+         */
+        post: operations["createDesign48Report22Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one persisted report22 record to a new status (migration 12048)
+         * @description Strict body (to, reason, patch); the transition, its event and its audit row ride the database door.
+         */
+        post: operations["transitionDesign48Report22Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the report22 trigger tick now (migration 12048)
+         * @description Needs edit on `ai` or a System Admin; the same tick also runs in the background.
+         */
+        post: operations["tickDesign48Report22"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/report22/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one report22 operation under the caller's effective settings (migration 12048)
+         * @description Strict body (op, body); forged scope in the body is refused and every operation checks view or
+         *     edit on its item's module before it runs.
+         */
+        post: operations["runDesign48Report22"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27024,9 +27661,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         get?: never;
@@ -27392,6 +28027,596 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sales-readiness/entitlements/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entitlement settings
+         * @description Reads the entitlement settings state for this installation, including the current values and their layers.
+         */
+        get: operations["salesEntitlementsSettings"];
+        /**
+         * Save entitlement settings (audited, step-up)
+         * @description Saves the entitlement settings for this installation; the write is audited and requires step-up confirmation.
+         */
+        put: operations["salesEntitlementsSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seat/module/expiry entitlements, support contracts and offline packages
+         * @description Reads seat, module and expiry entitlements together with support contracts and offline packages for this installation.
+         */
+        get: operations["licenseEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save entitlements, a support contract, a diagnostics or offline package (audited, step-up)
+         * @description Saves entitlements, a support contract, a diagnostics package or an offline package, by kind; the write is audited and requires step-up confirmation.
+         */
+        post: operations["salesEntitlementsSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements/module/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a module is licensed
+         * @description Reports whether the named module is licensed for this installation under the current signed license.
+         */
+        get: operations["licenseModuleAllowed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/update-trust/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed-update trust settings
+         * @description Reads the signed-update trust settings state for this installation, including the current values and their layers.
+         */
+        get: operations["salesUpdateTrustSettings"];
+        /**
+         * Save signed-update trust settings (audited, step-up)
+         * @description Saves the signed-update trust settings for this installation; the write is audited and requires step-up confirmation.
+         */
+        put: operations["salesUpdateTrustSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protection screen state (version, key fingerprint, license, integrity, log)
+         * @description Reads the protection screen state, covering version, key fingerprint, license, integrity and the protection log.
+         */
+        get: operations["salesProtection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/protection/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed-license protection settings
+         * @description Reads the signed-license protection settings state for this installation, including the current values and their layers.
+         */
+        get: operations["salesProtectionSettings"];
+        /**
+         * Save signed-license protection settings (audited, step-up)
+         * @description Saves the signed-license protection settings for this installation; the write is audited and requires step-up confirmation.
+         */
+        put: operations["salesProtectionSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/import-signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a vendor-signed license (Ed25519 verified offline, audited, step-up)
+         * @description Imports a vendor-signed license, verified offline with Ed25519 before it is stored; the write is audited and requires step-up confirmation.
+         */
+        post: operations["salesLicenseImportSigned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales-readiness status of this installation (0.15.9960)
+         * @description 0.15.9960-0.15.9965. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesReadinessStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/installation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recorded installer runs (0.15.9960)
+         * @description 0.15.9960. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listInstallerRuns"];
+        put?: never;
+        /**
+         * Record an installer run (0.15.9960)
+         * @description 0.15.9960. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordInstallerRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license of this installation (0.15.9961)
+         * @description 0.15.9961. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate the license key (0.15.9961)
+         * @description 0.15.9961. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["activateSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the license (0.15.9961)
+         * @description 0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setup wizard state (0.15.9962)
+         * @description 0.15.9962. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one setup step (0.15.9962)
+         * @description 0.15.9962. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesSetupStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the setup wizard (0.15.9962)
+         * @description 0.15.9962. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["completeSalesSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The backup and restore journal (0.15.9963)
+         * @description 0.15.9963. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a backup run (0.15.9963)
+         * @description 0.15.9963. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a restore drill (0.15.9963)
+         * @description 0.15.9963. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackupDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/restore-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a restore (0.15.9963)
+         * @description 0.15.9963. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
+         */
+        post: operations["requestSalesBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sealed audit exports and seals (0.15.9964)
+         * @description 0.15.9964. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesAuditExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a sealed slice of the audit log (0.15.9964)
+         * @description 0.15.9964. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["exportSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a sealed audit export (0.15.9964)
+         * @description 0.15.9964. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
+         */
+        post: operations["verifySalesAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal the audit log since the previous seal (0.15.9964)
+         * @description 0.15.9964. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["sealSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support SLA plans (0.15.9965)
+         * @description 0.15.9965. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one SLA plan (0.15.9965)
+         * @description 0.15.9965. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["saveSalesSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support cases (0.15.9965)
+         * @description 0.15.9965. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesCases"];
+        put?: never;
+        /**
+         * Open a support case (0.15.9965)
+         * @description 0.15.9965. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["openSalesCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a support case (0.15.9965)
+         * @description 0.15.9965. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
+         */
+        patch: operations["setSalesCaseStatus"];
+        trace?: never;
+    };
     "/document-library": {
         parameters: {
             query?: never;
@@ -27606,7 +28831,7 @@ export interface paths {
          *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
          *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
          *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham PMIS does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham EPM does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
         delete?: never;
@@ -27830,7 +29055,7 @@ export interface paths {
          * Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied
          * @description Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
          *     The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham PMIS holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham EPM holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
          *     Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
          *     **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
          */
@@ -27971,7 +29196,7 @@ export interface paths {
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
         post: operations["applyMasterImportRun"];
         delete?: never;
@@ -28018,7 +29243,7 @@ export interface paths {
         /**
          * Test (dry run) or save a change of the template mapping
          * @description System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham PMIS does not own), `unknown_task`.
+         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham EPM does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
         delete?: never;
@@ -31859,7 +33084,7 @@ export interface paths {
         };
         /**
          * The central Project Status items with their manual percentage and its history (0.11.0, Q118)
-         * @description The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+         * @description The central items of the Project Status weight set in force (project-wide items Sham EPM holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
          */
         get: operations["listManualProjectStatusItems"];
         put?: never;
@@ -33212,6 +34437,85 @@ export interface paths {
          */
         put: operations["setAdvancedOpsSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
+         */
+        get: operations["getApprovalEngine"];
+        /**
+         * Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+         */
+        put: operations["putApprovalEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One decision record, newest first (approvals view, region-filtered)
+         */
+        get: operations["getApprovalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+         */
+        get: operations["getApprovalInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/escalation-tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the approval escalation tick now (settings admin, step-up)
+         */
+        post: operations["postApprovalEscalationTick"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39451,7 +40755,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List saved initiation risk AI drafts (12221) */
+        /**
+         * List saved initiation risk AI drafts (12221)
+         * @description Saved initiation risk AI drafts visible to the caller (own drafts, or the review/approve scope); approval is a separate human door.
+         */
         get: operations["listInitiationRiskDrafts"];
         put?: never;
         /**
@@ -39472,7 +40779,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One saved initiation risk AI draft (12221) */
+        /**
+         * One saved initiation risk AI draft (12221)
+         * @description One saved initiation risk AI draft, visible only within the caller's risks view or admin.settings scope.
+         */
         get: operations["getInitiationRiskDraft"];
         put?: never;
         post?: never;
@@ -39737,9 +41047,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Risk appetite settings */
+        /**
+         * Risk appetite settings
+         * @description The stored risk appetite and reserve settings with their version; reading needs admin.settings view.
+         */
         get: operations["pmoRiskAppetiteSettings"];
-        /** Save risk appetite settings (audited) */
+        /**
+         * Save risk appetite settings (audited)
+         * @description Save the risk appetite and reserve settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door.
+         */
         put: operations["pmoRiskAppetiteSettingsSave"];
         post?: never;
         delete?: never;
@@ -39755,7 +41071,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Risk appetite and reserves */
+        /**
+         * Risk appetite and reserves
+         * @description Risk appetite, reserve and reserve-draw records for callers with risks view regions or admin.settings view.
+         */
         get: operations["pmoRiskAppetite"];
         put?: never;
         post?: never;
@@ -39774,7 +41093,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save appetite, reserve or a reserve draw (audited) */
+        /**
+         * Save appetite, reserve or a reserve draw (audited)
+         * @description Save one appetite, reserve or reserve-draw record; admin.settings edit and a reason are required, audited in the database door.
+         */
         post: operations["pmoRiskAppetiteSave"];
         delete?: never;
         options?: never;
@@ -39789,7 +41111,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check exposure against appetite and reserve adequacy */
+        /**
+         * Check exposure against appetite and reserve adequacy
+         * @description Check a scope's exposure and critical-risk count against the stored appetite limits and reserve adequacy.
+         */
         get: operations["pmoRiskAppetiteCheck"];
         put?: never;
         post?: never;
@@ -39806,7 +41131,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Portfolio roll-up of the Risks register */
+        /**
+         * Portfolio roll-up of the Risks register
+         * @description Portfolio roll-up of the Risks register in the caller's risks view regions, with band counts, exposure, top risks and response totals.
+         */
         get: operations["getPmoRiskAggregation"];
         put?: never;
         post?: never;
@@ -39823,7 +41151,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Weekly exposure trend from snapshots plus the live reading */
+        /**
+         * Weekly exposure trend from snapshots plus the live reading
+         * @description Weekly risk exposure trend from stored snapshots plus the live reading, scoped to the caller's risks view regions.
+         */
         get: operations["getPmoRiskExposureTrend"];
         put?: never;
         post?: never;
@@ -39842,7 +41173,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Freeze today's exposure as one snapshot row */
+        /**
+         * Freeze today's exposure as one snapshot row
+         * @description Freeze today's scoped risk exposure as one snapshot row; risks edit regions are required.
+         */
         post: operations["capturePmoRiskExposureSnapshot"];
         delete?: never;
         options?: never;
@@ -39857,9 +41191,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Effective pmo.risk settings plus the PMO type */
+        /**
+         * Effective pmo.risk settings plus the PMO type
+         * @description The effective pmo.risk settings (stored values over the catalogue defaults) plus the PMO type; admin.settings view.
+         */
         get: operations["getPmoRiskSettings"];
-        /** Save the pmo.risk settings (admin.settings, reason, audited) */
+        /**
+         * Save the pmo.risk settings (admin.settings, reason, audited)
+         * @description Save the pmo.risk settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door.
+         */
         put: operations["savePmoRiskSettings"];
         post?: never;
         delete?: never;
@@ -39875,10 +41215,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Responses of one risk, newest first */
+        /**
+         * Responses of one risk, newest first
+         * @description Responses of one risk, newest first, within the caller's risks view regions.
+         */
         get: operations["listPmoRiskResponses"];
         put?: never;
-        /** Create one response to a risk */
+        /**
+         * Create one response to a risk
+         * @description Create one response to a risk; risks edit regions are required and the database door re-checks visibility.
+         */
         post: operations["createPmoRiskResponse"];
         delete?: never;
         options?: never;
@@ -39899,7 +41245,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update one response (If-Match via row_version in the body) */
+        /**
+         * Update one response (If-Match via row_version in the body)
+         * @description Update one risk response; risks edit regions and the row_version (If-Match) in the body are required.
+         */
         patch: operations["updatePmoRiskResponse"];
         trace?: never;
     };
@@ -39910,9 +41259,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Predictive and control tower settings (11721) */
+        /**
+         * Predictive and control tower settings (11721)
+         * @description The stored predictive warning, health and control-tower settings with their version; admin.settings view, off by default.
+         */
         get: operations["getPmoPredictiveSettings"];
-        /** Save predictive settings */
+        /**
+         * Save predictive settings
+         * @description Save the predictive warning, health and control-tower settings; admin.settings edit, a reason and the If-Match version are required.
+         */
         put: operations["setPmoPredictiveSettings"];
         post?: never;
         delete?: never;
@@ -39928,7 +41283,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Predictive early warning and explainable health */
+        /**
+         * Predictive early warning and explainable health
+         * @description Predictive early warning from the scoped exposure trend and explainable portfolio health from live readings only; dashboard view, off by default.
+         */
         get: operations["getPmoPredictive"];
         put?: never;
         post?: never;
@@ -39945,10 +41303,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Control tower exceptions with SLA state */
+        /**
+         * Control tower exceptions with SLA state
+         * @description Control-tower exceptions with their SLA state, scoped to the caller's risks view regions; dashboard view, off by default.
+         */
         get: operations["listPmoControlTower"];
         put?: never;
-        /** Save a control tower exception */
+        /**
+         * Save a control tower exception
+         * @description Save one control-tower exception; admin.settings edit and a reason are required.
+         */
         post: operations["savePmoControlTowerException"];
         delete?: never;
         options?: never;
@@ -39965,7 +41329,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge, escalate or resolve an exception */
+        /**
+         * Acknowledge, escalate or resolve an exception
+         * @description Acknowledge, escalate or resolve one control-tower exception; admin.settings edit and a reason are required, and the stored escalation cap binds.
+         */
         post: operations["actPmoControlTowerException"];
         delete?: never;
         options?: never;
@@ -40077,6 +41444,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/gis/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The GIS hierarchy, layers and live summary
+         * @description ISDP-08. Project, then network, then site with live task counts; sites or dashboard view, caller regions.
+         */
+        get: operations["getGisOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a GIS network
+         * @description sites edit in the caller regions; audited; central notification.
+         */
+        post: operations["createGisNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/networks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a GIS network
+         * @description sites edit; audited.
+         */
+        put: operations["saveGisNetwork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/networks/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign sites to a network
+         * @description A site joins only a network of its own project and inside the caller regions.
+         */
+        post: operations["assignGisSites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/networks/{id}/sites/{siteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a site from a network
+         * @description sites edit; audited.
+         */
+        delete: operations["unassignGisSite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save GIS layer definitions
+         * @description admin.settings edit with a reason; audited.
+         */
+        put: operations["saveGisLayers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Navigation order for one network
+         * @description Nearest-first from lat/lon, late sites first when close; external link only from the admin route-link template.
+         */
+        get: operations["getGisRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/field-collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List field collections
+         * @description sites view, caller regions.
+         */
+        get: operations["listGisFieldCollections"];
+        put?: never;
+        /**
+         * Capture one field point
+         * @description Idempotent by client_id for the offline outbox; the server judges the geofence.
+         */
+        post: operations["createGisFieldCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/field-collections/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review a field collection
+         * @description sites approve; the collector is notified centrally.
+         */
+        post: operations["reviewGisFieldCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GIS report rows (JSON or CSV)
+         * @description sites export in the door; format=csv downloads the same rows.
+         */
+        get: operations["getGisReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an AI draft review
+         * @description Draft only, off by default in the map settings; approval applies nothing.
+         */
+        post: operations["createGisAiDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gis/ai-drafts/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject an AI draft
+         * @description Human verdict only; nothing is applied by this door.
+         */
+        post: operations["decideGisAiDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Maps availability
+         * @description 0.15.9635. Whether Google is on and a key is stored; the key is never returned.
+         */
+        get: operations["getGoogleMapsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/geocode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Address lookup through the server
+         * @description 0.15.9635. 404 while Google is off or has no key.
+         */
+        get: operations["googleGeocode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/google/tiles/{layer}/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Google tile through the server
+         * @description 0.15.9635. The browser never contacts Google. The layer must equal the google_layer setting; the other layer answers 404 and spends nothing.
+         */
+        get: operations["googleTile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/map-google-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is a Google Maps key stored
+         * @description 0.15.9635. Returns only key_configured and version (the If-Match value for the write), also as ETag.
+         */
+        get: operations["getMapGoogleKey"];
+        /**
+         * Save or clear the Google Maps key
+         * @description 0.15.9635. Write-only, System Admin only (a delegate of admin.settings is refused) with a fresh step-up, a reason and If-Match on the version last read (428 missing, 412 stale); clearing is refused while Google is on.
+         */
+        put: operations["saveMapGoogleKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/field-forms/{id}/photos/{key}": {
         parameters: {
             query?: never;
@@ -40172,6 +41867,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Explicit field clock-in choices for a site (my tasks, active Permits to Work, contractor teams)
+         * @description 0.15.9957 (ISDP-07). My open tasks planned for today at the site, the current Approved/Active permit_to_work records at the site covering today (inside my permit_to_work view regions), and the current active contractors teams (inside my contractors view regions), with the field_link setting. Labels only; no coordinates.
+         */
         get: operations["getAttendanceFieldOptions"];
         put?: never;
         post?: never;
@@ -40190,6 +41889,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Atomic GPS clock-in plus explicit task / Permit to Work / contractors team link
+         * @description 0.15.9957 (ISDP-07), off by default (attendance.config.field_link.enabled). One transaction: the 9416 punch plus the link; if the link is refused no punch is left. The task choice is explicit (the auto-picked punch task never satisfies require_task); the Permit to Work must be current, Approved or Active, same site, no stop-work and covering the punch day when the setting says so; the team must be a current active contractors team; the EHS photo is an attendance_ehs attachment of this punch. Idempotent by client_action_id and link_client_action_id.
+         */
         post: operations["attendanceClockInField"];
         delete?: never;
         options?: never;
@@ -40206,6 +41909,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Link my own punch to the explicitly chosen task, Permit to Work and contractors team
+         * @description 0.15.9957 (ISDP-07). Own punch only, inside the link window setting; same validation as clock-in-field. A replay of the same link returns it; a different link for an already linked punch is 409.
+         */
         post: operations["linkAttendanceField"];
         delete?: never;
         options?: never;
@@ -40220,7 +41927,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The field clock-in link setting
+         * @description 0.15.9957. Readable by every signed-in person; changed by admin.settings with a reason and If-Match, audited. Off by default.
+         */
         get: operations["getAttendanceFieldLinkConfig"];
+        /**
+         * Change the field clock-in link setting (audited, reason required)
+         * @description 0.15.9957. Send If-Match. Only the fields sent change. admin.settings.
+         */
         put: operations["setAttendanceFieldLinkConfig"];
         post?: never;
         delete?: never;
@@ -40236,6 +41951,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Aggregated distance report by site, day, task, Permit to Work and contractors team
+         * @description 0.15.9957 (ISDP-07). admin.settings or attendance.read, region-scoped. Totals plus by_site, by_day, by_task, by_ptw and by_team aggregates and capped rows. Distances and counts only, never coordinates. At most 367 days.
+         */
         get: operations["getAttendanceDistanceReport"];
         put?: never;
         post?: never;
@@ -40252,6 +41971,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The aggregated distance report rows as CSV
+         * @description 0.15.9957. Same scope and rules as the JSON report; distances and counts only.
+         */
         get: operations["getAttendanceDistanceReportCsv"];
         put?: never;
         post?: never;
@@ -40268,6 +41991,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Today field clock-in live readings
+         * @description 0.15.9957. admin.settings or attendance.read, region-scoped. Live counts only.
+         */
         get: operations["getAttendanceFieldDashboard"];
         put?: never;
         post?: never;
@@ -40286,6 +42013,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * AI/Ask draft summary of the distance report (human review, writes nothing)
+         * @description 0.15.9957. Off by default (ai_draft_enabled). Sourced draft with citations and suggested questions; requires human review and never approves or writes.
+         */
         post: operations["attendanceFieldAskDraft"];
         delete?: never;
         options?: never;
@@ -40882,6 +42613,235 @@ export interface components {
             auto_renewal?: boolean;
             renewal_notice_days?: number | null;
             renewal_terms?: string | null;
+        };
+        ReadyReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+                /** @enum {string} */
+                definition_kind?: "ready";
+                /** @enum {string} */
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                definition_version?: number;
+            }[];
+        };
+        ReportAskPresence: {
+            visible?: boolean;
+            reason?: string;
+            placement?: string;
+            non_blocking?: boolean;
+            label_en?: string;
+            label_ar?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ReportCatalogueEntry: {
+            key: string;
+            register: string;
+            /** @enum {string} */
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            title_en: string;
+            title_ar: string;
+            /** @enum {string} */
+            group_by: "state" | "region" | "record_type" | "site_code";
+            /** @enum {string} */
+            default_view: "table" | "grouped" | "chart" | "cards";
+            enabled: boolean;
+            sort_order: number;
+        };
+        ReportCatalogueEntryInput: {
+            key: string;
+            register: string;
+            /** @enum {string} */
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            title_en: string;
+            title_ar?: string;
+            /**
+             * @default state
+             * @enum {string}
+             */
+            group_by: "state" | "region" | "record_type" | "site_code";
+            /**
+             * @default table
+             * @enum {string}
+             */
+            default_view: "table" | "grouped" | "chart" | "cards";
+            /** @default false */
+            enabled: boolean;
+            /** @default 100 */
+            sort_order: number;
+            reason: string;
+        };
+        ReportCitation: {
+            id?: string;
+            value?: number;
+            metric?: string;
+            source?: string;
+            as_of?: string;
+            record_count?: number;
+            query_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ReportCustomPreview: {
+            narrative?: string;
+            citations?: components["schemas"]["ReportCitation"][];
+            plan?: {
+                [key: string]: unknown;
+            };
+            qc?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ReportDesign: {
+            /** Format: uuid */
+            id: string;
+            report_key: string;
+            name: string;
+            options: components["schemas"]["ReportDesignOptions"];
+            shared: boolean;
+            mine: boolean;
+            owner_name: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReportDesignInput: {
+            /**
+             * Format: uuid
+             * @description Absent creates a design.
+             */
+            id?: string;
+            report_key: string;
+            name: string;
+            options?: components["schemas"]["ReportDesignOptions"];
+            shared?: boolean;
+        };
+        ReportDesignOptions: {
+            /** @enum {string} */
+            view?: "table" | "cards" | "grouped" | "chart";
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            join?: components["schemas"]["ReportJoin"];
+        };
+        ReportDesigns: {
+            items: components["schemas"]["ReportDesign"][];
+        };
+        ReportJoin: {
+            /** @description Another ready report that reads a register; not the ranking, not this report. */
+            source: string;
+            /** @description Column of this report to match on. */
+            left: string;
+            /** @description Column of the second source to match on. */
+            right: string;
+            /**
+             * @default left
+             * @enum {string}
+             */
+            type: "inner" | "left";
+        };
+        ReportRun: {
+            key: string;
+            title_en: string;
+            title_ar: string;
+            /** Format: date-time */
+            as_of: string;
+            /** @enum {string} */
+            freshness: "live" | "cached";
+            params: {
+                region_id: number | null;
+                from: string | null;
+                to: string | null;
+                company_id: string | null;
+                group_by: string;
+            };
+            columns: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            truncated: boolean;
+            groups: {
+                key: string;
+                label: string;
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            }[];
+            totals: {
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            };
+            chart: {
+                /** @enum {string} */
+                type: "bar";
+                series: {
+                    label: string;
+                    value: number;
+                }[];
+            };
+            definition_version?: number | null;
+            layout?: {
+                [key: string]: unknown;
+            };
+            consistency?: {
+                [key: string]: string;
+            };
+            cache?: {
+                [key: string]: unknown;
+            };
+            quality?: {
+                [key: string]: unknown;
+            };
+            /** @description Board pack sections, missing required sections and completeness. */
+            board_pack?: {
+                [key: string]: unknown;
+            };
+            warnings?: string[];
+        };
+        ReportRunInput: {
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            join?: components["schemas"]["ReportJoin"];
+            /** @description The real current definition version; any other pin is 422. */
+            definition_version?: number;
+            use_cache?: boolean;
+            /** @description Board pack narrative slots by section key. */
+            narratives?: {
+                [key: string]: string;
+            };
         };
         SiteEsgAssessment: {
             /** Format: uuid */
@@ -43761,7 +45721,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off" | "license_module_not_licensed";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -45800,7 +47760,7 @@ export interface components {
             blank_form_file_id?: string | null;
             /** Format: date */
             valid_to?: string | null;
-            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
+            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
             determination_pending?: boolean;
             /** @description 0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2. */
             inherited_approval?: boolean;
@@ -46654,7 +48614,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
-            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham EPM (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham EPM on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
             before?: {
@@ -46663,7 +48623,7 @@ export interface components {
             after?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.44: absent for an override made by a rule of Sham PMIS (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
+            /** @description 0.15.44: absent for an override made by a rule of Sham EPM (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
             acted_by?: components["schemas"]["UserRef"];
             on_behalf_of?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -47268,7 +49228,7 @@ export interface components {
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham PMIS task that measures it. */
+        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham EPM task that measures it. */
         SlaMasterColumn: {
             seq: number;
             /** @description Column letter of the SLA sheet (D to AV). */
@@ -47562,7 +49522,7 @@ export interface components {
             /** @description Percent inside the activity, at most 3 decimals. 0 means not weighted. */
             weight: number;
             unit?: string | null;
-            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham PMIS yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
+            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham EPM yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
             measure_rule?: string | null;
             source?: string | null;
         };
@@ -49300,7 +51260,7 @@ export interface components {
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
-             * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
+             * @description `column_not_owned`: values were typed in a column Sham EPM calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
              * @enum {string}
              */
             code: "column_not_owned" | "extra_column" | "unknown_sheet" | "part_skipped";
@@ -49666,7 +51626,7 @@ export interface components {
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
             version: number;
         };
-        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham PMIS from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
+        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham EPM from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
         MasterImportCreateSitesOffer: {
             allowed: boolean;
             /** @description The caller is a System Admin (every region; an admin override unless the admin also holds both levels). */
@@ -49714,7 +51674,7 @@ export interface components {
             job_id: string;
             /** @enum {string} */
             state: "running" | "done" | "failed";
-            /** @description The sites of the file that Sham PMIS knows. */
+            /** @description The sites of the file that Sham EPM knows. */
             sites_total: number;
             /** Format: date-time */
             started_at?: string;
@@ -49873,7 +51833,7 @@ export interface components {
             /** @description The Master column letter. */
             master_col?: string | null;
             header?: string | null;
-            /** @description Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection). */
+            /** @description Where Sham EPM holds the value (`B4:actual_date`, a site field, the issue projection). */
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
@@ -49915,7 +51875,7 @@ export interface components {
                 reapply: boolean;
             };
             /**
-             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham PMIS (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
+             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham EPM (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
              * @default false
              */
             create_sites: boolean;
@@ -51641,6 +53601,23 @@ export interface components {
             weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
+            tile_source?: "self_hosted" | "google";
+            google_enabled?: boolean;
+            google_layer?: "roadmap" | "satellite";
+            geocoding_provider?: "none" | "google";
+            google_region?: string;
+            gis_enabled?: boolean;
+            gis_provider?: "osm" | "google";
+            gis_layers_visible?: string[];
+            gis_cluster_radius_px?: number;
+            gis_geofence_radius_m?: number;
+            gis_field_collection_enabled?: boolean;
+            gis_offline_enabled?: boolean;
+            gis_require_geofence?: boolean;
+            gis_max_accuracy_m?: number;
+            gis_notify_on_collection?: boolean;
+            gis_ai_draft_enabled?: boolean;
+            gis_route_max_stops?: number;
         };
         /** @description 0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain. */
         UiViewPills: {
@@ -54402,6 +56379,282 @@ export interface components {
             visible_to: "all" | "admins";
             reason: string;
         };
+        ClientSetupMigrationImportSettings: {
+            enabled: boolean;
+            allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
+            max_rows: number;
+            max_file_mb: number;
+            /** @enum {string} */
+            duplicate_policy: "skip" | "update" | "fail";
+            allow_update_existing: boolean;
+            require_reason: boolean;
+            allow_undo: boolean;
+            default_region_code: string | null;
+            notify_on_complete: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ClientSetupMigrationImportSettingsInput: {
+            enabled: boolean;
+            allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
+            max_rows: number;
+            max_file_mb: number;
+            /** @enum {string} */
+            duplicate_policy: "skip" | "update" | "fail";
+            allow_update_existing: boolean;
+            require_reason: boolean;
+            allow_undo: boolean;
+            default_region_code: string | null;
+            notify_on_complete: boolean;
+            reason: string;
+        };
+        ClientSetupImportEntities: {
+            items: {
+                /** @enum {string} */
+                entity: "sites" | "users" | "companies" | "document_types";
+                natural_key: string;
+                fields: {
+                    code: string;
+                    required: boolean;
+                    type: string;
+                }[];
+            }[];
+        };
+        ClientSetupImportRunInput: {
+            /** @enum {string} */
+            entity: "sites" | "users" | "companies" | "document_types";
+            source_name: string;
+            file_name: string;
+            /** @enum {string} */
+            format: "csv" | "tsv" | "json" | "xlsx";
+            /** @description File text for csv, tsv and json. */
+            content_text?: string;
+            /** @description Base64 file bytes for xlsx. */
+            content_base64?: string;
+            /** @description Target field code to source column header. */
+            mapping: {
+                [key: string]: string;
+            };
+            reason: string;
+        };
+        ClientSetupReasonInput: {
+            reason: string;
+        };
+        ClientSetupImportRow: {
+            row_no: number;
+            source_key?: string | null;
+            /** @enum {string} */
+            action: "create" | "update" | "skip" | "error";
+            status: string;
+            errors: {
+                [key: string]: unknown;
+            }[];
+            mapped?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            target_id?: string | null;
+        };
+        ClientSetupImportRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "sites" | "users" | "companies" | "document_types";
+            source_name: string;
+            file_name: string;
+            /** @enum {string} */
+            format: "csv" | "tsv" | "json" | "xlsx";
+            /** @enum {string} */
+            status: "previewed" | "applied" | "partially_applied" | "failed" | "undone";
+            mapping: {
+                [key: string]: string;
+            };
+            counts: {
+                total: number;
+                create: number;
+                update: number;
+                skip: number;
+                error: number;
+                applied?: number;
+                undone?: number;
+            };
+            rows?: components["schemas"]["ClientSetupImportRow"][];
+            row_total?: number;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            applied_at?: string | null;
+            /** Format: date-time */
+            undone_at?: string | null;
+        };
+        ClientSetupImportRunList: {
+            items: components["schemas"]["ClientSetupImportRun"][];
+            total: number;
+        };
+/** @description 0.15.10870. The setting `client.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
+        ClientSetupChecklistSettings: {
+            enabled: boolean;
+            require_owner: boolean;
+            require_evidence: boolean;
+            notify_overdue: boolean;
+            overdue_grace_days: number;
+            allow_custom_steps: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ClientSetupChecklistSettingsInput: {
+            enabled: boolean;
+            require_owner: boolean;
+            require_evidence: boolean;
+            notify_overdue: boolean;
+            overdue_grace_days: number;
+            allow_custom_steps: boolean;
+            reason: string;
+        };
+        ClientSetupChecklistItem: {
+            /** Format: uuid */
+            id: string;
+            step_key: string;
+            title_en: string;
+            title_ar: string;
+            description_en?: string | null;
+            description_ar?: string | null;
+            sort_order: number;
+            /** @enum {string} */
+            status: "pending" | "in_progress" | "done" | "blocked" | "not_applicable";
+            /** Format: uuid */
+            owner_id?: string | null;
+            owner_name?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            completed_by?: components["schemas"]["UserRef"] | null;
+            evidence_link?: string | null;
+            notes?: string | null;
+            /** @description The settings screen that owns this step. */
+            link?: string | null;
+            verify: {
+                /** @enum {string} */
+                state: "verified" | "not_verified" | "manual";
+                detail?: string | null;
+            };
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ClientSetupChecklistItems: {
+            items: components["schemas"]["ClientSetupChecklistItem"][];
+            summary: {
+                total: number;
+                done: number;
+                blocked: number;
+                overdue: number;
+                percent: number;
+            };
+        };
+        ClientSetupChecklistItemInput: {
+            step_key: string;
+            title_en: string;
+            title_ar: string;
+            description_en?: string | null;
+            description_ar?: string | null;
+            sort_order?: number;
+            reason: string;
+        };
+        ClientSetupChecklistItemPatch: {
+            /** @enum {string} */
+            status?: "pending" | "in_progress" | "done" | "blocked" | "not_applicable";
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            evidence_link?: string | null;
+            notes?: string | null;
+            reason: string;
+            version: number;
+        };
+        /** @description 0.15.10910. The guarded setting `imports.excel_security`: activation, signed/legacy template acceptance, size, decompression, sheet, row, column and cell limits, worker isolation, virus scan, rate limit, retention and audit switches. */
+        ExcelSecuritySettings: {
+            enabled: boolean;
+            require_signed_template: boolean;
+            allow_legacy_unsigned: boolean;
+            accept_compatible_versions: boolean;
+            compatible_version_lag: number;
+            max_file_bytes: number;
+            max_uncompressed_bytes: number;
+            max_entries: number;
+            max_sheets: number;
+            max_rows_per_sheet: number;
+            max_columns_per_sheet: number;
+            max_cell_chars: number;
+            max_cells_total: number;
+            worker_enabled: boolean;
+            worker_timeout_ms: number;
+            worker_cpu_ms: number;
+            worker_memory_mb: number;
+            worker_rss_mb: number;
+            worker_max_concurrent: number;
+            worker_queue_max: number;
+            worker_queue_timeout_ms: number;
+            virus_scan_required: boolean;
+            /** @enum {string} */
+            scan_failure: "fail_closed" | "fail_open";
+            rate_limit_per_minute: number;
+            download_rate_limit_per_minute: number;
+            retention_days: number;
+            audit_rejections: boolean;
+            audit_acceptances: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExcelSecuritySettingsInput: {
+            reason: string;
+            enabled: boolean;
+            require_signed_template: boolean;
+            allow_legacy_unsigned: boolean;
+            accept_compatible_versions: boolean;
+            compatible_version_lag: number;
+            max_file_bytes: number;
+            max_uncompressed_bytes: number;
+            max_entries: number;
+            max_sheets: number;
+            max_rows_per_sheet: number;
+            max_columns_per_sheet: number;
+            max_cell_chars: number;
+            max_cells_total: number;
+            worker_enabled: boolean;
+            worker_timeout_ms: number;
+            worker_cpu_ms: number;
+            worker_memory_mb: number;
+            worker_rss_mb: number;
+            worker_max_concurrent: number;
+            worker_queue_max: number;
+            worker_queue_timeout_ms: number;
+            virus_scan_required: boolean;
+            /** @enum {string} */
+            scan_failure: "fail_closed" | "fail_open";
+            rate_limit_per_minute: number;
+            download_rate_limit_per_minute: number;
+            retention_days: number;
+            audit_rejections: boolean;
+            audit_acceptances: boolean;
+        };
         ClientSetup: {
             branding: components["schemas"]["ClientBranding"];
             trial: components["schemas"]["ClientTrial"];
@@ -54631,10 +56884,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara" | "primer";
+        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "primer";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -60290,7 +62543,7 @@ export interface components {
             quarantine_pending?: number;
         };
         /**
-         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @description D6: Sham EPM status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
          * @enum {string}
          */
         DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
@@ -60937,11 +63190,38 @@ export interface components {
             code: "cluster_will_be_created" | "outside_libya" | "list_other" | "similar_site_code" | "duplicate_name" | "close_coordinates";
             message: string;
         };
+        /** @description Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. */
+        SeparationOfDuties: {
+            enabled: boolean;
+            registers: string[];
+            apply_to_admins: boolean;
+            /** @description Break-glass self-approval needs a reason and step-up and is noted in history. */
+            break_glass_allowed: boolean;
+        };
+        ApprovalEngineState: {
+            enabled: boolean;
+            escalate_workdays: number;
+            separation_of_duties: components["schemas"]["SeparationOfDuties"];
+            areas: {
+                [key: string]: unknown;
+            }[];
+            stages: {
+                [key: string]: unknown;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
         SiteDraftDecision: {
             /** @enum {string} */
             action: "approve" | "reject";
             /** @description Required for `reject`. */
             note?: string;
+            break_glass_reason?: string;
         };
         SitePatch: {
             /** @description Field code -> value; null clears. */
@@ -61877,6 +64157,7 @@ export interface components {
             /** @description Mandatory on reject. */
             note?: string;
             via?: components["schemas"]["WorkflowVia"];
+            break_glass_reason?: string;
         };
         /**
          * @description 0.15.31 (F3): an AND/OR filter of a list, two levels at most: the root group holds conditions and groups of conditions. At most 20 items per group,
@@ -66699,617 +68980,6 @@ export interface components {
             links: components["schemas"]["IntegrationLinkHealth"][];
             expiring: components["schemas"]["IntegrationCredentialsExpiring"];
         };
-        SalesReadinessStatus: {
-            installation: {
-                installed_version: string;
-                installed_at: string;
-                runs: number;
-                last_run: {
-                    kind: string;
-                    from_version: string;
-                    to_version: string;
-                    status: string;
-                    backup_ref: string | null;
-                    recorded_at: string;
-                } | null;
-                upgrade_script: string;
-                rollback_script: string;
-                pre_update_backup_script: string;
-            };
-            license: components["schemas"]["SalesReadinessLicense"];
-            setup: components["schemas"]["SalesReadinessSetup"];
-            backups: {
-                last_success: {
-                    at: string;
-                    mode: string;
-                    type: string;
-                } | null;
-                runs: number;
-                restores: number;
-                drills: number;
-                retention_days: number;
-                require_before_restore: boolean;
-            };
-            audit: {
-                exports: number;
-                seals: number;
-                last_seal_at: string | null;
-            };
-            support: {
-                /** @enum {string} */
-                default_plan: "standard" | "premium";
-                open_cases: number;
-                breached_cases: number;
-            };
-            sales_settings: {
-                version: number;
-                items: {
-                    key: string;
-                    value: unknown;
-                }[];
-            };
-        };
-        SalesReadinessInstallerRun: {
-            id: string;
-            /** @enum {string} */
-            kind: "upgrade" | "rollback";
-            from_version: string;
-            to_version: string;
-            /** @enum {string} */
-            status: "ok" | "failed" | "rolled_back";
-            backup_ref: string | null;
-            reason: string;
-            recorded_at: string;
-            recorded_by: string | null;
-        };
-        SalesReadinessRecordRunInput: {
-            /** @enum {string} */
-            kind: "upgrade" | "rollback";
-            from_version: string;
-            to_version: string;
-            /** @enum {string} */
-            status: "ok" | "failed" | "rolled_back";
-            backup_ref?: string;
-            reason: string;
-        };
-        /** @description 0.15.9960. A reason only (3 to 500 characters). */
-        SalesReadinessReasonInput: components["schemas"]["WithReason"];
-        SalesReadinessLicense: {
-            activated: boolean;
-            /** @enum {string} */
-            status: "not_activated" | "active" | "expired" | "revoked" | "superseded";
-            issued_to: string | null;
-            expires_at: string | null;
-            activated_at: string | null;
-            fingerprint_prefix: string | null;
-            expiry_reminder_days: number;
-        };
-        SalesReadinessActivateLicenseInput: {
-            key: string;
-            issued_to: string;
-            expires_at?: string | null;
-            reason: string;
-        };
-        SalesReadinessSetup: {
-            steps: {
-                step: string;
-                /** @enum {string} */
-                status: "pending" | "done" | "skipped";
-                choice: string | null;
-                detail: string | null;
-                updated_at: string;
-            }[];
-            completed_at: string | null;
-            required_done: boolean;
-            required_steps: string[];
-            consumed_settings?: {
-                [key: string]: unknown;
-            };
-            project_limit: null;
-        };
-        SalesReadinessSetupStep: {
-            step: string;
-            /** @enum {string} */
-            status: "pending" | "done" | "skipped";
-            choice: string | null;
-            detail: string | null;
-            updated_at: string;
-            updated_by: string | null;
-        };
-        SalesReadinessSetupStepInput: {
-            /** @enum {string} */
-            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
-            /** @enum {string} */
-            status: "pending" | "done" | "skipped";
-            choice?: string;
-            detail?: string;
-            reason: string;
-        };
-        SalesReadinessBackups: {
-            status: {
-                last_success: {
-                    at: string;
-                    mode: string;
-                    type: string;
-                } | null;
-                runs: number;
-                restores: number;
-                drills: number;
-                retention_days: number;
-                require_before_restore: boolean;
-            };
-            runs: components["schemas"]["SalesReadinessBackup"][];
-            restores: components["schemas"]["SalesReadinessRestore"][];
-        };
-        SalesReadinessBackup: {
-            id: string;
-            /** @enum {string} */
-            kind: "full" | "incremental";
-            location: string;
-            size_bytes: number | null;
-            checksum: string | null;
-            /** @enum {string} */
-            status: "ok" | "failed" | "running";
-            started_at: string;
-            finished_at: string | null;
-            recorded_at: string;
-            recorded_by: string | null;
-        };
-        SalesReadinessRecordBackupInput: {
-            /** @enum {string} */
-            kind: "full" | "incremental";
-            location: string;
-            size_bytes?: number | null;
-            checksum?: string | null;
-            /** @enum {string} */
-            status: "ok" | "failed" | "running";
-            reason: string;
-        };
-        SalesReadinessRestore: {
-            id: string;
-            backup_id: string;
-            /** @enum {string} */
-            kind: "drill" | "restore";
-            /** @enum {string} */
-            status: "requested" | "ok" | "failed";
-            requested_at: string;
-            finished_at: string | null;
-            note: string | null;
-            requested_by: string | null;
-        };
-        SalesReadinessRecordDrillInput: {
-            /** @enum {string} */
-            result: "ok" | "failed";
-            note?: string;
-            reason: string;
-        };
-        /** @description 0.15.9964. The sealed audit exports and seals of one installation. */
-        SalesReadinessAuditExports: {
-            exports: components["schemas"]["SalesReadinessAuditExport"][];
-            seals: components["schemas"]["SalesReadinessAuditSeal"][];
-        };
-        SalesReadinessAuditExport: {
-            id: string;
-            since: string;
-            until: string;
-            /** @enum {string} */
-            format: "json" | "csv";
-            first_id: number;
-            last_id: number;
-            row_count: number;
-            sha256: string;
-            exported_at: string;
-            exported_by: string | null;
-        };
-        SalesReadinessAuditExportResult: {
-            export_id: string;
-            since: string;
-            until: string;
-            /** @enum {string} */
-            format: "json" | "csv";
-            row_count: number;
-            sha256: string;
-            rows: {
-                id: number;
-                at: string;
-                actor_id: string | null;
-                action: string;
-                entity_type: string;
-                entity_id: string | null;
-                reason: string | null;
-                before: unknown;
-                after: unknown;
-            }[];
-        };
-        SalesReadinessAuditExportVerify: {
-            export_id: string;
-            matches: boolean;
-            stored_sha256: string;
-            recomputed_sha256: string;
-            stored_row_count: number;
-            row_count: number;
-        };
-        SalesReadinessAuditExportInput: {
-            since: string;
-            until: string;
-            /** @enum {string} */
-            format: "json" | "csv";
-            reason: string;
-        };
-        SalesReadinessAuditSeal: {
-            id: string;
-            sealed_from: string;
-            sealed_to: string;
-            first_id: number;
-            last_id: number;
-            row_count: number;
-            sha256: string;
-            sealed_at: string;
-            sealed_by: string | null;
-        };
-        SalesReadinessSla: {
-            /** @enum {string} */
-            default_plan: "standard" | "premium";
-            policies: components["schemas"]["SalesReadinessSlaPolicy"][];
-        };
-        SalesReadinessSlaHours: {
-            critical: number;
-            high: number;
-            medium: number;
-            low: number;
-        };
-        SalesReadinessSlaPolicy: {
-            /** @enum {string} */
-            plan: "standard" | "premium";
-            response_hours_critical: number;
-            response_hours_high: number;
-            response_hours_medium: number;
-            response_hours_low: number;
-            resolution_hours_critical: number;
-            resolution_hours_high: number;
-            resolution_hours_medium: number;
-            resolution_hours_low: number;
-            business_hours: string;
-            channels: ("in_app" | "email" | "phone")[];
-            updated_at: string;
-        };
-        SalesReadinessSaveSlaInput: {
-            response_hours: components["schemas"]["SalesReadinessSlaHours"];
-            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
-            business_hours: string;
-            channels: ("in_app" | "email" | "phone")[];
-            is_default?: boolean;
-            reason: string;
-        };
-        SalesReadinessCase: {
-            id: string;
-            title: string;
-            /** @enum {string} */
-            severity: "critical" | "high" | "medium" | "low";
-            /** @enum {string} */
-            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
-            description: string | null;
-            response_due_at: string;
-            resolution_due_at: string;
-            opened_at: string;
-            opened_by: string | null;
-            resolved_at: string | null;
-            breached: boolean;
-        };
-        SalesReadinessOpenCaseInput: {
-            title: string;
-            /** @enum {string} */
-            severity: "critical" | "high" | "medium" | "low";
-            description?: string;
-            reason: string;
-        };
-        SalesReadinessSetCaseStatusInput: {
-            /** @enum {string} */
-            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
-            note?: string;
-            reason: string;
-        };
-        SalesEntitlementsSettings: {
-            enabled: boolean;
-            enforce_seats: boolean;
-            enforce_modules: boolean;
-            grace_days: number;
-            offline_activation: boolean;
-            diagnostics_include: string[];
-            vendor_name: string;
-            vendor_support_email: string;
-            vendor_support_phone: string;
-            support_contract_ref: string;
-            support_contract_expires_at: string | null;
-            package_signing_key_fingerprint: string;
-            notify_license_expiry: boolean;
-            notify_support_contract_expiry: boolean;
-            notify_package: boolean;
-        };
-        /** @description 0.15.9966. Only enabled is required; omitted keys fall back to the defaults in admin_set_sales_entitlements_settings. */
-        SalesEntitlementsSettingsPatch: {
-            enabled: boolean;
-            enforce_seats?: boolean;
-            enforce_modules?: boolean;
-            grace_days?: number;
-            offline_activation?: boolean;
-            diagnostics_include?: string[];
-            vendor_name?: string;
-            vendor_support_email?: string;
-            vendor_support_phone?: string;
-            support_contract_ref?: string;
-            support_contract_expires_at?: string | null;
-            package_signing_key_fingerprint?: string;
-            notify_license_expiry?: boolean;
-            notify_support_contract_expiry?: boolean;
-            notify_package?: boolean;
-        };
-        SalesEntitlementsSettingsState: {
-            settings: components["schemas"]["SalesEntitlementsSettings"];
-            version: number;
-            updated_at: string | null;
-        };
-        SalesEntitlementsSettingsInput: {
-            settings: components["schemas"]["SalesEntitlementsSettingsPatch"];
-            reason: string;
-            version?: number;
-        };
-        SalesVendorSupportContract: {
-            id: string;
-            contract_ref: string;
-            vendor_name: string;
-            /** @enum {string} */
-            plan: "standard" | "premium";
-            support_email: string | null;
-            support_phone: string | null;
-            support_hours: string | null;
-            starts_at: string | null;
-            expires_at: string | null;
-            included_modules: string[];
-            /** @enum {string} */
-            status: "active" | "expired" | "terminated";
-            version: number;
-        };
-        SalesDiagnosticsPackage: {
-            id: string;
-            package_ref: string;
-            manifest_fingerprint: string;
-            includes: string[];
-            support_case_id: string | null;
-            created_by: string;
-            created_at: string;
-        };
-        SalesOfflinePackage: {
-            id: string;
-            package_ref: string;
-            /** @enum {string} */
-            kind: "install" | "upgrade" | "patch";
-            from_version: string | null;
-            to_version: string;
-            manifest_fingerprint: string;
-            signature_fingerprint: string | null;
-            signing_key_fingerprint: string | null;
-            compatibility: {
-                [key: string]: unknown;
-            };
-            /** @enum {string} */
-            status: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
-            verified_at: string | null;
-            applied_at: string | null;
-            created_at: string;
-            version: number;
-        };
-        SalesEntitlementsState: {
-            settings: components["schemas"]["SalesEntitlementsSettings"];
-            license: components["schemas"]["SalesReadinessLicense"];
-            edition: "standard" | "professional" | "enterprise" | null;
-            seat_limit: number | null;
-            seats_used: number;
-            seats_remaining: number | null;
-            seat_limit_exceeded: boolean;
-            enforce_seats: boolean;
-            modules: string[];
-            enforce_modules: boolean;
-            /** @enum {string} */
-            activation_mode: "online" | "offline";
-            offline_activation_enabled: boolean;
-            offline_request_fingerprint_prefix: string | null;
-            offline_response_fingerprint_prefix: string | null;
-            expires_at: string | null;
-            grace_days: number;
-            in_grace: boolean;
-            support_contracts: components["schemas"]["SalesVendorSupportContract"][];
-            diagnostics_packages: components["schemas"]["SalesDiagnosticsPackage"][];
-            offline_packages: components["schemas"]["SalesOfflinePackage"][];
-        };
-        SalesEntitlementsLicenseRecordInput: {
-            seat_limit?: number | null;
-            modules?: string[];
-            edition?: "standard" | "professional" | "enterprise" | null;
-            /** @enum {string} */
-            activation_mode?: "online" | "offline";
-            offline_request_fingerprint?: string | null;
-            offline_response_fingerprint?: string | null;
-            grace_days?: number;
-            expires_at?: string | null;
-        };
-        SalesEntitlementsSupportContractRecordInput: {
-            contract_ref: string;
-            vendor_name: string;
-            /** @enum {string} */
-            plan?: "standard" | "premium";
-            support_email?: string | null;
-            support_phone?: string | null;
-            support_hours?: string | null;
-            starts_at?: string | null;
-            expires_at?: string | null;
-            included_modules?: string[];
-            /** @enum {string} */
-            status?: "active" | "expired" | "terminated";
-        };
-        SalesEntitlementsDiagnosticsRecordInput: {
-            package_ref: string;
-            manifest?: {
-                [key: string]: unknown;
-            };
-            manifest_fingerprint: string;
-            includes?: string[];
-            support_case_id?: string | null;
-        };
-        SalesEntitlementsOfflinePackageRecordInput: {
-            package_ref: string;
-            /** @enum {string} */
-            kind: "install" | "upgrade" | "patch";
-            from_version?: string | null;
-            to_version: string;
-            manifest?: {
-                [key: string]: unknown;
-            };
-            manifest_fingerprint: string;
-            signature_fingerprint?: string | null;
-            signing_key_fingerprint?: string | null;
-            compatibility?: {
-                [key: string]: unknown;
-            };
-            /** @enum {string} */
-            status?: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
-        };
-        SalesEntitlementsSupportCaseVendorRecordInput: {
-            support_case_id: string;
-            vendor_ticket_ref?: string | null;
-            escalate?: boolean;
-        };
-        /** @description 0.15.9966. The record shape follows the {kind} path value. */
-        SalesEntitlementsSaveInput: {
-            record: components["schemas"]["SalesEntitlementsLicenseRecordInput"] | components["schemas"]["SalesEntitlementsSupportContractRecordInput"] | components["schemas"]["SalesEntitlementsDiagnosticsRecordInput"] | components["schemas"]["SalesEntitlementsOfflinePackageRecordInput"] | components["schemas"]["SalesEntitlementsSupportCaseVendorRecordInput"];
-            reason: string;
-        };
-        SalesEntitlementsSaveResult: {
-            id: string;
-            version: number;
-        };
-        SalesModuleAllowed: {
-            module: string;
-            licensed: boolean;
-            enforce_modules: boolean;
-            allowed: boolean;
-            reason: string | null;
-            license_status: string;
-            signed: boolean;
-        };
-        SalesUpdateTrustSettings: {
-            require_signed_updates: boolean;
-            trusted_key_fingerprint: string;
-            allow_downgrade: boolean;
-            notify_on_reject: boolean;
-            key_rotation_note: string;
-        };
-        SalesUpdateTrustSettingsState: {
-            settings: components["schemas"]["SalesUpdateTrustSettings"];
-            version: number;
-            updated_at: string | null;
-        };
-        SalesUpdateTrustSettingsInput: {
-            settings: components["schemas"]["SalesUpdateTrustSettings"];
-            reason: string;
-            version?: number;
-        };
-        SalesProtectionSettings: {
-            enabled: boolean;
-            require_signed_license: boolean;
-            enforce_seats: boolean;
-            enforce_modules: boolean;
-            enforce_expiry: boolean;
-            warn_days: number;
-            notify_on_reject: boolean;
-            notify_on_gate: boolean;
-            notify_on_import: boolean;
-            notify_license_expiry: boolean;
-            /** @enum {string} */
-            integrity_status: "unknown" | "ok" | "mismatch" | "not_configured";
-            integrity_detail: string;
-            integrity_checked_at: string | null;
-        };
-        SalesProtectionSettingsState: {
-            settings: components["schemas"]["SalesProtectionSettings"];
-            version: number;
-            updated_at: string | null;
-        };
-        SalesProtectionSettingsInput: {
-            settings: components["schemas"]["SalesProtectionSettings"];
-            reason: string;
-            version?: number;
-        };
-        SalesSignedLicenseState: {
-            /** @enum {string} */
-            status: "not_activated" | "active" | "expired" | "revoked" | "superseded" | "unsigned" | "in_grace";
-            signed: boolean;
-            license_id: string | null;
-            issued_to: string | null;
-            edition: "standard" | "professional" | "enterprise" | null;
-            seat_limit: number | null;
-            seats_used: number;
-            seats_remaining: number | null;
-            modules: string[];
-            expires_at: string | null;
-            grace_days: number;
-            grace_ends_at: string | null;
-            verified_at: string | null;
-            signing_key_fingerprint: string | null;
-            signature_fingerprint_prefix: string | null;
-            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
-        };
-        SalesProtectionEvent: {
-            id: string;
-            /** @enum {string} */
-            kind: "license_imported" | "license_rejected" | "gate_refused" | "update_rejected" | "integrity_mismatch" | "integrity_checked" | "settings_changed";
-            detail: string;
-            fingerprint_prefix: string | null;
-            actor_id: string | null;
-            created_at: string;
-        };
-        SalesProtectionStatus: {
-            settings: components["schemas"]["SalesProtectionSettings"];
-            installed_version: string | null;
-            installed_at: string | null;
-            update_trust: components["schemas"]["SalesUpdateTrustSettings"];
-            vendor_key_installed: boolean;
-            vendor_key_fingerprint: string | null;
-            license: components["schemas"]["SalesSignedLicenseState"];
-            integrity: {
-                /** @enum {string} */
-                status: "unknown" | "ok" | "mismatch" | "not_configured";
-                detail: string;
-                checked_at: string | null;
-                /** @enum {string} */
-                source: "settings" | "manifest";
-            };
-            events: components["schemas"]["SalesProtectionEvent"][];
-        };
-        /** @description 0.15.9968. Extra signed keys are preserved: the signature covers the whole payload. */
-        SalesSignedLicensePayload: {
-            license_id: string;
-            issued_to: string;
-            edition?: "standard" | "professional" | "enterprise" | null;
-            seat_limit?: number | null;
-            modules?: string[];
-            issued_at?: string | null;
-            expires_at?: string | null;
-            grace_days?: number;
-            [key: string]: unknown;
-        };
-        SalesImportSignedLicenseInput: {
-            document: {
-                payload: components["schemas"]["SalesSignedLicensePayload"];
-                signature: string;
-                [key: string]: unknown;
-            };
-            reason: string;
-        };
-        SalesImportSignedLicenseResult: {
-            license: components["schemas"]["SalesSignedLicenseState"];
-            already_imported: boolean;
-        };
         PmoFeaturesSettings: {
             version: number;
             programmes: {
@@ -68801,6 +70471,623 @@ export interface components {
             } | null;
             open_next_actions: number;
         };
+        SalesReadinessStatus: {
+            installation: {
+                installed_version: string;
+                installed_at: string;
+                runs: number;
+                last_run: {
+                    kind: string;
+                    from_version: string;
+                    to_version: string;
+                    status: string;
+                    backup_ref: string | null;
+                    recorded_at: string;
+                } | null;
+                upgrade_script: string;
+                rollback_script: string;
+                pre_update_backup_script: string;
+            };
+            license: components["schemas"]["SalesReadinessLicense"];
+            setup: components["schemas"]["SalesReadinessSetup"];
+            backups: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
+                require_before_restore: boolean;
+            };
+            audit: {
+                exports: number;
+                seals: number;
+                last_seal_at: string | null;
+            };
+            support: {
+                /** @enum {string} */
+                default_plan: "standard" | "premium";
+                open_cases: number;
+                breached_cases: number;
+            };
+            sales_settings: {
+                version: number;
+                items: {
+                    key: string;
+                    value: unknown;
+                }[];
+            };
+        };
+        SalesReadinessInstallerRun: {
+            id: string;
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref: string | null;
+            reason: string;
+            recorded_at: string;
+            recorded_by: string | null;
+        };
+        SalesReadinessRecordRunInput: {
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref?: string;
+            reason: string;
+        };
+        /** @description 0.15.9960. A reason only (3 to 500 characters). */
+        SalesReadinessReasonInput: components["schemas"]["WithReason"];
+        SalesReadinessLicense: {
+            activated: boolean;
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded";
+            issued_to: string | null;
+            expires_at: string | null;
+            activated_at: string | null;
+            fingerprint_prefix: string | null;
+            expiry_reminder_days: number;
+        };
+        SalesReadinessActivateLicenseInput: {
+            key: string;
+            issued_to: string;
+            expires_at?: string | null;
+            reason: string;
+        };
+        SalesReadinessSetup: {
+            steps: {
+                step: string;
+                /** @enum {string} */
+                status: "pending" | "done" | "skipped";
+                choice: string | null;
+                detail: string | null;
+                updated_at: string;
+            }[];
+            completed_at: string | null;
+            required_done: boolean;
+            required_steps: string[];
+            consumed_settings?: {
+                [key: string]: unknown;
+            };
+            project_limit: null;
+        };
+        SalesReadinessSetupStep: {
+            step: string;
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice: string | null;
+            detail: string | null;
+            updated_at: string;
+            updated_by: string | null;
+        };
+        SalesReadinessSetupStepInput: {
+            /** @enum {string} */
+            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice?: string;
+            detail?: string;
+            reason: string;
+        };
+        SalesReadinessBackups: {
+            status: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
+                require_before_restore: boolean;
+            };
+            runs: components["schemas"]["SalesReadinessBackup"][];
+            restores: components["schemas"]["SalesReadinessRestore"][];
+        };
+        SalesReadinessBackup: {
+            id: string;
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes: number | null;
+            checksum: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed" | "running";
+            started_at: string;
+            finished_at: string | null;
+            recorded_at: string;
+            recorded_by: string | null;
+        };
+        SalesReadinessRecordBackupInput: {
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes?: number | null;
+            checksum?: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed" | "running";
+            reason: string;
+        };
+        SalesReadinessRestore: {
+            id: string;
+            backup_id: string;
+            /** @enum {string} */
+            kind: "drill" | "restore";
+            /** @enum {string} */
+            status: "requested" | "ok" | "failed";
+            requested_at: string;
+            finished_at: string | null;
+            note: string | null;
+            requested_by: string | null;
+        };
+        SalesReadinessRecordDrillInput: {
+            /** @enum {string} */
+            result: "ok" | "failed";
+            note?: string;
+            reason: string;
+        };
+        /** @description 0.15.9964. The sealed audit exports and seals of one installation. */
+        SalesReadinessAuditExports: {
+            exports: components["schemas"]["SalesReadinessAuditExport"][];
+            seals: components["schemas"]["SalesReadinessAuditSeal"][];
+        };
+        SalesReadinessAuditExport: {
+            id: string;
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            exported_at: string;
+            exported_by: string | null;
+        };
+        SalesReadinessAuditExportResult: {
+            export_id: string;
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            row_count: number;
+            sha256: string;
+            rows: {
+                id: number;
+                at: string;
+                actor_id: string | null;
+                action: string;
+                entity_type: string;
+                entity_id: string | null;
+                reason: string | null;
+                before: unknown;
+                after: unknown;
+            }[];
+        };
+        SalesReadinessAuditExportVerify: {
+            export_id: string;
+            matches: boolean;
+            stored_sha256: string;
+            recomputed_sha256: string;
+            stored_row_count: number;
+            row_count: number;
+        };
+        SalesReadinessAuditExportInput: {
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            reason: string;
+        };
+        SalesReadinessAuditSeal: {
+            id: string;
+            sealed_from: string;
+            sealed_to: string;
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            sealed_at: string;
+            sealed_by: string | null;
+        };
+        SalesReadinessSla: {
+            /** @enum {string} */
+            default_plan: "standard" | "premium";
+            policies: components["schemas"]["SalesReadinessSlaPolicy"][];
+        };
+        SalesReadinessSlaHours: {
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+        };
+        SalesReadinessSlaPolicy: {
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            response_hours_critical: number;
+            response_hours_high: number;
+            response_hours_medium: number;
+            response_hours_low: number;
+            resolution_hours_critical: number;
+            resolution_hours_high: number;
+            resolution_hours_medium: number;
+            resolution_hours_low: number;
+            business_hours: string;
+            channels: ("in_app" | "email" | "phone")[];
+            updated_at: string;
+        };
+        SalesReadinessSaveSlaInput: {
+            response_hours: components["schemas"]["SalesReadinessSlaHours"];
+            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
+            business_hours: string;
+            channels: ("in_app" | "email" | "phone")[];
+            is_default?: boolean;
+            reason: string;
+        };
+        SalesReadinessCase: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            description: string | null;
+            response_due_at: string;
+            resolution_due_at: string;
+            opened_at: string;
+            opened_by: string | null;
+            resolved_at: string | null;
+            breached: boolean;
+        };
+        SalesReadinessOpenCaseInput: {
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            description?: string;
+            reason: string;
+        };
+        SalesReadinessSetCaseStatusInput: {
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            note?: string;
+            reason: string;
+        };
+        SalesEntitlementsSettings: {
+            enabled: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            grace_days: number;
+            offline_activation: boolean;
+            diagnostics_include: string[];
+            vendor_name: string;
+            vendor_support_email: string;
+            vendor_support_phone: string;
+            support_contract_ref: string;
+            support_contract_expires_at: string | null;
+            package_signing_key_fingerprint: string;
+            notify_license_expiry: boolean;
+            notify_support_contract_expiry: boolean;
+            notify_package: boolean;
+        };
+        /** @description 0.15.9966. Only enabled is required; omitted keys fall back to the defaults in admin_set_sales_entitlements_settings. */
+        SalesEntitlementsSettingsPatch: {
+            enabled: boolean;
+            enforce_seats?: boolean;
+            enforce_modules?: boolean;
+            grace_days?: number;
+            offline_activation?: boolean;
+            diagnostics_include?: string[];
+            vendor_name?: string;
+            vendor_support_email?: string;
+            vendor_support_phone?: string;
+            support_contract_ref?: string;
+            support_contract_expires_at?: string | null;
+            package_signing_key_fingerprint?: string;
+            notify_license_expiry?: boolean;
+            notify_support_contract_expiry?: boolean;
+            notify_package?: boolean;
+        };
+        SalesEntitlementsSettingsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesEntitlementsSettingsInput: {
+            settings: components["schemas"]["SalesEntitlementsSettingsPatch"];
+            reason: string;
+            version?: number;
+        };
+        SalesVendorSupportContract: {
+            id: string;
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            support_email: string | null;
+            support_phone: string | null;
+            support_hours: string | null;
+            starts_at: string | null;
+            expires_at: string | null;
+            included_modules: string[];
+            /** @enum {string} */
+            status: "active" | "expired" | "terminated";
+            version: number;
+        };
+        SalesDiagnosticsPackage: {
+            id: string;
+            package_ref: string;
+            manifest_fingerprint: string;
+            includes: string[];
+            support_case_id: string | null;
+            created_by: string;
+            created_at: string;
+        };
+        SalesOfflinePackage: {
+            id: string;
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version: string | null;
+            to_version: string;
+            manifest_fingerprint: string;
+            signature_fingerprint: string | null;
+            signing_key_fingerprint: string | null;
+            compatibility: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+            verified_at: string | null;
+            applied_at: string | null;
+            created_at: string;
+            version: number;
+        };
+        SalesEntitlementsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            license: components["schemas"]["SalesReadinessLicense"];
+            /** @enum {string|null} */
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            seat_limit_exceeded: boolean;
+            enforce_seats: boolean;
+            modules: string[];
+            enforce_modules: boolean;
+            /** @enum {string} */
+            activation_mode: "online" | "offline";
+            offline_activation_enabled: boolean;
+            offline_request_fingerprint_prefix: string | null;
+            offline_response_fingerprint_prefix: string | null;
+            expires_at: string | null;
+            grace_days: number;
+            in_grace: boolean;
+            support_contracts: components["schemas"]["SalesVendorSupportContract"][];
+            diagnostics_packages: components["schemas"]["SalesDiagnosticsPackage"][];
+            offline_packages: components["schemas"]["SalesOfflinePackage"][];
+        };
+        SalesEntitlementsLicenseRecordInput: {
+            seat_limit?: number | null;
+            modules?: string[];
+            /** @enum {string|null} */
+            edition?: "standard" | "professional" | "enterprise" | null;
+            /** @enum {string} */
+            activation_mode?: "online" | "offline";
+            offline_request_fingerprint?: string | null;
+            offline_response_fingerprint?: string | null;
+            grace_days?: number;
+            expires_at?: string | null;
+        };
+        SalesEntitlementsSupportContractRecordInput: {
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan?: "standard" | "premium";
+            support_email?: string | null;
+            support_phone?: string | null;
+            support_hours?: string | null;
+            starts_at?: string | null;
+            expires_at?: string | null;
+            included_modules?: string[];
+            /** @enum {string} */
+            status?: "active" | "expired" | "terminated";
+        };
+        SalesEntitlementsDiagnosticsRecordInput: {
+            package_ref: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            includes?: string[];
+            support_case_id?: string | null;
+        };
+        SalesEntitlementsOfflinePackageRecordInput: {
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version?: string | null;
+            to_version: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            signature_fingerprint?: string | null;
+            signing_key_fingerprint?: string | null;
+            compatibility?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status?: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+        };
+        SalesEntitlementsSupportCaseVendorRecordInput: {
+            support_case_id: string;
+            vendor_ticket_ref?: string | null;
+            escalate?: boolean;
+        };
+        /** @description 0.15.9966. The record shape follows the {kind} path value. */
+        SalesEntitlementsSaveInput: {
+            record: components["schemas"]["SalesEntitlementsLicenseRecordInput"] | components["schemas"]["SalesEntitlementsSupportContractRecordInput"] | components["schemas"]["SalesEntitlementsDiagnosticsRecordInput"] | components["schemas"]["SalesEntitlementsOfflinePackageRecordInput"] | components["schemas"]["SalesEntitlementsSupportCaseVendorRecordInput"];
+            reason: string;
+        };
+        SalesEntitlementsSaveResult: {
+            id: string;
+            version: number;
+        };
+        SalesModuleAllowed: {
+            module: string;
+            licensed: boolean;
+            enforce_modules: boolean;
+            allowed: boolean;
+            reason: string | null;
+            license_status: string;
+            signed: boolean;
+        };
+        SalesUpdateTrustSettings: {
+            require_signed_updates: boolean;
+            trusted_key_fingerprint: string;
+            allow_downgrade: boolean;
+            notify_on_reject: boolean;
+            key_rotation_note: string;
+        };
+        SalesUpdateTrustSettingsState: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesUpdateTrustSettingsInput: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesProtectionSettings: {
+            enabled: boolean;
+            require_signed_license: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            enforce_expiry: boolean;
+            warn_days: number;
+            notify_on_reject: boolean;
+            notify_on_gate: boolean;
+            notify_on_import: boolean;
+            notify_license_expiry: boolean;
+            /** @enum {string} */
+            integrity_status: "unknown" | "ok" | "mismatch" | "not_configured";
+            integrity_detail: string;
+            integrity_checked_at: string | null;
+        };
+        SalesProtectionSettingsState: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesProtectionSettingsInput: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesSignedLicenseState: {
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded" | "unsigned" | "in_grace";
+            signed: boolean;
+            license_id: string | null;
+            issued_to: string | null;
+            /** @enum {string|null} */
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            modules: string[];
+            expires_at: string | null;
+            grace_days: number;
+            grace_ends_at: string | null;
+            verified_at: string | null;
+            signing_key_fingerprint: string | null;
+            signature_fingerprint_prefix: string | null;
+            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
+        };
+        SalesProtectionEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "license_imported" | "license_rejected" | "gate_refused" | "update_rejected" | "integrity_mismatch" | "integrity_checked" | "settings_changed";
+            detail: string;
+            fingerprint_prefix: string | null;
+            actor_id: string | null;
+            created_at: string;
+        };
+        SalesProtectionStatus: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            installed_version: string | null;
+            installed_at: string | null;
+            update_trust: components["schemas"]["SalesUpdateTrustSettings"];
+            vendor_key_installed: boolean;
+            vendor_key_fingerprint: string | null;
+            license: components["schemas"]["SalesSignedLicenseState"];
+            integrity: {
+                /** @enum {string} */
+                status: "unknown" | "ok" | "mismatch" | "not_configured";
+                detail: string;
+                checked_at: string | null;
+                /** @enum {string} */
+                source: "settings" | "manifest";
+            };
+            events: components["schemas"]["SalesProtectionEvent"][];
+        };
+        /** @description 0.15.9968. Extra signed keys are preserved: the signature covers the whole payload. */
+        SalesSignedLicensePayload: {
+            license_id: string;
+            issued_to: string;
+            /** @enum {string|null} */
+            edition?: "standard" | "professional" | "enterprise" | null;
+            seat_limit?: number | null;
+            modules?: string[];
+            issued_at?: string | null;
+            expires_at?: string | null;
+            grace_days?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SalesImportSignedLicenseInput: {
+            document: {
+                payload: components["schemas"]["SalesSignedLicensePayload"];
+                signature: string;
+            } & {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SalesImportSignedLicenseResult: {
+            license: components["schemas"]["SalesSignedLicenseState"];
+            already_imported: boolean;
+        };
         PlcRequirementTraceInput: {
             projectId: string;
             requirementId: string;
@@ -68938,50 +71225,172 @@ export interface components {
             };
         };
         AttendanceFieldLinkConfig: {
-            enabled: boolean; require_task: boolean; require_site: boolean; require_ptw: boolean;
-            require_ehs_photo: boolean; require_contractor_team: boolean; require_team_count: boolean;
-            require_ptw_valid_on_punch_date: boolean; require_team_active: boolean;
-            max_team_count: number; link_window_days: number; offline_enabled: boolean;
-            notify_on_link: boolean; notify_out_of_range: boolean; auto_flag_out_of_range: boolean;
-            distance_report_enabled: boolean; ai_draft_enabled: boolean;
+            enabled: boolean;
+            require_task: boolean;
+            require_site: boolean;
+            require_ptw: boolean;
+            require_ehs_photo: boolean;
+            require_contractor_team: boolean;
+            require_team_count: boolean;
+            require_ptw_valid_on_punch_date: boolean;
+            require_team_active: boolean;
+            max_team_count: number;
+            link_window_days: number;
+            offline_enabled: boolean;
+            notify_on_link: boolean;
+            notify_out_of_range: boolean;
+            auto_flag_out_of_range: boolean;
+            distance_report_enabled: boolean;
+            ai_draft_enabled: boolean;
         };
-        AttendanceFieldLinkConfigState: { version: number; field_link: components["schemas"]["AttendanceFieldLinkConfig"] };
+        AttendanceFieldLinkConfigState: {
+            version: number;
+            field_link: components["schemas"]["AttendanceFieldLinkConfig"];
+        };
         AttendanceFieldLinkConfigInput: {
-            enabled?: boolean; require_task?: boolean; require_site?: boolean; require_ptw?: boolean;
-            require_ehs_photo?: boolean; require_contractor_team?: boolean; require_team_count?: boolean;
-            require_ptw_valid_on_punch_date?: boolean; require_team_active?: boolean;
-            max_team_count?: number; link_window_days?: number; offline_enabled?: boolean;
-            notify_on_link?: boolean; notify_out_of_range?: boolean; auto_flag_out_of_range?: boolean;
-            distance_report_enabled?: boolean; ai_draft_enabled?: boolean; reason: string;
+            enabled?: boolean;
+            require_task?: boolean;
+            require_site?: boolean;
+            require_ptw?: boolean;
+            require_ehs_photo?: boolean;
+            require_contractor_team?: boolean;
+            require_team_count?: boolean;
+            require_ptw_valid_on_punch_date?: boolean;
+            require_team_active?: boolean;
+            max_team_count?: number;
+            link_window_days?: number;
+            offline_enabled?: boolean;
+            notify_on_link?: boolean;
+            notify_out_of_range?: boolean;
+            auto_flag_out_of_range?: boolean;
+            distance_report_enabled?: boolean;
+            ai_draft_enabled?: boolean;
+            reason: string;
         };
         AttendanceFieldLinkInput: {
-            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
-            team_count?: number; team_member_user_ids?: string[]; client_action_id?: string;
+            /** Format: uuid */
+            task_id?: string;
+            /** Format: uuid */
+            ptw_record_id?: string;
+            /** Format: uuid */
+            team_record_id?: string;
+            /** Format: uuid */
+            ehs_attachment_id?: string;
+            team_count?: number;
+            team_member_user_ids?: string[];
+            client_action_id?: string;
+            /** @enum {string} */
             source?: "online" | "offline" | "mobile";
         };
         AttendanceClockInFieldInput: {
-            site_id?: string; latitude: number; longitude: number; accuracy_m: number;
-            reason?: string; captured_at?: string; client_action_id?: string;
-            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
-            team_count?: number; team_member_user_ids?: string[]; link_client_action_id?: string;
+            /** Format: uuid */
+            site_id?: string;
+            latitude: number;
+            longitude: number;
+            accuracy_m: number;
+            reason?: string;
+            /** Format: date-time */
+            captured_at?: string;
+            client_action_id?: string;
+            /** Format: uuid */
+            task_id?: string;
+            /** Format: uuid */
+            ptw_record_id?: string;
+            /** Format: uuid */
+            team_record_id?: string;
+            /** Format: uuid */
+            ehs_attachment_id?: string;
+            team_count?: number;
+            team_member_user_ids?: string[];
+            link_client_action_id?: string;
+            /** @enum {string} */
             source?: "online" | "offline" | "mobile";
         };
-        AttendanceFieldLink: { [key: string]: unknown };
+        AttendanceFieldLink: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            entry_id?: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            ptw_record_id?: string | null;
+            ptw_no?: string | null;
+            /** Format: uuid */
+            team_record_id?: string | null;
+            team_name?: string | null;
+            contractor_name?: string | null;
+            team_count?: number | null;
+            distance_m?: number | null;
+            on_site?: boolean | null;
+        } & {
+            [key: string]: unknown;
+        };
         AttendanceFieldOptions: {
-            enabled: boolean; field_link: components["schemas"]["AttendanceFieldLinkConfig"]; site_id: string;
-            tasks: { [key: string]: unknown }[]; permits_to_work: { [key: string]: unknown }[];
-            contractor_teams: { [key: string]: unknown }[];
+            enabled: boolean;
+            field_link: components["schemas"]["AttendanceFieldLinkConfig"];
+            /** Format: uuid */
+            site_id: string;
+            tasks: {
+                [key: string]: unknown;
+            }[];
+            permits_to_work: {
+                [key: string]: unknown;
+            }[];
+            contractor_teams: {
+                [key: string]: unknown;
+            }[];
+        } & {
+            [key: string]: unknown;
         };
         AttendanceDistanceReport: {
-            from: string; to: string; totals: { [key: string]: unknown };
-            by_site: { [key: string]: unknown }[]; by_day: { [key: string]: unknown }[];
-            by_task: { [key: string]: unknown }[]; by_ptw: { [key: string]: unknown }[];
-            by_team: { [key: string]: unknown }[]; rows: { [key: string]: unknown }[];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: {
+                [key: string]: unknown;
+            };
+            by_site: {
+                [key: string]: unknown;
+            }[];
+            by_day: {
+                [key: string]: unknown;
+            }[];
+            by_task: {
+                [key: string]: unknown;
+            }[];
+            by_ptw: {
+                [key: string]: unknown;
+            }[];
+            by_team: {
+                [key: string]: unknown;
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+        } & {
+            [key: string]: unknown;
         };
         AttendanceFieldDashboard: {
-            date: string; enabled: boolean; punches: number; linked: number; open: number;
-            out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
-            permits_to_work: number; contractor_teams: number; tasks: number;
+            /** Format: date */
+            date: string;
+            enabled: boolean;
+            punches: number;
+            linked: number;
+            open: number;
+            out_of_range: number;
+            avg_distance_m?: number | null;
+            team_people: number;
+            ehs_photos: number;
+            permits_to_work: number;
+            contractor_teams: number;
+            tasks: number;
+        } & {
+            [key: string]: unknown;
         };
         DashboardEhsPtw: {
             /** @description False when the caller can view none of permit_to_work, ehs_certificates and ppe_issues. */
@@ -69412,862 +71821,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    salesEntitlementsSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesEntitlementsSettingsSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesEntitlementsSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    licenseEntitlements: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesEntitlementsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesEntitlementsSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "license_entitlements" | "support_contract" | "diagnostics_package" | "offline_package" | "support_case_vendor";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesEntitlementsSaveInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesEntitlementsSaveResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    licenseModuleAllowed: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                module: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesModuleAllowed"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesUpdateTrustSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesUpdateTrustSettingsSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesUpdateTrustSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesProtection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesProtectionStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesProtectionSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesProtectionSettingsSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesProtectionSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    salesLicenseImportSigned: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesImportSignedLicenseInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesImportSignedLicenseResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSalesReadinessStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listInstallerRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The runs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessInstallerRun"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    recordInstallerRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordRunInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessInstallerRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSalesLicense: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The license. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessLicense"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    activateSalesLicense: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessActivateLicenseInput"];
-            };
-        };
-        responses: {
-            /** @description The activated license. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessLicense"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    revokeSalesLicense: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesReadinessReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The revoked license. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessLicense"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSalesSetup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setup state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessSetup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    recordSalesSetupStep: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetupStepInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded step. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessSetupStep"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    completeSalesSetup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesReadinessReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The setup state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessSetup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSalesBackups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The journal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessBackups"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    recordSalesBackup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordBackupInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded backup. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessBackup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    recordSalesBackupDrill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordDrillInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded drill. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessRestore"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    requestSalesBackupRestore: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesReadinessReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded restore request. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessRestore"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listSalesAuditExports: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The journal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessAuditExports"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    exportSalesAudit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessAuditExportInput"];
-            };
-        };
-        responses: {
-            /** @description The export with its rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessAuditExportResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    verifySalesAuditExport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesReadinessReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The verification result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessAuditExportVerify"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    sealSalesAudit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesReadinessReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The seal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessAuditSeal"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSalesSla: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The plans. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessSla"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveSalesSla: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plan: "standard" | "premium";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSaveSlaInput"];
-            };
-        };
-        responses: {
-            /** @description The saved plan. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessSlaPolicy"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listSalesCases: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The cases. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessCase"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    openSalesCase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessOpenCaseInput"];
-            };
-        };
-        responses: {
-            /** @description The opened case. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessCase"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setSalesCaseStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetCaseStatusInput"];
-            };
-        };
-        responses: {
-            /** @description The moved case. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReadinessCase"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listPmoConnectors: {
         parameters: {
             query?: never;
@@ -72455,6 +74008,1337 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportAdvancedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportAdvancedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportAskPresence: {
+        parameters: {
+            query?: {
+                surface?: string;
+                form_factor?: "wide" | "mobile" | "connect" | "field";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportAskPresence"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportBoardPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putReportBoardPackSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    invalidateReportCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The removed count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReportCatalogueEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveReportCatalogueEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCatalogueEntryInput"];
+            };
+        };
+        responses: {
+            /** @description The saved entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCatalogueEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportCatalogueEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCustomReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    askDraftCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The draft version moved since the last round. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    drillCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    planCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCustomPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportCustomSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putReportCustomSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    removeCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    diffCustomReportVersions: {
+        parameters: {
+            query?: {
+                from?: number;
+                to?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    publishCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    rollbackCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    scheduleCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    snapshotCustomReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCustomReportVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listReportDataChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    proposeReportDataChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Proposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideReportDataChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listReportDesigns: {
+        parameters: {
+            query?: {
+                report_key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveReportDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDesignInput"];
+            };
+        };
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDesign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createReportDesignFromView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReportPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The packs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runReportPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportPerformance: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analytics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    assembleReportPmi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    template_key: string;
+                    project_ref: string;
+                    period: string;
+                    stage_ref?: string;
+                    tolerance_ref?: string;
+                    decision_ref?: string;
+                    region_id?: number;
+                    narratives?: {
+                        [key: string]: string;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description PMI-08 single source: the business case whose ESG metrics and ethics register are read server-side under the caller read permission; manual metrics/ethics counts are refused while sustainability_requires_business_case is on.
+                     */
+                    business_case_ref?: string;
+                    metrics?: {
+                        [key: string]: unknown;
+                    }[];
+                    /** @description Refused for sustainability while sustainability_requires_business_case is on (manual_sustainability_aggregates_refused). */
+                    ethics?: {
+                        [key: string]: unknown;
+                    };
+                    initiation?: {
+                        [key: string]: unknown;
+                    };
+                    acceptance?: {
+                        [key: string]: unknown;
+                    };
+                    handover?: {
+                        [key: string]: unknown;
+                    };
+                    benefits?: {
+                        [key: string]: unknown;
+                    }[];
+                    governance?: {
+                        [key: string]: unknown;
+                    };
+                    issued_keys?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Assembly with sections, lineage, missing required and problems. Sustainability carries metrics with unit/source/factor/classification/period and deviation against baseline/target, plus sustainability_summary (declaration rate and supplier coverage in percent, overdue/escalation-due, code version, by-category, declarations due list and acceptance/closure/benefits links from the same case). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        template_key?: string;
+                        complete?: boolean;
+                        problems?: string[];
+                        missing_required?: string[];
+                        metrics?: {
+                            [key: string]: unknown;
+                        }[];
+                        sustainability_summary?: ({
+                            source_ref?: string;
+                            /** @description Percent, same unit as the owning carrier. */
+                            declaration_rate?: number | null;
+                            /** @description Percent, same unit as the owning carrier. */
+                            supplier_coverage?: number | null;
+                            declarations_overdue?: number;
+                            conflicts_undeclared?: number;
+                            conflicts_escalated?: number;
+                            conflicts_escalation_due?: number;
+                            supplier_failed?: number;
+                            escalation_required?: boolean;
+                            code_version?: string | null;
+                            by_category?: {
+                                [key: string]: number;
+                            };
+                            links?: {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportPmiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putReportPmiSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    templates_enabled: string[];
+                    /** @enum {string} */
+                    checkpoint_cadence: "weekly" | "monthly" | "stage_gate";
+                    exception_requires_decision?: boolean;
+                    sustainability_requires_factor_ref?: boolean;
+                    /** @description PMI-08: sustainability aggregates are read from the one business case; manual metrics/counts are refused. Default true. */
+                    sustainability_requires_business_case?: boolean;
+                    declaration_min_rate_pct?: number;
+                    supplier_min_coverage_pct?: number;
+                    dedupe_window_hours?: number;
+                    notify_channels?: string[];
+                    ask_context_enabled?: boolean;
+                    mobile_enabled?: boolean;
+                    initiation_requires_quorum?: boolean;
+                    benefit_deviation_threshold_pct?: number;
+                    acceptance_requires_signoff?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportQuality: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quality history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReadyReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ready reports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    compareReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The comparison. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkReportConsistency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The consistency result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -85420,6 +88304,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -85451,6 +88336,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -85481,6 +88367,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -89601,6 +92488,481 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    applyClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The applied run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after adding. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupImportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The previewed run. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getClientSetupImportEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportEntities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getClientSetupImportReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getClientSetupImportRun: {
+        parameters: {
+            query?: {
+                rows_limit?: number;
+                rows_offset?: number;
+                row_status?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClientSetupChecklistItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClientSetupImportRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    resetClientSetupChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupMigrationImportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    undoClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The undone run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemPatch"];
+            };
+        };
+        responses: {
+            /** @description The steps after the update. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExcelSecuritySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelSecuritySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExcelSecuritySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcelSecuritySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelSecuritySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getClientSetup: {
@@ -107275,7 +110637,7 @@ export interface operations {
     };
     getPerfSettings: {
         parameters: {
-            query: {
+            query?: {
                 project?: string;
             };
             header?: never;
@@ -107291,8 +110653,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107309,9 +110671,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     scope: "global" | "tenant" | "project" | "role" | "user";
                     scopeId?: string;
-                    value: { [key: string]: unknown };
+                    value: {
+                        [key: string]: unknown;
+                    };
                     reason: string;
                 };
             };
@@ -107324,8 +110689,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107343,6 +110708,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     scope: "global" | "tenant" | "project" | "role" | "user";
                     scopeId?: string;
                     toVersion: number;
@@ -107358,8 +110724,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107369,7 +110735,7 @@ export interface operations {
     };
     exportPerfSettings: {
         parameters: {
-            query: {
+            query?: {
                 project?: string;
             };
             header?: never;
@@ -107385,8 +110751,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107403,8 +110769,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     op: "dedupe-key" | "debounce-plan" | "skeleton-plan" | "image-plan";
-                    body?: { [key: string]: unknown };
+                    body?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -107416,8 +110785,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107426,7 +110795,7 @@ export interface operations {
     };
     getDesign48MobileSurface: {
         parameters: {
-            query: {
+            query?: {
                 project?: string;
             };
             header?: never;
@@ -107442,8 +110811,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107453,7 +110822,7 @@ export interface operations {
     };
     getDesign48MobileSettings: {
         parameters: {
-            query: {
+            query?: {
                 project?: string;
             };
             header?: never;
@@ -107469,8 +110838,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107488,9 +110857,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     scope: "global" | "tenant" | "project" | "role" | "user";
                     scopeId?: string;
-                    value: { [key: string]: unknown };
+                    value: {
+                        [key: string]: unknown;
+                    };
                     reason: string;
                 };
             };
@@ -107503,8 +110875,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107522,6 +110894,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     scope: "global" | "tenant" | "project" | "role" | "user";
                     scopeId?: string;
                     toVersion: number;
@@ -107537,8 +110910,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107548,7 +110921,7 @@ export interface operations {
     };
     exportDesign48MobileSettings: {
         parameters: {
-            query: {
+            query?: {
                 project?: string;
             };
             header?: never;
@@ -107564,8 +110937,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107593,8 +110966,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107614,14 +110987,21 @@ export interface operations {
                 "application/json": {
                     item: string;
                     kind: string;
+                    /** Format: uuid */
                     id?: string;
                     title?: string;
-                    payload?: { [key: string]: unknown };
-                    links?: { type: string; id: string }[];
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    links?: {
+                        type: string;
+                        id: string;
+                    }[];
                     project?: string;
                     region?: number;
                     status?: string;
                     idempotencyKey?: string;
+                    /** Format: date-time */
                     dueAt?: string;
                 };
             };
@@ -107634,8 +111014,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107657,7 +111037,9 @@ export interface operations {
                 "application/json": {
                     to: string;
                     reason: string;
-                    patch?: { [key: string]: unknown };
+                    patch?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -107669,8 +111051,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107695,8 +111077,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -107714,7 +111096,9 @@ export interface operations {
             content: {
                 "application/json": {
                     op: string;
-                    body?: { [key: string]: unknown };
+                    body?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -107726,8 +111110,334 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
+                        [key: string]: unknown;
+                    };
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDesign48Report22Surface: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The surface, its items, operations, out-of-scope rules and effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDesign48Report22Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved layers and the effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveDesign48Report22Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    value: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackDesign48Report22Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    toVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rolled-back layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportDesign48Report22Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export payload with its export time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDesign48Report22Records: {
+        parameters: {
+            query: {
+                item: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records in scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createDesign48Report22Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item: string;
+                    kind: string;
+                    /** Format: uuid */
+                    id?: string;
+                    title?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    links?: {
+                        type: string;
+                        id: string;
+                    }[];
+                    project?: string;
+                    region?: number;
+                    status?: string;
+                    idempotencyKey?: string;
+                    /** Format: date-time */
+                    dueAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved record. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionDesign48Report22Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string;
+                    reason: string;
+                    patch?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The transitioned record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    tickDesign48Report22: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tick result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runDesign48Report22: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    op: string;
+                    body?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -115369,6 +119079,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    qualityNcrReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     workOrderSummary: {
         parameters: {
             query?: never;
@@ -115418,31 +119153,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    qualityNcrReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Preview verdict or draft; writes nothing. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     draftInitiationQualityAi: {
@@ -116051,6 +119761,862 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesEntitlementsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "license_entitlements" | "support_contract" | "diagnostics_package" | "offline_package" | "support_case_vendor";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesEntitlementsSaveInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseModuleAllowed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesModuleAllowed"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesUpdateTrustSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesUpdateTrustSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesUpdateTrustSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtectionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtectionSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesProtectionSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesLicenseImportSigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesImportSignedLicenseInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesImportSignedLicenseResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesReadinessStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listInstallerRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordInstallerRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordRunInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    activateSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessActivateLicenseInput"];
+            };
+        };
+        responses: {
+            /** @description The activated license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The revoked license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesSetupStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetupStepInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded step. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetupStep"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordBackupInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded backup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordSalesBackupDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordDrillInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestSalesBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded restore request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesAuditExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExports"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessAuditExportInput"];
+            };
+        };
+        responses: {
+            /** @description The export with its rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifySalesAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportVerify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sealSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The seal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditSeal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSla"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSaveSlaInput"];
+            };
+        };
+        responses: {
+            /** @description The saved plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSlaPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    openSalesCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessOpenCaseInput"];
+            };
+        };
+        responses: {
+            /** @description The opened case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSalesCaseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetCaseStatusInput"];
+            };
+        };
+        responses: {
+            /** @description The moved case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -126146,6 +130712,200 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getApprovalEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engine state; ETag carries the quoted integer version */
+            200: {
+                headers: {
+                    /** @description Quoted integer version */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No settings view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putApprovalEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    escalate_workdays?: number;
+                    stages: {
+                        [key: string]: unknown;
+                    }[];
+                    separation_of_duties?: components["schemas"]["SeparationOfDuties"];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            /** @description Not an all-regions settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApprovalDecisions: {
+        parameters: {
+            query?: {
+                area?: string;
+                register_key?: string;
+                subject_id?: string;
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Decision rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No approvals view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApprovalInbox: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inbox items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No approvals view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postApprovalEscalationTick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notices written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified: number;
+                    };
+                };
+            };
+            /** @description Not a settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     saveApprovalQuorumPolicy: {
@@ -138511,6 +143271,521 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
+    getGisOverview: {
+        parameters: {
+            query?: {
+                project_code?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createGisNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveGisNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignGisSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignGisSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveGisLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGisRoute: {
+        parameters: {
+            query?: {
+                network_id?: string;
+                lat?: number;
+                lon?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createGisFieldCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listGisFieldCollections: {
+        parameters: {
+            query?: {
+                state?: "pending" | "reviewed" | "accepted" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reviewGisFieldCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGisReport: {
+        parameters: {
+            query?: {
+                project_code?: string;
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createGisAiDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideGisAiDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGoogleMapsStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleGeocode: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleTile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer: "roadmap" | "satellite";
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMapGoogleKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMapGoogleKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getFieldFormQc: {
         parameters: {
             query?: never;
@@ -138646,49 +143921,250 @@ export interface operations {
         };
     };
     getAttendanceFieldOptions: {
-        parameters: { query: { site_id: string }; header?: never; path?: never; cookie?: never };
-        requestBody: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldOptions"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query: {
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFieldOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     attendanceClockInField: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["AttendanceClockInFieldInput"] } };
-        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceEntry"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceClockInFieldInput"];
+            };
+        };
+        responses: {
+            /** @description The punch with field_link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     linkAttendanceField: {
-        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkInput"] } };
-        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLink"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceFieldLinkInput"];
+            };
+        };
+        responses: {
+            /** @description The link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFieldLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getAttendanceFieldLinkConfig: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFieldLinkConfigState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
     };
     setAttendanceFieldLinkConfig: {
-        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigInput"] } };
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceFieldLinkConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFieldLinkConfigState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getAttendanceDistanceReport: {
-        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
-        requestBody: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceDistanceReport"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDistanceReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getAttendanceDistanceReportCsv: {
-        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
-        requestBody: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/csv": string } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getAttendanceFieldDashboard: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldDashboard"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Today. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFieldDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
     };
     attendanceFieldAskDraft: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { from: string; to: string } } };
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    from: string;
+                    /** Format: date */
+                    to: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getDashboardEhsPtw: {
         parameters: {
@@ -138742,4 +144218,4 @@ export interface operations {
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
-}
+};
