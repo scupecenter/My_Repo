@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  actionEscalation, decisionErrors, decisionFingerprint, evidencePackFingerprint,
-  initialStage, minutesFingerprint, nextStage, resolveSteeringSettings,
-  completenessDeficiencies, outcomeBinding, supportedOutcome, tallyVotes, verifyEvidencePack, voteEligibility,
+  actionEscalation, AUTOMATION_FLAGS, conditionEffectKind, decisionErrors, decisionFingerprint,
+  delegationCalc, effectKey, eventHash, evidencePackFingerprint, initialStage, loosenedKeys,
+  minutesFingerprint, nextStage, resolveSteeringSettings, resolveSteeringSettingsWithSources,
+  completenessDeficiencies, outcomeBinding, responseActivates, selfApprovalError, sha256Text,
+  supportedOutcome, tallyVotes, undecidedAction, verifyEventChain, verifyEvidencePack, voteEligibility,
   bridgeMeetingParticipants, connectBridgeErrors, decisionAlertPayload, minutesEvidenceEffect, voteWithoutMeeting,
   type CastVote, type EvidenceItem, type Member,
 } from "../src/steering-committee/steering-committee.rules";
@@ -140,7 +142,137 @@ describe("steering committee (item 11, migration 12340)", () => {
     expect(calls.join(" ")).toContain("steering_decide");
     await expect(svc.vote(auth, "not-a-uuid", { reason: "vote", choice: "approve", coi_declared: true })).rejects.toBeTruthy();
   });
+});
 
+describe("steering completion: delegation, settings, deadline, effects", () => {
+  it("computes delegation: +30d over a 14d limit is 16 over; +14d stays with PMO", () => {
+    const cfg = resolveSteeringSettings([]);
+    const over = delegationCalc(cfg, { kind: "change", schedule_delta_days: 30 });
+    expect(over).toMatchObject({ exceeds_pmo_delegation: true, schedule_over_days: 16 });
+    expect(delegationCalc(cfg, { kind: "change", schedule_delta_days: 14 }).exceeds_pmo_delegation).toBe(false);
+    expect(initialStage(cfg, false)).toBe("within_delegation");
+    const central = delegationCalc(cfg, { kind: "change", amount: 500, central_limit: 100 });
+    expect(central).toMatchObject({ exceeds_pmo_delegation: true, amount_over: 400, pmo_max_amount: 100 });
+    const always = resolveSteeringSettings([{ delegation: { ...cfg.delegation, kinds_always_committee: ["risk"] } }]);
+    expect(delegationCalc(always, { kind: "risk" }).exceeds_pmo_delegation).toBe(true);
+  });
+
+  it("resolves settings global<party<portfolio<committee<project<kind<role with sources; expired exception ignored", () => {
+    const { values, sources } = resolveSteeringSettingsWithSources([
+      { layer: "role", config: { quorum_pct: 90 } },
+      { layer: "party", config: { quorum_pct: 60, reminder_days_before: 5 } },
+      { layer: "portfolio", config: { quorum_pct: 65 } },
+      { layer: "committee", config: { quorum_pct: 70 } },
+      { layer: "project", config: { quorum_pct: 75 } },
+      { layer: "kind", config: { quorum_pct: 80 } },
+      { layer: "project", config: { quorum_pct: 10 }, is_exception: true, expires_at: "2020-01-01T00:00:00Z" },
+    ], "2026-12-17T00:00:00Z");
+    expect(values.quorum_pct).toBe(90);
+    expect(sources.quorum_pct.layer).toBe("role");
+    expect(values.reminder_days_before).toBe(5);
+    expect(sources.reminder_days_before.layer).toBe("party");
+    const parent = resolveSteeringSettings([]);
+    expect(loosenedKeys(parent, { quorum_pct: 25 })).toContain("quorum_pct");
+    expect(loosenedKeys(parent, { quorum_pct: 75 })).toEqual([]);
+    expect(loosenedKeys(parent, { prevent_self_approval: false })).toContain("prevent_self_approval");
+    expect(loosenedKeys(parent, { voting_deadline_days: 30 })).toContain("voting_deadline_days");
+  });
+
+  it("refuses late votes, structural presenter votes and alternate over cap", () => {
+    const cfg = resolveSteeringSettings([]);
+    expect(voteEligibility(members, "m1", cfg, today, true,
+      { deadline: "2026-12-17T10:00:00Z", now: "2026-12-17T11:00:00Z", choice: "approve" }))
+      .toMatchObject({ ok: false, error: "voting_deadline_passed" });
+    const withPresenterSeat = members.map((m) => m.user_id === "m1" ? { ...m } : m);
+    expect(voteEligibility(withPresenterSeat, "m1", cfg, today, true,
+      { presenter_id: "m1", choice: "approve" })).toMatchObject({ ok: false, error: "structural_conflict_presenter_cannot_vote" });
+    expect(voteEligibility(withPresenterSeat, "m1", cfg, today, true,
+      { presenter_id: "m1", choice: "recuse" }).ok).toBe(true);
+    const capped = members.map((m) => m.user_id === "m1" ? { ...m, alternate_max_amount: 10 } : m);
+    expect(voteEligibility(capped, "alt1", cfg, today, true, { amount: 100, kind: "change", choice: "approve" }))
+      .toMatchObject({ ok: false, error: "alternate_over_value_cap" });
+    const revoked = members.map((m) => m.user_id === "m2" ? { ...m, delegation_revoked_at: "2026-12-16T00:00:00Z" } : m);
+    expect(voteEligibility(revoked, "del2", cfg, today, true).ok).toBe(false);
+  });
+
+  it("weighted chair vote and tie-break resolve a tie once; without them it stays undecided", () => {
+    const votes: CastVote[] = [
+      { seat_user_id: "chair", voter_id: "chair", choice: "approve" },
+      { seat_user_id: "m1", voter_id: "m1", choice: "reject" },
+      { seat_user_id: "m2", voter_id: "m2", choice: "abstain" },
+    ];
+    const plain = resolveSteeringSettings([]);
+    expect(supportedOutcome(tallyVotes(members, votes, plain, today), plain)).toBeNull();
+    const weighted = resolveSteeringSettings([{ chair_weight: 2 }]);
+    const t = tallyVotes(members, votes, weighted, today);
+    expect(t).toMatchObject({ weighted_approve: 2, weighted_reject: 1, no_response: 1 });
+    expect(supportedOutcome(t, weighted)).toBe("approved");
+    const tie = resolveSteeringSettings([{ tie_break: "chair" }]);
+    expect(supportedOutcome(tallyVotes(members, votes, tie, today), tie)).toBe("approved");
+  });
+
+  it("advice review returns, responses never activate, self-approval needs a second approver", () => {
+    const cfg = resolveSteeringSettings([]);
+    expect(nextStage("pmo_review", "advice", cfg)).toBe("returned");
+    for (const k of ["opinion", "recommendation", "notification", "info_request", "info_reply"] as const) {
+      expect(responseActivates(k)).toBe(false);
+    }
+    expect(selfApprovalError(cfg, { decider_id: "chair", presenter_id: "chair", outcome: "approved" }))
+      .toBe("self_approval_forbidden");
+    expect(selfApprovalError(cfg, { decider_id: "chair", presenter_id: "chair", outcome: "approved", second_approver_id: "m1" }))
+      .toBeNull();
+    expect(selfApprovalError(cfg, { decider_id: "chair", presenter_id: "pm", outcome: "approved" })).toBeNull();
+    expect(decisionErrors("advice", tallyVotes(members, [
+      { seat_user_id: "chair", voter_id: "chair", choice: "advice" },
+    ], cfg, today), [], cfg)).toEqual([]);
+  });
+
+  it("undecided rounds re-present then escalate per settings; every automation flag exists", () => {
+    const cfg = resolveSteeringSettings([]);
+    expect(undecidedAction(cfg, 1)).toBe("re_present");
+    expect(undecidedAction(cfg, 3)).toBe("escalate");
+    const off = resolveSteeringSettings([{ automation: { ...cfg.automation, auto_re_present: false, auto_escalate: false } }]);
+    expect(undecidedAction(off, 1)).toBe("stay_undecided");
+    for (const f of AUTOMATION_FLAGS) expect(typeof cfg.automation[f]).toBe("boolean");
+    expect(AUTOMATION_FLAGS).toHaveLength(12);
+  });
+
+  it("effect keys are decision+kind and the event chain detects tampering", () => {
+    expect(effectKey("dec-1", conditionEffectKind("condition", 2))).toBe("dec-1:pmis_task:condition:2");
+    expect(sha256Text("change doc +30")).toMatch(/^[0-9a-f]{64}$/);
+    const e1 = { seq: 1, submission_id: "sub-1", event: "submitted", actor_id: "pm",
+      detail: { stage: "pmo_review" }, created_at: "2026-12-17T10:00:00Z", prev_hash: "0".repeat(64) };
+    const h1 = eventHash(e1);
+    const e2 = { seq: 2, submission_id: "sub-1", event: "decision_approved", actor_id: "chair",
+      detail: { outcome: "approved" }, created_at: "2026-12-17T11:00:00Z", prev_hash: h1 };
+    const chain = [{ ...e1, event_hash: h1 }, { ...e2, event_hash: eventHash(e2) }];
+    expect(verifyEventChain(chain)).toBe(true);
+    const tampered = [{ ...chain[0]!, detail: { stage: "committee" } }, chain[1]!];
+    expect(verifyEventChain(tampered)).toBe(false);
+  });
+
+  it("wires meeting, effect retry, export and the deep-link screen doors", async () => {
+    const calls: string[] = [];
+    const svc = new SteeringCommitteeService(
+      { tx: { $queryRaw: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
+      { require: async () => undefined } as never);
+    const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
+    const id = "00000000-0000-4000-8000-0000000000aa";
+    await svc.screen(auth, id);
+    await svc.meeting(auth, id, { reason: "session", mode: "virtual" });
+    await svc.retryEffects(auth, id, { reason: "retry delivery" });
+    await svc.exportEvents(auth, id);
+    await svc.respond(auth, id, { reason: "ask", kind: "info_request", note: "power evidence?" });
+    const joined = calls.join(" ");
+    for (const door of ["steering_committee_json", "steering_meeting_link", "steering_effects_retry",
+      "steering_events_export", "steering_respond"]) {
+      expect(joined).toContain(door);
+    }
+  });
+});
+
+describe("steering connect bridge (batch E, grafted)", () => {
   it("connect bridge: optional formal meeting, entitled participants only, vote without meeting", () => {
     const cfg = resolveSteeringSettings([]);
     expect(cfg.connect_bridge).toMatchObject({

@@ -5,8 +5,11 @@ import { createHash } from "node:crypto";
  * authority, two-way. Pure rules shared by the service pre-checks and the
  * journey test; the SQL doors in 12340 enforce the same rules in the
  * database, so a direct API call can never bypass them.
+ * Invariants that are not settings: silence is not approval, minutes are not
+ * a decision, advice/recommendation/opinion/notification/info-request never
+ * activate anything and never enter quorum.
  */
-export const MEMBER_ROLES = ["chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
+export const MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other"] as const;
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
@@ -16,11 +19,21 @@ export const VOTE_CHOICES = ["approve", "reject", "advice", "abstain", "recuse"]
 export type VoteChoice = (typeof VOTE_CHOICES)[number];
 export const DECISION_OUTCOMES = ["approved", "approved_with_conditions", "rejected", "returned", "advice", "deferred"] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
+export const RESPONSE_KINDS = ["opinion", "recommendation", "notification", "info_request", "info_reply"] as const;
+export type ResponseKind = (typeof RESPONSE_KINDS)[number];
+export const SETTINGS_LAYERS = ["global", "party", "portfolio", "committee", "project", "kind", "role"] as const;
+export type SettingsLayer = (typeof SETTINGS_LAYERS)[number];
+export const AUTOMATION_FLAGS = [
+  "auto_triage", "auto_notify", "auto_close_round", "auto_escalate", "auto_generate_tasks",
+  "auto_follow_up", "auto_close_decision", "auto_escalate_exception", "auto_re_present",
+  "auto_ack_escalation", "auto_effect_retry", "auto_baseline_effect",
+] as const;
+export type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
 
 export interface SteeringSettings {
   enabled: boolean;
-  quorum_pct: number;              // share of voting seats that must be represented
-  quorum_min: number;              // absolute floor of represented seats
+  quorum_pct: number;
+  quorum_min: number;
   require_chair_for_quorum: boolean;
   sponsor_votes: boolean;
   secretary_votes: boolean;
@@ -30,6 +43,8 @@ export interface SteeringSettings {
   allow_delegation: boolean;
   allow_alternate: boolean;
   decision_due_days: number;
+  voting_deadline_days: number;
+  ack_deadline_days: number;
   condition_due_days: number;
   reminder_days_before: number;
   escalate_after_days: number;
@@ -38,8 +53,34 @@ export interface SteeringSettings {
   sign_minutes: boolean;
   notify_members: boolean;
   show_on_mobile: boolean;
-  meeting_mode: "async" | "virtual" | "hybrid";
+  meeting_mode: "async" | "virtual" | "hybrid" | "physical";
   connect_bridge: ConnectBridgeSettings;
+  assurance_level: number;
+  assurance_floor: number;
+  chair_weight: number;
+  tie_break: "none" | "chair";
+  vice_chair_can_decide: boolean;
+  prevent_self_approval: boolean;
+  coi_structural_block: boolean;
+  nonbinding_requires_quorum: boolean;
+  nonbinding_min_represented: number;
+  on_undecided: "re_present" | "escalate" | "close_undecided";
+  max_voting_rounds: number;
+  require_evidence_acceptance: boolean;
+  baseline_effect_required: boolean;
+  effect_max_attempts: number;
+  effect_retry_minutes: number;
+  condition_task_def_id?: string | null;
+  condition_task_def_code?: string | null;
+  delegation: {
+    pmo_max_amount: number | null;
+    pmo_max_schedule_days: number | null;
+    currency: string | null;
+    kinds_always_committee: string[];
+    tolerance_pct: number;
+  };
+  channels: Record<string, unknown>;
+  automation: Record<AutomationFlag, boolean>;
 }
 /**
  * Connect bridge (batch E): the decision file and its quorum round may link
@@ -86,31 +127,120 @@ export const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
   sponsor_votes: false, secretary_votes: false,
   require_pmo_review: true, require_sponsor_review: false,
   require_coi_declaration: true, allow_delegation: true, allow_alternate: true,
-  decision_due_days: 14, condition_due_days: 30, reminder_days_before: 3,
+  decision_due_days: 14, voting_deadline_days: 7, ack_deadline_days: 3,
+  condition_due_days: 30, reminder_days_before: 3,
   escalate_after_days: 3, membership_warn_days: 30,
   sign_decision: true, sign_minutes: true, notify_members: true, show_on_mobile: true,
-  meeting_mode: "async", connect_bridge: { ...DEFAULT_CONNECT_BRIDGE },
+  meeting_mode: "async", connect_bridge: { ...DEFAULT_CONNECT_BRIDGE }, assurance_level: 1, assurance_floor: 0,
+  chair_weight: 1, tie_break: "none", vice_chair_can_decide: true,
+  prevent_self_approval: true, coi_structural_block: true,
+  nonbinding_requires_quorum: false, nonbinding_min_represented: 1,
+  on_undecided: "re_present", max_voting_rounds: 3,
+  require_evidence_acceptance: false, baseline_effect_required: true,
+  effect_max_attempts: 5, effect_retry_minutes: 60,
+  delegation: { pmo_max_amount: null, pmo_max_schedule_days: 14, currency: null, kinds_always_committee: [], tolerance_pct: 0 },
+  channels: { default: ["in_app"] },
+  automation: {
+    auto_triage: true, auto_notify: true, auto_close_round: true, auto_escalate: true,
+    auto_generate_tasks: true, auto_follow_up: true, auto_close_decision: true,
+    auto_escalate_exception: true, auto_re_present: true, auto_ack_escalation: true,
+    auto_effect_retry: true, auto_baseline_effect: true,
+  },
 };
-/** Scope priority, weakest first: global < committee < project/party < decision kind. */
+function mergeSettings(base: SteeringSettings, over: Partial<SteeringSettings>): SteeringSettings {
+  const out: SteeringSettings = {
+    ...base, ...over,
+    delegation: { ...base.delegation, ...(over.delegation ?? {}) },
+    channels: { ...base.channels, ...(over.channels ?? {}) },
+    automation: { ...base.automation, ...(over.automation ?? {}) },
+    connect_bridge: { ...base.connect_bridge, ...(over.connect_bridge ?? {}), meeting_required: false, alert_payload: "alert_link_only" },
+  };
+  return out;
+}
+/** Scope priority, weakest first: global < party < portfolio < committee < project < kind < role. */
 export function resolveSteeringSettings(scopes: Array<Partial<SteeringSettings> | null | undefined>): SteeringSettings {
-  const out: SteeringSettings = { ...DEFAULT_STEERING_SETTINGS, connect_bridge: { ...DEFAULT_CONNECT_BRIDGE } };
-  for (const s of scopes) if (s) for (const k of Object.keys(DEFAULT_STEERING_SETTINGS) as Array<keyof SteeringSettings>) {
-    if (s[k] === undefined) continue;
-    if (k === "connect_bridge") out.connect_bridge = { ...out.connect_bridge, ...(s.connect_bridge ?? {}) };
-    else (out as unknown as Record<string, unknown>)[k] = s[k];
-  }
-  out.connect_bridge.meeting_required = false;
-  out.connect_bridge.alert_payload = "alert_link_only";
+  let out: SteeringSettings = mergeSettings(DEFAULT_STEERING_SETTINGS, {});
+  for (const s of scopes) if (s) out = mergeSettings(out, s);
   out.quorum_pct = Math.min(100, Math.max(1, out.quorum_pct));
   out.quorum_min = Math.max(1, Math.floor(out.quorum_min));
+  out.chair_weight = Math.max(1, out.chair_weight);
   return out;
+}
+export interface SettingsSource { layer: SettingsLayer; row_id?: string; is_exception?: boolean; expires_at?: string | null }
+export function resolveSteeringSettingsWithSources(
+  scopes: Array<{ layer: SettingsLayer; config: Partial<SteeringSettings>; row_id?: string; is_exception?: boolean; expires_at?: string | null } | null | undefined>,
+  now: string = new Date().toISOString(),
+): { values: SteeringSettings; sources: Record<string, SettingsSource> } {
+  let values = mergeSettings(DEFAULT_STEERING_SETTINGS, {});
+  const sources: Record<string, SettingsSource> = {};
+  for (const k of Object.keys(DEFAULT_STEERING_SETTINGS)) sources[k] = { layer: "global" };
+  const ordered = [...scopes].filter(Boolean).sort(
+    (x, y) => SETTINGS_LAYERS.indexOf(x!.layer) - SETTINGS_LAYERS.indexOf(y!.layer));
+  for (const s of ordered) {
+    if (s!.expires_at && s!.expires_at <= now) continue; // expired exception never applies
+    values = mergeSettings(values, s!.config);
+    for (const k of Object.keys(s!.config)) {
+      sources[k] = { layer: s!.layer, row_id: s!.row_id, is_exception: s!.is_exception, expires_at: s!.expires_at };
+    }
+  }
+  values.quorum_pct = Math.min(100, Math.max(1, values.quorum_pct));
+  values.quorum_min = Math.max(1, Math.floor(values.quorum_min));
+  return { values, sources };
+}
+const HIGHER_TIGHTER = ["quorum_pct", "quorum_min", "assurance_level", "assurance_floor", "chair_weight", "nonbinding_min_represented"] as const;
+const LOWER_TIGHTER = ["decision_due_days", "voting_deadline_days", "ack_deadline_days", "condition_due_days", "escalate_after_days", "membership_warn_days", "max_voting_rounds"] as const;
+const TRUE_TIGHTER = ["require_chair_for_quorum", "require_pmo_review", "require_sponsor_review", "require_coi_declaration", "sign_decision", "sign_minutes", "prevent_self_approval", "coi_structural_block", "nonbinding_requires_quorum", "baseline_effect_required", "require_evidence_acceptance"] as const;
+const FALSE_TIGHTER = ["allow_delegation", "allow_alternate", "sponsor_votes", "secretary_votes"] as const;
+/** Keys a lower scope tries to loosen against its parent; loosening needs a
+ *  time-boxed exception with a second approver (enforced in the SQL door). */
+export function loosenedKeys(parent: SteeringSettings, next: Partial<SteeringSettings>): string[] {
+  const out: string[] = [];
+  for (const k of HIGHER_TIGHTER) if (next[k] !== undefined && Number(next[k]) < Number(parent[k])) out.push(k);
+  for (const k of LOWER_TIGHTER) if (next[k] !== undefined && Number(next[k]) > Number(parent[k])) out.push(k);
+  for (const k of TRUE_TIGHTER) if (next[k] === false && parent[k] === true) out.push(k);
+  for (const k of FALSE_TIGHTER) if (next[k] === true && parent[k] === false) out.push(k);
+  if (next.delegation?.pmo_max_amount != null && parent.delegation.pmo_max_amount != null
+    && next.delegation.pmo_max_amount > parent.delegation.pmo_max_amount) out.push("delegation.pmo_max_amount");
+  if (next.delegation?.pmo_max_schedule_days != null && parent.delegation.pmo_max_schedule_days != null
+    && next.delegation.pmo_max_schedule_days > parent.delegation.pmo_max_schedule_days) out.push("delegation.pmo_max_schedule_days");
+  return out;
+}
+
+/** Computed delegation: a manual exceeds flag never decides the route. */
+export interface DelegationCalc {
+  exceeds_pmo_delegation: boolean; reasons: string[];
+  amount_over: number | null; schedule_over_days: number | null;
+  pmo_max_amount: number | null; pmo_max_schedule_days: number | null;
+}
+export function delegationCalc(
+  cfg: SteeringSettings,
+  input: { kind: string; amount?: number | null; schedule_delta_days?: number | null; central_limit?: number | null },
+): DelegationCalc {
+  const d = cfg.delegation;
+  let maxAmount = d.pmo_max_amount;
+  if (input.central_limit != null) maxAmount = maxAmount == null ? input.central_limit : Math.min(maxAmount, input.central_limit);
+  const tol = 1 + (d.tolerance_pct ?? 0) / 100;
+  const reasons: string[] = [];
+  if (d.kinds_always_committee.includes(input.kind)) reasons.push("kind_always_committee");
+  if (input.amount != null && maxAmount != null && input.amount > maxAmount * tol) reasons.push("amount_over_pmo_limit");
+  if (input.schedule_delta_days != null && d.pmo_max_schedule_days != null
+    && input.schedule_delta_days > d.pmo_max_schedule_days * tol) reasons.push("schedule_over_pmo_limit");
+  return {
+    exceeds_pmo_delegation: reasons.length > 0, reasons,
+    amount_over: input.amount != null && maxAmount != null ? Math.max(input.amount - maxAmount, 0) : null,
+    schedule_over_days: input.schedule_delta_days != null && d.pmo_max_schedule_days != null
+      ? Math.max(input.schedule_delta_days - d.pmo_max_schedule_days, 0) : null,
+    pmo_max_amount: maxAmount, pmo_max_schedule_days: d.pmo_max_schedule_days,
+  };
 }
 
 export interface Member {
   user_id: string; role: MemberRole; status: "active" | "suspended" | "ended";
   term_start: string; term_end: string | null;
-  alternate_user_id?: string | null;
+  alternate_user_id?: string | null; alternate_max_amount?: number | null;
   delegate_user_id?: string | null; delegate_from?: string | null; delegate_to?: string | null;
+  delegate_max_amount?: number | null; delegate_kinds?: string[];
+  delegation_revoked_at?: string | null;
   coi_declared_at?: string | null;
 }
 const day = (iso: string) => iso.slice(0, 10);
@@ -121,86 +251,140 @@ export function membershipExpired(m: Member, today: string): boolean {
   return m.term_end !== null && day(m.term_end) < day(today);
 }
 export function roleVotes(role: MemberRole, cfg: SteeringSettings): boolean {
-  if (role === "chair" || role === "member") return true;
+  if (role === "chair" || role === "vice_chair" || role === "member") return true;
   if (role === "sponsor") return cfg.sponsor_votes;
   if (role === "pmo_secretary") return cfg.secretary_votes;
-  return false; // presenter and observer never vote
+  return false;
 }
 export interface VoteEligibility { ok: boolean; seat_user_id: string | null; via: "self" | "alternate" | "delegate" | null; error: string | null }
-/**
- * Who may cast a vote, and for which seat. An alternate or a time-boxed
- * delegate represents the member's seat (one seat, one vote); an expired or
- * suspended membership can neither vote nor be represented.
- */
-export function voteEligibility(members: Member[], voterId: string, cfg: SteeringSettings, today: string, coiDeclared: boolean): VoteEligibility {
+export function voteEligibility(
+  members: Member[], voterId: string, cfg: SteeringSettings, today: string, coiDeclared: boolean,
+  subject?: { presenter_id?: string; amount?: number | null; kind?: string; choice?: VoteChoice; deadline?: string | null; now?: string },
+): VoteEligibility {
+  if (subject?.deadline && subject.now && subject.now > subject.deadline) {
+    return { ok: false, seat_user_id: null, via: null, error: "voting_deadline_passed" };
+  }
+  if (cfg.coi_structural_block && subject?.presenter_id === voterId
+    && subject.choice && subject.choice !== "recuse" && subject.choice !== "abstain") {
+    return { ok: false, seat_user_id: null, via: null, error: "structural_conflict_presenter_cannot_vote" };
+  }
   const own = members.find((m) => m.user_id === voterId);
   if (own && roleVotes(own.role, cfg)) {
     if (!membershipActive(own, today)) return { ok: false, seat_user_id: null, via: null, error: membershipExpired(own, today) ? "membership_expired" : "membership_inactive" };
-    if (cfg.require_coi_declaration && !coiDeclared && !own.coi_declared_at) return { ok: false, seat_user_id: null, via: null, error: "coi_declaration_required" };
+    if (cfg.require_coi_declaration && !coiDeclared && !own.coi_declared_at && subject?.choice !== "recuse") {
+      return { ok: false, seat_user_id: null, via: null, error: "coi_declaration_required" };
+    }
     return { ok: true, seat_user_id: own.user_id, via: "self", error: null };
   }
   for (const m of members) {
     if (!roleVotes(m.role, cfg) || !membershipActive(m, today)) continue;
-    if (cfg.allow_alternate && m.alternate_user_id === voterId)
+    if (cfg.allow_alternate && m.alternate_user_id === voterId) {
+      if (m.alternate_max_amount != null && subject?.amount != null && subject.amount > m.alternate_max_amount) {
+        return { ok: false, seat_user_id: null, via: null, error: "alternate_over_value_cap" };
+      }
       return { ok: true, seat_user_id: m.user_id, via: "alternate", error: null };
-    if (cfg.allow_delegation && m.delegate_user_id === voterId && m.delegate_from && m.delegate_to
-      && day(m.delegate_from) <= day(today) && day(m.delegate_to) >= day(today))
+    }
+    if (cfg.allow_delegation && m.delegate_user_id === voterId && !m.delegation_revoked_at
+      && m.delegate_from && m.delegate_to
+      && day(m.delegate_from) <= day(today) && day(m.delegate_to) >= day(today)) {
+      if (m.delegate_max_amount != null && subject?.amount != null && subject.amount > m.delegate_max_amount) {
+        return { ok: false, seat_user_id: null, via: null, error: "delegate_over_value_cap" };
+      }
+      if (m.delegate_kinds?.length && subject?.kind && !m.delegate_kinds.includes(subject.kind)) {
+        return { ok: false, seat_user_id: null, via: null, error: "delegate_kind_not_allowed" };
+      }
       return { ok: true, seat_user_id: m.user_id, via: "delegate", error: null };
+    }
   }
   if (own) return { ok: false, seat_user_id: null, via: null, error: "role_cannot_vote" };
   return { ok: false, seat_user_id: null, via: null, error: "not_a_voting_member" };
 }
 
 export interface CastVote { seat_user_id: string; voter_id: string; choice: VoteChoice }
-export interface Tally { seats_total: number; represented: number; approve: number; reject: number; advice: number; abstain: number; recused: number; quorum_needed: number; quorum_met: boolean; chair_represented: boolean }
+export interface Tally {
+  seats_total: number; represented: number; approve: number; reject: number; advice: number;
+  abstain: number; recused: number; no_response: number; quorum_needed: number;
+  quorum_met: boolean; chair_represented: boolean; chair_choice: VoteChoice | null;
+  weighted_approve: number; weighted_reject: number;
+}
 export function tallyVotes(members: Member[], votes: CastVote[], cfg: SteeringSettings, today: string): Tally {
   const seats = members.filter((m) => roleVotes(m.role, cfg) && membershipActive(m, today));
   const seatIds = new Set(seats.map((m) => m.user_id));
+  const chair = seats.find((m) => m.role === "chair");
   const bySeat = new Map<string, CastVote>();
   for (const v of votes) if (seatIds.has(v.seat_user_id)) bySeat.set(v.seat_user_id, v);
   const count = (c: VoteChoice) => [...bySeat.values()].filter((v) => v.choice === c).length;
   const represented = [...bySeat.values()].filter((v) => v.choice !== "recuse").length;
   const quorum_needed = Math.max(cfg.quorum_min, Math.ceil((seats.length * cfg.quorum_pct) / 100));
-  const chair = seats.find((m) => m.role === "chair");
-  const chair_represented = !!chair && bySeat.has(chair.user_id) && bySeat.get(chair.user_id)!.choice !== "recuse";
+  const chairVote = chair ? bySeat.get(chair.user_id) : undefined;
+  const chair_represented = !!chairVote && chairVote.choice !== "recuse";
+  const weight = (v: CastVote) => (chair && v.seat_user_id === chair.user_id ? Math.max(1, cfg.chair_weight) : 1);
+  const weighted = (c: VoteChoice) => [...bySeat.values()].filter((v) => v.choice === c)
+    .reduce((sum, v) => sum + weight(v), 0);
   return {
     seats_total: seats.length, represented,
     approve: count("approve"), reject: count("reject"), advice: count("advice"),
     abstain: count("abstain"), recused: count("recuse"),
-    quorum_needed, chair_represented,
+    no_response: Math.max(seats.length - represented - count("recuse"), 0),
+    quorum_needed, chair_represented, chair_choice: chairVote?.choice ?? null,
+    weighted_approve: weighted("approve"), weighted_reject: weighted("reject"),
     quorum_met: represented >= quorum_needed && (!cfg.require_chair_for_quorum || chair_represented),
   };
 }
-/** The outcome the votes support; advice/deferred are chair-recorded, never a silent approval. */
-export function supportedOutcome(t: Tally): DecisionOutcome | null {
+/** The outcome the votes support; a tie stays undecided unless the chair
+ *  tie-break is configured. No response is neither approval nor abstention. */
+export function supportedOutcome(t: Tally, cfg: SteeringSettings = DEFAULT_STEERING_SETTINGS): DecisionOutcome | null {
   if (!t.quorum_met) return null;
-  if (t.approve > t.reject && t.approve > 0) return "approved";
-  if (t.reject >= t.approve && t.reject > 0) return "rejected";
+  if (t.weighted_approve > t.weighted_reject && t.approve > 0) return "approved";
+  if (t.weighted_reject > t.weighted_approve && t.reject > 0) return "rejected";
+  if (t.weighted_approve === t.weighted_reject && cfg.tie_break === "chair") {
+    if (t.chair_choice === "approve" && t.approve > 0) return "approved";
+    if (t.chair_choice === "reject" && t.reject > 0) return "rejected";
+  }
   if (t.advice > 0) return "advice";
   return null;
 }
-export function decisionErrors(outcome: DecisionOutcome, t: Tally, conditions: unknown[]): string[] {
+export function decisionErrors(
+  outcome: DecisionOutcome, t: Tally, conditions: unknown[],
+  cfg: SteeringSettings = DEFAULT_STEERING_SETTINGS,
+): string[] {
   const errors: string[] = [];
-  if (!t.quorum_met) errors.push("quorum_not_met");
-  const supported = supportedOutcome(t);
+  const binding = outcome === "approved" || outcome === "approved_with_conditions" || outcome === "rejected";
+  if (binding && !t.quorum_met) errors.push("quorum_not_met");
+  if (!binding && cfg.nonbinding_requires_quorum && !t.quorum_met) errors.push("quorum_not_met");
+  if (!binding && t.represented < cfg.nonbinding_min_represented) errors.push("nonbinding_min_represented_not_met");
+  const supported = supportedOutcome(t, cfg);
   if (outcome === "approved" || outcome === "approved_with_conditions") {
     if (supported !== "approved") errors.push("votes_do_not_support_approval");
   } else if (outcome === "rejected") {
     if (supported !== "rejected") errors.push("votes_do_not_support_rejection");
+  } else if (outcome === "advice" && t.advice === 0 && t.approve === 0) {
+    errors.push("advice_needs_advice_votes");
   }
   if (outcome === "approved_with_conditions" && conditions.length === 0) errors.push("conditions_required");
-  // A recommendation (advice), return, deferral or rejection creates no
-  // execution work and never activates a project: actions exist only on an
-  // approval (tasks/directions) or a conditional approval (conditions).
-  if (conditions.length > 0 && outcome !== "approved_with_conditions" && outcome !== "approved")
+  if (conditions.length > 0 && outcome !== "approved_with_conditions" && outcome !== "approved") {
     errors.push("actions_only_on_approval");
+  }
   return errors;
+}
+/** The presenter-chair never approves alone; break-glass needs a second approver. */
+export function selfApprovalError(
+  cfg: SteeringSettings,
+  input: { decider_id: string; presenter_id: string; outcome: DecisionOutcome; second_approver_id?: string | null },
+): string | null {
+  if (!cfg.prevent_self_approval) return null;
+  if (input.decider_id !== input.presenter_id) return null;
+  if (input.outcome !== "approved" && input.outcome !== "approved_with_conditions") return null;
+  if (!input.second_approver_id || input.second_approver_id === input.decider_id
+    || input.second_approver_id === input.presenter_id) return "self_approval_forbidden";
+  return null;
 }
 
 export interface EvidenceItem { kind: EvidenceKind; ref: string; version_label: string; sha256: string; status?: string }
 export const SHA256_RE = /^[0-9a-f]{64}$/;
-/** Fingerprint of the exact evidence pack a decision rests on. Any tampered
- *  version changes it, so a decision never silently inherits a changed pack. */
+export function sha256Text(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
 export function evidencePackFingerprint(items: EvidenceItem[]): string {
   const lines = items.filter((i) => (i.status ?? "current") === "current")
     .map((i) => `${i.kind}|${i.ref}|${i.version_label}|${i.sha256.toLowerCase()}`).sort();
@@ -216,14 +400,43 @@ export function decisionFingerprint(input: { submission_id: string; outcome: Dec
 export function minutesFingerprint(decisionSha256: string, minutesText: string): string {
   return createHash("sha256").update(`${decisionSha256}\n${minutesText.trim()}`).digest("hex");
 }
-/** Chain stage after a review act: presenter -> PMO -> sponsor (when required) -> committee. */
+/** One external effect, one key: decision_id + effect_kind. */
+export function effectKey(decisionId: string, effectKind: string): string {
+  return `${decisionId}:${effectKind}`;
+}
+export function conditionEffectKind(kind: string, index: number): string {
+  return `pmis_task:${kind}:${index}`;
+}
+/** Hash-chained event register: tampering with a detail breaks verification. */
+export interface ChainEvent {
+  seq: number; submission_id: string; event: string; actor_id: string | null;
+  detail: unknown; created_at: string; prev_hash: string; event_hash: string;
+}
+export function eventHash(e: Omit<ChainEvent, "event_hash">): string {
+  return sha256Text([e.prev_hash, String(e.seq), e.submission_id, e.event,
+    e.actor_id ?? "", JSON.stringify(e.detail), e.created_at].join("|"));
+}
+export function verifyEventChain(events: ChainEvent[]): boolean {
+  let prev = "0".repeat(64);
+  for (const e of [...events].sort((x, y) => x.seq - y.seq)) {
+    if (e.prev_hash !== prev) return false;
+    // SQL stores detail as jsonb text; the pure check re-hashes the canonical
+    // detail the caller supplies, so a tampered detail fails here too.
+    if (eventHash(e) !== e.event_hash) return false;
+    prev = e.event_hash;
+  }
+  return true;
+}
+/** Chain stage after a review act. Advice returns to the presenter as a
+ *  recommendation; it never advances as a pass. */
 export function nextStage(stage: string, act: "pass" | "return" | "advice", cfg: SteeringSettings): string {
-  if (act === "return") return "returned";
+  if (act === "return" || act === "advice") return "returned";
   if (stage === "pmo_review") return cfg.require_sponsor_review ? "sponsor_review" : "committee";
   if (stage === "sponsor_review") return "committee";
   return stage;
 }
-export function initialStage(cfg: SteeringSettings): string {
+export function initialStage(cfg: SteeringSettings, exceedsDelegation = true): string {
+  if (!exceedsDelegation) return "within_delegation";
   if (cfg.require_pmo_review) return "pmo_review";
   if (cfg.require_sponsor_review) return "sponsor_review";
   return "committee";
@@ -236,14 +449,24 @@ export function actionEscalation(dueAt: string, today: string, cfg: SteeringSett
   if (days <= cfg.reminder_days_before) return "due_soon";
   return "open";
 }
-
-/** Binding outcomes change the subject's state; advice is a non-binding
- *  recommendation back to the raising level and activates nothing. */
+/** What the tick does with an expired round, from the frozen settings. */
+export function undecidedAction(
+  cfg: SteeringSettings, round: number,
+): "re_present" | "escalate" | "stay_undecided" {
+  if (!cfg.automation.auto_close_round) return "stay_undecided";
+  if (cfg.on_undecided === "re_present" && cfg.automation.auto_re_present && round < cfg.max_voting_rounds) {
+    return "re_present";
+  }
+  if (cfg.automation.auto_escalate) return "escalate";
+  return "stay_undecided";
+}
 export function outcomeBinding(outcome: DecisionOutcome): boolean {
   return outcome === "approved" || outcome === "approved_with_conditions" || outcome === "rejected";
 }
-/** PMO raises only what exceeds its delegation, with a complete file:
- *  deficiencies return to the presenter before any vote. */
+/** Responses are registered and notified only: no quorum, no activation. */
+export function responseActivates(_kind: ResponseKind): boolean {
+  return false;
+}
 export interface Completeness { evidence_pinned: boolean; deviation_summary: boolean; risks: boolean; options: boolean; recommendation: boolean }
 export function completenessDeficiencies(c: Completeness): string[] {
   return (Object.keys(c) as Array<keyof Completeness>).filter((k) => !c[k]);
@@ -293,11 +516,11 @@ export function bridgeMeetingParticipants(
   };
   for (const m of members) {
     if (!membershipActive(m, today)) continue;
-    if (m.role === "chair" || m.role === "member" || m.role === "pmo_secretary") add(m.user_id, "required");
+    if (m.role === "chair" || m.role === "vice_chair" || m.role === "member" || m.role === "pmo_secretary") add(m.user_id, "required");
     else if (m.role === "sponsor" && b.invite_sponsor) add(m.user_id, "required");
     else if (m.role === "observer" && b.invite_observers) add(m.user_id, "optional");
     else if (m.role === "presenter" && b.invite_presenter) add(m.user_id, "required");
-    if (b.invite_alternates_delegates && (m.role === "chair" || m.role === "member")) {
+    if (b.invite_alternates_delegates && (m.role === "chair" || m.role === "vice_chair" || m.role === "member")) {
       if (m.alternate_user_id) add(m.alternate_user_id, "optional");
       if (m.delegate_user_id && m.delegate_from && m.delegate_to
           && day(m.delegate_from) <= day(today) && day(m.delegate_to) >= day(today))

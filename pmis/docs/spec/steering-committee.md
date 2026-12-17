@@ -319,3 +319,56 @@ a steering decision; the signed steering decision exits once, here, through
 the framework. One failing destination never blocks the others: its
 failure is recorded on the ledger and retried within the bounded window
 while the remaining channels deliver.
+
+## Completion (2026-12-17): delegation, effects, Connect, delivery
+- Delegation is computed, never claimed: amount/schedule delta against the
+  `delegation` settings (default PMO schedule limit 14 days) capped by the
+  central `approvals.limits` register; within delegation the file stays with
+  PMO (`within_delegation`, invisible to the committee), over it the excess
+  is calculated on the file (e.g. +30 days = 16 over).
+- Settings resolve global < party < portfolio < committee < project <
+  decision kind < role, each key with its source layer visible; a narrower
+  layer may only tighten — loosening needs an expiring exception with a
+  second approver and a reason, and an expired exception is ignored. The
+  resolved snapshot is frozen on the submission, voting round and decision;
+  every settings write is historised. Chair weight, tie-break, vice-chair,
+  self-approval prevention (break-glass with an independent second
+  approver), structural presenter conflict, alternate/delegate value and
+  kind caps with immediate revocation, and the assurance floor (0-3) are
+  settings. Assurance >= 2 requires a verified e-sign proof on the same
+  fingerprint or the decision fails closed; the signature label is
+  `internal_seal` unless a digital proof verifies — a hash is never called
+  a digital signature. The approval stamp exists for approvals only.
+- Votes after the round deadline are refused; one tally function serves
+  decide, the tick, the quorum trigger and the screen. Responses
+  (opinion/recommendation/notification/info_request/info_reply) never enter
+  quorum and never activate anything; an unacknowledged decision escalates
+  after its ack deadline.
+- Decision effects are idempotent (`decision_id:effect_kind`): each
+  condition becomes exactly one PMIS task (linked or created on the
+  configured task definition, owner in ball-in-court); an approved change
+  creates one CCB change request + approval decision, preserves the
+  previous baseline as superseded and refreezes the new one at the proposed
+  date; escalation hands off to the next level. A failed effect is visible
+  as `effect_delivery_failed` with reason, attempts, next retry and
+  escalation — the decision stands, nothing is duplicated, and retry (tick
+  or `POST .../effects/retry`) is safe. The decision never closes while an
+  effect is undelivered.
+- Connect bridge: `POST .../meeting` creates or links one Connect session
+  from the file (agenda, frozen evidence, members with roles); async voting
+  needs no meeting. Minutes are narrative evidence synced onto the file —
+  never a second decision or quorum — and editing them after freeze breaks
+  the pack and suspends/re-presents like any evidence change.
+- Notifications follow event x role x party channel settings with a
+  delivery ledger (`steering_notifications`) and deep links
+  (`?submission=<id>`); in-app delivery is real, external channels are
+  recorded `pending_external` until the external carrier lands. Decision
+  events always include in-app.
+- `steering_events` is append-only and hash-chained (sequence, previous
+  hash, dedupe key); `GET .../export` returns the file, decision, effects,
+  delivery ledger and the chain with its verification result. Evidence
+  fingerprints are computed server-side when document text is supplied.
+- The automation tick is scheduled server-side (hourly jobs step, registry
+  code `steering_committee`); every deadline comes from the frozen
+  snapshot and every automation flag gates its own behaviour. The manual
+  tick endpoint is run-now only.
