@@ -25,9 +25,9 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
 
 ## MB-04 Proof tasks need the in-app camera
 - **Given** a proof slot (MOS proof on B8, B9 and D5, and QC fix photos)
-  **When** a file without the in-app camera signature is uploaded once the mobile app is live
+  **When** a file without the in-app camera signature is uploaded while the admin switch `qc.require_in_app_camera` is on (default false, meant to stay off until the mobile app is live)
   **Then** it is refused.
-  **And** before the mobile app is live, the web upload is allowed. The switch is an admin setting.
+  **And** while the switch is off, the web upload is allowed.
   - ASSUMPTION: this admin setting and the web upload until go-live.
 - **Built (migration 7222):** the admin setting `qc.web_upload_allowed` (`web_upload_allowed` in `/settings/documents-qc`, default true = web upload allowed until go-live; Settings > Documents > Media > Photo proof; a change needs a reason and is audited). When it is false, a snag fix photo and a file of a camera-only photo slot (`photo_rules.camera_only`) are refused with 422 `file_rejected`, reason `camera_signature_required`, unless the upload carries the camera signature: the `in_app_camera` flag together with a valid `stamp` (MB-02). Limit: the signature is made by the client, so it keeps the web form out and does not stop someone who scripts the request.
 

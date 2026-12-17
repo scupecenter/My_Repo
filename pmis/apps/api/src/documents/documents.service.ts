@@ -1,5 +1,5 @@
-import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../media/photo-stamp';
-import { GeoService } from '../media/geo.service';
+import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../common/photo-stamp';
+import { GeoService } from './geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -12,13 +12,13 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, UserRefDto } from './task-view.service';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
-import { thumbKeysOf } from '../media/thumbs';
+import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 
@@ -70,7 +70,7 @@ export interface DocumentSlotDto {
   can_upload: boolean;
   blank_form_file_id: string | null;
   valid_to: string | null;
-  /** Q226: the rule of this conditional document waits for data GSDN Workspace does not have yet (no approved Procurement order): the task cannot be approved. */
+  /** Q226: the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order): the task cannot be approved. */
   determination_pending: boolean;
   /** Q229: the slot kept the approval of the previous version of its record (setting documents.new_version_inherit). */
   inherited_approval: boolean;
@@ -796,6 +796,17 @@ export class DocumentsService {
     return { formats: pr && Array.isArray(pr.formats) && pr.formats.length > 0 ? pr.formats.map((x) => x.toUpperCase()) : null, maxMb: pr && typeof pr.max_size_mb === 'number' ? pr.max_size_mb : null };
   }
 
+  /**
+   * Item 20 (1902): the one SQL test for "may this caller get a restricted file in bulk or as a preview". A restricted file is for the
+   * System Admin, its uploader or a holder of document_types view in its region (all regions when the right is not region-limited); a task
+   * holder opens it one by one through download(), where the database gate (doc_restricted_gate) decides. Aliases: f = document_files,
+   * s = document_slots, dt = document_types. Used by the zip export and by the media gallery, its thumbnails and its zip export.
+   */
+  async classificationOkSql(): Promise<Prisma.Sql> {
+    const dview = await this.access.regions('document_types', 'view');
+    return Prisma.sql`(dt.classification <> 'restricted' OR coalesce(app_actor_is_system_admin(), false) OR f.uploaded_by = app_actor() OR ${dview === null}::boolean OR s.region_id = ANY(${dview ?? []}::int[]))`;
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
@@ -915,7 +926,7 @@ export class DocumentsService {
       if (v === undefined) return [];
       return (Array.isArray(v) ? v : [v]).map((x) => String(x)).filter((x) => x !== '');
     };
-    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : NaN));
+    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : Number.NaN));
     if (regionIds.some(Number.isNaN)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
     if (regionIds.length > 0) conds.push(Prisma.sql`s.region_id = ANY(${regionIds}::int[])`);
     const stage = oneParam(q, 'stage_code');

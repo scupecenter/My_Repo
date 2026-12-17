@@ -1,6 +1,6 @@
-import { GeoService } from '../media/geo.service';
-import { readMediaGeo } from '../media/geo';
-import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../media/photo-stamp';
+import { GeoService } from '../documents/geo.service';
+import { readMediaGeo } from '../documents/geo';
+import { CAMERA_SIGNATURE_DETAIL, burnStamp, hasCameraSignature, parseStamp, serverStamp } from '../common/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -19,7 +19,7 @@ import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
 /**
  * QC snags and the photos of their fix (owner answers Q131 / Q132, owner-answers-2026-11-04.md "Documents and QC"), with the P6 follow-up of the owner answers of
@@ -27,9 +27,9 @@ import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/t
  * snag (D230b), all-members L2 (Q231), the EXIF tolerance setting and pending evidence (Q232), and the link with the Quality register record (Q234).
  * Every write is a SECURITY DEFINER function (qc_*); this service only checks the bytes and reads.
  */
-export const QC_MODULE = 'quality';
+const QC_MODULE = 'quality';
 /** Default of the setting qc.exif_tolerance_hours (Q232); the database reads the setting itself. */
-export const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
+const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
 
 const STATE_OUT: Record<string, string> = { open: 'open', fix_uploaded: 'fix_submitted', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
 const STATE_IN: Record<string, string> = { open: 'open', fix_submitted: 'fix_uploaded', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
@@ -87,7 +87,7 @@ const severitiesBody = z
   })
   .strict();
 const settingsBody = z
-  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), web_upload_allowed: z.boolean().optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional() })
+  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), web_upload_allowed: z.boolean().optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(), require_in_app_camera: z.boolean().optional() })
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
@@ -274,6 +274,7 @@ export class SnagsService {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
       geofence_radius_m: j.geofence_radius_m,
+      require_in_app_camera: j.require_in_app_camera,
       web_upload_allowed: j.web_upload_allowed,
       exif_time_zone: 'Africa/Tripoli',
       // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
@@ -506,6 +507,10 @@ export class SnagsService {
     const reject = (reason: string, msg: string, extra: Record<string, unknown> = {}): never => {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason, ...extra }, errors: [{ path: '/file', code: reason, message: msg }] });
     };
+    // MB-04: with the switch qc.require_in_app_camera on (Settings > Documents > Media), a photo not marked as taken with the in-app camera is refused (default off)
+    if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
+      reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
+    }
     if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
       throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
     }
@@ -603,7 +608,7 @@ export class SnagsService {
   async transition(auth: AuthContext, id: string, action: 'submit' | 'review' | 'approve' | 'reject', ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     await this.snagRow(auth, id);
-    let note: string | null = null;
+    let note: string | null;
     let photos: string | null = null;
     if (action === 'reject') {
       const b = (raw ?? {}) as { note?: unknown };
