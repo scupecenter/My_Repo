@@ -40,10 +40,14 @@ describe('settings guard of the M-series doors (4089)', () => {
     await db.query('BEGIN');
     await beginAs(db, userId);
     await refuse(`SELECT admin_set_meetings_features('{"enabled": true}'::jsonb, 'switch it on for a trial', NULL)`);
-    // a direct write is refused for the application role (the guard lets only the definer path and the migration role write the key);
-    // the test connection is a member of the migration role, so the write is tried as the application role, as the other guarded-key tests do
-    await refuse(`SET LOCAL ROLE pmis_app; UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'meetings.features'`);
-    await refuse(`SET LOCAL ROLE pmis_app; DELETE FROM settings WHERE key = 'meetings.features'`);
+    // A direct write is refused for the application role (the guard lets only the definer path and the migration role
+    // write the key), even in an admin session: the settings row is visible to an admin context, so the UPDATE reaches
+    // the guard trigger and is refused there. Tried as sham_app, the login application role (pmis_app is the NOLOGIN
+    // alias holding the blanket grants under alias-fed grants; under a non-admin context the row is not visible at
+    // all and the write silently affects 0 rows instead of being refused, which proved nothing).
+    await beginAs(db, adminId);
+    await refuse(`SET LOCAL ROLE sham_app; UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'meetings.features'`);
+    await refuse(`SET LOCAL ROLE sham_app; DELETE FROM settings WHERE key = 'meetings.features'`);
     await db.query('ROLLBACK');
 
     await db.query('BEGIN');

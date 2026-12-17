@@ -11,6 +11,12 @@
 //     to sham_app, so a REVOKE that names only pmis_app leaves sham_app's own grant in place. Applies to db/sql/app_grants.sql and every
 //     migration; statements already on main are in the baseline as revoke_single_role:<file>:<hash>. Function, schema and sequence
 //     REVOKEs are not checked (those rights reach sham_app through the pmis_app membership, which the REVOKE does remove).
+//  6. Alias-fed grants: the blanket table rights in app_grants.sql go to the NOLOGIN alias pmis_app and reach
+//     sham_app through the 8853 membership, after a preamble that clears sham_app's direct rights, so a REVOKE
+//     that names pmis_app alone is effective for sham_app too. The blanket must target pmis_app and follow the
+//     preamble, and a narrowing REVOKE in app_grants.sql that names only one role is a finding (the preamble's
+//     ALL TABLES / ALL SEQUENCES / ALL FUNCTIONS forms are exempt, by design). Historical single-role REVOKEs in
+//     migrations stay under rule 5 and its hash baseline.
 //  4. Every table named in a REVOKE of app_grants.sql exists after the migrations: the file runs after GRANT ... ON ALL
 //     TABLES, so a REVOKE on a renamed or dropped table stops it with the broad grant already applied (fail open).
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
@@ -172,6 +178,23 @@ for (const dir of dirs) {
   }
 }
 
+// Rule 6: alias-fed grants. The blanket table rights go to the NOLOGIN alias pmis_app and reach sham_app through
+// the 8853 membership; a preamble first clears sham_app's direct rights, so a REVOKE that names pmis_app alone is
+// effective for sham_app too. The blanket must therefore target pmis_app and follow the preamble, and a narrowing
+// REVOKE in app_grants.sql names BOTH roles (a sham_app-only one is a no-op under the membership, a pmis_app-only
+// one is covered by the catch-all; both are findings so new lines stay dual). Migration REVOKEs stay rule 5.
+{
+  const blanketSham = /GRANT\s+SELECT,\s*INSERT,\s*UPDATE,\s*DELETE\s+ON\s+ALL\s+TABLES\s+IN\s+SCHEMA\s+public\s+TO\s+sham_app\b/i.test(grantsSql);
+  const blanketIdx = grantsSql.search(/GRANT\s+SELECT,\s*INSERT,\s*UPDATE,\s*DELETE\s+ON\s+ALL\s+TABLES\s+IN\s+SCHEMA\s+public\s+TO\s+pmis_app\b/i);
+  const preambleIdx = grantsSql.search(/REVOKE\s+ALL\s+ON\s+ALL\s+TABLES\s+IN\s+SCHEMA\s+public\s+FROM\s+sham_app\s*;/i);
+  if (blanketSham) findings.push('alias_fed:blanket_targets_sham_app');
+  if (blanketIdx < 0) findings.push('alias_fed:blanket_missing');
+  if (preambleIdx < 0 || (blanketIdx >= 0 && preambleIdx > blanketIdx)) findings.push('alias_fed:preamble_missing_or_late');
+  const single = /REVOKE\s+(?:ALL|[^;]*?\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b[^;]*?)\s+ON\s+(?!(?:ALL\s+)?(?:TABLES|SEQUENCES|FUNCTIONS|SCHEMA|SEQUENCE|FUNCTION)\b)([^;]+?)\s+FROM\s+(sham_app|pmis_app)\s*;/gis;
+  for (const m of grantsSql.matchAll(single))
+    findings.push(`single_role_revoke:app_grants:${m[2]}:${m[1].trim().replace(/\s+/g, ' ')}`);
+}
+
 const fresh = findings.filter((f) => !baseline.has(f));
 const stale = [...baseline].filter((b) => !findings.includes(b));
 if (stale.length) console.log(`db grants: ${stale.length} baseline line(s) are fixed now; remove them: ${stale.join(', ')}`);
@@ -187,7 +210,11 @@ if (blocking.length) {
     else if (f.startsWith('revoke_missing_table:'))
       console.error(`  - ${f}: app_grants.sql revokes on a table that no longer exists (renamed or dropped). The script stops there after granting every table. Rename the REVOKE in the same change.`);
     else if (f.startsWith('revoke_single_role:'))
-      console.error(`  - ${f}: a table REVOKE from pmis_app that does not name sham_app. app_grants.sql grants sham_app directly, so the right stays. Write "FROM sham_app, pmis_app" (guard the sham_app part with a pg_roles check inside a migration DO block).`);
+      console.error(`  - ${f}: a table REVOKE from pmis_app that does not name sham_app. the dual form is the rule for new lines (under the alias-fed grants a pmis_app-only REVOKE is effective, but a forgotten sham_app name hides the intent). Write "FROM sham_app, pmis_app" (guard the sham_app part with a pg_roles check inside a migration DO block).`);
+    else if (f.startsWith('alias_fed:'))
+      console.error(`  - ${f}: alias-fed grants broken. The blanket table rights go to pmis_app (sham_app inherits through the 8853 membership) after the preamble that clears sham_app's direct rights. See db/sql/app_grants.sql.`);
+    else if (f.startsWith('single_role_revoke:'))
+      console.error(`  - ${f}: write-narrowing REVOKE in app_grants.sql names only one app role. Name BOTH sham_app and pmis_app (a sham_app-only REVOKE is a no-op under the alias-fed grants).`);
     else if (f.startsWith('search_path:'))
       console.error(`  - ${f}: SECURITY DEFINER without SET search_path. Add "SET search_path = pg_catalog, public".`);
     else
