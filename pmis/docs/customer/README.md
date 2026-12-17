@@ -20,6 +20,8 @@
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [bi-feed.md](bi-feed.md) | تغذية BI: توصيل أداة التقارير | BI feed: connect Power BI, Tableau, Excel and other reporting tools (off by default) |
+| [bi-feed-ar.md](bi-feed-ar.md) | تغذية BI: توصيل أداة التقارير (بالعربية) | BI feed connect guide (Arabic) |
 | [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
 | [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
 | [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
@@ -78,7 +80,6 @@
 | [report-center.md](report-center.md) | Report Center |
 | [record-links.md](record-links.md) | Links between records |
 | [settings-bundle-and-registry.md](settings-bundle-and-registry.md) | Settings bundle and Settings registry |
-| [bi-feed.md](bi-feed.md) | Report feed for business intelligence tools |
 | [settings-redesign.md](settings-redesign.md) | Settings screens, the new look |
 | [assistant.md](assistant.md) | Assistant |
 | [files-panel.md](files-panel.md) | Files panel |
