@@ -673,7 +673,7 @@ export class ReportsService {
     if (!cfg.enabled) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
-    await this.dashboardScope(p);
+    const { effectiveRegion } = await this.dashboardScope(p);
     const sectionDefs = boardPackSections(cfg);
     const readable = new Set((await this.library()).items.map((i) => i.key));
     const narratives = p.narratives ?? {};
