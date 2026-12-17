@@ -1,6 +1,6 @@
 # R-1: the warehouse item of a Contract Quantities line is a checked link
 
-Status: draft. Migration 3310 (contract 0.15.3310). Independent of #1951 (B1) in code; it protects the key B1 and #980 match on.
+Status: open PR. Migration 3310 (contract 0.15.3310). Independent of #1951 (B1) in code; it protects the key B1 and #980 match on.
 
 ## Problem
 `contract_boq.warehouse_item_id` (migration 1130) was free text. B1 matches it by the item id, so a typo silently dropped the line from the contract baseline and from the reconciliation, with no error and no report (warehouse_items is not a register, so register_links cannot check it).
