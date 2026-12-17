@@ -173,6 +173,25 @@ export class DbDoorService extends DoorService {
     super(db);
   }
 
+  /** Raw rows in the request transaction, no error mapping (door errors surface as-is). */
+  async queryRows<T>(sql: Prisma.Sql): Promise<T>;
+  async queryRows<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T>;
+  async queryRows<T>(sql: Prisma.Sql | TemplateStringsArray, ...values: unknown[]): Promise<T> {
+    return this.db.tx.$queryRaw<T>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
+  }
+
+  /** Raw execute in the request transaction, no error mapping. */
+  async execute(sql: Prisma.Sql): Promise<number>;
+  async execute(strings: TemplateStringsArray, ...values: unknown[]): Promise<number>;
+  async execute(sql: Prisma.Sql | TemplateStringsArray, ...values: unknown[]): Promise<number> {
+    return this.db.tx.$executeRaw(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
+  }
+
+  /** The database handle for constructing a persisted store owned by its module (the store itself is the door consumer). */
+  database(): DbService {
+    return this.db;
+  }
+
   /** The savepoint `AS j` door shape with the caller's savepoint name, answering null when no row answers. */
   callJSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
     return runDbDoor(this.db, savepoint, sql, null, false, 'j');
