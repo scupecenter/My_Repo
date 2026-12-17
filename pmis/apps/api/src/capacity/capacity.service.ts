@@ -44,8 +44,8 @@ export interface CapacityPlanSettingsDto {
   can_edit: boolean;
 }
 
-export type CapacityStatus = 'none' | 'ok' | 'tight' | 'over';
-export interface CapacityCell { capacity_days: number; demand_days: number; load_pct: number | null; status: CapacityStatus }
+type CapacityStatus = 'none' | 'ok' | 'tight' | 'over';
+interface CapacityCell { capacity_days: number; demand_days: number; load_pct: number | null; status: CapacityStatus }
 export interface CapacityPlanDto {
   horizon_weeks: number;
   weeks: string[];
@@ -71,7 +71,7 @@ export interface CapacityPeopleDto {
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 /** Load statuses: up to 85 % ok, up to 100 % tight, above 100 % over; demand with no capacity is over. */
-export function cellOf(capacity: number, demand: number): CapacityCell {
+function cellOf(capacity: number, demand: number): CapacityCell {
   const c = round1(capacity), d = round1(demand);
   if (c === 0 && d === 0) return { capacity_days: 0, demand_days: 0, load_pct: null, status: 'none' };
   if (c === 0) return { capacity_days: 0, demand_days: d, load_pct: null, status: 'over' };
