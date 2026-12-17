@@ -2,7 +2,7 @@ import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
 import { MasterExportService } from './master-export.service';
@@ -76,6 +76,24 @@ export class ExportsController {
   @Get('deliveries/:id')
   getDelivery(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.deliveries.get(auth, id);
+  }
+
+  /** Trust item 15: verify an issued report seal (signed-in door; public door is a per-report setting, off by default). */
+  @Get('seal/verify')
+  verifySeal(@Query('seal') seal: string) {
+    return this.deliveries.verifySeal(seal ?? '');
+  }
+
+  @Public()
+  @Get('seal/public-verify')
+  publicVerifySeal(@Query('seal') seal: string) {
+    return this.deliveries.verifySeal(seal ?? '', { publicDoor: true });
+  }
+
+  @Post('seal/:id/revoke')
+  @HttpCode(200)
+  revokeSeal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.deliveries.revokeSeal(auth, id, body);
   }
 
   @ExportAction()

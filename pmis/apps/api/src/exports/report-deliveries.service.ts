@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
@@ -6,6 +6,10 @@ import { problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { NotificationCenterService } from '../notifications/notification-center.service';
+import {
+  normalizeReportSealSettings, sealPolicyFor, sealReport, sealVerifyPath, verifySealedReport,
+} from './report-seal';
 
 /**
  * The delivery register (10000, R1-1, 0813) on the scheduled export engine (Path B): every report run — manual,
@@ -53,7 +57,7 @@ const COLS = Prisma.sql`d.id::text AS id, d.report_key, d.schedule_id::text AS s
 
 @Injectable()
 export class ReportDeliveriesService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, @Optional() private readonly center?: NotificationCenterService) {}
 
   /** GET /exports/deliveries: the caller's own deliveries, newest first. */
   async list(auth: AuthContext, q: Record<string, unknown>) {
@@ -91,7 +95,8 @@ export class ReportDeliveriesService {
     const contacts = await this.db.tx.$queryRaw<{ id: string; company_name: string | null; contact_name: string | null; email: string; status: string; error: string | null; sent_at: Date | null }[]>(Prisma.sql`
       SELECT c.id::text AS id, c.company_name, c.contact_name, c.email, c.status, c.error, c.sent_at
       FROM report_delivery_contacts c WHERE c.delivery_id = ${u}::uuid ORDER BY c.created_at`);
-    return { ...rows[0], contacts };
+    const seal = await this.sealOf(u);
+    return { ...rows[0], contacts, seal };
   }
 
   /** Record a run (the door the export engine writes through). Never throws for a bad shape: the database validates. */
@@ -101,7 +106,78 @@ export class ReportDeliveriesService {
         ${input.runKind}::text, ${input.status}::text, ${input.format ?? null}::text, ${input.rowCount ?? null}::integer,
         ${JSON.stringify(input.recipients ?? [])}::jsonb, ${input.error ?? null}::text,
         ${input.snapshot ? JSON.stringify(input.snapshot) : null}::jsonb) AS id`);
-    return rows[0]!.id;
+    const deliveryId = rows[0]!.id;
+    await this.sealIssued(deliveryId, input);
+    return deliveryId;
+  }
+
+  /** Trust item 15: seal the issued snapshot (numbers + time frozen); required seals fail closed. */
+  async sealIssued(deliveryId: string, input: DeliveryInput) {
+    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch(() => []);
+    const cfg = normalizeReportSealSettings(cfgRows[0]?.v);
+    const policy = sealPolicyFor(cfg, input.reportKey);
+    if (!policy.enabled) {
+      if (policy.required) throw problems.forbidden('action_forbidden', 'Report sealing is required but turned off for this report.');
+      return null;
+    }
+    if (!input.snapshot) {
+      if (policy.required) throw problems.validation([{ path: '/snapshot', code: 'required', message: 'A sealed report needs its snapshot.' }]);
+      return null;
+    }
+    const sealed = sealReport({ reportKey: input.reportKey, snapshot: input.snapshot });
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      INSERT INTO report_seals (delivery_id, report_key, snapshot, numbers, digest, kid, signature, issued_by, issued_at, expires_at)
+      VALUES (${deliveryId}::uuid, ${input.reportKey}, ${JSON.stringify(input.snapshot)}::jsonb, ${JSON.stringify(sealed.numbers)}::jsonb,
+        ${sealed.digest}, ${sealed.kid}, ${sealed.signature}, ${input.ownerId}::uuid, ${sealed.issued_at}::timestamptz,
+        ${policy.ttl_days > 0 ? new Date(Date.now() + policy.ttl_days * 86400000) : null})
+      RETURNING id::text AS id`);
+    return { id: rows[0]!.id, digest: sealed.digest, numbers: sealed.numbers, issued_at: sealed.issued_at, verify_path: sealVerifyPath(rows[0]!.id) };
+  }
+
+  async sealOf(deliveryId: string) {
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT id::text AS id, report_key, numbers, digest, status, issued_at, expires_at, revoked_at, updated_at
+      FROM report_seals WHERE delivery_id = ${deliveryId}::uuid ORDER BY issued_at DESC LIMIT 1`).catch(() => []);
+    const r = rows[0];
+    return r ? { ...r, verify_path: sealVerifyPath(String(r.id)) } : null;
+  }
+
+  /** Verify door: integrity of the frozen snapshot plus live seal status. Minimal fields on the public door. */
+  async verifySeal(sealId: string, opts: { publicDoor?: boolean } = {}) {
+    const u = parse(uuidSchema, sealId);
+    const rows = await this.db.tx.$queryRaw<{ id: string; report_key: string; snapshot: unknown; numbers: unknown; digest: string; kid: string; signature: string; status: string; issued_at: Date; expires_at: Date | null; revoked_at: Date | null; updated_at: Date }[]>(Prisma.sql`
+      SELECT id::text AS id, report_key, snapshot, numbers, digest, kid, signature, status, issued_at, expires_at, revoked_at, updated_at
+      FROM report_seals WHERE id = ${u}::uuid`);
+    const r = rows[0];
+    if (!r) throw problems.notFound('The report seal does not exist.');
+    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch(() => []);
+    const cfg = normalizeReportSealSettings(cfgRows[0]?.v);
+    if (opts.publicDoor && !sealPolicyFor(cfg, r.report_key).public_verify) {
+      throw problems.forbidden('action_forbidden', 'Public report-seal verification is turned off for this report.');
+    }
+    const integrity = verifySealedReport(
+      { reportKey: r.report_key, snapshot: r.snapshot, issuedAt: new Date(r.issued_at).toISOString(), digest: r.digest, kid: r.kid, signature: r.signature },
+      { revokedKids: cfg.revoked_kids });
+    const status = r.status === 'active' && r.expires_at && new Date(r.expires_at).getTime() <= Date.now() ? 'expired' : r.status;
+    return { id: r.id, report_key: r.report_key, integrity, status, numbers: r.numbers, digest: r.digest,
+      issued_at: r.issued_at, revoked_at: r.revoked_at, updated_at: r.updated_at };
+  }
+
+  async revokeSeal(auth: AuthContext, sealId: string, raw: unknown) {
+    const u = parse(uuidSchema, sealId);
+    const reason = (raw as { reason?: unknown } | null)?.reason;
+    if (typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 500) {
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'A revocation reason is required.' }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; report_key: string; status: string }[]>(Prisma.sql`
+      UPDATE report_seals SET status = 'revoked', revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = ${reason.trim()}
+      WHERE id = ${u}::uuid AND status = 'active' AND issued_by = ${auth.user.id}::uuid
+      RETURNING id::text AS id, report_key, status`);
+    if (!rows[0]) throw problems.notFound('No active report seal of yours with that id.');
+    await this.center?.emit({ event: 'report_seal_revoked', entity: 'report_seal', entity_id: u,
+      recipients: [auth.user.id], title: 'Issued report seal revoked',
+      body: `${rows[0].report_key}: ${reason.trim()}`, link: null }).catch(() => 0);
+    return rows[0];
   }
 
   /** Record one company-contact notice row (the door the contact flow of R1-5 writes through). */
