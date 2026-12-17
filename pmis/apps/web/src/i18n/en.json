@@ -6960,6 +6960,7 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
+      "view_records": "View the records behind this number",
       "no_rows": "No matching records.",
       "hint": {
         "count": "Records matching the filter.",

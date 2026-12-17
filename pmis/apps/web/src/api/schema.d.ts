@@ -59695,9 +59695,13 @@ export interface components {
             unit: "count" | "pct" | "days" | null;
             matching: number;
             total: number;
+            /** @description 0.15.4092: drilldown - the register list filtered by the widget filter (adv), the exact records behind the number. */
+            href: string;
             by_state: {
                 state: string;
                 count: number;
+                /** @description 0.15.4092: the same drilldown narrowed to this state. */
+                href: string;
             }[];
             /** @description 0.15.962 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number. */
             rows?: {
