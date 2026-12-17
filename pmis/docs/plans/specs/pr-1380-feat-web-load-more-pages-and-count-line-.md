@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(web): load more pages and count line for Documents, Library types and Announcements
 - Base branch: `main`
-- Size: 12 files changed, 176 insertions(+), 10 deletions(-)
+- Size: 14 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged

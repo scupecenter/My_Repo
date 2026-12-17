@@ -3,7 +3,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { useCursorList } from './cursorList';
 import type { Job, TaskDetail } from './types';
 import type { components } from './schema';
-import { trackRealJob } from '@/lib/hybrid';
+import { pollZipJob } from './jobDownload';
 
 type S = components['schemas'];
 export type DocumentSlot = S['DocumentSlot'];
@@ -14,9 +14,6 @@ export type DocumentTypePatch = S['DocumentTypePatch'];
 export type DocumentTypeVersion = S['DocumentTypeVersion'];
 export type ZipExportRequest = S['ZipExportRequest'];
 export type SlotSuggestion = { file_name: string; suggestions: { slot_id: string; doc_code: string; score: number }[] };
-
-/** The reasons of a `file_rejected` answer (contract 0.6.0). */
-export const REJECT_REASONS = ['format_not_allowed', 'executable', 'archive', 'macro', 'script', 'html', 'empty', 'unknown_type', 'too_many_files'] as const;
 
 // ------------------------------------------------------------------------------------------------------------- slots of a task
 export const useTaskSlots = (taskId: string | null) =>
@@ -100,15 +97,7 @@ export const useDocuments = (f: DocFilters) => useCursorList<DocumentListItem>([
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
 export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string) => void, wait = 500): Promise<string> {
   const job = await api.post<Job>('/exports/zip', { idempotencyKey: crypto.randomUUID(), body: scope });
-  trackRealJob(job.id);
-  onStart?.(job.id);
-  for (let i = 0; i < 600; i++) {
-    const j = await api.get<Job>(`/jobs/${job.id}`);
-    if (j.status === 'failed') throw new ApiError(500, j.error ?? ({ type: 'about:blank', title: 'Export failed', status: 500, code: 'unknown' } as never));
-    if (j.status === 'done') return downloadFile(`/exports/zip/${job.id}/download`);
-    await new Promise((r) => setTimeout(r, wait));
-  }
-  throw new Error('export timeout');
+  return pollZipJob(job, onStart, wait);
 }
 
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)
