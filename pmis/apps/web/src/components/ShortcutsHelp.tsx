@@ -34,6 +34,7 @@ export function ShortcutsHelp() {
           <Dialog.Title className="mb-2 text-lg font-semibold">{t('shortcuts.title')}</Dialog.Title>
           <ul className="space-y-1 text-sm">
             <li><kbd className="chip">Ctrl K</kbd> {t('shortcuts.palette')}</li>
+            <li><kbd className="chip">Ctrl Shift K</kbd> {t('shortcuts.ask')}</li>
             <li><kbd className="chip">?</kbd> {t('shortcuts.help')}</li>
             <li data-testid="shortcut-jk"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.rows')}</li>
             <li data-testid="shortcut-dash-cards"><kbd className="chip">J</kbd> <kbd className="chip">K</kbd> {t('shortcuts.dash_cards')}</li>
