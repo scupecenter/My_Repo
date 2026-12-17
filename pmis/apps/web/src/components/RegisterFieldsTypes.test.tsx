@@ -8,7 +8,7 @@ import type { RegisterField } from '@/api/types';
 const field = (extra: Partial<RegisterField>): RegisterField => ({ code: 'c1', label_en: 'C1', type: 'text', ...extra } as RegisterField);
 const wrap = (f: RegisterField) => render(<I18nextProvider i18n={i18n}><FieldInput field={f} value="" onChange={() => undefined} /></I18nextProvider>);
 
-describe('FieldInput for the register-columns types (0.15.2778)', () => {
+describe('FieldInput for the register-columns types (0.15.5078)', () => {
   it('long_text is a textarea', () => {
     wrap(field({ type: 'long_text' }));
     expect(screen.getByTestId('reg-field-c1').tagName).toBe('TEXTAREA');
