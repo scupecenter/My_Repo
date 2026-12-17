@@ -94,7 +94,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * batch. Runs at the tail of indexBatch, off the request path.
    */
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
-    const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`);
+    const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((settings_effective('documents.ocr_enabled') ->> 'enabled')::boolean, false) AS v`);
     if (!on[0]?.v) return { done: 0, failed: 0 };
     const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
