@@ -43,11 +43,13 @@ CREATE POLICY rls_select ON public.qr_signed_labels FOR SELECT
 DO $$ BEGIN
   REVOKE ALL ON public.qr_signed_labels FROM PUBLIC;
   GRANT SELECT, INSERT, UPDATE ON public.qr_signed_labels TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON public.qr_signed_labels FROM sham_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.qr_signed_labels FROM pmis_app;
+  -- One REVOKE naming both application roles that exist (app_grants.sql
+  -- grants sham_app directly, so revoking pmis_app alone would leave the
+  -- direct grant in place); roles absent on a fresh database are skipped.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE 'REVOKE ALL ON public.qr_signed_labels FROM '
+      || (SELECT string_agg(quote_ident(rolname), ', ' ORDER BY rolname)
+            FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app'));
   END IF;
 END $$;
 
