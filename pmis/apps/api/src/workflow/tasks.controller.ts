@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
 import { MyDayService } from './my-day.service';
