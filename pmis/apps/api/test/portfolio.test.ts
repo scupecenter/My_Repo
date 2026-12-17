@@ -16,7 +16,8 @@ import { buildFixture } from './dash-fixture';
 import { startApp, superDbPf } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
-interface RollupRow { project: { code: string }; regions: { region_id: number }[]; sites: number; progress: unknown; owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }
+interface PortfolioLayerRow { portfolio: { code: string }; sites: number; progress_pct: number; projects: RollupRow[]; best_project: { code: string; progress_pct: number } | null; worst_project: { code: string; progress_pct: number } | null }
+interface RollupRow { project: { code: string }; regions: { region_id: number; sites: number; progress_pct: number }[]; sites: number; progress: unknown; progress_pct: number; best_site: { site_code: string; progress_pct: number } | null; worst_site: { site_code: string; progress_pct: number } | null; owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }
 
 describe('portfolio rollup (N-133)', () => {
   let app: NestExpressApplication;
@@ -106,6 +107,114 @@ describe('portfolio rollup (N-133)', () => {
     const def = await viewer.api.call('put', '/projects/default', { code: 'program' });
     expect(def.status).toBe(200);
     expect((await viewer.api.call('put', '/projects/default', { code: 'NOPE' })).status).toBe(422);
+  });
+
+  it('live execution returns to the portfolio and the dashboard with a consistent drill-down (item 8)', async () => {
+    const rowOf = (body: { projects: RollupRow[] }): RollupRow =>
+      body.projects.find((p) => p.project.code === 'program')!;
+    const layerOf = (body: { portfolios: PortfolioLayerRow[] }): PortfolioLayerRow =>
+      body.portfolios.find((p) => p.portfolio.code === 'LIVE8')!;
+    // the project sits in one named portfolio, so the top of the drill-down
+    // (portfolio -> project -> region -> site) is read, not only the project
+    const created = await admin.api.call('post', '/project-portfolios', { reason: 'item 8: live portfolio', code: 'LIVE8', name_en: 'Live execution portfolio' });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    const programId = (await db.query(`SELECT id FROM projects WHERE code = 'program'`)).rows[0].id as string;
+    const assigned = await admin.api.call('post', '/project-portfolios/assign', { reason: 'item 8: program joins LIVE8', project_id: programId, portfolio_code: 'LIVE8' });
+    expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
+    const layerBeforeRes = await admin.api.call('get', '/project-portfolios/rollup');
+    expect(layerBeforeRes.status, JSON.stringify(layerBeforeRes.body).slice(0, 300)).toBe(200);
+    const layerBefore = layerOf(layerBeforeRes.body);
+    const before = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
+    const dashDiag = await admin.api.call('get', '/dashboard');
+    const weightDiag = (await db.query(
+      `SELECT (SELECT count(*)::int FROM task_instances ti JOIN sites s ON s.id = ti.site_id
+                WHERE s.site_code LIKE 'DASH-%' AND ti.state = 'approved') AS approved_tasks,
+              public.weight_set_in_force('project_status', public.cal_today())::text AS weight_set`,
+    )).rows[0] as { approved_tasks: number; weight_set: string | null };
+    expect(typeof before.progress_pct, JSON.stringify({
+      before, layerBefore,
+      dashboard_progress_pct: dashDiag.body?.headline?.project_status?.progress_pct ?? null,
+      ...weightDiag,
+    })).toBe('number');
+    expect(typeof layerBefore.progress_pct, JSON.stringify(layerBefore)).toBe('number');
+    expect(layerBefore.sites).toBe(before.sites);
+    expect(layerBefore.progress_pct).toBeCloseTo(before.progress_pct, 3);
+    expect(layerBefore.projects.map((p) => p.project.code)).toEqual(['program']);
+    const region1Before = before.regions.find((r) => r.region_id === 1)!;
+    const region5Before = before.regions.find((r) => r.region_id === 5)!;
+    const dashBefore = await admin.api.call('get', '/dashboard');
+    expect(dashBefore.status).toBe(200);
+
+    // live execution advances: DASH-T3 (region 1, not started, no milestone
+    // done) completes its first five milestones and enters progress
+    await db.query('SET session_replication_role = replica');
+    await db.query(
+      `UPDATE task_instances ti
+          SET state = 'approved', actual_date = cal_today(), approved_date = cal_today(),
+              current_level = 0, updated_at = now()
+         FROM sites s, task_definitions td
+         JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1
+        WHERE ti.site_id = s.id AND ti.task_def_id = td.id
+          AND s.site_code = 'DASH-T3' AND td.code IN ('MS1', 'MS2', 'MS3', 'MS4', 'MS5')`,
+    );
+    await db.query(`UPDATE sites SET overall_status = 'in_progress' WHERE site_code = 'DASH-T3'`);
+    await db.query('SET session_replication_role = origin');
+
+    // the portfolio figure moves, only through the region that executed
+    const after = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
+    expect(after.sites).toBe(8);
+    expect(typeof after.progress_pct, JSON.stringify(after)).toBe('number');
+    expect(after.progress_pct).toBeGreaterThan(before.progress_pct);
+    const region1 = after.regions.find((r) => r.region_id === 1)!;
+    const region5 = after.regions.find((r) => r.region_id === 5)!;
+    expect(region1.progress_pct).toBeGreaterThan(region1Before.progress_pct);
+    expect(region5.progress_pct).toBeCloseTo(region5Before.progress_pct, 3);
+
+    // drill-down is consistent: region rows sum to the project, the project
+    // figure sits between its regions, and best/worst name real sites
+    expect(after.regions.reduce((n, r) => n + r.sites, 0)).toBe(after.sites);
+    expect(after.progress_pct).toBeGreaterThanOrEqual(Math.min(region1.progress_pct, region5.progress_pct));
+    expect(after.progress_pct).toBeLessThanOrEqual(Math.max(region1.progress_pct, region5.progress_pct));
+    expect(after.best_site?.site_code).toBe('DASH-T4');
+    // B2 and B3 both measure 0: B2's one done milestone (MS1) is not a
+    // weighted item, and the weighted milestones (MS4/MS6/MS7/MS8/MS9) are
+    // done at neither site, so the worst-site tie is broken
+    // deterministically by site_code and names DASH-B2 at 0.
+    expect(after.worst_site).toEqual({ site_code: 'DASH-B2', progress_pct: 0 });
+
+    // the portfolio layer itself returns the same live figure: it moves by
+    // the execution, its nested project row is the drill-down row verbatim,
+    // and best/worst project name that one project at the moved figure
+    const layerAfterRes = await admin.api.call('get', '/project-portfolios/rollup');
+    expect(layerAfterRes.status).toBe(200);
+    const layerAfter = layerOf(layerAfterRes.body);
+    expect(layerAfter.sites).toBe(8);
+    expect(layerAfter.progress_pct).toBeGreaterThan(layerBefore.progress_pct);
+    expect(layerAfter.progress_pct).toBeCloseTo(after.progress_pct, 3);
+    expect(layerAfter.projects).toHaveLength(1);
+    expect(layerAfter.projects[0]!.progress_pct).toBeCloseTo(after.progress_pct, 3);
+    expect(layerAfter.projects[0]!.regions.map((r) => r.region_id)).toEqual([1, 5]);
+    expect(layerAfter.best_project).toEqual({ code: 'program', progress_pct: layerAfter.progress_pct });
+    expect(layerAfter.worst_project).toEqual({ code: 'program', progress_pct: layerAfter.progress_pct });
+
+    // the dashboard reads the same live execution: its project progress
+    // moves by the same figure and the status counts shift by the one site
+    const dashAfter = await admin.api.call('get', '/dashboard');
+    expect(dashAfter.status).toBe(200);
+    expect(dashAfter.body.headline.project_status.progress_pct)
+      .toBeGreaterThan(dashBefore.body.headline.project_status.progress_pct);
+    expect(dashAfter.body.headline.project_status.progress_pct).toBeCloseTo(after.progress_pct, 1);
+    expect(dashAfter.body.headline.by_overall_status.not_started)
+      .toBe(dashBefore.body.headline.by_overall_status.not_started - 1);
+    expect(dashAfter.body.headline.by_overall_status.in_progress)
+      .toBe(dashBefore.body.headline.by_overall_status.in_progress + 1);
+
+    // the region drill-down a region-restricted caller sees is the same
+    // region row the all-regions rollup reports, never a second figure
+    const viewerRow = rowOf((await viewer.api.call('get', '/portfolio/rollup')).body);
+    expect(viewerRow.sites).toBe(5);
+    expect(viewerRow.regions.map((r) => r.region_id)).toEqual([1]);
+    expect(viewerRow.progress_pct).toBeCloseTo(region1.progress_pct, 3);
   });
 
   it('keeps the rollup off the API while the hub setting is off, and without the grant', async () => {

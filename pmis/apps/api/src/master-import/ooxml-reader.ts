@@ -26,8 +26,6 @@ export interface SheetData {
   rows: Map<number, Map<string, SheetCell>>;
 }
 
-export class OoxmlError extends Error {}
-
 export class OoxmlWorkbook {
   readonly sheetNames: string[];
   private readonly read: ExcelReadWorkbook;

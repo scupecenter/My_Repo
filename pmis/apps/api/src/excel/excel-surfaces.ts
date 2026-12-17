@@ -19,8 +19,8 @@
  * - audit: the audit action written for the surface. Surfaces that already write a richer audit row
  *   keep it; the gateway writes `excel.<surface>.<outcome>` only where `auditViaGateway` is true.
  */
-export type ExcelSurfaceKind = 'template' | 'import' | 'export' | 'report';
-export type ExcelSurfaceDirection = 'read' | 'write' | 'read-write' | 'stream-write';
+type ExcelSurfaceKind = 'template' | 'import' | 'export' | 'report';
+type ExcelSurfaceDirection = 'read' | 'write' | 'read-write' | 'stream-write';
 
 export interface ExcelSurface {
   /** Stable id used in audit rows, rate-limit keys and logs. Never renamed. */
@@ -118,8 +118,6 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
   },
 ] as const;
 
-export type ExcelSurfaceId = (typeof EXCEL_SURFACES)[number]['id'];
-
 const BY_ID = new Map<string, ExcelSurface>(EXCEL_SURFACES.map((s) => [s.id, s]));
 
 /** The registry row of a surface; an unregistered surface is refused, never silently allowed. */
@@ -129,6 +127,3 @@ export function excelSurface(id: string): ExcelSurface {
   return surface;
 }
 
-export function isExcelSurface(id: string): boolean {
-  return BY_ID.has(id);
-}

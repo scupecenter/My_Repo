@@ -43,6 +43,7 @@
   "src/pages/Profiles.tsx": 2,
   "src/pages/Reconciliation.tsx": 3,
   "src/pages/RegisterBatch.tsx": 1,
+  "src/pages/ReportCenter.tsx": 2,
   "src/pages/Roles.tsx": 1,
   "src/pages/SecurityLog.tsx": 1,
   "src/pages/StaffRegistry.tsx": 1,
