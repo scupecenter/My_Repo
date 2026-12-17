@@ -8,7 +8,7 @@ import { SettingsDoorService } from '../platform/settings-door.service';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
 
-const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
+const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_duplicate_number', 'register_dates_out_of_order', 'register_dangling_links'] as const;
 type Check = (typeof DQ_CHECKS)[number];
 /** Every check the trend series knows, including the freshness check (C5-8, migration 10521). */
 const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
@@ -19,7 +19,7 @@ const SITE_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type',
 const REGISTER_KEY = /^[a-z][a-z0-9_]{0,79}$/;
 
 export interface DataQualitySettingsDto {
-  enabled: boolean; checks: string[]; required_site_fields: string[]; max_rows: number;
+  enabled: boolean; checks: string[]; required_site_fields: string[]; required_register_fields: string[]; max_rows: number;
   updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
 }
 export interface DataQualityTrendsDto {
@@ -48,7 +48,7 @@ interface Row { [k: string]: unknown }
 export interface DataQualityCheckResult { check: Check | 'register_stale'; count: number; truncated: boolean; rows: Row[] }
 
 const putBody = z.object({
-  enabled: z.boolean(), checks: z.array(z.string()).max(20), required_site_fields: z.array(z.string()).max(20), max_rows: z.number().int(),
+  enabled: z.boolean(), checks: z.array(z.string()).max(20), required_site_fields: z.array(z.string()).max(20), required_register_fields: z.array(z.string()).max(40).optional(), max_rows: z.number().int(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -75,6 +75,11 @@ const putAnomalyBody = z.object({
  * Contract 0.15.538 (migration 0476, D3) + 0.15.10210 (migration 10210, DI-8) + C5-8 (migration 10521) + C5-9 (migration 10522): the read-only data quality report. It writes nothing beyond the C5-8 trend snapshots and C5-9 anomaly rows. Sites, tasks and document slots are read with the
  * regions of the caller (module sites, view); a row carries the site and the name of what is wrong, never the value of a field. The orphan check
  * (constraint names and counts only) needs a settings viewer. Each check is switched on in Settings > Data > Quality.
+ * Contract 0.15.4127 (migration 4127, CP-01, with the R-3 register-completeness fields folded in): three more register checks join the same
+ * engine, off until switched on (register_duplicate_number warn-only, register_dates_out_of_order, register_dangling_links through the
+ * dq_register_link_fields() door), and register_required_empty (DI-8) also reads the admin-designated required_register_fields (closed list;
+ * the default carries the R-3 fields). Register records are read with the caller's regions by the register visibility rule (global or region
+ * visible); only the current version is checked. The shared value of a duplicate is never returned, only the record ids.
  * The one write the report makes (C5-8): after each board run it stores one idempotent snapshot row per check per day and evaluates the
  * thresholds — but only when the caller sees all regions, because a partial count must never become a global snapshot or alert.
  * C5-9 adds the anomaly scan after the checks: when the setting is on, each computed check is scanned against its rolling baseline (mean +
@@ -363,14 +368,16 @@ export class DataQualityService extends SettingsDoorService {
       // codes only, never values. Per-register scans over the (register_key, region_id, state) index and the GIN (data)
       // index, capped by max_rows. Generic over all registers, so the risk, benefit and contract registers are covered
       // the moment their register_fields rows exist (P5-4, first half).
+      const rf = cfg.required_register_fields ?? [];
       const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
         SELECT *, count(*) OVER () AS total FROM (
           SELECT r.id::text AS record_id, r.entity_id::text AS entity_id, r.register_key, r.site_id::text AS site_id,
             s.site_code, r.region_id, r.state, r.version_no,
             (SELECT coalesce(jsonb_agg(f.code ORDER BY f.code), '[]'::jsonb)
              FROM register_fields f
-             WHERE f.register_key = r.register_key AND f.required AND f.is_active AND NOT f.derived
-               AND (NOT (r.data ? f.code) OR jsonb_typeof(r.data -> f.code) = 'null')) AS fields
+             WHERE f.register_key = r.register_key AND f.is_active AND NOT f.derived
+               AND ((f.required AND (NOT (r.data ? f.code) OR jsonb_typeof(r.data -> f.code) = 'null'))
+                 OR ((r.register_key || '.' || f.code) = ANY(${rf}::text[]) AND coalesce(btrim(r.data ->> f.code), '') = ''))) AS fields
           FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
           WHERE r.is_current AND r.state IN ('in_review', 'in_approval', 'approved') ${scopeGlobal('r')}) x
         WHERE jsonb_array_length(x.fields) > 0
@@ -402,6 +409,84 @@ export class DataQualityService extends SettingsDoorService {
       const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pmo_data_freshness_rows() ORDER BY age_days DESC`);
       const total = rows.length;
       return fin(rows.slice(0, lim).map((r) => ({ ...r, total })) as (Row & { total: number })[]);
+    }
+    if (check === 'register_duplicate_number') {
+      // CP-01 (warn-only, E-09): one number value on two or more current records of a register. The value itself is never returned.
+      const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
+        WITH nf AS (
+          SELECT f.register_key, f.code FROM register_fields f
+          WHERE f.is_active AND f.field_type = 'text' AND (f.code LIKE '%\_no' OR f.code IN ('code', 'number'))
+        ), vals AS (
+          SELECT r.register_key, n.code, r.data ->> n.code AS v, r.entity_id::text AS entity_id, r.region_id
+          FROM register_records r JOIN nf n ON n.register_key = r.register_key
+          WHERE r.is_current AND coalesce(btrim(r.data ->> n.code), '') <> '' ${scopeGlobal('r')}
+        ), dups AS (
+          SELECT register_key, code, v FROM vals GROUP BY register_key, code, v HAVING count(*) > 1
+        )
+        SELECT z.register_key, z.code AS field, array_agg(z.entity_id ORDER BY z.entity_id) AS records, count(*)::int AS records_n, min(z.region_id) AS region_id, count(*) OVER () AS total
+        FROM vals z JOIN dups d ON d.register_key = z.register_key AND d.code = z.code AND d.v = z.v
+        GROUP BY z.register_key, z.code, z.v ORDER BY z.register_key, z.code LIMIT ${lim}`);
+      return fin(rows);
+    }
+    if (check === 'register_dates_out_of_order') {
+      // CP-01: the earlier date of a declared pair after the later one. Pairs come from the field codes: an opener against a closer
+      // with the same stem (work_start_date vs work_end_date, invoice_date vs due_date). Only whole ISO dates compare.
+      const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
+        WITH df AS (
+          SELECT f.register_key, f.code,
+            CASE WHEN f.code ~ '(^|_)(start|from|request|raised|submitted|received|applied|issued|disbursed|invoice|incident)(_|$)' THEN 's'
+                 WHEN f.code ~ '(^|_)(end|to|approval|resolution|closed|due|paid|accepted|completion|finish)(_|$)' THEN 'e' END AS kind,
+            btrim(regexp_replace(f.code, '(^|_)(start|from|request|raised|submitted|received|applied|issued|disbursed|invoice|incident|end|to|approval|resolution|closed|due|paid|accepted|completion|finish|date)(?=(_|$))', '', 'g'), '_') AS stem
+          FROM register_fields f WHERE f.is_active AND f.field_type = 'date'
+        ), pairs AS (
+          SELECT a.register_key, a.code AS earlier, b.code AS later
+          FROM df a JOIN df b ON b.register_key = a.register_key AND b.kind = 'e' AND b.stem = a.stem AND b.code <> a.code
+          WHERE a.kind = 's'
+        )
+        SELECT r.register_key, r.entity_id::text AS entity_id, r.region_id, p.earlier, p.later, count(*) OVER () AS total
+        FROM register_records r JOIN pairs p ON p.register_key = r.register_key
+        WHERE r.is_current
+          AND coalesce(r.data ->> p.earlier, '') ~ '^\d{4}-\d{2}-\d{2}$' AND coalesce(r.data ->> p.later, '') ~ '^\d{4}-\d{2}-\d{2}$'
+          AND (r.data ->> p.earlier)::date > (r.data ->> p.later)::date ${scopeGlobal('r')}
+        ORDER BY r.register_key, r.entity_id LIMIT ${lim}`);
+      return fin(rows);
+    }
+    if (check === 'register_dangling_links') {
+      // CP-01: a declared link field (0409 register links, 1088 table links) holding an id that no current record of the target (or row
+      // of the fixed source) still has. The catalogues are read through the dq_register_link_fields() door.
+      const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
+        WITH links AS (SELECT * FROM dq_register_link_fields()), flagged AS (
+          SELECT r.register_key, l.field_code AS field, r.entity_id::text AS entity_id, r.region_id, l.target_register AS target
+          FROM register_records r JOIN links l ON l.register_key = r.register_key AND l.target_register IS NOT NULL
+          WHERE r.is_current
+            AND coalesce(r.data ->> l.field_code, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            AND NOT EXISTS (SELECT 1 FROM register_records t WHERE t.register_key = l.target_register AND t.is_current AND t.entity_id = (r.data ->> l.field_code)::uuid)
+            ${scopeGlobal('r')}
+          UNION ALL
+          SELECT r.register_key, l.field_code, r.entity_id::text, r.region_id, l.target_source
+          FROM register_records r JOIN links l ON l.register_key = r.register_key AND l.target_source = 'cluster'
+          WHERE r.is_current
+            AND coalesce(r.data ->> l.field_code, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            AND NOT EXISTS (SELECT 1 FROM clusters c WHERE c.id = (r.data ->> l.field_code)::uuid)
+            ${scopeGlobal('r')}
+          UNION ALL
+          SELECT r.register_key, l.field_code, r.entity_id::text, r.region_id, l.target_source
+          FROM register_records r JOIN links l ON l.register_key = r.register_key AND l.target_source = 'company_contact'
+          WHERE r.is_current
+            AND coalesce(r.data ->> l.field_code, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            AND NOT EXISTS (SELECT 1 FROM company_contacts k WHERE k.id = (r.data ->> l.field_code)::uuid)
+            ${scopeGlobal('r')}
+          UNION ALL
+          SELECT r.register_key, l.field_code, r.entity_id::text, r.region_id, l.target_source
+          FROM register_records r JOIN links l ON l.register_key = r.register_key AND l.target_source = 'document_slot'
+          WHERE r.is_current
+            AND coalesce(r.data ->> l.field_code, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            AND NOT EXISTS (SELECT 1 FROM document_slots sl WHERE sl.id = (r.data ->> l.field_code)::uuid)
+            ${scopeGlobal('r')}
+        )
+        SELECT register_key, field, entity_id, region_id, target, count(*) OVER () AS total
+        FROM flagged ORDER BY register_key, entity_id, field LIMIT ${lim}`);
+      return fin(rows);
     }
     // orphan_ids: constraint names and counts, for a settings viewer only
     await this.access.requireAdmin('settings', 'view');
