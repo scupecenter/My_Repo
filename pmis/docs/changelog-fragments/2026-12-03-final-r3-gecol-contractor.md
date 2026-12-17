@@ -6,8 +6,8 @@
 **مفتوح**
 - اختبار الواجهة البرمجية يعمل أول مرة في CI.
 
-## 2026-12-03 (change): GECOL contractor is read from the linked order (FINAL-R3)
+## 2026-12-03 (change): power contractor is read from the linked order (FINAL-R3)
 **Changed**
-- In the GECOL register the contractor is read from the linked procurement order and is read-only (a typed value is refused), so it is never entered twice. The GECOL PR number stays the request's own typed number; the order's PR number shows beside it, read-only.
+- In the power register the contractor is read from the linked procurement order and is read-only (a typed value is refused), so it is never entered twice. The power PR number stays the request's own typed number; the order's PR number shows beside it, read-only.
 **Safety**
 - Migration 1090 and its db/sql mirror are byte-identical; no new table, no new permission.

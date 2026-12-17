@@ -1,4 +1,4 @@
-# Plan note for PR #1645: FINAL-R3: GECOL reads pr_no and contractor from the linked order (1090) - supersedes #1207
+# Plan note for PR #1645: FINAL-R3: power reads pr_no and contractor from the linked order (1090) - supersedes #1207
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1645-final-r3-gecol-reads-pr-no-and-contracto.md`.
 

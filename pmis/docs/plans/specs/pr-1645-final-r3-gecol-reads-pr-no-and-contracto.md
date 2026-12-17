@@ -1,4 +1,4 @@
-# FINAL-R3: GECOL reads pr_no and contractor from the linked order (1090) - supersedes #1207
+# FINAL-R3: power reads pr_no and contractor from the linked order (1090) - supersedes #1207
 
 Spec note for PR #1645, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,7 +6,7 @@ Spec note for PR #1645, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: FINAL-R3: GECOL reads pr_no and contractor from the linked order (1090) - supersedes #1207
+- Title: FINAL-R3: power reads pr_no and contractor from the linked order (1090) - supersedes #1207
 - Base branch: `main`
 - Size: 11 files changed, 141 insertions(+), 18 deletions(-)
 - Class: Behavior-changing: touches apps/api, contracts, db
@@ -31,12 +31,12 @@ No separate spec document covers this slice; this note is its spec.
 - ar (0): none
 
 ## Tests added
-- refuses the approval without a party, and with a party that has no contract for GECOL; accepts with one chosen by id; a typed GECOL contractor is refused (derived, 1090) (`apps/api/test/contracts-parties.test.ts`)
+- refuses the approval without a party, and with a party that has no contract for power; accepts with one chosen by id; a typed power contractor is refused (derived, 1090) (`apps/api/test/contracts-parties.test.ts`)
 - gecol reads pr_no and contractor from the order (migration 1090) (`apps/api/test/gecol-read-order.test.ts`)
 - points the two gecol derive rules at the linked order with the same-site fallback kept (`apps/api/test/gecol-read-order.test.ts`)
 - marks the typed gecol contractor derived (read-only, never typed twice) and leaves the required pr_no typed (`apps/api/test/gecol-read-order.test.ts`)
 - applies a self-approval through the same rules: the uploader who also holds L2 needs a step-up and is flagged (`apps/api/test/templates-import.test.ts`)
-- a GECOL file row is not approved by the file alone: the approval needs the party, chosen by id (the contractor column is derived, 1090) (`apps/api/test/templates-import.test.ts`)
+- a power file row is not approved by the file alone: the approval needs the party, chosen by id (the contractor column is derived, 1090) (`apps/api/test/templates-import.test.ts`)
 
 ## Files
 Code:
