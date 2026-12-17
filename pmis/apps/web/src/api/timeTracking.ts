@@ -13,7 +13,6 @@ export interface UiTimeTracking {
   lock_days: number;
 }
 export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
-export const TIME_TRACKING_KEYS = Object.keys(TIME_TRACKING_SEED) as (keyof UiTimeTracking)[];
 
 /** The setting, complete (the seed fills what the server did not send). */
 export function useTimeTrackingSettings(): UiTimeTracking {
@@ -21,7 +20,7 @@ export function useTimeTrackingSettings(): UiTimeTracking {
   return { ...TIME_TRACKING_SEED, ...d };
 }
 
-export type WeekState = 'open' | 'submitted' | 'approved' | 'returned';
+type WeekState = 'open' | 'submitted' | 'approved' | 'returned';
 export interface TimeTask { id: string; code: string; title: string }
 export interface TimeEntry { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
 /** 0.15.1520 (item 7): the mark of one day — weekend of the default calendar, a confirmed holiday, or the person's own recorded leave; it counts as zero hours. */

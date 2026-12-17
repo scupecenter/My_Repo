@@ -11,6 +11,7 @@ import { useStateDurations, useTimeReport, useWorkload } from '@/api/x';
 import { fmtHours, useTimeLoad, useTimeTrackingSettings, weekStartOf, shiftWeek } from '@/api/timeTracking';
 import { useDurationUnits } from '@/components/InsightPanels';
 import { PlanBaselines } from '@/components/PlanBaselines';
+import { PmoWbsPanel } from '@/components/PmoWbsPanel';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
@@ -167,6 +168,7 @@ export function Workload() {
       <StageTimesRanking region={region} />
       <StateDurations region={region} />
       <PlanBaselines region={region} />
+      <PmoWbsPanel region={region} />
     </div>
   );
 }
