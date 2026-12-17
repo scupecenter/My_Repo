@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import type request from 'supertest';
 import type { Api } from './helpers';
@@ -45,23 +45,23 @@ export function uploadFile(api: Api, buffer: Buffer, fileName = 'upload.xlsx', f
   return t.attach('file', buffer, { filename: fileName, contentType: 'application/octet-stream' });
 }
 
-export async function load(buffer: Buffer): Promise<ExcelJS.Workbook> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer);
+export async function load(buffer: Buffer): Promise<Xlsx.Workbook> {
+  const wb = new Xlsx.Workbook();
+  await wb.xlsx.load(buffer as unknown as Xlsx.Buffer);
   return wb;
 }
 
 /** The value of one cell as plain text/number (a Date stays a Date). */
-export const cellOf = (ws: ExcelJS.Worksheet, row: number, header: string): ExcelJS.CellValue => {
+export const cellOf = (ws: Xlsx.Worksheet, row: number, header: string): Xlsx.CellValue => {
   const headers = ws.getRow(1);
   for (let c = 1; c <= headers.cellCount; c++) if (String(headers.getCell(c).value) === header) return ws.getRow(row).getCell(c).value;
   throw new Error(`no column ${header}`);
 };
 
-export type CellMap = Record<string, ExcelJS.CellValue>;
+export type CellMap = Record<string, Xlsx.CellValue>;
 
 /** Writes rows (by header text) below the last used row of the Data sheet (or at `at`, 2-based) and returns the new file. A header not in the file throws. */
-export async function fillTemplate(buffer: Buffer, rows: CellMap[], opts: { at?: number; sheet?: string; edit?: (wb: ExcelJS.Workbook) => void } = {}): Promise<Buffer> {
+export async function fillTemplate(buffer: Buffer, rows: CellMap[], opts: { at?: number; sheet?: string; edit?: (wb: Xlsx.Workbook) => void } = {}): Promise<Buffer> {
   const wb = await load(buffer);
   const ws = wb.getWorksheet(opts.sheet ?? 'Data');
   if (!ws) throw new Error('no Data sheet');
@@ -81,7 +81,7 @@ export async function fillTemplate(buffer: Buffer, rows: CellMap[], opts: { at?:
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
 
-function lastDataRow(ws: ExcelJS.Worksheet): number {
+function lastDataRow(ws: Xlsx.Worksheet): number {
   let last = 1;
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     let any = false;

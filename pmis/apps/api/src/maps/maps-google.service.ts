@@ -13,9 +13,9 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
 import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
 
-export type GoogleTileSource = "self_hosted" | "google";
+type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
-export type GeocodingProvider = "none" | "google";
+type GeocodingProvider = "none" | "google";
 
 export interface MapGoogleCfg {
   tile_source: GoogleTileSource;
@@ -33,7 +33,7 @@ const CFG_DEFAULT: MapGoogleCfg = {
 };
 
 /** A Google API key: letters, digits, dash, underscore, 20 to 100 characters. Anything else is "no key" and never used. */
-export const GOOGLE_KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
+const GOOGLE_KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 const TIMEOUT_MS = 8000;
 const TILE_TIMEOUT_MS = 10_000;
 export const GOOGLE_MAPS_USER_AGENT = "Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)";
@@ -272,8 +272,8 @@ export class MapsGoogleService {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
       const loc = (rec.geometry as Record<string, unknown> | undefined)?.location as Record<string, unknown> | undefined;
-      const lat = typeof loc?.lat === "number" ? loc.lat : NaN;
-      const lon = typeof loc?.lng === "number" ? loc.lng : NaN;
+      const lat = typeof loc?.lat === "number" ? loc.lat : Number.NaN;
+      const lon = typeof loc?.lng === "number" ? loc.lng : Number.NaN;
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) continue;
       out.push({
         lat,

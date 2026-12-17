@@ -1,6 +1,6 @@
 # Architecture
 
-The product is one system for telecom project management: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer that manages telecom sites (towers, telecom equipment, civil works) from acquisition to handover. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+The product is one Enterprise Project Management (EPM) system for telecom project management: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer that manages telecom sites (towers, telecom equipment, civil works) from acquisition to handover. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
@@ -117,17 +117,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 937, "mirrors": 936, "models": 236, "enums": 35, "paths": 1863, "operations": 2341, "apiDirs": 125, "webPages": 438, "apiTests": 760, "webTests": 677} -->
+<!-- architecture-snapshot: {"migrations": 960, "mirrors": 959, "models": 236, "enums": 35, "paths": 1923, "operations": 2418, "apiDirs": 128, "webPages": 443, "apiTests": 797, "webTests": 683} -->
 | Fact | Value on 2026-12-16 | Recount |
 |---|---|---|
-| Prisma migrations | 937 folders, highest `12308` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 936 files, highest `12308` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 960 folders, highest `12309` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 959 files, highest `12309` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 236 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1863 and 2341 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 125 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 438 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 760 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 677 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API paths and operations | 1923 and 2418 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 443 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 797 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 683 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);

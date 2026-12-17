@@ -1,6 +1,7 @@
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { createHash } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
@@ -186,7 +187,7 @@ describe('catalogue and download', () => {
 describe('upload: rejections are logged and make no batch', () => {
   it('rejects a file without a _tpl sheet, with the reason in the System Log, and creates no batch', async () => {
     const t = await tplTeam(app, db, 'gecol', 'gecol', R);
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').addRow(['Site ID', 'GECOL PR No.']);
     const before = await q<{ n: string }>(db, 'SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = $1', [t.entry.user.id]);
     const res = await uploadFile(t.entry.api, Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), 'plain.xlsx');
@@ -256,14 +257,14 @@ describe('upload: rejections are logged and make no batch', () => {
     const marked = await addZipEntry(withMacro, 'xl/vbaProject.bin', Buffer.from('MZ'));
     expect((await uploadFile(t.entry.api, marked, 'plain.xlsx')).body).toMatchObject({ reason: 'macros_not_allowed' });
     // oversize: 413 and a log row
-    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
+    applyExcelSecuritySettings({ max_file_bytes: 4096 });
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
       expect((await logRows('size_or_rows_exceeded'))[0]).toBeTruthy();
     } finally {
-      delete process.env.SHAM_IMPORT_MAX_BYTES;
+      resetExcelSecuritySettings();
     }
     // too many rows
     process.env.SHAM_IMPORT_MAX_ROWS = '2';
@@ -277,7 +278,7 @@ describe('upload: rejections are logged and make no batch', () => {
     // a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
-    const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue, [H.req]: day('2026-01-05') }]);
+    const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue, [H.req]: day('2026-01-05') }]);
     const res = await uploadFile(t.entry.api, f);
     expect(res.status).toBe(202);
     const rows = await rowsOf(t.entry.api, res.body.id);
@@ -416,6 +417,12 @@ describe('upload: staging, classification and the preview', () => {
     expect(wbRep.getWorksheet('Data')).toBeTruthy();
     expect(wbRep.getWorksheet('Errors')).toBeTruthy();
     expect(wbRep.getWorksheet('Errors')!.rowCount).toBeGreaterThan(4);
+    // Audit gap EXCEL-ROOT-04: the Errors sheet is inside the signed sheet set, so the error
+    // report can be corrected and re-uploaded without an identity refusal.
+    const repKv = new Map<string, string>();
+    wbRep.getWorksheet('_tpl')!.eachRow((row) => { repKv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? '')); });
+    expect(repKv.get('identity_signature')).toMatch(/^v1\./);
+    expect(repKv.get('identity_sheets')?.split('|')).toContain('Errors');
     expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_batch.error_report' AND entity_id = $1`, [up.body.id])).length).toBe(1);
     void r1;
   });
@@ -738,7 +745,7 @@ describe('the database', () => {
   });
 });
 
-/** Adds one part to an xlsx package (to build a file that carries a VBA project). The central directory is rebuilt by exceljs-free zip code: a stored entry. */
+/** Adds one part to an xlsx package (to build a file that carries a VBA project). The central directory is rebuilt by internal zip code: a stored entry. */
 async function addZipEntry(zip: Buffer, name: string, data: Buffer): Promise<Buffer> {
   const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   const count = zip.readUInt16LE(eocd + 10);

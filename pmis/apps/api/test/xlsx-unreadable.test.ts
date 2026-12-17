@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../src/imports/xlsx-guard';
@@ -52,26 +52,29 @@ describe('normalizeSpreadsheetPrefixes: a file with prefixed SpreadsheetML (x:wo
     return Buffer.from(zipSync(files));
   }
 
-  it('reproduces the owner error, then reads the file after normalising, with its sheets and values', async () => {
-    const wb = new ExcelJS.Workbook();
+  it('reads the prefixed file directly on the internal engine, and after normalising, with its sheets and values', async () => {
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 'Site ID';
     wb.getWorksheet('Data')!.getCell('A2').value = 'XX001';
     wb.addWorksheet('_tpl').getCell('A1').value = 'template_id';
     const bad = prefixed(Buffer.from(await wb.xlsx.writeBuffer()));
     expect(strFromU8(unzipSync(new Uint8Array(bad))['xl/workbook.xml']!)).toMatch(/<x:workbook /);
     expect(guardXlsx('prefixed.xlsx', bad).ok).toBe(true);
-    await expect(new ExcelJS.Workbook().xlsx.load(bad as unknown as ExcelJS.Buffer)).rejects.toThrow(); // the owner's file: "Cannot read properties of undefined (reading 'sheets')" when only workbook.xml is prefixed
+    const direct = new Xlsx.Workbook();
+    await direct.xlsx.load(bad as unknown as Xlsx.Buffer); // the internal engine reads prefixed SpreadsheetML as the valid OOXML it is
+    expect(direct.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
+    expect(direct.getWorksheet('Data')!.getCell('A2').value).toBe('XX001');
     const plain = normalizeSpreadsheetPrefixes(bad);
     expect(plain).not.toBeNull();
     expect(guardXlsx('plain.xlsx', plain!).ok).toBe(true);
-    const back = new ExcelJS.Workbook();
-    await back.xlsx.load(plain! as unknown as ExcelJS.Buffer);
+    const back = new Xlsx.Workbook();
+    await back.xlsx.load(plain! as unknown as Xlsx.Buffer);
     expect(back.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
     expect(back.getWorksheet('Data')!.getCell('A2').value).toBe('XX001');
   });
 
   it('leaves a plain Excel file alone (null), and a file whose root binds another prefix', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 1;
     expect(normalizeSpreadsheetPrefixes(Buffer.from(await wb.xlsx.writeBuffer()))).toBeNull();
     expect(normalizeSpreadsheetPrefixes(pkg('<y:workbook xmlns:y="urn:other"/>'))).toBeNull();
