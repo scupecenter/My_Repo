@@ -1,5 +1,5 @@
 [Unit]
-Description=Sham PMIS API
+Description=@@SYSTEM_DESCRIPTION@@ API
 After=network.target postgresql@16-main.service@@API_AFTER@@
 Requires=postgresql@16-main.service
 
@@ -7,7 +7,7 @@ Requires=postgresql@16-main.service
 User=@@SERVICE_USER@@
 Group=@@SERVICE_USER@@
 WorkingDirectory=@@API_ROOT@@
-EnvironmentFile=@@CONF_DIR@@/sham.env
+EnvironmentFile=@@CONF_DIR@@/@@SYSTEM_ENV_FILE_NAME@@
 ExecStart=/usr/bin/node @@API_ROOT@@/dist/main.js
 Restart=on-failure
 RestartSec=5

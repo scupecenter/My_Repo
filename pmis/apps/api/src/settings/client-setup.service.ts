@@ -12,6 +12,7 @@ import { problems } from '../common/problem';
 import { DbDoorService } from '../platform/db-door';
 import type { UiAssetDto } from './ui-identity.service';
 import { SYSTEM_VERSION } from './login-page.service';
+import { SYSTEM_IDENTIFIER, type SystemIdentifier } from './system-identifier';
 
 /**
  * Settings, Client Setup (migration 10860, contract 0.15.10860; system footer migration 12230, contract 0.15.12230):
@@ -100,8 +101,8 @@ export interface SystemFooterLinkDto {
 }
 
 export interface SystemFooterDto {
-  /** Fixed identifier. It is never read from settings and cannot be changed. */
-  identifier: 'Sham';
+  /** Internal code identifier from its one source; never read from settings or the database, never changeable. */
+  identifier: SystemIdentifier;
   /** Derived at read time; never stored or accepted as input. */
   year: number;
   system_version: string;
@@ -162,7 +163,7 @@ const footerLinkBody = z.object({
   body_en: z.string().trim().max(20000),
   body_ar: z.string().trim().max(20000),
 }).strict();
-// Strict on purpose: identifier/year (or any other field) in the body is refused, so Sham and
+// Strict on purpose: identifier/year (or any other field) in the body is refused, so the identifier and
 // the current year can never become settings through this door.
 const footerBody = z.object({
   responsible_entity_en: z.string().trim().max(120),
@@ -236,7 +237,7 @@ export class ClientSetupService {
   }
   private footerDto(r: SystemFooterDto): SystemFooterDto {
     // Defence in depth: the fixed notice is rebuilt here, never trusted from stored settings.
-    return { ...r, identifier: 'Sham', year: new Date().getFullYear(), system_version: SYSTEM_VERSION };
+    return { ...r, identifier: SYSTEM_IDENTIFIER, year: new Date().getFullYear(), system_version: SYSTEM_VERSION };
   }
 
   /** GET /settings/client-setup/footer: the full settings read, including hidden links, is for footer editors only. */

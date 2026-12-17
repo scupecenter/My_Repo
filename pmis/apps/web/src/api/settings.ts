@@ -391,6 +391,26 @@ export const useSetImportsUploadPolicy = () => {
   });
 };
 
+/** 10910 (Excel security items 4-9): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
+export interface ExcelSecuritySettings {
+  enabled: boolean; require_signed_template: boolean; allow_legacy_unsigned: boolean;
+  accept_compatible_versions: boolean; compatible_version_lag: number;
+  max_file_bytes: number; max_uncompressed_bytes: number; max_entries: number; max_sheets: number;
+  max_rows_per_sheet: number; max_columns_per_sheet: number; max_cell_chars: number; max_cells_total: number;
+  worker_enabled: boolean; worker_timeout_ms: number; worker_cpu_ms: number; worker_memory_mb: number; worker_rss_mb: number; worker_max_concurrent: number; worker_queue_max: number; worker_queue_timeout_ms: number;
+  virus_scan_required: boolean; scan_failure: 'fail_closed' | 'fail_open';
+  rate_limit_per_minute: number; download_rate_limit_per_minute: number; retention_days: number; audit_rejections: boolean; audit_acceptances: boolean;
+  updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number; can_edit: boolean;
+}
+export const useExcelSecuritySettings = () => useQuery({ queryKey: ['excel-security-settings'], queryFn: () => api.get<ExcelSecuritySettings>('/settings/imports/excel-security') });
+export const useSetExcelSecuritySettings = () => {
+  const qc = useQueryClient();
+  return useMutation<ExcelSecuritySettings, ApiError, { version: number; reason: string } & Omit<ExcelSecuritySettings, 'updated_at' | 'updated_by' | 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/excel-security', { version, body }), onSettled: () => refresh(qc, 'excel-security-settings'),
+  });
+};
+
 /** 0.15.931 (DI-2): the score thresholds of the data intake match engine (imports.match), and a test of written names against the engine (templates edit for all regions). */
 export type ImportsMatch = import('./schema').components['schemas']['ImportsMatch'];
 export type ImportsMatchTest = import('./schema').components['schemas']['ImportsMatchTest'];
