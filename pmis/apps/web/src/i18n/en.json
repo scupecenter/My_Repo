@@ -7506,7 +7506,12 @@
       "pending": "Not yet available",
       "pending_note": "{{n}} KPI(s) have no source yet and are not shown as figures.",
       "days": "days",
-      "totals": "Open tasks: {{open}}. Past the maximum: {{breach}}. At risk: {{at_risk}}.",
+      "setmark": {
+    "changed": "Changed from default",
+    "reset": "Reset to default",
+    "reset_tip": "Reset this setting to its default"
+  },
+  "totals": "Open tasks: {{open}}. Past the maximum: {{breach}}. At risk: {{at_risk}}.",
       "thresholds": "Green {{green}}, amber {{amber}}. Colour: {{colour}}.",
       "stage": "Stage",
       "stage_caption": "Open SLA breaches and at-risk tasks by stage",

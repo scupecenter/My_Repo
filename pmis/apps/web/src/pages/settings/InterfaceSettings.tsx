@@ -13,6 +13,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
+import { SettingMark } from '@/components/SettingMark';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
@@ -42,9 +43,12 @@ export function InterfaceSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
-  const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
+  const mark = (id: string, value: unknown, def: unknown, onReset: () => void) => (
+    <SettingMark testid={`ui-mark-${id}`} value={value} def={def} disabled={!can} onReset={onReset} />
+  );
+  const radio = <T extends string>(name: string, values: readonly T[], cur: T, def: T, on: (x: T) => void, onReset: () => void) => (
     <fieldset className="space-y-1" disabled={!can}>
-      <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}</legend>
+      <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}{mark(`avatars-${name}`, cur, def, onReset)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`ui.av_${name}`)}>
         {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`, { defaultValue: `ui.av_${name}_${x}` })}</button>)}
       </div>
@@ -59,9 +63,9 @@ export function InterfaceSettings() {
           <SaveModelNote model="button" />
           <p className="text-sm text-mute">{t('ui.avatars_note')}</p>
         </div>
-        {radio('style', ['gradient', 'geometric', 'initials', 'none'] as const, v.avatars.style, (x) => set('avatars', { style: x }))}
-        {radio('shape', ['circle', 'rounded'] as const, v.avatars.shape, (x) => set('avatars', { shape: x }))}
-        {radio('palette', ['varied', 'brand'] as const, v.avatars.palette, (x) => set('avatars', { palette: x }))}
+        {radio('style', ['gradient', 'geometric', 'initials', 'none'] as const, v.avatars.style, UI_FEATURES_SEED.avatars.style, (x) => set('avatars', { style: x }), () => set('avatars', { style: UI_FEATURES_SEED.avatars.style }))}
+        {radio('shape', ['circle', 'rounded'] as const, v.avatars.shape, UI_FEATURES_SEED.avatars.shape, (x) => set('avatars', { shape: x }), () => set('avatars', { shape: UI_FEATURES_SEED.avatars.shape }))}
+        {radio('palette', ['varied', 'brand'] as const, v.avatars.palette, UI_FEATURES_SEED.avatars.palette, (x) => set('avatars', { palette: x }), () => set('avatars', { palette: UI_FEATURES_SEED.avatars.palette }))}
         <SwitchRow label={t('ui.av_in_lists')} checked={v.avatars.in_lists} disabled={!can} testid="ui-av-in-lists" def={UI_FEATURES_SEED.avatars.in_lists} onChange={(on) => set('avatars', { in_lists: on })} />
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3" data-testid="ui-av-preview" aria-label={t('ui.preview')}>
           {SAMPLE.map((n) => (
@@ -77,7 +81,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.new_note')}</p>
         </div>
         <SwitchRow label={t('ui.new_enabled')} checked={v.new_badge.enabled} disabled={!can} testid="ui-new-enabled" def={UI_FEATURES_SEED.new_badge.enabled} onChange={(on) => set('new_badge', { enabled: on })} />
-        <label className="block text-sm font-semibold">{t('ui.new_days')}
+        <label className="block text-sm font-semibold">{t('ui.new_days')}{mark('new_badge-days', v.new_badge.days, UI_FEATURES_SEED.new_badge.days, () => set('new_badge', { days: UI_FEATURES_SEED.new_badge.days }))}
           <input type="number" min={1} max={90} disabled={!can || !v.new_badge.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-new-days" value={v.new_badge.days}
             onChange={(e) => set('new_badge', { days: e.target.value === '' ? 0 : Number(e.target.value) })} />
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 90 })}</span>
@@ -91,7 +95,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.inbox_note')}</p>
         </div>
         <SwitchRow label={t('ui.inbox_tabs')} checked={v.inbox.tabs_enabled} disabled={!can} testid="ui-inbox-tabs" def={UI_FEATURES_SEED.inbox.tabs_enabled} onChange={(on) => set('inbox', { tabs_enabled: on })} />
-        <label className="block text-sm font-semibold">{t('ui.inbox_default_tab')}
+        <label className="block text-sm font-semibold">{t('ui.inbox_default_tab')}{mark('inbox-default_tab', v.inbox.default_tab, UI_FEATURES_SEED.inbox.default_tab, () => set('inbox', { default_tab: UI_FEATURES_SEED.inbox.default_tab }))}
           <select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })}>
             {INBOX_TABS.map((x) => <option key={x} value={x}>{t(`inbox.tab_${x}`)}</option>)}
           </select>
@@ -113,13 +117,13 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.panel_title')}</h2>
           <p className="text-sm text-mute">{t('ui.panel_note')}</p>
         </div>
-        <label className="block text-sm font-semibold">{t('ui.panel_mode')}
+        <label className="block text-sm font-semibold">{t('ui.panel_mode')}{mark('panel-mode', v.panel.mode, UI_FEATURES_SEED.panel.mode, () => set('panel', { mode: UI_FEATURES_SEED.panel.mode }))}
           <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-panel-mode" value={v.panel.mode} onChange={(e) => set('panel', { mode: e.target.value as UiFeatures['panel']['mode'] })}>
             {(['popover', 'side_panel'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_mode_${x}`)}</option>)}
           </select>
           <FieldErr errs={errs} path="/sections/panel/mode" />
         </label>
-        <label className="block text-sm font-semibold">{t('ui.panel_width')}
+        <label className="block text-sm font-semibold">{t('ui.panel_width')}{mark('panel-width', v.panel.width, UI_FEATURES_SEED.panel.width, () => set('panel', { width: UI_FEATURES_SEED.panel.width }))}
           <select className="input mt-1 w-auto font-normal" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-width" value={v.panel.width} onChange={(e) => set('panel', { width: e.target.value as UiFeatures['panel']['width'] })}>
             {(['narrow', 'medium', 'wide'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_width_${x}`)}</option>)}
           </select>
