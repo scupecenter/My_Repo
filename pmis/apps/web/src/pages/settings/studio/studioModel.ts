@@ -5,7 +5,7 @@ import { diffVersions, type G, type M, type P } from '../wf/model';
 export type StudioSel = { kind: 'task' | 'gate' | 'milestone'; code: string } | null;
 export type Struct = { milestones: M[]; gates: G[]; placements: P[] };
 
-export type ChangeKey =
+type ChangeKey =
   | 'ms_added' | 'ms_removed' | 'ms_renamed' | 'ms_reordered' | 'g_added' | 'g_removed' | 'g_changed'
   | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 't_repeatable' | 't_pool' | 'sla_changed' | 'weight_changed';
 

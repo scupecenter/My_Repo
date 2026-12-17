@@ -2,20 +2,18 @@ import type { GateCondition } from '@/api/workflowEditor';
 
 /** The shapes the editor reads from a version (the contract types leave the names optional). */
 export type P = { task_code: string; stage_code: string; sort_order?: number; name_en?: string; name_ar?: string | null; is_active?: boolean; is_milestone_task?: boolean; repeatable?: boolean; has_documents?: boolean; counts_toward_milestone?: boolean; claim_pool?: boolean; predecessors?: string[] };
-
-export type M = { code: string; name_en: string; name_ar?: string | null; is_active?: boolean; counts_in_project_status?: boolean };
+export type M = { code: string; name_en: string; name_ar?: string | null; is_active?: boolean; counts_in_project_status?: boolean; counts_in_weight?: boolean; weight_value?: number; weight_group?: string | null; task_weight_sum?: number; task_weight_tasks?: number };
 export type G = { code: string; name_en: string; name_ar?: string | null; from_milestone: string; to_milestone: string; is_active?: boolean; sla_min_wd?: number | null; sla_max_wd?: number | null; conditions?: GateCondition[] };
 
 /** What the signed-in user may do on the shown version, and why not (a banner text), plus whether a write is in flight. */
 export type Can = { edit: boolean; struct: boolean; why: string | null; busy: boolean };
-export type Sel = { kind: 'task' | 'gate'; code: string } | null;
 
 /** The tasks that wait for `code`. */
 export const successorsOf = (all: P[], code: string): string[] => all.filter((x) => (x.predecessors ?? []).includes(code)).map((x) => x.task_code);
 
 /** Tasks of one milestone that wait for exactly the same tasks run in parallel. A group has two members or more; every task has a group index (or -1). */
 export function parallelGroups(rows: P[]): { index: number[]; groups: string[][] } {
-  const key = (p: P) => [...(p.predecessors ?? [])].sort().join('|');
+  const key = (p: P) => [...(p.predecessors ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join('|');
   const by = new Map<string, string[]>();
   for (const p of rows) {
     if (p.is_active === false) continue;
@@ -107,7 +105,7 @@ export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: 
       deactivated: common(pt, dt).filter((c) => pt.get(c)!.is_active !== false && dt.get(c)!.is_active === false),
       moved: common(pt, dt).filter((c) => pt.get(c)!.stage_code !== dt.get(c)!.stage_code),
       renamed: common(pt, dt).filter((c) => pt.get(c)!.name_en !== dt.get(c)!.name_en || (pt.get(c)!.name_ar ?? null) !== (dt.get(c)!.name_ar ?? null)),
-      relinked: common(pt, dt).filter((c) => !same([...(pt.get(c)!.predecessors ?? [])].sort(), [...(dt.get(c)!.predecessors ?? [])].sort())),
+      relinked: common(pt, dt).filter((c) => !same([...(pt.get(c)!.predecessors ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), [...(dt.get(c)!.predecessors ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))),
       closing: common(pt, dt).filter((c) => !!pt.get(c)!.is_milestone_task !== !!dt.get(c)!.is_milestone_task),
       repeatable: common(pt, dt).filter((c) => !!pt.get(c)!.repeatable !== !!dt.get(c)!.repeatable),
       pool: common(pt, dt).filter((c) => !!pt.get(c)!.claim_pool !== !!dt.get(c)!.claim_pool),
