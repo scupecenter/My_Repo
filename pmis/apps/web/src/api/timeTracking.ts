@@ -23,7 +23,7 @@ export function useTimeTrackingSettings(): UiTimeTracking {
   return { ...TIME_TRACKING_SEED, ...d };
 }
 
-export type WeekState = 'open' | 'submitted' | 'approved' | 'returned';
+type WeekState = 'open' | 'submitted' | 'approved' | 'returned';
 export interface TimeTask { id: string; code: string; title: string }
 export interface TimeEntry { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
 export interface TimeWeek {

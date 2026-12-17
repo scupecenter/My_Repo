@@ -26,8 +26,6 @@ const cfg = (): UiTimeTracking => ({ ...TIME_TRACKING_SEED, ...(getUiFeaturesSec
 const weekOf = (day: string) => Object.keys(weeks()).find((s) => weekDays(s).includes(day));
 const off = () => problem(404, 'not_found', 'Time tracking is switched off');
 
-export function resetTimeTrackingMock() { const t = db().time12; t.weeks = {}; t.entries = {}; t.timer = null; save(); }
-
 export const timeTrackingHandlers = [
   http.get(`${B}/time/week`, ({ request }) => {
     const g = guard(); if (g) return g;
