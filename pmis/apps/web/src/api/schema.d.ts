@@ -42417,6 +42417,8 @@ export interface components {
             to_field: string;
             /** @description Default true. A rule is switched off, never removed. */
             enabled?: boolean;
+            /** @description 0.15.1109 (migration 1109). The states a record may only enter with this link filled; empty = no gate (the default). Omitted in a save = unchanged. */
+            required_states?: string[];
         };
         /** @description 0.15.8020. The setting registers.link_derive (default no rule). */
         LinkDerive: {

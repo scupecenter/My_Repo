@@ -9041,7 +9041,12 @@
     "final_unlinked": "سجلات بلا أي ربط: {{n}}",
     "final_script": "التقرير الكامل، ويشمل الحقول النصية التي تشبه الروابط وحارس الرؤية:",
     "health_failed": "تعذر تحميل سلامة الروابط.",
-    "health_rows": "{{with}} من {{rows}} سجل له رابط"
+    "health_rows": "{{with}} من {{rows}} سجل له رابط",
+    "required_in": "مطلوب قبل: {{state}}",
+    "gate_title": "جعل هذا الربط مطلوبًا",
+    "state_in_review": "قيد المراجعة",
+    "state_in_approval": "قيد الاعتماد",
+    "state_approved": "معتمد"
   },
   "regstate": {
     "empty": "لا توجد حالات للسجلات",

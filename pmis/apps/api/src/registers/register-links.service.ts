@@ -21,6 +21,7 @@ const linkBody = z.object({
   direction: z.enum(['in', 'out', 'both']).optional(),
   integrity_mode: z.enum(['report', 'refuse']).optional(),
   resolve_external: z.boolean().optional(),
+  required_states: z.array(z.string().regex(/^[a-z][a-z_]{0,30}$/)).max(8).optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.

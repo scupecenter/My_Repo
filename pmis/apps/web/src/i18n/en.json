@@ -8977,7 +8977,12 @@
     "final_unlinked": "Registers without any link: {{n}}",
     "final_script": "Full report, including text fields that look like links and the visibility guard:",
     "health_failed": "The link health could not be loaded.",
-    "health_rows": "{{with}} of {{rows}} records have a link"
+    "health_rows": "{{with}} of {{rows}} records have a link",
+    "required_in": "Required before: {{state}}",
+    "gate_title": "Require this link",
+    "state_in_review": "In review",
+    "state_in_approval": "In approval",
+    "state_approved": "Approved"
   },
   "regstate": {
     "empty": "No register states",
