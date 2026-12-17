@@ -20185,6 +20185,20 @@
     "page": "Stamp page",
     "page_last": "Last page",
     "page_first": "First page",
+    "public_on": "The public switch is on with {{steps}} level(s).",
+    "public_off": "The public switch is off ({{steps}} level(s) configured).",
+    "trust_policy": "Trust policy",
+    "trust_policy_note": "The effective scoped policy for document sign-off, its source and the trust events it emits.",
+    "trust_events": "Trust events",
+    "key_purposes": "Key purposes",
+    "evidence_entries": "Trust evidence entries: {{count}}",
+    "verify": "Verify",
+    "verified_valid": "Verified ({{state}}, assurance {{assurance}})",
+    "verified_invalid": "Not valid ({{state}}, assurance {{assurance}})",
+    "void": "Void",
+    "expire": "Expire",
+    "lifecycle_title": "Sign-off lifecycle",
+    "lifecycle_note": "The event is appended with its reason; the original sign-off is never erased.",
     "confirm_note": "The change is audited with your reason."
   }
 }

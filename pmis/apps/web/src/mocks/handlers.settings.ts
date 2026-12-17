@@ -299,7 +299,7 @@ const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').leng
 const SO = { enabled: false, steps: 2 as 1 | 2, corner: 'bottom_right', page: 'last', version: 0 };
 const soPublic = () => ({ enabled: SO.enabled, steps: SO.steps });
 const soJson = () => ({ ...soPublic(), corner: SO.corner, page: SO.page, version: SO.version, updated_at: null, updated_by: null });
-interface SoRow { id: string; event: 'sign' | 'revoke'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
+interface SoRow { id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; doc_kind: 'file' | 'generated'; doc_ref: string; level: 1 | 2; revokes_id: string | null; signer_id: string; signer_name: string; signer_employee_id: string | null; reason: string | null; copy_kind: 'stamped' | 'certificate' | null; created_at: string }
 const SO_ROWS: SoRow[] = [];
 /** The mock document that is an older version: listed read-only (`current: false`), nothing to sign. */
 const SO_OLD_REF = '99999999-0000-4000-8000-000000000001';
@@ -4643,6 +4643,46 @@ export const settingsHandlers = [
     const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
     if (!row) return problem(404, 'not_found', 'The signed copy does not exist or is not visible to you.');
     return new HttpResponse(SO_PDF, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="signoff-${row.id.slice(0, 8)}.pdf"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
+  }),
+  http.post(`${B}/documents/signoffs/lifecycle`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!SO.enabled) return problem(409, 'feature_off', 'Document sign-off is switched off in Settings.');
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ signoff_id?: string; event?: 'void' | 'supersede' | 'expire'; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!['void', 'supersede', 'expire'].includes(String(b.event))) return fields({ path: '/event', code: 'invalid' });
+    const tgt = SO_ROWS.find((x) => x.id === b.signoff_id && x.event === 'sign');
+    if (!tgt) return problem(404, 'not_found', 'The sign-off does not exist.');
+    const row = { id: crypto.randomUUID(), event: b.event!, doc_kind: tgt.doc_kind, doc_ref: tgt.doc_ref, level: tgt.level, revokes_id: tgt.id, signer_id: me().id, signer_name: viewer()?.name ?? '', signer_employee_id: viewer()?.employee_id ?? null, reason: b.reason!.trim(), copy_kind: null, created_at: new Date().toISOString() };
+    SO_ROWS.push(row);
+    return HttpResponse.json(soRow(row), { status: 201 });
+  }),
+  http.get(`${B}/documents/signoffs/:id/verify`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The sign-off does not exist or is not visible to you.');
+    const dead = SO_ROWS.some((x) => x.revokes_id === row.id && x.event !== 'sign');
+    return HttpResponse.json({ valid: !dead, digitally_signed: false, state: dead ? 'revoked' : 'active', assurance: 1, frozen_sha256: null, reason: dead ? 'sign-off is revoked; it does not inherit' : 'frozen copy matches its SHA-256' });
+  }),
+  http.get(`${B}/settings/trust-policy`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      policy: { requirement: 'optional', min_assurance: 1, source: 'default' },
+      events: [{ event_type: 'signed', notification_kind: 'trust_signed', mandatory: false }, { event_type: 'revoked', notification_kind: 'trust_revoked', mandatory: true }],
+      key_purposes: [{ purpose: 'document_signoff', owner_module: 'documents', status: 'active' }],
+    });
+  }),
+  http.get(`${B}/documents/trust/key-purposes`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ key_purposes: [{ purpose: 'document_signoff', owner_module: 'documents', status: 'active' }, { purpose: 'esign_provider', owner_module: 'integrations', status: 'active' }] });
+  }),
+  http.get(`${B}/documents/trust/evidence`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url), kind = u.searchParams.get('kind'), ref = u.searchParams.get('ref');
+    if (kind !== 'file' && kind !== 'generated') return fields({ path: '/kind', code: 'invalid' });
+    if (!ref) return fields({ path: '/ref', code: 'invalid' });
+    const rows = SO_ROWS.filter((r) => r.doc_kind === kind && r.doc_ref === ref);
+    return HttpResponse.json({ entries: rows.map((r, i) => ({ seq: String(i + 1), event_type: r.event, signoff_id: r.id, created_at: r.created_at })), chain: { valid: true, entries: rows.length } });
   }),
 
   // ------------------------------------------------------------------ freeze

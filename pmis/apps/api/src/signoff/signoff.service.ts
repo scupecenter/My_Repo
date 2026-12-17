@@ -10,7 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbDoorService } from "../platform/db-door";
 import { HARD_MAX_BYTES } from '../documents/documents.service';
-import { sha256Hex } from '../documents/file-crypto';
+import { sha256Hex } from '../config/file-crypto';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService } from '../documents/storage.service';
 import { certificatePdf, isPdf, stampPdf, type StampInfo } from './stamp';

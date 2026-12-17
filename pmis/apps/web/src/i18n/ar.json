@@ -20321,6 +20321,20 @@
     "page": "صفحة الختم",
     "page_last": "الصفحة الأخيرة",
     "page_first": "الصفحة الأولى",
+    "public_on": "المفتاح العام مفعّل بعدد {{steps}} مستوى.",
+    "public_off": "المفتاح العام متوقف (مُهيأ بعدد {{steps}} مستوى).",
+    "trust_policy": "سياسة الثقة",
+    "trust_policy_note": "السياسة الفعلية ضمن النطاق لتوقيع المستندات ومصدرها وأحداث الثقة التي تصدرها.",
+    "trust_events": "أحداث الثقة",
+    "key_purposes": "أغراض المفاتيح",
+    "evidence_entries": "قيود أدلة الثقة: {{count}}",
+    "verify": "تحقق",
+    "verified_valid": "تم التحقق ({{state}}، الضمان {{assurance}})",
+    "verified_invalid": "غير صالح ({{state}}، الضمان {{assurance}})",
+    "void": "إبطال",
+    "expire": "إنهاء",
+    "lifecycle_title": "دورة حياة التوقيع",
+    "lifecycle_note": "يُضاف الحدث مع سببه؛ ولا يُمحى التوقيع الأصلي أبداً.",
     "confirm_note": "يُدقَّق التغيير مع سببك."
   }
 }
