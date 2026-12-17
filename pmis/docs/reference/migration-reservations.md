@@ -187,6 +187,7 @@ migrations are documented exceptions below, not renames.
 | 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
 | 9949 | offline_conflict_inbox | main |
 | 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
+| 10121 | report_intelligence_core | #3949 |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
