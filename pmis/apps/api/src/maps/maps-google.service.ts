@@ -13,9 +13,9 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
 import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
 
-export type GoogleTileSource = "self_hosted" | "google";
+type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
-export type GeocodingProvider = "none" | "google";
+type GeocodingProvider = "none" | "google";
 
 export interface MapGoogleCfg {
   tile_source: GoogleTileSource;
@@ -33,7 +33,7 @@ const CFG_DEFAULT: MapGoogleCfg = {
 };
 
 /** A Google API key: letters, digits, dash, underscore, 20 to 100 characters. Anything else is "no key" and never used. */
-export const GOOGLE_KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
+const GOOGLE_KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 const TIMEOUT_MS = 8000;
 const TILE_TIMEOUT_MS = 10_000;
 export const GOOGLE_MAPS_USER_AGENT = "Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)";
