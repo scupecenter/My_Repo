@@ -1,5 +1,7 @@
 # وثائق العميل | Customer Documents
 
+المنظومة منصة إدارة مشاريع المؤسسة، أي Enterprise Project Management (EPM)، تجمع حوكمة PMO وتنفيذ مشاريع PMIS لتسليم الاتصالات. The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 > النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
@@ -24,6 +26,9 @@
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | التركيب والإعداد | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | النسخ الاحتياطي والاستعادة والتدقيق | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | الدعم وSLA والتدريب | Support, SLA and training |
 
 ## وثائق مخططة لاحقاً | Planned later
 
@@ -44,7 +49,6 @@
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
-| [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [gantt-zoom-export.md](gantt-zoom-export.md) | Zoom levels and image export of the site timeline |
 
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
