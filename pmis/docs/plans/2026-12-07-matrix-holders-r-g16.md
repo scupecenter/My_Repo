@@ -12,7 +12,7 @@ Holder defaults:
 | `lessons_learned` | Project Support | Project Manager | Risk Register pattern of 0020 and 0035 (project-level register) |
 | `invoices` | Project Support | Project Manager | Money approval by the Project Manager, as for Contractors and Risks |
 | `tools_equipment` | Inventory Supervisor | Project Support | Warehouse pattern of 0020 |
-| `contract_boq` | Project Support | CW Team Lead | Procurement / GECOL / HLC pattern of Q90 |
+| `contract_boq` | Project Support | CW Team Lead | Procurement pattern of Q90 |
 | `warranty_dlp` | Site Engineers (TE), HOTO Engineer | TE Team Lead | Readiness & Handover pattern of 0020 and 0035 |
 | `car_dispatcher` | Fleet Dispatcher | Fleet Dispatcher | Migration 0824: the holder of the Car Dispatcher row is the Car Dispatcher |
 | `financial_advances` | Finance Officer | Finance Officer | Owner answers Q508 (Finance L1 records, Finance L2 approves) and Q512 (expenses are approved by the Finance L2) |

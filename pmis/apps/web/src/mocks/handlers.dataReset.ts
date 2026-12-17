@@ -74,11 +74,11 @@ const narrowOf = (q: URLSearchParams): Narrow | null => {
   if (q.get('to')) n.to = q.get('to')!;
   return Object.keys(n).length ? n : null;
 };
-const EVERYTHING = CATALOGUE.filter((c) => c[1] !== 'identity').map((c) => c[0]).sort();
-const hashOf = (parts: string[]) => [...parts].sort().join(',').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0').repeat(8);
+const EVERYTHING = CATALOGUE.filter((c) => c[1] !== 'identity').map((c) => c[0]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+const hashOf = (parts: string[]) => [...parts].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0').repeat(8);
 function scopeOf(requested: string[] | null, narrow: Narrow | null = null): DataResetScope {
   const parts = requested ? closureOf(requested, CATALOGUE.map(([code, , , , deps]) => ({ code, depends_on: deps }))) : EVERYTHING;
-  const req = requested ? [...new Set(requested)].sort() : parts;
+  const req = requested ? [...new Set(requested)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : parts;
   return { version: 1, requested: req, parts, added: parts.filter((p) => !req.includes(p)), everything: EVERYTHING.every((p) => parts.includes(p)),
     identity: parts.filter((p) => IDENT.includes(p)), hash: hashOf(narrow ? [...parts, JSON.stringify(narrow)] : parts), ...(narrow ? { narrow } : {}) };
 }
@@ -252,7 +252,7 @@ export const dataResetHandlers = [
     const r = st().request, a = r?.archive?.archive;
     if (!r || r.id !== params.id || !a || a.status !== 'ready') return problem(404, 'not_found', 'Not found');
     a.downloads = (a.downloads ?? 0) + 1; a.first_downloaded_at ??= now();
-    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="GSDN_DataReset_Archive_20261127.zip"' } });
+    return new HttpResponse('PK-synthetic-archive', { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="PMIS_DataReset_Archive_20261127.zip"' } });
   }),
   http.post(`${B}/settings/data-reset/requests/:id/retry-files`, () => admin() ?? problem(409, 'invalid_transition', 'Not possible now')),
   http.put(`${B}/settings/data-reset/settings`, async ({ request }) => {

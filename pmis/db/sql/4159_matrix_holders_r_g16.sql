@@ -15,7 +15,7 @@
 --   * lessons_learned: L1 = PROJ_SUPPORT; L2 = PM (the Risk Register pattern of 0020 and 0035: a project-level register).
 --   * invoices: L1 = PROJ_SUPPORT; L2 = PM (money approval by the Project Manager, as for Contractors and Risks).
 --   * tools_equipment: L1 = INV_SUP; L2 = PROJ_SUPPORT (the Warehouse pattern of 0020).
---   * contract_boq: L1 = PROJ_SUPPORT; L2 = CW_TL (the Procurement / GECOL / HLC pattern of Q90).
+--   * contract_boq: L1 = PROJ_SUPPORT; L2 = CW_TL (the Procurement pattern of Q90).
 --   * warranty_dlp: L1 = SITE_ENG_TE, HOTO_ENG; L2 = TE_TL (the Readiness & Handover pattern of 0020 and 0035).
 --   The six rows without an owner answer follow the 0020 convention (ASSUMPTION, open question Q85): the owning team enters, the Team
 --   Lead of the stream (or the Project Manager for the project-level registers) approves.

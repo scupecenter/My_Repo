@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, RequestContext, UA_MAX } from '../logs/context';
-import { MailService } from '../mail/mail.service';
+import { applyContext, RequestContext, UA_MAX } from '../common/context';
+import { UserMailPort } from '../common/user-mail.port';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
@@ -16,11 +16,12 @@ import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-export const RESET_REQUEST_LIMIT_PER_IP = 10;
-export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-export const RESET_WINDOW_MS = 60 * 60_000;
-export const RESET_CONFIRM_LIMIT_PER_IP = 20;
-export const RESET_MINUTES = 30;
+const RESET_REQUEST_LIMIT_PER_IP = 10;
+const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
+const RESET_WINDOW_MS = 60 * 60_000;
+const RESET_CONFIRM_LIMIT_PER_IP = 20;
+const RESET_MINUTES = 30;
+export const RESET_MIN_MS = 500;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
 /** The token is 32 random bytes as base64url (43 characters). Anything else is refused before it reaches the database. */
@@ -38,6 +39,8 @@ const normalise = (s: string): string => {
 
 @Injectable()
 export class PasswordResetService {
+  private readonly pending = new Set<Promise<void>>();
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -45,14 +48,17 @@ export class PasswordResetService {
     private readonly passwords: PasswordService,
     private readonly syslog: SyslogService,
     private readonly states: UserStateService,
-    private readonly mail: MailService,
+    private readonly mail: UserMailPort,
   ) {}
 
   /**
    * POST /auth/local/password-reset/request. Always answers the same (nothing says whether the identifier matched, whether the account is eligible, or
-   * whether the per-account limit was hit). Only a limit per address answers 429, which is the same for every identifier.
+   * whether the per-account limit was hit). Only a limit per address answers 429, which is the same for every identifier. The answer also never comes
+   * back faster than RESET_MIN_MS, and a request that matched nothing still pays for a dummy argon2 verify, the same trick the sign-in box uses, so
+   * how long the request took says nothing about the account either.
    */
   async request(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<void> {
+    const started = Date.now();
     const { identifier: typed } = parse(requestSchema, rawBody);
     const identifier = normalise(typed);
     const masked = this.hmac.mask(identifier);
@@ -66,35 +72,58 @@ export class PasswordResetService {
     // The token is made for every request, matched or not, so the work does not tell the two apart.
     const token = randomBytes(32).toString('base64url');
     const ctx = ctxOf(ip, userAgent, requestId);
-    let queued = false;
-    if (!quiet) {
-      queued = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, ctx);
-        return this.db.runIn(tx, async () => {
-          const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
-            SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
-          const row = rows[0];
-          if (!row) return false;
-          await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
-          try {
-            await this.mail.sendToUser(row.user_id, {
-              kind: 'identity.password_reset',
-              subject: 'GSDN Workspace: reset your password',
-              text: `Someone asked to reset the password of your GSDN Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
-                + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
-              sensitive: true,
-            });
-            await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
-            return true;
-          } catch {
-            await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
-            return false;
-          }
-        });
-      });
+    if (quiet) {
+      await this.passwords.dummyVerify(token);
+      await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: true, queued: false }, undefined, requestId);
+      await this.enforceMinTiming(started);
+      return;
     }
+    // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    this.pending.add(job);
+    await this.enforceMinTiming(started);
+  }
+
+  /** Waits for the background work of the requests made so far (used by tests and at shutdown). */
+  async idle(): Promise<void> {
+    while (this.pending.size > 0) await Promise.allSettled([...this.pending]);
+  }
+
+  private async deliver(identifier: string, token: string, ctx: ReturnType<typeof ctxOf>, masked: string, ip: string | null, requestId: string): Promise<void> {
+    const queued = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      return this.db.runIn(tx, async () => {
+        const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
+          SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
+        const row = rows[0];
+        if (!row) return false;
+        await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
+        try {
+          await this.mail.sendToUser(row.user_id, {
+            kind: 'identity.password_reset',
+            subject: 'Sham EPM: reset your password',
+            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+              + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
+            sensitive: true,
+          });
+          await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
+          return true;
+        } catch {
+          await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
+          return false;
+        }
+      });
+    });
+    // No row still pays for a dummy argon2 verify, the same trick the sign-in box uses.
+    if (!queued) await this.passwords.dummyVerify(token);
     // The log never holds the token or the email: only the keyed hash of what was typed and whether the request was dropped.
-    await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: quiet, queued }, undefined, requestId);
+    await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: false, queued }, undefined, requestId);
+  }
+
+  /** The answer never comes back faster than RESET_MIN_MS, whatever the identifier matched. */
+  private async enforceMinTiming(started: number): Promise<void> {
+    const remaining = RESET_MIN_MS - (Date.now() - started);
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
   }
 
   /**
@@ -135,8 +164,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'GSDN Workspace: your password was changed',
-            text: 'The password of your GSDN Workspace account was just changed with a reset link, and every open session ended.\n\n'
+            subject: 'Sham EPM: your password was changed',
+            text: 'The password of your Sham EPM account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
           await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;

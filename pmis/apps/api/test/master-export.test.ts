@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { Api, sleep, startApp, superDb } from './helpers';
 import { G, GECOL, createRec, team } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin, type Site } from './wf-helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
-import { masterHeaderRows } from '../src/exports/master-layout';
+import { PART_KEYS, masterHeaderRows, partSheet } from '../src/exports/master-layout';
 
 /**
  * Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts by export grant and region (B3), a background job that writes the Site Master layout
@@ -54,31 +54,43 @@ async function finished(api: Api, id: string): Promise<Record<string, any>> {
   throw new Error('the export did not finish');
 }
 
-const fetchBook = async (api: Api, id: string): Promise<{ status: number; book?: ExcelJS.Workbook; headers: Record<string, string> }> => {
+const fetchBook = async (api: Api, id: string): Promise<{ status: number; book?: Xlsx.Workbook; headers: Record<string, string> }> => {
   const res = await api.call('get', `/exports/master/${id}/download`).buffer(true).parse((r, cb) => {
     const chunks: Buffer[] = [];
     r.on('data', (c: Buffer) => chunks.push(c));
     r.on('end', () => cb(null, Buffer.concat(chunks)));
   });
   if (res.status !== 200) return { status: res.status, headers: res.headers as Record<string, string> };
-  const book = new ExcelJS.Workbook();
-  await book.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+  const book = new Xlsx.Workbook();
+  await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
   return { status: 200, book, headers: res.headers as Record<string, string> };
 };
 
-const text = (v: ExcelJS.CellValue): string | null => {
+const text = (v: Xlsx.CellValue): string | null => {
   if (v === null || v === undefined || v === '') return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   return String(v);
 };
-const rowValues = (ws: ExcelJS.Worksheet, n: number, count: number): (string | null)[] => Array.from({ length: count }, (_, i) => text(ws.getRow(n).getCell(i + 1).value));
-const siteRows = (ws: ExcelJS.Worksheet, first: number): Map<string, number> => {
+const rowValues = (ws: Xlsx.Worksheet, n: number, count: number): (string | null)[] => Array.from({ length: count }, (_, i) => text(ws.getRow(n).getCell(i + 1).value));
+const siteRows = (ws: Xlsx.Worksheet, first: number): Map<string, number> => {
   const out = new Map<string, number>();
   ws.eachRow((row, n) => { if (n >= first) { const v = text(row.getCell(2).value); if (v) out.set(v, n); } });
   return out;
 };
 
 describe('GET /exports/parts', () => {
+  it('every part sheet name is a valid Excel sheet name, unique across the full export', () => {
+    // The internal Excel engine refuses a sheet name over 31 characters or holding []:*?/\;
+    // a full admin export writes every part, so one invalid name fails the whole job.
+    const names = PART_KEYS.map((k) => partSheet(k, undefined));
+    for (const name of names) {
+      expect(name.length, name).toBeLessThanOrEqual(31);
+      expect(name, name).not.toMatch(/[[\]:*?/\\]/);
+    }
+    const registerNames = PART_KEYS.filter((k) => !['sites', 'milestones', 'tasks'].includes(k)).map((k) => partSheet(k, undefined));
+    expect(new Set(registerNames).size).toBe(registerNames.length);
+  });
+
   it('lists only the parts the caller may export (export grant); the five registers with no Master columns are parts too (0.15.310)', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
     const res = await a.api.call('get', '/exports/parts');
@@ -166,7 +178,7 @@ describe('the background job and the workbook', () => {
     const f = await fetchBook(a.api, start.body.id);
     expect(f.status).toBe(200);
     expect(f.headers['cache-control']).toBe('no-store');
-    expect(f.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(f.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const ws = f.book!.getWorksheet('Master')!;
     const cols = (await db.query(`SELECT ord, letter, group_top, group_mid, NULLIF(name, '') AS name FROM master_columns WHERE is_active ORDER BY ord`)).rows;
     expect(cols).toHaveLength(187);
@@ -208,7 +220,7 @@ describe('the background job and the workbook', () => {
     const e = await finished(admin.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', kind: 'partial', parts: ['sites'], regions: [6, 7] });
     const f = await fetchBook(admin.api, start.body.id);
-    expect(f.headers['content-disposition']).toMatch(/GSDN_Sites_\d{8}\.xlsx/);
+    expect(f.headers['content-disposition']).toMatch(/PMIS_Sites_\d{8}\.xlsx/);
     const ws = f.book!.getWorksheet('Master')!;
     const rows = siteRows(ws, 5);
     expect(rows.has(gm.code)).toBe(true);
@@ -278,7 +290,7 @@ describe('the five registers with no Master columns (contract 0.15.310)', () => 
     expect(e.status).toBe('done');
     const book = (await fetchBook(admin.api, start.body.id)).book!;
     for (const k of FIVE) expect(book.getWorksheet(SHEETS[k]!), k).toBeDefined();
-    const flat = (ws: ExcelJS.Worksheet): string => { const out: string[] = []; ws.eachRow((row) => out.push(JSON.stringify(row.values))); return out.join('\n'); };
+    const flat = (ws: Xlsx.Worksheet): string => { const out: string[] = []; ws.eachRow((row) => out.push(JSON.stringify(row.values))); return out.join('\n'); };
     expect(flat(book.getWorksheet('Invoices')!)).toContain(`INV-${TAG}`);
     expect(flat(book.getWorksheet('Incidents')!)).toContain(`Cable theft ${TAG}`);
 

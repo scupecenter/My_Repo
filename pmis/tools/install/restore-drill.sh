@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# GSDN Workspace: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
+# PMO/PMIS: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
 # core tables are there and not empty where the live database has rows, drops the scratch database, prints a result block.
 #   sudo bash pmis/tools/install/restore-drill.sh [dump-file]
 # Never touches the live database. For a row-by-row comparison of the live database use infra/backup/drill-logical.sh.
 set -euo pipefail
-CONF=${CONF:-/etc/sham/sham.env}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/sham/pre-update}
+_install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
+CONF=${CONF:-$SYSTEM_ENV_FILE}
+BACKUP_DIR=${BACKUP_DIR:-$SYSTEM_BACKUP_DIR/pre-update}
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-# sham.env holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
+# $SYSTEM_ENV_FILE_NAME holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
 read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n 's/^DATABASE_URL=//p' "$CONF" | tail -1)") || true
 [[ $DB_NAME =~ ^[A-Za-z0-9_]+$ && $DB_PORT =~ ^[0-9]+$ ]] || { echo "DATABASE_URL in $CONF has no usable database name and port." >&2; exit 1; }
 # shellcheck disable=SC2012
