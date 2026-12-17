@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
-import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
-import { parseContextKey } from '../db/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { parseEncKey } from '../common/totp';
+import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseContextKey } from '../common/session-context';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -51,6 +51,10 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
+  // database); these environment values are the fallback for installs that keep keys out of the database.
+  APNS_PRIVATE_KEY: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -79,7 +83,7 @@ export interface ScanConfig {
   onFailure: 'fail_closed' | 'fail_open';
 }
 
-export interface StorageConfig {
+interface StorageConfig {
   driver: 's3' | 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
@@ -103,14 +107,21 @@ export interface MailConfig {
   heloName: string;
 }
 
-export interface WebPushConfig {
+interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
+interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
 }
 
-export type ProcessRole = 'api' | 'worker' | 'all';
+type ProcessRole = 'api' | 'worker' | 'all';
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -130,6 +141,8 @@ export interface AppConfig {
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -146,8 +159,8 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
-export function parseFrom(v: string): { address: string; header: string } | null {
+/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
   if (m) {
@@ -206,7 +219,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
-    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`);
+    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`, { cause: e });
   }
 }
 
@@ -252,7 +265,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
+    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
+    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }

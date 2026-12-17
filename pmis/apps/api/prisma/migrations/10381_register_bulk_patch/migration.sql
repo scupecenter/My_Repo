@@ -78,7 +78,12 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON register_bulk_operations FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON register_bulk_operations FROM sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON register_bulk_operations FROM pmis_app;
   END IF;
 END $$;
@@ -110,6 +115,7 @@ DECLARE
   failures jsonb := '[]'::jsonb;
   one jsonb;
   stored jsonb;
+  stored_actor uuid;
   v_state text;
   v_msg text;
 BEGIN
@@ -134,8 +140,11 @@ BEGIN
   END IF;
 
   -- Idempotent replay: the same bulk_action_id returns the stored result and writes nothing twice.
-  SELECT result INTO stored FROM public.register_bulk_operations WHERE id = p_bulk_action_id;
+  SELECT result, actor_id INTO stored, stored_actor FROM public.register_bulk_operations WHERE id = p_bulk_action_id;
   IF stored IS NOT NULL THEN
+    IF stored_actor IS DISTINCT FROM actor THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/bulk_action_id', 'invalid', 'This bulk action id belongs to another actor.')));
+    END IF;
     IF (stored ->> 'register_key') <> p_register THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/bulk_action_id', 'invalid', 'This bulk action id belongs to another register.')));
     END IF;
