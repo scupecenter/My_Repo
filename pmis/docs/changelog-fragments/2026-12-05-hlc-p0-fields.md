@@ -1,0 +1,1 @@
+- Optical fiber (`hlc`) P0 fields (migration 8037): route/cable detail, OTDR/test evidence, splitter/port identity, commercials, and `fiber_status` becomes the Settings list `FiberStatus` (pending, open).
