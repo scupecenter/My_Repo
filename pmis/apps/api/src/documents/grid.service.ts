@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { z } from 'zod';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 
-export const GRID_STATUSES = ['missing', 'pending', 'approved', 'expired', 'rejected', 'not_required', 'generatable', 'blocked', 'not_applicable'] as const;
+const GRID_STATUSES = ['missing', 'pending', 'approved', 'expired', 'rejected', 'not_required', 'generatable', 'blocked', 'not_applicable'] as const;
 export type GridStatus = (typeof GRID_STATUSES)[number];
 const OPEN_TASK_STATES = ['open', 'entry', 'in_review', 'in_approval', 'approved'];
 const BATCH = 100;
