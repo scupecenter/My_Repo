@@ -192,6 +192,7 @@ import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { SettingsSidebar } from './SettingsSidebar';
+import { AttentionDot, AttentionToggle, SettingsAttentionProvider, SetupChecklist } from './SettingsAttention';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
@@ -318,6 +319,7 @@ function Layout() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   return (
+    <SettingsAttentionProvider enabled={!!me.data?.is_system_admin}>
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
       <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
@@ -337,6 +339,7 @@ function Layout() {
         </div>
       </div>
     </div>
+    </SettingsAttentionProvider>
   );
 }
 
@@ -366,7 +369,7 @@ function TabFrame({ tab }: { tab: string }) {
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
       <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}<AttentionDot tab={tab} section={s.key} />{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       {section && <StarSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
@@ -391,6 +394,9 @@ function SettingsIndex() {
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
   return (
+    <>
+    {me.data?.is_system_admin && <AttentionToggle />}
+    <SetupChecklist />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
@@ -407,6 +413,7 @@ function SettingsIndex() {
         );
       })}
     </section>
+    </>
   );
 }
 

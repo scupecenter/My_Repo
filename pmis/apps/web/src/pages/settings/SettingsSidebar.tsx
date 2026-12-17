@@ -4,6 +4,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { changedSections, tabHasChanged } from './settingsDefaults';
 import type { SettingsTab } from './settingsTabs';
+import { AttentionDot } from './SettingsAttention';
 
 /**
  * The Settings sidebar (replaces the two rows of tabs): three labelled groups, each tab with the number of sections it holds. Text labels, not icons only,
@@ -35,7 +36,7 @@ export function SettingsSidebar({ tabs, countOf, changedTabs }: { tabs: readonly
                 return (
                   <li key={tab.key}>
                     <NavLink to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className="sui-nav-link">
-                      <span>{t(`settings.tab_${tab.key}`)}{changedTabs?.has(tab.key) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-tab-changed-${tab.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tabHasChanged(changed, tab.key) && <span data-testid={`settings-dot-${tab.key}`} title={t('settings.has_changed')} className="ms-1.5 inline-block h-2 w-2 rounded-full bg-wait align-middle"><span className="sr-only">{t('settings.has_changed')}</span></span>}</span>
+                      <span>{t(`settings.tab_${tab.key}`)}<AttentionDot tab={tab.key} />{changedTabs?.has(tab.key) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-tab-changed-${tab.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tabHasChanged(changed, tab.key) && <span data-testid={`settings-dot-${tab.key}`} title={t('settings.has_changed')} className="ms-1.5 inline-block h-2 w-2 rounded-full bg-wait align-middle"><span className="sr-only">{t('settings.has_changed')}</span></span>}</span>
                       {n > 0 && <span className="rounded-full border border-line bg-card2 px-1.5 text-xs tabular-nums text-mute" data-testid={`settings-count-${tab.key}`}>{n}</span>}
                     </NavLink>
                   </li>
