@@ -1,0 +1,46 @@
+# C4 architecture model (Structurizr)
+
+`workspace.dsl` is the living C4 model of the Enterprise Project Management (EPM) product: one PMO governance
+layer over one PMIS execution layer, settings-driven, no mandatory programme
+layer, notifications as one central unit, Report Center as the intelligence
+center, and no PMO on mobile. It was extracted statically from `main`
+(`fb0b58e99de8`) and from a fresh merged+open union on 2026-12-15 and is
+kept in the repository for continuous checking and documentation only; it
+never runs the system.
+
+## Rules
+
+- Every new container, component, API module folder, or external system is
+  registered in `workspace.dsl` in the same pull request that adds it, and
+  `pmis/tools/quality/structurizr/inventory.json` is regenerated in that
+  same pull request (`npm run check:c4 -- --write` from
+  `pmis/tools/quality`).
+- The model describes the actual structure. Known deviations (for example
+  duplicated engine folders, side notification paths, or a parallel tree in
+  an open carrier) are tracked as numbered problems in the Master
+  (C4-20261215-01..22) and are removed by fixing the code in its owning
+  carrier, never by editing the model to hide them.
+- Baselines in `inventory.json` only shrink. Never raise a baseline to make
+  a run pass; fix the finding in its owning carrier or record it as a
+  numbered problem with an owner.
+
+## Checking
+
+CI job `structurizr-c4` in `.github/workflows/quality-tools.yml` runs on
+every pull request and push to `main` that touches the API, web, contract,
+architecture docs, or quality tools:
+
+1. `validate` and `export` (Mermaid and JSON) with the digest-pinned
+   Structurizr image; exports are uploaded as the `structurizr-c4` artifact.
+2. `node pmis/tools/quality/structurizr/check-drift.mjs`, which fails when
+   the tree drifts from `inventory.json` (new or removed API module,
+   changed structural counts, a new settings controller outside
+   `settings/`, duplicated migration numbers above baseline) or when a
+   ratchet count grows (raw SQL files, direct `fetch(` in web pages).
+
+Run the drift check locally with no dependencies (Node only):
+
+```bash
+cd pmis/tools/quality
+npm run check:c4
+```

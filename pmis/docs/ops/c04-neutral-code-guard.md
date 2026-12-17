@@ -12,5 +12,5 @@ platform or a competitor tool fails the build. When a rename PR cleans a file, i
 is deleted in the same PR (the check reports cleaned rows).
 
 Product data stays out of scope: region names, the vendor register key, real file names
-(`GSDN_*.html`, `/etc/gsdn-pmis`). CHANGELOG, merged migrations, the i18n bundles and lock files
+on disk (`/etc/sham`; the legacy `GSDN_*.html` files are not scanned). CHANGELOG, merged migrations, the i18n bundles and lock files
 are not scanned.

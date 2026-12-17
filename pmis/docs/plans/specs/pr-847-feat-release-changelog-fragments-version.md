@@ -13,7 +13,10 @@ No separate spec document covers this slice; this note is its spec.
 - Strings: no change
 
 ## Files
-API:
-Web:
+- `CONTRIBUTING.md`, `pmis/HANDOVER.md`, `pmis/VERSION`
+- `pmis/changelog.d/README.md`, `pmis/changelog.d/b3-release-notes.md`
+- `pmis/tools/release/release-notes.sh`
 ## Tests
+- `pmis/tools/release/test-release-notes.sh`
 ## Docs
+- this note
