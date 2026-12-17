@@ -79,15 +79,16 @@ CREATE POLICY rls_select ON calendar_sync_accounts FOR SELECT USING (user_id = a
 DROP POLICY IF EXISTS rls_select ON calendar_external_events;
 CREATE POLICY rls_select ON calendar_external_events FOR SELECT USING (user_id = app_actor());
 
+-- Definer-only: no table privilege for the app role (app_grants.sql repeats the REVOKE on every deploy); the API reads through the calendar_sync functions.
 DO $$
+DECLARE t text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events FROM pmis_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events FROM sham_app;
-    -- Definer-only: no table privilege for the app role (app_grants.sql repeats the REVOKE on every deploy); the API reads through the calendar_sync functions.
-  END IF;
+  FOREACH t IN ARRAY ARRAY['calendar_sync_apps', 'calendar_sync_accounts', 'calendar_sync_links', 'calendar_external_events'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
+        (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
+  END LOOP;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

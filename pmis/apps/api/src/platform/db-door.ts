@@ -244,6 +244,25 @@ export class DbDoorService extends DoorService {
   }
 
   /**
+   * One statement in its own transaction after a prepare step (the verified
+   * job context), returning every row. No error mapping: the worker caller
+   * logs the failure and answers with its own code, exactly as its inline
+   * transaction did.
+   */
+  async jobRows<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
+
+  /** The `AS j` shape of jobRows: the JSON value, or null when no row answers. */
+  async jobDoorJ<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    const rows = await this.jobRows<{ j: T | null }>(prepare, sql);
+    return rows[0]?.j ?? null;
+  }
+
+  /**
    * A gate check that must commit its refusal record even though the caller
    * then refuses: prepare (the verified context) and the `AS j` check run in
    * their own short transaction, and when the check answers allowed=false the
