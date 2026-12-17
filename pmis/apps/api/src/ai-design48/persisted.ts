@@ -35,6 +35,12 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
+  'AI-03.01': 'reports', 'AI-03.02': 'reports', 'AI-03.03': 'reports', 'AI-03.04': 'reports',
+  'AI-03.05': 'reports', 'AI-03.06': 'reports', 'AI-03.07': 'reports', 'AI-03.08': 'reports',
+  'AI-03.09': 'reports', 'AI-03.10': 'reports', 'AI-03.11': 'reports', 'AI-03.12': 'reports',
+  'AI-03.13': 'reports', 'AI-03.14': 'reports', 'AI-03.15': 'reports', 'AI-03.16': 'reports',
+  'PLATREV-20': 'reports', 'PLATREV-21': 'reports', 'PLATREV-23': 'reports', 'PLATREV-24': 'reports',
+  'PLATREV-25': 'reports', 'PLATREV-30': 'reports',
   'MOB-06': 'reports', 'MOB-07': 'reports', 'MOB-08': 'quality',
   'MOB-12': 'admin.settings', 'MOB-14': 'admin.settings', 'AI-14.07': 'admin.settings', 'AI-14.10': 'admin.settings',
   'APPROVED-04': 'risks', 'APPROVED-08': 'audit', 'APPROVED-16': 'risks', 'APPROVED-18': 'sites',
@@ -55,6 +61,10 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'APPROVED38-22': 'benefits_realization', 'APPROVED38-36': 'lessons_learned',
   'AI-10.01': 'invoices', 'AI-10.03': 'contractors', 'AI-10.04': 'audit', 'AI-10.05': 'approvals',
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
+  'AI-04.01': 'quality', 'AI-04.02': 'quality', 'AI-04.03': 'quality', 'AI-04.05': 'quality', 'AI-04.06': 'quality', 'AI-04.07': 'quality', 'SYS-08': 'quality',
+  'AI-01.08': 'audit', 'SURF-04': 'audit', 'SYS-11': 'audit',
+  'PLATREV-14': 'meetings', 'PLATREV-17': 'meetings',
+  'AI-07.02': 'mail.self', 'AI-07.03': 'mail.self',
 };
 
 
@@ -82,7 +92,7 @@ const AI48_STORE_CONFIG: PersistedStoreConfig = {
   jobName: 'ai48_triggers',
 };
 
-const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'];
+const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer', 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'];
 
 export class Ai48Store {
   constructor(
