@@ -9,7 +9,6 @@ import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
 import { NotFound } from '@/pages/NotFound';
-import { NotFound } from '@/pages/NotFound';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
