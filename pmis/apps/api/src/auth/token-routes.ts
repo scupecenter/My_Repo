@@ -11,12 +11,24 @@ export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
   'as_built:read': ['/as-built'],
   /** The BI feed (migration 1701): paged JSON datasets; the scope is held alone and only by a named owner while the feed is on. */
   'reports:bi_read': ['/bi'],
+  /** The Integration feeds (migration 9575): the delta feed and the tombstones, GET-only like every token read. */
+  'integrations:read': ['/integration/feeds'],
 };
 
 /** Parts of a read prefix that stay closed: file downloads, exports and anything that hands out a file. */
 const READ_DENY = /\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/;
 
+/** The complete write allowlist of the Connect Mobile bearer scope (9732): briefcase sync and push registration only. */
+const CONNECT_MOBILE_WRITE_PATHS: readonly string[] = [
+  '/connect-mobile/sync/actions',
+  '/connect-mobile/push/register',
+  '/connect-mobile/push/unregister',
+];
+
 export function tokenMayCall(scopes: readonly string[], method: string, path: string): boolean {
+  // The one write scope: Connect Mobile sync and push registration, exact paths only. The service additionally
+  // requires the bearer_write_enabled switch (off by default); every other write stays closed to tokens.
+  if (method === 'POST' && scopes.includes('connect-mobile.write') && CONNECT_MOBILE_WRITE_PATHS.includes(path)) return true;
   if (method !== 'GET' && method !== 'HEAD') return false;
   if (READ_DENY.test(path)) return false;
   return scopes.some((s) => (TOKEN_SCOPE_PREFIXES[s] ?? []).some((p) => path === p || path.startsWith(p + '/')));
@@ -29,5 +41,5 @@ export const TOKEN_RE = /^pmt_[A-Za-z0-9_-]{43}$/;
 /** The route path without the API prefix and the query string, for tokenMayCall. */
 export function apiPath(originalUrl: string): string {
   const noQuery = originalUrl.split('?')[0] ?? '';
-  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/^\/{2,}$/, '/').replace(/([^/])\/+$/, '$1') || '/';
 }

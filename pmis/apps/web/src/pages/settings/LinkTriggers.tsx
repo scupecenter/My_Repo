@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
@@ -33,6 +35,7 @@ export function LinkTriggers() {
     <section className="space-y-4" data-testid="link-triggers">
       <header>
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
       {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (
@@ -43,14 +46,10 @@ export function LinkTriggers() {
                 <span className="font-semibold" dir="ltr">{x.register_key}.{x.field_code} → {x.target_register}</span>
                 <span className="text-mute" dir="ltr">{x.source_field} → {x.target_field}</span>
                 <span className="text-mute">{t('linkTriggers.open', { n: x.open_proposals })}</span>
-                <label className="ms-auto flex items-center gap-2">
-                  <input type="checkbox" checked={x.enabled} disabled={save.isPending} data-testid={`lt-enabled-${x.id}`} title={t('linkTriggers.enabled_help')}
-                    onChange={(e) => {
+                <SwitchRow label={t('linkTriggers.enabled')} checked={x.enabled} disabled={save.isPending} testid={`lt-enabled-${x.id}`} onChange={(on) => {
                       const r = window.prompt(t('linkTriggers.reason'));
-                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
+                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: on, reason: r.trim() } }, { onError: fail });
                     }} />
-                  {t('linkTriggers.enabled')}
-                </label>
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-preview-${x.id}`} disabled={preview.isPending}
                   onClick={() => preview.mutate(x.id, { onSuccess: (data) => setShown({ id: x.id, data }), onError: fail })}>{t('linkTriggers.dry_run')}</button>
               </div>

@@ -12,14 +12,19 @@ function sqlList(file: string, fn: string): string[] {
   return [...m[1]!.matchAll(/'([^']+)'/g)].map((x) => x[1]!);
 }
 
-describe('API token scopes: SQL api_token_scopes() = TS TOKEN_SCOPE_PREFIXES', () => {
+describe('API token scopes: SQL api_token_scopes() vs TS TOKEN_SCOPE_PREFIXES', () => {
   const dbScopes = sqlList('890_api_tokens.sql', 'api_token_scopes');
-  it('the same set of scopes', () => {
-    expect([...dbScopes].sort()).toEqual(Object.keys(TOKEN_SCOPE_PREFIXES).sort());
+  // Two TS scopes are not in the assignable SQL list by design: reports:bi_read (the BI feed, held alone by a named
+  // owner while the feed is on) and integrations:read (the integration feeds). Every assignable scope must be in TS,
+  // and no other TS-only scope may appear without updating this list.
+  const TS_ONLY = ['integrations:read', 'reports:bi_read'];
+  it('every assignable scope is in TS, and the TS-only scopes are exactly the documented ones', () => {
+    for (const s of dbScopes) expect(Object.keys(TOKEN_SCOPE_PREFIXES)).toContain(s);
+    expect(Object.keys(TOKEN_SCOPE_PREFIXES).filter((s) => !dbScopes.includes(s)).sort()).toEqual(TS_ONLY);
   });
   it('every scope is a read scope with at least one route prefix', () => {
     for (const s of Object.keys(TOKEN_SCOPE_PREFIXES)) {
-      expect(s).toMatch(/^[a-z_]+:read$/);
+      expect(s).toMatch(/^[a-z_]+:(bi_)?read$/);
       expect(TOKEN_SCOPE_PREFIXES[s]!.length).toBeGreaterThan(0);
       for (const p of TOKEN_SCOPE_PREFIXES[s]!) expect(p).toMatch(/^\/[a-z0-9-]+$/);
     }

@@ -26,5 +26,5 @@ export function guestMayCall(method: string, path: string): boolean {
 /** The route path without the API prefix and the query string, for guestMayCall. */
 export function apiPath(originalUrl: string): string {
   const noQuery = originalUrl.split('?')[0] ?? '';
-  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/^\/{2,}$/, '/').replace(/([^/])\/+$/, '$1') || '/';
 }
