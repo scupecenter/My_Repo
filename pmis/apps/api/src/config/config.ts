@@ -7,7 +7,7 @@ import { readEnvWithFallback } from '../common/env-fallback';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  // Database connections the API opens (Prisma connection_limit). Used only when DATABASE_URL has no connection_limit of its own. Keep it well under PostgreSQL max_connections.
+  // Database connections the API opens: the pg Pool `max` (Prisma 7 driver adapter; a connection_limit URL parameter is ignored by pg). Keep it well under PostgreSQL max_connections.
   DB_POOL_SIZE: z.coerce.number().int().min(2).max(100).default(10),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().min(1).default('127.0.0.1'),

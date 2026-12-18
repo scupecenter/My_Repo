@@ -29,10 +29,16 @@ export async function runDbDoor<T>(
 ): Promise<T> {
   if (ownTransaction && !db.inRequestTx) {
     try {
-      return await db.client.$transaction(async (tx) => {
+      // In deferred mode (@ExternalCall) the statement still carries the
+      // caller's signed context; on a public endpoint there is none and the
+      // door runs context-free exactly as before.
+      const run = async (tx: Tx) => {
         const rows = await tx.$queryRaw<Record<string, T | null>[]>(sql);
         return rows[0]?.[column] ?? fallback;
-      });
+      };
+      return db.inDeferred
+        ? await db.inDeferredTx(run)
+        : await db.client.$transaction(run);
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);

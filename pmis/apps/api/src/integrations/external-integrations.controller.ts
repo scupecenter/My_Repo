@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers } from '@nestjs/common';
 import type { Request } from 'express';
-import { Public } from '../auth/decorators';
+import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 
 type RawRequest = Request & { rawBody?: Buffer };
@@ -34,6 +34,7 @@ export class ExternalSettingsController {
     return this.svc.listLinks(kind);
   }
 
+  @ExternalCall()
   @Post(':kind/sync/links/:id/push')
   pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushLink(kind, id, body);
@@ -114,6 +115,7 @@ export class EsignController {
     return this.svc.getEnvelope(id);
   }
 
+  @ExternalCall()
   @Post('envelopes/:id/send')
   send(@Param('id') id: string) {
     return this.svc.sendEnvelope(id);
@@ -161,6 +163,7 @@ export class TeamsWebhookController {
 export class TeamsSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
+  @ExternalCall()
   @Post('notify')
   @HttpCode(200)
   notify(@Body() body: unknown) {

@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -37,6 +37,7 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
  */
 @Injectable()
 export class Design48AutomationService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger(Design48AutomationService.name);
   private readonly store: Ai48Store;
   private timer: NodeJS.Timeout | undefined;
   constructor(door: DbDoorService, private readonly access: AccessService) {
@@ -44,7 +45,10 @@ export class Design48AutomationService implements OnModuleInit, OnModuleDestroy 
   }
   onModuleInit(): void {
     if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { void this.store.backgroundTick().catch(() => undefined); }, 5 * 60_000);
+    this.timer = setInterval(() => {
+      void this.store.backgroundTick().catch((e: unknown) =>
+        this.log.warn(`automation background tick failed: ${e instanceof Error ? e.message : 'unknown error'}`));
+    }, 5 * 60_000);
     this.timer.unref?.();
   }
   onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
