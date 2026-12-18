@@ -24,6 +24,9 @@ export class SupportTicketsController {
     return r;
   }
 
+  // Authenticated (Strix 2026-12-18): no @Public here, so the global SessionGuard
+  // (APP_GUARD in app.module) runs before this upload interceptor; the screenshot is
+  // read only for a signed-in user, capped at SCREENSHOT_MAX_BYTES.
   @Post('support-tickets')
   @HttpCode(201)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: SCREENSHOT_MAX_BYTES + 1, files: 1, fields: 6, parts: 8 } }))
