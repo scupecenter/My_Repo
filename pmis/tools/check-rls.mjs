@@ -95,6 +95,33 @@ for (const dir of dirs) {
 //   deny-all    RLS enabled, no policy: closed to every non-owner role (definer doors only)
 //   allow-listed no RLS, named in tools/rls-allowlist.txt with a reason (grants-closed / reference rows)
 // A new table that is none of these fails below; --strict also fails on allow-list entries without a reason.
+// Strix 2026-12-18 (migration 9997): a CREATE POLICY without a TO clause applies to PUBLIC.
+// Historical migrations are covered by the 9997 sweep (and its app_grants.sql re-run at every
+// deploy); a new one must name its roles. New means sorting at or after 9997 in lexicographic
+// migration order, or numbered from 12312 (the first free number when the guard landed).
+const publicPolicyOffenders = [];
+for (const dir of dirs) {
+  const num = Number.parseInt(dir, 10);
+  if (!(dir >= '9997' || num >= 12312)) continue;
+  let sql;
+  try {
+    sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8'));
+  } catch {
+    continue;
+  }
+  for (const stmt of sql.split(';')) {
+    const m = /CREATE POLICY\s+(\S+)\s+ON\s+(\S+)/i.exec(stmt);
+    if (!m) continue;
+    const head = stmt.slice(m.index).split(/\bUSING\b|\bWITH\s+CHECK\b/i)[0];
+    if (!/\bTO\b/i.test(head)) publicPolicyOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} has no TO clause (applies to PUBLIC)`);
+  }
+}
+if (publicPolicyOffenders.length) {
+  console.error(`RLS policy roles: ${publicPolicyOffenders.length} new polic(ies) without a TO clause:`);
+  for (const o of publicPolicyOffenders) console.error(`  - ${o}`);
+  console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
+}
+
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
@@ -121,5 +148,5 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length) process.exit(1);
+if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, 0 unclassified.`);
