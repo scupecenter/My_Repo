@@ -1,3 +1,4 @@
+import { RuleVersionsTable } from "./RuleVersionsTable";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +26,7 @@ import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
 import { Select } from '@/components/Select';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
+import { LoadingSkeleton } from '@/components/States';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -80,7 +82,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
       error={prev.isError ? errText(prev.error, t) : null}
     >
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div className="space-y-2 text-sm">
@@ -302,7 +304,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     })),
   });
   const serverErrs = fieldErrors(save.error);
-  const num = (v: string) => (v === "" ? NaN : Number(v));
+  const num = (v: string) => (v === "" ? Number.NaN : Number(v));
 
   return (
     <section className="card space-y-3 p-4" data-testid={`weights-${set.code}`}>
@@ -664,62 +666,28 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
-        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why"].map((k) => (
-                <th key={k} className="p-2 text-start">
-                  {t(`slaSet.vcol_${k}`)}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="weights-versions">
-            {sets.map((w) => (
-              <tr
-                key={w.id}
-                className="border-t border-line"
-                data-testid={`weights-version-${w.code}-${w.version}`}
-              >
-                <td className="p-2">
-                  v{w.version}{" "}
-                  <span
-                    className={`chip ms-1 ${w.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${w.status}`)}
-                  </span>
-                  {w.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">
-                  {w.effective_from}
-                  {w.effective_to ? ` → ${w.effective_to}` : ""}
-                </td>
-                <td className="p-2">{w.changed_by?.display_name}</td>
-                <td className="mono p-2 text-xs">
-                  {(w.published_at ?? w.created_at ?? "").slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{w.reason}</td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`weights-view-${w.code}-${w.version}`}
-                    onClick={() => setSel(w.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <RuleVersionsTable
+        prefix="weights"
+        columns={["version", "effective", "who", "when", "why"]}
+        rows={sets.map((w) => ({
+          id: w.id,
+          version: w.version,
+          status: w.status,
+          is_active: w.is_active,
+          effective: (
+            <>
+              {w.effective_from}
+              {w.effective_to ? ` → ${w.effective_to}` : ""}
+            </>
+          ),
+          who: w.changed_by?.display_name,
+          when: (w.published_at ?? w.created_at ?? "").slice(0, 10),
+          reason: w.reason,
+          rowTestid: `weights-version-${w.code}-${w.version}`,
+          viewTestid: `weights-view-${w.code}-${w.version}`,
+          onView: () => setSel(w.id),
+        }))}
+      />
       {open && (
         <FormDialog inline
           open
