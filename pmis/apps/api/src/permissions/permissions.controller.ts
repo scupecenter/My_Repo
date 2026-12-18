@@ -40,6 +40,13 @@ export class PermissionsController {
     await this.permissions.decideRequest(auth, id, body);
   }
 
+  /** K-4 (N-045): one click grants View on the request's module to a profile and marks the request granted. */
+  @Post('access-requests/:id/grant')
+  @HttpCode(204)
+  async grantRequest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.permissions.grantRequest(auth, id, body);
+  }
+
   @Get('permissions/unopenable-modules')
   unopenable(@Auth() auth: AuthContext) {
     return this.permissions.unopenableModules(auth);

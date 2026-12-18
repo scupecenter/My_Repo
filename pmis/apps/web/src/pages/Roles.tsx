@@ -186,18 +186,18 @@ function ResponsibilitiesView({ role, onClose }: { role: Role; onClose: () => vo
       : (
         <>
           <p className="text-sm">{t('roles.responsibilities_profile')}: <span className="font-semibold">{(ar && d.default_profile.name_en) || d.default_profile.name_en}</span> · {t('roles.responsibilities_owner')}: <span className="font-semibold">{(ar && role.name_ar) || role.name_en}</span></p>
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.responsibilities_module')}</th><th className="p-2 text-start">{t('roles.responsibilities_actions')}</th><th className="p-2 text-start">{t('roles.responsibilities_screens')}</th></tr></thead>
-            <tbody>
-              {d.responsibilities.map((r) => (
-                <tr key={r.module_key} className="border-b border-line" data-testid={`role-resp-${r.module_key}`}>
-                  <td className="p-2 font-semibold">{r.module_name_en}</td>
-                  <td className="p-2">{r.actions.join(', ')}</td>
-                  <td className="p-2 text-mute">{r.screens.length ? r.screens.map((s) => s.name_en).join(', ') : '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+          <ul className="divide-y divide-line text-sm">
+            <li className="grid grid-cols-3 gap-2 bg-card2 p-2 font-semibold text-mute" aria-hidden>
+              <span>{t('roles.responsibilities_module')}</span><span>{t('roles.responsibilities_actions')}</span><span>{t('roles.responsibilities_screens')}</span>
+            </li>
+            {d.responsibilities.map((r) => (
+              <li key={r.module_key} className="grid grid-cols-3 gap-2 p-2" data-testid={`role-resp-${r.module_key}`}>
+                <span className="font-semibold">{r.module_name_en}</span>
+                <span>{r.actions.join(', ')}</span>
+                <span className="text-mute">{r.screens.length ? r.screens.map((s) => s.name_en).join(', ') : '-'}</span>
+              </li>
+            ))}
+          </ul>
           {d.rights.length > 0 && <p className="text-sm text-mute">{t('roles.responsibilities_rights')}: {d.rights.join(', ')}</p>}
         </>
       )}
