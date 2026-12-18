@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { DbService } from '../db/db.service';
+import { HealthChecks } from '../health/health-checks';
 import { MailService } from './mail.service';
 
 /** Mail delivery for the admins (contract 0.12.3, tag `system`). */
@@ -40,7 +41,7 @@ export class MailController {
  */
 @Controller('health')
 export class HealthController {
-  constructor(private readonly db: DbService, private readonly mail: MailService) {}
+  constructor(private readonly db: DbService, private readonly mail: MailService, private readonly checks: HealthChecks) {}
 
   @Public()
   @Get()
@@ -53,11 +54,13 @@ export class HealthController {
       const integ = Object.values(h.integrity ?? {}).map((x) => x?.status ?? null);
       const integrity = integ.includes('broken') ? 'broken' : integ.length > 0 && integ.every((x) => x === 'ok') ? 'ok' : 'unknown';
       const jobs = Number(h.jobs_failed_24h ?? 0) > 0 ? 'failing' : 'ok';
-      const degraded = mail === 'failing' || integrity === 'broken' || jobs === 'failing';
-      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', mail, integrity, jobs } };
+      const [storage, migrations] = await Promise.all([this.checks.storage(), this.checks.migrations().catch(() => 'unmanaged' as const)]);
+      const pdf = this.checks.pdf();
+      const degraded = mail === 'failing' || integrity === 'broken' || jobs === 'failing' || storage === 'failing' || migrations === 'behind';
+      return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf } };
     } catch {
       res.status(503);
-      return { status: 'down', checks: { database: 'down', mail: 'unknown', integrity: 'unknown', jobs: 'unknown' } };
+      return { status: 'down', checks: { database: 'down', migrations: 'unknown', storage: 'unknown', mail: 'unknown', integrity: 'unknown', jobs: 'unknown', pdf: 'unknown' } };
     }
   }
 }
