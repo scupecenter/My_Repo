@@ -3,25 +3,25 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Primer foundation guard for the Dashboard / tables / forms / filters slice.
- * Presentation only: Primer grammar over the product's semantic tokens, so the seven
- * colour/identity profiles (the six switchable designs plus primer), light/dark, the
- * status colours, Cairo and RTL all keep working exactly as before.
+ * Carbon foundation guard for the Dashboard / tables / forms / filters slice.
+ * Presentation only: Carbon grammar over the product's semantic tokens, so the seven
+ * colour/identity profiles (the six switchable designs plus carbon), light/dark, the
+ * status colours, IBM Plex Sans Arabic and RTL all keep working exactly as before.
  */
-const css = readFileSync(join(__dirname, 'primer.css'), 'utf8');
+const css = readFileSync(join(__dirname, 'carbon.css'), 'utf8');
 const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
 const index = readFileSync(join(__dirname, 'index.css'), 'utf8');
 const brands = readFileSync(join(__dirname, '..', 'lib', 'brands.ts'), 'utf8');
 
-describe('primer presentation (dashboard, tables, forms, filters)', () => {
+describe('carbon presentation (dashboard, tables, forms, filters)', () => {
   it('is imported by the one stylesheet entry, after the appearance profiles', () => {
-    expect(index).toContain("@import './primer.css';");
-    expect(index.indexOf('appearance.css')).toBeLessThan(index.indexOf('primer.css'));
+    expect(index).toContain("@import './carbon.css';");
+    expect(index.indexOf('appearance.css')).toBeLessThan(index.indexOf('carbon.css'));
   });
 
-  it('aliases Primer token names onto the semantic tokens, never raw status colours', () => {
-    for (const name of ['--bgColor-default', '--fgColor-default', '--borderColor-default',
-      '--control-bgColor-rest', '--button-primary-bgColor-rest', '--focus-outlineColor']) {
+  it('aliases Carbon $ token names onto the semantic tokens, never raw status colours', () => {
+    for (const name of ['--cds-layer-01', '--cds-text-primary', '--cds-border-subtle',
+      '--cds-field', '--cds-button-primary', '--cds-focus']) {
       expect(css, name).toContain(`${name}:var(--`);
     }
     // status meaning is fixed by tokens.css; this layer must not redefine it
@@ -29,14 +29,14 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     expect(css).not.toMatch(/--state-[a-z]+-(fg|bg|border):/);
   });
 
-  it('registers the seventh (primer) profile in light and dark, above the same foundation', () => {
+  it('registers the seventh (carbon) profile in light and dark, above the same foundation', () => {
     // selectable and savable like the other six: lib/brands.ts lists it (9679 registers it
     // in the API enum, users.ui_brand and ui_brands() as well)
-    expect(brands).toContain("'current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'");
-    expect(tokens).toContain('[data-brand=primer]:not([data-theme=dark])');
-    expect(tokens).toContain('[data-theme=dark][data-brand=primer]');
+    expect(brands).toContain("'current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon'");
+    expect(tokens).toContain('[data-brand=carbon]:not([data-theme=dark])');
+    expect(tokens).toContain('[data-theme=dark][data-brand=carbon]');
     // profile blocks recolour semantic tokens only (accent/surface/ink/line/sidebar)
-    const block = tokens.slice(tokens.indexOf('[data-brand=primer]'));
+    const block = tokens.slice(tokens.indexOf('[data-brand=carbon]'));
     expect(block).toContain('--accent:');
     expect(block).not.toMatch(/--(done|open|wait|late|lock)/);
   });
@@ -45,8 +45,8 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     for (const sel of ["[data-testid='page-dashboard']", "[data-testid='page-pmo']",
       '[data-table-standard]', '.gx-head', '.gx-row',
       "[data-testid='unified-filter']", "[data-testid='filter-popover']",
-      "[data-testid='filter-tree']", "[data-primer='form']", "[data-primer='form-dialog']",
-      "[data-primer='segmented-control']", "[data-primer='underline-nav']",
+      "[data-testid='filter-tree']", "[data-carbon='form']", "[data-carbon='form-dialog']",
+      "[data-carbon='segmented-control']", "[data-carbon='underline-nav']",
       "[data-testid='tile-map']", '.pipe .st']) {
       expect(css, sel).toContain(sel);
     }
@@ -55,7 +55,7 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     expect(css).toContain("[data-testid^='filter-group-']");
   });
 
-  it('keeps Cairo and RTL: logical properties only, no physical sides, no font override', () => {
+  it('keeps IBM Plex Sans Arabic and RTL: logical properties only, no physical sides, no font override', () => {
     expect(css).toContain('font-family:var(--font)');
     expect(css).not.toMatch(/font-family:(?!var\(--font\))/);
     expect(css).not.toMatch(/(margin|padding|border|inset)-(left|right)\s*:/);
@@ -67,7 +67,7 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     // the dashboard tabs are btn-primary when selected: the UnderlineNav selected-tab
     // colour must not override the primary foreground (axe color-contrast, all profiles)
     expect(css).toContain("[role='tab'][aria-selected='true'].btn-primary");
-    expect(css).toContain('color:var(--button-primary-fgColor-rest)');
+    expect(css).toContain('color:var(--cds-text-on-color)');
   });
 
   it('respects reduced motion, forced colours and print', () => {

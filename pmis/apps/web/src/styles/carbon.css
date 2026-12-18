@@ -1,0 +1,240 @@
+/* Carbon presentation foundation for the Dashboard, tables (every view), forms and filters.
+   IBM Carbon supplies the presentation grammar - Tile, Button, TextInput, Tabs,
+   ContentSwitcher, DataTable, OverflowMenu, Tag - while colours alias this product's
+   semantic tokens (styles/tokens.css), so every design profile and light/dark recolour
+   these surfaces, status colours are never redefined, IBM Plex Sans Arabic/RTL stay
+   (logical properties only), and the Dashboard cards, charts and pipeline keep their
+   exact geometry: only component shape (square corners, Carbon sizes/density, focus)
+   changes. No feature, filter, sorting, selection or permission behaviour changes. */
+
+/* Carbon token aliases (Carbon $ names as --cds-*, product values). */
+:root{
+  --cds-background:var(--bg); --cds-layer-01:var(--card); --cds-layer-02:var(--card2);
+  --cds-layer-hover:var(--hover); --cds-text-primary:var(--ink); --cds-text-secondary:var(--mute);
+  --cds-text-on-color:var(--accentInk); --cds-link-primary:var(--link);
+  --cds-border-subtle:var(--line); --cds-border-strong:var(--line-strong);
+  --cds-field:var(--card2); --cds-interactive:var(--accent);
+  --cds-button-primary:var(--primary); --cds-button-primary-hover:var(--primaryHover);
+  --cds-button-secondary:var(--ink); --cds-button-danger:var(--late);
+  --cds-focus:var(--accent); --cds-support-error:var(--lateInk);
+  --cds-radius:0px; --cds-control-sm:32px; --cds-control-md:40px; --cds-control-lg:48px;
+  --cds-row-sm:32px; --cds-row-md:40px; --cds-row-lg:48px; --cds-row-xl:64px;
+  --cds-shadow-floating:0 2px 6px rgb(0 0 0 / 0.2);
+}
+
+/* The carbon colour/identity profile (the seventh profile, above this foundation) is
+   registered with the other designs in styles/tokens.css ([data-brand=carbon], light and
+   dark) and selectable in Settings > Identity & themes; this file is the presentation
+   grammar only and recolours through the semantic tokens. */
+
+/* One scope list for every rule below. */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
+  [data-carbon='form'],[data-carbon='form-dialog'],[data-testid='tile-map'],.gx){
+  font-family:var(--font);
+}
+
+/* Box: dashboard/PMO cards and table containers keep their shape and radius; Carbon adds the
+   resting border/shadow pair. Charts and the pipeline live inside these cards unchanged. */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo']) .card,
+:where([data-carbon='form-dialog']).card{
+  border-color:var(--cds-border-subtle);
+  box-shadow:var(--shadow-sm);
+}
+:where([data-testid='page-dashboard'],[data-testid='page-pmo']) section.card{
+  border-radius:var(--radius-6);
+}
+
+/* Button: Carbon resting shadow and radius; size/padding utilities of each screen still win
+   for geometry because this file sets no padding. */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
+  [data-carbon='form'],[data-carbon='form-dialog'],[data-testid='tile-map']) .btn{
+  border-radius:var(--cds-radius);
+  box-shadow:inset 0 1px 0 color-mix(in oklab,var(--card) 55%,transparent);
+  transition:background-color .12s ease,border-color .12s ease;
+}
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-carbon='form-dialog']) .btn-danger{
+  color:var(--cds-support-error);
+  border-color:color-mix(in oklab,var(--late) 55%,var(--line));
+}
+
+/* FormControl: one field treatment for dashboard filters, table search, entity forms, the
+   advanced filter builder and form dialogs - resting inset shadow, Carbon focus ring, and the
+   danger border/ring on aria-invalid (the message itself stays the form's own role=alert). */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
+  [data-carbon='form'],[data-carbon='form-dialog']) .input{
+  border-radius:var(--cds-radius);
+  border-color:var(--cds-border-strong);
+  background-color:var(--cds-field);
+  color:var(--cds-text-primary);
+  box-shadow:inset 0 1px 0 color-mix(in oklab,var(--ink) 4%,transparent);
+}
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
+  [data-carbon='form'],[data-carbon='form-dialog']) .input:focus{
+  border-color:var(--cds-focus);
+  box-shadow:inset 0 0 0 1px var(--cds-focus);
+  outline:none;
+}
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='filter-tree'],[data-carbon='form'],[data-carbon='form-dialog'])
+  .input[aria-invalid='true']{
+  border-color:var(--late);
+  box-shadow:inset 0 0 0 1px var(--late);
+}
+:where([data-carbon='form'],[data-carbon='form-dialog']) label{
+  color:var(--cds-text-primary);
+  font-weight:600;
+}
+:where([data-carbon='form'],[data-carbon='form-dialog']) input[type='checkbox'],
+:where([data-table-standard],.gx) input[type='checkbox']{
+  accent-color:var(--accent);
+}
+
+/* UnderlineNav: dashboard tab lists and the PMO level switcher. The selected tab carries the
+   Carbon underline in the profile accent; unselected tabs stay muted until hover. */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo']) [role='tablist']{
+  border-bottom:1px solid var(--cds-border-subtle);
+}
+:where([data-testid='page-dashboard']) [role='tab'][aria-selected='true'],
+:where([data-carbon='underline-nav']) button[aria-pressed='true']{
+  box-shadow:inset 0 -2px 0 var(--accent);
+  color:var(--cds-text-primary);
+  font-weight:600;
+}
+
+/* A selected tab that is also the primary button (the dashboard PMO/CW/TE tabs) keeps the
+   primary foreground on the accent fill; the underline rule above must not repaint it with
+   the default foreground, which fails colour contrast on the accent in every profile. */
+:where([data-testid='page-dashboard']) [role='tab'][aria-selected='true'].btn-primary{
+  color:var(--cds-text-on-color);
+}
+
+/* SegmentedControl: the dashboard density toggle (comfortable default, compact tightens only). */
+[data-carbon='segmented-control']{
+  border-radius:var(--cds-radius);
+  border-color:var(--cds-border-subtle);
+  background-color:var(--cds-layer-02);
+  padding:2px;
+}
+[data-carbon='segmented-control'] button{
+  border-radius:var(--cds-radius);
+  min-height:var(--cds-control-sm);
+}
+[data-carbon='segmented-control'] button[aria-pressed='true']{
+  background-color:var(--cds-layer-01);
+  box-shadow:var(--shadow-sm);
+}
+
+/* DataTable: the one grid look (.gx), the wide table and the PMO grid tables share the Carbon
+   header treatment; zebra/hover/picked stay the token mixes of index.css, and every table view
+   (grid, wide, board/list cards, map, timeline switcher in the toolbar) keeps its own layout. */
+.gx-head,[data-testid='page-pmo'] [role='table'] [role='row']:first-child{
+  background-color:var(--cds-layer-02);
+  color:var(--cds-text-secondary);
+  border-bottom:1px solid var(--cds-border-subtle);
+}
+.gx-row{border-bottom:1px solid var(--cds-border-subtle)}
+[data-table-standard]{
+  border-bottom:1px solid var(--cds-border-subtle);
+  padding-bottom:.5rem;
+}
+:where([data-density='compact'],[data-dash-density='compact']) .gx-row{line-height:1.35}
+
+/* ActionList: filter field list, column menus and toolbar menus - Carbon row hover/active. */
+:where([data-testid='filter-popover']) [role='option'],
+:where([data-table-standard],[data-testid='page-dashboard'],[data-testid='page-pmo']) [role='menuitem']{
+  border-radius:var(--cds-radius);
+}
+:where([data-testid='filter-popover']) [role='option']:hover,
+:where([data-table-standard],[data-testid='page-dashboard'],[data-testid='page-pmo']) [role='menuitem']:hover{
+  background-color:var(--cds-layer-hover);
+}
+[data-testid='filter-popover']{
+  border-color:var(--cds-border-subtle);
+  border-radius:var(--radius-6);
+  box-shadow:var(--cds-shadow-floating);
+}
+
+/* Token: filter chips and status chips get the Carbon token border; their fill (accent-soft or
+   a status colour) is the chip's own and is not overridden. */
+:where([data-testid='unified-filter'],[data-testid='page-dashboard'],[data-testid='page-pmo'],.gx) .chip{
+  border:1px solid color-mix(in oklab,currentColor 28%,transparent);
+  font-weight:600;
+}
+
+/* Advanced collective filter: nested AND/OR groups read as Carbon inset boxes, so the grouping
+   is visible at a glance in both directions (logical inset only). */
+[data-testid='filter-tree'] [data-testid^='filter-group-']{
+  border-color:var(--cds-border-subtle);
+  border-radius:var(--cds-radius);
+  background-color:color-mix(in oklab,var(--cds-layer-02) 55%,transparent);
+  border-inline-start:3px solid var(--accent);
+}
+
+/* Map: markers, clusters, legend and zoom controls keep their behaviour; only the floating
+   surfaces follow the profile instead of a fixed white, so dark and every profile stay legible.
+   Provider, tile address, layers and keys remain the map settings' own contract. */
+[data-testid='tile-map'] [data-testid='tile-legend'],
+[data-testid='tile-map'] [data-testid='tile-attribution']{
+  background-color:color-mix(in oklab,var(--card) 92%,transparent);
+  color:var(--cds-text-primary);
+  border:1px solid var(--cds-border-subtle);
+  border-radius:var(--cds-radius);
+}
+[data-testid='tile-map'] [data-testid^='tile-pin-']:focus-visible,
+[data-testid='tile-map'] [data-testid='tile-cluster']:focus-visible{
+  outline:2px solid var(--cds-focus);
+  outline-offset:2px;
+}
+
+/* Pipeline: geometry and status colours unchanged; Carbon focus only. */
+:where([data-testid='page-dashboard']) .pipe .st:focus-visible .node{
+  outline:2px solid var(--cds-focus);
+  outline-offset:3px;
+}
+
+@media (prefers-reduced-motion:reduce){
+  :where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+    [data-testid='unified-filter'],[data-carbon='form-dialog']) .btn{transition:none}
+}
+@media (forced-colors:active){
+  :where([data-testid='page-dashboard'],[data-testid='page-pmo']) .card,
+  [data-testid='filter-popover'],[data-carbon='segmented-control']{
+    border:1px solid CanvasText;
+    box-shadow:none;
+  }
+  :where([data-testid='page-dashboard']) [role='tab'][aria-selected='true'],
+  :where([data-carbon='underline-nav']) button[aria-pressed='true']{
+    box-shadow:inset 0 -2px 0 Highlight;
+  }
+}
+@media print{
+  :where([data-testid='page-dashboard'],[data-testid='page-pmo']) .card{box-shadow:none}
+}
+
+/* Carbon component shape: square corners, 40px controls, bottom-border fields,
+   48/32px table rows by density, 40px menu items. Dashboard cards keep geometry. */
+:where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],
+  [data-testid='unified-filter'],[data-carbon='form'],[data-carbon='form-dialog']) .btn{
+  min-height:var(--cds-control-md); padding-inline:16px; border-radius:var(--cds-radius);
+  font-weight:400; letter-spacing:0.16px; box-shadow:none;
+}
+:where([data-carbon='form'],[data-carbon='form-dialog'],[data-testid='unified-filter']) .input{
+  min-height:var(--cds-control-md); border:0; border-bottom:1px solid var(--cds-border-strong);
+  border-radius:var(--cds-radius); padding-inline:16px; box-shadow:none;
+}
+:where([data-carbon='form'],[data-carbon='form-dialog']) .input:focus{
+  outline:2px solid var(--cds-focus); outline-offset:-2px; box-shadow:none;
+}
+.gx-head{font-weight:600}
+:where([data-density='comfortable'],[data-dash-density='comfortable']) .gx-row{min-height:var(--cds-row-lg)}
+:where([data-density='compact'],[data-dash-density='compact']) .gx-row{min-height:var(--cds-row-sm)}
+:where([data-testid='filter-popover']) [role='option'],
+:where([data-table-standard],[data-testid='page-dashboard'],[data-testid='page-pmo']) [role='menuitem']{
+  min-height:var(--cds-control-md); padding-inline:16px; border-radius:var(--cds-radius);
+}
+[data-testid='filter-popover']{border-radius:var(--cds-radius)}

@@ -353,7 +353,7 @@
   --state-planned-bg:var(--surface-violet-2);
   --state-planned-border:var(--outline-violet-3);
   --focus:2px solid #c9c9c9e5;
-  --font:"Cairo","Segoe UI",system-ui,sans-serif;
+  --font:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;
   --text-2xs:11px;
   --text-xs:12px;
   --text-sm:13px;
@@ -866,120 +866,62 @@
   --accentText:#7FE0BB;
 }
 
-/* Primer profile (owner decision 2026-12-13): a GitHub-like neutral identity. This is the one
-   definition of the profile (unified with the Dashboard/PMO carrier copy: its sideSel/sideOnInk/
-   dark sideMark and surface values are adopted here; the light sideMark stays blue because the
-   orange marker fails the 3:1 marker contrast on the light selection). Light: grey canvas and
-   sidebar, white cards, blue accent/link and a green primary action (--primary). Dark: near-black
-   canvas and sidebar, blue accent/link, green primary. Layer-2 tokens only, never a status token;
-   Cairo, RTL and every feature stay exactly as they are. contrast.test.ts checks both themes. */
-[data-brand=primer]:not([data-theme=dark]){
-  --bg:#F6F8FA;
-  --card:#FFFFFF;
-  --card2:#F6F8FA;
-  --hover:#EFF1F3;
-  --ink:#1F2328;
-  --mute:#59636E;
-  --faint:#59636E;
-  --line:#D1D9E0;
-  --line2:#E3E8EE;
-  --line-strong:#818C98;
-  --side:#F6F8FA;
-  --sideInk:#1F2328;
-  --sideMute:#59636E;
-  --sideFaint:#59636E;
-  --sideHover:#EFF1F3;
-  --sideLine:#D1D9E0;
-  --sideField:#FFFFFF;
-  --sideSel:#ddf4ff;
-  --sideOnInk:#0969DA;
-  --sideActive:#1F2328;
-  --sideMark:#bc4c00;
-  --sideMarkW:3px;
-  --accent:#0969DA;
-  --accentHover:#0860CA;
-  --accentInk:#FFFFFF;
-  --accentSoft:#DDF4FF;
-  --accentText:#0969da;
-  --link:#0969DA;
-  --primary:#116329;
-  --primaryHover:#1A7F37;
-  --primaryInk:#FFFFFF;
+/* Carbon profile (owner decision 2026-12-18, migration 9982): IBM Carbon g10 light /
+   g100 dark for dense enterprise data. Stored primer values move to carbon in 9982 and
+   read as carbon in the clients. Layer-2 tokens only, never a status token; IBM Plex
+   Sans + IBM Plex Sans Arabic, RTL and every feature stay. contrast.test.ts checks both. */
+[data-brand=carbon]:not([data-theme=dark]){
+  --bg:#F4F4F4; --card:#FFFFFF; --card2:#F4F4F4; --hover:#E8E8E8;
+  --ink:#161616; --mute:#525252; --faint:#6F6F6F;
+  --line:#E0E0E0; --line2:#E0E0E0; --line-strong:#8D8D8D;
+  --side:#161616; --sideInk:#F4F4F4; --sideMute:#C6C6C6; --sideFaint:#A8A8A8;
+  --sideHover:#262626; --sideLine:#393939; --sideField:#262626;
+  --sideSel:#393939; --sideOnInk:#FFFFFF; --sideActive:#FFFFFF; --sideMark:#0F62FE; --sideMarkW:4px;
+  --accent:#0F62FE; --accentHover:#0353E9; --accentInk:#FFFFFF; --accentSoft:#D0E2FF; --accentText:#0043CE;
+  --link:#0F62FE; --primary:#0F62FE; --primaryHover:#0353E9; --primaryInk:#FFFFFF;
 }
-[data-theme=dark][data-brand=primer]{
-  --bg:#0D1117;
-  --card:#151B23;
-  --card2:#212830;
-  --hover:#262C36;
-  --ink:#F0F6FC;
-  --mute:#9198A1;
-  --faint:#9198A1;
-  --line:#3D444D;
-  --line2:#2A313C;
-  --line-strong:#656C76;
-  --side:#010409;
-  --sideInk:#F0F6FC;
-  --sideMute:#9198A1;
-  --sideFaint:#9198A1;
-  --sideHover:#151B23;
-  --sideLine:#3D444D;
-  --sideField:#0D1117;
-  --sideSel:#1C2D41;
-  --sideOnInk:#4493F8;
-  --sideActive:#F0F6FC;
-  --sideMark:#F78166;
-  --sideMarkW:3px;
-  --accent:#1F6FEB;
-  --accentHover:#388BFD;
-  --accentInk:#FFFFFF;
-  --accentSoft:#12233D;
-  --accentText:#4493F8;
-  --link:#4493F8;
-  --primary:#238636;
-  --primaryHover:#2EA043;
-  --primaryInk:#FFFFFF;
+[data-theme=dark][data-brand=carbon]{
+  --bg:#161616; --card:#262626; --card2:#161616; --hover:#333333;
+  --ink:#F4F4F4; --mute:#C6C6C6; --faint:#A8A8A8;
+  --line:#393939; --line2:#393939; --line-strong:#6F6F6F;
+  --side:#161616; --sideInk:#F4F4F4; --sideMute:#C6C6C6; --sideFaint:#A8A8A8;
+  --sideHover:#262626; --sideLine:#393939; --sideField:#262626;
+  --sideSel:#393939; --sideOnInk:#FFFFFF; --sideActive:#FFFFFF; --sideMark:#4589FF; --sideMarkW:4px;
+  --accent:#0F62FE; --accentHover:#0353E9; --accentInk:#FFFFFF; --accentSoft:#002D9C; --accentText:#78A9FF;
+  --link:#78A9FF; --primary:#0F62FE; --primaryHover:#0353E9; --primaryInk:#FFFFFF;
 }
 
-/* Adapted Primer foundation (lane 1): presentation spacing only. Comfortable is the
-   default; compact is optional via [data-density=compact] on a surface or the existing
-   appearance setting html[data-ui-density=compact]. No colour, brand, status, font or
-   stored setting value changes here: these lengths only size the ui/ primitives. */
+/* Carbon foundation: IBM Carbon spacing (2/4/8/12/16/24/32/40/48/64), control and
+   DataTable row sizes (xs 24, sm 32, md 40, lg 48, xl 64) and square corners.
+   Comfortable presents at Carbon lg rows, compact at sm; stored density values and
+   every setting keep their meaning. Dashboard geometry is untouched. */
 :root{
-  --ui-control-h:40px;
-  --ui-control-h-sm:32px;
-  --ui-cell-pad-block:10px;
-  --ui-cell-pad-inline:12px;
-  --ui-menu-item-pad-block:8px;
-  --ui-menu-min-w:192px;
-  --ui-tab-h:40px;
-  --ui-dialog-w:512px;
+  --cds-spacing-01:2px; --cds-spacing-02:4px; --cds-spacing-03:8px; --cds-spacing-04:12px;
+  --cds-spacing-05:16px; --cds-spacing-06:24px; --cds-spacing-07:32px; --cds-spacing-08:40px;
+  --cds-spacing-09:48px; --cds-spacing-10:64px;
+  --cds-radius:0px; --cds-focus-width:2px;
+  --ui-control-h:40px; --ui-control-h-sm:32px; --ui-control-h-xs:24px;
+  --ui-row-h:48px; --ui-cell-pad-block:14px; --ui-cell-pad-inline:16px;
+  --ui-menu-item-pad-block:10px; --ui-menu-min-w:256px; --ui-tab-h:40px; --ui-dialog-w:512px;
 }
 [data-density=comfortable]{
-  --ui-control-h:40px;
-  --ui-control-h-sm:32px;
-  --ui-cell-pad-block:10px;
-  --ui-cell-pad-inline:12px;
-  --ui-menu-item-pad-block:8px;
-  --ui-tab-h:40px;
+  --ui-control-h:40px; --ui-control-h-sm:32px; --ui-row-h:48px;
+  --ui-cell-pad-block:14px; --ui-cell-pad-inline:16px; --ui-menu-item-pad-block:10px; --ui-tab-h:40px;
 }
 [data-density=compact],html[data-ui-density=compact]{
-  --ui-control-h:32px;
-  --ui-control-h-sm:28px;
-  --ui-cell-pad-block:6px;
-  --ui-cell-pad-inline:10px;
-  --ui-menu-item-pad-block:5px;
-  --ui-tab-h:32px;
+  --ui-control-h:32px; --ui-control-h-sm:24px; --ui-row-h:32px;
+  --ui-cell-pad-block:6px; --ui-cell-pad-inline:16px; --ui-menu-item-pad-block:6px; --ui-tab-h:32px;
 }
 
-/* Adapted Primer foundation, completion tokens: the shared lengths every ui/ primitive reads,
+/* Adapted Carbon foundation, completion tokens: the shared lengths every ui/ primitive reads,
    so focus, layering, motion, icon and avatar sizes are decided once here and never per screen.
-   Colour-free on purpose: every brand design (including primer) and the status colours keep
+   Colour-free on purpose: every brand design (including carbon) and the status colours keep
    their own values; these only size, layer and time the presentation. */
 :root{
   --ui-control-h-lg:48px;
   --ui-border-width:1px;
   --ui-focus-ring-width:2px;
-  --ui-focus-ring-offset:2px;
+  --ui-focus-ring-offset:0px;
   --ui-focus-ring-color:var(--accent);
   --ui-z-dropdown:60;
   --ui-z-tooltip:70;

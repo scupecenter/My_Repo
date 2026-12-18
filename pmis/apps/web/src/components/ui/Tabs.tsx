@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { ChoiceGroup, type ChoiceItem } from './ChoiceGroup';
 
-/** Adapted Primer foundation: simple, clear tabs. Controlled or uncontrolled; the caller
+/** Adapted Carbon foundation: simple, clear tabs. Controlled or uncontrolled; the caller
  *  keeps owning what each tab shows. Arrow keys follow the reading direction (RTL aware),
  *  Home/End jump to the ends, and only the selected tab is in the tab order. */
 type TabItem = ChoiceItem;

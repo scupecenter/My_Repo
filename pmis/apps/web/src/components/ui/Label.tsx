@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 
-/** Adapted Primer foundation: a label pill (Primer label). Count badges keep using Badge
+/** Adapted Carbon foundation: a label pill (Carbon label). Count badges keep using Badge
  *  and status words keep using StatusChip; a label names a category. Tones read the
  *  existing tokens only. */
 type LabelTone = 'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
