@@ -122,7 +122,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           path: pmis
           fail-build: true
@@ -188,7 +187,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           python-version: '3.12'
           cache: pip
