@@ -11621,6 +11621,7 @@ paths:
     delete:
       tags: [roles]
       operationId: deleteRole
+      description: 12311. Safe delete only: refused while assigned or referenced; disable via PATCH is_active=false instead. Reason and step-up required, audited.
       summary: Safe-delete a position (refused while assigned; disable via PATCH instead) (12311)
       x-step-up: true
       requestBody:
@@ -11957,6 +11958,7 @@ paths:
     delete:
       tags: [permissions]
       operationId: deletePermissionProfile
+      description: 12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.
       summary: Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
       x-step-up: true
       requestBody:
@@ -59742,6 +59744,7 @@ paths:
     get:
       tags: [roles]
       operationId: getRoleImpact
+      description: 12311. Assignment and user counts with can_delete/can_disable, read before deleting or disabling a position.
       summary: Impact preview of a position before delete or disable (12311)
       parameters:
         - { name: role_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -59758,6 +59761,7 @@ paths:
     get:
       tags: [permissions]
       operationId: getPermissionProfileImpact
+      description: 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
       summary: Impact preview of a permission profile before delete or disable (12311)
       parameters:
         - { name: profile_id, in: path, required: true, schema: { type: string, format: uuid } }
