@@ -22,7 +22,9 @@ MALWARE_SCAN=off
 ENV
 fi
 "$SHAM/tools/walkthrough/builddb.sh" pmis_walk
-WALK_ENV="$W/api.env" node "$SHAM/tools/walkthrough/seed.cjs"
+if [ ! -f "$W/walk-admin-password" ]; then (umask 077; printf 'Walk-%s-1\n' "$(openssl rand -hex 12)" > "$W/walk-admin-password"); fi
+WALK_ADMIN_PASSWORD="$(cat "$W/walk-admin-password")" WALK_ENV="$W/api.env" node "$SHAM/tools/walkthrough/seed.cjs"
+echo "Walk admin password: $W/walk-admin-password (per-machine, generated; employee id 9001)"
 cd "$SHAM/apps/api"; [ -d node_modules ] || npm ci --no-audit --no-fund
 npm run build >"$W/build.log" 2>&1
 pkill -f "node --env-file=$W/api.env dist/main.js" 2>/dev/null || true
