@@ -44,8 +44,8 @@ export class RolesController {
   }
   /** 12311: impact preview before delete/disable of a position. */
   @Get(':id/impact')
-  impact(@Param('id') id: string) {
-    return this.roles.impact(id);
+  impact(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.roles.impact(auth, id);
   }
 
   /** 12311: safe delete of a position (refused while assigned); disable via PATCH instead. */

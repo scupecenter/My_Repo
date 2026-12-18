@@ -70,6 +70,22 @@ describe('positions catalogue (12311)', () => {
     const cat = await api.call('get', '/permissions/catalogue');
     expect(cat.status).toBe(200);
     expect(cat.body.actions).toEqual(expect.arrayContaining(['comment', 'recommend', 'approve']));
+    // every seeded grant stays inside the catalogue: no comment/recommend/export
+    // on a module whose catalogue entry does not offer it (screen grants take
+    // their parent module's actions)
+    const all = await db.query(
+      `SELECT g.module_key, g.action::text AS action FROM permission_profiles p
+       JOIN permission_grants g ON g.profile_id = p.id
+       WHERE p.code IN ('governance_approver', 'assurance_reviewer')`,
+    );
+    const allowed = new Map<string, Set<string>>(
+      (cat.body.modules as { key: string; actions: string[] }[]).map((m) => [m.key, new Set(m.actions)]),
+    );
+    const outside = (all.rows as { module_key: string; action: string }[]).filter((r) => {
+      const key = allowed.has(r.module_key) ? r.module_key : r.module_key.split('.')[0]!;
+      return !allowed.get(key)?.has(r.action);
+    });
+    expect(outside).toEqual([]);
   });
 
   it('dashboard by position: committee and PMO open all tabs, CW/TE leads their own part only', async () => {

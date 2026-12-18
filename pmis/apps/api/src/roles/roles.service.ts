@@ -243,7 +243,8 @@ export class RolesService {
   }
 
   /** GET /roles/{id}/impact (12311): what a delete/disable would touch, before the admin confirms. */
-  async impact(id: string) {
+  async impact(auth: AuthContext, id: string) {
+    await this.access.requireAnyModuleView(auth, ['admin.roles', 'admin.users']);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT positions_role_impact(${id}::uuid) AS j`);
     return rows[0]!.j;

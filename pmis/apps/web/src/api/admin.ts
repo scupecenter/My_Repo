@@ -322,3 +322,9 @@ export function useDeleteRole() {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/roles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'roles', 'users', 'assignments') });
 }
+interface ProfileImpact { profile: { id: string; code: string; name_en: string; is_active: boolean }; grants: number; roles_default: number; active_assignments: number; users: number; field_rules: number; can_delete: boolean }
+export const useProfileImpact = (id: string | null) => useQuery({ queryKey: key('profile-impact', id), enabled: !!id, queryFn: () => api.get<ProfileImpact>(`/permission-profiles/${id}/impact`) });
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/permission-profiles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'profiles', 'roles', 'users', 'assignments') });
+}

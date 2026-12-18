@@ -5187,6 +5187,14 @@
     "precondition_failed": "Changed by someone else"
   },
   "profiles": {
+    "impact": "Impact",
+    "impact_title": "Impact of {{name}}",
+    "impact_counts": "{{grants}} grant(s), default of {{roles}} role(s), {{active}} active assignment(s), {{users}} user(s), {{rules}} field rule(s).",
+    "impact_can_delete": "Nothing references this profile: it can be deleted safely.",
+    "impact_cannot_delete": "Assignments, a role default or field rules reference this profile: it cannot be deleted. Disable it from Edit instead; existing assignments never change silently.",
+    "delete": "Delete profile",
+    "delete_reason": "Reason for deletion",
+    "deleted": "Profile deleted.",
     "title": "Permission profiles",
     "subtitle": "Named permission grids that can be applied to many assignments.",
     "new": "New profile",

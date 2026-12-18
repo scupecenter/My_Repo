@@ -44,6 +44,9 @@ CREATE TEMP TABLE _pos_new_profile AS
   SELECT id, code FROM i;
 
 -- Grants only for profiles created by this run (an existing profile keeps the admin's edits).
+-- Every grant stays inside the permission catalogue (catalogue.ts): an action is seeded
+-- only on a module whose catalogue entry offers it.
+-- View on every module in scope (all 29 carry view in the catalogue).
 INSERT INTO public.permission_grants (profile_id, module_key, action)
 SELECT p.id, m.module_key, a.action::"PermissionAction"
 FROM pg_temp._pos_new_profile p
@@ -54,9 +57,52 @@ CROSS JOIN (VALUES
   ('meetings'), ('dismantle'), ('deliverables'), ('acceptance_tests'), ('contract_boq'),
   ('tenders'), ('invoices'), ('lessons_learned'), ('incidents'), ('my_work'), ('templates')
 ) AS m(module_key)
-CROSS JOIN (VALUES ('view'), ('comment'), ('recommend'), ('export')) AS a(action)
+CROSS JOIN (VALUES ('view')) AS a(action)
 ON CONFLICT DO NOTHING;
 
+-- Comment/recommend only where the catalogue offers them (operational modules + approvals; dashboard/reports/my_work/templates do not).
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+SELECT p.id, m.module_key, a.action::"PermissionAction"
+FROM pg_temp._pos_new_profile p
+CROSS JOIN (VALUES
+  ('sites'), ('approvals'), ('procurement'), ('contractors'), ('rf_design'), ('acquisition'),
+  ('gecol'), ('hlc'), ('permits_hse'), ('warehouse'), ('quality'), ('issues'), ('risks'),
+  ('change_control'), ('readiness'), ('as_built'), ('meetings'), ('dismantle'),
+  ('deliverables'), ('acceptance_tests'), ('contract_boq'), ('tenders'), ('invoices'),
+  ('lessons_learned'), ('incidents')
+) AS m(module_key)
+CROSS JOIN (VALUES ('comment'), ('recommend')) AS a(action)
+ON CONFLICT DO NOTHING;
+
+-- Export only where the catalogue offers it (not approvals/my_work/templates).
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+SELECT p.id, m.module_key, a.action::"PermissionAction"
+FROM pg_temp._pos_new_profile p
+CROSS JOIN (VALUES
+  ('sites'), ('dashboard'), ('reports'), ('procurement'), ('contractors'), ('rf_design'),
+  ('acquisition'), ('gecol'), ('hlc'), ('permits_hse'), ('warehouse'), ('quality'), ('issues'),
+  ('risks'), ('change_control'), ('readiness'), ('as_built'), ('meetings'), ('dismantle'),
+  ('deliverables'), ('acceptance_tests'), ('contract_boq'), ('tenders'), ('invoices'),
+  ('lessons_learned'), ('incidents')
+) AS m(module_key)
+CROSS JOIN (VALUES ('export')) AS a(action)
+ON CONFLICT DO NOTHING;
+
+-- Document download only where the catalogue offers it (not approvals).
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+SELECT p.id, m.module_key, a.action::"PermissionAction"
+FROM pg_temp._pos_new_profile p
+CROSS JOIN (VALUES
+  ('sites'), ('sites.documents'), ('procurement'), ('contractors'), ('rf_design'),
+  ('acquisition'), ('gecol'), ('hlc'), ('permits_hse'), ('warehouse'), ('quality'), ('issues'),
+  ('risks'), ('change_control'), ('readiness'), ('as_built'), ('meetings'), ('dismantle'),
+  ('deliverables'), ('acceptance_tests'), ('contract_boq'), ('tenders'), ('invoices'),
+  ('lessons_learned'), ('incidents')
+) AS m(module_key)
+CROSS JOIN (VALUES ('download_documents')) AS a(action)
+ON CONFLICT DO NOTHING;
+
+-- Audit reading, approvals included.
 INSERT INTO public.permission_grants (profile_id, module_key, action)
 SELECT p.id, m.module_key, a.action::"PermissionAction"
 FROM pg_temp._pos_new_profile p
@@ -67,7 +113,7 @@ CROSS JOIN (VALUES
   ('meetings'), ('dismantle'), ('deliverables'), ('acceptance_tests'), ('contract_boq'),
   ('tenders'), ('invoices'), ('lessons_learned'), ('incidents')
 ) AS m(module_key)
-CROSS JOIN (VALUES ('download_documents'), ('view_audit')) AS a(action)
+CROSS JOIN (VALUES ('view_audit')) AS a(action)
 ON CONFLICT DO NOTHING;
 
 -- Governance approval alone approves (level 2). Assurance never does.
