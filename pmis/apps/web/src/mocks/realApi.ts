@@ -1293,6 +1293,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
+  ['post', '/settings/ai/discover-models'], // 0.15.12411: the saved provider's model list (admin + step-up)
   ['get', '/settings/ai/analytics'],
   ['post', '/settings/ai/eval'],
   ['get', '/settings/ai/eval/reviews'],

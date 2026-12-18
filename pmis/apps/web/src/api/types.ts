@@ -400,7 +400,7 @@ interface AiProviderCfg {
   default_model: string;
   timeout_ms: number;
   embeddings_model: string;
-  /** 12310 provider adapters (plain settings, never secrets): wire style, Bedrock region + access
+  /** 12411 provider adapters (plain settings, never secrets): wire style, Bedrock region + access
    * key id, Vertex project + location, separate embeddings endpoint. */
   style?: string;
   region?: string;

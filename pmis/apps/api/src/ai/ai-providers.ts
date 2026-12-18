@@ -1,7 +1,7 @@
 import { createHash, createHmac, createSign } from "node:crypto";
 
 /**
- * Provider adapters (12310): the wire shapes of every provider the admin can pick in Settings > AI,
+ * Provider adapters (12411): the wire shapes of every provider the admin can pick in Settings > AI,
  * beyond the original three. No SDK, no new dependency: each adapter is a pure request shape plus a
  * reply reader, so a fake provider in the tests proves the exact bytes without a network or a real key.
  *
@@ -26,7 +26,7 @@ export const AI_PROVIDER_STYLES: readonly AiProviderStyle[] = [
   "openai_compatible", "openrouter", "anthropic", "azure_openai", "gemini", "bedrock", "vertex",
 ];
 
-/** The per-provider settings the adapters read (all optional; absent = the pre-12310 behaviour). */
+/** The per-provider settings the adapters read (all optional; absent = the pre-12411 behaviour). */
 export interface AiProviderAdapterCfg {
   endpoint_url: string;
   /** Explicit wire style chosen by the admin/preset; empty/absent = detect from the endpoint host. */

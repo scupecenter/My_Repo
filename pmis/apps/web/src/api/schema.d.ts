@@ -17267,6 +17267,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/discover-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the saved provider's own models (admin, step-up)
+         * @description 0.15.12411. An admin of `ai` edit with step-up. Asks the saved provider (local or external) for its model list when it offers one; names only, saving stays the guarded configuration door. The external lock applies: nothing leaves the network while `external_allowed` is off.
+         */
+        post: operations["discoverAiModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/analytics": {
         parameters: {
             query?: never;
@@ -101289,6 +101309,38 @@ export interface operations {
                         style: "openai_compatible" | "anthropic" | "azure_openai";
                         model: string;
                         ms: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    discoverAiModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                };
+            };
+        };
+        responses: {
+            /** @description The discovered model names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
                     };
                 };
             };

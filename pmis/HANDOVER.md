@@ -1,5 +1,7 @@
 # Workspace: Handover to the implementation developer
 
+> **AI provider adapters (2026-12-18, migration 12411, contract 0.15.12411):** OpenRouter and the other compatible providers, native Gemini, Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth and model discovery (`POST /settings/ai/discover-models`, admin + step-up, external lock applies). Adapter settings are plain and non-secret; secrets stay in the encrypted write-only key slot. Renumbered from 12310 (Zoom keeps 12310). Tests `ai-providers.test.ts`.
+>
 > **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
 
 > **Attendance field link (2026-12-15, ISDP-07, migration 9957):** clock-in linked to the explicitly chosen task, site, Approved/Active Permit to Work, contractors team, EHS photo and team count/members, with an aggregated distance report by site/day/task/PTW/team (JSON and CSV), live card and AI/Ask draft. Off by default (`attendance.config.field_link`); no new permission key. Doc: `docs/ops/attendance-field-link.md`.

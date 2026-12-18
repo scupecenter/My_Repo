@@ -48,7 +48,7 @@ export class AiController {
     return this.svc.testConnection(auth, body);
   }
 
-  /** 12310: POST /settings/ai/discover-models (the saved provider's own model list, admin + step-up,
+  /** 12411: POST /settings/ai/discover-models (the saved provider's own model list, admin + step-up,
    * external lock applies; names only, saving stays the guarded config door). */
   @Post("settings/ai/discover-models")
   @HttpCode(200)

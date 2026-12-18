@@ -1,4 +1,4 @@
--- 12310: AI provider adapters (OpenRouter and the other compatible providers, native Gemini,
+-- 12411: AI provider adapters (OpenRouter and the other compatible providers, native Gemini,
 -- Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth, model discovery).
 -- The provider settings gain plain, non-secret adapter fields: style (empty = detect from the
 -- endpoint host), region + access_key_id (Bedrock), vertex_project + vertex_location (Vertex) and
@@ -7,7 +7,7 @@
 -- the Vertex service-account JSON stay in the one encrypted, write-only key slot per provider kind.
 -- Activation, the external lock, the daily limits and the audit are unchanged: the adapters are
 -- reached only through the existing AI doors.
--- Mirror: db/sql/12310_ai_provider_adapters.sql (kept byte-identical).
+-- Mirror: db/sql/12411_ai_provider_adapters.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -26,7 +26,7 @@ BEGIN
       '"timeout_ms": 30000, "embeddings_model": ""}',
       '"timeout_ms": 30000, "embeddings_model": "", "style": "", "region": "", "access_key_id": "", "vertex_project": "", "vertex_location": "", "embeddings_endpoint_url": ""}');
     IF patched = def THEN
-      RAISE EXCEPTION '12310: ai_cfg provider-defaults anchor not found';
+      RAISE EXCEPTION '12411: ai_cfg provider-defaults anchor not found';
     END IF;
     EXECUTE patched;
   END IF;
@@ -37,7 +37,7 @@ BEGIN
       'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model''))',
       'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model'', ''style'', ''region'', ''access_key_id'', ''vertex_project'', ''vertex_location'', ''embeddings_endpoint_url''))');
     IF patched = def THEN
-      RAISE EXCEPTION '12310: admin_set_ai_config provider-keys anchor not found';
+      RAISE EXCEPTION '12411: admin_set_ai_config provider-keys anchor not found';
     END IF;
     def := patched;
     patched := replace(def,
@@ -52,7 +52,7 @@ BEGIN
       || ' OR ((p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') !~ ''^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._~/-]*)?$'')'
       || ' OR (prov = ''external'' AND (p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') NOT LIKE ''https://%'')))');
     IF patched = def THEN
-      RAISE EXCEPTION '12310: admin_set_ai_config embeddings_model anchor not found';
+      RAISE EXCEPTION '12411: admin_set_ai_config embeddings_model anchor not found';
     END IF;
     EXECUTE patched;
   END IF;

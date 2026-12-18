@@ -23,7 +23,7 @@ const MAX_RESPONSE_CHARS = 200_000;
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg {
   endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string;
-  /** 12310 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
+  /** 12411 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
    * key id, Vertex project + location, and a separate embeddings endpoint (e.g. Voyage for Anthropic).
    * Secrets never live here: they stay in the encrypted write-only key slot. */
   style?: string; region?: string; access_key_id?: string;
@@ -87,7 +87,7 @@ export function redactText(text: string, redact: string[]): string {
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
 
-/** The wire style of a provider (12310): the admin's explicit style wins, else the endpoint host
+/** The wire style of a provider (12411): the admin's explicit style wins, else the endpoint host
  * decides — Anthropic, Azure OpenAI, OpenRouter, native Gemini, AWS Bedrock and Google Vertex each
  * speak their own shape; every other server (a local Ollama/vLLM/LM Studio box, OpenAI, Groq, Mistral,
  * DeepSeek, Together, Gemini's compatible endpoint, any paid compatible provider) speaks the
@@ -145,7 +145,7 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number }
 
 /**
- * One embeddings call against one provider (9735; 12310 shapes per style: compatible/OpenRouter
+ * One embeddings call against one provider (9735; 12411 shapes per style: compatible/OpenRouter
  * /embeddings, Azure api-key + deployment, native Gemini embedContent, Vertex predict, Bedrock invoke;
  * Anthropic has no embeddings API and needs the separate embeddings endpoint). The reply is one
  * vector; no streaming. Throws Error with a short code on any failure.
@@ -173,7 +173,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
 }
 
 /**
- * Model discovery (12310): asks the configured provider for its model list when it offers one
+ * Model discovery (12411): asks the configured provider for its model list when it offers one
  * (compatible/OpenRouter/Anthropic/Azure/Gemini/Bedrock/Vertex all do), under the same endpoint rule
  * as a call. The service additionally holds the external lock, so nothing leaves the network while
  * external_allowed is off. Returns the names only; saving them stays the admin's explicit config save.

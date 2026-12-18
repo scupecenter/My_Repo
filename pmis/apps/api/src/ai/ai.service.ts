@@ -62,7 +62,7 @@ const providerBody = z.object({
   // the wire so an older client that does not know the field cannot wipe a configured model: set()
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
-  // 12310 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
+  // 12411 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
   // key id, Vertex project + location, separate embeddings endpoint. Optional on the wire like
   // embeddings_model: set() preserves the stored value when an older client omits the field. No secret
   // ever lives here; secrets stay in the encrypted write-only key slot.
@@ -210,7 +210,7 @@ const semanticBody = z.object({
   emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
-// 12310: the key slot also holds a Bedrock secret (or its JSON form) and a Vertex service-account
+// 12411: the key slot also holds a Bedrock secret (or its JSON form) and a Vertex service-account
 // JSON, so the ceiling covers a whole service-account document; still write-only and encrypted.
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(8192), reason: z.string().trim().min(3).max(1000) }).strict();
 
@@ -282,7 +282,7 @@ export class AiService {
         const embError = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
         if (embError) throw problems.validation([{ path: `/providers/${kind}/embeddings_endpoint_url`, code: "invalid", message: `This embeddings endpoint is not allowed for the ${kind} provider (${embError}).` }]);
       }
-      // 12310: an adapter that cannot sign or address its calls is refused at save, never at call time.
+      // 12411: an adapter that cannot sign or address its calls is refused at save, never at call time.
       const style = aiProviderStyleOf(p);
       if (p.endpoint_url && style === "bedrock" && !bedrockRegion(p))
         throw problems.validation([{ path: `/providers/${kind}/region`, code: "invalid", message: "AWS Bedrock needs its region (the setting, or a bedrock-runtime.<region> endpoint)." }]);
@@ -379,7 +379,7 @@ export class AiService {
     return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started };
   }
 
-  /** Model discovery for one saved provider (12310, admin + step-up): asks the provider for its model
+  /** Model discovery for one saved provider (12411, admin + step-up): asks the provider for its model
    * list when it offers one, under the same external lock as the connection test. Names only; the
    * admin still saves the chosen list through the guarded config door. */
   async discoverModels(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; models: string[]; ms: number }> {

@@ -7,7 +7,7 @@ import {
 } from '../src/ai/ai-providers';
 
 /**
- * 12310 provider adapters against a fake provider: the exact wire shape of every style
+ * 12411 provider adapters against a fake provider: the exact wire shape of every style
  * (OpenRouter/compatible, Anthropic, Azure, native Gemini, Bedrock SigV4, Vertex OAuth),
  * embeddings shapes, model discovery, and the refusals. No network, no real key: fetch is
  * stubbed and the endpoint is a loopback address with an explicit style, so the endpoint rule
