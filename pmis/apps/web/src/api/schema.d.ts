@@ -64888,6 +64888,8 @@ export interface components {
              */
             to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
             notice_only?: boolean | null;
+            /** @description The code of a mandatory document type; the opened draft carries it as a mandatory slot. Omit or null: no required attachment. */
+            require_upload?: string | null;
             /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
             field_code: string;
             /** @description A record type of register_key. */
