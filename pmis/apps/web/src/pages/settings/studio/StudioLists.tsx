@@ -231,7 +231,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
 
       <div className="overflow-x-auto">
         {kind === 'tasks' && (
-          <table className="w-full text-sm" data-testid="studio-table-tasks">
+          <table className="w-full text-sm" data-testid="studio-table-tasks"><caption className="sr-only">{t('studioLists.tab_tasks')}</caption>
             <thead><tr className="border-b border-line bg-card2 text-mute"><th scope="col" className="w-8 px-2 py-2"><input type="checkbox" className="h-4 w-4" aria-label={t('studioLists.bulk_all')} data-testid="studio-select-all" disabled={dis || !taskRows.length} checked={taskRows.length > 0 && taskRows.every((p) => sel.has(p.task_code))} onChange={(e) => setSel(e.target.checked ? new Set(taskRows.map((p) => p.task_code)) : new Set())} /></th>{th('order', t('studioLists.order'), 'w-24')}{th('code', t('studioLists.code'))}{th('ms', t('studio.milestone'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th>{th('sla_min', t('wfe.sla_min'))}{th('sla_max', t('wfe.sla_max'))}{th('weight', t('studioLists.weight'))}<th className="w-12" /></tr></thead>
             <tbody>
               {taskRows.map((p) => {
@@ -261,7 +261,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'milestones' && (
-          <table className="w-full text-sm" data-testid="studio-table-milestones">
+          <table className="w-full text-sm" data-testid="studio-table-milestones"><caption className="sr-only">{t('studioLists.tab_milestones')}</caption>
             <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.ms_weight')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {msRows.map((m: M) => (
@@ -277,7 +277,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           </table>
         )}
         {kind === 'gates' && (
-          <table className="w-full text-sm" data-testid="studio-table-gates">
+          <table className="w-full text-sm" data-testid="studio-table-gates"><caption className="sr-only">{t('studioLists.tab_gates')}</caption>
             <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', t('studioLists.after_ms'))}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_min')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.sla_max')}</th><th className="px-2 py-2 text-start font-semibold">{t('wfe.conditions')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {gateRows.map((g: G) => (

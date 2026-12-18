@@ -78,8 +78,8 @@ function Field({ id, label, value, onChange, auto, error, errors }: { id: string
   return (
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
-      <input id={id} data-testid={id} type="password" className="input mt-1" dir="ltr" autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={all.length > 0} />
-      {all.map((m) => <p key={m} role="alert" data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{m}</p>)}
+      <input id={id} data-testid={id} type="password" className="input mt-1" dir="ltr" autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={all.length > 0} aria-describedby={all.length ? all.map((_, i) => `${id}-error-${i}`).join(' ') : undefined} />
+      {all.map((m, i) => <p key={m} role="alert" id={`${id}-error-${i}`} data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{m}</p>)}
     </div>
   );
 }

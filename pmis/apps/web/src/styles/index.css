@@ -173,11 +173,12 @@
   .pop { @apply border-lineStrong shadow-pop; }
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
   .input { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-sm; }
-  /* Touch targets: coarse pointers get 44px controls and 16px input text (no iOS focus zoom); desktop density is unchanged. */
-  @media (pointer: coarse) {
-    .btn, .input { min-height: 44px; }
-    .input { font-size: 16px; }
-  }
+}
+/* Touch targets: coarse pointers get 44px controls and 16px input text (no iOS focus zoom); desktop density is unchanged.
+   Unlayered on purpose: a min-h-9/py-1 utility (utilities layer) on a .btn/.input must not shrink the target back under 44px. */
+@media (pointer: coarse) {
+  .btn, .input { min-height: 44px; }
+  .input { font-size: 16px; }
 }
 
 /* Switchable designs (0130): the sidebar re-scopes the layer-2 tokens it uses to the --side* hooks of tokens.css. Their defaults are those same tokens,

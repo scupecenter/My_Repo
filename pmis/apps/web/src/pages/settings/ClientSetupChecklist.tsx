@@ -228,7 +228,7 @@ export function ClientSetupChecklist() {
       </section>
       <SettingsCard key={`${cur.version}-${cur.updated_at ?? ''}`} cur={cur} />
       <section className="card overflow-x-auto p-4" data-testid={`${P}-steps`}>
-        <Table className="w-full text-sm">
+        <Table className="w-full text-sm" caption={t('clientSetup.checklist_title')}>
           <THead><Tr className="text-mute">
             <Th className="p-2 text-start">{t('clientSetup.step')}</Th><Th className="p-2 text-start">{t('clientSetup.status')}</Th>
             <Th className="p-2 text-start">{t('clientSetup.owner')}</Th><Th className="p-2 text-start">{t('clientSetup.due_date')}</Th>

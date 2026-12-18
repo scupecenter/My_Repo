@@ -58,13 +58,13 @@ export function InviteAccept() {
         </dl>
         <div>
           <label className="block text-sm font-semibold" htmlFor="invite-password">{t('changePw.new')}</label>
-          <input id="invite-password" data-testid="invite-password" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-          {weak.map((c) => <p key={c} role="alert" data-testid="invite-password-error" className="mt-1 text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
+          <input id="invite-password" data-testid="invite-password" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={weak.length > 0} aria-describedby={weak.length ? weak.map((_, i) => `invite-password-error-${i}`).join(' ') : undefined} />
+          {weak.map((c, i) => <p key={c} role="alert" id={`invite-password-error-${i}`} data-testid="invite-password-error" className="mt-1 text-sm text-lateInk">{t(`changePw.rule_${ruleKey(c)}`)}</p>)}
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="invite-confirm">{t('changePw.confirm')}</label>
-          <input id="invite-confirm" data-testid="invite-confirm" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-          {mismatch && <p role="alert" data-testid="invite-confirm-error" className="mt-1 text-sm text-lateInk">{t('changePw.err_mismatch')}</p>}
+          <input id="invite-confirm" data-testid="invite-confirm" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={mismatch} aria-describedby={mismatch ? 'invite-confirm-error' : undefined} />
+          {mismatch && <p role="alert" id="invite-confirm-error" data-testid="invite-confirm-error" className="mt-1 text-sm text-lateInk">{t('changePw.err_mismatch')}</p>}
         </div>
         <p className="text-sm text-mute">{t('invite.policy', { min: p.password_policy.min_length, max: p.password_policy.max_length })}</p>
         {conflict && <p role="alert" data-testid="invite-error" className="text-lateInk">{t('invite.conflict')}</p>}

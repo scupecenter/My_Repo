@@ -519,6 +519,8 @@ export function SiteMasterGrid({
         return (
           <th
             key={ord}
+            scope="col"
+            aria-sort={sort[0]?.ord === ord ? (sort[0].dir === "asc" ? "ascending" : "descending") : undefined}
             data-ord={ord}
             data-testid={`${testid}-field-${c.letter}`}
             style={{
@@ -753,8 +755,8 @@ export function SiteMasterGrid({
         <table
           className="w-max border-separate border-spacing-0 text-xs"
           role="table"
-          aria-label={ar ? menu.name_ar : menu.name_en}
         >
+          <caption className="sr-only">{ar ? menu.name_ar : menu.name_en}</caption>
           <thead>
             {bandRow}
             {groupRow}

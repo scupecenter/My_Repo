@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
   ActionList, Button, ButtonGroup, Checkbox, CheckboxGroup, CounterLabel, Details, FormControl,
-  Heading, IconButton, Input, Link, SegmentedControl, Skeleton, Spinner, Text, Token, VisuallyHidden,
+  Heading, IconButton, Input, Link, SegmentedControl, Skeleton, Spinner, Table, TBody, Td, Text, Th, THead, Token, Tr, VisuallyHidden,
 } from '.';
 import { Dialog } from './Dialog';
 
@@ -121,6 +121,15 @@ describe('adapted Primer foundation, completion primitives', () => {
     expect(screen.getByRole('group', { name: 'Row actions' })).toContainElement(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('link', { name: 'All sites' })).toHaveAttribute('href', '/sites');
     expect(screen.getByText('12')).toHaveAttribute('data-scheme', 'primary');
+  });
+  it('Table announces its caption as the table name', () => {
+    render(
+      <Table caption="Expiry list">
+        <THead><Tr><Th>Record</Th></Tr></THead>
+        <TBody><Tr><Td>Site A</Td></Tr></TBody>
+      </Table>,
+    );
+    expect(screen.getByRole('table', { name: 'Expiry list' })).toBeInTheDocument();
   });
   it('Heading keeps its semantic level, Text carries size and tone', () => {
     render(<><Heading as="h3" size="xl">Portfolio</Heading><Text size="sm" tone="muted">Updated today</Text></>);

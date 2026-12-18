@@ -29,8 +29,8 @@ export function EmployeeId() {
         <h1 className="text-xl font-bold">{t('employeeId.title')}</h1>
         <p className="text-mute">{t('employeeId.body')}</p>
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
-        <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
-        {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
+        <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} aria-invalid={!!err} aria-describedby={err ? 'employee-id-error' : undefined} />
+        {err && <p role="alert" id="employee-id-error" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
         <button type="submit" className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
       </form>
       </DraftRegion>

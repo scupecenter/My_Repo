@@ -31,7 +31,7 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, sort, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, sort, caption, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -70,6 +70,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   total?: number;
   /** the column the rows are sorted by, where the screen sorts (announced with aria-sort) */
   sort?: { id: string; dir: 'asc' | 'desc' } | null;
+  /** human name of the table (its caption): the grid's accessible name, instead of the test id */
+  caption?: string;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -104,7 +106,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" role="grid" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
+      <div className="card overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" role="grid" tabIndex={0} aria-label={caption ?? testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} sort={sort} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r) => {
