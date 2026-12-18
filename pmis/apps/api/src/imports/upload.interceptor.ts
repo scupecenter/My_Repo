@@ -6,6 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
+import { sniff } from '../documents/sniff';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 
 export interface UploadedFile {
@@ -50,6 +51,27 @@ export class UploadInterceptor implements NestInterceptor {
         extra: { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx' },
         commit: true,
       });
+    }
+    // Type is decided from the bytes, never the name or the declared
+    // content type: every route behind this interceptor takes an Excel
+    // template, so anything that does not sniff as a macro-free xlsx
+    // workbook is refused here, before any service or parser sees it.
+    const file = req.file;
+    if (file) {
+      const kind = sniff(file.buffer, file.originalname);
+      if (!kind.ok || kind.ext !== 'xlsx') {
+        const audit = req.auth ? excelAuditContext('rejected',
+          { reason: 'not_xlsx', sniff: kind.ok ? kind.ext : kind.reason, size: file.size }) : null;
+        if (req.auth && audit) {
+          await this.syslog.write('warn', 'template upload rejected: not_xlsx',
+            audit, req.auth.user.id, req.id, 'template-check');
+        }
+        throw new ProblemException(422, 'template_rejected', {
+          detail: 'The file is not accepted: upload the issued Excel template (.xlsx).',
+          extra: { reason: 'not_xlsx' },
+          commit: true,
+        });
+      }
     }
     return next.handle();
   }
