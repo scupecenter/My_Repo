@@ -335,6 +335,7 @@ describe('hybrid mode list', () => {
       'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases',
       'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases',
       'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      'GET /finance-hub/budget', 'GET /settings/alerts-last-changed', 'GET /settings/finance-budgets', 'PUT /settings/finance-budgets', 'GET /custom-registers', 'POST /custom-registers',
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow',
