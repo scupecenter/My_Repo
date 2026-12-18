@@ -214,6 +214,7 @@ import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
+import { SiteScopeSettings } from './SiteScopeSettings';
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -488,6 +489,7 @@ export function SettingsRoutes() {
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
           <Route path="pmo-risk" element={<PmoRiskSettings />} />
+          <Route path="site-scope" element={<SiteScopeSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />

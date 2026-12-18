@@ -3902,7 +3902,8 @@
     "section_screens_pmo-benefits": "Benefits",
     "section_data_report-catalogue": "Report catalogue",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "section_screens_site-scope": "Site scope"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -20165,5 +20166,14 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "sscope": {
+    "title": "Site scope",
+    "note": "For each role: every site of its regions, or only the sites assigned to the person in the Daily Plan. An assignment stays open across days until the stage's tasks are done or the site is given to someone else. The Site Engineer roles default to assigned sites only.",
+    "roles": "Site scope per role",
+    "roles_hint": "A person with several roles is limited only when every role is set to assigned sites. System Admins are never limited.",
+    "mode_all": "All sites of the regions",
+    "mode_assigned": "Only assigned sites",
+    "hint": "You see the sites assigned to you in the Daily Plan."
   }
 }

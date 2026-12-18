@@ -29,6 +29,7 @@ export const SCREEN_SETTINGS = {
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
   'mobile.features': { tab: 'connect', section: 'mobile' },
+  site_scope: { tab: 'screens', section: 'site-scope' },
 
   capacity: { tab: 'screens', section: 'capacity' },
 

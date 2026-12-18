@@ -4828,6 +4828,10 @@ export const settingsHandlers = [
           if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else if (k === 'lead_days') { if (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 6 || !(o[k] as unknown[]).every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 90)) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
         }
+      } else if (name === 'site_scope') {
+        for (const k of Object.keys(o)) if (!['role_modes'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const rm = o.role_modes;
+        if (rm !== undefined && (rm === null || typeof rm !== 'object' || Array.isArray(rm) || Object.values(rm as object).some((m) => m !== 'all' && m !== 'assigned'))) errs.push({ path: `${path}/role_modes`, code: 'invalid' });
       } else if (name === 'acceptance') {
         const bools = ['fail_opens_snag', 'gate_requires_pass', 'pass_rate_in_report'];
         for (const k of Object.keys(o)) {
