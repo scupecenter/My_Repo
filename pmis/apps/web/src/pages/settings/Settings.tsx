@@ -106,8 +106,8 @@ import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
-import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
+import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
@@ -344,6 +344,7 @@ export function SettingsRoutes() {
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
+          <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />

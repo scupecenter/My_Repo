@@ -55,6 +55,7 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
   navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 5000, maximumAge: 60_000 });
 });
 
+
 export function Field() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -213,7 +214,7 @@ export function Field() {
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
-            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
+            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : a.kind === 'form_submit' ? 'field.k_form' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
@@ -298,6 +299,8 @@ export function Field() {
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
       </section>}
       {regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
+
+      {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
 
