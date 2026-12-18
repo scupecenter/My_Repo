@@ -712,7 +712,7 @@ export function SiteMasterGrid({
   useEffect(() => {
     if (!onSelectRows) return;
     onSelectRows(rect ? shown.slice(rect.r0, rect.r1 + 1).map((x) => x.row) : []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selection sync keyed by selKey/rows/sort/filters/hidden; callbacks must not retrigger it
   }, [selKey, rows, sort, filters, hidden]);
 
   return (

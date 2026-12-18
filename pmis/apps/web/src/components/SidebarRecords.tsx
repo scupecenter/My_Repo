@@ -28,7 +28,7 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
     moved.current = true;
     const add = mem.pins.map((r) => recPinKey(r.id)).filter((k) => !pinKeys.includes(k));
     if (add.length) setPins([...pinKeys, ...add]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when ready; the loader identity must not retrigger it
   }, [ready]);
   const m = { ...mem, pins: pinned };
   const recent = m.recent.filter((r) => !m.pins.some((p) => p.id === r.id));

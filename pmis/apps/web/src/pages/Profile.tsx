@@ -218,7 +218,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     paint(shown);
     paintTheme(theme);
     return () => { paint(p.appearance); paintTheme(currentTheme()); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview paint keyed by the shown values and theme; cleanup restores the saved appearance
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {
     ...(JSON.stringify(draft) !== JSON.stringify(sanitizeAppearance(p.ui_prefs)) ? { ui_prefs: draft } : {}),
@@ -315,11 +315,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
   // the live preview: the cached /me carries the draft, so the menu draws it at once; on leave without Apply the saved set comes back
   useEffect(() => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: draft } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- live sidebar preview keyed by draftKey; qc/draft identity must not retrigger the cache write
   }, [draftKey]);
   useEffect(() => () => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: saved } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount-only restore of the saved sidebar prefs
   }, []);
 
   const libTemplates = useLibraryForms().data?.can_configure === true;

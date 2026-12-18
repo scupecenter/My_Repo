@@ -218,7 +218,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
     });
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawer load keyed by site id and key; loaders must not retrigger it
   }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
@@ -266,7 +266,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
     setDerivedNow((p) => (p.join() === active.join() ? p : active));
     if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- derived drawer state keyed by data/editable/key and the warranty fields
   }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
   /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
   const warnable = key === 'procurement' || key === 'dismantle';

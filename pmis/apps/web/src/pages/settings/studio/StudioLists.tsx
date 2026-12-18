@@ -61,7 +61,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
   const [sort, setSort] = useState<Sort>({ key: 'order', dir: 1 });
   const [failed, setFailed] = useState<string | null>(null);
   const n = countOf(pend);
-  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onPending(n); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps -- report the pending count when it changes; onPending identity must not retrigger it
   useEffect(() => {
     if (n === 0) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -103,11 +103,11 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       switch (sort.key) { case 'code': return p.task_code; case 'name': return p.name_en ?? ''; case 'ms': return msIdx.get(p.stage_code) ?? 0; case 'sla_min': return it?.sla?.min_working_days ?? -1; case 'sla_max': return it?.sla?.max_working_days ?? -1; case 'weight': return it?.counts_in_weight ? Number(it.weight_value) : -1; default: return (msIdx.get(p.stage_code) ?? 0) * 100000 + pos(p); }
     };
     return [...rows].sort((a, b) => { const x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
-  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c.placements, c.sw, c.edited, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- placements memo keyed by the listed inputs; derived indexes are rebuilt from them
   const msRows = useMemo(() => c.milestones.filter((m) => stat(m.is_active) && match(m.code, m.name_en, m.name_ar) && (!onlyEdited || pend.milestones[m.code] || c.edited.has(m.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.code) ?? 0) - (msIdx.get(b.code) ?? 0)) * sort.dir)), [c.milestones, q, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- milestone sort keyed by the listed inputs; msIdx is derived from ms
   const gateRows = useMemo(() => c.gates.filter((g) => stat(g.is_active) && (!ms || g.from_milestone === ms) && match(g.code, g.name_en, g.name_ar) && (!onlyEdited || pend.gates[g.code] || c.edited.has(g.code)))
-    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => (sort.key === 'name' ? a.name_en.localeCompare(b.name_en) * sort.dir : sort.key === 'code' ? a.code.localeCompare(b.code) * sort.dir : ((msIdx.get(a.from_milestone) ?? 0) - (msIdx.get(b.from_milestone) ?? 0)) * sort.dir)), [c.gates, q, ms, status, onlyEdited, sort, pend]); // eslint-disable-line react-hooks/exhaustive-deps -- gate sort keyed by the listed inputs; msIdx is derived from ms
 
   const num = (s: string): number | undefined => (s.trim() !== '' && Number.isFinite(Number(s)) && Number(s) >= 0 ? Number(s) : undefined);
   const build = (reason: string): StudioBatch => {

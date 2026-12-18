@@ -52,7 +52,7 @@ export const HEADER_H = 37;
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
-  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps -- saved prefs loaded per sig, the identity of screen/user/defs
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
@@ -174,7 +174,7 @@ export function useAutoFit<R>(
       if (samples.length) out[c.id] = fitWidth(c, label(c.id), samples, measure);
     }
     setAuto(out);
-  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps -- measure keyed by rows.length/ids/lang/fontTick; the measurer identity must not retrigger it
 }
 
 export const tracks = (cols: { px: number }[], sel: boolean) =>

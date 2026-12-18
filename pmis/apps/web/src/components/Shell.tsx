@@ -183,7 +183,7 @@ function ShellFrame() {
     let local: string[] = [];
     try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per-user shell setup keyed by the user id; callbacks must not retrigger it
   }, [me.data?.user.id]);
 
   // 0.15.42: the language and theme saved on the server follow the user to a new device
