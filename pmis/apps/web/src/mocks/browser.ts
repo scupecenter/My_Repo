@@ -47,6 +47,7 @@ import { p9Handlers } from './handlers.p9';
 import { dailyPlanHandlers } from './handlers.dailyPlan';
 import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
+import { reportsHandlers } from './handlers.reports';
 import { libraryHandlers } from './handlers.library';
 import { reportsHandlers } from './handlers.reports';
 // the real server first (hybrid), then the routes with no API yet (501 not_available), then the mocks (P0 of the 2026-11-17 audit: invitations used to come first)

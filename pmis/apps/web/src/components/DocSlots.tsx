@@ -13,6 +13,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
 import { useAdvancedOps } from '@/api/advancedOps';
 import { DocumentReview } from './DocumentReview';
 
@@ -243,7 +244,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   return (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
       submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
-      {loading || !rows ? <p>{t('common.loading')}</p> : (
+      {loading || !rows ? <LoadingSkeleton rows={3} /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
