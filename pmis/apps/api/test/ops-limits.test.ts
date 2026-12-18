@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('account lockout and sign-in windows (migration 4005)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string }[]).map((i) => [i.key, i]));
+    expect(['lockout.failures', 'lockout.minutes', 'lockout.known_ip_days', 'signin.pending_minutes', 'totp.enrol_minutes'].map((k) => byKey[k]?.value)).toEqual([5, 15, 90, 5, 10]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'lockout.failures': 2 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.minutes': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.known_ip_days': 366 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'lockout.failures': 3, 'lockout.minutes': 30 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();

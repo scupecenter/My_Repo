@@ -24,6 +24,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_base_seconds': 2,
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
+  // 4005: the account lockout and the short sign-in windows (the sign-in functions read them in SQL; listed here so the defaults test covers them)
+  'lockout.failures': 5,
+  'lockout.minutes': 15,
+  'lockout.known_ip_days': 90,
+  'signin.pending_minutes': 5,
+  'totp.enrol_minutes': 10,
   'media.thumbnails_per_minute': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
