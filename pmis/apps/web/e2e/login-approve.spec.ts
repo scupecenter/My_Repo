@@ -4,7 +4,7 @@ import { DEMO, login, stepUp, signOutViaMenu } from './helpers';
 for (const locale of ['en', 'ar'] as const) {
   test.describe(locale, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+      await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     });
 
     test('login errors are generic, then login -> My Work -> approve with step-up by password', async ({ page }) => {

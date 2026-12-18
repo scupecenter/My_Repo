@@ -11,7 +11,7 @@
 # Every repository is tried even when another one fails. The exit status is 1 when any of them failed.
 # Each run writes one job_runs row (name db_basebackup), shown in Logs > Job runs, and a successful one a System Log row (source backup, event backup_ok).
 #
-# Run by the timers as postgres, or by hand: sudo -u postgres /usr/local/lib/gsdn-pmis/db-backup.sh full
+# Run by the timers as postgres, or by hand: sudo -u postgres /usr/local/lib/sham/db-backup.sh full
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=db-common.sh

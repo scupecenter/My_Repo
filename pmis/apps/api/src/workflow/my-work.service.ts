@@ -11,7 +11,7 @@ import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond, type Pa
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskSummaryDto, TaskViewService, taskSelect, timingFilters } from './task-view.service';
 
-const BUCKETS = ['late', 'do_now', 'waiting'] as const;
+const BUCKETS = ['late', 'do_now', 'waiting', 'pool'] as const;
 type Bucket = (typeof BUCKETS)[number];
 
 /**
@@ -50,7 +50,7 @@ export class MyWorkService {
     const limit = parseLimit(oneParam(q, 'limit'));
     const bucket = oneParam(q, 'bucket');
     if (bucket !== undefined && !BUCKETS.includes(bucket as Bucket)) {
-      throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'bucket is late, do_now or waiting.' }]);
+      throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'bucket is late, do_now, waiting or pool.' }]);
     }
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
     const me = auth.user.id;
@@ -65,7 +65,12 @@ export class MyWorkService {
       false)`; // never null, so NOT mine is a plain boolean
     const conds: Prisma.Sql[] = [Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval')`, Prisma.sql`k.kind IS NOT NULL`];
     if (regions !== null) conds.push(Prisma.sql`t.region_id = ANY(${regions}::int[])`);
-    if (bucket === 'waiting') {
+    if (bucket === 'pool') {
+      // N-097 (0.15.836, migration 0836): the claim pool. Open tasks at an unclaimed level whose type allows the pool
+      // (task_definitions.claim_pool) and whose holder list includes the caller, the same eligibility as wf_claim
+      // (any_one levels only; an all_members level is a vote, never a claim). Claiming itself is POST /tasks/{id}/claim.
+      conds.push(Prisma.sql`td.claim_pool`, Prisma.sql`t.ball_in_court_user_id IS NULL`, Prisma.sql`k.rule::text <> 'all_members'`, Prisma.sql`wf_is_eligible(t.id, k.kind, ${me}::uuid)`);
+    } else if (bucket === 'waiting') {
       conds.push(Prisma.sql`t.state IN ('in_review', 'in_approval')`);
       conds.push(Prisma.sql`(SELECT w.acted_by FROM workflow_steps w WHERE w.task_id = t.id AND w.action::text = 'submit' ORDER BY w.created_at DESC LIMIT 1) = ${me}::uuid`);
       conds.push(Prisma.sql`NOT ${mine}`);

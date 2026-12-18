@@ -5,7 +5,7 @@ test.skip(!process.env.WALK, 'real-stack run only');
 const TABS = ['master', 'documents', 'snags', 'scope', 'activity', 'warehouse'];
 for (const locale of ['en', 'ar'] as const) {
   test(`walk: site lower tabs on the table standard (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, locale);
     await page.goto('/login');
     await page.getByTestId('login-identifier').fill('9001');
     await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');

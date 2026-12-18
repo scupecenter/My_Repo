@@ -11,7 +11,7 @@ for (const brand of ['obsidian', 'sahara'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       test(`design ${brand} ${locale} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.addInitScript(([l, t, b]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); localStorage.setItem('pmis.brand', b); }, [locale, theme, brand]);
+        await page.addInitScript(([l, t, b]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); localStorage.setItem('sham.brand', b); }, [locale, theme, brand]);
         await login(page, 'pm');
         await page.getByTestId('page-my-work').waitFor({ timeout: 15000 }).catch(() => undefined);
         await page.evaluate((b) => document.documentElement.setAttribute('data-brand', b), brand);

@@ -5,7 +5,7 @@ import { login } from './helpers';
 // in Settings > Alerts > Policy. EN and AR. The mock door answers here; the real-stack run is the WALK=1 test below.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`profile notifications: own types, do-not-disturb, snooze, test notice (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/profile');
     const sec = page.getByTestId('profile-notifications');
@@ -40,7 +40,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   });
 
   test(`policy page: the org switches of the personal layer (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/policy');
     const card = page.getByTestId('np-personal');

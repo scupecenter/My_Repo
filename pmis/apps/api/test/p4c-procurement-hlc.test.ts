@@ -348,7 +348,7 @@ describe('Q114: the Dismantle contractor (FO / FT) comes from the Procurement or
     const ok = await dis.entry.api.call('post', recPath('dismantle'), { site_id: dis.site.id, record_type: 'cw', data: { rfd_date: '2026-02-01', execution_mode: 'In-House' } });
     expect(ok.status).toBe(201);
     expect(codesOf((await post(dis.entry.api, 'dismantle', ok.body.id, 'submit', ok.body.version)).body)).toEqual(['required']);
-    const team2 = await patch(dis.entry.api, 'dismantle', ok.body.id, ok.body.version, { data: { internal_team: 'Aljeel CW crew 2' } });
+    const team2 = await patch(dis.entry.api, 'dismantle', ok.body.id, ok.body.version, { data: { internal_team: 'Sham CW crew 2' } });
     expect((await pass('dismantle', dis.entry, dis.approve, ok.body.id, team2.body.version)).state).toBe('approved');
 
     const legacy = await dis.entry.api.call('post', recPath('dismantle'), { site_id: dis.site.id, record_type: 'te', data: { rfd_date: '2026-02-01' }, external_party_id: party });

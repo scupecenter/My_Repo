@@ -1,6 +1,6 @@
 # Dashboard Compare with: the places left out of DB-P10 (DB-P10b)
 
-Status: steps 1 (tables and list totals) and 2a (map legend chips) BUILT in this PR; 2b (per-site marker) and 3 (finance and ops) follow in this order. Product: Telecom Site Delivery Workspace. Non-AI, additive.
+Status: steps 1 (tables and list totals) and 2a (map legend chips) BUILT in this PR; 2b (per-site marker) and 3 (finance and ops) follow in this order. Product: Sham PMIS. Non-AI, additive.
 
 ## Why
 DB-P10 (#1234, migration 1074, option `all_cards`) put the change chip on the headline cards and left out the map, tables, lists and the finance and ops cards. That exclusion was not agreed: "one period for all cards" must cover them. This spec says, for each place, how it takes the same `cmp` period (none, week, month), where the earlier figure comes from, and what it cannot show.

@@ -31,7 +31,7 @@ export interface WideTotals<R> { numeric: (key: string) => boolean; value: (key:
 /** One numeric column's figure at the foot of the table, with its function picker (remembered per table and column on the device). */
 export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; label: string; rows: readonly R[]; totals: WideTotals<R> }) {
   const { t, i18n } = useTranslation();
-  const k = `pmis.totals.${totals.storeKey}.${col}`;
+  const k = `sham.totals.${totals.storeKey}.${col}`;
   const [fn, setFn] = useState<TotalFn>(() => { const v = loadPref<string>(k, 'sum'); return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : 'sum'; });
   const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
   return (
@@ -155,7 +155,7 @@ export function WideTable<R extends WideTableRow>({
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
-      <div dir="ltr" className="overflow-auto" style={{ maxHeight: height }} data-testid={scrollTestid}>
+      <div dir="ltr" className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} tabIndex={0} aria-label={label}>
         <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
           <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
             <div role="row" style={{ display: 'contents' }}>

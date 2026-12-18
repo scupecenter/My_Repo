@@ -53,7 +53,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
       <section className="card p-4" data-testid="scope-rfi">
         <h3 className="mb-2 font-semibold">{t('scope.rfi_title')}</h3>
         <div className="flex flex-wrap gap-3 text-sm">
-          <span>{t('scope.rfi_pmis')}: <b data-testid="scope-rfi-applies">{a.rfi.applies ? t('scope.applies') : t('scope.na')}</b></span>
+          <span>{t('scope.rfi_sham')}: <b data-testid="scope-rfi-applies">{a.rfi.applies ? t('scope.applies') : t('scope.na')}</b></span>
           <span className="text-mute">{t('scope.rfi_master')}: <span data-testid="scope-rfi-master">{a.rfi.master_rfi ? t('scope.applies') : t('scope.na')}</span></span>
           {a.rfi.differs && <span className="chip bg-waitBg text-waitInk" data-testid="scope-rfi-differs">{t('scope.rfi_differs')}</span>}
         </div>

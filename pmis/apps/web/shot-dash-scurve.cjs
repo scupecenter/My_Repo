@@ -30,7 +30,7 @@ async function login(page) {
   for (const c of cases) {
     const ctx = await browser.newContext({ viewport: { width: c.width, height: c.height } });
     const page = await ctx.newPage();
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page);
     const card = page.getByTestId('dash-scurve');
     await card.scrollIntoViewIfNeeded();
@@ -43,7 +43,7 @@ async function login(page) {
   // print
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, ['en', 'light']);
+  await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, ['en', 'light']);
   await login(page);
   const card = page.getByTestId('dash-scurve');
   await card.scrollIntoViewIfNeeded();

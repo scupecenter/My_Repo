@@ -17,7 +17,7 @@ All paths below are relative to `pmis/` unless marked as repository root. The pr
 <!-- CLAUDE.md line 9 -->
 Read before any work:
 <!-- CLAUDE.md line 10 -->
-1. `docs/reference/GSDN_Workspace_Blueprint_v1.1.html`: the functional blueprint (sections 03, 06, 14, 17, 21).
+1. `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`: the functional blueprint (sections 03, 06, 14, 17, 21).
 <!-- CLAUDE.md line 11 -->
 2. `docs/reference/GSDN_Rebuild_Decisions.md`: decisions D1–D88 that define the Master logic.
 <!-- CLAUDE.md line 12 -->
@@ -395,4 +395,4 @@ Brand and UI
 <!-- CLAUDE.md line 239 -->
 - **Keep `CHANGELOG.md` current through one collection PR.** A feature PR does not edit `CHANGELOG.md`. It carries its dated Arabic entry (heading: قرارات, إضافة, تعديل, أمان or مفتوح), the contract version and the migration number in its PR body; the collection PR is built last from the merged PR bodies in merge order.
 <!-- CLAUDE.md line 240 -->
-- **No PR is complete without its docs.** A change that adds or alters a feature updates, in the same PR or in a docs PR before the batch closes: the README feature list, HANDOVER, the plan or spec under `docs/`, `docs/reference/relations-map.md` when links change, SECURITY.md when security changes, the in-app guide, and the OpenAPI contract. The product name in text is "Telecom Site Delivery Workspace".
+- **No PR is complete without its docs.** A change that adds or alters a feature updates, in the same PR or in a docs PR before the batch closes: the README feature list, HANDOVER, the plan or spec under `docs/`, `docs/reference/relations-map.md` when links change, SECURITY.md when security changes, the in-app guide, and the OpenAPI contract. The product name in text is "Sham PMIS".

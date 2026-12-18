@@ -9,7 +9,7 @@ export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
-const key = (k: UiExtra) => `pmis.extra.${k}`;
+const key = (k: UiExtra) => `sham.extra.${k}`;
 export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), true);
 export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
 export function useExtra(k: UiExtra): boolean {

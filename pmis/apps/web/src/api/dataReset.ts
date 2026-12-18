@@ -72,7 +72,7 @@ export const RUNNING = new Set(['running', 'files_pending']);
 
 /**
  * Contract 0.15.62 (migration 0146): the project data reset in Settings. A System Admin only (the server refuses everyone else). While a run is open the
- * screen polls with `X-PMIS-Live: 1` (a timer never extends the idle timeout); those reads are the only routes answered during the run.
+ * screen polls with `X-Sham-Live: 1` (a timer never extends the idle timeout); those reads are the only routes answered during the run.
  */
 export const useDataReset = (enabled = true) =>
   useQuery({ queryKey: ['data-reset'], enabled, retry: false, refetchOnWindowFocus: false, queryFn: () => api.get<DataResetState>('/settings/data-reset') });
@@ -81,7 +81,7 @@ export const useDataReset = (enabled = true) =>
 export const useDataResetRequest = (id: string | null, poll: boolean) =>
   useQuery({
     queryKey: ['data-reset', 'request', id], enabled: !!id && poll, retry: false,
-    queryFn: () => api.get<DataResetRequest>(`/settings/data-reset/requests/${id}`, { headers: { 'X-PMIS-Live': '1' } }),
+    queryFn: () => api.get<DataResetRequest>(`/settings/data-reset/requests/${id}`, { headers: { 'X-Sham-Live': '1' } }),
     refetchInterval: (q) => (!q.state.data || q.state.data.status === 'running' || archiveOf(q.state.data)?.status === 'building' ? 2000 : q.state.data.status === 'files_pending' ? 10_000 : false),
   });
 

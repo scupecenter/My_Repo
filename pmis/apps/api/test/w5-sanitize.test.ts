@@ -66,7 +66,7 @@ describe('W5: the allow-list of the forms (sanitize.ts)', () => {
 
   it("the owner's CW forms (design/forms/templates) pass the template check", () => {
     for (const f of ['DN', 'RN', 'PAC', 'FAC']) {
-      const tpl = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', `GSDN_CW_${f}.tpl.html`), 'utf8');
+      const tpl = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', `PMIS_CW_${f}.tpl.html`), 'utf8');
       expect(checkTemplate(tpl), f).toEqual([]);
     }
   });

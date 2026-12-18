@@ -25,6 +25,7 @@ const ROUTES: [string, string][] = [
   ['/templates', 'nav.templates'],
   ['/library/forms', 'nav.library.forms'],
   ['/library/archive', 'nav.library.archive'],
+  ['/library/knowledge', 'lib.tab_knowledge'],
   ['/absence', 'nav.absence'],
   ['/messages', 'nav.messages'],
   ['/profile', 'top.my_profile'],

@@ -7,7 +7,7 @@ import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
 
-const VIEW_KEY = 'pmis.companyScoreView';
+const VIEW_KEY = 'sham.companyScoreView';
 
 /**
  * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device) and a tab per

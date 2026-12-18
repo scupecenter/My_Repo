@@ -45,6 +45,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
+      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
       `UID:${t.id}@gsdn-workspace`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,

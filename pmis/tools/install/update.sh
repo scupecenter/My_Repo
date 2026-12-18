@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# GSDN Workspace: update an existing installation to the latest code, without questions.
+# Sham PMIS: update an existing installation to the latest code, without questions.
 # Pulls the branch, applies new migrations, rebuilds and restarts the API and the web app. Data and settings are kept.
 #   sudo bash pmis/tools/install/update.sh
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-[[ -r /etc/gsdn-pmis/install.conf ]] || { echo "No previous installation found. Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2; exit 1; }
+[[ -r /etc/sham/install.conf || -r /etc/gsdn-pmis/install.conf ]] || { echo "No previous installation found. Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2; exit 1; }
 cd "$REPO"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 echo "==> Pulling $BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log --oneline -1
-# 0074 (CHANGELOG 106): raise proxy_read_timeout of GSDN Workspace site to at least 300 s, also when the installer below stops early. Only that directive, only
+# An installation is brought to the current layout before anything else reads a path. Nothing happens on
+# a new server or one already at the current layout. The installer below runs it again.
+bash "$REPO/pmis/tools/install/migrate-layout.sh"
+# 0074 (CHANGELOG 106): raise proxy_read_timeout of Sham PMIS site to at least 300 s, also when the installer below stops early. Only that directive, only
 # when it is lower; the file is put back when nginx -t refuses the result, and nginx is reloaded only after a good test. Running it again changes nothing.
 patch_nginx_timeout() {
-  local site=/etc/nginx/sites-available/gsdn-pmis want=300 backup
+  local site=/etc/nginx/sites-available/sham want=300 backup
   [[ -f $site ]] && command -v nginx >/dev/null 2>&1 || return 0
   # shellcheck disable=SC2016
   awk -v w="$want" 'match($0, /^[[:space:]]*proxy_read_timeout[[:space:]]+[0-9]+s?;/) { v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v); if (v + 0 < w) found = 1 }
@@ -44,7 +47,7 @@ patch_nginx_timeout
 # EACCES when it created imports/<year>/<month>. Give anything in the store that the service user does not own back to it. Symbolic links are not
 # followed, nothing outside the store is touched, and the modes are kept. Running it again changes nothing.
 repair_storage_owner() {
-  local env=/etc/gsdn-pmis/pmis.env dir user=gsdn-pmis n
+  local env=/etc/sham/sham.env dir user=sham n
   [[ -r $env ]] || return 0
   dir=$(sed -n 's/^STORAGE_DIR=//p' "$env" | tail -1)
   [[ $dir == /* && $dir != / && -d $dir ]] && id -u "$user" >/dev/null 2>&1 || return 0

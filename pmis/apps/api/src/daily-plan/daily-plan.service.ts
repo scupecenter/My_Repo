@@ -189,7 +189,7 @@ export class DailyPlanService {
       return (cell.text ?? '').toString().trim();
     };
     const tpl = wb.getWorksheet(TPL_SHEET);
-    if (!tpl) return reject('tpl_missing', 'This file is not an approved GSDN Workspace template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.');
+    if (!tpl) return reject('tpl_missing', 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.');
     const kv = new Map<string, string>();
     tpl.eachRow((row) => {
       const k = text(row.getCell(1));
@@ -268,7 +268,7 @@ const cellText = (row: J, key: string, n: number): string | number => {
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
 export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'GSDN Workspace';
+  wb.creator = 'Sham PMIS';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
     const t = ws.addRow([title]);

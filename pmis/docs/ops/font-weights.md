@@ -1,0 +1,3 @@
+# Cairo font weights (N-015)
+
+The Cairo font files are 400 (regular) and 700 (bold), Arabic and Latin. The utility classes `font-medium` (500) and `font-semibold` (600) have no file of their own: browsers drew them with the nearest face (500 as 400, 600 as 700). They are now mapped to exactly those weights in `apps/web/tailwind.config.js` (`fontWeight`), so what is drawn is what the class says, nothing is synthesized, and no extra font file is loaded (the page stays as light as before). The look is unchanged. If a true medium weight is wanted later, add the two files to `src/assets/fonts` and `src/styles/fonts.css` and remove the mapping.

@@ -45,6 +45,7 @@ const confirmSchema = z.object({ reason, date: isoDate.optional() }).strict();
 
 const confirmationSchema = z.object({ reason, confirmed: z.boolean() }).strict();
 const reminderDaysSchema = z.object({ reason, reminder_days: z.number().int().min(1).max(90) }).strict();
+const engineSchema = z.object({ reason, enabled: z.boolean() }).strict();
 
 interface ConfirmationJson {
   confirmed: boolean;
@@ -212,6 +213,22 @@ export class CalendarService {
     return this.confirmation();
   }
 
+  /** GET /settings/calendar/engine (every signed-in user): the ENG-28 switch of the shared calendar engine (3150). */
+  async getEngine(): Promise<{ enabled: boolean; version: number; can_edit: boolean }> {
+    const r = await this.db.tx.$queryRaw<{ j: { enabled: boolean; version: number; can_edit: boolean } }[]>(Prisma.sql`SELECT calendar_engine_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/calendar/engine: a calendars admin, a reason, If-Match; audited by the database (calendar_engine_update). */
+  async setEngine(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    void auth;
+    await this.access.requireAdmin('calendars', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(engineSchema, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_calendar_engine(${b.enabled}::boolean, ${b.reason}::text, ${version}::int)`);
+    return this.getEngine();
+  }
+
   /** GET /settings/calendar/reminder-days (every signed-in user): the days before a tentative holiday that the daily job reminds (0849, B-025). */
   async reminderDays(): Promise<{ reminder_days: number }> {
     const r = await this.db.tx.$queryRaw<{ d: number | null }[]>(Prisma.sql`
@@ -350,7 +367,7 @@ export class CalendarService {
       return (cell.text ?? '').toString().trim();
     };
     const tpl = wb.getWorksheet(TPL_SHEET);
-    if (!tpl) return reject('tpl_missing', 'This file is not an approved GSDN Workspace template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.');
+    if (!tpl) return reject('tpl_missing', 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.');
     const kv = new Map<string, string>();
     tpl.eachRow((row) => {
       const k = text(row.getCell(1));

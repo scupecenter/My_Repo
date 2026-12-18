@@ -78,6 +78,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const [en, setEn] = useState(task?.name_en ?? '');
   const [ar, setAr] = useState(task?.name_ar ?? '');
   const [counts, setCounts] = useState(task?.counts_toward_milestone ?? true);
+  const [pool, setPool] = useState(task?.claim_pool ?? false);
   const [stage, setStage] = useState(task?.stage_code ?? '');
   const [dlg, setDlg] = useState<null | 'dup' | 'preds' | 'succs'>(null);
   const [other, setOther] = useState('');
@@ -91,7 +92,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const beside = (groups[index[rows.findIndex((r) => r.task_code === code)] ?? -1] ?? []).filter((x) => x !== code);
   const target = c.placements.find((x) => x.task_code === other);
   const loop = target ? findCycle(c.placements.map((x) => (x.task_code === code ? { ...x, predecessors: target.predecessors ?? [] } : x))) : null;
-  const dirty = en.trim() !== (task.name_en ?? '') || ar.trim() !== (task.name_ar ?? '') || counts !== (task.counts_toward_milestone ?? true) || stage !== task.stage_code;
+  const dirty = en.trim() !== (task.name_en ?? '') || ar.trim() !== (task.name_ar ?? '') || counts !== (task.counts_toward_milestone ?? true) || pool !== (task.claim_pool ?? false) || stage !== task.stage_code;
   const done = { onSuccess: () => { toast(t('wfe.saved')); setDlg(null); }, onError: (e: unknown) => toast(err(e)) };
   const it = c.sw.get(code);
   const act = task.is_active === false;
@@ -112,11 +113,12 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
             <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
               {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />{t('studio.claim_pool')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('studio.save_general')}: ${code}`, hint: stage !== task.stage_code ? t('wfe.move_task_hint') : undefined,
-            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</button></div>
+            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, claim_pool: pool, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</button></div>
       </StudioCard>
 
       <StudioCard title={t('studio.order_deps')} testid="studio-card-order">

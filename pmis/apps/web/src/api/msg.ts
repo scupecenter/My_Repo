@@ -7,7 +7,7 @@ import type {
   Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
-const LIVE = { 'X-PMIS-Live': '1' };
+const LIVE = { 'X-Sham-Live': '1' };
 /** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
 export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
@@ -25,7 +25,7 @@ export const useMessageThreads = (unread: boolean) => {
   });
 };
 
-/** Unread badge of the sidebar. A timer-driven call, so it sends X-PMIS-Live. */
+/** Unread badge of the sidebar. A timer-driven call, so it sends X-Sham-Live. */
 export const useUnreadTotal = (enabled: boolean) => {
   const poll = usePollMs().menu;
   return useQuery({
