@@ -55,6 +55,17 @@ describe('scheduled Master export', () => {
     expect(list.find((i) => i.name === 'Pack')?.spec).toEqual({ pack: 'weekly', format: 'pdf' });
   });
 
+  it('a view schedule keeps the unified filter tree (0.15.1492), and a malformed tree is refused', async () => {
+    const a = await plainAdmin(app, db);
+    const tree = { op: 'and', items: [{ field: 'site_code', operator: 'contains', value: 'X' }] };
+    const ok = await a.api.call('put', '/exports/schedules', { name: 'View with tree', cadence: 'daily', spec: { view: { source: 'sites', filters: {}, filter: tree, columns: ['site_code'] } } });
+    expect(ok.status).toBe(200);
+    const item = (ok.body.items as Array<{ name: string; spec: { view?: { filter?: unknown } } }>).find((i) => i.name === 'View with tree');
+    expect(item?.spec.view?.filter).toMatchObject(tree);
+    const bad = await a.api.call('put', '/exports/schedules', { name: 'Bad tree', cadence: 'daily', spec: { view: { source: 'sites', filters: {}, filter: { op: 'xor', items: [{}] }, columns: ['site_code'] } } });
+    expect(bad.status).toBe(422);
+  });
+
   it('a due schedule starts when its owner opens the exports list, once, and a failing one records its error', async () => {
     const a = await plainAdmin(app, db);
     const made = await a.api.call('put', '/exports/schedules', { name: 'Daily part', cadence: 'daily', spec: { parts: ['sites'] } });
