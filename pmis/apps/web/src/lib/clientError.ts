@@ -3,9 +3,20 @@ const KEY = 'pmis.lastClientError';
 
 export interface ClientErrorInfo { id: string; message: string; at: string }
 
+let errorSeq = 0;
 export function newClientErrorId(): string {
   const b = new Uint8Array(4);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(b);
+  } else {
+    // No weak-randomness fallback (Strix 2026-12-18): without WebCrypto the id is
+    // derived from the clock and a per-tab sequence, which is unique enough for a
+    // correlation id and never pretends to be unpredictable.
+    errorSeq = (errorSeq + 1) >>> 0;
+    const t = Date.now() >>> 0;
+    const v = (t ^ Math.imul(errorSeq, 0x9e3779b1)) >>> 0;
+    b[0] = v >>> 24; b[1] = (v >>> 16) & 0xff; b[2] = (v >>> 8) & 0xff; b[3] = v & 0xff;
+  }
   return `E-${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 }
 
