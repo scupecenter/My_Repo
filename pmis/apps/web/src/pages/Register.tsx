@@ -16,7 +16,8 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from '@/components/viewKinds', "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { layoutEmpty, layoutParams, layoutSaved, viewOptions as kindOptions, type SavedLayout } from "@/components/viewKinds";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -137,24 +138,8 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "tlp", "pvr", "pvc", "pvm"] as const;
-type RegisterView = RecordFilters & {
-  advanced?: FilterTree;
-  layout?: string;
-  board_by?: string;
-  lane?: string;
-  calf?: string;
-  chx?: string;
-  chm?: string;
-  chk?: string;
-  tl?: string;
-  tlp?: string;
-  pvr?: string;
-  pvc?: string;
-  pvm?: string;
-};
 // W2: a saved view also keeps the layout and the options of the layout that is on (components/viewKinds: one definition for every screen)
-type RegisterView = RecordFilters & SavedLayout & { advanced?: FilterTree };
+type RegisterView = RecordFilters & SavedLayout & { tlp?: string; advanced?: FilterTree };
 const VIEW_EMPTY: RegisterView = {
   q: "",
   region_id: "",

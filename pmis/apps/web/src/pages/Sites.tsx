@@ -355,19 +355,19 @@ export function Sites() {
         views={/* a menu keeps its own saved views (contract 0.15.49): the tree, the quick filters, the layout and the column order of the list */
         <SavedViews screen={savedScreen} sharedScreen={savedScreen.startsWith('site-master-')}
           value={siteMenu
+            ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: menuLayoutSaved(asWide), ...(advTree ? { advanced: advTree } : {}) }
             : { ...f, bucket, layout: BOARD_LAYOUTS.includes(sp.get('layout') ?? '') ? (sp.get('layout') as string) : '', lane: asBoard && lane !== 'none' ? lane : '', calf: asCalendar ? (sp.get('calf') ?? '') : '', ...(advTree ? { advanced: advTree } : {}) }}
           empty={siteMenu ? MENU_VIEW_EMPTY : { ...VIEW_EMPTY, ...SHOW_EMPTY }} table={siteMenu && layout === 'grid' ? undefined : tbl}
-            ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: menuLayoutSaved(asWide), ...(advTree ? { advanced: advTree } : {}) }
           onApply={(v) => {
             const r = v as Record<string, unknown>;
             const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(r[k] ?? '')]));
             setParams(siteMenu
+              ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: menuLayoutParam(r.layout), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
               : {
                 ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '',
                 // a view saved before REN-1d has no layout keys: it leaves the current layout alone
                 ...('layout' in r ? { layout: BOARD_LAYOUTS.includes(String(r.layout ?? '')) ? String(r.layout) : '', lane: (SWIMLANES as readonly string[]).includes(String(r.lane ?? '')) && r.lane !== 'none' ? String(r.lane) : '', calf: String(r.calf ?? '') } : {}),
               });
-              ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: menuLayoutParam(r.layout), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
           }} />}
         search={<SearchBox testid="sites-search" value={f.q} onChange={set('q')} />}
         filter={<UnifiedFilter screen={filterScreen} value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree), sel: '' })} extras={extras} onClearAll={clearAll} />}
