@@ -128,7 +128,7 @@ CREATE INDEX IF NOT EXISTS daily_plan_rows_assignee_idx ON public.daily_plan_row
 
 -- The policies of the site tables, patched in place: the extra condition is added to the existing expression once (sites by id, the others by site_id).
 DO $$
-DECLARE t text; pol record; cond text; q text; w text; cmd text;
+DECLARE t text; pol record; cond text; q text; w text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['sites', 'task_instances', 'snags', 'issues', 'document_slots', 'baseline_entries', 'rf_design_records', 'acquisition_candidates',
                            'procurement_records', 'gecol_records', 'hlc_records', 'permit_records', 'warehouse_site_qty', 'quality_inspections',

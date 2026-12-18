@@ -12,7 +12,7 @@ export interface UiSiteScope {
 }
 export const SITE_SCOPE_SEED: UiSiteScope = { role_modes: { SITE_ENG_CW: 'assigned', SITE_ENG_TE: 'assigned' } };
 
-export function useSiteScopeSettings(): UiSiteScope {
+function useSiteScopeSettings(): UiSiteScope {
   const d = (useUiFeatures() as unknown as { site_scope?: Partial<UiSiteScope> }).site_scope;
   return { ...SITE_SCOPE_SEED, ...d };
 }
