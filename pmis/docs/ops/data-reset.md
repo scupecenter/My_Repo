@@ -39,13 +39,13 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
 | `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
-| `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
+| `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty, site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
 | `contracts` | Contracts (lifecycle, amendments and events) | sites | pmo_contracts with its amendments and events. |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
-| `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
+| `staff` | Staff registry and absences | none (optional) | staff_registry, absences, the staff_competencies register records (classified by 9974). |
 
 The Contractors register (companies, teams, contracts) and the vehicles of the Car Dispatcher are master data: kept by every scope (no part), as before.
 A register key without a part (a register added by a later migration) stops the reset like an unclassified table (`data_reset_register_part`).
@@ -73,7 +73,7 @@ exactly that: new gate states, calculated milestone steps and gate events of kep
   System Admins group, with its members. Role definitions, their defaults, permission profiles, their grants and field rules stay. A group that kept
   configuration still names (a holder of the Responsibility Matrix, a staff registry visibility entry) is emptied, not deleted, so no kept row names a
   deleted group (its matrix cells then have no holder from it and go to the System Admins as "no holder").
-- **staff**: the staff registry and the absences are emptied. The visibility settings (`staff_registry_visibility_*`) stay: they name roles, groups and
+- **staff**: the staff registry, the absences and the staff_competencies register records are emptied. The visibility settings (`staff_registry_visibility_*`) stay: they name roles, groups and
   users, and none of those is deleted (a group they name is kept). Without registry rows a first sign-in that checks the employee ID finds nothing until
   the registry is loaded again.
 - The System Admins group and its members are never touched, so the last-admin guard (`idm_last_admin_check`) holds and no System Admin loses admin
@@ -844,6 +844,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| site_sign_receipts | Signed site receipts (POD) of delivery notes (migration 12233, classified by 9974); deleted with the warehouse part, before the movements and sites they name. |
+| site_sign_lines | The signed lines of a site receipt; they follow their receipt. |
+| site_sign_claims | Site-receipt claims (short, damaged, over, BOQ-over); deleted before their receipt. |
+| site_sign_links | Typed logistics links of a site receipt (shipment, reservation, task consumption, return, BOQ); they follow their receipt. |
+| qr_signed_labels | MIXED | Signed QR labels of the seven families (migration 12521, guard doors 12522, classified by 9974 because 12521/12522 sort before 9639 in lexical order); each row follows the part of its family (warehouse for warehouse item/serial and site-sign labels, documents for library-form and document labels, sites for asset labels, the register's own part for register-record labels), deleted before the movements, sites and users they name. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

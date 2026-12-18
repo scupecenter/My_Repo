@@ -57,8 +57,11 @@ describe('region health: the board', () => {
     const res = await admin.api.call('get', '/status-updates/region-health');
     expect(res.status).toBe(200);
     expect(res.body.week_start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(res.body.items).toHaveLength(7);
-    expect(res.body.items.map((i: { region_id: number }) => i.region_id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    // One row per visible region, no duplicates. The seeded regions 1 to 7 are asserted exactly; a private region of a parallel suite
+    // (8, 9, 19, 77) may also be present in the shared CI database while that suite runs, so the total length is not fixed here.
+    const ids = res.body.items.map((i: { region_id: number }) => i.region_id) as number[];
+    expect(ids.filter((id) => id <= 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(ids).size).toBe(ids.length);
     const a = row(res, A);
     expect(a.health).toBe('at_risk');
     expect(a.summary).toBe('Power works late.');

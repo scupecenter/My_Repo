@@ -299,12 +299,13 @@ describe('internal links resolve from the app data (design item 4)', () => {
   it('a register-record link follows the module grant and the region visibility', async () => {
     await lpOn();
     const q = await pair();
-    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, enabled, is_active, site_scoped)
-      VALUES ('lp_test_reg', 'LP Test Register', 'lp_test_mod', true, true, false) ON CONFLICT (register_key) DO NOTHING`);
+    // a custom_ key with is_custom, so the data-reset coverage guard classifies this fixture register (custom_registers, 0592)
+    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, enabled, is_active, site_scoped, is_custom)
+      VALUES ('custom_lp_test_reg', 'LP Test Register', 'lp_test_mod', true, true, false, true) ON CONFLICT (register_key) DO NOTHING`);
     const rec = await db.query(`INSERT INTO register_records (entity_id, register_key, is_current, is_global, state)
-      VALUES (gen_random_uuid(), 'lp_test_reg', true, true, 'approved') RETURNING id`);
+      VALUES (gen_random_uuid(), 'custom_lp_test_reg', true, true, 'approved') RETURNING id`);
     const rid = rec.rows[0].id as string;
-    const t = await sendThread(q, `record ${BASE}/registers/lp_test_reg/records/${rid}`);
+    const t = await sendThread(q, `record ${BASE}/registers/custom_lp_test_reg/records/${rid}`);
     const read = async () =>
       ((await q.aApi.call('get', `/messages/threads/${t.id}`)).body as { original: { link_previews: Record<string, unknown>[] } }).original.link_previews[0];
     expect(await read()).toMatchObject({ internal_kind: 'register-record', no_access: true });

@@ -36,6 +36,8 @@ import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
 import { ScopeFlags } from './ScopeFlags';
 import { IssueTaskMap } from './IssueTaskMap';
+import { PoReceiptCheckSettings } from './PoReceiptCheckSettings';
+import { SiteSignSettings } from './SiteSignSettings';
 import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
@@ -577,6 +579,8 @@ export function SettingsRoutes() {
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
+          <Route path="receipt-check" element={<PoReceiptCheckSettings />} />
+          <Route path="site-sign" element={<SiteSignSettings />} />
           <Route path="entity-kinds" element={<EntityKindsSettings />} />
           <Route path="link-types" element={<LinkTypesSettings />} />
           <Route path="file-sources" element={<FileSourcesSettings />} />

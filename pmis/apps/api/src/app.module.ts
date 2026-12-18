@@ -38,9 +38,8 @@ import { EnginesService } from './engines/engines.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
-import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
-import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
+import { WAREHOUSE_AREA_CONTROLLERS, WAREHOUSE_AREA_PROVIDERS } from './warehouse/warehouse-area.providers';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
@@ -457,6 +456,8 @@ import { CompanyRecordsController } from './contractors/company-records.controll
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
+import { QrLabelsController } from './trust/qr-labels.controller';
+import { QrLabelsService } from './trust/qr-labels.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -499,6 +500,8 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      QrLabelsController, // trust 19 signed QR labels
+      ...WAREHOUSE_AREA_CONTROLLERS, // 1484 + 12233 ISDP-04 + 3822 lots (warehouse-area.providers)
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
@@ -513,7 +516,6 @@ export function appModuleFor(config: AppConfig) {
       CustomRegistersController,
       IntakeFormsController,
       PublicIntakeController,
-      WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -631,6 +633,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
+      QrLabelsService, // trust 19 signed QR labels
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
@@ -641,7 +644,7 @@ GuestAccessController,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
-      WarehouseLotsService, // 3822 (own line)
+      ...WAREHOUSE_AREA_PROVIDERS, // 1484 + 12233 + 3822 (warehouse-area.providers)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,

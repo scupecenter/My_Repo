@@ -8,11 +8,13 @@ import { parseIfMatch } from '../common/etag';
 import { problems, type FieldError } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
 import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
 const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().min(3).max(2000).optional() }).strict();
+// WH-2 (migration 1484): the order lines; extra keys (a later unit cost) pass through untouched.
+const orderLineSchema = z.object({ item_code: z.string().trim().min(1).max(60), qty: z.number().positive(), unit: z.string().trim().max(40).optional(), name: z.string().trim().max(200).optional() }).passthrough();
+const orderLinesSchema = z.object({ reason: z.string().trim().min(3).max(1000), lines: z.array(orderLineSchema).max(40) }).strict();
 
 /**
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
@@ -21,7 +23,6 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
 @Injectable()
 export class P4cService {
   constructor(
-    private readonly db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly registers: RegistersService,
@@ -183,6 +184,31 @@ export class P4cService {
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT risk_realised_issues(${entityId}::uuid) AS r`);
     return { items };
+  }
+
+  /**
+   * GET /registers/procurement/{entity_id}/order-lines (WH-2, migration 1484, contract 0.15.1484): the order lines with ordered / received (posted) /
+   * pending / open, the derived read-only received status, and the record version and state (the editor needs them). NULL from the reader = not visible.
+   */
+  async orderLineStatus(auth: AuthContext, entityId: string): Promise<Record<string, unknown>> {
+    await this.access.requireRegions('procurement', 'view');
+    await this.access.requireRegions('warehouse', 'view');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const j = await this.registers.call<Record<string, unknown> | null>(auth, Prisma.sql`SELECT proc_order_line_status(${entityId}::uuid) AS r`);
+    if (!j) throw problems.notFound('The order does not exist or is not visible to you.');
+    const meta = await this.registers.call<{ version: number; state: string } | null>(auth, Prisma.sql`
+      SELECT (SELECT jsonb_build_object('version', version, 'state', state) FROM register_records WHERE register_key = 'procurement' AND entity_id = ${entityId}::uuid AND is_current AND state <> 'voided') AS r`);
+    return { ...j, version: meta?.version ?? 0, state: meta?.state ?? 'entry' };
+  }
+
+  /** PUT /registers/procurement/{entity_id}/order-lines (If-Match): replaces the lines of a draft order; an approved order is never rewritten. */
+  async saveOrderLines(auth: AuthContext, entityId: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireRegions('procurement', 'edit');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const version = parseIfMatch(ifMatch);
+    const body = parse(orderLinesSchema, raw);
+    await this.registers.call<unknown>(auth, Prisma.sql`SELECT proc_save_order_lines(${entityId}::uuid, ${JSON.stringify(body.lines)}::jsonb, ${version}::int, ${body.reason}::text) AS r`);
+    return this.orderLineStatus(auth, entityId);
   }
 
   /**

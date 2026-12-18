@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.12522
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12522 (2026-12-17, migration 12522): the signed QR labels of 12521 under their family write guard and in the contract. Additive paths: `POST /qr-labels/issue`, `GET /qr-labels/verify`, `GET /qr-labels/public-verify` (public only while the family switch is on), `POST /qr-labels/scan`, `POST /qr-labels/{jti}/revoke`, `POST /warehouse/site-sign/scan-qr` and `POST /warehouse/site-sign/issue-qr` (warehouse view, family forced to site_sign). Issue and revoke need the owning family's write grant and a reference that exists, matches the code and is visible in the caller's regions, enforced in the API and in the qr_label_* definer doors; direct table rights of the application roles are revoked. The qr_labels.trust key is declared in the settings registry and qr_signed_labels is classified mixed for the data reset by family part. New schemas `QrLabelFamily`, `QrLabelIssue`, `SiteSignQrIssue`, `QrLabelScan`, `SiteSignQrScan`, `QrLabelRevoke`, `QrLabel`, `QrLabelVerdict`.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
@@ -14,6 +15,8 @@ info:
     - 0.15.10870 (2026-12-12): Client Setup migration/import and commercial checklist (migration 10870, mirror `db/sql/10870_client_setup_onboarding.sql`; spec `docs/specs/client-setup-onboarding.md`). Additive, off by default. Settings gains one clearly labeled first tab, Client Setup (إعداد العميل, tab key `client-setup`), holding every client-installation topic; this change adds its Migration/import and Commercial checklist sections (branding and trial join the same tab). Migration/import (`client.migration_import`): `GET`/`PUT /settings/client-setup/migration-import`, `GET .../entities`, `POST .../runs` stages a CSV/TSV/JSON/XLSX file with field mapping and previews create/update/skip/error per row without writing target rows, `POST .../runs/{id}/apply` applies per row in its own savepoint, `GET .../runs/{id}/report.csv` reports what imported and what failed and why, `POST .../runs/{id}/undo` deactivates created rows and restores updated ones. Entities: sites, users (pending, no credential), companies, document types. Commercial checklist (`client.commercial_checklist`): seeded sale-to-operation steps with status, owner, due date, evidence and live verification from system state; custom steps and a reset that never deletes progress. New tables `client_import_runs`, `client_import_rows`, `commercial_checklist_items` (RLS, definer doors only). No new permission key or role.
     - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
     - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1496. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
+    - 0.15.1484 (2026-12-01): goods receipt checked against the Procurement order (WH-2; migration 1484, mirror `db/sql/1484_po_receipt_check.sql`; spec `docs/plans/specs/po-receipt-check.md`, ops `docs/ops/po-receipt-check.md`). Additive; a draft: the switch (`warehouse.po_receipt_check`) is off by default and while it is off the receipt and the order show nothing new. No table and no constraint change: the order lines are a `register_fields` row (`procurement.order_lines`, a JSON array string in the record data, at most 40 lines; a line is `item_code`, `qty`, optional `unit` and `name`; extra keys are kept so a later unit cost joins additively). Lines are written only while the order is in entry and only through `proc_save_order_lines` (Procurement edit, reason, If-Match, audited); an approved order is never rewritten. The received status is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`); `order_status` is never written. New operations: `GET /warehouse/po-receipt-check-settings` (every signed-in user), `GET`/`PUT /settings/warehouse-po-receipt-check` (System Admin, reason, step-up, If-Match; audited `po_receipt_check_update`), `GET`/`PUT /registers/procurement/{entity_id}/order-lines` (the line status; the writer replaces draft lines). New schemas `PoReceiptCheckView`, `PoReceiptCheckConfig`, `PoReceiptCheckSetting`, `OrderLineInput`, `OrderLineStatus`, `OrderLineStatusLine`, `OrderLinesPut`.
+    - 0.15.12233 (2026-12-15): Site Sign and site logistics (ISDP-04; migration 12233, mirror `db/sql/12233_site_sign_logistics.sql`; spec `docs/plans/specs/site-sign-logistics.md`). Additive. The signed site receipt (POD) of a delivery note (warehouse movement te_dn/cw_dn): barcode/QR lines, received/damaged quantities, photos, GPS geofence result against the site point, packaging condition, contract/project/work-order references, signer and signature; status derived signed/partial/discrepancy; central notifications on partial, discrepancy and outside-geofence; offline `client_op_id` idempotency; summary counts; Ask draft (never writes). Setting `warehouse.site_sign` (enabled, geofence_radius_m, require_signature/photo/gps, allow_partial/over_receipt, notify switches, packaging_required) via `GET`/`PUT /settings/warehouse-site-sign` (System Admin, reason, step-up, If-Match, audited). New tables `site_sign_receipts`/`site_sign_lines` (RLS forced, app read-only); no stock effect and no new permission key (warehouse grant). New operations: `GET /warehouse/site-sign/settings`, `GET`/`POST /warehouse/site-sign`, `GET /warehouse/site-sign/summary`, `GET /warehouse/site-sign/dn/{movement_id}`, `POST /warehouse/site-sign/ask-draft`. New schemas `SiteSignConfig`, `SiteSignSetting`, `SiteSignRow`, `SiteSignCreate`, `SiteSignSummary`, `SiteSignAskDraft`. Completion in the same carrier: BOQ matching per line against the `contract_boq` register, explicit claims (`site_sign_claims`, auto-opened on short/damaged/over/BOQ-over or raised by hand, `GET`/`POST /warehouse/site-sign/claims`, `POST /warehouse/site-sign/claims/{claim_id}/status`), typed logistics links (`site_sign_links`: shipment, reservation consumed, task consumption, return RN), settings `boq_check`/`auto_claim`/`notify_claim`/`claim_due_days`.
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
     - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
@@ -59380,6 +59383,422 @@ paths:
                   text: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/{entity_id}/order-lines:
+    get:
+      tags: [registers]
+      operationId: getProcurementOrderLines
+      summary: The order lines with ordered, received, pending and open quantities and the derived received status (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Per order line: `ordered` from the order lines, `received` from the posted receipts that name the order, `pending` from the receipts
+        waiting for approval, `open` = ordered minus received; `status` is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`).
+        Needs the Procurement module (view) and the Warehouse module. An order the caller cannot see is 404.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: setProcurementOrderLines
+      summary: Replace the order lines of a draft Procurement order (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Procurement edit in the order's region, a reason and If-Match. Only while the order is in entry: an approved order is history and is
+        never rewritten (409 `invalid_transition`). Up to 40 lines; every `item_code` is a warehouse item (`unknown_item`), `qty` above zero, an item is listed once
+        (`duplicate`); extra keys pass through untouched. Audited (`proc_order_lines_update`, before and after).
+      x-db-path: proc_save_order_lines
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesPut' }
+      responses:
+        '200':
+          description: Saved; the refreshed line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/po-receipt-check-settings:
+    get:
+      tags: [warehouse]
+      operationId: getPoReceiptCheckView
+      summary: Whether the receipt-vs-order check is switched on
+      description: '0.15.1484 (migration 1484). Every signed-in user. While `enabled` is false the receipt and the order show nothing new.'
+      responses:
+        '200':
+          description: The public view of the receipt check setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-po-receipt-check:
+    get:
+      tags: [settings]
+      operationId: getPoReceiptCheckSetting
+      summary: Settings > Registers > Receipt check (the switch)
+      description: '0.15.1484 (migration 1484). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setPoReceiptCheckSetting
+      summary: Switch the receipt-vs-order check on or off
+      description: '0.15.1484: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`po_receipt_check_update`, before and after).'
+      x-db-path: admin_save_po_receipt_check
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /warehouse/site-sign/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignConfig
+      summary: Site Sign policy for the signing screen (ISDP-04)
+      description: '0.15.12233 (migration 12231). Every signed-in user; switches only, no secret.'
+      responses:
+        '200':
+          description: The Site Sign policy.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignConfig' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-site-sign:
+    get:
+      tags: [settings]
+      operationId: getSiteSignSetting
+      summary: Settings > Registers > Site Sign
+      description: '0.15.12233. System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSetting' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setSiteSignSetting
+      summary: Save the Site Sign policy
+      description: '0.15.12233: System Admin, a reason, a password step-up and If-Match. Partial config; unknown keys refused. Audited (`site_sign_settings_update`).'
+      x-db-path: admin_save_site_sign_settings
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/SiteSignConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSetting' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /warehouse/site-sign:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSign
+      summary: Signed site receipts (PODs), newest first
+      description: '0.15.12233. Optional status (signed|partial|discrepancy) and site_id filters; region read applies.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [signed, partial, discrepancy] } }
+      - { name: site_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: PODs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSign
+      summary: Sign the receipt of a DN at its site (POD)
+      description: '0.15.12233. Warehouse create right. The movement must be a posted DN; lines by item_id or scanned barcode (item code); geofence result and status are derived; discrepancy and outside-area signings are recorded and notified centrally. client_op_id makes an offline re-send return the same POD.'
+      x-db-path: site_sign_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignCreate' } } }
+      responses:
+        '201':
+          description: The signed POD with its lines.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignRow' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/summary:
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignSummary
+      summary: Site Sign dashboard counts (live)
+      description: '0.15.12233. Live counts by status, geofence result and claims; region read applies.'
+      responses:
+        '200':
+          description: Counts.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignSummary' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /warehouse/site-sign/dn/{movement_id}:
+    parameters:
+    - { name: movement_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [warehouse]
+      operationId: getSiteSignDn
+      summary: One DN for the signing screen (expected lines and PODs already signed)
+      description: '0.15.12233. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
+      responses:
+        '200':
+          description: The DN.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /warehouse/site-sign/ask-draft:
+    post:
+      tags: [warehouse]
+      operationId: askSiteSignDraft
+      summary: AI/Ask draft of a site signing (never writes)
+      description: '0.15.12233. Draft only: returns what was understood and what is still needed; never writes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties: { text: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The draft and what is still needed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignAskDraft' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /warehouse/site-sign/claims:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSignClaims
+      summary: Site receipt claims (short, damaged, over, BOQ-over), newest first
+      description: '0.15.12233. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, rejected] } }
+      responses:
+        '200':
+          description: Claims.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSignClaim
+      summary: Raise an explicit claim against a signed POD
+      description: '0.15.12233. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
+      x-db-path: site_sign_claim_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaimCreate' } } }
+      responses:
+        '201':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/claims/{claim_id}/status:
+    parameters:
+    - { name: claim_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [warehouse]
+      operationId: setSiteSignClaimStatus
+      summary: Move a claim open -> acknowledged -> resolved/rejected
+      description: '0.15.12233. Warehouse edit right; optional version guards a stale write; audited.'
+      x-db-path: site_sign_claim_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [acknowledged, resolved, rejected] }
+                note: { type: string, maxLength: 2000 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/issue:
+    post:
+      tags: [trust]
+      operationId: issueQrLabel
+      summary: Issue a signed QR label for one family reference
+      description: '0.15.12522. The caller needs the write grant of the owning family (register_record: edit on the record''s register; warehouse_item/warehouse_serial/site_sign: warehouse edit; library_form: library.forms create; asset: contract_lifecycle edit; document: sites.documents edit) and the reference must exist, match the code and be visible in the caller''s regions; issuing supersedes the previous active label of the same family and reference. A family turned off in qr_labels.trust answers 403.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/verify:
+    get:
+      tags: [trust]
+      operationId: verifyQrLabel
+      summary: Verify a signed QR label token (signed-in)
+      description: '0.15.12522. Integrity, live status and last update; minimal fields only.'
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /qr-labels/public-verify:
+    get:
+      tags: [trust]
+      operationId: publicVerifyQrLabel
+      summary: Verify a signed QR label token without signing in
+      description: '0.15.12522. Public only while the family public_verify switch of qr_labels.trust is on (off by default); otherwise 403. Minimal fields only.'
+      security: []
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /qr-labels/scan:
+    post:
+      tags: [trust]
+      operationId: scanQrLabel
+      summary: Scan a QR label in the field
+      description: '0.15.12522. A signed token resolves to its family verdict; an unsigned code passes only when the family does not require a signed scan. The site_sign family also needs the warehouse view grant.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/{jti}/revoke:
+    parameters:
+    - { name: jti, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [trust]
+      operationId: revokeQrLabel
+      summary: Revoke a signed QR label
+      description: '0.15.12522. The same family write guard as issue, applied to the label''s family and reference before the update; a label the caller may not write answers 404 exactly like a label that does not exist. The row is kept and the central notifications unit is told.'
+      x-db-path: qr_label_revoke
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelRevoke' } } }
+      responses:
+        '200':
+          description: The revoked label.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/scan-qr:
+    post:
+      tags: [warehouse]
+      operationId: scanSiteSignQr
+      summary: Scan a signed site-sign QR label
+      description: '0.15.12522. Warehouse view grant; the family is forced to site_sign by the server, a family in the body is ignored.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/issue-qr:
+    post:
+      tags: [warehouse]
+      operationId: issueSiteSignQr
+      summary: Issue a signed QR label for a site receipt
+      description: '0.15.12522. Warehouse view grant to reach the door and warehouse edit to write the label; the family is forced to site_sign by the server, a family in the body is ignored. The reference is the receipt id and the code its POD number.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/semantic:
     put:
       operationId: putAiSemantic
@@ -92646,6 +93065,263 @@ components:
           properties:
             state: { type: string, enum: [pending, approved, rejected, rework] }
             acceptance_blocked: { type: boolean }
+    SiteSignConfig:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000 }
+        require_signature: { type: boolean }
+        require_photo: { type: boolean }
+        require_gps: { type: boolean }
+        allow_partial: { type: boolean }
+        allow_over_receipt: { type: boolean }
+        notify_discrepancy: { type: boolean }
+        notify_outside_geofence: { type: boolean }
+        packaging_required: { type: boolean }
+    SiteSignSetting:
+      allOf:
+      - { $ref: '#/components/schemas/SiteSignConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
+    SiteSignRow:
+      type: object
+      additionalProperties: true
+      required: [id, pod_no, movement_id, site_id, status, signer_name, signed_at, geofence_result]
+      properties:
+        id: { type: string, format: uuid }
+        pod_no: { type: string }
+        movement_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        site_code: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        status: { type: string, enum: [signed, partial, discrepancy] }
+        signer_name: { type: string }
+        signed_at: { type: string, format: date-time }
+        geofence_result: { type: string, enum: [inside, outside, no_gps] }
+        distance_m: { type: [number, 'null'] }
+        packaging_condition: { type: [string, 'null'], enum: [good, damaged, opened, wet, missing, null] }
+        contract_ref: { type: [string, 'null'] }
+        project_ref: { type: [string, 'null'] }
+        work_order_ref: { type: [string, 'null'] }
+    SiteSignCreate:
+      type: object
+      required: [movement_id, signer_name, lines]
+      properties:
+        movement_id: { type: string, format: uuid }
+        signer_name: { type: string, maxLength: 200 }
+        signer_role: { type: string, maxLength: 120 }
+        signature_hash: { type: string, maxLength: 128 }
+        signed_at: { type: string, format: date-time }
+        gps_lat: { type: number, minimum: -90, maximum: 90 }
+        gps_lon: { type: number, minimum: -180, maximum: 180 }
+        packaging_condition: { type: string, enum: [good, damaged, opened, wet, missing] }
+        packaging_note: { type: string, maxLength: 1000 }
+        vehicle: { type: string, maxLength: 80 }
+        driver: { type: string, maxLength: 200 }
+        contract_ref: { type: string, maxLength: 120 }
+        project_ref: { type: string, maxLength: 120 }
+        work_order_ref: { type: string, maxLength: 120 }
+        photos:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string, maxLength: 300 }
+              document_id: { type: string, format: uuid }
+              hash: { type: string, maxLength: 128 }
+        note: { type: string, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
+        offline_captured: { type: boolean }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [received_qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              barcode: { type: string, maxLength: 120 }
+              received_qty: { type: number, minimum: 0 }
+              damaged_qty: { type: number, minimum: 0 }
+              serials: { type: array, items: { type: string } }
+              condition: { type: string, enum: [good, damaged, faulty, missing] }
+    SiteSignSummary:
+      type: object
+      required: [pending_dns, signed_today, partial, discrepancy, outside_geofence, no_gps]
+      properties:
+        pending_dns: { type: integer }
+        signed_today: { type: integer }
+        partial: { type: integer }
+        discrepancy: { type: integer }
+        outside_geofence: { type: integer }
+        no_gps: { type: integer }
+    SiteSignAskDraft:
+      type: object
+      required: [intent, needs]
+      properties:
+        intent: { type: string, enum: [site_sign] }
+        dn_no: { type: [string, 'null'] }
+        signer_name: { type: [string, 'null'] }
+        packaging_condition: { type: [string, 'null'] }
+        needs: { type: array, items: { type: string } }
+    SiteSignClaim:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        claim_no: { type: string }
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        status: { type: string, enum: [open, acknowledged, resolved, rejected] }
+        qty_claimed: { type: number }
+        description: { type: string }
+        due_at: { type: [string, 'null'], format: date-time }
+        auto_opened: { type: boolean }
+    SiteSignClaimCreate:
+      type: object
+      required: [receipt_id, description]
+      properties:
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        qty_claimed: { type: number, minimum: 0 }
+        description: { type: string, minLength: 3, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
+    QrLabelFamily:
+      type: string
+      enum: [register_record, warehouse_item, warehouse_serial, library_form, site_sign, asset, document]
+    QrLabelIssue:
+      type: object
+      additionalProperties: false
+      required: [family, ref_id, code]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, minLength: 1, maxLength: 120 }
+    SiteSignQrIssue:
+      type: object
+      additionalProperties: true
+      required: [ref_id, code]
+      properties:
+        ref_id: { type: string, minLength: 1, maxLength: 200, description: 'The site_sign_receipts id.' }
+        code: { type: string, minLength: 1, maxLength: 120, description: 'The receipt POD number.' }
+    QrLabelScan:
+      type: object
+      additionalProperties: false
+      required: [family, scanned]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    SiteSignQrScan:
+      type: object
+      additionalProperties: true
+      required: [scanned]
+      properties:
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    QrLabelRevoke:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    QrLabel:
+      type: object
+      additionalProperties: true
+      required: [jti, family, ref_id, code, status, kid, issued_at, updated_at]
+      properties:
+        jti: { type: string, format: uuid }
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string }
+        code: { type: string }
+        status: { type: string, enum: [active, revoked, superseded, expired] }
+        kid: { type: string }
+        issued_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+        token: { type: string, description: 'Issue only: the signed token the printed code carries.' }
+        verify_path: { type: string, description: 'Issue only: the verify address of the token.' }
+    QrLabelVerdict:
+      type: object
+      additionalProperties: true
+      required: [integrity, status, revocation_fresh, family, code, updated_at]
+      properties:
+        integrity: { type: string, enum: [valid, invalid, expired, revoked_key, malformed, unsigned] }
+        status: { type: string, enum: [active, revoked, superseded, expired, unknown] }
+        revocation_fresh: { type: boolean }
+        family: { type: [string, 'null'] }
+        code: { type: [string, 'null'] }
+        issued_at: { type: string, format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        signed: { type: boolean, description: 'Scan only: whether the scanned code was a signed label.' }
+    PoReceiptCheckView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckSetting:
+      allOf:
+      - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
+    OrderLineInput:
+      type: object
+      required: [item_code, qty]
+      additionalProperties: true
+      properties:
+        item_code: { type: string, maxLength: 60 }
+        qty: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+    OrderLinesPut:
+      allOf:
+      - { $ref: '#/components/schemas/WithReason' }
+      - type: object
+        required: [lines]
+        properties:
+          lines:
+            type: array
+            maxItems: 40
+            items: { $ref: '#/components/schemas/OrderLineInput' }
+    OrderLineStatusLine:
+      type: object
+      required: [item_code, ordered, received, pending, open]
+      properties:
+        item_code: { type: string }
+        name: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        ordered: { type: number }
+        received: { type: number }
+        pending: { type: number }
+        open: { type: number }
+    OrderLineStatus:
+      type: object
+      required: [lines, status, version, state]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLineStatusLine' }
+        status: { type: string, enum: [not_received, partially_received, received, over_received] }
+        version: { type: integer }
+        state: { type: string }
     AttendanceFieldLinkConfig:
       type: object
       additionalProperties: false

@@ -11,14 +11,16 @@ let db: PgClient;
 /**
  * Deterministic fixture: a private register key no other suite knows. The gecol cells of region 7 are shared - reg-helpers regCell, matrix.test and
  * others delete and rewrite them, not all under the advisory lock - and the holder and count assertions here broke whenever one of them ran in
- * parallel. With a key only this file writes, no lock is needed and every assertion is scoped to rows this file created.
+ * parallel. With a key only this file writes, no lock is needed and every assertion is scoped to rows this file created. The key is a
+ * custom_ key with is_custom, so the data-reset coverage guard classifies it (custom_registers, migration 0592) instead of refusing
+ * every global dry run in the parallel suite (warehouse-registry-reset-9974, legal-hold) once this fixture exists.
  */
-const REG = 'zz_sim_probe';
+const REG = 'custom_zz_sim_probe';
 
 async function probeRegister() {
   await db.query(
-    `INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, enabled, sort_order)
-     VALUES ($1, 'Sim Probe', 'مسبار المحاكاة', $1, true, 9990)
+    `INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, enabled, sort_order, is_custom)
+     VALUES ($1, 'Sim Probe', 'مسبار المحاكاة', $1, true, 9990, true)
      ON CONFLICT (register_key) DO NOTHING`,
     [REG],
   );
@@ -33,6 +35,33 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query('DELETE FROM matrix_cells WHERE register_key = $1', [REG]);
   // the register row itself stays: parallel template suites reference it (template_definitions), and the CI database is thrown away with the job
+  // The private region 77 goes, like the private regions of the other suites (plan-freezes, pmo-wbs): left behind, it is an eighth active
+  // region for every later suite in the shared database (region-health counted 8 rows instead of the 7 seeded regions).
+  await db.query(`DELETE FROM matrix_cells WHERE region_id = 77`);
+  await db.query(`DELETE FROM register_records WHERE region_id = 77`);
+  await db.query(`DELETE FROM baseline_entries WHERE region_id = 77`);
+  await db.query(`DELETE FROM task_instances WHERE region_id = 77`);
+  await db.query(`DELETE FROM notifications WHERE region_id = 77`);
+  await db.query(`DELETE FROM status_updates WHERE region_id = 77`);
+  await db.query(`DELETE FROM watches WHERE region_id = 77`);
+  await db.query(`DELETE FROM progress_snapshots WHERE region_id = 77`);
+  await db.query(`DELETE FROM site_snapshots WHERE region_id = 77`);
+  await db.query(`DELETE FROM task_delay_periods WHERE region_id = 77`);
+  await db.query(`DELETE FROM site_drafts WHERE region_id = 77`);
+  await db.query(`DELETE FROM daily_plan_rows WHERE region_id = 77`);
+  await db.query(`DELETE FROM daily_plans WHERE region_id = 77`);
+  await db.query(`DELETE FROM doc_sequences WHERE region_id = 77`);
+  await db.query(`DELETE FROM sla_rules WHERE region_id = 77`);
+  await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = 77`);
+  await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = 77`);
+  await db.query(`DELETE FROM task_cover_decisions WHERE region_id = 77`);
+  await db.query(`DELETE FROM delegation_regions WHERE region_id = 77`);
+  await db.query(`DELETE FROM role_default_regions WHERE region_id = 77`);
+  // assignments that granted region 77 go whole (an assignment may not end with zero regions); the region rows cascade
+  await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = 77)`);
+  await db.query(`DELETE FROM region_aliases WHERE region_id = 77`);
+  await db.query(`DELETE FROM sites WHERE region_id = 77`);
+  await db.query(`DELETE FROM regions WHERE id = 77`);
   await db.end();
   await app.close();
 });
