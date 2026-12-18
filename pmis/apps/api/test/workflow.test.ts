@@ -6,7 +6,7 @@ import { Actor, actor, groupWith, makeSite, makeTask, plainAdmin, setCell, etag 
 
 /**
  * The approval engine: Entry -> Review -> Approve, path snapshot (B7), self-skip and self-approval (B5), rejection after a skip (B6),
- * no holder (B10), group claim, all-members votes, optimistic locking, audit. Region 5 (Benghazi) and the tasks A1..A4 of workflow v1;
+ * no holder (B10), group claim, all-members votes, optimistic locking, audit. Region 5 (City B) and the tasks A1..A4 of workflow v1;
  * every test builds its own site, users and matrix cells.
  */
 const REGION = 5;

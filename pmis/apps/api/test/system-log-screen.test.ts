@@ -64,7 +64,7 @@ describe('GET /system-log for the screen', () => {
     expect(msgs((await list(admin, `source=${SRC}&q=${encodeURIComponent('0% f')}`)).body)).toEqual(['daily job ran 100% fine']);
     expect(msgs((await list(admin, `q=req-${TAG}-2`)).body)).toEqual(['mail given up']);
     expect(msgs((await list(admin, `request_id=req-${TAG}-1`)).body)).toEqual(['template upload rejected: not_xlsx']);
-    // a Tripoli calendar day as the screen sends it: from the start of the day (inclusive) to the start of the next (exclusive)
+    // a City A calendar day as the screen sends it: from the start of the day (inclusive) to the start of the next (exclusive)
     const day = await list(admin, `source=${SRC}&from=${encodeURIComponent('2026-11-09T00:00:00+02:00')}&to=${encodeURIComponent('2026-11-10T00:00:00+02:00')}`);
     expect(msgs(day.body)).toEqual(['daily job ran 100% fine', 'mail given up']);
     const one = (await list(viewer, `source=${SRC}&level=warn`)).body.items[0];

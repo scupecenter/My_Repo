@@ -11,7 +11,7 @@ import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 /**
  * Migration 0071 (technical decision Q473, contract 0.14.1): the identity of a site changes only through a Change Control proposal. L1 proposes, L2 approves,
  * the change is audited with before and after values. The English and Arabic names and the coordinates go through the proposal path of Q225; region and cluster are
- * for a System Admin only; the Site ID never changes; no direct write path is left. Region 6 (GM) is the working region and region 5 (Benghazi) the target region
+ * for a System Admin only; the Site ID never changes; no direct write path is left. Region 6 (GM) is the working region and region 5 (City B) the target region
  * of a move: no other suite sets Change Control cells there (the matrix lock of the register suites is held per test).
  */
 let app: NestExpressApplication;

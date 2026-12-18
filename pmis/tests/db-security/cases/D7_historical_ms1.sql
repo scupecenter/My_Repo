@@ -2,7 +2,7 @@
 -- load (Master T) and the rules of the site type (A5 N/A unless the site is HUB or Terminal) are internal (owner sham_definer, PUBLIC revoked, nothing granted
 -- to sham_app): they are reached only from mi_apply_run (the door of 0122), from the trigger on the site type and from the migration. The rule itself lives in
 -- the rule table of Settings, Scenario rules, written only through admin_save_scenario_rules. The task flag stays unwritable by the application role, also
--- with a forged marker. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
+-- with a forged marker. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HMS-01
 -- @title The System Admin with a step-up runs the one-time catch-up through the internal function
@@ -22,7 +22,7 @@ SELECT hms_feed_acquisition(gen_random_uuid(), false, 'a forged feed');
 -- @end
 
 -- @case HMS-03
--- @title Alice approves a task of the Benghazi site through the internal feed of one task
+-- @title Alice approves a task of the City B site through the internal feed of one task
 -- @category historical-ms1
 -- @actor ALICE
 -- @region 1

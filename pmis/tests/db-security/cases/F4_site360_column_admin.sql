@@ -2,7 +2,7 @@
 -- site_master_column_delete, site_master_column_set_active, site_master_column_type_preview, site_master_columns_list, site_master_column_get and site_master_set_sections, and
 -- their helpers. Rights: the System Admin, or a delegate of `fields` edit for ALL regions; everyone else is refused; a reason; the ETag; audit with before
 -- and after; protected columns; a column that held a value is never deleted; master_columns and template_task_fields are not writable by sham_app.
--- ADMIN: the System Admin. ALICE: CW Team Lead in Tripoli, no `fields` right. DEL_TRI: a Tripoli-only delegate. DEL_ALL: an all-regions delegate whose fixture
+-- ADMIN: the System Admin. ALICE: CW Team Lead in City A, no `fields` right. DEL_TRI: a City A-only delegate. DEL_ALL: an all-regions delegate whose fixture
 -- grants are users, assignments and groups (no `fields`). The cases that need a `fields` delegation make it in the transaction (the System Admin delegates, then
 -- the delegate acts). Every case is rolled back. site_master_set_sections uses the same right as the other doors (owner decision 2026-11-22, was admin.settings.edit).
 
@@ -223,7 +223,7 @@ SELECT site_master_column_get(1);
 -- @end
 
 -- @case SCA-27
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column create (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column create (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -235,7 +235,7 @@ SELECT site_master_column_create('{"name_en":"Sec Col","name_ar":"Sec Ar","group
 -- @end
 
 -- @case SCA-28
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column update (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column update (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -247,7 +247,7 @@ SELECT site_master_column_update(1, NULL, '{"name_en":"Forged"}'::jsonb, false, 
 -- @end
 
 -- @case SCA-29
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column set_active (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column set_active (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -259,7 +259,7 @@ SELECT site_master_column_set_active(1, NULL, false, 'Sec suite refusal');
 -- @end
 
 -- @case SCA-30
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column delete (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column delete (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -271,7 +271,7 @@ SELECT site_master_column_delete(188, NULL, 'Sec suite refusal');
 -- @end
 
 -- @case SCA-31
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column type_preview (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column type_preview (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -283,7 +283,7 @@ SELECT site_master_column_type_preview(1, 'text', NULL);
 -- @end
 
 -- @case SCA-32
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column list (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column list (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -295,7 +295,7 @@ SELECT site_master_columns_list(true);
 -- @end
 
 -- @case SCA-33
--- @title A delegate of fields edit for Tripoli only is refused by site_master_column get (the change is global)
+-- @title A delegate of fields edit for City A only is refused by site_master_column get (the change is global)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *
@@ -316,7 +316,7 @@ SELECT site_master_set_sections(1, ARRAY['cw'], 'Sec suite refusal');
 -- @end
 
 -- @case SCA-35
--- @title A Tripoli-only delegate of fields is refused by site_master_set_sections (the right must cover every region)
+-- @title A City A-only delegate of fields is refused by site_master_set_sections (the right must cover every region)
 -- @category site360-columns
 -- @actor ADMIN
 -- @region *

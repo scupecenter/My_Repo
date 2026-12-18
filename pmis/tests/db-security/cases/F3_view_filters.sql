@@ -41,7 +41,7 @@ SELECT sv_strip_tree('sites', '{"op":"and","items":[]}'::jsonb);
 -- @end
 
 -- @case SVF-05
--- @title Alice reads a view the System Admin shared with Benghazi only
+-- @title Alice reads a view the System Admin shared with City B only
 -- @category saved-views
 -- @actor ADMIN
 -- @region *

@@ -12,7 +12,7 @@ import { Actor, actor } from './wf-helpers';
  * Migration 0074 (technical decision of 2026-11-05): a New sites batch with more rows than imports.async_rows (50) is sent or approved in the background,
  * in chunks of 25 rows, each chunk its own transaction under a newly signed context of the same person. The request answers 202 with the status
  * `processing` and the progress; a second send or decision is refused (409 batch_processing); the resume job finishes a run left behind.
- * Region 5 (Benghazi) is the working region: no other suite sets cells of the Matrix row `site_creation` there. Every Site ID is new (a random prefix).
+ * Region 5 (City B) is the working region: no other suite sets cells of the Matrix row `site_creation` there. Every Site ID is new (a random prefix).
  * The runs are driven by hand here (autoStart off): the request is the "first process", resumeAll / step are the background.
  */
 let app: NestExpressApplication;
