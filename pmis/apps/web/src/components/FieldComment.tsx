@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tip } from '@/components/Tip';
 
-export const COMMENT_MAX = 4000;
+const COMMENT_MAX = 4000;
 
 /**
  * Field mode, comment on a task (WH-5, contract 0.15.1595). The text is queued like a snag photo and posted when there is a connection, with the same door and

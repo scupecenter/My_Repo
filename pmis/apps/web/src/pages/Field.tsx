@@ -210,15 +210,16 @@ export function Field() {
   async function queueAction(action: Parameters<typeof enqueue>[1]): Promise<boolean> {
     if (!store) return false;
     const r = await enqueue(store, action, cfg);
-  // WH-5: a comment on a task through the same queue, only while the setting is on
-  const commentsOn = cfg.comments_outbox === true;
-  async function addComment(x: TaskSummary, body: string): Promise<boolean> {
-    const r = await enqueue(store, commentAction(x.id, body, `${x.site_code} ${x.name_en}`.trim()), cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
     await reload();
     toast(t('field.queued'));
     if (online) void sync();
     return true;
+  }
+  // WH-5: a comment on a task through the same queue, only while the setting is on
+  const commentsOn = cfg.comments_outbox === true;
+  async function addComment(x: TaskSummary, body: string): Promise<boolean> {
+    return queueAction(commentAction(x.id, body, `${x.site_code} ${x.name_en}`.trim()));
   }
   /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {

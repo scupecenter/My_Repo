@@ -9,7 +9,7 @@ import { registerFieldSender } from './fieldSync';
  */
 export const COMMENT_KIND = 'comment';
 
-export interface CommentPayload { taskId: string; body: string }
+interface CommentPayload { taskId: string; body: string }
 
 export function commentAction(taskId: string, body: string, label: string): Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'> {
   return { kind: COMMENT_KIND, groupId: `task-${taskId}`, label, payload: { taskId, body } satisfies CommentPayload };
