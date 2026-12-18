@@ -12,7 +12,7 @@ import { MultiSiteInput } from './RegisterFieldTypes';
 import { useToast } from './Toast';
 
 /** The fields a copy can carry: typed by a person (not read only, not files, not custom). */
-export const copyableFields = (def: RegisterDefinition) => def.fields.filter((f) => !f.read_only && f.type !== 'file' && !f.is_custom);
+const copyableFields = (def: RegisterDefinition) => def.fields.filter((f) => !f.read_only && f.type !== 'file' && !f.is_custom);
 
 /**
  * m124 "Copy to sites": pick sites (the existing site search), tick the fields, give a reason, and see which sites were copied and which were skipped, with the

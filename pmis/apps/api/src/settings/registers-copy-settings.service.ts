@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbDoorService } from "../platform/db-door";
+import { DbDoorService } from '../platform/db-door';
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), max_sites: z.number().int().min(1).max(100) }).strict();
 

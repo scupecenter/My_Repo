@@ -66,10 +66,6 @@ function useRecordMutation<V extends { record: RegisterRecord }>(
   mutationFn: (v: V) => Promise<RegisterRecord>,
   nextOf: (v: V) => RegisterRecord,
 ) {
-/** m124: copy one record to other sites (partial success: the answer lists the sites copied and skipped). */
-export type CopyToSitesBody = { site_ids: string[]; fields?: string[]; reason: string; request_id?: string };
-export type CopyToSitesResult = components['schemas']['RegisterCopyToSitesResult'];
-export function useCopyToSites(key: string) {
   const qc = useQueryClient();
   return useMutation<RegisterRecord, ApiError, V, { rollback: () => void; before?: RegisterRecord }>({
     mutationFn,
@@ -79,6 +75,21 @@ export function useCopyToSites(key: string) {
     onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
   });
 }
+
+/** m124: copy one record to other sites (partial success: the answer lists the sites copied and skipped). */
+type CopyToSitesBody = components['schemas']['RegisterCopyToSitesInput'];
+export type CopyToSitesResult = components['schemas']['RegisterCopyToSitesResult'];
+export function useCopyToSites(key: string) {
+  const qc = useQueryClient();
+  return useMutation<CopyToSitesResult, ApiError, { id: string; body: CopyToSitesBody }>({
+    mutationFn: ({ id, body }) => api.post(`/registers/${key}/records/${id}/copy-to-sites`, { body }),
+    onSettled: (_d, _e, v) => settle(qc, key, v.id),
+  });
+}
+
+/** The most sites one Copy to sites request may name (Settings > Registers, migration 1415). */
+export const useCopyToSitesLimit = () =>
+  useQuery({ queryKey: ['registers-copy-limit'], retry: false, queryFn: () => api.get<{ max_sites: number }>('/settings/registers/copy') });
 
 export function useUpdateRecord(key: string) {
   return useRecordMutation<{ record: RegisterRecord; patch: RegisterRecordPatch }>(

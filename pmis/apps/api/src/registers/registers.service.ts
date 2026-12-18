@@ -13,7 +13,6 @@ import { RISK_DEFAULT, riskThresholdsOf, type RiskThresholds } from '../common/r
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbDoorService } from "../platform/db-door";
 import { DbCallService } from '../db/db-call.service';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
@@ -228,7 +227,6 @@ const PERMIT_STREAMS: Record<string, { label_en: string; label_ar: string }> = {
 @Injectable()
 export class RegistersService {
   constructor(
-    private readonly door: DbDoorService,
     private readonly dbCall: DbCallService,
     private readonly door: DbDoorService,
     private readonly access: AccessService,
@@ -1025,7 +1023,7 @@ export class RegistersService {
     // a copy is made from the version in front of the caller; the source is never changed
     const { rows: fieldRows } = await this.fieldRows(key);
     const copyable = new Set(fieldRows.filter((f) => !f.derived).map((f) => f.code));
-    const numbers = new Set(DUPLICATE_WARNED_FIELDS[key] ?? []);
+    const numbers = new Set(fieldRows.filter((f) => f.warn_duplicates).map((f) => f.code));
     let codes: string[];
     if (body.fields) {
       const bad = body.fields.filter((c) => !copyable.has(c));
