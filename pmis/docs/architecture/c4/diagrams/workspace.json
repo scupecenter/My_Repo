@@ -164,7 +164,7 @@
     }, {
       "containers" : [ {
         "components" : [ {
-          "description" : "src/pages (870 files)",
+          "description" : "src/pages (871 files)",
           "documentation" : { },
           "id" : "15",
           "name" : "Pages",
@@ -194,7 +194,7 @@
           "tags" : "Element,Component",
           "technology" : "MSW"
         } ],
-        "description" : "870 page files, 198 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "description" : "871 page files, 198 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
         "documentation" : { },
         "id" : "14",
         "name" : "Web App",
