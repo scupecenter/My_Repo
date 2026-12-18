@@ -361,6 +361,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_schedules | KEEP | Report Center schedules (migration 1847): which report goes to whom and when. Configuration, never deleted by a reset. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
@@ -497,6 +498,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_deliveries | KEEP | Report Center delivery log (migration 1839): what was sent, when and with what result. Evidence, never deleted by a reset. |
+| report_delivery_recipients | KEEP | Report Center delivery log (migration 1839): the recipients of each delivery. Evidence, never deleted by a reset. |
 | audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
