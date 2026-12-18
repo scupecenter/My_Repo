@@ -198,11 +198,11 @@ SELECT nav_layout_clean('{"headings": []}'::jsonb);
 -- @end
 
 -- @case NL-31
--- @title Control: Alice reads the layout (the default: null), the catalogue (65 keys in all: 42 of 0081, logs.system of 0082, daily_plan of 0149, library.forms and library.archive of 0151, and the keys added by later migrations), and may not edit it
+-- @title Control: Alice reads the layout (the default: null), the catalogue (67 keys in all: 42 of 0081, logs.system of 0082, daily_plan of 0149, library.forms and library.archive of 0151, library.wiki and library.docs of 8066, and the keys added by later migrations), and may not edit it
 -- @category nav-layout
 -- @actor ALICE
 -- @region 1
--- @expect output true|false|65
+-- @expect output true|false|67
 SELECT (nav_layout_json() ->> 'is_default') || '|' || (nav_layout_json() ->> 'can_edit') || '|' || jsonb_array_length(nav_layout_json() -> 'catalogue');
 -- @end
 
@@ -224,7 +224,7 @@ SELECT :'n' || '|' || (SELECT (before ->> 'is_default') || '|' || (after ->> 'is
 -- The shape of the functions and the rights
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case NL-40
--- @title Every new function is SECURITY DEFINER with search_path pg_catalog, public, pg_temp, owned by pmis_definer, PUBLIC revoked
+-- @title Every new function is SECURITY DEFINER with search_path pg_catalog, public, pg_temp, owned by sham_definer, PUBLIC revoked
 -- @category nav-layout
 -- @actor ALICE
 -- @region 1
@@ -232,7 +232,7 @@ SELECT :'n' || '|' || (SELECT (before ->> 'is_default') || '|' || (after ->> 'is
 SELECT 4 - count(*) FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND p.proname IN ('nav_layout_clean', 'nav_layout_heading', 'nav_layout_json', 'admin_set_nav_layout')
-  AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+  AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer'
   AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c = 'search_path=pg_catalog, public, pg_temp')
   AND NOT has_function_privilege('public', p.oid, 'EXECUTE');
 -- @end
@@ -245,7 +245,7 @@ WHERE p.pronamespace = 'public'::regnamespace
 -- @expect output admin_set_nav_layout,nav_layout_json|true|false|false|false
 SELECT (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p
         WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('nav_layout_clean', 'nav_layout_heading', 'nav_layout_json', 'admin_set_nav_layout')
-          AND has_function_privilege('pmis_app', p.oid, 'EXECUTE'))
-  || '|' || has_table_privilege('pmis_app', 'nav_item_catalogue', 'SELECT') || '|' || has_table_privilege('pmis_app', 'nav_item_catalogue', 'INSERT')
-  || '|' || has_table_privilege('pmis_app', 'nav_item_catalogue', 'UPDATE') || '|' || has_table_privilege('pmis_app', 'nav_item_catalogue', 'DELETE');
+          AND has_function_privilege('sham_app', p.oid, 'EXECUTE'))
+  || '|' || has_table_privilege('sham_app', 'nav_item_catalogue', 'SELECT') || '|' || has_table_privilege('sham_app', 'nav_item_catalogue', 'INSERT')
+  || '|' || has_table_privilege('sham_app', 'nav_item_catalogue', 'UPDATE') || '|' || has_table_privilege('sham_app', 'nav_item_catalogue', 'DELETE');
 -- @end

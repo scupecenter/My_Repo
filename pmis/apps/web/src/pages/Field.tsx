@@ -141,6 +141,15 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+
+  /** MB-02: what the camera writes on the photo; empty values are left out. */
+  const stampOf = (snag: Snag, pos: LatLon | null, site: LatLon | null, engineer: string): Record<string, string | number | null> => {
+    const s: Record<string, string | number | null> = { site_id: snag.site_code, captured_at: new Date().toISOString(), engineer, task: snag.title ?? '' };
+    if (site) { s.site_lat = site.lat; s.site_lon = site.lon; }
+    if (pos) { s.device_lat = pos.lat; s.device_lon = pos.lon; }
+    return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== '' && v !== null));
+  };
+
   // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
   // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
   const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
@@ -149,7 +158,7 @@ export function Field() {
     if (!store) return;
     const pos = file ? await geo() : null;
     const r = await enqueue(store, kind === 'photo'
-      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp }
+      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
       : { kind: 'snag_submit', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim() }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
