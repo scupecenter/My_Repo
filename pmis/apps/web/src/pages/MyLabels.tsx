@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type LabelColour } from '@/api/labels';
+import { useSnag } from '@/api/qc';
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
@@ -18,6 +19,12 @@ function TaskLink({ id }: { id: string }) {
 function SiteLink({ id }: { id: string }) {
   const s = useSite(id);
   return <Link className="text-accentText underline" to={`/sites/${id}`}>{s.data ? <><b className="mono">{s.data.site_code}</b> {s.data.name}</> : id.slice(0, 8)}</Link>;
+}
+
+function SnagLink({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const g = useSnag(id);
+  return g.data ? <Link className="text-accentText underline" to={`/sites/${g.data.site_id}`}>{t('labels.snag_item')} <b className="mono">{g.data.site_code}</b></Link> : <span className="text-mute">{t('labels.snag_item')} {id.slice(0, 8)}</span>;
 }
 
 /**
@@ -110,6 +117,9 @@ export function MyLabels() {
               {g.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-snag-${x.ref_id}`}>{t('labels.snag_item')} {x.ref_id.slice(0, 8)}</li>)}
               {iss.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-issue-${x.ref_id}`}>{t('labels.issue_item')} {x.ref_id.slice(0, 8)}</li>)}
               {w.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-whitem-${x.ref_id}`}>{t('labels.warehouse_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {g.slice(0, MAX).map((x) => <li key={x.ref_id}><SnagLink id={x.ref_id} /></li>)}
+              {c.slice(0, MAX).map((x) => <li key={x.ref_id}><Link className="text-accentText underline" to={`/companies/${x.ref_id}`} data-testid={`labels-company-${x.ref_id}`}>{t('labels.company_item')}</Link></li>)}
+              {w.slice(0, MAX).map((x) => <li key={x.ref_id}><Link className="text-accentText underline" to="/warehouse?tab=items" data-testid={`labels-item-${x.ref_id}`}>{t('labels.warehouse_item')}</Link></li>)}
               {total === 0 && <li className="text-mute">{t('labels.empty_label')}</li>}
               {(s.length > MAX || r.length > MAX || k.length > MAX || d.length > MAX || g.length > MAX || iss.length > MAX || w.length > MAX) && <li className="text-mute">{t('labels.more', { count: MAX })}</li>}
             </ul>

@@ -7,7 +7,7 @@ import { db, viewer, type Db } from './db';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
-const LABEL_KINDS = ['site', 'register_record', 'task', 'document'];
+const LABEL_KINDS = ['site', 'register_record', 'task', 'document', 'snag', 'company', 'warehouse_item'];
 type Link = { label_id: string; kind: string; ref_id: string; context: string | null };
 type Row = Label & { owner: string };
 type State = { labels: Row[]; links: Link[] };

@@ -42,6 +42,7 @@ export function useProposeSiteChange(siteId: string) {
 
 // ------------------------------------------------------------------------------------------------- Q132: QC snags and the photos of the fix
 export const useSnagTypes = () => useQuery({ queryKey: ['snag-types'], staleTime: 300_000, queryFn: () => api.get<{ items: SnagType[] }>('/snag-types').then((r) => r.items) });
+export const useSnag = (id: string) => useQuery({ queryKey: ['snag', id], retry: false, staleTime: 30_000, queryFn: () => api.get<Snag>(`/snags/${id}`) });
 export const useSiteSnags = (siteId: string) =>
   useQuery({ queryKey: ['site-snags', siteId], queryFn: () => api.get<{ items: Snag[]; open_count?: number }>(`/sites/${siteId}/snags`, { query: { limit: 200 } }) });
 
