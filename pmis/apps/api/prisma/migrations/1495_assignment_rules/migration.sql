@@ -192,12 +192,16 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
+  -- Doors only (app_grants.sql says the same): the app roles execute the two
+  -- assignment_rule_* doors and hold no direct table privilege at all.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.assignment_rules_json(), public.assignment_rule_save(uuid, integer, jsonb) TO pmis_app;
-    GRANT SELECT ON public.assignment_rules TO pmis_app;
+    REVOKE ALL ON public.assignment_rules FROM pmis_app;
+    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM pmis_app;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM sham_app, pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.assignment_rules FROM sham_app, pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.assignment_rules_json(), public.assignment_rule_save(uuid, integer, jsonb) TO sham_app;
+    REVOKE ALL ON public.assignment_rules FROM sham_app;
+    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM sham_app;
   END IF;
 END $$;
