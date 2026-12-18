@@ -41,15 +41,15 @@ export function tripoliStamp(iso?: string | null): string {
 }
 
 /** A stored value as plain text: strings as they are, everything else as indented JSON. */
-export const ctxText = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v, null, 2) ?? String(v));
+const ctxText = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v, null, 2) ?? String(v));
 
-export function LevelChip({ level, testid }: { level: string; testid?: string }) {
+function LevelChip({ level, testid }: { level: string; testid?: string }) {
   const { t } = useTranslation();
   return <span className={`chip ${TONE[level] ?? 'bg-card2'}`} data-level={level} data-testid={testid}>{t(`syslog.level_${level}`, { defaultValue: level })}</span>;
 }
 
 /** The context as a key/value list; nested objects and lists as pretty JSON in a preformatted block. Text only (React escapes it). */
-export function ContextList({ ctx }: { ctx?: Record<string, unknown> | null }) {
+function ContextList({ ctx }: { ctx?: Record<string, unknown> | null }) {
   const { t } = useTranslation();
   const keys = ctx && typeof ctx === 'object' && !Array.isArray(ctx) ? Object.keys(ctx) : [];
   if (!keys.length) return <p className="text-mute" data-testid="syslog-ctx-empty">{t('syslog.no_context')}</p>;
@@ -186,7 +186,7 @@ export function SystemLog() {
   };
   return (
     <div data-testid="page-system-log">
-      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} />
+      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} settings="system_log" />
       <Toolbar
         filters={<SavedViews screen="system-log" value={f} onApply={setF} empty={EMPTY_SYS_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}

@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import * as Popover from '@radix-ui/react-popover';
 import { AtSign, BellRing, Check, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -10,6 +11,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { mobileSkeleton } from '@/lib/mobilePerf';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -69,7 +71,7 @@ export function Inbox() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const filter: InboxFilter = { unread: sp.get('unread') === '1', snoozed: (['only', 'include'] as const).find((x) => x === sp.get('snoozed')) ?? 'hide', kind: sp.get('kind') ?? '' };
-  const setF = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setF = makeSetParams(setSp);
   const q = useInbox(filter);
   const ops = useNotificationOps();
   const { inbox: cfg, triage } = useUiFeatures();
@@ -157,7 +159,7 @@ export function Inbox() {
         </>}
         primary={<button type="button" className="btn btn-primary" data-testid="inbox-read-all" disabled={unread === 0 || ops.readAll.isPending} onClick={() => ops.readAll.mutate(undefined, { onSuccess: () => toast(t('inbox.all_read')), onError: fail })}><CheckCheck size={16} aria-hidden />{t('top.mark_all_read')}</button>}
       />
-      {q.isLoading ? <LoadingSkeleton testid="inbox-loading" />
+      {q.isLoading ? <LoadingSkeleton testid="inbox-loading" rows={mobileSkeleton('list').rows} height={mobileSkeleton('list').heightPx} />
         : q.isError ? <ErrorState onRetry={() => void q.refetch()} testid="inbox-error" />
         : !items.length ? <EmptyState testid="inbox-empty" title={t(priorityOnly ? 'inbox.empty_priority' : tab !== 'all' ? 'inbox.empty_tab' : filter.unread ? 'inbox.empty_unread' : 'inbox.empty')} hint={t('inbox.empty_hint')} />
         : (

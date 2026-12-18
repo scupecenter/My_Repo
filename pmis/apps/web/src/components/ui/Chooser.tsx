@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
  */
 export type ChooserOption = { id: string; label: string; hint?: string; lead?: ReactNode; badge?: ReactNode; disabled?: boolean; search?: string; group?: string };
 
-export interface ChooserProps {
+interface ChooserProps {
   testid: string;
   label: string;
   placeholder: string;
@@ -63,6 +63,7 @@ export function Chooser(p: ChooserProps) {
   const needle = q.trim().toLowerCase();
   const typedEnough = !remote || needle.length >= minQuery;
   const rows = useMemo(() => {
+    void rv; // recents version: re-read recents after a pick
     if (!typedEnough) return [] as (ChooserOption & { section?: string })[];
     let list = remote || !needle ? options : options.filter((o) => `${o.label} ${o.search ?? ''} ${o.hint ?? ''}`.toLowerCase().includes(needle));
     const rec = !needle ? readRecents(p.recentsKey).map((id) => list.find((o) => o.id === id)).filter((o): o is ChooserOption => !!o) : [];
@@ -113,8 +114,8 @@ export function Chooser(p: ChooserProps) {
         </div>
       ))}
       {canCreate && (
-        <div role="option" aria-selected={false} data-testid={`${testid}-create`} onMouseDown={(e) => e.preventDefault()} onClick={() => { p.onCreate?.(q.trim()); close(); }}
-          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-accentText hover:bg-hover"><Plus size={14} aria-hidden />{p.createLabel?.(q.trim()) ?? t('ui.create_new', { name: q.trim() })}</div>
+        <button type="button" role="option" aria-selected={false} data-testid={`${testid}-create`} onMouseDown={(e) => e.preventDefault()} onClick={() => { p.onCreate?.(q.trim()); close(); }}
+          className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-start text-sm text-accentText hover:bg-hover"><Plus size={14} aria-hidden />{p.createLabel?.(q.trim()) ?? t('ui.create_new', { name: q.trim() })}</button>
       )}
       {!rows.length && !canCreate && typedEnough && <p className="px-2 py-2 text-sm text-mute" role="status" data-testid={`${testid}-empty`}>{p.emptyText}</p>}
       {p.footer}
@@ -156,7 +157,7 @@ export function Chooser(p: ChooserProps) {
           <Popover.Anchor asChild>{field}</Popover.Anchor>
           <Popover.Portal>
             <Popover.Content align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => { if (e.target instanceof Node && input.current?.contains(e.target)) e.preventDefault(); }}
-              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 shadow-lg" data-testid={`${testid}-panel`}>{list}</Popover.Content>
+              className="card z-50 max-h-72 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-auto p-1 pop" data-testid={`${testid}-panel`}>{list}</Popover.Content>
           </Popover.Portal>
         </Popover.Root>
       )}
