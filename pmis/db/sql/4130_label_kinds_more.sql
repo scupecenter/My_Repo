@@ -1,5 +1,5 @@
--- 1513_label_kinds_more (contract 0.15.1513): personal labels reach snags, companies and warehouse items (WH-26, consolidated list item 26).
--- Mirror: apps/api/prisma/migrations/1513_label_kinds_more/migration.sql (kept byte-identical in db/sql/1513_label_kinds_more.sql).
+-- 4130_label_kinds_more (contract 0.15.1513): personal labels reach snags, companies and warehouse items (WH-26, consolidated list item 26).
+-- Mirror: apps/api/prisma/migrations/4130_label_kinds_more/migration.sql (kept byte-identical in db/sql/4130_label_kinds_more.sql).
 --
 -- Additive and personal, like 0740: no new table, no new routine, no grant and no permission change. The kinds 'snag', 'company' and
 -- 'warehouse_item' become assignable. A label and its links still belong to the person who made them; the screens read the snag, company
@@ -16,7 +16,7 @@ DECLARE
   c record;
   have text[];
   final text[];
-  canon text[] := ARRAY['site','register_record','task','document','snag','company','warehouse_item'];
+  canon text[] := ARRAY['site','register_record','task','document','snag','issue','company','warehouse_item'];
 BEGIN
   FOR c IN
     SELECT con.oid, con.conname, pg_get_constraintdef(con.oid) AS def
@@ -50,11 +50,13 @@ BEGIN
     IF position('entity_features' IN def) > 0 OR position('entity_kinds' IN def) > 0 THEN
       CONTINUE;
     END IF;
-    IF position('''warehouse_item''' IN def) = 0 THEN
-      IF position('''site'',''register_record'',''task'',''document''' IN def) > 0 THEN
-        def := replace(def, '''site'',''register_record'',''task'',''document''', '''site'',''register_record'',''task'',''document'',''snag'',''company'',''warehouse_item''');
+    IF position('''company''' IN def) = 0 THEN
+      IF position('''site'',''register_record'',''task'',''document'',''snag'',''issue'',''warehouse_item''' IN def) > 0 THEN
+        def := replace(def, '''site'',''register_record'',''task'',''document'',''snag'',''issue'',''warehouse_item''', '''site'',''register_record'',''task'',''document'',''snag'',''issue'',''company'',''warehouse_item''');
+      ELSIF position('''site'',''register_record'',''task'',''document''' IN def) > 0 THEN
+        def := replace(def, '''site'',''register_record'',''task'',''document''', '''site'',''register_record'',''task'',''document'',''snag'',''issue'',''company'',''warehouse_item''');
       ELSIF position('''site'',''register_record''' IN def) > 0 THEN
-        def := replace(def, '''site'',''register_record''', '''site'',''register_record'',''snag'',''company'',''warehouse_item''');
+        def := replace(def, '''site'',''register_record''', '''site'',''register_record'',''snag'',''issue'',''company'',''warehouse_item''');
       ELSE
         RAISE EXCEPTION '% : the kind list anchor was not found', p.proname;
       END IF;
@@ -80,4 +82,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('label_kinds_more_applied', 'labels', NULL,
         jsonb_build_object('kinds_added', jsonb_build_array('snag','company','warehouse_item')),
-        'WH-26 (migration 1513): personal labels reach snags, companies and warehouse items, personal data only, no grant or permission change. (migration 1513, contract 0.15.1513).');
+        'WH-26 (migration 4130): personal labels reach snags, companies and warehouse items, personal data only, no grant or permission change. (migration 4130, contract 0.15.1513).');

@@ -60,7 +60,7 @@ describe('personal labels', () => {
     expect((await ann.api.call('post', `/labels/${lab2}/assign`, { kind: 'snag', ref_id: tk, context: 'x' })).status).toBe(422);
   });
 
-  it('WH-26 (migration 1513): snags, companies and warehouse items take labels; context stays register-only', async () => {
+  it('WH-26 (migration 4130): snags, companies and warehouse items take labels; context stays register-only', async () => {
     const ann = await actor(app, db, { grants: [['sites', 'view']] });
     const made = await ann.api.call('post', '/labels', { name: `Field ${TAG}`, colour: 'teal' });
     expect(made.status).toBe(201);
