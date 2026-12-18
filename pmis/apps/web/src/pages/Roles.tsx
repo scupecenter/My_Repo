@@ -4,7 +4,7 @@ import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
-import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
+import { useCreateRole, useDeleteRole, useProfiles, useRoleImpact, useRolePatch, useRoleResponsibilities, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { regionChoice, useRegions } from '@/api/sites';
@@ -134,6 +134,8 @@ export function Roles() {
   const roles = useRoles();
   const [dlg, setDlg] = useState<null | 'new' | Role>(null);
   const [copy, setCopy] = useState<Role | null>(null);
+  const [resp, setResp] = useState<Role | null>(null);
+  const [impact, setImpact] = useState<Role | null>(null);
   const meaning = roleMeaningOn();
   return (
     <div data-testid="page-roles">
@@ -152,7 +154,7 @@ export function Roles() {
               <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
               <td className="p-2">{r.active_assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
+              <td className="p-2 text-end"><button className="btn" data-testid={`role-resp-${r.code}`} onClick={() => setResp(r)}>{t('roles.responsibilities')}</button> <button className="btn" data-testid={`role-impact-${r.code}`} onClick={() => setImpact(r)}>{t('roles.impact')}</button> <button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
         </tbody>
@@ -161,6 +163,77 @@ export function Roles() {
       {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
+      {resp && <ResponsibilitiesView role={resp} onClose={() => setResp(null)} />}
+      {impact && <ImpactView role={impact} onClose={() => setImpact(null)} />}
+    </div>
+  );
+}
+
+/** K-4 (DAY1-18): the responsibilities of one role — its default profile's grants, each with its module, actions and screens, and the owning role. */
+function ResponsibilitiesView({ role, onClose }: { role: Role; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const q = useRoleResponsibilities(role.id);
+  const d = q.data;
+  return (
+    <div className="card mt-4 space-y-2 p-4" data-testid="role-responsibilities">
+      <div className="flex items-center gap-3">
+        <h3 className="me-auto text-base font-bold">{t('roles.responsibilities_title', { name: (ar && role.name_ar) || role.name_en })}</h3>
+        <button type="button" className="btn" data-testid="role-resp-close" onClick={onClose}>{t('roles.responsibilities_close')}</button>
+      </div>
+      {!d ? <QueryFallback queries={[q]} testid="role-resp-loading" />
+      : !d.default_profile ? <p className="text-sm text-mute">{t('roles.responsibilities_none')}</p>
+      : (
+        <>
+          <p className="text-sm">{t('roles.responsibilities_profile')}: <span className="font-semibold">{(ar && d.default_profile.name_en) || d.default_profile.name_en}</span> · {t('roles.responsibilities_owner')}: <span className="font-semibold">{(ar && role.name_ar) || role.name_en}</span></p>
+          <ul className="divide-y divide-line text-sm">
+            <li className="grid grid-cols-3 gap-2 bg-card2 p-2 font-semibold text-mute" aria-hidden>
+              <span>{t('roles.responsibilities_module')}</span><span>{t('roles.responsibilities_actions')}</span><span>{t('roles.responsibilities_screens')}</span>
+            </li>
+            {d.responsibilities.map((r) => (
+              <li key={r.module_key} className="grid grid-cols-3 gap-2 p-2" data-testid={`role-resp-${r.module_key}`}>
+                <span className="font-semibold">{r.module_name_en}</span>
+                <span>{r.actions.join(', ')}</span>
+                <span className="text-mute">{r.screens.length ? r.screens.map((s) => s.name_en).join(', ') : '-'}</span>
+              </li>
+            ))}
+          </ul>
+          {d.rights.length > 0 && <p className="text-sm text-mute">{t('roles.responsibilities_rights')}: {d.rights.join(', ')}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 12311: impact preview of a position before delete/disable; delete is safe-only and needs a reason. */
+function ImpactView({ role, onClose }: { role: Role; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useRoleImpact(role.id);
+  const del = useDeleteRole();
+  const [reason, setReason] = useState('');
+  const d = q.data;
+  return (
+    <div className="card mt-4 space-y-2 p-4" data-testid="role-impact">
+      <div className="flex items-center gap-3">
+        <h3 className="me-auto text-base font-bold">{t('roles.impact_title', { name: (i18n.language === 'ar' && role.name_ar) || role.name_en })}</h3>
+        <button type="button" className="btn" data-testid="role-impact-close" onClick={onClose}>{t('roles.responsibilities_close')}</button>
+      </div>
+      {!d ? <QueryFallback queries={[q]} testid="role-impact-loading" /> : (
+        <>
+          <p className="text-sm">{t('roles.impact_counts', { active: d.active_assignments, open: d.open_assignments, users: d.users })}</p>
+          <p className="text-sm text-mute">{d.can_delete ? t('roles.impact_can_delete') : t('roles.impact_cannot_delete')}</p>
+          {d.can_delete && (
+            <div className="flex items-center gap-2">
+              <input className="input" data-testid="role-delete-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('roles.delete_reason')} />
+              <button type="button" className="btn" data-testid="role-delete" disabled={reason.trim().length < 3 || del.isPending}
+                onClick={() => del.mutate({ id: role.id, reason: reason.trim() }, { onSuccess: () => { toast(t('roles.deleted')); onClose(); }, onError: (e) => toast(errText(e, t)) })}>
+                {t('roles.delete')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
