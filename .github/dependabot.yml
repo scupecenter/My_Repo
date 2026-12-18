@@ -68,3 +68,11 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+  - package-ecosystem: docker
+    directory: /pmis/infra/docker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: [dependencies]
