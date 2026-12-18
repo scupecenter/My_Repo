@@ -7,17 +7,17 @@
 
 CREATE OR REPLACE FUNCTION table_display_seed() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"size": "md", "align": "start", "density": "comfortable", "wrap": false, "zebra": true, "groupbar": true, "rangeedit": true, "filteronly": true}'::jsonb
+  SELECT '{"size": "md", "align": "start", "density": "comfortable", "wrap": false, "zebra": true, "groupbar": true, "rangeedit": true, "select_all_max": 2000, "filteronly": true}'::jsonb
 $$;
 
 DO $$
-DECLARE def text; a1 text := '''zebra'', ''groupbar'', ''rangeedit'') THEN';
+DECLARE def text; a1 text := '''zebra'', ''groupbar'', ''rangeedit'', ''select_all_max'') THEN';
   a2 text := ' IF d ? ''rangeedit'' AND jsonb_typeof(d -> ''rangeedit'') IS DISTINCT FROM ''boolean'' THEN errs := errs || public.reg_err_item(''/defaults/rangeedit'', ''invalid'', ''true or false.''); END IF;';
 BEGIN
   def := pg_get_functiondef('public.admin_set_table_display(jsonb,text,integer)'::regprocedure);
   IF position('filteronly' IN def) = 0 THEN
-    IF position(a1 IN def) = 0 OR position(a2 IN def) = 0 THEN RAISE EXCEPTION 'admin_set_table_display: the rangeedit anchors (0832) were not found'; END IF;
-    def := replace(def, a1, '''zebra'', ''groupbar'', ''rangeedit'', ''filteronly'') THEN');
+    IF position(a1 IN def) = 0 OR position(a2 IN def) = 0 THEN RAISE EXCEPTION 'admin_set_table_display: the select_all_max anchors (0852) were not found'; END IF;
+    def := replace(def, a1, '''zebra'', ''groupbar'', ''rangeedit'', ''select_all_max'', ''filteronly'') THEN');
     def := replace(def, a2, a2 || ' IF d ? ''filteronly'' AND jsonb_typeof(d -> ''filteronly'') IS DISTINCT FROM ''boolean'' THEN errs := errs || public.reg_err_item(''/defaults/filteronly'', ''invalid'', ''true or false.''); END IF;');
     EXECUTE def;
   END IF;
