@@ -19,7 +19,6 @@ import { AttachmentIntakeGate, AttachmentRejected } from '../documents/attachmen
 import { StorageService } from '../documents/storage.service';
 import { readFreeLayout } from '../master-import/free-layout';
 import { guardXlsx } from '../imports/xlsx-guard';
-import type { UploadedFile } from '../imports/upload.interceptor';
 import { classifyTable, normalizeWord, previewNames, type InboxRules } from '../email-intake/email-intake-classify';
 
 type Json = Record<string, unknown>;
@@ -333,7 +332,7 @@ export class EmailIntakeService {
   }
 
   /** POST /import-intake/email-in (public, gateway token): receive one forwarded mail with its spreadsheet attachment. */
-  async receive(rawFields: unknown, file: UploadedFile | undefined) {
+  async receive(rawFields: unknown, file: { originalname: string; size: number; load: () => Promise<Buffer> } | undefined) {
     const b = parse(receiveFields, rawFields);
     const cfg = await this.call<{ enabled: boolean; mailbox_address: string; allowed_senders: string[]; max_attachment_mb: number; reply_on_reject: boolean; quarantine_on_reject: boolean }>(
       Prisma.sql`SELECT imports_email_inbox_cfg() AS r`,
@@ -342,14 +341,10 @@ export class EmailIntakeService {
       Prisma.sql`SELECT email_inbox_gate(${b.token}::text, ${b.from}::text, ${b.to}::text) AS r`,
     );
     const filename = file?.originalname ?? '';
-    const sha = file ? sha256BufferHex(file.buffer) : createHash('sha256').update('').digest('hex');
-    // A redelivery answers the existing log row instead of staging the same names again.
-    if (b.message_id) {
-      const found = await this.call<{ id: string; result: string; staged_count: number; batch: string | null } | null>(
-        Prisma.sql`SELECT email_inbox_log_find(${b.message_id}::text) AS r`,
-      );
-      if (found) return { log_id: found.id, result: found.result, staged: found.staged_count, preview_names: 0, sheets: [], batch: found.batch, dedup: true };
-    }
+    // The attachment bytes are read only after the gate below passes (Strix 2026-12-18):
+    // until then the file is a temp file on disk, so an unauthenticated caller forces no
+    // memory allocation. sha is filled in once the bytes are loaded.
+    let sha = createHash('sha256').update('').digest('hex');
     const reject = async (reason: string, quarantine: boolean): Promise<{ log_id: string; result: string; staged: number; preview_names: number; sheets: string[]; batch: string | null; reason: string }> => {
       const result = quarantine && cfg.quarantine_on_reject ? 'quarantined' : 'rejected';
       let replyQueued = false;
@@ -361,7 +356,16 @@ export class EmailIntakeService {
     if (!gate.ok) return reject(gate.reason, false);
     if (!file) return reject('not_xlsx', true);
     if (!/\.xlsx$/i.test(filename)) return reject('not_xlsx', true);
-    if (file.buffer.length > cfg.max_attachment_mb * 1024 * 1024) return reject('file_too_large', true);
+    if (file.size > cfg.max_attachment_mb * 1024 * 1024) return reject('file_too_large', true);
+    const buffer = await file.load();
+    sha = sha256BufferHex(buffer);
+    // A redelivery answers the existing log row instead of staging the same names again.
+    if (b.message_id) {
+      const found = await this.call<{ id: string; result: string; staged_count: number; batch: string | null } | null>(
+        Prisma.sql`SELECT email_inbox_log_find(${b.message_id}::text) AS r`,
+      );
+      if (found) return { log_id: found.id, result: found.result, staged: found.staged_count, preview_names: 0, sheets: [], batch: found.batch, dedup: true };
+    }
     // File protection item 10: the mail attachment passes the one unified gate before any parsing —
     // magic bytes, the xlsx allowlist at the mailbox size limit, then ProtectedStorage.put (the ClamAV
     // scan point). A refused file is never parsed and never stored; the stored copy is the evidence
@@ -369,7 +373,7 @@ export class EmailIntakeService {
     let storedKey: string;
     try {
       const accepted = await new AttachmentIntakeGate(this.storage.store).accept({
-        source: 'mail', filename, bytes: file.buffer,
+        source: 'mail', filename, bytes: buffer,
         policy: { max_mb: cfg.max_attachment_mb, formats: ['xlsx'] },
       });
       storedKey = accepted.storage_key;
@@ -384,9 +388,9 @@ export class EmailIntakeService {
       throw e;
     }
     void storedKey;
-    const guard = guardXlsx(filename, file.buffer);
+    const guard = guardXlsx(filename, buffer);
     if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', true);
-    const layout = readFreeLayout(filename, file.buffer);
+    const layout = readFreeLayout(filename, buffer);
     if (!layout.ok) return reject('unreadable', true);
     const rules = await this.call<InboxRules>(Prisma.sql`SELECT email_inbox_rules() AS r`);
     const sheets = layout.sheets.map((s) => s.name);
