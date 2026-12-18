@@ -135,7 +135,7 @@ export interface LibraryRetentionItem {
   retain_months: number | null; basis: 'uploaded' | 'approved'; version: number; updated_at?: string | null;
 }
 export interface LibraryRetention { can_edit: boolean; items: LibraryRetentionItem[] }
-export interface LibraryDisposalItem {
+interface LibraryDisposalItem {
   file_id: string; original_name: string; version: number; is_current: boolean; site_id?: string | null; site_code?: string | null; region_id?: number | null;
   doc_code: string; doc_name_en: string; doc_name_ar?: string | null; retain_months: number; basis: 'uploaded' | 'approved'; due_at: string;
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ApiError } from '@/api/client';
-import { useDisposalDue, useLibraryRetention, useSaveLibraryRetention, type LibraryRetentionItem } from '@/api/library';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useDisposalDue, useLibraryRetention, useSaveLibraryRetention, type LibraryRetentionItem } from '@/api/library';
 
-const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
+const errText = (e: { problem?: { errors?: { path: string; message: string }[]; detail?: string }; message: string } | null | undefined) =>
+  e?.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e?.problem?.detail || e?.message || '';
 
 /**
  * Settings > Documents > Archive, third block (migration 1385, item 18): how long each document type is kept, counted from the upload or the approval date.
@@ -59,6 +60,8 @@ export function LibraryRetentionSettings() {
           <label className="min-w-60 flex-1 text-sm font-semibold">{t('lret.reason')}<input className="input mt-1 w-full font-normal" data-testid="lret-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <button type="button" className="btn btn-primary" data-testid="lret-save" disabled={!valid || save.isPending} onClick={() => void run()}>{t('lret.save')}</button>
         </div>)}
+      <UnsavedGuard scope="settings" dirty={changed.length > 0} needsReason label={t('ui.guard_settings')}
+        onSave={async (why) => { for (const x of changed) { const d = draft[x.doc_type_id]!; try { await save.mutateAsync({ doc_type_id: x.doc_type_id, retain_months: d.months === '' ? null : Number(d.months), basis: d.basis, reason: why, version: x.version }); } catch { return false; } } setDraft({}); setReason(''); return true; }} />
       {save.isError && <p className="mt-2 text-sm text-lateInk" role="alert" data-testid="lret-error">{errText(save.error)}</p>}
       {due.data && (
         <div className="mt-4" data-testid="lret-due">
