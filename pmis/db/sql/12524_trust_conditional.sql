@@ -81,11 +81,14 @@ BEGIN
     EXECUTE format('CREATE POLICY rls_definer ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON %I FROM sham_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+       OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON %I FROM %s', t,
+        CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+              AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+             THEN 'sham_app, pmis_app'
+             WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+             THEN 'sham_app' ELSE 'pmis_app' END);
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
       EXECUTE format('GRANT SELECT, UPDATE ON %I TO pmis_reset_owner', t);
