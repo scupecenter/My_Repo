@@ -8,6 +8,7 @@ import { useAnnouncements, useDepartments, useSendAnnouncement } from '@/api/msg
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { useVirtualRows } from '@/components/useVirtual';
 import { useToast } from '@/components/Toast';
 import { errorCodes, fmtDateTime } from '@/lib/time';
 
@@ -80,20 +81,22 @@ export function Announcements() {
   const [creating, setCreating] = useState(false);
   if (me.data && !me.data.effective.nav.includes('announcements' as never) && !me.data.is_system_admin) return <p role="alert" data-testid="ann-forbidden" className="text-lateInk">{t('errors.forbidden')}</p>;
   const items = q.data ?? [];
+  const vr = useVirtualRows(items.length);   // N-022: a long list renders only the rows near the viewport
   return (
     <div data-testid="page-announcements">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
-      <div className="card overflow-x-auto">
+      <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="ann-scroller">
         <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
+          <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
             <th className="p-2 text-start">{t('ann.col_title')}</th><th className="p-2 text-start">{t('ann.col_sender')}</th><th className="p-2 text-start">{t('ann.col_sent')}</th>
             <th className="p-2 text-end">{t('ann.recipients')}</th><th className="p-2 text-end">{t('ann.agree')}</th><th className="p-2 text-end">{t('ann.disagree')}</th><th className="p-2 text-end">{t('ann.pending')}</th>
           </tr></thead>
           <tbody data-testid="ann-list">
-            {items.map((a) => (
+            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={7} className="p-0" /></tr>}
+            {items.slice(vr.start, vr.end).map((a) => (
               <tr key={a.id} className="border-b border-line hover:bg-hover" data-testid={`ann-row-${a.id}`}>
                 <td className="p-2 font-semibold"><Link to={`/admin/announcements/${a.id}`} data-testid={`ann-open-${a.id}`} className="hover:underline" dir="auto">{a.title}</Link></td>
                 <td className="p-2">{a.created_by.display_name}</td>
@@ -105,6 +108,7 @@ export function Announcements() {
               </tr>
             ))}
             {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
+            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={7} className="p-0" /></tr>}
           </tbody>
         </table>
       </div>
