@@ -17,6 +17,7 @@ import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } fr
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { VoiceNotes } from './VoiceNotes';
 import { LoadingSkeleton } from './States';
 
@@ -184,9 +185,7 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
     }}>
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
-          <Select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
-            {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </Select>
+          <ChooserSelect testid="snag-raise-type" label={t('snags.type')} value={String(tid)} onChange={setTypeId} placeholder="—" options={(types.data ?? []).map((x) => ({ id: String(x.id), label: (i18n.language === 'ar' && x.name_ar) || x.name_en }))} />
         </label>
         <label className="text-sm">{t('snags.scope')}
           <Select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
