@@ -68,6 +68,18 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
     expect(run({ '0001_a': 'CREATE TABLE zeta (id int);\n-- ALTER TABLE zeta ENABLE ROW LEVEL SECURITY;\n' }).code).toBe(1);
   });
 
+  it('fails a new CREATE POLICY without TO (PUBLIC) and passes one that names its roles', () => {
+    const base = 'CREATE TABLE public.theta (id int);\nALTER TABLE public.theta ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.theta FORCE ROW LEVEL SECURITY;\n';
+    const bad = run({ '12312_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT USING (true);\n` });
+    expect(bad.code).toBe(1);
+    expect(bad.out).toContain('no TO clause');
+    const good = run({ '12312_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT TO sham_app, pmis_app USING (true);\n` });
+    expect(good.code).toBe(0);
+    // Historical policies are the 9997 sweep's job, not this guard's.
+    const historical = run({ '0001_a': `${base}CREATE POLICY rls_select ON public.theta FOR SELECT USING (true);\n` });
+    expect(historical.code).toBe(0);
+  });
+
   it('fails on an allowlist row for a table that does not exist', () => {
     const r = run({ '0001_a': 'CREATE TABLE eta (id int);\nALTER TABLE eta ENABLE ROW LEVEL SECURITY;\nALTER TABLE eta FORCE ROW LEVEL SECURITY;\n' }, 'ghost_table # gone\n');
     expect(r.code).toBe(1);
