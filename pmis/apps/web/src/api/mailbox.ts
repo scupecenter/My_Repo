@@ -89,3 +89,21 @@ export const useMailSharedDone = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
 };
+
+/** TEST2-35: Settings > Mail > On-prem mail hosts (exact hosts allowed to resolve privately). */
+export interface MailHostAllowlist {
+  hosts: string[];
+  effective: { host: string; source: 'settings' | 'environment' }[];
+  version: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+}
+export const useMailHostAllowlist = () =>
+  useQuery({ queryKey: ['mailbox', 'host-allowlist'], queryFn: () => api.get<MailHostAllowlist>('/settings/mail-host-allowlist'), retry: false });
+export const useSaveMailHostAllowlist = () => {
+  const qc = useQueryClient();
+  return useMutation<MailHostAllowlist, ApiError, { hosts: string[]; reason: string; version: number }>({
+    mutationFn: ({ hosts, reason, version }) => api.put('/settings/mail-host-allowlist', { body: { hosts, reason }, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox', 'host-allowlist'] }),
+  });
+};

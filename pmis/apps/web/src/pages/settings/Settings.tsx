@@ -45,7 +45,7 @@ import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
-import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
+import { MailAccountSettings, MailHostAllowlistSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { EmailChannelSettings } from './EmailChannelSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
@@ -518,7 +518,7 @@ export function SettingsRoutes() {
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
-          <Route path="module" element={<MailModuleSettings />} />
+          <Route path="module" element={<><MailModuleSettings /><MailHostAllowlistSettings /></>} />
           <Route path="shared" element={<MailSharedSettings />} />
         </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>

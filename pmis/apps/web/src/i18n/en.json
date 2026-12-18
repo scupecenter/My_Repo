@@ -17447,7 +17447,7 @@
     "bad": "Check the overdue days list."
   },
   "mailbox": {
-    "title": "Mail",
+    "hostAllowlistTitle": "On-prem mail hosts", "hostAllowlistNote": "Exact mail server hosts allowed to resolve to private (internal) addresses, for an on-prem mail server. One host per line. Hosts set in the server environment (MAIL_HOST_ALLOWLIST) keep working and are shown as environment hosts.", "hostAllowlistWarning": "Warning: a listed host bypasses the private-address block for mailbox connections. List only your own mail servers, exact names only, no wildcards.", "hostAllowlistHosts": "Hosts (one per line)", "hostAllowlistSave": "Save hosts", "hostAllowlistSaved": "Mail hosts saved.", "hostSource_settings": "Settings", "hostSource_environment": "Environment", "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",
     "noAccount": "No mailbox is connected yet. Connect your company mailbox to read and send mail here.",
     "connect": "Connect mailbox",

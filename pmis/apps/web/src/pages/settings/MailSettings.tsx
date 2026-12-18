@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  useConnectMail, useDisconnectMail, useMailAccount, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useSetMailModule,
+  useConnectMail, useDisconnectMail, useMailAccount, useMailHostAllowlist, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useSaveMailHostAllowlist, useSetMailModule,
 } from '@/api/mailbox';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -174,6 +174,48 @@ export function MailSharedSettings() {
         <input className="input w-full" data-testid="mail-shared-reason" placeholder={t('mailbox.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required />
         <button type="submit" className="btn btn-accent" data-testid="mail-shared-submit" disabled={save.isPending || reason.trim().length < 3}>{t('mailbox.sharedAdd')}</button>
       </form>
+    </section>
+  );
+}
+
+/** TEST2-35: on-prem mail hosts a System Admin allows to resolve to private addresses. */
+export function MailHostAllowlistSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useMailHostAllowlist();
+  const save = useSaveMailHostAllowlist();
+  const [hosts, setHosts] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="mail-host-allowlist-loading" />;
+  const cur = q.data;
+  const text = hosts ?? cur.hosts.join('\n');
+  const list = text.split(/[\n,]/).map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-mail-host-allowlist">
+      <h2 className="font-bold">{t('mailbox.hostAllowlistTitle')}</h2>
+      <p className="text-sm text-mute">{t('mailbox.hostAllowlistNote')}</p>
+      <p className="rounded-md bg-warnSoft p-2 text-sm text-warnText" data-testid="mail-host-allowlist-warning">{t('mailbox.hostAllowlistWarning')}</p>
+      {cur.effective.length > 0 && (
+        <ul className="space-y-1 text-sm" data-testid="mail-host-allowlist-effective">
+          {cur.effective.map((e) => (
+            <li key={e.host}><span className="font-mono">{e.host}</span> <span className="chip bg-card2 text-mute">{t(`mailbox.hostSource_${e.source}`)}</span></li>
+          ))}
+        </ul>
+      )}
+      <label className="block text-sm">{t('mailbox.hostAllowlistHosts')}
+        <textarea className="input mt-1 w-full font-mono" rows={4} data-testid="mail-host-allowlist-hosts" value={text}
+          onChange={(e) => setHosts(e.target.value)} placeholder="mail.example.local" />
+      </label>
+      <label className="block text-sm">{t('mailbox.reason')}
+        <input className="input mt-1 w-full" data-testid="mail-host-allowlist-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <button type="button" className="btn btn-accent" data-testid="mail-host-allowlist-save"
+        disabled={save.isPending || reason.trim().length < 3}
+        onClick={() => save.mutate({ hosts: list, reason, version: cur.version },
+          { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => { setReason(''); setHosts(null); toast(t('mailbox.hostAllowlistSaved')); } })}>
+        {t('mailbox.hostAllowlistSave')}
+      </button>
     </section>
   );
 }
