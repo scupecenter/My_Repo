@@ -71295,6 +71295,9 @@ components:
         vehicle_due: { type: boolean }
         pm_due: { type: boolean }
         expiry_radar: { type: boolean }
+        issue_due: { type: boolean }
+        invoice_due: { type: boolean }
+        deliverable_due: { type: boolean }
     UiDueDates:
       type: object
       description: '0.15.9885: due date reminders, off by default (Settings > Notifications > Due dates). `lead_days` (up to 6 values, 0 to 90) are the days before the due date; each source switch turns one source on or off.'

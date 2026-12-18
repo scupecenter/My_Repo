@@ -53552,6 +53552,9 @@ export interface components {
             vehicle_due?: boolean;
             pm_due?: boolean;
             expiry_radar?: boolean;
+            issue_due?: boolean;
+            invoice_due?: boolean;
+            deliverable_due?: boolean;
         };
         /** @description 0.15.9885: due date reminders, off by default (Settings > Notifications > Due dates). `lead_days` (up to 6 values, 0 to 90) are the days before the due date; each source switch turns one source on or off. */
         UiDueDates: {
