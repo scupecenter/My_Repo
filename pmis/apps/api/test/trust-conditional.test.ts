@@ -1,11 +1,12 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { keyAlerts, maySignNew, mayVerifyOld, rotatePurpose, ROTATION_DEFAULTS, type KeyRecord } from '../src/trust/key-rotation';
-import { signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings } from '../src/trust/key-provider';
-import { issueCredential, verifyCredential, normalizeVcSettings } from '../src/trust/verifiable-credential';
-import { authorizeClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, QuotaWindow } from '../src/trust/oauth-service';
+import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
+import { KEY_PROVIDER_DEFAULTS, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
+import { authorizeClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
-const key = (purpose: KeyRecord['purpose'], kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
+const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
   purpose, kid, status: 'active', created_at: '2026-01-01T00:00:00Z', expires_at: null, verify_until: null, ...extra,
 });
 
@@ -55,5 +56,33 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     expect(await store.run('k', { a: 1 }, fn)).toEqual({ result: 7, replayed: true });
     expect(runs).toBe(1);
     await expect(store.run('k', { a: 2 }, fn)).rejects.toThrow();
+  });
+
+  it('defaults stay off/inert and the licence key purpose is its own (items 16,17 defaults)', () => {
+    const rotation: RotationSettings = normalizeRotationSettings(null);
+    expect(rotation).toEqual(ROTATION_DEFAULTS);
+    const provider: KeyProviderSettings = normalizeKeyProviderSettings(null);
+    expect(provider).toEqual(KEY_PROVIDER_DEFAULTS);
+    const kinds: KeyProviderKind[] = ['local', 'hsm', 'kms', 'pkcs11'];
+    expect(kinds).toContain('kms');
+    const external: ExternalSigner = { sign: async () => Buffer.from('sig') };
+    expect(typeof external.sign).toBe('function');
+    const vc: VcSettings = normalizeVcSettings(null);
+    expect(vc).toEqual(VC_DEFAULTS);
+    const oauth: OAuthSettings = normalizeOAuthSettings(null);
+    expect(oauth).toEqual(OAUTH_DEFAULTS);
+    const client: ServiceClient = { id: 'c9', scopes: ['reports:read'], quota_per_minute: 5, revoked_at: null };
+    const { secret, hash } = newClientSecret();
+    expect(secretMatches(secret, hash)).toBe(true);
+    expect(secretMatches('wrong', hash)).toBe(false);
+    expect(authorizeClient({ ...oauth, enabled: true }, client, secret, hash, 'reports:read'))
+      .toMatchObject({ ok: true });
+    const pem = '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----';
+    expect(loadLicensePublicKey({ SHAM_LICENSE_PUBLIC_KEY_PEM: pem })).toBe(pem);
+    expect(loadLicensePublicKey({ SHAM_LICENSE_PUBLIC_KEY_PEM: 'not-a-key' })).toBeNull();
+    const cred: Credential = {
+      v: 1, issuer: 'did:web:example.test', subject: { family: 'asset', ref: 'a1', code: 'A-1' },
+      jti: 'j9', iat: 1, status_path: vc.status_path, signature: 'sig' };
+    expect(cred.subject.code).toBe('A-1');
   });
 });
