@@ -119,6 +119,12 @@ export class WorkflowEditorController {
     return this.editor.weightTotals(version);
   }
 
+  /** Migration 10030 (M5-2): the weight of every milestone of a version. Display only. */
+  @Get('versions/:version/milestone-weights')
+  milestoneWeightItems(@Param('version', ParseIntPipe) version: number): Promise<Json> {
+    return this.editor.milestoneWeightItems(version);
+  }
+
   /** Migration 0109: the base SLA rule of a task (new effective-dated version; step-up; If-Match). */
   @Put('versions/:version/tasks/:task/sla-rule')
   async setSlaRule(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('task') task: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
@@ -136,6 +142,12 @@ export class WorkflowEditorController {
   @Put('versions/:version/tasks/:task/weight')
   async setWeight(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('task') task: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.editor.setWeight(auth, version, task, ifMatch, body));
+  }
+
+  /** Migration 10030 (M5-2): counts in weight, percent and group of a milestone in a draft. Display only: no progress math reads it. */
+  @Put('versions/:version/milestones/:milestone/weight')
+  async setMilestoneWeight(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('milestone') milestone: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.editor.setMilestoneWeight(auth, version, milestone, ifMatch, body));
   }
 
   /** Migration 0542: estimated man-days and planned duration of a task in a draft. */
