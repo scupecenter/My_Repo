@@ -4,6 +4,12 @@
 --     NOTHING, so an admin edit of any position is never clobbered by re-running this.
 --     Project Manager (PM) and Project Support (PROJ_SUPPORT) already exist and are not
 --     duplicated.
+--     Planning and cost are separate positions (PROJECT_PLANNER, COST_CONTROLLER), as are
+--     quality and HSE (QUALITY_MANAGER, HSE_MANAGER). Acceptance and procurement/contracts
+--     are NOT seeded as new managers: the existing counterparts already cover them
+--     (HOTO_ENG, TE_TL and SITE_ENG_CW for acceptance/handover; PROC_TEAM and PROJ_SUPPORT
+--     for procurement), so the total stays 34 with no duplication. SPONSOR is the
+--     Executive Sponsor.
 --   * 12 permission profiles = the 10 existing + governance_approver (اعتماد حوكمة) +
 --     assurance_reviewer (مراجعة ضمان). Grants are written only for a profile this run
 --     creates, so an admin's later edit of either profile survives a re-run.
@@ -90,9 +96,9 @@ SELECT v.code, v.name_en, v.name_ar, v.desc_en, v.desc_ar, v.team::"TeamKind",
        (SELECT id FROM public.permission_profiles WHERE code = v.profile),
        true, true, true, v.sort, v.tabs
 FROM (VALUES
-  ('SPONSOR', 'Project Sponsor', 'راعي المشروع',
-   'Owns the business case and the benefits; approves at governance level, never enters data.',
-   'يملك دراسة الجدوى والفوائد ويعتمد على مستوى الحوكمة دون إدخال بيانات.',
+  ('SPONSOR', 'Executive Sponsor', 'الراعي التنفيذي',
+   'Executive sponsor: owns the business case and the benefits; approves at governance level, never enters data.',
+   'الراعي التنفيذي: يملك دراسة الجدوى والفوائد ويعتمد على مستوى الحوكمة دون إدخال بيانات.',
    'none', 'governance_approver', 610, ARRAY['pmo','cw','te']),
   ('STEERING_CHAIR', 'Steering Committee Chair', 'رئيس لجنة التوجيه',
    'Chairs the steering committee; highest approval authority with the committee.',
@@ -130,24 +136,36 @@ FROM (VALUES
    'Owns the risk register and change control; reviews and approves risk and change decisions.',
    'يملك سجل المخاطر وضبط التغيير ويراجع ويعتمد قراراتهما.',
    'none', 'approver', 700, ARRAY['pmo','cw','te']),
-  ('PLANNING_COST_MANAGER', 'Planning and Cost Manager', 'مدير التخطيط والتكلفة',
-   'Owns schedule and cost baselines; reviews and approves planning and cost updates.',
-   'يملك خطط الجدولة والتكلفة الأساسية ويراجع ويعتمد تحديثاتهما.',
+  ('PROJECT_PLANNER', 'Project Planner', 'مخطط المشروع',
+   'Owns the schedule baseline; reviews and approves planning updates.',
+   'يملك خطة الجدولة الأساسية ويراجع ويعتمد تحديثات التخطيط.',
    'none', 'approver', 710, ARRAY['pmo','cw','te']),
-  ('QUALITY_SAFETY_MANAGER', 'Quality and Safety Manager', 'مدير الجودة والسلامة',
-   'Owns quality and HSE; reviews and approves quality and safety records.',
-   'يملك الجودة والسلامة ويراجع ويعتمد سجلاتهما.',
+  ('COST_CONTROLLER', 'Cost Controller', 'مراقب التكلفة',
+   'Owns the cost baseline and cost control; reviews and approves cost updates.',
+   'يملك خطة التكلفة الأساسية وضبط التكلفة ويراجع ويعتمد تحديثات التكلفة.',
    'none', 'approver', 720, ARRAY['pmo','cw','te']),
-  ('ACCEPTANCE_MANAGER', 'Acceptance Manager', 'مدير القبول',
-   'Owns acceptance and handover decisions; approves acceptance within scope.',
-   'يملك قرارات القبول والتسليم ويعتمد القبول ضمن النطاق.',
+  ('QUALITY_MANAGER', 'Quality Manager', 'مدير الجودة',
+   'Owns quality; reviews and approves quality records.',
+   'يملك الجودة ويراجع ويعتمد سجلاتها.',
    'none', 'approver', 730, ARRAY['pmo','cw','te']),
-  ('PROCUREMENT_CONTRACTS_MANAGER', 'Procurement and Contracts Manager', 'مدير المشتريات والعقود',
-   'Owns procurement and contracts; reviews and approves PR, PO, WO and contract decisions.',
-   'يملك المشتريات والعقود ويراجع ويعتمد قرارات طلبات وأوامر الشراء والعقود.',
+  ('HSE_MANAGER', 'Health, Safety and Environment Manager', 'مدير الصحة والسلامة والبيئة',
+   'Owns health, safety and environment; reviews and approves HSE records.',
+   'يملك الصحة والسلامة والبيئة ويراجع ويعتمد سجلاتها.',
    'none', 'approver', 740, ARRAY['pmo','cw','te'])
 ) AS v(code, name_en, name_ar, desc_en, desc_ar, team, profile, sort, tabs)
 ON CONFLICT (code) DO NOTHING;
+
+-- Convergence for a database that ran an earlier draft of this seed: correct the sponsor
+-- title only while it still carries the draft seed text, and drop the superseded combined /
+-- duplicated positions only while nothing references them (an admin's assigned position is
+-- never deleted silently; disable or move its holders from Settings instead).
+UPDATE public.roles
+SET name_en = 'Executive Sponsor', name_ar = 'الراعي التنفيذي'
+WHERE code = 'SPONSOR' AND name_en = 'Project Sponsor';
+DELETE FROM public.roles r
+WHERE r.code IN ('PLANNING_COST_MANAGER', 'QUALITY_SAFETY_MANAGER',
+                 'ACCEPTANCE_MANAGER', 'PROCUREMENT_CONTRACTS_MANAGER')
+  AND NOT EXISTS (SELECT 1 FROM public.user_role_assignments a WHERE a.role_id = r.id);
 
 -- CW / TE team leads see their own part only — unless an admin already chose their tabs.
 UPDATE public.roles r SET dashboard_tabs = ARRAY['cw']

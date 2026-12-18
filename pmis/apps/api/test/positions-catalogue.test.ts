@@ -17,8 +17,15 @@ afterAll(async () => {
 
 const NEW_ROLES = [
   'SPONSOR', 'STEERING_CHAIR', 'STEERING_MEMBER', 'KEY_USER', 'KEY_SUPPLIER', 'PROJECT_ASSURANCE',
-  'PMO_MANAGER', 'PMO_ANALYST', 'PMO_COORDINATOR', 'RISK_CHANGE_MANAGER', 'PLANNING_COST_MANAGER',
-  'QUALITY_SAFETY_MANAGER', 'ACCEPTANCE_MANAGER', 'PROCUREMENT_CONTRACTS_MANAGER',
+  'PMO_MANAGER', 'PMO_ANALYST', 'PMO_COORDINATOR', 'RISK_CHANGE_MANAGER', 'PROJECT_PLANNER',
+  'COST_CONTROLLER', 'QUALITY_MANAGER', 'HSE_MANAGER',
+];
+// Acceptance and procurement/contracts are not seeded as new managers: these five
+// existing counterparts already cover them (acceptance/handover, then procurement).
+const COUNTERPARTS = ['HOTO_ENG', 'TE_TL', 'SITE_ENG_CW', 'PROC_TEAM', 'PROJ_SUPPORT'];
+const NOT_SEEDED = [
+  'PLANNING_COST_MANAGER', 'QUALITY_SAFETY_MANAGER',
+  'ACCEPTANCE_MANAGER', 'PROCUREMENT_CONTRACTS_MANAGER',
 ];
 
 describe('positions catalogue (12311)', () => {
@@ -31,6 +38,15 @@ describe('positions catalogue (12311)', () => {
       "SELECT code FROM permission_profiles WHERE code IN ('governance_approver', 'assurance_reviewer') ORDER BY code",
     );
     expect(profiles.rows.map((r: { code: string }) => r.code)).toEqual(['assurance_reviewer', 'governance_approver']);
+    // split positions are separate, the combined/duplicated drafts are not seeded,
+    // the five existing counterparts cover acceptance and procurement, and the
+    // sponsor is the executive sponsor
+    const absent = await db.query('SELECT code FROM roles WHERE code = ANY($1)', [NOT_SEEDED]);
+    expect(absent.rows).toEqual([]);
+    const counterparts = await db.query('SELECT code FROM roles WHERE code = ANY($1)', [COUNTERPARTS]);
+    expect(counterparts.rows.map((r: { code: string }) => r.code).sort()).toEqual([...COUNTERPARTS].sort());
+    const sponsor = await db.query("SELECT name_en, name_ar FROM roles WHERE code = 'SPONSOR'");
+    expect(sponsor.rows).toEqual([{ name_en: 'Executive Sponsor', name_ar: 'الراعي التنفيذي' }]);
     // every new position carries a default profile (registration can bind to it at once)
     const bare = await db.query(
       'SELECT code FROM roles WHERE code = ANY($1) AND default_profile_id IS NULL', [NEW_ROLES],
