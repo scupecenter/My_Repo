@@ -298,3 +298,5 @@ REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_se
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
+
+REVOKE ALL ON wh_stores FROM sham_app, pmis_app;  -- 1540: definer-only; written through admin_save_store, read through wh_stores_list
