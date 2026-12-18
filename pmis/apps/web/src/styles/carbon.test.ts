@@ -76,7 +76,7 @@ describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)'
     expect(css).not.toContain("[data-testid='page-dashboard']) [role='tab']");
     expect(css).not.toContain('.pipe .st');
     // the PMO underline-nav selected state stays Carbon
-    expect(css).toContain("[data-carbon='underline-nav'] button[aria-pressed='true']");
+    expect(css).toContain(":where([data-carbon='underline-nav']) button[aria-pressed='true']");
   });
 
   it('respects reduced motion, forced colours and print', () => {
