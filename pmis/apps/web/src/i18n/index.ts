@@ -20,6 +20,12 @@ let arabicLoad: Promise<void> | null = null;
 /** Loads the Arabic catalogue chunk once and switches to it; English needs no load. */
 export function ensureLocale(l: Locale): Promise<void> {
   if (l === 'en') return i18n.changeLanguage('en').then(() => undefined);
+  // Already-registered bundle (tests register it synchronously in test/setup.ts): switch now,
+  // synchronously, exactly as when both catalogues were in the entry chunk.
+  if (i18n.hasResourceBundle('ar', 'translation')) {
+    void i18n.changeLanguage('ar');
+    return Promise.resolve();
+  }
   arabicLoad ??= import('./ar.json').then((m) => {
     i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true);
   });

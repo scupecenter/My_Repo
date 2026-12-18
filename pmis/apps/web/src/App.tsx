@@ -9,31 +9,30 @@ import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
+import { AnnouncementPopup } from '@/components/AnnouncementPopup';
+import { Shell } from '@/components/Shell';
+import { Home } from '@/components/Home';
+import { Portal } from '@/pages/Portal';
+import { ChangePassword } from '@/pages/ChangePassword';
+import { InviteAccept } from '@/pages/InviteAccept';
+import { EmployeeId } from '@/pages/EmployeeId';
+import { ForgotPassword } from '@/pages/ForgotPassword';
+import { ResetPassword } from '@/pages/ResetPassword';
+import { Pending } from '@/pages/Pending';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
-/* Every screen except Login loads as its own chunk when its route opens (N-020), including the
- * session-gate screens: /login is the first paint, so the entry chunk carries Login and the shell
- * plumbing only, never the staff shell, portal or secondary auth screens. The Suspense boundaries
- * in App/Gate cover the gate screens; the announcement pop-up suspends on its own so it can never
- * hold back the gated screen behind it. */
-const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
-const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
-const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
-const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
+/* Staff-shell and secondary screens load as their own chunk when their route opens (N-020);
+ * the boot-path screens (login, session gates, shell, home, portal) stay in the entry chunk,
+ * never lazy, so first paint and the session gate never wait on a chunk. Every Routes block
+ * sits inside a Suspense boundary with a fixed-size skeleton, never a blank page. */
 const EnginesHubPage = lazy(() => import('@/pages/EnginesHubPage').then((m) => ({ default: m.EnginesHubPage })));
-const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
-const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
 const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
-const EmployeeId = lazy(() => import('@/pages/EmployeeId').then((m) => ({ default: m.EmployeeId })));
-const ForgotPassword = lazy(() => import('@/pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
-const ResetPassword = lazy(() => import('@/pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
 const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
 const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
 const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
-const Pending = lazy(() => import('@/pages/Pending').then((m) => ({ default: m.Pending })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
@@ -185,7 +184,7 @@ function Gate() {
   // an authenticated share link: after sign-in the person lands on the same page (their own role and permissions still apply)
   if (!session?.authenticated) return <Navigate to={shareLoginTarget(window.location)} replace />;
   // The announcement pop-up (ADR 0013) shows for every signed-in person, also on the screens below that stand alone.
-  return <><Suspense fallback={null}><AnnouncementPopup /></Suspense>{gated(session)}</>;
+  return <><AnnouncementPopup />{gated(session)}</>;
 }
 
 function gated(session: Session) {

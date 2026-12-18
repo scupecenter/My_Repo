@@ -38,6 +38,7 @@ export function alertRuleTargetHref(
       return key ? `/registers/${key}?record=${target}` : null;
     }
     if (rule.kind === 'stuck_site') return `/sites/${target}`;
+    if (rule.kind === 'task_overdue') return `/tasks/${target}`;
     if (rule.kind === 'sla_breach') return rule.link ?? '/reports/contractors';
     if (rule.kind === 'contractor_rejection_spike') return rule.link ?? '/registers/contractors';
     if (rule.kind === 'stock_below_reorder') return rule.link ?? '/warehouse';
