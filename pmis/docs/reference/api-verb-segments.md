@@ -1,8 +1,8 @@
 # API verb segments — inventory and classification
 
-Measured 2026-12-18 (SKILLS-FIX-20261218-06). Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1886 routes; inherited and template-literal routes are outside this scan. 66 distinct action segments, 264 route occurrences.
+Measured 2026-12-18 (SKILLS-FIX-20261218-06). Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1886 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 449 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day).
 
-Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a new verb appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first.
+Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
 ## Workflow transitions (no CRUD equivalent; the state machine is the resource)
 
@@ -94,3 +94,63 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `propose` | 1 | `POST /engines/scoring/schema/propose` |
 | `validate` | 2 | `POST /engines/contracts/validate` |
 | `send` | 2 | `POST /integrations/esign/envelopes/:id/send` |
+
+## Completion audit additions (same scan, unambiguous single-word verbs)
+
+| Segment | Routes | Example |
+|---|---|---|
+| `ack` | 3 | `POST /settings/client-errors/alerts/:id/ack` |
+| `adjust` | 1 | `POST /admin/attendance/entries/:id/adjust` |
+| `appeal` | 1 | `POST /connect/advanced/reports/:id/appeal` |
+| `assemble` | 1 | `POST /reports/pmi/assemble` |
+| `assess` | 5 | `POST /vendor-sla/assess` |
+| `bypass` | 1 | `POST /settings/new-device-code/bypass` |
+| `check` | 1 | `GET /settings/register-links/check` |
+| `commit` | 1 | `POST /pmo/allocations/:id/commit` |
+| `compare` | 2 | `POST /document-review/compare` |
+| `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
+| `delete` | 6 | `POST /document-library/:doc_type_id/delete` |
+| `discard` | 1 | `POST /workflow/versions/:version/discard` |
+| `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
+| `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
+| `end` | 2 | `POST /admin/sessions/:id/end` |
+| `enrol` | 4 | `POST /auth/local/2fa/enrol/start` |
+| `ensure` | 1 | `POST /connect/advanced/project-channels/ensure` |
+| `extend` | 1 | `POST /registers/car_dispatcher/records/:id/extend` |
+| `extract` | 1 | `POST /connect/advanced/meetings/:id/actions/extract` |
+| `follow` | 5 | `PUT /sites/:id/follow` |
+| `freeze` | 1 | `POST /reports/company-score/freeze` |
+| `grant` | 1 | `POST /reports/source-index/certifications/:reportKey/grant` |
+| `insert` | 1 | `POST /workflow/versions/:version/tasks/insert` |
+| `instantiate` | 1 | `POST /reports/templates/:id/instantiate` |
+| `invalidate` | 1 | `POST /reports/cache/invalidate` |
+| `learn` | 1 | `POST /engines/import/column-mapping/learn` |
+| `lift` | 1 | `POST /settings/structural-freeze/lift` |
+| `notify` | 1 | `POST /settings/integrations/external/teams/notify` |
+| `preview` | 8 | `POST /settings/weight-sets/:id/preview` |
+| `prune` | 1 | `POST /reports/data-quality/snapshots/prune` |
+| `publish` | 6 | `POST /settings/weight-sets/:id/publish` |
+| `reactivate` | 3 | `POST /site-master/columns/:ord/reactivate` |
+| `reapply` | 1 | `POST /reports/templates/:id/reapply` |
+| `reassign` | 1 | `POST /tasks/reassign` |
+| `redact` | 1 | `POST /connect/advanced/meetings/artifacts/:id/redact` |
+| `redeliver` | 1 | `POST /pmo/plc-creation/gate-decisions/:id/redeliver` |
+| `reinspect` | 1 | `POST /registers/quality/records/:id/reinspect` |
+| `render` | 1 | `POST /engines/templates/render` |
+| `resend` | 1 | `POST /me/email-change/resend` |
+| `resolve` | 4 | `POST /connect/advanced/reports/:id/resolve` |
+| `retire` | 1 | `POST /library/form-templates/:id/retire` |
+| `revert` | 4 | `POST /document-overrides/:override_id/revert` |
+| `rollback` | 25 | `POST /ai/design48/ask29/settings/rollback` |
+| `search` | 11 | `POST /connect/advanced/ediscovery/search` |
+| `simulate` | 3 | `GET /matrix/simulate` |
+| `snooze` | 2 | `POST /me/notification-prefs/snooze` |
+| `suggest` | 4 | `POST /tasks/:id/slots/suggest` |
+| `sweep` | 1 | `POST /connect/advanced/messages/edit-history/sweep` |
+| `tick` | 23 | `POST /ai/design48/ask29/tick` |
+| `touch` | 1 | `POST /me/presence/touch` |
+| `transition` | 26 | `POST /ai/design48/ask29/records/:id/transition` |
+| `triage` | 3 | `GET /daily-plans/:date/regions/:regionId/triage` |
+| `undo` | 2 | `POST /settings/client-setup/migration-import/runs/:id/undo` |
+| `unmatch` | 1 | `POST /pmo-finance/ledger/matches/:matchId/unmatch` |
+| `unregister` | 1 | `POST /connect-mobile/push/unregister` |

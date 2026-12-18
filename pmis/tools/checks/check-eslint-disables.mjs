@@ -21,9 +21,16 @@ export function countDisables(text) {
   const counts = {};
   let unjustified = 0;
   for (const line of text.split('\n')) {
-    const m = /eslint-disable(?:-next-line|-line)?\s+([@\w/-]+)/.exec(line);
+    const m = /eslint-disable(?:-next-line|-line)?\b([^\n]*)/.exec(line);
     if (!m) continue;
-    counts[m[1]] = (counts[m[1]] ?? 0) + 1;
+    // Rules are the comma-separated list before any `-- reason`; a disable
+    // naming no rule turns every rule off and counts as `(all)`, so it can
+    // never slip past the ratchet uncounted.
+    const rules = m[1].split('--')[0].replace(/\*\/+\s*$/, '').split(',')
+      .map((r) => r.trim()).filter((r) => /^[@\w/-]+$/.test(r));
+    for (const rule of rules.length ? rules : ['(all)']) {
+      counts[rule] = (counts[rule] ?? 0) + 1;
+    }
     if (!line.includes('--')) unjustified += 1;
   }
   return { counts, unjustified };

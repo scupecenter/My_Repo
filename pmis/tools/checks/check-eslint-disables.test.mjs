@@ -20,3 +20,16 @@ test('counts disables per rule and flags missing justifications', () => {
 test('clean text counts nothing', () => {
   assert.deepEqual(countDisables('export const x = 1;\n'), { counts: {}, unjustified: 0 });
 });
+
+test('blanket and multi-rule disables are counted, never invisible', () => {
+  const text = [
+    '/* eslint-disable -- generated file, every rule off */',
+    '// eslint-disable-next-line no-console, no-control-regex -- both are the point',
+    'const clean = 1;',
+  ].join('\n');
+  const r = countDisables(text);
+  assert.equal(r.counts['(all)'], 1);
+  assert.equal(r.counts['no-console'], 1);
+  assert.equal(r.counts['no-control-regex'], 1);
+  assert.equal(r.unjustified, 0);
+});
