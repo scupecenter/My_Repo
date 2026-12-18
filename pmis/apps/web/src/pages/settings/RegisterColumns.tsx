@@ -7,7 +7,7 @@ import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns,
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
-import { ColumnDialog, type Place } from '@/components/ColumnDialog';
+import { ColumnDialog } from '@/components/ColumnDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useStructureProposals } from '@/api/structureProposals';
@@ -18,8 +18,7 @@ import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
-import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
-import { LinkHealthPanel } from './LinkHealthPanel';
+import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns } from './StreamColumns';
 import { LoadingSkeleton } from '@/components/States';
 
 type Dlg =
@@ -89,7 +88,6 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
-      <LinkHealthPanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
