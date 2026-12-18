@@ -26,7 +26,7 @@ const itemSchema = z.object({
     regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
-    pack: z.literal('weekly').optional(),
+    pack: z.enum(['weekly', 'expiry']).optional(),
     format: z.enum(['xlsx', 'pdf']).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
@@ -49,9 +49,9 @@ const itemSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
+interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly' | 'expiry'; format?: 'xlsx' | 'pdf' }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
