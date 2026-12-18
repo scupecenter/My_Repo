@@ -70,7 +70,7 @@ export function PresenceMenu() {
             className={`btn justify-start gap-1.5 px-2 py-1 text-xs ${cur?.status === s ? 'border-accent' : ''}`}
             onClick={() => pick(s)}>
             <PresenceDot show presence={{ status: s, message: null }} />{t(`pres.status_${s}`)}
-            {s === 'away' && <span className="text-[10px] text-mute">{t('pres.automatic')}</span>}
+            {s === 'away' && <span className="text-xs text-mute">{t('pres.automatic')}</span>}
           </button>
         ))}
       </div>

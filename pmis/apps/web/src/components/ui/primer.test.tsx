@@ -52,6 +52,23 @@ describe('adapted Primer foundation primitives', () => {
     fireEvent.keyDown(dlg, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('Dialog traps Tab inside the panel and returns focus to the opener on close', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<><button type="button">Open</button><Dialog open={false} title="Confirm" onClose={onClose}><button type="button">Inside</button></Dialog></>);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    opener.focus();
+    rerender(<><button type="button">Open</button><Dialog open title="Confirm" onClose={onClose}><button type="button">Inside</button></Dialog></>);
+    const dlg = screen.getByRole('dialog', { name: 'Confirm' });
+    expect(dlg).toHaveFocus();
+    const inside = screen.getByRole('button', { name: 'Inside' });
+    inside.focus();
+    fireEvent.keyDown(inside, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: /close/i })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
+    expect(inside).toHaveFocus();
+    rerender(<><button type="button">Open</button><Dialog open={false} title="Confirm" onClose={onClose}><button type="button">Inside</button></Dialog></>);
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
   it('Table is semantic, comfortable by default and compact on request', () => {
     const { container, rerender } = render(
       <Table aria-label="Sites"><THead><Tr><Th>Code</Th></Tr></THead><TBody><Tr><Td>TR101</Td></Tr></TBody></Table>,

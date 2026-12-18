@@ -70,7 +70,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       </div>
     </form>
   );
-  return forced ? <div className="grid min-h-screen place-items-center p-4">{form}</div> : <div className="grid place-items-start" data-testid="page-change-password">{form}<TwoFactorCard session={session.data} /></div>;
+  return forced ? <div className="grid min-h-dvh place-items-center p-4">{form}</div> : <div className="grid place-items-start" data-testid="page-change-password">{form}<TwoFactorCard session={session.data} /></div>;
 }
 
 function Field({ id, label, value, onChange, auto, error, errors }: { id: string; label: string; value: string; onChange: (v: string) => void; auto: string; error?: string; errors?: string[] }) {

@@ -20,13 +20,14 @@ export function FormControl({ label, caption, validation, required = false, visu
   const uid = useId();
   const captionId = caption !== undefined ? `${uid}-caption` : undefined;
   const validationId = validation !== undefined ? `${uid}-validation` : undefined;
-  const describedBy = [captionId, validationId].filter(Boolean).join(' ') || undefined;
+  const childProps = isValidElement(children) ? (children.props as Record<string, unknown>) : {};
+  const describedBy = [childProps['aria-describedby'] as string | undefined, captionId, validationId].filter(Boolean).join(' ') || undefined;
   const child = isValidElement(children)
     ? cloneElement(children as ReactElement<Record<string, unknown>>, {
         id: htmlFor ?? (children.props as { id?: string }).id ?? uid,
         'aria-describedby': describedBy,
-        'aria-invalid': validation?.tone === 'error' ? true : undefined,
-        'aria-required': required || undefined,
+        'aria-invalid': validation?.tone === 'error' ? true : (childProps['aria-invalid'] as boolean | undefined),
+        'aria-required': required || (childProps['aria-required'] as boolean | undefined) || undefined,
         'data-validation': validation?.tone,
       })
     : children;
