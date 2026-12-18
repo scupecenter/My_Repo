@@ -1,6 +1,6 @@
 import { useEffect, type JSX } from 'react';
 import { API_BASE } from '@/api/client';
-import { useUiPublicIdentity } from '@/api/settings';
+import { useUiPublicIdentity } from '@/api/publicSettings';
 import { ResponsiveImage } from './ResponsiveImage';
 
 /** The URL of the public logo image for a purpose, versioned so a new upload is fetched at once. */

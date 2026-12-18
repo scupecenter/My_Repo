@@ -1,13 +1,18 @@
 import { AlertTriangle, Info, LifeBuoy, LogIn } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoginPagePublic, useSigninBlockPublic } from '@/api/settings';
+import { useLoginPagePublic, useSigninBlockPublic } from '@/api/publicSettings';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isPending, useLocalLogin } from '@/api/auth';
 import { API_BASE, ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
-import { PostLogin } from '@/components/PostLogin';
-import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
+import { ScreenSkeleton } from '@/components/States';
+// SKILLS-FIX-20261218-18 (LCP): the post-password steps and the post-login transition load only
+// when sign-in reaches them; a /login visitor who never submits does not download them.
+const PostLogin = lazy(() => import('@/components/PostLogin').then((m) => ({ default: m.PostLogin })));
+const CodeStep = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.CodeStep })));
+const DeviceCodeStep = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.DeviceCodeStep })));
+const EnrolFlow = lazy(() => import('@/components/TwoFactor').then((m) => ({ default: m.EnrolFlow })));
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
@@ -67,10 +72,10 @@ export function Login() {
   };
   const restart = (why: '' | 'expired') => { setStep('password'); setPw(''); setErr(why); };
   const finish = () => setEntering(true);
-  if (entering) return <PostLogin onDone={() => nav(safeNext(params.get('next')) ?? '/', { replace: true })} />;
-  if (step === 'code') return <AuthShell><CodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
-  if (step === 'device') return <AuthShell><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></AuthShell>;
-  if (step === 'enrol') return <AuthShell><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></AuthShell>;
+  if (entering) return <Suspense fallback={<AuthShell><ScreenSkeleton /></AuthShell>}><PostLogin onDone={() => nav(safeNext(params.get('next')) ?? '/', { replace: true })} /></Suspense>;
+  if (step === 'code') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><CodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
+  if (step === 'device') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><DeviceCodeStep onDone={finish} onBack={() => restart('')} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
+  if (step === 'enrol') return <AuthShell><Suspense fallback={<ScreenSkeleton />}><EnrolFlow onDone={finish} onExpired={() => restart('expired')} /></Suspense></AuthShell>;
   const blockText = block?.enabled ? ((arLang ? block.text_ar : block.text_en)?.trim() || (arLang ? block.text_en : block.text_ar)?.trim() || t('login.paused')) : '';
   const msg = err === 'paused' ? blockText || t('login.paused') : err === 'expired' ? t('twoFactor.expired') : err === 'invalid' ? t('login.invalid') : err === 'rate' ? t('login.rate') : err === 'other' ? t('login.error') : params.get('error') ? t('login.error') : '';
   const notice = !msg && params.get('reason') === 'expired' ? t('login.session_ended') : '';

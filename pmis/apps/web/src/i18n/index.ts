@@ -1,51 +1,74 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { coreAr, coreEn } from 'virtual:i18n-core';
 import { withArabicPlurals } from './arPlurals';
 
 type Locale = 'en' | 'ar';
 const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
 
-// Neither catalogue is in the entry chunk (SKILLS-FIX-20261218-18): en.json and ar.json are each
-// about a megabyte of source, and a reader only ever paints in one language at a time. The saved
-// language loads as its own chunk before first render (main.tsx awaits ensureLocale), and the
-// other language loads only if the reader switches to it. Arabic is a superset of the English
-// keys (checked in index.test.ts), so an Arabic reader needs no English fallback bundle either.
-// Tests register both bundles synchronously in test/setup.ts instead.
+// SKILLS-FIX-20261218-18 (LCP): first paint never waits for a ~1MB catalogue. The signed-out core
+// (login/auth/common and the session-gate namespaces, extracted from en.json/ar.json at build time
+// by the i18nCore plugin in vite.config.ts — single source, no copied strings) rides in the entry
+// chunk for BOTH languages, so /login and every signed-out screen paint immediately in the saved
+// language and a language switch on those screens is instant. The full catalogue is still its own
+// lazy chunk per language: it loads after first paint (scheduleFullLocale, called by main.tsx),
+// on entering the signed-in area (App Gate), or on a signed-in language switch — and the moment it
+// lands it overwrites the core and re-renders, so no screen keeps a raw key. Arabic is a superset
+// of the English keys (checked in index.test.ts), so no English fallback bundle is needed either.
+// Tests register both full bundles synchronously in test/setup.ts instead.
 void i18n.use(initReactI18next).init({
-  resources: {},
+  resources: { en: { translation: coreEn }, ar: { translation: coreAr } },
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
 });
 
 const loads = new Map<Locale, Promise<void>>();
-function loadBundle(l: Locale): Promise<void> {
+const fullLoaded = new Set<Locale>();
+function loadFull(l: Locale): Promise<void> {
+  if (fullLoaded.has(l)) return Promise.resolve();
   let load = loads.get(l);
   if (!load) {
     load = (l === 'ar'
       ? import('./ar.json').then((m) => { i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true); })
       : import('./en.json').then((m) => { i18n.addResourceBundle('en', 'translation', m.default, true, true); })
-    ).catch((err: unknown) => { loads.delete(l); throw err; });
+    ).then(() => {
+      fullLoaded.add(l);
+      // The core painted already; announce the fuller bundle so mounted screens re-render with it.
+      if ((i18n.language === 'ar' ? 'ar' : 'en') === l) i18n.emit('languageChanged', l);
+    }).catch((err: unknown) => { loads.delete(l); throw err; });
     loads.set(l, load);
   }
   return load;
 }
 
-/** Loads the catalogue chunk for `l` once (if needed) and switches to it. */
-export function ensureLocale(l: Locale): Promise<void> {
-  // Already-registered bundle (tests register both synchronously in test/setup.ts, or the chunk
-  // loaded earlier): switch now, synchronously, exactly as when both catalogues were eager.
-  if (i18n.hasResourceBundle(l, 'translation')) {
-    void i18n.changeLanguage(l);
-    return Promise.resolve();
-  }
-  return loadBundle(l).then(() => i18n.changeLanguage(l)).then(() => undefined);
+/**
+ * Switches to `l` now (the core is always registered, and tests register the full bundles), and —
+ * unless `full` is false — loads the full catalogue chunk in the background, resolving when it has
+ * landed. Signed-out callers pass full=false so /login never downloads the catalogue it does not
+ * paint with; main.tsx schedules it after first paint instead.
+ */
+export function ensureLocale(l: Locale, full = true): Promise<void> {
+  void i18n.changeLanguage(l);
+  return full ? loadFull(l) : Promise.resolve();
+}
+
+/** Loads the full catalogue for the current language once the page is idle after first paint. */
+export function scheduleFullLocale(): void {
+  const start = () => { void loadFull(saved()).catch(() => undefined); };
+  // A few seconds of quiet first: the catalogue parse must not compete with the login paint, its
+  // fonts or its public-settings calls. Entering the signed-in area loads it immediately anyway.
+  setTimeout(() => {
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      window.requestIdleCallback(start, { timeout: 5000 });
+    } else start();
+  }, 4000);
 }
 
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
-export function applyLocale(l: Locale): Promise<void> {
+export function applyLocale(l: Locale, full = true): Promise<void> {
   localStorage.setItem('sham.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  return ensureLocale(l);
+  return ensureLocale(l, full);
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'sham.theme.system';

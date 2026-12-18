@@ -24,6 +24,15 @@ server {
   root @@WEB_ROOT@@;
   index index.html;
 
+  # SKILLS-FIX-20261218-18 (LCP): the built JS/CSS/JSON must travel compressed; without this the
+  # entry chunk and the language catalogue were served raw and /login alone cost ~1.77MB on the wire.
+  gzip on;
+  gzip_comp_level 6;
+  gzip_min_length 1024;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
