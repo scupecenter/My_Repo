@@ -26,7 +26,7 @@ export interface PackChange {
   major: boolean;
 }
 
-export interface PackDiff {
+interface PackDiff {
   pack_key: string;
   version_a: number;
   version_b: number;
@@ -37,7 +37,7 @@ export interface PackDiff {
   summary: { total: number; major: number; top: PackChange[] };
 }
 
-export interface PackArchiveFilters {
+interface PackArchiveFilters {
   scope?: string;
   kind?: string;
   from?: string;
