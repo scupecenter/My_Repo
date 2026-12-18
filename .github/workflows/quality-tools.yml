@@ -125,7 +125,7 @@ jobs:
       # Lockfile root-identity gate: every package-lock.json must name
       # the same package (and version) as the package.json beside it, so
       # vulnerability scanners never match a stale root name against an
-      # unrelated public package (the forms/sham-cw-forms false positive).
+      # unrelated public package (the forms lockfile false positive).
       - name: Lockfile identity gate (lockfile root matches package.json)
         run: |
           node pmis/tools/quality/check-lockfile-identity.mjs

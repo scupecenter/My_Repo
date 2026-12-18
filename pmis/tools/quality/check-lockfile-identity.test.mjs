@@ -1,6 +1,6 @@
 // Tests for the lockfile root-identity gate: a matching tree passes,
 // the historical forms mismatch (lockfile root "forms" beside
-// package.json "sham-cw-forms") fails, and version drift, a missing
+// package.json "epm-cw-forms") fails, and version drift, a missing
 // sibling package.json, and a missing root entry each fail closed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,14 +34,14 @@ test('matching name and version passes', () => {
   assert.deepEqual(problems, []);
 });
 
-test('stale root name beside a renamed package fails (the forms case)', () => {
+test('stale root name beside its package fails (the forms case)', () => {
   const problems = identityProblems(
     'pmis/design/forms/package-lock.json',
-    { name: 'sham-cw-forms', version: '1.0.0' },
+    { name: 'epm-cw-forms', version: '1.0.0' },
     lockFor('forms', '1.0.0'),
   );
   assert.equal(problems.length, 2);
-  assert.match(problems[0], /lockfile name "forms" does not match package\.json name "sham-cw-forms"/);
+  assert.match(problems[0], /lockfile name "forms" does not match package\.json name "epm-cw-forms"/);
   assert.match(problems[1], /root package name "forms" does not match/);
 });
 

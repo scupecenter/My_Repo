@@ -4,7 +4,7 @@
 //
 // Why: vulnerability scanners read the lockfile root identity. When
 // pmis/design/forms/package-lock.json called its root package "forms"
-// while package.json said "sham-cw-forms", grype matched the root
+// while package.json said "epm-cw-forms", grype matched the root
 // against the unrelated public npm package "forms" and reported its
 // advisories (GHSA-c56f-grv3-gpfr, GHSA-vwjj-2852-3765) against this
 // repository. A stale root identity is therefore a false-positive
