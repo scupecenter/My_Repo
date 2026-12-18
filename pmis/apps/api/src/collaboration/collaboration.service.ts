@@ -72,11 +72,11 @@ function idOr404(id: string): string {
 }
 
 /**
- * FT-35/36/37/40/41/44 (migration 8060): collaboration lane. Mind maps and whiteboards share one canvas
+ * FT-35/36/37/40/41/44 (migration 9408): collaboration lane. Mind maps and whiteboards share one canvas
  * document model; the template gallery publishes starter payloads; chat channels carry threaded messages;
  * calls and autonomous agents are OFF by default behind admin switches, and agents are proposal-only —
  * approving a proposal records a human decision and executes nothing (there is no execution door).
- * All state changes go through the audited SQL doors in migration 8060.
+ * All state changes go through the audited SQL doors in migration 9408.
  */
 @Injectable()
 export class CollaborationService {

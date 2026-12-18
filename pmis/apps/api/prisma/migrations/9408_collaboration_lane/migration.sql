@@ -1,5 +1,5 @@
--- 8060_collaboration_lane (FT-35, FT-36, FT-37, FT-40, FT-41, FT-44): collaboration, canvas, gallery, chat, video comments, proposal-only agents.
--- Mirror: db/sql/8060_collaboration_lane.sql (kept identical).
+-- 9408_collaboration_lane (FT-35, FT-36, FT-37, FT-40, FT-41, FT-44): collaboration, canvas, gallery, chat, video comments, proposal-only agents.
+-- Mirror: db/sql/9408_collaboration_lane.sql (kept identical).
 --
 -- WHAT THIS ADDS:
 --   1. collaboration_settings: admin switches. Internal features (canvas, gallery, chat channels, video comments)
@@ -166,7 +166,7 @@ CREATE OR REPLACE FUNCTION public.collab_guarded() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT public.app_in_admin_path() THEN
-    RAISE EXCEPTION 'permission denied: collaboration rows change only through their audited functions (migration 8060)' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'permission denied: collaboration rows change only through their audited functions (migration 9408)' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN coalesce(NEW, OLD);
 END $$;
@@ -646,5 +646,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('collaboration_lane_applied', 'collaboration', NULL,
-        jsonb_build_object('migration', 8060, 'calls_default', false, 'autonomous_agents_default', false, 'agent_execution', 'none-proposal-only'),
-        'FT-35/36/37/40/41/44: collaboration lane (migration 8060).');
+        jsonb_build_object('migration', 9408, 'calls_default', false, 'autonomous_agents_default', false, 'agent_execution', 'none-proposal-only'),
+        'FT-35/36/37/40/41/44: collaboration lane (migration 9408).');
