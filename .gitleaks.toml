@@ -7,8 +7,7 @@ useDefault = true
 [allowlist]
 description = "Synthetic test values and non-secret identifiers"
 paths = [
-  '''sham/apps/api/test/.*\.ts''',
-  '''pmis/apps/api/test/.*\.ts''',   # the same files under their old path, in the git history scan
+  '''pmis/apps/api/test/.*\.ts''',
 ]
 regexes = [
   '''gsdn-pmis-sizing-scenarios-v1''',

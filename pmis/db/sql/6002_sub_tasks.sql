@@ -39,7 +39,7 @@ CREATE INDEX sub_tasks_owner_idx ON public.sub_tasks (owner_user_id) WHERE owner
 
 ALTER TABLE public.sub_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sub_tasks FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.sub_tasks FOR SELECT USING (public.app_region_check(region_id));
+CREATE POLICY sub_tasks_definer ON public.sub_tasks TO pmis_definer USING (true) WITH CHECK (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.sub_tasks FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 -- The shared check: the parent exists and the caller can see it (and, for a write, holds the entry level). Answers {region, module}.
@@ -64,7 +64,7 @@ BEGIN
   regs := public.wf_actor_regions(mod, 'view');
   IF regs IS NOT NULL AND (cardinality(regs) = 0 OR NOT (reg = ANY (regs))) THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_write THEN
-    regs := public.wf_actor_regions(mod, 'entry');
+    regs := public.wf_actor_regions(mod, 'edit');
     IF regs IS NOT NULL AND (cardinality(regs) = 0 OR NOT (reg = ANY (regs))) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need the entry level here to change the sub-tasks.')); END IF;
   END IF;
   RETURN jsonb_build_object('region', reg, 'module', mod);
@@ -220,7 +220,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sub_tasks_json(text, uuid), public.sub_task_save(text, uuid, uuid, integer, jsonb) TO pmis_app;
     REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.sub_tasks FROM pmis_app;
-    GRANT SELECT ON public.sub_tasks TO pmis_app;
+    REVOKE ALL ON public.sub_tasks FROM pmis_app;
+  END IF;
+  -- Dual REVOKE (security ruling): the sham_* roles are created by a later migration on existing databases, so guard separately.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM sham_app;
+    REVOKE ALL ON public.sub_tasks FROM sham_app;
   END IF;
 END $$;
