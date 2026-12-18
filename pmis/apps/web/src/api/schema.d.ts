@@ -24481,6 +24481,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/calendar-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar sync with Google and Outlook, the switch and the settings (0.15.1620)
+         * @description 0.15.1620 (N-087). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+         */
+        get: operations["getCalendarSync"];
+        /**
+         * Change the calendar sync settings (reason, If-Match, audited)
+         * @description 0.15.1620 (N-087). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Turned off while the `disable_export` lock is on.
+         */
+        put: operations["setCalendarSync"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar-sync/apps/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the OAuth client of a provider (reason, audited)
+         * @description 0.15.1620 (N-087). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+         */
+        put: operations["setCalendarSyncApp"];
+        post?: never;
+        /** Clear the OAuth client of a provider (reason, audited, 9944) */
+        delete: operations["clearCalendarSyncApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's calendar connections
+         * @description 0.15.1620 (N-087). `enabled` is false until an admin turns the sync on. Never returns a token.
+         */
+        get: operations["getMyCalendarSync"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own provider events (read only overlay)
+         * @description 0.15.1620 (N-087). Only the caller's own events, read from the connected calendar; never another person's. Empty while the sync is off.
+         */
+        get: operations["listMyCalendarSyncEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the provider's consent page sends the browser back
+         * @description 0.15.1620 (N-087). A signed-in browser redirect (not a webhook, no public route). `state` is signed, short lived and tied to the person who started it; a wrong or old state saves nothing. Answers 302 to the profile with `calendar_sync=connected|declined|failed`.
+         */
+        get: operations["calendarSyncCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/{provider}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting the caller's own calendar
+         * @description 0.15.1620 (N-087). Returns the address of the provider's own consent page. 404 while the sync is off or the provider has no OAuth client.
+         */
+        post: operations["connectMyCalendarSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/calendar-sync/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect the caller's calendar
+         * @description 0.15.1620 (N-087). The token is wiped and the connection is marked revoked (the row stays). Events already in the provider calendar are left alone.
+         */
+        delete: operations["disconnectMyCalendarSync"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calendar-sync/apps/{provider}/test": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Test a provider connection (9944) */
+        post: operations["testCalendarSyncApp"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/calendar-sync/{provider}/test": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Test the caller's own calendar connection (9944) */
+        post: operations["testMyCalendarSync"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/calendar-sync/{provider}/sync": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Sync the caller's calendar now (9944) */
+        post: operations["syncMyCalendarSync"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/integrations/outbound": {
         parameters: {
             query?: never;
@@ -60879,6 +61045,48 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
+        };
+        CalendarSyncState: {
+            enabled: boolean;
+            /** @description The disable_export lock is on: nothing is synced. */
+            locked: boolean;
+            poll_minutes: number;
+            push: boolean;
+            pull: boolean;
+            pull_days: number;
+            meetings: boolean;
+            invitees: boolean;
+            reminder_minutes: number;
+            /** @enum {string} */
+            conflict_policy: "workspace_wins";
+            version: number;
+            redirect_uri: string | null;
+            apps: {
+                /** @enum {string} */
+                provider: "google" | "microsoft";
+                configured: boolean;
+                client_id?: string | null;
+            }[];
+        };
+        MyCalendarSync: {
+            enabled: boolean;
+            providers: {
+                /** @enum {string} */
+                provider: "google" | "microsoft";
+                configured: boolean;
+            }[];
+            accounts: {
+                /** @enum {string} */
+                provider: "google" | "microsoft";
+                label?: string | null;
+                /** @enum {string} */
+                status: "active" | "needs_reconnect";
+                /** Format: date-time */
+                connected_at?: string;
+                /** Format: date-time */
+                last_sync_at?: string | null;
+                last_error?: string | null;
+            }[];
         };
         MarketplaceApprovals: {
             /** @description 0.15.5073. Days an open request stays open before it expires. */
@@ -114019,6 +114227,286 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCalendarSync: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    poll_minutes: number;
+                    push: boolean;
+                    pull: boolean;
+                    pull_days: number;
+                    /** @description Copy Connect meetings as timed events (9944). */
+                    meetings: boolean;
+                    /** @description Send the provider invite to meeting participants (organizer copy). */
+                    invitees: boolean;
+                    /** @description -1 = no reminder. */
+                    reminder_minutes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setCalendarSyncApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    client_id: string;
+                    client_secret: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSyncState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearCalendarSyncApp: {
+        parameters: { query?: never; header?: never; path: { provider: "google" | "microsoft" }; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["WithReason"] } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["CalendarSyncState"] } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testCalendarSyncApp: {
+        parameters: { query?: never; header?: never; path: { provider: "google" | "microsoft" }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": {
+                provider: "google" | "microsoft"; ok: boolean; checks: { [key: string]: boolean };
+                code: string | null; redirect_uri: string | null;
+            } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testMyCalendarSync: {
+        parameters: { query?: never; header?: never; path: { provider: "google" | "microsoft" }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": {
+                provider: "google" | "microsoft"; ok: boolean; code: string | null; checked_at: string;
+            } } };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    syncMyCalendarSync: {
+        parameters: { query?: never; header?: never; path: { provider: "google" | "microsoft" }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": {
+                provider: "google" | "microsoft"; ok: boolean; code: string | null; synced_at: string;
+            } } };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCalendarSync"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyCalendarSyncEvents: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            title: string;
+                            /** Format: date */
+                            starts_on: string;
+                            /** Format: date */
+                            ends_on: string;
+                            /** Format: date-time */
+                            starts_at: string | null;
+                            /** Format: date-time */
+                            ends_at: string | null;
+                            location: string | null;
+                            organizer: string | null;
+                            attendees: number;
+                            /** @enum {string} */
+                            provider: "google" | "microsoft";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the profile. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    connectMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    disconnectMyCalendarSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCalendarSync"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getOutbound: {

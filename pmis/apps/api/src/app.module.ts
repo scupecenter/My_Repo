@@ -193,6 +193,8 @@ import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
+import { CalendarSyncAdminController, CalendarSyncMeController } from './integrations/calendar-sync.controller';
+import { CalendarSyncService } from './integrations/calendar-sync.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
@@ -564,6 +566,8 @@ GuestAccessController,
       InboundAdminController, // 0.15.4084 (own line)
       ErpAdminController, // 0.15.9569 (own line)
       ErpOpsController, // 0.15.9569 (own line)
+      CalendarSyncAdminController, // 0.15.1620 (own line)
+      CalendarSyncMeController, // 0.15.1620 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
@@ -692,6 +696,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, // 4296 (own line)
+      CalendarSyncService, // 0.15.1620 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
