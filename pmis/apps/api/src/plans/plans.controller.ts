@@ -1,11 +1,27 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, CallHandler, Controller, Delete, ExecutionContext, Get, Injectable, NestInterceptor, Param, Patch, Post, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { downloadHeaders } from '../documents/naming';
+import { Observable, finalize } from 'rxjs';
+import { problems } from '../common/problem';
 import { PlansService } from './plans.service';
+
+
+/** At most 2 plan uploads in flight process-wide (Strix 2026-12-18): each may buffer
+ * 50 MB in memory, so concurrency is capped (100 MB worst case) and a further upload
+ * is refused with 429 instead of multiplying memory use. */
+@Injectable()
+class PlanUploadGate implements NestInterceptor {
+  private static inFlight = 0;
+  intercept(_ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (PlanUploadGate.inFlight >= 2) throw problems.rateLimited(30);
+    PlanUploadGate.inFlight += 1;
+    return next.handle().pipe(finalize(() => { PlanUploadGate.inFlight -= 1; }));
+  }
+}
 
 const planUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
@@ -21,7 +37,7 @@ export class PlansController {
   }
 
   @Post('sites/:id/plans')
-  @UseInterceptors(planUpload())
+  @UseInterceptors(PlanUploadGate, planUpload())
   create(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.plans.create(auth, id, file, body);
   }
