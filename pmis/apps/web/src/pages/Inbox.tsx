@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import * as Popover from '@radix-ui/react-popover';
 import { AtSign, BellRing, Check, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -140,9 +141,7 @@ export function Inbox() {
           <SavedViews<Record<string, unknown>> screen="inbox" value={{ unread: filter.unread ? '1' : '', snoozed: filter.snoozed === 'hide' ? '' : filter.snoozed, kind: filter.kind, tab: tabParam ?? '' }} empty={{ unread: '', snoozed: '', kind: '', tab: '' }}
             onApply={(v) => setF({ unread: String(v.unread ?? ''), snoozed: String(v.snoozed ?? ''), kind: String(v.kind ?? ''), tab: String(v.tab ?? ''), priority: '' })} />
           <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.show')}</span>
-            <select className="input w-auto" data-testid="inbox-show" value={showValue} onChange={(e) => { const m = SHOW[e.target.value as ShowKey]; setF({ unread: m.unread ? '1' : '', snoozed: m.snoozed === 'hide' ? '' : m.snoozed }); }}>
-              {(Object.keys(SHOW) as ShowKey[]).map((k) => <option key={k} value={k}>{t(`inbox.show_${k}`)}</option>)}
-            </select>
+            <PlainInput type="list" code="show" value={showValue} onChange={(v) => { const m = SHOW[v as ShowKey]; setF({ unread: m.unread ? '1' : '', snoozed: m.snoozed === 'hide' ? '' : m.snoozed }); }} extra={{ testid: 'inbox-show', className: 'input w-auto' }} options={(Object.keys(SHOW) as ShowKey[]).map((k) => ({ value: k, label: t(`inbox.show_${k}`) }))} />
           </label>
           <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.group_by')}</span>
             <select className="input w-auto" data-testid="inbox-group" value={groupBy} onChange={(e) => setF({ group: e.target.value === tri.group ? '' : e.target.value })}>
