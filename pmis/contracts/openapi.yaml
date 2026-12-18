@@ -59774,6 +59774,112 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /roles/{role_id}/responsibilities:
+    get:
+      tags: [roles]
+      operationId: getRoleResponsibilities
+      description: 'K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.'
+      summary: Responsibilities of a role (K-4)
+      parameters:
+        - { name: role_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Role, default profile, responsibilities, rights, capabilities and dashboard tabs.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /access-requests/{request_id}/grant:
+    post:
+      tags: [permissions]
+      operationId: grantAccessRequest
+      description: 'K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.'
+      summary: One-click grant of an access request (K-4)
+      x-step-up: true
+      x-db-path: access_request_grant
+      parameters:
+        - { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [profile_id, reason]
+              properties:
+                profile_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Granted and marked granted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/one-click-grant:
+    get:
+      tags: [settings]
+      operationId: getOneClickGrant
+      description: 'K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.'
+      summary: One-click grant switch (K-4)
+      responses:
+        '200':
+          description: Enabled, notify_requester and version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: putOneClickGrant
+      description: 'K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.'
+      summary: Save the one-click grant switch (K-4)
+      x-step-up: true
+      x-db-path: admin_set_one_click_grant
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, notify_requester, reason]
+              properties:
+                enabled: { type: boolean }
+                notify_requester: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved switch with its new version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 components:
   securitySchemes:
     cookieAuth:
