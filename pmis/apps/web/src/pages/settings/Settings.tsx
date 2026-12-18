@@ -161,6 +161,7 @@ import { DataHubSettings } from './DataHubSettings';
 import { ConnectMobileSettings } from './ConnectMobileSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
 import { AttendanceSettings } from './AttendanceSettings';
+import { WhReservationSettings } from './WhReservationSettings';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
@@ -492,6 +493,7 @@ export function SettingsRoutes() {
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
           <Route path="attendance" element={<AttendanceSettings />} />
+          <Route path="warehouse" element={<WhReservationSettings />} />
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />

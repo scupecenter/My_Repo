@@ -32,6 +32,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
   comment_engine: { enabled: false },
   pmo_wbs: { enabled: false, levelling_enabled: true, near_days: 5, max_moves: 20, horizon_weeks: 12 },
+  wh_reservations: { enabled: false, default_days: 14 },
   acceptance: { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', conflict_enabled: false, conflict_auto_merge: false, conflict_manual_fields: [], conflict_attachment_fields: [], conflict_keep_both: true, conflict_notify_owner: true, conflict_max_retries: 5, conflict_backoff_base_seconds: 30, conflict_backoff_cap_seconds: 1800 },
   // 0.15.9635 + 0.15.12308: the Google Maps settings option and the GIS layer keys, seeded exactly as migrations 9635/12308 seed them (the validator requires the Google keys on every save).
