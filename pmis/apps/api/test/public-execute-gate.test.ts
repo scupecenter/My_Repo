@@ -72,19 +72,26 @@ describe("PUBLIC EXECUTE gate (has_function_privilege)", () => {
           ORDER BY 1`,
       )
     ).rows.map((r) => r.name as string);
-    // No-RLS by design (0003_region_rls): identity tables carry no site data and are
-    // write-protected by privileges, backstop triggers and idm_* functions. They are
-    // classified here, not in rls-allowlist.txt, whose entries must also be app-write-closed.
-    const identityByDesign = new Set([
-      'users', 'groups', 'group_members', 'delegations', 'delegation_grants', 'delegation_regions',
-      'user_role_assignments', 'user_role_assignment_modules', 'user_role_assignment_profiles',
-      'user_role_assignment_regions',
-    ]);
-    const unclassified = rows.filter((name) => !allow.has(name) && !identityByDesign.has(name));
+    // No exception list: the ten identity/assignment tables were the last unclassified
+    // no-RLS tables (measured live 584/668 while the static gate said 600 + 74 + 0);
+    // migration 12312_identity_rls enables and forces RLS on them (TEST2-20261218-55),
+    // so every table without RLS must now be allow-listed with a reason.
+    const unclassified = rows.filter((name) => !allow.has(name));
     expect(unclassified, `tables without RLS and not in tools/rls-allowlist.txt: ${unclassified.join(", ")}`).toEqual([]);
     for (const [name, why] of allow) expect(why, `rls-allowlist entry without a reason: ${name}`).not.toBe("");
     const stale = [...allow.keys()].filter((name) => !rows.includes(name));
     expect(stale, `stale rls-allowlist entries (table now has RLS or no longer exists, delete the row): ${stale.join(", ")}`).toEqual([]);
+    // Enabled is not enough: a non-allow-listed table must also FORCE row security, or its
+    // owner bypasses the policies (pg_class is the authority, not the static gate).
+    const unforced = (
+      await db.query(
+        `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+            AND c.relrowsecurity AND NOT c.relforcerowsecurity
+          ORDER BY 1`,
+      )
+    ).rows.map((r) => r.name as string).filter((name) => !allow.has(name));
+    expect(unforced, `tables with RLS enabled but not forced and not in tools/rls-allowlist.txt: ${unforced.join(", ")}`).toEqual([]);
     const writable = (
       await db.query(
         `SELECT c.relname AS name, coalesce(r.rolname, 'PUBLIC') AS grantee, a.privilege_type AS priv

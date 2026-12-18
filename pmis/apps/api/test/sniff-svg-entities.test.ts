@@ -47,3 +47,17 @@ describe('image/script polyglots are refused (Strix)', () => {
     expect(sniff(png)).toMatchObject({ ok: true, ext: 'png', mime: 'image/png' });
   });
 });
+
+describe('server-script uploads are refused as a file type, before any feature gate (TEST2-20261218-57)', () => {
+  it('rejects PHP by content and by name, like .exe by magic', () => {
+    expect(sniff(Buffer.from('<?php system($_GET["c"]);'), 'shell.php')).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.from('<?php phpinfo();'), 'notes.txt')).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.from('plain words'), 'shell.php')).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.from('plain words'), 'run.sh')).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.from('MZ....'), 'a.exe')).toMatchObject({ ok: false });
+  });
+  it('still accepts plain text and csv under a text name', () => {
+    expect(sniff(Buffer.from('hello,world\n1,2\n'), 'data.csv')).toMatchObject({ ok: true, ext: 'txt' });
+    expect(sniff(Buffer.from('meeting notes'), 'notes.txt')).toMatchObject({ ok: true, ext: 'txt' });
+  });
+});
