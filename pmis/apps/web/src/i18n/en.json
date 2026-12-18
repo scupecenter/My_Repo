@@ -10854,7 +10854,9 @@
     "applied_mark": "Applied",
     "clear_all": "Clear all",
     "no_fields": "No field matches your search",
-    "or_note": "This filter uses OR between its parts. Edit it in Advanced (AND / OR)."
+    "or_note": "This filter uses OR between its parts. Edit it in Advanced (AND / OR).",
+    "only": "Only",
+    "only_aria": "Show only {{value}}"
   },
   "filterBuilder": {
     "query_title": "Query (type the filter as text)",
@@ -13177,7 +13179,8 @@
     "since": "Since",
     "export_view": "Export current view",
     "noun_documents": "documents",
-    "display_pin": "Freeze the first columns"
+    "display_pin": "Freeze the first columns",
+    "display_filteronly": "Filter Only button: isolate one value in a filter value list with one click"
   },
   "riskmx": {
     "title": "Risk matrix",

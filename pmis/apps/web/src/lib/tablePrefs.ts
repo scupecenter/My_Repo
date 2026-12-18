@@ -16,6 +16,7 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (typeof x.zebra === 'boolean') out.zebra = x.zebra;
   if (typeof x.groupbar === 'boolean') out.groupbar = x.groupbar;
   if (typeof x.rangeedit === 'boolean') out.rangeedit = x.rangeedit;
+  if (typeof x.filteronly === 'boolean') out.filteronly = x.filteronly;
   if (typeof x.colors === 'boolean') out.colors = x.colors;
   if (x.card === 'sm' || x.card === 'md' || x.card === 'lg') out.card = x.card;
   return Object.keys(out).length ? out : undefined;

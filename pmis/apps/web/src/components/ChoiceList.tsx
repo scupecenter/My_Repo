@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFilterFieldValues } from "@/api/views";
+import { useTableDisplayDefaults } from "@/api/display";
 import { perfSettings, useDebouncedValue } from "@/lib/perf";
 
 /**
@@ -49,6 +50,8 @@ export function ChoiceList({
   options,
   selected,
   onToggle,
+  onOnly,
+  onlyEnabled,
   truncated,
   single,
   idp,
@@ -57,12 +60,18 @@ export function ChoiceList({
   options: { value: string; label: string }[];
   selected: string[];
   onToggle: (v: string) => void;
+  /** Filter Only: isolate this one value (the selection becomes [v] alone, applied at once, the list stays open). Multi-select only. */
+  onOnly?: (v: string) => void;
+  /** Overrides the Settings > Display `filteronly` switch (tests); unset reads the setting, whose seed is on. */
+  onlyEnabled?: boolean;
   truncated?: boolean;
   single?: boolean;
   idp: string;
   search?: { screen: string; field: string; lang: string };
 }) {
   const { t } = useTranslation();
+  const display = useTableDisplayDefaults();
+  const showOnly = !single && !!onOnly && (onlyEnabled ?? display.filteronly !== false);
   const [q, setQ] = useState("");
   const term = useDebouncedValue(q.trim(), perfSettings().filterDebounceMs);
   const remote = useFilterFieldValues(
@@ -112,15 +121,30 @@ export function ChoiceList({
         data-testid={`${idp}-options`}
       >
         {shown.map((o) => (
-          <Check
-            key={o.value}
-            radio={single}
-            on={selected.includes(o.value)}
-            testid={`${idp}-opt-${o.value}`}
-            onClick={() => onToggle(o.value)}
-          >
-            {o.label}
-          </Check>
+          <div key={o.value} className="group relative flex items-center">
+            <div className="min-w-0 flex-1">
+              <Check
+                radio={single}
+                on={selected.includes(o.value)}
+                testid={`${idp}-opt-${o.value}`}
+                onClick={() => onToggle(o.value)}
+              >
+                {o.label}
+              </Check>
+            </div>
+            {showOnly && (
+              <button
+                type="button"
+                data-testid={`${idp}-only-${o.value}`}
+                aria-label={t("filters.only_aria", { value: o.label })}
+                title={t("filters.only_aria", { value: o.label })}
+                onClick={() => onOnly!(o.value)}
+                className="min-h-11 shrink-0 rounded-md px-2 text-xs font-semibold text-accent opacity-100 hover:bg-hover focus-visible:bg-hover focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              >
+                {t("filters.only")}
+              </button>
+            )}
+          </div>
         ))}
         {!shown.length && !pending && (
           <p className="p-2 text-sm text-mute">{t("filters.no_values")}</p>
