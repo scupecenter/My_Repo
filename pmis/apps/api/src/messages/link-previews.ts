@@ -9,7 +9,8 @@
  * computation before a store, so a drift here fails loudly instead of writing rows the read door cannot find.
  */
 import { createHash } from 'node:crypto';
-import { BAD_HOST, PRIVATE_V4, extractUrls, hostOf, normalizeUrl } from './link-url';
+import { isBlockedAddress, requestPinnedUrlBody, resolvePublicUrl } from '../integrations/outbound.service';
+import { BAD_HOST, extractUrls, hostOf, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };
 
@@ -27,17 +28,16 @@ export function refusedReason(url: string, allowedSchemes: string[], ownHosts: s
   if (!allowedSchemes.includes(scheme)) return 'scheme';
   const host = u.hostname.toLowerCase();
   if (!host || BAD_HOST.test(host) || ownHosts.includes(host)) return 'private';
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && PRIVATE_V4.some((r) => r.test(host))) return 'private';
-  if (host === '[::1]' || host === '::1' || host.startsWith('[fe80') || host.startsWith('fe80') || host === '[::]' || host === '::') return 'private';
+  // One central address rule (Strix 2026-12-18): the local list missed NAT64, 6to4,
+  // v4-mapped hex, 192.0.0.0/24 and 198.18.0.0/15 that isBlockedAddress refuses.
+  const bare = host.replace(/^\[|\]$/g, '');
+  if (/^[0-9.]+$/.test(bare) || bare.includes(':')) return isBlockedAddress(bare) ? 'private' : null;
   return null;
 }
 
 /** Is a numeric v4/v6 address public? Used after DNS resolution (hostnames are re-checked as addresses). */
 export function isPrivateAddress(addr: string): boolean {
-  const a = addr.trim().replace(/^\[|\]$/g, '');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(a)) return PRIVATE_V4.some((r) => r.test(a)) || /^224\./.test(a) || /^240\./.test(a);
-  const v6 = a.toLowerCase();
-  return v6 === '::1' || v6 === '::' || v6.startsWith('fe80') || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('::ffff:10.') || v6.startsWith('::ffff:127.') || v6.startsWith('::ffff:192.168.') || /^::ffff:172\.(1[6-9]|2[0-9]|3[01])\./.test(v6);
+  return isBlockedAddress(addr.trim().replace(/^\[|\]$/g, ''));
 }
 
 export interface FetchOutcome {
@@ -89,11 +89,44 @@ async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string
 
 const MAX_PREVIEW_REDIRECTS = 5;
 
+/** One pinned GET: resolve once, refuse any non-public address, connect only to the checked
+ * addresses (Strix 2026-12-18). The old check-then-fetch resolved the name twice, so a
+ * zero-TTL DNS answer could be public at check time and private at connect time. */
+async function pinnedGet(url: string, schemes: string[], timeoutMs: number, maxBytes: number):
+  Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string } | 'refused' | 'failed'> {
+  const resolved = await resolvePublicUrl(url, schemes);
+  if ('error' in resolved) return resolved.error === 'host not found' ? 'failed' : 'refused';
+  try {
+    const res = await requestPinnedUrlBody(resolved.target, {
+      method: 'GET', timeoutMs, maxResponseBytes: maxBytes,
+      headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+    });
+    return { status: res.status, headers: res.headers, text: res.body.toString('utf8') };
+  } catch {
+    return 'failed';
+  }
+}
+
+async function robotsAllowPinned(origin: string, path: string, schemes: string[], timeoutMs: number): Promise<boolean> {
+  const res = await pinnedGet(`${origin}/robots.txt`, schemes, Math.min(timeoutMs, 2000), 64_000);
+  if (res === 'refused' || res === 'failed' || res.status < 200 || res.status >= 300) return true;
+  let applies = false;
+  for (const rawLine of res.text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
+    if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
+    const dm = /^disallow:\s*(\S+)$/i.exec(line);
+    if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
+  }
+  return true;
+}
+
 /** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row.
  * Redirects are followed by hand (never `redirect: 'follow'`): every hop re-runs the full guard — scheme/host
  * refusal, DNS resolution with private-address refusal, and the robots pass for a new origin — so a public URL
  * cannot bounce the fetcher onto a loopback, RFC-1918, link-local or own host (SSRF via redirect). */
 export async function fetchPreview(url: string, opts: FetcherOptions): Promise<FetchOutcome> {
+  if (!opts.fetchImpl && !opts.lookupImpl) return fetchPreviewPinned(url, opts);
   const fetchImpl = opts.fetchImpl ?? fetch;
   const lookup = opts.lookupImpl ?? (async (h: string) => {
     const { promises: dns } = await import('node:dns');
@@ -135,6 +168,10 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
     break;
   }
   if (html === undefined) return { state: 'failed' };
+  return parsePreview(html, opts);
+}
+
+function parsePreview(html: string, opts: FetcherOptions): FetchOutcome {
   const titleTag = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
   const title = OG(html, 'title') ?? titleTag;
   if (!title) return { state: 'failed' };
@@ -146,4 +183,33 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
   const site = OG(html, 'site_name');
   if (site) out.site_name = site.slice(0, 120);
   return out;
+}
+
+/** The production path: every hop (robots and page, each redirect) resolves once and connects
+ * only to the checked public addresses; no name is ever resolved twice. */
+async function fetchPreviewPinned(url: string, opts: FetcherOptions): Promise<FetchOutcome> {
+  let current = url;
+  let html: string | undefined;
+  for (let hop = 0; hop <= MAX_PREVIEW_REDIRECTS; hop++) {
+    if (refusedReason(current, opts.allowedSchemes, opts.ownHosts)) return { state: 'refused' };
+    const u = new URL(current);
+    if (u.username || u.password) return { state: 'refused' };
+    if (!(await robotsAllowPinned(u.origin, u.pathname || '/', opts.allowedSchemes, opts.timeoutMs))) return { state: 'refused' };
+    const res = await pinnedGet(current, opts.allowedSchemes, opts.timeoutMs, 512_000);
+    if (res === 'refused') return { state: 'refused' };
+    if (res === 'failed') return { state: 'failed' };
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.location;
+      const loc = Array.isArray(location) ? location[0] : location;
+      if (!loc || hop === MAX_PREVIEW_REDIRECTS) return { state: 'failed' };
+      try { current = new URL(loc, current).toString(); } catch { return { state: 'failed' }; }
+      continue;
+    }
+    const type = String(res.headers['content-type'] ?? '');
+    if (res.status < 200 || res.status >= 300 || !/text\/html|application\/xhtml/i.test(type)) return { state: 'failed' };
+    html = res.text.slice(0, 512_000);
+    break;
+  }
+  if (html === undefined) return { state: 'failed' };
+  return parsePreview(html, opts);
 }
