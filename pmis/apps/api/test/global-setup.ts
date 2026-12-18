@@ -245,6 +245,13 @@ async function setupInner(): Promise<() => Promise<void>> {
     );
   }
   const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
+  // Test bootstrap guard (Strix 2026-12-18): the known bootstrap admin and context key
+  // below must never land on a real database. Refuse a non-local server or a database
+  // name that does not say test, whatever the environment claims.
+  const adminHost = new URL(adminUrl).hostname;
+  const localHost = adminHost === 'localhost' || adminHost === '::1' || /^127\./.test(adminHost) || !adminHost.includes('.');
+  if (!localHost) throw new Error(`TEST_PG_ADMIN_URL host ${adminHost} is not local; the test bootstrap refuses a remote database.`);
+  if (!/test/.test(dbName)) throw new Error(`TEST_DB_NAME ${dbName} does not contain 'test'; the test bootstrap refuses it.`);
   templatePromise = undefined;
   bootstrapHash = undefined;
   cloneQueue = Promise.resolve();

@@ -14,6 +14,12 @@ export type DemoAccount = keyof typeof DEMO;
 
 /** Local sign-in through the one box. */
 export async function login(page: Page, account: DemoAccount) {
+  // Demo-account guard (Strix 2026-12-18): these synthetic accounts exist only in the
+  // mock/demo layer; never type their passwords into a non-local deployment.
+  const base = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1';
+  const host = new URL(base).hostname;
+  const local = host === 'localhost' || host === '::1' || /^127\./.test(host);
+  if (!local && process.env.E2E_ALLOW_REMOTE !== '1') throw new Error(`e2e demo accounts refuse non-local base ${base}; set E2E_ALLOW_REMOTE=1 only for a disposable demo deployment.`);
   // The "Review the change" step before a settings save is a personal option; the end-to-end flows save directly.
   await page.addInitScript(() => { if (localStorage.getItem('sham.settingsPreview') === null) localStorage.setItem('sham.settingsPreview', 'off'); });
   await page.goto('/login');
