@@ -128,7 +128,7 @@ const whoOf = (key: string) => {
 const TF_NOT_ON = () => problem(409, 'invalid_transition', 'Two-factor is not on for this user: there is nothing to reset');
 const userByParam = (id: string | readonly string[] | undefined) => db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === id);
 
-export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin };
+export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin, isAdmin };
 
 export const authHandlers = [
   http.post(`${B}/auth/local/login`, async ({ request }) => {
