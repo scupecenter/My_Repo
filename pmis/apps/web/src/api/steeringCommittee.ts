@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
 /** Steering committee (item 11, migration 12340): one unified screen payload. */
-export interface SteeringMember {
+interface SteeringMember {
   user_id: string; display_name: string; role: string; status: string;
   term_start: string; term_end: string | null; expired: boolean;
   alternate_user_id: string | null; delegate_user_id: string | null;

@@ -10,25 +10,25 @@ import { createHash } from "node:crypto";
  * activate anything and never enter quorum.
  */
 export const MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
-export type MemberRole = (typeof MEMBER_ROLES)[number];
+type MemberRole = (typeof MEMBER_ROLES)[number];
 export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other"] as const;
-export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
+type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 export const EVIDENCE_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate", "document", "other"] as const;
-export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const VOTE_CHOICES = ["approve", "reject", "advice", "abstain", "recuse"] as const;
 export type VoteChoice = (typeof VOTE_CHOICES)[number];
 export const DECISION_OUTCOMES = ["approved", "approved_with_conditions", "rejected", "returned", "advice", "deferred"] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
 export const RESPONSE_KINDS = ["opinion", "recommendation", "notification", "info_request", "info_reply"] as const;
 export type ResponseKind = (typeof RESPONSE_KINDS)[number];
-export const SETTINGS_LAYERS = ["global", "party", "portfolio", "committee", "project", "kind", "role"] as const;
+const SETTINGS_LAYERS = ["global", "party", "portfolio", "committee", "project", "kind", "role"] as const;
 export type SettingsLayer = (typeof SETTINGS_LAYERS)[number];
 export const AUTOMATION_FLAGS = [
   "auto_triage", "auto_notify", "auto_close_round", "auto_escalate", "auto_generate_tasks",
   "auto_follow_up", "auto_close_decision", "auto_escalate_exception", "auto_re_present",
   "auto_ack_escalation", "auto_effect_retry", "auto_baseline_effect",
 ] as const;
-export type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
+type AutomationFlag = (typeof AUTOMATION_FLAGS)[number];
 
 export interface SteeringSettings {
   enabled: boolean;
@@ -112,7 +112,7 @@ export interface ConnectBridgeSettings {
   /** Decision events the admin allows out: the decision and its suspension correction. */
   alert_events: Array<"steering_decision" | "steering_decision_suspended">;
 }
-export const DEFAULT_CONNECT_BRIDGE: ConnectBridgeSettings = {
+const DEFAULT_CONNECT_BRIDGE: ConnectBridgeSettings = {
   enabled: true, allow_formal_meeting: true, meeting_required: false,
   default_provider: "none", meeting_duration_minutes: 60,
   invite_presenter: true, invite_sponsor: true, invite_observers: true,
@@ -122,7 +122,7 @@ export const DEFAULT_CONNECT_BRIDGE: ConnectBridgeSettings = {
   alert_channels: ["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"],
   alert_events: ["steering_decision", "steering_decision_suspended"],
 };
-export const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
+const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
   enabled: true, quorum_pct: 50, quorum_min: 2, require_chair_for_quorum: true,
   sponsor_votes: false, secretary_votes: false,
   require_pmo_review: true, require_sponsor_review: false,
@@ -244,13 +244,13 @@ export interface Member {
   coi_declared_at?: string | null;
 }
 const day = (iso: string) => iso.slice(0, 10);
-export function membershipActive(m: Member, today: string): boolean {
+function membershipActive(m: Member, today: string): boolean {
   return m.status === "active" && day(m.term_start) <= day(today) && (m.term_end === null || day(m.term_end) >= day(today));
 }
-export function membershipExpired(m: Member, today: string): boolean {
+function membershipExpired(m: Member, today: string): boolean {
   return m.term_end !== null && day(m.term_end) < day(today);
 }
-export function roleVotes(role: MemberRole, cfg: SteeringSettings): boolean {
+function roleVotes(role: MemberRole, cfg: SteeringSettings): boolean {
   if (role === "chair" || role === "vice_chair" || role === "member") return true;
   if (role === "sponsor") return cfg.sponsor_votes;
   if (role === "pmo_secretary") return cfg.secretary_votes;
@@ -381,7 +381,7 @@ export function selfApprovalError(
 }
 
 export interface EvidenceItem { kind: EvidenceKind; ref: string; version_label: string; sha256: string; status?: string }
-export const SHA256_RE = /^[0-9a-f]{64}$/;
+const SHA256_RE = /^[0-9a-f]{64}$/;
 export function sha256Text(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }

@@ -88,7 +88,7 @@ escalation, pinned evidence, signed decision/minutes, conditions and
 follow-up. When a submission carries `quorum_policy_id`, each
 approve/reject/abstain vote is mirrored into the one quorum engine (area
 `steering_committee`, subject `steering_submission`, round = submission
-version); advice/recuse stay committee records. The Sham committee screen is
+version); advice/recuse stay committee records. The committee screen is
 the sole decision place: notifications and external embeds carry an alert and
 a link only, never a vote; a signed decision may be embedded read-only for
 executives through the report-embed carrier.
