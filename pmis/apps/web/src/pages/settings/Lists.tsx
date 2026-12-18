@@ -19,6 +19,7 @@ import { QueryError } from "@/components/States";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { ListValueRedirect } from "./ListValueRedirect";
 import { fieldErrors } from "@/lib/fields";
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
@@ -427,6 +428,7 @@ export function Lists() {
         </div>
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
+      {cur && !mirrored(cur) && cur.code !== "Regions" && cur.values.filter((v) => v.is_active).length > 1 && <ListValueRedirect list={cur} />}
       {cur && !mirrored(cur) && <BindColumn list={cur} />}
       {dlg && (
         <ListDialog
