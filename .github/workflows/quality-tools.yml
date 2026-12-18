@@ -318,14 +318,14 @@ jobs:
           test -n "$pulled"
           image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"

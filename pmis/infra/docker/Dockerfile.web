@@ -24,5 +24,8 @@ RUN install -d -o 101 -g 101 /certs /var/www/acme /var/cache/nginx /var/log/ngin
  && touch /var/run/nginx.pid && chown 101:101 /var/run/nginx.pid
 USER 101
 EXPOSE 8080 8443
+# TEST2-20261218-54 (A18): TCP health on the HTTP listener (HTTPS uses a site certificate).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python3 -c "import socket; socket.create_connection(('127.0.0.1',8080),3).close()"
 ENTRYPOINT ["bash", "/opt/sham/web-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]
