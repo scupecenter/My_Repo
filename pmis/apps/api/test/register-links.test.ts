@@ -263,7 +263,6 @@ describe('link health (migration 1654)', () => {
     expect(it.orphans.length).toBeLessThanOrEqual(5);
     expect(j.items.every((x) => x.orphans.length <= 5)).toBe(true);
     expect(bad.rows[0].id).toBeTruthy();
-    await db.query('ROLLBACK');
   });
 });
 
