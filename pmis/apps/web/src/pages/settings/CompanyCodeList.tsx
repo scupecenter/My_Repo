@@ -29,17 +29,15 @@ export function CompanyNewRow({ prefix, can, n, setN, addable, onAdd }: {
 }
 
 /** The save tail of those lists: field errors, version line, save button, unsaved guard and the reason dialog. */
-export function CompanyListSave({ prefix, titleKey, can, dirty, errs, version, save, body, onSaved }: {
+export function CompanyListSave<TBody>({ prefix, titleKey, can, dirty, errs, version, save, body, onSaved }: {
   prefix: string;
   titleKey: string;
   can: boolean;
   dirty: boolean;
   errs: Record<string, string>;
   version: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  save: UseMutationResult<any, any, any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: (reason: string) => any;
+  save: UseMutationResult<unknown, unknown, TBody>;
+  body: (reason: string) => TBody;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();

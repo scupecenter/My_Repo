@@ -22,8 +22,7 @@ function SettingsSaveBar({ prefix, can, dirty, bad, titleKey, save, hideError, o
   dirty: boolean;
   bad: boolean;
   titleKey: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  save: { isPending: boolean; isError: boolean; error: any };
+  save: { isPending: boolean; isError: boolean; error: unknown };
   hideError?: boolean;
   onSubmit: (reason: string, onSuccess: () => void) => void;
   onDiscard: () => void;

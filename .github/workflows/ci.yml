@@ -350,6 +350,12 @@ jobs:
         run: |
           node pmis/tools/checks/check-system-identifier.mjs
           node --test pmis/tools/checks/check-system-identifier.test.mjs
+      # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
+      # never above tools/checks/eslint-disables-baseline.json.
+      - name: eslint-disable inventory (shrink-only ratchet)
+        run: |
+          node pmis/tools/checks/check-eslint-disables.mjs
+          node --test pmis/tools/checks/check-eslint-disables.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)

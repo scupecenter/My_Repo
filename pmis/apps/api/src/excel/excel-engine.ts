@@ -318,7 +318,7 @@ const escText = (s: string): string => esc(s).replace(/\r\n?/g, '\n');
 
 function checkText(s: string, what: string): string {
   if (s.length > MAX_CELL_TEXT) invalid(`${what} is longer than ${MAX_CELL_TEXT} characters`);
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/.test(s)) invalid(`${what} contains characters a spreadsheet cell cannot hold`);
   return s;
 }
@@ -1863,10 +1863,10 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
           if (value.length > MAX_CELL_TEXT) {
             throw new ExcelEngineError('size_or_rows_exceeded', `cell ${ref} holds more than ${MAX_CELL_TEXT} characters`);
           }
-          // eslint-disable-next-line no-control-regex
+          // eslint-disable-next-line no-control-regex -- control characters are the point of this check
           if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
             if (!legacy) throw new ExcelEngineError('invalid_xml', `cell ${ref} holds characters a spreadsheet cell cannot hold`);
-            // eslint-disable-next-line no-control-regex
+            // eslint-disable-next-line no-control-regex -- control characters are the point of this check
             value = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
           }
           // An exact empty string is a written value (the _tpl identity carries empty fields);
