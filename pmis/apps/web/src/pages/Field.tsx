@@ -225,15 +225,16 @@ export function Field() {
   async function queueAction(action: Parameters<typeof enqueue>[1]): Promise<boolean> {
     if (!store) return false;
     const r = await enqueue(store, action, cfg);
-  // WH-5: a tick on a checklist item of a task through the same queue, only while the setting is on
-  const ticksOn = cfg.checklist_outbox === true;
-  async function addTick(x: TaskSummary, item: FieldChecklistItem, done: boolean) {
-    const r = await enqueue(store, tickAction(x.id, item.id, done, `${x.site_code} ${x.name_en} - ${item.label}`.trim()), cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
     await reload();
     toast(t('field.queued'));
     if (online) void sync();
     return true;
+  }
+  // WH-5: a tick on a checklist item of a task through the same queue, only while the setting is on
+  const ticksOn = cfg.checklist_outbox === true;
+  async function addTick(x: TaskSummary, item: FieldChecklistItem, done: boolean) {
+    return queueAction(tickAction(x.id, item.id, done, `${x.site_code} ${x.name_en} - ${item.label}`.trim()));
   }
   /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {

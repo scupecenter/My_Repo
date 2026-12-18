@@ -9,7 +9,7 @@ import { registerFieldSender } from './fieldSync';
  */
 export const TICK_KIND = 'checklist_tick';
 
-export interface TickPayload { taskId: string; itemId: string; done: boolean }
+interface TickPayload { taskId: string; itemId: string; done: boolean }
 
 export function tickAction(taskId: string, itemId: string, done: boolean, label: string): Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'> {
   return { kind: TICK_KIND, groupId: `task-${taskId}`, label, payload: { taskId, itemId, done } satisfies TickPayload };
