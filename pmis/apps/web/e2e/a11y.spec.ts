@@ -57,3 +57,19 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     expect(found, found.join('\n')).toEqual([]);
   });
 }
+
+// SKILLS-FIX-20261218-13 rendered check: on a phone viewport the bottom tab
+// bar is fully inside the viewport (not clipped by the home-indicator area)
+// and the document opts into viewport-fit=cover so safe-area insets apply.
+test('safe-area: bottom tab bar inside phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, 'pm');
+  await page.goto('/dashboard');
+  const bar = page.getByTestId('tabbar');
+  await expect(bar).toBeVisible({ timeout: 30_000 });
+  const box = await bar.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844 + 1);
+  const meta = await page.locator('meta[name="viewport"]').getAttribute('content');
+  expect(meta).toContain('viewport-fit=cover');
+});

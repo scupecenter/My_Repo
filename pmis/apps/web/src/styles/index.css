@@ -410,7 +410,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-menu-item:disabled{opacity:.5;cursor:not-allowed}
 .ui-menu-item-danger{color:var(--lateInk)}
 .ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
-.ui-dialog-overlay{overscroll-behavior:contain;position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:16px;background:color-mix(in oklab,var(--scrim) 55%,transparent)}
+.ui-dialog-overlay{overscroll-behavior:contain;position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in oklab,var(--scrim) 55%,transparent)}
 .ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-6);background:var(--card);color:var(--ink);outline:none}
 .ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;padding-inline:16px;border-bottom:1px solid var(--line)}
 .ui-dialog-title{margin:0;font-size:var(--text-lg);font-weight:700}
