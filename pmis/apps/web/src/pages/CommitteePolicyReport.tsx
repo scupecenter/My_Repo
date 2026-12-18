@@ -28,7 +28,6 @@ const ROUTES: Record<string, string> = {
  */
 export function CommitteePolicyReport() {
   const { t, i18n } = useTranslation();
-  const toast = useToast();
   const ar = i18n.language.startsWith('ar');
   const q = useCommitteePolicyReport(true);
   const [dlg, setDlg] = useState<CommitteePolicyLink | null>(null);

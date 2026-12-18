@@ -19,7 +19,6 @@ import { useToast } from '@/components/Toast';
  */
 export function ProjectLinksPage() {
   const { t, i18n } = useTranslation();
-  const toast = useToast();
   const ar = i18n.language.startsWith('ar');
   const { code = '' } = useParams();
   const q = useProjectRegisterLinks(code, true);
