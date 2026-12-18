@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
@@ -14,6 +14,7 @@ import { useExtra } from "@/lib/uiExtras";
  */
 const StampCtx = createContext<Record<string, number | undefined>>({});
 export const DashStampProvider = StampCtx.Provider;
+import { CardStamp } from "./dashboardStamp";
 
 /**
  * The shared card primitives of the dashboard (extracted from Dashboard.tsx unchanged, 0.15.98), so the follow-up
@@ -96,6 +97,7 @@ export function Card({
         </p>
       ) : null}
       {children}
+      <CardStamp testid={testid} />
     </section>
   );
 }
