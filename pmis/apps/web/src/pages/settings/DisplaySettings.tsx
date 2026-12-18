@@ -56,6 +56,8 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
+      <label className="flex items-center gap-2 text-sm">{t('tstd.display_pastemax')}<input type="number" min={10} max={5000} step={1} disabled={!can} className="input w-24" data-testid="display-default-pastemax" value={v.pastemax} onChange={(e) => setF({ ...v, pastemax: Number(e.target.value) })} /></label>
+      <FieldErr errs={errs} path="/defaults/pastemax" />
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

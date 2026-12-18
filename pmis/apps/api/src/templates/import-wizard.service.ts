@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 import { cleanCell, closest, mapColumns, type ColumnMatch, type CleanOpts, type Fix, type FixKind, type WizCol } from './import-wizard-rules';
 import { TemplatesService, type TplColumn } from './templates.service';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
-import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
+import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from './xlsx-guard';
 
 /** FR-16: the three switches of the section `import_wizard` of ui.features (migration 1423), all off by default. */
 export interface WizardSettings { auto_map: boolean; cleanup: boolean; match_lists: boolean }
