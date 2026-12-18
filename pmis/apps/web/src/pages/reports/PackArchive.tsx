@@ -5,6 +5,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { formatPackChange, rankPackChanges } from './packDiff';
 
 /**
@@ -59,21 +60,21 @@ export function PackArchivePage() {
         <input data-testid="pack-archive-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('reports.pack_to')} />
       </div>
       {items.length === 0 ? <EmptyState title={t('reports.pack_archive_empty')} /> : (
-        <table>
-          <thead><tr><th>{t('reports.pack')}</th><th>{t('reports.pack_version')}</th><th>{t('reports.pack_as_of')}</th><th>{t('reports.pack_scope')}</th><th>{t('reports.pack_kind')}</th><th>{t('reports.pack_format')}</th></tr></thead>
-          <tbody>
+        <Table className="w-full text-sm">
+          <THead><Tr><Th>{t('reports.pack')}</Th><Th>{t('reports.pack_version')}</Th><Th>{t('reports.pack_as_of')}</Th><Th>{t('reports.pack_scope')}</Th><Th>{t('reports.pack_kind')}</Th><Th>{t('reports.pack_format')}</Th></Tr></THead>
+          <TBody>
             {items.map((item) => (
-              <tr key={item.id}>
-                <td><button data-testid={`pack-archive-open-${item.id}`} onClick={() => { setOpen(item); setVersionA(null); setVersionB(null); }}>{item.pack_key}</button></td>
-                <td>{item.version_no}</td>
-                <td>{item.as_of}</td>
-                <td>{item.scope}{item.scope_ref ? ` / ${item.scope_ref}` : ''}</td>
-                <td>{item.kind}</td>
-                <td>{item.format}</td>
-              </tr>
+              <Tr key={item.id}>
+                <Td><button data-testid={`pack-archive-open-${item.id}`} onClick={() => { setOpen(item); setVersionA(null); setVersionB(null); }}>{item.pack_key}</button></Td>
+                <Td>{item.version_no}</Td>
+                <Td>{item.as_of}</Td>
+                <Td>{item.scope}{item.scope_ref ? ` / ${item.scope_ref}` : ''}</Td>
+                <Td>{item.kind}</Td>
+                <Td>{item.format}</Td>
+              </Tr>
             ))}
-          </tbody>
-        </table>
+          </TBody>
+        </Table>
       )}
       {open && (
         <section aria-label={t('reports.pack_version_detail')}>

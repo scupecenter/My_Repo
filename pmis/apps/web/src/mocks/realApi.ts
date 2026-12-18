@@ -417,6 +417,14 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/board-pack'],
   ['get', '/reports/board-packs'],
   ['post', '/reports/board-packs'],
+  // Migration 10300 (C1-9): PMO pack versions and archive (apps/api: reports/pmo-pack-versions.controller).
+  ['get', '/reports/packs/versions'],
+  ['post', '/reports/packs/versions'],
+  ['get', '/reports/packs/compare'],
+  ['get', '/reports/packs/archive'],
+  ['get', '/reports/packs/versions/:packKey/:version'],
+  ['get', '/reports/packs/archive/:id/download'],
+  ['post', '/reports/packs/archive/:id/resend'],
   ['post', '/pmo-reports/metrics/telecom/compute'],
   // Migrations 10321/11711 (C1-14): report source-index governance (apps/api: reports/report-source-governance.controller).
   ['get', '/reports/source-index'],
