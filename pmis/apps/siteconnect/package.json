@@ -1,0 +1,13 @@
+{
+  "name": "@sham/siteconnect",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test 'dist-test/*.test.js'"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
