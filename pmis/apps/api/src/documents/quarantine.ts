@@ -61,7 +61,7 @@ export function quarantineSettings(raw: unknown): QuarantineSettings {
     identity_scan_required: bool(r.identity_scan_required, d.identity_scan_required),
     identity_strip_metadata: bool(r.identity_strip_metadata, d.identity_strip_metadata),
     marketplace_require_package_scan: bool(r.marketplace_require_package_scan, d.marketplace_require_package_scan),
-    marketplace_max_package_mb: num(r.marketplace_max_package_mb, d.marketplace_max_package_mb, 1, 4096),
+    marketplace_max_package_mb: num(r.marketplace_max_package_mb, d.marketplace_max_package_mb, 1, 512), // hard ceiling: the upload gate streams at most 512 MB to disk, one at a time (Strix 2026-12-18)
     marketplace_scan_failure: r.marketplace_scan_failure === 'scan_fail' ? 'scan_fail' : d.marketplace_scan_failure,
   };
 }
@@ -125,6 +125,18 @@ export async function scanBytes(scanner: Scanner | null, bytes: Buffer): Promise
   if (!scanner) return { status: 'unscanned', signature: null, reason: 'malware scan is off (MALWARE_SCAN)' };
   try {
     const v = await scanner.scan(bytes);
+    return v.infected ? { status: 'infected', signature: v.signature ?? 'unknown' } : { status: 'clean', signature: null };
+  } catch (e) {
+    if (e instanceof ScannerUnavailable) return { status: 'unscanned', signature: null, reason: e.message };
+    throw e;
+  }
+}
+
+/** The same verdict for a package streamed from disk: the bytes never enter process memory whole. */
+export async function scanStream(scanner: Scanner | null, open: () => import('node:stream').Readable): Promise<ScanOutcome> {
+  if (!scanner) return { status: 'unscanned', signature: null, reason: 'malware scan is off (MALWARE_SCAN)' };
+  try {
+    const v = await scanner.scan(open());
     return v.infected ? { status: 'infected', signature: v.signature ?? 'unknown' } : { status: 'clean', signature: null };
   } catch (e) {
     if (e instanceof ScannerUnavailable) return { status: 'unscanned', signature: null, reason: e.message };

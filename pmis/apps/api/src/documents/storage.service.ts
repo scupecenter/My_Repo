@@ -307,6 +307,17 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
+   * A user package already scanned by the caller from its temp file on disk (marketplace
+   * release, Strix 2026-12-18): encrypted streaming from the file, never loaded whole into
+   * memory, with the caller's verdict recorded on the envelope exactly as put() records its
+   * own ('pending_rescan' keeps the object quarantined until a rescan passes).
+   */
+  async putFileScanned(key: string, path: string, size: number, scan: 'clean' | 'pending_rescan'): Promise<void> {
+    checkKey(key);
+    await this.encryptAndStore(key, createReadStream(path), size, scan);
+  }
+
+  /**
    * Content Sham PMIS generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.

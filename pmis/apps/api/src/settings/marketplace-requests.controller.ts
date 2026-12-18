@@ -1,11 +1,38 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, CallHandler, Controller, ExecutionContext, Get, Headers, HttpCode, Injectable, NestInterceptor, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
+import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { diskStorage } from 'multer';
+import { Observable, finalize } from 'rxjs';
+import { problems } from '../common/problem';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { MarketplaceRequestsService } from './marketplace-requests.service';
+
+/**
+ * One package upload at a time, process-wide (Strix 2026-12-18): a release package may be
+ * 512 MB, so it is streamed to a private temp directory on disk, never held in memory, and a
+ * second concurrent upload is refused with 429 instead of multiplying disk (or memory) use.
+ * The temp directory is removed when the request finishes, whatever the outcome.
+ */
+@Injectable()
+class PackageUploadGate implements NestInterceptor {
+  private static inFlight = 0;
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (PackageUploadGate.inFlight >= 1) throw problems.rateLimited(30);
+    PackageUploadGate.inFlight += 1;
+    const req = ctx.switchToHttp().getRequest<{ file?: { path?: string } }>();
+    return next.handle().pipe(finalize(() => {
+      PackageUploadGate.inFlight -= 1;
+      const path = req.file?.path;
+      if (path) void fs.rm(dirname(path), { recursive: true, force: true }).catch(() => undefined);
+    }));
+  }
+}
 
 /**
  * FT-32 PART 2 (contract 0.15.5073, migrations 9401/9402): the App Marketplace approval workflow (requester / approver /
@@ -72,10 +99,23 @@ export class MarketplaceRequestsController {
     return this.svc.recordRelease(body);
   }
 
-  /** Item 7: the package itself, hashed and scanned by the server (multipart file + meta JSON). */
+  /** Item 7: the package itself, hashed and scanned by the server (multipart file + meta JSON).
+   * Streamed to a private temp directory (mode 0700) under the gate above: at most one upload
+   * and at most 512 MB on disk, 0 bytes of package held in process memory. */
   @Post('releases/package')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 512 * 1024 * 1024, files: 1, fields: 10, parts: 12 } }))
-  recordReleasePackage(@Auth() auth: AuthContext, @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
+  @UseInterceptors(
+    PackageUploadGate,
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          fs.mkdtemp(join(tmpdir(), 'sham-pkg-')).then((dir) => cb(null, dir), (e: Error) => cb(e, ''));
+        },
+        filename: (_req, _file, cb) => cb(null, randomUUID()),
+      }),
+      limits: { fileSize: 512 * 1024 * 1024, files: 1, fields: 10, parts: 12 },
+    }),
+  )
+  recordReleasePackage(@Auth() auth: AuthContext, @UploadedFile() file: { path: string; size: number; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
     void auth;
     return this.svc.recordReleasePackage(file, body?.meta);
   }

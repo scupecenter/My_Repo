@@ -1,4 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { createReadStream, promises as fs } from 'node:fs';
+import { dirname } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
@@ -10,7 +13,7 @@ import {
   marketplaceReleaseRescanSchema, marketplaceRequestPostSchema, marketplaceWithdrawSchema,
 } from './marketplace-requests.schema';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { quarantineSettings, scanBytes, scannerFromConfig, sha256Hex } from '../documents/quarantine';
+import { quarantineSettings, scanBytes, scannerFromConfig, scanStream, sha256Hex } from '../documents/quarantine';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 
 /**
@@ -124,41 +127,60 @@ export class MarketplaceRequestsService {
    * refused and nothing is recorded or stored; an unavailable scanner records scan_pending (or scan_fail,
    * by setting) with the package held encrypted until the rescan door passes it.
    */
-  async recordReleasePackage(file: { buffer: Buffer; originalname: string } | undefined, metaRaw: unknown): Promise<{ id: string; scan_status: string; fingerprint: string }> {
-    await this.requireSystemAdmin();
-    if (!file || !file.buffer?.length) {
-      throw problems.validation([{ path: '/file', code: 'required', message: 'Upload the release package as the multipart field "file".' }]);
-    }
-    let meta: unknown = metaRaw;
-    if (typeof metaRaw === 'string') {
-      try { meta = JSON.parse(metaRaw); } catch { throw problems.validation([{ path: '/meta', code: 'invalid', message: 'The meta field is a JSON object.' }]); }
-    }
-    const b = parse(marketplaceReleasePostSchema, meta);
-    const cfg = await this.quarantineCfg();
-    if (file.buffer.length > cfg.marketplace_max_package_mb * 1024 * 1024) {
-      throw problems.validation([{ path: '/file', code: 'file_too_large', message: `A release package may be ${cfg.marketplace_max_package_mb} MB at most (Settings > File protection).` }]);
-    }
-    const fingerprint = sha256Hex(file.buffer);
-    const verdict = await scanBytes(scannerFromConfig(this.config.scan), file.buffer);
-    if (verdict.status === 'infected') {
-      throw problems.validation([{ path: '/file', code: 'malware', message: `The virus scan found malware (${verdict.signature}): the release was not recorded.` }]);
-    }
-    const scanStatus = verdict.status === 'clean' ? 'scan_pass' : cfg.marketplace_scan_failure;
-    const scanResult = verdict.status === 'clean'
-      ? `clamd: clean, sha256 ${fingerprint}, ${file.buffer.length} bytes`
-      : `clamd: no verdict (${verdict.reason}); held encrypted for rescan`;
-    const key = newObjectKey('imports');
-    await this.storage.store.put(key, file.buffer);
+  async recordReleasePackage(file: { path: string; size: number; originalname: string } | undefined, metaRaw: unknown): Promise<{ id: string; scan_status: string; fingerprint: string }> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT public.admin_record_marketplace_release_v2(${b.card_key}, ${b.version}, ${key}::text, ${file.buffer.length}::bigint, ${fingerprint}::text,
-          ${b.compat_min ?? null}, ${b.compat_max ?? null}, ${b.changelog_en ?? null}, ${b.changelog_ar ?? null},
-          ${scanStatus}::text, ${scanResult}::text, ${b.depends_on ?? null}::text[], ${b.conflicts ?? null}::text[],
-          ${b.settings_snapshot ? JSON.stringify(b.settings_snapshot) : null}::jsonb, ${b.reason}::text) AS id`);
-      return { id: rows[0]!.id, scan_status: scanStatus, fingerprint };
-    } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
-      throw e;
+      await this.requireSystemAdmin();
+      if (!file || !file.path || !file.size) {
+        throw problems.validation([{ path: '/file', code: 'required', message: 'Upload the release package as the multipart field "file".' }]);
+      }
+      let meta: unknown = metaRaw;
+      if (typeof metaRaw === 'string') {
+        try { meta = JSON.parse(metaRaw); } catch { throw problems.validation([{ path: '/meta', code: 'invalid', message: 'The meta field is a JSON object.' }]); }
+      }
+      const b = parse(marketplaceReleasePostSchema, meta);
+      const cfg = await this.quarantineCfg();
+      if (file.size > cfg.marketplace_max_package_mb * 1024 * 1024) {
+        throw problems.validation([{ path: '/file', code: 'file_too_large', message: `A release package may be ${cfg.marketplace_max_package_mb} MB at most (Settings > File protection).` }]);
+      }
+      // Streamed from the private temp file the upload gate wrote (Strix 2026-12-18): the
+      // package is hashed, scanned and stored encrypted without ever being held whole in
+      // process memory, however large it is up to the 512 MB ceiling.
+      const fingerprint = await new Promise<string>((resolve, reject) => {
+        const hash = createHash('sha256');
+        let seen = 0;
+        const src = createReadStream(file.path);
+        src.on('data', (c: Buffer) => { seen += c.length; hash.update(c); });
+        src.on('error', reject);
+        src.on('end', () => (seen === file.size ? resolve(hash.digest('hex')) : reject(new Error('package size changed while hashing'))));
+      });
+      const scanner = scannerFromConfig(this.config.scan);
+      const verdict = await scanStream(scanner, () => createReadStream(file.path));
+      if (verdict.status === 'infected') {
+        throw problems.validation([{ path: '/file', code: 'malware', message: `The virus scan found malware (${verdict.signature}): the release was not recorded.` }]);
+      }
+      const scanStatus = verdict.status === 'clean' ? 'scan_pass' : cfg.marketplace_scan_failure;
+      const scanResult = verdict.status === 'clean'
+        ? `clamd: clean, sha256 ${fingerprint}, ${file.size} bytes`
+        : `clamd: no verdict (${verdict.reason}); held encrypted for rescan`;
+      const key = newObjectKey('imports');
+      // Envelope verdict mirrors ProtectedStorage.put(): no scanner configured records
+      // 'clean' (scan off is a deployment choice), a configured scanner with no verdict
+      // quarantines the object as 'pending_rescan' until a rescan passes.
+      await this.storage.store.putFileScanned(key, file.path, file.size, verdict.status === 'clean' || !scanner ? 'clean' : 'pending_rescan');
+      try {
+        const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT public.admin_record_marketplace_release_v2(${b.card_key}, ${b.version}, ${key}::text, ${file.size}::bigint, ${fingerprint}::text,
+            ${b.compat_min ?? null}, ${b.compat_max ?? null}, ${b.changelog_en ?? null}, ${b.changelog_ar ?? null},
+            ${scanStatus}::text, ${scanResult}::text, ${b.depends_on ?? null}::text[], ${b.conflicts ?? null}::text[],
+            ${b.settings_snapshot ? JSON.stringify(b.settings_snapshot) : null}::jsonb, ${b.reason}::text) AS id`);
+        return { id: rows[0]!.id, scan_status: scanStatus, fingerprint };
+      } catch (e) {
+        await this.storage.store.remove(key).catch(() => undefined);
+        throw e;
+      }
+    } finally {
+      // The private temp directory (and the plaintext package in it) never outlives the request.
+      if (file?.path) await fs.rm(dirname(file.path), { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
