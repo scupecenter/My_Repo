@@ -5,10 +5,12 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-18 (GitHub API, `branches/main/protection`), after the change below:
+Measured live on 2026-12-18 (GitHub API, `branches/main/protection`), after the changes below:
 9 required checks, `strict=false`, required approving reviews 0, code-owner reviews not
-required, `enforce_admins=false`, required signatures off, conversation resolution required,
-force-push and branch deletion forbidden, no rulesets.
+required, dismiss stale approvals on (preparatory while the count is 0), `enforce_admins=true`
+(applied 2026-12-18 once the nine required contexts were measured green on `main` itself and
+the last ten merges were all green on them), required signatures off, conversation resolution
+required, force-push and branch deletion forbidden, no rulesets.
 
 ## Required status checks (exact names)
 
@@ -47,11 +49,20 @@ which is worse than the gate being advisory for one more merge cycle:
 14. `ast-grep + hadolint (structural and Dockerfile lint gate)` — the job exists only on
     #4060; it does not exist on `main` yet. Require it with items 10–13 after #4060 merges.
 15. `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL.
-    `codeql.yml` is on `main` and reports on every pull request, but the job still carries
-    `continue-on-error: true`, and carriers based before 2026-12-08 do not carry the file at
-    all. Sequence: remove `continue-on-error` in a carrier that carries `codeql.yml`
-    (after #4060 is restacked onto current `main` it will), let it merge, then require the
-    three contexts once open carriers have been restacked past 2026-12-08.
+    `continue-on-error: true` was removed from the Analyze job on this carrier (#4060) on
+    2026-12-18 (TEST2-39): this carrier's old base predates `codeql.yml`, so the file was
+    added here byte-identical to `main` except the removed line and its header comment.
+    Restack note: merging current `main` into this branch conflicts add/add on
+    `.github/workflows/codeql.yml`; resolve by keeping this carrier's version (no
+    `continue-on-error`). The three contexts are still not required yet: carriers based
+    before 2026-12-08 do not carry the file at all (measured 2026-12-18: #430 and #452
+    heads have no Analyze check-runs and no `codeql.yml` in tree), so requiring them today
+    would hang those pull requests forever. Require the three contexts after this carrier
+    merges and open carriers have been restacked past 2026-12-08.
+16. `Changed areas` — a detection job, not a gate, and absent from older `ci.yml` versions
+    (measured 2026-12-18: no such check-run on the #452 head), so it is not required.
+    `Performance budgets (warn-first)` stays warn-first by design (see below) and is
+    likewise absent from older `ci.yml` versions.
 
 ## Other protection settings
 
@@ -68,11 +79,14 @@ which is worse than the gate being advisory for one more merge cycle:
   second identity exists the count stays 0 by necessity, not by preference. When it exists:
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
-- `enforce_admins`: **on, once the required checks are green on `main` itself**. Today
-  required contexts have been measured red on a `main` push while green on the merged
-  carrier's head; binding admins now would remove the owner's ability to merge a repair
-  carrier past a red context that the repair itself fixes. Turn it on in the same action as
-  items 10–14, when the full required list reports green on `main`.
+- `enforce_admins`: **on since 2026-12-18 (TEST2-52)**. Applied after measuring the nine
+  required contexts green on `main` itself (7 success, API/Web completing, 0 failure at
+  measurement) and the last ten merges all green on the required contexts with 0 reviews,
+  so binding admins does not hang the merging flow that already merges only on full green;
+  it removes the admin bypass for direct pushes and for merging past a red or missing
+  required context or an unresolved conversation. If a required context breaks on `main`
+  for an external reason and blocks a repair merge, the owner can lift it for that merge
+  and re-apply it immediately after; that exception is recorded here so it is explicit.
 - Required signed commits: owner decision (needs signing keys on every machine that pushes);
   recorded here as not yet required, not silently assumed.
 - Keep: conversation resolution required, force-push forbidden, branch deletion forbidden,
