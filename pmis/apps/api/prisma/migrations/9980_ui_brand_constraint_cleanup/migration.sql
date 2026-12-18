@@ -5,12 +5,13 @@
 --   * users.ui_brand is one of current, sapphire, executive, field, obsidian, sahara, primer (null = the organization default).
 --   * settings ui.identity default_brand is one of the same values.
 --   * Migration 8857 already moved the user rows and the settings default away from the old value and rebuilt the
---     constraint and ui_brands() without it; migration 9979 (PR #3876) moves the current design to 'sapphire'.
---     This migration is the explicit removal: it re-asserts the value list without the old value and moves any row
---     that still carries it to the current design ('sapphire'), so no live row can keep the old value.
---   * Merge after PR #3876: 9979 must have run first. While 'sham' is still a valid design (9979 not applied),
---     this migration refuses to run (see the guard below) instead of dropping 'sham' from the allowed list
---     under live rows. On a fresh install migrations run in numeric order, so 9979 always precedes 9980.
+--     constraint and ui_brands() without it; migration 9731 (merged on main) already moved the current
+--     design to 'sapphire' and removed 'sham' from ui_brands(), so this migration has no open-PR
+--     predecessor (Strix 2026-12-18: the earlier #3876/9979 dependency is already satisfied on main;
+--     9979 on main is force_row_level_security). This migration is the explicit removal: it re-asserts
+--     the value list without the old value and moves any row that still carries it to 'sapphire'.
+--   * Fail-safe guard kept: while 'sham' is still a valid design (a database that has not applied
+--     9731), this migration refuses to run instead of dropping 'sham' under live rows.
 -- No table, grant, role or permission change. No API code change: the brands the API returns come from
 -- ui_brands(); the API-side brand list is updated by PR #3876.
 
@@ -24,33 +25,33 @@ BEGIN
   END IF;
 END $$;
 
--- Precondition: 9979 (PR #3876) first.
+-- Precondition: 9731 (merged) first.
 DO $$
 BEGIN
   IF ('sham' = ANY (public.ui_brands())) THEN
-    RAISE EXCEPTION '9980: migration 9979 (PR #3876) has not run yet: ''sham'' is still a valid design; merge #3876 first';
+    RAISE EXCEPTION '9980: migration 9731 has not run yet: ''sham'' is still a valid design; apply 9731 first';
   END IF;
 END $$;
 
 -- Live rows (safety net; migration 8857 already moved them, none are expected).
-UPDATE users SET ui_brand = 'sapphire', updated_at = now() WHERE ui_brand = 'aljeel';
+UPDATE public.users SET ui_brand = 'sapphire', updated_at = now() WHERE ui_brand = 'aljeel';
 
-UPDATE settings SET value = jsonb_set(value, '{default_brand}', '"sapphire"'::jsonb), updated_at = now()
+UPDATE public.settings SET value = jsonb_set(value, '{default_brand}', '"sapphire"'::jsonb), updated_at = now()
  WHERE key = 'ui.identity' AND value ->> 'default_brand' = 'aljeel';
 
 -- Value list.
-ALTER TABLE users DROP CONSTRAINT users_ui_brand_check;
-ALTER TABLE users ADD CONSTRAINT users_ui_brand_check
+ALTER TABLE public.users DROP CONSTRAINT users_ui_brand_check;
+ALTER TABLE public.users ADD CONSTRAINT users_ui_brand_check
   CHECK (ui_brand IS NULL OR ui_brand IN ('current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'));
 
 -- ui_brands().
-CREATE OR REPLACE FUNCTION ui_brands() RETURNS text[]
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+CREATE OR REPLACE FUNCTION public.ui_brands() RETURNS text[]
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']::text[]
 $$;
 
 -- Column comment.
-COMMENT ON COLUMN users.ui_brand IS '0130/0164: the UI design the user chose (current, sapphire, executive, field, obsidian, sahara, primer); null = follow the organization default (setting ui.identity). Written only by idm_update_own_profile.';
+COMMENT ON COLUMN public.users.ui_brand IS '0130/0164: the UI design the user chose (current, sapphire, executive, field, obsidian, sahara, primer); null = follow the organization default (setting ui.identity). Written only by idm_update_own_profile.';
 
 -- Self-check.
 DO $$
@@ -58,9 +59,9 @@ DECLARE
   n int;
   cdef text;
 BEGIN
-  SELECT count(*) INTO n FROM users WHERE ui_brand = 'aljeel';
+  SELECT count(*) INTO n FROM public.users WHERE ui_brand = 'aljeel';
   IF n > 0 THEN RAISE EXCEPTION '9980: % users rows still carry the old design value', n; END IF;
-  SELECT count(*) INTO n FROM settings WHERE key = 'ui.identity' AND value ->> 'default_brand' = 'aljeel';
+  SELECT count(*) INTO n FROM public.settings WHERE key = 'ui.identity' AND value ->> 'default_brand' = 'aljeel';
   IF n > 0 THEN RAISE EXCEPTION '9980: the ui.identity setting still carries the old design value'; END IF;
   IF NOT ('sapphire' = ANY (public.ui_brands())) THEN RAISE EXCEPTION '9980: ui_brands() does not list sapphire'; END IF;
   IF NOT ('primer' = ANY (public.ui_brands())) THEN RAISE EXCEPTION '9980: ui_brands() does not list primer'; END IF;
