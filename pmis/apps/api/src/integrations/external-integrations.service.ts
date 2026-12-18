@@ -834,7 +834,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       if (!(e instanceof Error) || !e.message.includes('404')) {
         return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
-          status: 'failed', error: e.message,
+          status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
         })}::jsonb, ${b.reason}::text) AS r`);
       }
     }
@@ -907,7 +907,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         title: 'Meeting recording / transcript ready',
         text: [out.recording_url ? `Recording: ${String(out.recording_url)}` : '', out.transcript_url ? `Transcript: ${String(out.transcript_url)}` : ''].filter(Boolean).join('\n'),
         reason: b.reason,
-      }).catch(() => undefined);
+      }).catch((e: unknown) => {
+        this.log.warn(`teams post-minutes notify failed: ${e instanceof Error ? e.message : 'unknown'}`);
+      });
     }
     return synced;
   }
@@ -934,7 +936,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
       if (error === null) sent += 1; else failed += 1;
       await this.door(Prisma.sql`SELECT teams_message_mark(${String(m.id)}::uuid,
-        ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched'}::text) AS r`).catch(() => undefined);
+        ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched'}::text) AS r`)
+        .catch((e: unknown) => {
+          this.log.warn(`teams message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
     }
     let meetings = 0;
     for (const id of meetingIds) {
@@ -979,10 +984,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         });
         await this.doorJob(Prisma.sql`SELECT teams_message_mark_job(${String(m.id)}::uuid,
           ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched by scheduler'}::text) AS r`, 'teams_dispatch')
-          .catch(() => undefined);
+          .catch((e: unknown) => {
+            this.log.warn(`teams scheduler message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+          });
       }
       for (const id of meetingIds) {
-        await this.teamsMeetingCreateSystem(id, s.config, env).catch(() => undefined);
+        await this.teamsMeetingCreateSystem(id, s.config, env).catch((e: unknown) => {
+          this.log.warn(`teams scheduler meeting create failed for ${id}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
       }
     } catch (e) {
       this.log.warn(`teams dispatch scheduler failed: ${e instanceof Error ? e.message : 'unknown'}`);
@@ -1011,7 +1020,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       await this.doorJob(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
         status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
-      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch').catch(() => undefined);
+      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch').catch((e2: unknown) => {
+        this.log.warn(`teams scheduler meeting mark failed for ${meetingId}: ${e2 instanceof Error ? e2.message : 'unknown'}`);
+      });
     }
   }
 
