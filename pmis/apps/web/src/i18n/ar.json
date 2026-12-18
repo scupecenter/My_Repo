@@ -12650,7 +12650,7 @@
     "s_ok": "سليم",
     "s_degraded": "متدهور",
     "s_down": "متوقف",
-    "c_database": "قاعدة البيانات",
+    "c_migrations": "الهجرات", "c_storage": "تخزين الملفات", "c_pdf": "محرك PDF (Chromium)", "v_missing": "غير مثبّت", "v_off": "مُطفأ", "v_behind": "متأخر", "v_unmanaged": "غير مُدار", "c_database": "قاعدة البيانات",
     "c_mail": "البريد",
     "c_integrity": "سلامة السجلات",
     "c_jobs": "المهام (24 ساعة)",

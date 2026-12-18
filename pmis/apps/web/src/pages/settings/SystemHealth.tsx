@@ -23,7 +23,7 @@ export function SystemHealth() {
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
   const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
-  const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
+  const checks = ['database', 'migrations', 'storage', 'pdf', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
       <div className="flex flex-wrap items-start justify-between gap-2">

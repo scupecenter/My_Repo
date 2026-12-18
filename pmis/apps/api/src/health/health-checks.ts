@@ -10,7 +10,7 @@ export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
 export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
 /** ok: a Chromium binary was found. missing: none found (the PDF engine is optional). */
-export type PdfWord = 'ok' | 'missing';
+export type PdfWord = 'ok' | 'missing' | 'off';
 
 /** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
 export const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
@@ -87,6 +87,7 @@ export class HealthChecks {
   }
 
   pdf(): PdfWord {
+    if (process.env.PDF_ENGINE === 'off') return 'off';
     const own = process.env.PDF_CHROMIUM_PATH?.trim();
     for (const p of own ? [own, ...PDF_CHROMIUM_CANDIDATES] : PDF_CHROMIUM_CANDIDATES) {
       try {

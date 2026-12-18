@@ -31,6 +31,9 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
  */
 
 /** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
+/** The operator switch the installer records (PDF_ENGINE=off in sham.env): off means no render at all, even with a binary present. */
+export const pdfEngineEnabled = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_ENGINE !== 'off';
+
 export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
 
 export const PDF_NO_SANDBOX_WARNING =
@@ -44,6 +47,7 @@ export class PdfService {
 
   /** The browser binary, or null when none is installed. */
   binary(): string | null {
+    if (!pdfEngineEnabled()) return null;
     const own = process.env.PDF_CHROMIUM_PATH?.trim();
     if (own) return existsSync(own) ? own : null;
     return CANDIDATES.find((p) => existsSync(p)) ?? null;
@@ -53,10 +57,17 @@ export class PdfService {
     return this.binary() !== null;
   }
 
+  /** The state Settings and the health door show: off by the operator, missing (not installed), or ok with the binary in use. */
+  status(): { state: 'off' | 'missing' | 'ok'; binary: string | null } {
+    if (!pdfEngineEnabled()) return { state: 'off', binary: null };
+    const bin = this.binary();
+    return bin ? { state: 'ok', binary: bin } : { state: 'missing', binary: null };
+  }
+
   /** `html` is a complete document body fragment or page; it is wrapped with the page rules, the content policy and the footer. */
   async renderHtml(html: string, opts: PdfOptions = {}): Promise<Buffer> {
     const bin = this.binary();
-    if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+    if (!bin) throw new ProblemException(503, 'internal_error', { detail: pdfEngineEnabled() ? PDF_UNAVAILABLE_DETAIL : 'The PDF engine is switched off on this server (PDF_ENGINE=off). A System Admin can turn it on in the server environment and restart the API.' });
     await this.slot();
     const dir = await mkdtemp(join(tmpdir(), 'pmis-pdf-'));
     try {

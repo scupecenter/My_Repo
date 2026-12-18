@@ -12533,7 +12533,7 @@
     "s_ok": "OK",
     "s_degraded": "Degraded",
     "s_down": "Down",
-    "c_database": "Database",
+    "c_migrations": "Migrations", "c_storage": "File storage", "c_pdf": "PDF engine (Chromium)", "v_missing": "Not installed", "v_off": "Off", "v_behind": "Behind", "v_unmanaged": "Unmanaged", "c_database": "Database",
     "c_mail": "Mail",
     "c_integrity": "Log integrity",
     "c_jobs": "Jobs (24 hours)",
