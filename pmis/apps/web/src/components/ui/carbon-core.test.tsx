@@ -11,7 +11,7 @@ describe('carbon colour/identity profile', () => {
   it('is the seventh design, applies as data-brand, and is remembered', () => {
     expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']);
     expect(isBrand('carbon')).toBe(true);
-    expect(BRAND_SWATCHES.carbon.accent).toBe('#0969DA');
+    expect(BRAND_SWATCHES.carbon.accent).toBe('#0F62FE');
     applyBrand('carbon');
     expect(document.documentElement.getAttribute('data-brand')).toBe('carbon');
     expect(savedBrand()).toBe('carbon');

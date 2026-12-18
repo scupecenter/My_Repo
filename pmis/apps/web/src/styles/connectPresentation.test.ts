@@ -50,7 +50,7 @@ describe('Connect presentation alignment', () => {
     expect(mobile).toContain('[data-connect-surface] .chip{min-height:44px}');
   });
   it('preserves identity: IBM Plex Sans Arabic face, dark theme block and every switchable design stay in tokens', () => {
-    expect(tokens).toContain('--font:"IBM Plex Sans Arabic"');
+    expect(tokens).toContain('--font:"IBM Plex Sans","IBM Plex Sans Arabic"');
     expect(tokens).toContain('[data-theme=dark]');
     for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']) {
       expect(brands).toContain(`'${b}'`);

@@ -63,7 +63,7 @@ export const BRAND_SWATCHES: Record<Brand, BrandSwatch> = {
     bg: '#FAF7F2', card: 'oklch(1 0 0)', line: 'oklch(0.913 0 0)', ink: 'oklch(0.205 0 0)', mute: 'oklch(0.439 0 0)',
   },
   carbon: {
-    side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#0F62FE',
+    side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#4589FF',
     accent: '#0F62FE', accentInk: '#FFFFFF', accentSoft: '#D0E2FF', accentText: '#0043CE',
     bg: '#F4F4F4', card: '#FFFFFF', line: '#E0E0E0', ink: '#161616', mute: '#525252',
   },

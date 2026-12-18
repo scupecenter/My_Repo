@@ -56,7 +56,7 @@ function ProductNameCard({ canEdit }: { canEdit: boolean }) {
  * listed from BRANDS never renders without a preview. Status colours are never part of a profile.
  */
 export const CARBON_PREVIEW_SWATCH: BrandSwatch = {
-  side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#0F62FE',
+  side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#4589FF',
   accent: '#0F62FE', accentInk: '#FFFFFF', accentSoft: '#D0E2FF', accentText: '#0043CE',
   bg: '#F4F4F4', card: '#FFFFFF', line: '#E0E0E0', ink: '#161616', mute: '#525252',
 };
