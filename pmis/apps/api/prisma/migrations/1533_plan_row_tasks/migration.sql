@@ -32,7 +32,7 @@ ALTER TABLE daily_plan_row_tasks OWNER TO pmis_definer;
 REVOKE ALL ON daily_plan_row_tasks FROM PUBLIC;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON public.daily_plan_row_tasks FROM pmis_app'; END IF;
+  EXECUTE format('REVOKE ALL ON public.daily_plan_row_tasks FROM %s', CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.daily_plan_row_tasks TO pmis_reset_owner'; END IF;
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON daily_plan_row_tasks TO pmis_definer;
@@ -55,8 +55,8 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''daily_plan_row_tasks''' IN def) = 0 THEN
-    IF position('''site_snapshots'', ''import_batch_rows''];'' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded tail was not found'; END IF;
-    EXECUTE replace(def, '''site_snapshots'', ''import_batch_rows''];'', '''site_snapshots'', ''import_batch_rows'', ''daily_plan_row_tasks''];'');
+    IF position($q$'site_snapshots', 'import_batch_rows'];$q$ IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded tail was not found'; END IF;
+    EXECUTE replace(def, $q$'site_snapshots', 'import_batch_rows'];$q$, $q$'site_snapshots', 'import_batch_rows', 'daily_plan_row_tasks'];$q$);
   END IF;
 END $$;
 

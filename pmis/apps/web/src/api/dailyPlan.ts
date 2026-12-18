@@ -70,12 +70,12 @@ export const useSetDailyPlanSettings = () => {
 
 /** 1534 (PW-1): the work type and the task checklist of one plan row. */
 export const useRowTasks = (row: string | null | undefined) =>
-  useQuery({ queryKey: ['daily-plan-row-tasks', row], enabled: !!row, queryFn: () => api.get<DailyPlanRowTasks>(`/daily-plans/rows/${row}/tasks`) });
+  useQuery({ queryKey: ['daily-plan-row-tasks', row], enabled: !!row, queryFn: () => api.get<DailyPlanRowTasks>(`/daily-plans/plan-rows/${row}/tasks`) });
 export function useRowTaskOps(row: string) {
   const qc = useQueryClient();
   const opts = { onSettled: () => { void qc.invalidateQueries({ queryKey: ['daily-plan-row-tasks', row] }); void refresh(qc); } };
   return {
-    setType: useMutation<DailyPlanRowTasks, ApiError, { work_type: string | null }>({ mutationFn: (body) => api.put(`/daily-plans/rows/${row}/work-type`, { body }), ...opts }),
-    setTask: useMutation<DailyPlanRowTasks, ApiError, { task: string; selected: boolean }>({ mutationFn: ({ task, selected }) => api.put(`/daily-plans/rows/${row}/tasks/${task}`, { body: { selected } }), ...opts }),
+    setType: useMutation<DailyPlanRowTasks, ApiError, { work_type: string | null }>({ mutationFn: (body) => api.put(`/daily-plans/plan-rows/${row}/work-type`, { body }), ...opts }),
+    setTask: useMutation<DailyPlanRowTasks, ApiError, { task: string; selected: boolean }>({ mutationFn: ({ task, selected }) => api.put(`/daily-plans/plan-rows/${row}/tasks/${task}`, { body: { selected } }), ...opts }),
   };
 }

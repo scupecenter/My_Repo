@@ -14345,7 +14345,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/daily-plans/rows/{row_id}/tasks": {
+    "/daily-plans/plan-rows/{row_id}/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -14365,7 +14365,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/daily-plans/rows/{row_id}/work-type": {
+    "/daily-plans/plan-rows/{row_id}/work-type": {
         parameters: {
             query?: never;
             header?: never;
@@ -14385,7 +14385,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/daily-plans/rows/{row_id}/tasks/{task_id}": {
+    "/daily-plans/plan-rows/{row_id}/tasks/{task_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -54740,10 +54740,21 @@ export interface components {
                 procurement?: boolean;
                 /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
                 access?: boolean;
+            };
             /** @description 1534 (PW-1). Optional (absent keeps the stored value): the work types of a plan row, each a stage code. Empty = one work type per stage of each stream. */
             work_types?: {
                 /** @description The stage code (for example MS3). */
-            };
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                stream?: string | null;
+            }[];
+            /** @description 1534. Optional, true by default: choosing a work type ticks every task of that stage that is still to do. */
+            select_all_default?: boolean;
+            /** @description 1534. Optional, true by default: unfinished ticked tasks are copied to the next working day. */
+            carry_over?: boolean;
+            /** @description 1534. Optional, true by default: the checklist shows a ready dot per task. */
+            ready_check?: boolean;
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
             version: number;

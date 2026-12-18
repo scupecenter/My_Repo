@@ -21,7 +21,7 @@ describe("PW-1 plan row to work link", () => {
     for (const d of doors) expect(sql, `${d} is not defined in any migration`).toMatch(new RegExp(`${d}\\s*[(']`));
   });
   it('every route of the controller is in the contract', () => {
-    const routes: [string, string][] = [["get", "/daily-plans/rows/:rowId/tasks"], ["put", "/daily-plans/rows/:rowId/work-type"], ["put", "/daily-plans/rows/:rowId/tasks/:taskId"]];
+    const routes: [string, string][] = [["get", "/daily-plans/plan-rows/:rowId/tasks"], ["put", "/daily-plans/plan-rows/:rowId/work-type"], ["put", "/daily-plans/plan-rows/:rowId/tasks/:taskId"]];
     for (const [method, path] of routes) {
       const pattern = path.split('/').map((s) => (s.startsWith(':') ? '\\{[^}]+\\}' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/');
       expect(new RegExp(`^  ${pattern}:`, 'm').test(contract), `${method} ${path} is not in openapi.yaml`).toBe(true);

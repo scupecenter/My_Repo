@@ -20,9 +20,9 @@ No separate spec document covers this slice; this note is its spec.
 - PUT /rows/:rowId/tasks/:taskId (`apps/api/src/daily-plan/daily-plan.controller.ts`)
 
 ## Contract paths added
-- /daily-plans/rows/{row_id}/tasks
-- /daily-plans/rows/{row_id}/work-type
-- /daily-plans/rows/{row_id}/tasks/{task_id}
+- /daily-plans/plan-rows/{row_id}/tasks
+- /daily-plans/plan-rows/{row_id}/work-type
+- /daily-plans/plan-rows/{row_id}/tasks/{task_id}
 
 ## Schema models added
 - none

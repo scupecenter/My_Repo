@@ -46,17 +46,17 @@ export class DailyPlanController {
   }
 
   /** 1534 (PW-1): the work type and the task checklist of one plan row. */
-  @Get('rows/:rowId/tasks')
+  @Get('plan-rows/:rowId/tasks')
   rowTasks(@Param('rowId') row: string) {
     return this.svc.rowTasks(row);
   }
 
-  @Put('rows/:rowId/work-type')
+  @Put('plan-rows/:rowId/work-type')
   setRowWorkType(@Param('rowId') row: string, @Body() body: unknown) {
     return this.svc.setRowWorkType(row, body);
   }
 
-  @Put('rows/:rowId/tasks/:taskId')
+  @Put('plan-rows/:rowId/tasks/:taskId')
   setRowTask(@Param('rowId') row: string, @Param('taskId') task: string, @Body() body: unknown) {
     return this.svc.setRowTask(row, task, body);
   }
