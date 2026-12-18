@@ -104,7 +104,7 @@ CREATE OR REPLACE FUNCTION public.reg_save_record(p_key text, p_id uuid, p_versi
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
   actor uuid := public.app_actor(); d public.register_definitions%ROWTYPE; s public.sites%ROWTYPE; r public.register_records%ROWTYPE; rid uuid; before jsonb;
@@ -189,7 +189,7 @@ CREATE OR REPLACE FUNCTION public.reg_new_version(p_record uuid, p_version integ
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE actor uuid := public.app_actor(); r public.register_records%ROWTYPE; rid uuid; d public.register_definitions%ROWTYPE; cnt int; derived text[];
 BEGIN
@@ -225,7 +225,7 @@ CREATE OR REPLACE FUNCTION public.reg_list_value(p_catalogue text, p_text text)
  RETURNS text
  LANGUAGE sql
  STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ SET search_path TO 'pg_catalog', 'public'
 AS $function$
   SELECT coalesce(public.list_pick(p_catalogue, p_text),
                   CASE WHEN (SELECT c.allow_other FROM public.list_catalogues c WHERE c.code = p_catalogue) AND char_length(btrim(p_text)) <= 200 THEN btrim(p_text) END,
