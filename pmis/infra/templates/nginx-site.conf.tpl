@@ -84,6 +84,20 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 1m;
   }
+  # TEST2-20261218-03: upload/visual paths whose API limits exceed 25 MB (messages 100 MB,
+  # snag photos 200 MB, documents HARD_MAX, visual-inspection 56 MB JSON) get a matching
+  # body cap with a stricter request limit; every other API path keeps 25m below.
+  location ~ ^/api/v1/(messages|snags|snag-types|documents|tasks|ai/visual-inspection|ai/doc-reading)(/|$) {
+    limit_req zone=@@SYSTEM_NGINX_API_ZONE@@ burst=10 nodelay;
+    limit_conn @@SYSTEM_NGINX_CONN_ZONE@@ 50;
+    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 210m;
+  }
   location /api/ {
     limit_req zone=@@SYSTEM_NGINX_API_ZONE@@ burst=60 nodelay;
     limit_conn @@SYSTEM_NGINX_CONN_ZONE@@ 50;

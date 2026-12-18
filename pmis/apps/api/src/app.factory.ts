@@ -42,9 +42,19 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     });
   });
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
-  app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
+  // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
+  // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
+  // a request with no cookie and no bearer token never makes the server buffer megabytes.
+  const largeBodyPreLimit = createPreLimiter(30);
+  const largeBodyPrecheck = (req: Request, res: Response, next: NextFunction): void => {
+    const hasCredential = Boolean(req.headers.cookie) || /^Bearer \S+$/.test(req.headers.authorization ?? '');
+    if (!hasCredential) { res.status(401).json({ code: 'unauthenticated', detail: 'Not accepted.' }); return; }
+    if (!largeBodyPreLimit(req.ip ?? 'unknown')) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
+    next();
+  };
+  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck, json({ limit: '15mb' }));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
-  app.use(`/${API_PREFIX}/ai/visual-inspection`, json({ limit: '56mb' }));
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck, json({ limit: '56mb' }));
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
