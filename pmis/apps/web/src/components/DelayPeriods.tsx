@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { CalendarRange, Check, Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -26,14 +27,11 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
     <div className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-2 sm:grid-cols-2" data-testid={`delayp-decide-${p.id}`}>
       {needsParty && (
         <label className="sm:col-span-2">{t('delayp.external_party')}
-          <select className="input" data-testid="delayp-decide-party" value={ext} onChange={(e) => setExt(e.target.value)}>
-            <option value="" />
-            {parties.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
+          <PlainInput type="list" code="party" value={ext} onChange={setExt} extra={{ testid: 'delayp-decide-party', className: 'input' }} options={[{ value: '', label: '' }, ...parties.map((x) => ({ value: x.id, label: x.name }))]} />
           <span className="text-xs text-mute">{t('delayp.external_required')}</span>
         </label>
       )}
-      <label className="sm:col-span-2">{t('delayp.note')}<input className="input" data-testid="delayp-decide-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} /></label>
+      <label className="sm:col-span-2">{t('delayp.note')}<PlainInput type="text" code="note" value={note} onChange={setNote} extra={{ testid: 'delayp-decide-note', className: 'input', maxLength: 1000 }} /></label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="button" className="btn btn-primary" data-testid="delayp-approve" disabled={decide.isPending || (needsParty && !ext)} onClick={() => go('approve')}><Check size={14} />{t('delayp.approve')}</button>
         <button type="button" className="btn btn-danger" data-testid="delayp-reject" disabled={decide.isPending || note.trim().length < 3} title={t('delayp.note_required')} onClick={() => go('reject')}><X size={14} />{t('delayp.reject')}</button>
@@ -104,7 +102,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
                 {voiding === p.id && (
                   <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (voidReason.trim().length >= 3) doVoid(p.id); }}>
                     <label className="min-w-0 flex-1">{t('delayp.void_reason')}
-                      <input className="input" data-testid="delayp-void-reason" value={voidReason} minLength={3} onChange={(e) => setVoidReason(e.target.value)} required />
+                      <PlainInput type="text" code="reason" value={voidReason} onChange={setVoidReason} extra={{ testid: 'delayp-void-reason', className: 'input', minLength: 3, required: true }} />
                     </label>
                     <button type="submit" className="btn btn-danger" data-testid="delayp-void-confirm" disabled={voidReason.trim().length < 3 || voidP.isPending}>{t('delayp.void_confirm')}</button>
                   </form>
@@ -127,13 +125,10 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
           <label>{t('delayp.from')}<DateInput className="input mono" data-testid="delayp-from" value={form.from_date} onChange={(e) => setForm((f) => ({ ...f, from_date: e.target.value }))} required /></label>
           <label>{t('delayp.to')}<DateInput className="input mono" data-testid="delayp-to" min={form.from_date || undefined} value={form.to_date} onChange={(e) => setForm((f) => ({ ...f, to_date: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.party')}
-            <select className="input" data-testid="delayp-party" value={form.party} onChange={(e) => setForm((f) => ({ ...f, party: e.target.value as DelayParty }))} required>
-              <option value="" />
-              {d.parties.map((p) => <option key={p} value={p}>{t(`delayp.parties.${p}`)}</option>)}
-            </select>
+            <PlainInput type="list" code="party" value={form.party} onChange={(v) => setForm((f) => ({ ...f, party: v as DelayParty }))} extra={{ testid: 'delayp-party', className: 'input', required: true }} options={[{ value: '', label: '' }, ...d.parties.map((p) => ({ value: p, label: t(`delayp.parties.${p}`) }))]} />
           </label>
-          <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
-          <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>
+          <label className="col-span-2">{t('delayp.reason')}<PlainInput type="text" code="reason" value={form.reason} onChange={(v) => setForm((f) => ({ ...f, reason: v }))} extra={{ testid: 'delayp-reason', className: 'input', minLength: 3, maxLength: 1000, required: true }} /></label>
+          <label className="col-span-2">{t('delayp.evidence')}<PlainInput type="text" code="evidence" value={form.evidence} onChange={(v) => setForm((f) => ({ ...f, evidence: v }))} extra={{ testid: 'delayp-evidence', className: 'input', maxLength: 2000 }} /></label>
           <div className="col-span-2"><button type="submit" className="btn btn-primary" data-testid="delayp-add" disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>
           {add.isError && <p role="alert" className="col-span-2 text-lateInk" data-testid="delayp-add-error">{errText(add.error, t)}</p>}
         </form>
