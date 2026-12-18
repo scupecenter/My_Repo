@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { IdempotencyService } from '../src/common/idempotency.service';
+import { IdempotencyService } from '../src/db/idempotency.service';
 import { DbService } from '../src/db/db.service';
 import { applyLimits, limit, resetLimits } from '../src/common/ops-limits';
 import { startApp, superDb } from './helpers';
