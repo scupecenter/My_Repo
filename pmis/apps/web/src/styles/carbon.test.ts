@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Carbon foundation guard for the Dashboard / tables / forms / filters slice.
+ * Carbon foundation guard for the PMO / tables / forms / filters slice. The Dashboard
+ * is outside this foundation and keeps its own design and presentation exactly as it is.
  * Presentation only: Carbon grammar over the product's semantic tokens, so the seven
  * colour/identity profiles (the six switchable designs plus carbon), light/dark, the
  * status colours, IBM Plex Sans Arabic and RTL all keep working exactly as before.
@@ -13,7 +14,7 @@ const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
 const index = readFileSync(join(__dirname, 'index.css'), 'utf8');
 const brands = readFileSync(join(__dirname, '..', 'lib', 'brands.ts'), 'utf8');
 
-describe('carbon presentation (dashboard, tables, forms, filters)', () => {
+describe('carbon presentation (PMO, tables, forms, filters; dashboard excluded)', () => {
   it('is imported by the one stylesheet entry, after the appearance profiles', () => {
     expect(index).toContain("@import './carbon.css';");
     expect(index.indexOf('appearance.css')).toBeLessThan(index.indexOf('carbon.css'));
@@ -41,15 +42,21 @@ describe('carbon presentation (dashboard, tables, forms, filters)', () => {
     expect(block).not.toMatch(/--(done|open|wait|late|lock)/);
   });
 
-  it('covers dashboard, every table surface, forms and the collective filter', () => {
-    for (const sel of ["[data-testid='page-dashboard']", "[data-testid='page-pmo']",
+  it('covers PMO, every table surface, forms and the collective filter, never the dashboard', () => {
+    for (const sel of ["[data-testid='page-pmo']",
       '[data-table-standard]', '.gx-head', '.gx-row',
       "[data-testid='unified-filter']", "[data-testid='filter-popover']",
       "[data-testid='filter-tree']", "[data-carbon='form']", "[data-carbon='form-dialog']",
       "[data-carbon='segmented-control']", "[data-carbon='underline-nav']",
-      "[data-testid='tile-map']", '.pipe .st']) {
+      "[data-testid='tile-map']"]) {
       expect(css, sel).toContain(sel);
     }
+    // the dashboard keeps its own design and presentation, outside this foundation:
+    // no rule may scope to it (the header comment names the exclusion only)
+    expect(css).not.toContain(":where([data-testid='page-dashboard']");
+    expect(css).not.toContain("[data-testid='page-dashboard']) .");
+    expect(css).not.toContain(",[data-testid='page-dashboard']");
+    expect(css).not.toContain("[data-testid='page-dashboard'],");
     // FormControl states and the advanced AND/OR grouping stay visible
     expect(css).toContain("[aria-invalid='true']");
     expect(css).toContain("[data-testid^='filter-group-']");
@@ -63,11 +70,13 @@ describe('carbon presentation (dashboard, tables, forms, filters)', () => {
     expect(css).toContain('border-inline-start');
   });
 
-  it('keeps the primary foreground on a selected primary tab (contrast on the accent fill)', () => {
-    // the dashboard tabs are btn-primary when selected: the UnderlineNav selected-tab
-    // colour must not override the primary foreground (axe color-contrast, all profiles)
-    expect(css).toContain("[role='tab'][aria-selected='true'].btn-primary");
-    expect(css).toContain('color:var(--cds-text-on-color)');
+  it('leaves dashboard tabs and pipeline to the dashboard design (no Carbon repaint)', () => {
+    // dashboard tab/pipeline styling is the dashboard's own (index.css), never Carbon's:
+    // no selected-tab or pipeline rule may be scoped to page-dashboard here
+    expect(css).not.toContain("[data-testid='page-dashboard']) [role='tab']");
+    expect(css).not.toContain('.pipe .st');
+    // the PMO underline-nav selected state stays Carbon
+    expect(css).toContain("[data-carbon='underline-nav'] button[aria-pressed='true']");
   });
 
   it('respects reduced motion, forced colours and print', () => {

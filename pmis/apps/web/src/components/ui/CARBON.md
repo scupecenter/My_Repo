@@ -15,8 +15,10 @@ migration 9982 and read as carbon in the web and API clients, so no choice is lo
 
 Preserved exactly:
 
-- The Dashboard: layout, cards, charts, pipeline, display and every feature stay as
-  they are; only component shape (buttons, menus, fields, tables, type) is Carbon.
+- The Dashboard: outside the Carbon foundation scope entirely. Its layout, cards,
+  charts, pipeline, tabs, buttons, menus, display and every feature keep their own
+  design and presentation exactly as they are; no Carbon rule scopes to
+  `page-dashboard` (guarded by `styles/carbon.test.ts`).
 - Every agreed feature and preference, including the advanced collective filter
   (UnifiedFilter), TableKit/TableStandard behaviour, sorting, filtering, pagination,
   row selection, columns and permissions.
