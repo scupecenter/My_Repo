@@ -1,6 +1,6 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
-Status (checked against main 2026-12-18): `copy_link`, `chart_png` and `totals_row` are in `apps/web/src/lib/uiExtras.ts`, and `apps/web/src/lib/chartPng.ts` and `apps/web/src/lib/columnTotals.ts` exist on main; `last_updated` and `relative_due` are not in `uiExtras.ts`. Original status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism

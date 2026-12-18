@@ -1,6 +1,6 @@
 # Spec: monthly frozen company score history and trend (K7)
 
-Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## Depends on
 K5 (#651, migration 0878) and K8 (#670, 1180) in this stack. K7 keeps what the K5 score said; it does not compute a second score.

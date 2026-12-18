@@ -1,6 +1,6 @@
 # GECOL procurement link (LS-1 item 1, step 1)
 
-Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Migration 1080 (mirror `db/sql/1080_gecol_procurement_link.sql`). Additive: one optional field and one `register_links` row. No table, no grant, no permission change.
 

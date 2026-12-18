@@ -1,6 +1,6 @@
 # Audit entity modules (links program, LH-17 follow-up)
 
-Status (checked against main 2026-12-18): built, code found: `db/sql/1085_audit_entity_modules.sql`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Migration 1085 (mirror `db/sql/1085_audit_entity_modules.sql`). Additive: one setting value is extended. No table, grant, policy or reader change.
 

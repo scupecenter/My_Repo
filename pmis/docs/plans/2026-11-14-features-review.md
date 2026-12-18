@@ -1,6 +1,6 @@
 # مراجعة مقترحات Workspace على الكود الحالي
 
-Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 التاريخ: 2026-11-14
 المرجع: الفرع main عند 4e4aa39 (PR #131 مدمج)

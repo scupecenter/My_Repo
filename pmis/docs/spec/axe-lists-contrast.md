@@ -1,6 +1,6 @@
 # Accessibility fixes found by the screen gate
 
-Status (checked against main 2026-12-18): built, code found: `apps/web/e2e/a11y.spec.ts`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 No behavior change; structure and colour only.
 

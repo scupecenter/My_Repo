@@ -1,31 +1,36 @@
 #!/usr/bin/env node
-// Stale status-snapshot ratchet (SKILLS-FIX-20261218-36): spec/plan documents carry
-// "Status (checked against main <date>)" snapshot lines. They are history, not current
-// truth (current truth is pmis/HANDOVER.md and the Master), and each one must be
-// re-checked against main before its date may move. This gate counts the files that
-// still carry such a line and fails when the count grows above the recorded baseline,
-// so no new stale snapshot is added while the existing ones are archived/re-checked
-// in dedicated work. Lower the baseline whenever the count drops.
+// Dated status-snapshot gate (SKILLS-FIX-20261218-36): plan/spec/ADR documents used to
+// carry "Status (checked against main <date>)" snapshot lines. On 2026-12-18 all 227
+// such lines under pmis/docs were re-checked for the artifacts they name against main
+// and archived verbatim in pmis/docs/archive/status-snapshots-2026-12-18.md, so no
+// document head presents a stale dated claim as current truth (current truth is the
+// code and pmis/HANDOVER.md). This gate fails if a dated snapshot line returns outside
+// pmis/docs/archive/. A live instruction to check migration or contract label numbers
+// against main before a build is not a snapshot and is not counted.
 // Run: node pmis/tools/quality/check-doc-snapshots.mjs
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASELINE = 238; // files under pmis/docs with a snapshot line, measured on main 2026-12-18
+const SNAPSHOT = /Status \(checked against main|\(checked against main|Checked against main at this head/;
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const docs = join(root, 'pmis', 'docs');
-let count = 0;
+const offenders = [];
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith('.md') && readFileSync(p, 'utf8').includes('checked against main')) count += 1;
+    if (e.isDirectory()) {
+      if (relative(docs, p) !== 'archive') walk(p);
+    } else if (e.name.endsWith('.md') && SNAPSHOT.test(readFileSync(p, 'utf8'))) {
+      offenders.push(relative(root, p));
+    }
   }
 };
 walk(docs);
-if (count > BASELINE) {
-  console.error(`Doc snapshots: ${count} files carry a "checked against main" status line, above the baseline ${BASELINE}.`);
-  console.error('Do not add a new dated snapshot: write current status in pmis/HANDOVER.md, or re-check the document against main and archive its snapshot line.');
+if (offenders.length > 0) {
+  console.error(`Doc snapshots: ${offenders.length} file(s) carry a dated status snapshot line outside pmis/docs/archive/:`);
+  for (const f of offenders) console.error(`  ${f}`);
+  console.error('Do not add a dated snapshot: write current status in pmis/HANDOVER.md, or archive the snapshot line verbatim in pmis/docs/archive/ after re-checking it against main.');
   process.exit(1);
 }
-console.log(`Doc snapshots: ${count} files with a dated status snapshot (baseline ${BASELINE}, shrink-only${count < BASELINE ? '; lower BASELINE in this change' : ''}).`);
+console.log('Doc snapshots: 0 dated status snapshot lines outside pmis/docs/archive/ (227 archived 2026-12-18).');

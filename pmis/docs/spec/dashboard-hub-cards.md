@@ -1,6 +1,6 @@
 # Dashboard hub tiles (FINAL-D1)
 
-Status (checked against main 2026-12-18): built, code found: `apps/web/src/pages/dashboardHubCards.test.tsx`, `apps/web/src/pages/dashboardHubCards.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 One dashboard card, `hub_cards`, with a tile per hub. No new endpoint and no new query: it reads `GET /dashboard/ops`.
 

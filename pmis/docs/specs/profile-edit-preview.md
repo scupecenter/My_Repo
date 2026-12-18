@@ -1,6 +1,6 @@
 # Preview before a profile change that reaches many (N-049)
 
-Status (checked against main 2026-12-18): built, code found: `apps/web/src/pages/profileEditPreview.test.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 When a permission profile is used by assignments, the editor shows what the change does before the save: how many assignments it applies to, the grants added and the grants removed, in plain words. The save button stays off until the person ticks "I looked at the change". A profile with no assignment saves as before.
 

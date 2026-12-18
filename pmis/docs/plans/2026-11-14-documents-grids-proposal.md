@@ -1,6 +1,6 @@
 # مقترح: قسم المستندات، التوليد التلقائي للوثائق، الجداول الشبيهة بالإكسل، وأنواع البيانات
 
-Status (checked against main 2026-12-18): the `/document-library` route named here exists in the code. Proposal text; read the code for what was built.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 طلب المالك 2026-11-14. الحالة: مقترح معتمد افتراضياً للتنفيذ على مراحل، ويمكن للمالك تعديل أي بند.
 

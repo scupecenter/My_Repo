@@ -1,6 +1,6 @@
 # الشريط الجانبي الشخصي (البند 4) — 0242 / 0.15.231
 
-Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 موافقة المالك 2026-11-27 على مقترح التحسينات: «يختار المستخدم ما يظهر في شريطه وترتيبه وأسلوب شاراته، ويُحفظ في ملف تعريفه» (مع تثبيت الاختصارات).
 

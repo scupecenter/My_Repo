@@ -1,6 +1,6 @@
 # Site timeline: dependencies and a today line
 
-Status (checked against main 2026-12-18): built, code found: `apps/web/src/lib/gantt.ts`, `apps/web/src/components/SiteGantt.test.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The read-only stage timeline on the site page (SiteGantt) gains two things. It stays read-only: no drag, no date edit.
 

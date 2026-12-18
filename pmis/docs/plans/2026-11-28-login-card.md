@@ -1,6 +1,6 @@
 # Login card display settings (Item 13)
 
-Status (checked against main 2026-12-18): built, code found: `db/sql/657_login_card_display.sql`, `apps/web/e2e/login-card.spec.ts`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Item 13 (modern login card) was built by #270 (card, language and theme switch, show/hide password, caps-lock hint, remember id, animation, announcement, default locale, support links, logo from identity settings). This PR adds the missing admin control, render only:
 

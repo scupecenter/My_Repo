@@ -1,6 +1,6 @@
 # لوحة «التنسيق» الموحّدة — القرار V1 (2026-11-27)
 
-Status (checked against main 2026-12-04): appears built, 9 of 12 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 القرار الأول من تحليل فجوة أنماط العرض (2026-11-27): دمج مبدّل العرض وزر الكثافة وقائمة العرض في لوحة «تنسيق» واحدة بالمكوّن نفسه في كل شاشة فيها عروض. اللوحة تُظهر خيارات النمط الحالي فقط: خيارات العرض (الكثافة، حجم الخط، المحاذاة، الالتفاف، التثبيت، التخطيط) لأنماط الجداول، وتجميع اللوحة ومساراتها أثناء نمط اللوحة.
 

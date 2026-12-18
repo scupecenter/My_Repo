@@ -1,6 +1,6 @@
 # Peek panel and row keyboard set (N-071)
 
-Status (checked against main 2026-12-18): built, code found: `apps/web/src/components/RowKeys.test.tsx`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 - On a focused grid row: Enter opens, X toggles its select box, E presses its edit control, Space toggles a peek card. J and K move as before. N presses the grid's add control.
 - Hovering a row for 0.7 s shows the same peek card (up to 8 non-empty cells). Escape or moving away hides it.

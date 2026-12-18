@@ -1,6 +1,6 @@
 # Idempotency-Key store in PostgreSQL (S-4 / B5 of the security review, migration 1405, no contract change)
 
-Status (checked against main 2026-12-18): built, code found: `apps/api/src/db/idempotency.service.ts`, `apps/api/test/idempotency-db.test.ts`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 The in-memory store of `IdempotencyService` (`apps/api/src/common/idempotency.service.ts`) moves to one table, `idempotency_keys` (id = user | operation | key, body hash, time in ms, state `pending` or `done`, stored JSON result). No Redis, no new service.
 

@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Item 4 notification policy (3 PRs)
 
-Status (checked against main 2026-12-18): built, code found: `db/sql/529_notification_policy_applied.sql`, `apps/api/test/notification-policy-applied.test.ts`.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Carrier check (2026-12-04, against main and open PR heads): the reserved range 0450 to 0469 is not used by any migration on main or in open PR heads. Read the code for the migrations that exist.
 
