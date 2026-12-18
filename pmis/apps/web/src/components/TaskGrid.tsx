@@ -1,6 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, ChevronRight, Download, FileText, Lock, Upload, UserX } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadTemplate, useUploadBatch } from '@/api/registers';
@@ -22,6 +22,7 @@ import { SavedViews } from './SavedViews';
 import { LayoutPanel } from './LayoutPanel';
 import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
+import { copyRangeText, fillDownRange, inRangeRect, parseTsv, pasteRangeCells, rangeRect } from '@/lib/rangeClip';
 import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
@@ -115,6 +116,9 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const histOn = useExtra('cell_history');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
+  // N-054: the selected rectangle (grid row x keyboard column) for range copy/paste/fill-down, and the written/skipped note of the last write
+  const [sel, setSel] = useState<{ a: { r: number; c: number }; b: { r: number; c: number } } | null>(null);
+  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
   const [draft, setDraft] = useState('');
   const [bad, setBad] = useState(false);
@@ -185,6 +189,45 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
     }
     stop();
   };
+  // N-054: range copy, paste from Excel and fill-down, like the Site Master grid (#798): the same clipboard shape (lib/rangeClip),
+  // gated by the same Display option `rangeedit`; every written cell goes through the same one-cell save as the inline editor, and a
+  // cell that cannot take it (a stage row, the code column, a locked task, a non-date value) is skipped and counted, never written.
+  const rangeEdit = api2.display.rangeedit;
+  const rect = rangeRect(sel);
+  const inRect = (r: number, c: number) => inRangeRect(rect, r, c);
+  const cellText = (r: number, c: number): string => {
+    const row = rows[r];
+    if (row?.kind !== 'task') return '';
+    const k = kcols[c];
+    if (k === 'code') return row.task.task_code;
+    return k && k in DATE_FIELD ? (row.task[DATE_FIELD[k as DateCol]] ?? '') : '';
+  };
+  const writeCell = (r: number, c: number, text: string): boolean => {
+    const row = rows[r], k = kcols[c];
+    if (row?.kind !== 'task' || !k || !(k in DATE_FIELD) || !editable(row.task)) return false;
+    const field = DATE_FIELD[k as DateCol], val = text.trim();
+    if (val && !isIso(val)) return false;
+    if ((val || null) !== (row.task[field] ?? null)) patch.mutate({ task: row.task, patch: { [field]: val || null } }, { onError: (e) => { const m = taskErrorMessage(t, e); if (m) toast(m, 'err'); } });
+    return true;
+  };
+  const copyRange = (e: ClipboardEvent) => {
+    if (!rangeEdit || !rect || edit) return;
+    e.clipboardData?.setData('text/plain', copyRangeText(rect, cellText));
+    e.preventDefault();
+  };
+  const pasteRange = (e: ClipboardEvent) => {
+    if (!rangeEdit || !rect || edit) return;
+    const grid = parseTsv(e.clipboardData?.getData('text/plain') ?? '');
+    if (!grid.length) return;
+    e.preventDefault();
+    const res = pasteRangeCells(rect, grid, rows.length, kcols.length, writeCell);
+    setRangeNote({ done: res.done, skipped: res.skipped });
+    if (!res.single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(rows.length - 1, rect.r0 + res.rows - 1), c: Math.min(kcols.length - 1, rect.c0 + res.cols - 1) } });
+  };
+  const fillDown = () => {
+    if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
+    setRangeNote(fillDownRange(rect, cellText, writeCell));
+  };
   const flipPick = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allIds = shownTasks.map((x) => x.id);
   const allPicked = allIds.length > 0 && allIds.every((id) => picked.has(id));
@@ -192,12 +235,19 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
 
   const onKey = (e: KeyboardEvent) => {
     if (edit) return;
-    const step = (dr: number, dc: number) => { e.preventDefault(); setActive((a) => ({ row: Math.min(rows.length - 1, Math.max(0, a.row + dr)), col: Math.min(kcols.length - 1, Math.max(0, a.col + dc)) })); };
+    // a plain arrow moves the active cell and the range anchor with it; Shift+Arrow extends the range (N-054)
+    const step = (dr: number, dc: number) => {
+      e.preventDefault();
+      const n = { row: Math.min(rows.length - 1, Math.max(0, active.row + dr)), col: Math.min(kcols.length - 1, Math.max(0, active.col + dc)) };
+      setActive(n);
+      setSel((s) => e.shiftKey && s ? { a: s.a, b: { r: n.row, c: n.col } } : { a: { r: n.row, c: n.col }, b: { r: n.row, c: n.col } });
+    };
     const flip = document.documentElement.dir === 'rtl' ? -1 : 1;
     if (e.key === 'ArrowDown') step(1, 0);
     else if (e.key === 'ArrowUp') step(-1, 0);
     else if (e.key === 'ArrowRight') step(0, flip);
     else if (e.key === 'ArrowLeft') step(0, -flip);
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); fillDown(); }
     else if (e.key === ' ') { const r = rows[active.row]; if (r?.kind === 'task') { e.preventDefault(); flipPick(r.task.id); } }
     else if (e.key === 'Enter') {
       const r = rows[active.row];
@@ -267,7 +317,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         search={<SearchBox testid="task-grid-search" value={tq} onChange={(x) => setParam('tq', x)} placeholder={t('tstd.search_tasks')} />}
         filter={<UnifiedFilter screen="site-tasks" value={advTree} onChange={(tree) => setParam('tadv', encodeFilter(tree))} onClearAll={clearAll} />}
         count={<TableCount testid="task-grid-count" noun="tasks" total={totalTasks} filtered={shownTasks.length} active={!!(tq || tadv || quick.length || holder)} selected={picked.size} onClear={clearAll} />}
-        layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} />}
+        layout={<LayoutPanel testid={layoutTestid ?? 'task-grid-layout'} views={views} table={api2} ranged />}
         columns={<ColumnMenu density={false} api={api2} label={label} />}
         exporter={exporter}
         more={<MoreMenu items={[{ id: 'reset', label: t('table.reset'), testid: 'more-reset-cols', onSelect: api2.reset }]} />} />
@@ -290,7 +340,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       </div>
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
-        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
+        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" data-range-edit={rangeEdit ? 'true' : undefined} className="relative overflow-auto outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
+          onCopy={copyRange} onPaste={pasteRange}
           onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
@@ -312,7 +363,11 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
                 <div key={task.id} role="row" aria-rowindex={ix + 1} aria-selected={on || cur} data-testid={`grid-row-${task.id}`} data-task={task.task_code} data-state={task.state} data-current={cur || undefined}
                   data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel) }}>
                   <div role="gridcell" className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
-                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
+                  {cols.map((c) => { const p = pin(c, hasSel, cols); const kc = kcols.indexOf(c.id); return (
+                    <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className} ${rangeEdit && kc >= 0 && inRect(ix, kc) ? 'ring-1 ring-inset ring-accent bg-accent/5' : ''}`} style={p.style}
+                      onMouseDown={rangeEdit && kc >= 0 ? (e) => { if (e.button !== 0 || edit) return; if (e.shiftKey && sel) setSel({ a: sel.a, b: { r: ix, c: kc } }); else setSel({ a: { r: ix, c: kc }, b: { r: ix, c: kc } }); } : undefined}>
+                      {c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}
+                    </div>); })}
                 </div>
               );
             })}
@@ -320,6 +375,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         </div>
         {!rows.length && (totalTasks ? <NoResults testid="grid-empty" onClear={clearAll} /> : <EmptyState testid="grid-empty" title={t('table.no_data')} />)}
       </div>
+      {rangeNote ? <div role="status" data-testid="task-grid-range-note" className="mt-1 px-1 text-xs text-mute">{t('siteMaster.range_done', { done: rangeNote.done, skipped: rangeNote.skipped })}</div> : null}
       <BulkBar testid="grid-bulk" count={picked.size} loaded={totalTasks} total={totalTasks} onClear={() => setPicked(new Set())}>
         {picked.size === 1 && <button type="button" className="btn" data-testid="grid-bulk-open" onClick={() => onOpen(pickedTasks[0].id)}>{t('table.open_selected')}</button>}
         <button type="button" className="btn" data-testid="grid-bulk-copy" onClick={copy}>{t('table.copy_codes')}</button>
