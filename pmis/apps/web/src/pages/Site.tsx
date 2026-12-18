@@ -12,6 +12,7 @@ import { KnowledgeLessons } from '@/components/Knowledge';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { SiteGantt } from '@/components/SiteGantt';
+import { useSiteGantt } from '@/api/uiSiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
 import type { TasksExportColumnCode } from '@/api/types';
 import { ArrowLeft, CalendarRange, Layers, Printer, Table2 } from 'lucide-react';
@@ -84,6 +85,7 @@ export function Site() {
   const pq = phaseQuery(phase);
   const dismantle = !!phase?.placeholder;
   const grid = useSiteTasks(siteId, pq.stream, !!s && !dismantle, pq.view, sp.get('tadv') || null);
+  const siteGantt = useSiteGantt();
   // a view-only phase (O&M) is disabled when none of its tasks applies: that needs the unfiltered grid (the same query as All)
   const allGrid = useSiteTasks(siteId, null, !!s && phases.some((p) => !p.stream && !p.placeholder), null);
   const empty = (p: SitePhase) => phaseEmpty(p, s?.streams, allGrid.data);
@@ -168,7 +170,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} cpm={uiCpm} />
+          <SiteGantt tasks={siteGantt.tasks ? { critical: siteGantt.critical_path } : null} site={s} cpm={uiCpm} />
           <SitePendingChanges siteId={s.id} />
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
