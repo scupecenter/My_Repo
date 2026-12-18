@@ -135,6 +135,7 @@ export class CustomWidgetsService extends DoorService {
         WHERE ${scope} AND ${match} AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
         GROUP BY s.id, s.site_code, s.latitude, s.longitude ORDER BY count(*) DESC, s.site_code LIMIT 200`);
       points = pr.map((x) => ({ site_id: x.site_id, site_code: x.site_code, latitude: x.latitude, longitude: x.longitude, count: Number(x.n) }));
+    }
     const round1 = (n: number) => Math.round(n * 10) / 10;
     let value: number | null;
     let unit: string;
@@ -145,6 +146,6 @@ export class CustomWidgetsService extends DoorService {
       value = openN > 0 ? round1((100 * Number(rows[0]?.overdue_n ?? 0)) / openN) : null; unit = "pct";
     }
     else { value = rows[0]?.avg_days == null ? null : round1(rows[0].avg_days); unit = "days"; }
-    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}), ...(list ? { rows: list } : {}), ...(points ? { points } : {}) };
+    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}), ...(points ? { points } : {}) };
   }
 }

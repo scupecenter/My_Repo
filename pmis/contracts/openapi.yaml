@@ -78874,7 +78874,7 @@ components:
         name_ar: { type: string }
         register_key: { type: string }
         measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut, list, list, map] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -78890,10 +78890,6 @@ components:
           type: array
           description: '0.15.1476 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
           items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
-        rows:
-          type: array
-          description: '0.15.962 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
-          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
     SiteComplexityWeightingInput:
       type: object
       required: [enabled]
