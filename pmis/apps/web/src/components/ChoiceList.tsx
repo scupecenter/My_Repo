@@ -93,14 +93,17 @@ export function ChoiceList({
         .filter((v) => !found.some((o) => o.value === v))
         .map((v) => ({ value: v, label: options.find((o) => o.value === v)?.label ?? v }))
     : [];
-  const shown = server
-    ? [...chosen, ...found]
-    : options.filter(
-        (o) =>
-          !q.trim() ||
-          o.label.toLowerCase().includes(q.trim().toLowerCase()) ||
-          o.value.toLowerCase().includes(q.trim().toLowerCase()),
-      );
+  const matches = (o: { value: string; label: string }) =>
+    !q.trim() ||
+    o.label.toLowerCase().includes(q.trim().toLowerCase()) ||
+    o.value.toLowerCase().includes(q.trim().toLowerCase());
+  // A chosen value that is not in the loaded options (found through the server search of a
+  // truncated list) stays on the list after the search is cleared, so it never vanishes.
+  const chosenOutside = selected
+    .filter((v) => !options.some((o) => o.value === v))
+    .map((v) => ({ value: v, label: v }))
+    .filter(matches);
+  const shown = server ? [...chosen, ...found] : [...chosenOutside, ...options.filter(matches)];
   return (
     <div className="space-y-1">
       {(options.length > 6 || truncated) && (

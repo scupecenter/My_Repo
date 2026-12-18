@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -47,7 +47,8 @@ describe('Settings, orchestration registry', () => {
     page();
     await screen.findByTestId('orch-engine-automation');
     await u.type(screen.getByTestId('orch-search'), 'allocation');
-    expect(screen.queryByTestId('orch-engine-automation')).toBeNull();
+    // the shared search box debounces typing, so the filter lands after a pause
+    await waitFor(() => expect(screen.queryByTestId('orch-engine-automation')).toBeNull());
     expect(screen.getByTestId('orch-engine-allocation_capacity')).toBeTruthy();
   });
 
