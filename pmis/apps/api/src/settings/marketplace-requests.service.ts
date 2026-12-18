@@ -13,7 +13,7 @@ import {
   marketplaceReleaseRescanSchema, marketplaceRequestPostSchema, marketplaceWithdrawSchema,
 } from './marketplace-requests.schema';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { quarantineSettings, scanBytes, scannerFromConfig, scanStream, sha256Hex } from '../documents/quarantine';
+import { quarantineSettings, scannerFromConfig, scanStream } from '../documents/quarantine';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 
 /**
@@ -196,11 +196,20 @@ export class MarketplaceRequestsService {
     if (!pkg.package_storage_key) {
       throw problems.validation([{ path: '/file', code: 'package_required', message: 'This release has no stored package to scan: record it again with the package upload.' }]);
     }
-    const bytes = await this.storage.store.readPlain(pkg.package_storage_key);
-    if (pkg.package_sha256 && sha256Hex(bytes) !== pkg.package_sha256) {
-      throw problems.validation([{ path: '/file', code: 'package_hash_mismatch', message: 'The stored package does not match its recorded fingerprint: it was not rescanned.' }]);
+    // Streamed in two passes (hash, then scan): a 512 MB package is never held whole in
+    // process memory on rescan either, and a quarantined (pending_rescan) package can be
+    // rescanned at all — the download path refuses it, this admin door is the way out.
+    if (pkg.package_sha256) {
+      const hash = createHash('sha256');
+      for await (const c of await this.storage.store.readPlainStream(pkg.package_storage_key)) {
+        hash.update(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
+      }
+      if (hash.digest('hex') !== pkg.package_sha256) {
+        throw problems.validation([{ path: '/file', code: 'package_hash_mismatch', message: 'The stored package does not match its recorded fingerprint: it was not rescanned.' }]);
+      }
     }
-    const verdict = await scanBytes(scannerFromConfig(this.config.scan), bytes);
+    const plain = await this.storage.store.readPlainStream(pkg.package_storage_key);
+    const verdict = await scanStream(scannerFromConfig(this.config.scan), () => plain);
     const cfg = await this.quarantineCfg();
     const scanStatus = verdict.status === 'clean' ? 'scan_pass' : verdict.status === 'infected' ? 'scan_fail' : cfg.marketplace_scan_failure;
     const scanResult = verdict.status === 'clean' ? 'clamd rescan: clean'
