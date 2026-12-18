@@ -127,4 +127,52 @@ export class LibraryMenuController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
+  @Get('settings/library-retention')
+  async retention(@Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.retentionSetting();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/library-retention')
+  async setRetention(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.setRetentionSetting(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Get('library/disposal')
+  disposal(@Query() q: Record<string, unknown>) {
+    return this.lib.disposal(q);
+  }
+
+  @Get('library/disposal/cases')
+  disposalCases(@Query() q: Record<string, unknown>) {
+    return this.lib.disposalCases(q);
+  }
+
+  @Post('library/disposal/request')
+  @HttpCode(201)
+  disposalRequest(@Body() body: unknown) {
+    return this.lib.disposalRequest(body);
+  }
+
+  @Post('library/disposal/:id/approve')
+  @HttpCode(200)
+  disposalApprove(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalDecide(id, true, body);
+  }
+
+  @Post('library/disposal/:id/reject')
+  @HttpCode(200)
+  disposalReject(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalDecide(id, false, body);
+  }
+
+  @Post('library/disposal/:id/execute')
+  @HttpCode(200)
+  disposalExecute(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalExecute(id, body);
+  }
 }

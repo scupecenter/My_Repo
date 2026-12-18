@@ -1046,6 +1046,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code', 'GET /settings/library-retention', 'PUT /settings/library-retention', 'GET /library/disposal', 'GET /settings/structure-policy', 'PUT /settings/structure-policy',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

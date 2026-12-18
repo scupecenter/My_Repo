@@ -14,6 +14,7 @@ import { EntityKindsSettings } from './EntityKindsSettings';
 import { LinkTypesSettings } from './LinkTypesSettings';
 import { FileSourcesSettings } from './FileSourcesSettings';
 import { LegalHoldsSettings } from './LegalHoldsSettings';
+import { LibraryRetention } from './LibraryRetention';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
@@ -588,6 +589,7 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
+          <Route path="retention" element={<LibraryRetention />} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />

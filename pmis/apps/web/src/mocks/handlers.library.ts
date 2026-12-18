@@ -7,6 +7,7 @@ import type { LibraryArchiveRow, LibraryArchiveSetting, LibraryDocStatus, Librar
 import { ARCHIVE_COLUMNS } from '@/api/library';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
+import { uid } from './ids';
 import { siteMeta } from './sites';
 
 const B = API_BASE;
@@ -29,7 +30,9 @@ const canGenerate = () => { const v = viewer(); return !!v && (v.key === 'pm' ||
 
 interface Row extends LibraryArchiveRow { site_i: number }
 interface Gen extends LibraryGeneratedDocument { html: string }
-interface State { rows: Row[]; gen: Gen[]; tpls: LibraryFormTemplate[]; seq: Record<string, number>; setting: LibraryArchiveSetting; marks: { types: Record<string, { signature: boolean; stamp: boolean }>; version: number } }
+interface State { rows: Row[]; gen: Gen[]; tpls: LibraryFormTemplate[]; seq: Record<string, number>; setting: LibraryArchiveSetting; marks: { types: Record<string, { signature: boolean; stamp: boolean }>; version: number }; retention: { version: number; rows: { doc_type_id: string; years: number }[] }; disposal: DisposalMockRow[] }
+/** WH-18: one row of the mock due-for-disposal list (approved rows past their document type's retention). */
+interface DisposalMockRow { key: string; slot_id: string; status: string; site_id: string; site_code: string; site_name: string | null; region_id: number; region_name: string | null; region_name_ar: string | null; cluster: string | null; doc_type_id: string; doc_code: string; doc_name_en: string; doc_name_ar: string | null; candidate_label: string | null; doc_number: string | null; file_id: string | null; file_name: string | null; file_count: number; uploaded_at: string | null; approved_at: string }
 
 const SEED_HTML = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Site survey report</title><style>body{font-family:Cairo,sans-serif}td{border:1px solid #888;padding:4px}</style></head>'
   + '<body><h1>Site survey report {{doc.ref_no}}</h1><table><tr><td>Site ID</td><td>{{site.id}}</td></tr><tr><td>Site name</td><td>{{site.name}}</td></tr><tr><td>Region</td><td>{{site.region_name}}</td></tr>'
@@ -63,7 +66,16 @@ function seed(): State {
     approved_by: { id: 'u-1001', display_name: 'Demo User 01', employee_id: '1001' }, approved_at: '2026-11-20T09:00:00.000Z', retired_at: null, updated_at: '2026-11-20T09:00:00.000Z',
   };
   for (const r of rows) if (r.doc_type_id === tpl.doc_type_id) r.form_id = tpl.id;
-  return { rows, gen: [], tpls: [tpl], seq: {}, setting: { hidden: [], order: [], default_columns: [...ARCHIVE_COLUMNS], zip_limit: 500, version: 0 }, marks: { types: {}, version: 0 } };
+  // WH-18: two A1 documents approved in 2015, already past the seeded 10-year retention of A1
+  const disposal: DisposalMockRow[] = [0, 1].map((i) => {
+    const m = siteMeta(i);
+    return { key: `S:${slotIdOf(i, 0)}`, slot_id: slotIdOf(i, 0), status: 'approved', site_id: m.id, site_code: m.code, site_name: m.name, region_id: m.region_id,
+      region_name: REGION_EN[m.region_id - 1] ?? null, region_name_ar: REGION_AR[m.region_id - 1] ?? null, cluster: m.cluster, doc_type_id: uid('lib-A1'), doc_code: 'A1',
+      doc_name_en: DOCS[0]!.en, doc_name_ar: DOCS[0]!.ar, candidate_label: null, doc_number: `SAR-2015-${i + 1}`, file_id: `7c1f0000-0000-4000-8000-99${pad(i, 2)}`,
+      file_name: `${m.code}_A1_2015.pdf`, file_count: 1, uploaded_at: '2015-05-10T09:00:00.000Z', approved_at: '2015-05-10' };
+  });
+  return { rows, gen: [], tpls: [tpl], seq: {}, setting: { hidden: [], order: [], default_columns: [...ARCHIVE_COLUMNS], zip_limit: 500, version: 0 }, marks: { types: {}, version: 0 },
+    retention: { version: 1, rows: [{ doc_type_id: uid('lib-A1'), years: 10 }] }, disposal };
 }
 let S: State = seed();
 const HTML: Record<string, string> = { 'f0000000-0000-4000-8000-000000000001': SEED_HTML };
@@ -274,5 +286,47 @@ export const libraryHandlers = [
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.', { errors: [{ path: '/reason', code: 'required', message: 'A reason of at least 3 characters is required.' }] });
     S.setting = { hidden: b.hidden, order: b.order, default_columns: b.default_columns, zip_limit: b.zip_limit, version: S.setting.version + 1, updated_at: NOW, ...(me() ? { updated_by: me()! } : {}) };
     return HttpResponse.json(S.setting, { headers: { ETag: `"${S.setting.version}"` } });
+  }),
+  // WH-18 (contract 0.15.1515): retention per document type. The mock mirrors the door: admin, If-Match, a reason, closed body, years 1..100, no duplicates;
+  // the document type existence check is skipped (the document types live in another mock).
+  http.get(`${B}/settings/library-retention`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(S.retention, { headers: { ETag: `"${S.retention.version}"` } });
+  }),
+  http.put(`${B}/settings/library-retention`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'admin path: System Admin or a delegation covering admin.settings.edit required');
+    const tag = request.headers.get('If-Match');
+    if (!tag) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    if (tag.replace(/"/g, '') !== String(S.retention.version)) return problem(412, 'precondition_failed', 'The setting changed meanwhile.');
+    const b = await request.json() as { rows?: { doc_type_id?: string; years?: number }[]; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.', { errors: [{ path: '/reason', code: 'required', message: 'A reason of at least 3 characters is required.' }] });
+    if (!Array.isArray(b.rows)) return problem(422, 'validation_failed', 'A list of {doc_type_id, years}.', { errors: [{ path: '/rows', code: 'required', message: 'A list of {doc_type_id, years}.' }] });
+    if (b.rows.some((r) => !r || typeof r.doc_type_id !== 'string' || !Number.isInteger(r.years) || (r.years as number) < 1 || (r.years as number) > 100))
+      return problem(422, 'validation_failed', 'A whole number of years from 1 to 100.', { errors: [{ path: '/rows/years', code: 'out_of_range', message: 'A whole number of years from 1 to 100.' }] });
+    if (new Set(b.rows.map((r) => r.doc_type_id)).size !== b.rows.length)
+      return problem(422, 'validation_failed', 'A document type is listed twice.', { errors: [{ path: '/rows', code: 'duplicate', message: 'A document type is listed twice.' }] });
+    S.retention = { rows: b.rows.map((r) => ({ doc_type_id: r.doc_type_id as string, years: r.years as number })), version: S.retention.version + 1 };
+    return HttpResponse.json(S.retention, { headers: { ETag: `"${S.retention.version}"` } });
+  }),
+  // WH-18: the read-only due-for-disposal list: the seeded old documents of the document types the retention covers, most overdue first. Nothing is deleted.
+  http.get(`${B}/library/disposal`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use sites.documents.');
+    const u = new URL(request.url).searchParams;
+    const doc = u.get('doc_code'), site = u.get('site_id');
+    const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
+    const covered = new Map(S.retention.rows.map((r) => [r.doc_type_id, r.years]));
+    const items = S.disposal
+      .filter((r) => covered.has(r.doc_type_id) && (!doc || r.doc_code === doc) && (!site || r.site_id === site)
+        && (tokens.length === 0 || tokens.every((tok) => [r.site_code, r.site_name ?? '', r.doc_number ?? '', r.file_name ?? ''].some((x) => x.toUpperCase().includes(tok)))))
+      .map((r) => {
+        const years = covered.get(r.doc_type_id)!;
+        const due = new Date(r.approved_at); due.setFullYear(due.getFullYear() + years);
+        const days = Math.max(0, Math.floor((Date.now() - due.getTime()) / 86400000));
+        return { ...r, years, due_since: due.toISOString().slice(0, 10), days_overdue: days };
+      })
+      .sort((a, b) => b.days_overdue - a.days_overdue || a.site_code.localeCompare(b.site_code) || a.doc_code.localeCompare(b.doc_code));
+    return HttpResponse.json({ items, page: { limit: 100, next_cursor: null }, counts: { total: items.length } });
   }),
 ];

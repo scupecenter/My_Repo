@@ -21,6 +21,7 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { LibraryDisposal } from '@/pages/library/Disposal';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
@@ -313,6 +314,7 @@ function staffRoutes() {
         <Route path="library/forms" element={<LibraryForms />} />
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
+        <Route path="library/disposal" element={<LibraryDisposal />} />
         <Route path="library/media" element={<LibraryMedia />} />
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
