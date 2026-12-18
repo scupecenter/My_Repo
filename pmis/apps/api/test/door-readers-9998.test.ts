@@ -3,12 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
 /**
- * Reader doors (9998 extension, Strix 2026-12-18 appendix B): the 103 reading SECURITY DEFINER functions over
- * sensitive tables with no caller check. reader_user (41) needs a signed-in person or the signed job,
- * reader_signed (23) a signed context, reader_revoke (39) is internal only (EXECUTE revoked from PUBLIC and
- * the application role; nested definer calls only). Functions whose carrier has not merged yet are absent
- * here and are patched when 9998 runs after them in a complete install, so catalogue assertions cover the
- * ones present and require the main-defined majority to be present.
+ * Reader doors (9998 reader section, Strix 2026-12-18 appendix B): the 103 suspected reader SECURITY
+ * DEFINER functions, classified 41/23/39 by who legitimately calls them: user (41) a signed-in person or
+ * the signed job, producer (23) and signed (39) a signed context; a bare session is refused. EXECUTE is
+ * revoked from PUBLIC and pg_temp dropped on every patched overload (outbound_event_kinds is the documented
+ * immutable-constant exception: PUBLIC only). Functions whose carrier has not merged yet are absent here
+ * and are patched when 9998 runs after them in a complete install.
  */
 let db: PgClient;
 beforeAll(async () => {
@@ -24,36 +24,36 @@ const READER_USER = [
   "attendance_distance_report",
   "attendance_exceptions",
   "attendance_payroll",
+  "audit_log_id_range_hash",
   "client_setup_verify",
   "contractor_merge_log",
   "dash_sec_issues",
   "data_match",
-  "dp_row_json",
+  "dp_site_auto",
   "entity_alias_target",
-  "imp_async_pending",
-  "imp_upload_pending",
+  "lib_cw_snags",
   "lock_exception_list",
   "lock_stale_list",
   "lock_stats",
-  "log_activity_rows",
   "log_audit_read",
-  "log_capability_roles",
+  "log_chain_verify_slice",
   "matrix_cell_json",
-  "matrix_people",
+  "notif_policy_view",
   "people_staff_assignee_json",
+  "people_staff_json",
   "people_staff_visibility_json",
   "pmo_alloc_export",
   "pmo_alloc_qualification_gaps",
-  "pmo_alloc_row_json",
   "pmo_alloc_simulate",
   "pmo_alloc_simulations_json",
   "pmo_alloc_skills",
+  "pmo_audit_log_range_hash",
   "pmo_demand_row",
   "pmo_demand_scores_json",
   "pmo_gate_decision_deliveries_json",
   "pmo_qual_exemptions_list",
-  "pmo_stage_gate_decision_json",
   "record_lock_unlock_requests_json",
+  "reports_config_errs",
   "site_merge_log",
   "suggestion_list",
   "sv_audience",
@@ -61,14 +61,15 @@ const READER_USER = [
   "view_lock_list",
   "what_if_scenarios_json"
 ];
-const READER_SIGNED = [
+const READER_PRODUCER = [
   "admin_override_alert_scan",
+  "calc_alert",
   "calendar_sync_claim",
   "calendar_sync_work",
   "daily_digest_notify",
   "data_quality_anomaly_notify",
-  "guest_access_row",
-  "inbound_map_body",
+  "imp_async_pending",
+  "imp_upload_pending",
   "mail_send_to_user",
   "mail_to_system_admins",
   "mi_apply_pending",
@@ -76,64 +77,63 @@ const READER_SIGNED = [
   "msg_external_digest_due",
   "msg_external_expire_due",
   "my_day_push_due",
-  "password_expiry_status",
   "push_due",
-  "scim_identity_json",
+  "qc_notify_level",
+  "reg_notify_admins",
   "sec_log_session_expired",
   "sla_escalation_notify",
-  "ss_notify_region_move",
-  "stakeholder_portal_open",
   "task_due_notify",
-  "weekly_digest_notify"
+  "weekly_digest_notify",
+  "wf_notify_admins"
 ];
-const READER_REVOKE = [
+const READER_SIGNED = [
   "approval_limit_holder",
-  "audit_log_id_range_hash",
   "automation_flow_action_errs",
   "automation_flow_recipients",
   "automation_notify_targets",
   "automation_rule_errs",
-  "calc_alert",
   "calc_stage_leads",
   "client_setup_existing_id",
   "client_setup_row_errors",
   "data_reset_user_json",
   "data_reset_user_kept",
   "doc_expiry_recipients",
-  "dp_site_auto",
+  "dp_row_json",
+  "guest_access_row",
   "holder_cover_of",
   "imp_role_resolve",
+  "inbound_map_body",
   "lib_cw_signatory",
-  "lib_cw_snags",
-  "log_chain_verify_slice",
+  "log_activity_rows",
+  "log_capability_roles",
+  "matrix_people",
   "notif_admin_users",
-  "notif_policy_view",
   "notify_admin_ids",
   "outbound_event_kinds",
   "outbound_user_number",
   "p4b_admins",
   "p4b_recipients",
-  "people_staff_json",
+  "password_expiry_status",
   "plc22_initiation_validate_follow_ups",
   "plc22_initiation_validate_links",
   "pmo_alloc_qualification_guard",
-  "pmo_audit_log_range_hash",
-  "qc_notify_level",
+  "pmo_alloc_row_json",
+  "pmo_stage_gate_decision_json",
   "reg_eligible_cell",
-  "reg_notify_admins",
   "reg_pick_user",
-  "reports_config_errs",
+  "scim_identity_json",
+  "ss_notify_region_move",
+  "stakeholder_portal_open",
   "support_ticket_recipients",
-  "wf_notify_admins",
   "wfe_user_ref"
 ];
-const ALL = [...READER_USER, ...READER_SIGNED, ...READER_REVOKE];
+const ALL = [...READER_USER, ...READER_PRODUCER, ...READER_SIGNED];
 
 describe('reader doors (9998)', () => {
   it('classifies exactly 41 + 23 + 39 = 103 readers, no overlap', () => {
     expect(READER_USER).toHaveLength(41);
-    expect(READER_SIGNED).toHaveLength(23);
-    expect(READER_REVOKE).toHaveLength(39);
+    expect(READER_PRODUCER).toHaveLength(23);
+    expect(READER_SIGNED).toHaveLength(39);
     expect(new Set(ALL).size).toBe(103);
   });
 
@@ -149,39 +149,24 @@ describe('reader doors (9998)', () => {
     ).rows as { proname: string; prosrc: string; cfg: string; pub: boolean }[];
     expect(new Set(rows.map((r) => r.proname)).size).toBeGreaterThanOrEqual(72);
     for (const r of rows) {
-      expect(r.prosrc, r.proname).toContain('door rule (9998');
+      if (r.proname !== 'outbound_event_kinds') expect(r.prosrc, r.proname).toContain('door rule (9998');
       expect(r.pub, r.proname).toBe(false);
       expect(r.cfg, r.proname).not.toContain('pg_temp');
     }
   });
 
-  it('the application role cannot execute any present reader_revoke helper', async () => {
-    const rows = (
-      await db.query(
-        `SELECT p.proname,
-                has_function_privilege('sham_app', p.oid, 'EXECUTE') AS sham,
-                has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS pmis
-           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-          WHERE n.nspname = 'public' AND p.proname = ANY($1::text[])`,
-        [READER_REVOKE],
-      )
-    ).rows as { proname: string; sham: boolean; pmis: boolean }[];
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect([r.sham, r.pmis], r.proname).toEqual([false, false]);
-  });
-
-  it('positive: the migration/legacy session still reads through a user door and an internal helper', async () => {
+  it('positive: the migration/legacy session still reads through a user door and a signed helper', async () => {
     const a = await db.query(`SELECT attendance_daily(current_date) AS j`);
     expect(a.rows).toHaveLength(1);
     const b = await db.query(`SELECT count(*)::int AS n FROM notify_admin_ids()`);
     expect(b.rows[0].n).toBeGreaterThanOrEqual(0);
   });
 
-  it('negative: a bare application-role session is refused by a user door and cannot call an internal helper', async () => {
+  it('negative: a bare application-role session is refused by a user door and by a signed helper', async () => {
     await db.query(`SET ROLE sham_app`);
     try {
       await expect(db.query(`SELECT attendance_daily(current_date) AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
-      await expect(db.query(`SELECT * FROM notify_admin_ids()`)).rejects.toThrow(/permission denied/);
+      await expect(db.query(`SELECT * FROM notify_admin_ids()`)).rejects.toThrow(/signed context required|permission denied/);
     } finally {
       await db.query(`RESET ROLE`);
     }
