@@ -21,7 +21,7 @@ vi.mock('@/api/reportSignedEmbed', () => ({
 }));
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 
-import { CreatedEmbedLink, SignedEmbeds, openCountText, passwordHint } from './ReportSignedEmbed';
+import { CreateSignedEmbed, CreatedEmbedLink, SignedEmbeds, openCountText, passwordHint } from './ReportSignedEmbed';
 
 describe('openCountText', () => {
   it('reads "3 of 5 opens", or "7 opens (no limit)" without a limit', () => {
@@ -72,5 +72,16 @@ describe('CreatedEmbedLink', () => {
     expect((screen.getByTestId('embed-created-link') as HTMLInputElement).value).toContain('/embed/reports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     fireEvent.click(screen.getByTestId('embed-created-copy'));
     await waitFor(() => expect(screen.getByTestId('embed-created-copy')).toHaveTextContent('Copied'));
+  });
+});
+
+describe('CreateSignedEmbed', () => {
+  it('creates a signed embed for the report view with a reason', async () => {
+    createMock.mockReset();
+    render(<CreateSignedEmbed reportViewId="v1" />);
+    fireEvent.change(screen.getByTestId('embed-create-reason'), { target: { value: 'C1-17 create reason.' } });
+    fireEvent.click(screen.getByTestId('embed-create-submit'));
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock.mock.calls[0][0]).toMatchObject({ report_view_id: 'v1', reason: 'C1-17 create reason.' });
   });
 });
