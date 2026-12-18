@@ -39,10 +39,9 @@ import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 import { Stocktake } from './WarehouseStocktake';
 import { WarehouseReservations } from './WarehouseReservations';
-import { useWhReservationsSetting } from '@/api/warehouseReservations';
 import { NewMovement } from './WarehouseNewMovement';
 
-type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'reservations', 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'reservations' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -723,7 +722,7 @@ export function Warehouse() {
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'reservations', 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'stocktake' && <Stocktake />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'reservations' && <WarehouseReservations />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'stocktake' && <Stocktake />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

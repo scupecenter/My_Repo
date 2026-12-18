@@ -88,6 +88,10 @@ CREATE POLICY rls_seed_write ON wh_reservations FOR ALL USING (app_is_seeding())
 GRANT SELECT, INSERT, UPDATE ON wh_reservations TO pmis_definer;
 GRANT SELECT ON sites TO pmis_definer;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_reservations FROM sham_app;
+    GRANT SELECT ON wh_reservations TO sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_reservations FROM pmis_app;
     GRANT SELECT ON wh_reservations TO pmis_app;

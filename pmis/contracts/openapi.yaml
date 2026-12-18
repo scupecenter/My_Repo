@@ -40515,6 +40515,7 @@ paths:
       tags: [warehouse]
       operationId: createWarehouseReservation
       summary: Reserve stock of an item for a site (needs the warehouse create right)
+      description: '0.15.1542 (WH-10). Needs the warehouse create right and the wh_reservations setting on; the reservation holds the quantity for the site until it is fulfilled, released or expired.'
       x-db-path: wh_reservation_save
       requestBody:
         required: true
@@ -40546,6 +40547,7 @@ paths:
       tags: [warehouse]
       operationId: releaseWarehouseReservation
       summary: Release an active reservation (a reason)
+      description: '0.15.1542 (WH-10). Releases an active reservation with a reason; the held quantity returns to the available stock.'
       x-db-path: wh_reservation_release
       parameters:
       - {name: reservation_id, in: path, required: true, schema: {type: string, format: uuid}}
