@@ -364,3 +364,5 @@ historical exceptions so the gate can run on any tree.
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
+| 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
+| 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |

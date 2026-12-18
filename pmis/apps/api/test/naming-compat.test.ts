@@ -60,8 +60,10 @@ describe('identifier family upgrade compatibility', () => {
   });
 
   it('the visible design list carries sapphire and an upgraded value reads as the same design', () => {
-    expect(UI_BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
+    expect(UI_BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']);
     expect(normalizeUiBrand('sham')).toBe('sapphire');
+    expect(normalizeUiBrand('primer')).toBe('carbon');
+    expect(uiBrandInput.parse('primer')).toBe('carbon');
     expect(normalizeUiBrand('sapphire')).toBe('sapphire');
     expect(normalizeUiBrand('neon')).toBeNull();
     expect(uiBrandInput.parse('sham')).toBe('sapphire');
@@ -79,5 +81,10 @@ describe('identifier family upgrade compatibility', () => {
     const registry = read('docs/reference/migration-reservations.md');
     expect(registry).toContain('| 9730 | product_name_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');
+    const carbon = read('db/sql/9982_ui_brand_carbon.sql');
+    expect(read('apps/api/prisma/migrations/9982_ui_brand_carbon/migration.sql')).toBe(carbon);
+    expect(carbon).toContain("SET ui_brand = 'carbon'");
+    expect(carbon).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']");
+    expect(registry).toContain('| 9982 | ui_brand_carbon |');
   });
 });

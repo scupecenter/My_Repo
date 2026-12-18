@@ -5,7 +5,7 @@ import {
   Heading, IconButton, Input, Link, SegmentedControl, Skeleton, Spinner, Text, Token, VisuallyHidden,
 } from '.';
 
-describe('adapted Primer foundation, completion primitives', () => {
+describe('adapted Carbon foundation, completion primitives', () => {
   it('FormControl wires label, caption, required and error validation to its control', () => {
     render(
       <FormControl label="Site code" caption="As printed on the permit" required
