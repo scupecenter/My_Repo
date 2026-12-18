@@ -539,6 +539,11 @@ jobs:
   # line and nothing else. Same pinned pgvector image and CI-only role values as
   # the api job; the runner creates its own scratch database and applies every
   # migration plus db/sql/app_grants.sql.
+  # Strix 2026-12-18 (item 15): this mitigation is TEMPORARY with a fixed expiry
+  # condition, not an open-ended softening: the first change that makes this suite
+  # green on main must delete the continue-on-error line in that same change, and
+  # no new report-only job may be added without the same documented expiry (the
+  # Strix merge gate S3 fails any undocumented continue-on-error in workflows).
   db-security:
     name: DB security suite (report-only)
     runs-on: ubuntu-24.04
