@@ -140,7 +140,7 @@ export function SettingsBundle() {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">{t('bundle.export_title')}</h3>
-        <button type="button" className="btn" data-testid="bundle-export" disabled={busy} onClick={() => void doExport()}>
+        <button type="button" className="btn" data-testid="bundle-export" disabled={busy} aria-busy={busy} onClick={() => void doExport()}>
           <Download size={14} aria-hidden /> {busy ? t('bundle.working') : t('bundle.export')}
         </button>
         {exported && (

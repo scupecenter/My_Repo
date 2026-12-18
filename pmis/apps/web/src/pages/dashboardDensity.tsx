@@ -3,7 +3,7 @@ import { DASH_DENSITIES, useDashPrefs } from '@/lib/dashPrefs';
 
 /**
  * Carbon-adapted density control for the PMO / portfolio dashboard (presentation only).
- * Comfortable is the default; compact only tightens spacing. It reads and writes the one
+ * Comfortable is the default; normal and compact tighten spacing in two real steps. It reads and writes the one
  * existing dashboard preference (lib/dashPrefs, shared with the site dashboard), so the
  * choice follows the reader across both dashboards and never changes data, filters,
  * permissions or what any card counts. Labels reuse the dashboard's own density strings.

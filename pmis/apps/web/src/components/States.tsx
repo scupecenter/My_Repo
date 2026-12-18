@@ -145,3 +145,27 @@ export function QueryFallback({ queries, testid = 'state-loading', variant, heig
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
   return <LoadingSkeleton rows={3} variant={variant} height={height} testid={testid} />;
 }
+
+/**
+ * The one loading / error / empty / content gate for a fetching page or section
+ * (TEST2-23). While any read has no data yet it shows the loading skeleton, a
+ * failed read shows the error with retry, an empty result shows the empty
+ * state, and only then the content — so no fetching screen can silently show
+ * a blank area or mistake loading/error for "nothing here".
+ */
+export function QueryStates({ queries, isEmpty, emptyTitle, emptyHint, emptyAction, testid = 'page-states', variant, children }: {
+  queries: QueryLike[];
+  isEmpty: boolean;
+  emptyTitle: string;
+  emptyHint?: string;
+  emptyAction?: ReactNode;
+  testid?: string;
+  variant?: SkeletonVariant;
+  children: ReactNode;
+}) {
+  const failed = queries.find((q) => q.isError);
+  if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
+  if (queries.some((q) => q.data === undefined)) return <LoadingSkeleton rows={3} variant={variant} testid={`${testid}-loading`} />;
+  if (isEmpty) return <EmptyState title={emptyTitle} hint={emptyHint} action={emptyAction} testid={`${testid}-empty`} />;
+  return <>{children}</>;
+}

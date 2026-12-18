@@ -87,6 +87,7 @@ function RouteAnnouncer() {
 function ShellFrame() {
   const product = useProductNameText();
   const skipOn = useExtra("skip_link");
+  const carbonOn = useExtra("carbon_foundation");
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
@@ -288,7 +289,7 @@ function ShellFrame() {
   }, [tv, qc, nav]);
   if (tv) {
     return (
-      <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
+      <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" data-carbon={carbonOn ? 'app' : undefined} style={{ zoom: 1.2 }}>
         <button className="btn fixed end-4 top-4 z-50" data-testid="tv-exit" onClick={() => nav('/dashboard')}><X size={16} />{t('dash.tv_exit')}</button>
         <Outlet context={{ items: sideItems }} />
       </div>
@@ -395,7 +396,7 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" data-carbon={carbonOn ? 'app' : undefined} className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}

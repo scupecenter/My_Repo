@@ -2,6 +2,7 @@ export { Button } from './Button';
 export { StatusChip } from './StatusChip';
 export { Toolbar } from './Toolbar';
 export { Switch } from './Switch';
+export { Toggle } from './Toggle';
 export { Input } from './Input';
 export { Badge } from './Badge';
 export { SearchInput } from './SearchInput';

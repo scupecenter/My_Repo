@@ -1,7 +1,10 @@
 # Carbon foundation
 
-Presentation only. IBM Carbon is the interface foundation for dense enterprise data:
-DataTable rows (comfortable 48px, compact 32px), buttons (24/32/40/48px), overflow
+Presentation only. IBM Carbon is the interface foundation for dense enterprise data on
+every signed-in screen: the shell main carries the app scope (a device setting,
+Settings > Screens > Interface > On this device, on by default), and app-scope rules
+always exclude the Dashboard subtree. DataTable rows (comfortable 48px, normal 40px,
+compact 32px), buttons (24/32/40/48px), overflow
 menus and action lists (40px items), bottom-border text fields (40px), tabs and
 content switchers, tags, tiles and square corners, on the existing semantic tokens
 and components. It replaces the former foundation; no feature is removed.
@@ -26,9 +29,11 @@ Preserved exactly:
   identity; status colours are never overridden.
 - Arabic RTL and IBM Plex Sans Arabic with IBM Plex Sans for Latin: logical
   properties only (`inline-start/end`, `ms-/me-/ps-/pe-`, `text-start`).
-- Density: comfortable is the default (`DEFAULT_UI_DENSITY`); compact is optional.
-  Stored table density (`comfortable|normal|compact`) and appearance density
-  (`html[data-ui-density]`) keep their values and meaning.
+- Density: three real grades — comfortable 48px (the default, `DEFAULT_UI_DENSITY`),
+  normal 40px, compact 32px — one vocabulary for table, dashboard and foundation
+  density; no stored value is folded into another grade. The appearance profile
+  spells the middle grade `standard`. Carbon never reads the dashboard's own
+  density attribute, and grid rules are scoped so they cannot leak into it.
 
 Primitives in this folder: Button, IconButton, ButtonGroup, Input, SearchInput,
 Select, Textarea, FormControl, Checkbox, CheckboxGroup, Radio/RadioGroup, Switch,
