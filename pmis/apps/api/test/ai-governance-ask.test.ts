@@ -80,4 +80,22 @@ describe('ai.config.ask governs /ask through the one AiInterface', () => {
     expect(calls[0]![3]).toEqual(['company', 'task']);
     expect(calls[0]![4]).toEqual({ cited_values: [3] });
   });
+
+  it('askSettings fails closed when the settings read fails or is absent', async () => {
+    const reader = async () => ({ records: [], max_records: 0 });
+    const failing = await loadAiInterface(
+      { get: () => ({ askSettings: async () => { throw new Error('settings store down'); },
+        runFeature: async () => ({ id: 'c2', text: 'ok' }) }) }, reader);
+    await expect(failing!.askSettings()).resolves.toMatchObject(
+      { max_records: 0, allow_unanchored: false, scope_kinds: [] });
+    const absent = await loadAiInterface(
+      { get: () => ({ runFeature: async () => ({ id: 'c3', text: 'ok' }) }) }, reader);
+    await expect(absent!.askSettings()).resolves.toMatchObject(
+      { max_records: 0, allow_unanchored: false });
+    const partial = await loadAiInterface(
+      { get: () => ({ askSettings: async () => ({ max_records: 3 }),
+        runFeature: async () => ({ id: 'c4', text: 'ok' }) }) }, reader);
+    await expect(partial!.askSettings()).resolves.toMatchObject(
+      { max_records: 3, allow_unanchored: false });
+  });
 });

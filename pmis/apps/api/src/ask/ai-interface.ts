@@ -81,11 +81,13 @@ export async function loadAiInterface(
     return {
       // The live ai.config.ask tuning; caps, citations and answer language live once in ask.features.
       askSettings: async () => {
+        // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
+        // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
         const s = (await ai.askSettings?.().catch(() => null)) ?? {};
         return {
           max_records: Number(s.max_records ?? 0),
           max_answer_chars: Number(s.max_answer_chars ?? 8000),
-          allow_unanchored: s.allow_unanchored !== false,
+          allow_unanchored: s.allow_unanchored === true,
           scope_kinds: Array.isArray(s.scope_kinds) ? s.scope_kinds.filter((k): k is string => typeof k === 'string') : [],
           temperature: Number(s.temperature ?? 0.2),
           system_prompt_extra: typeof s.system_prompt_extra === 'string' ? s.system_prompt_extra : '',
