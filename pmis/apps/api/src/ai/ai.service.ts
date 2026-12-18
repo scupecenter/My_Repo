@@ -62,6 +62,17 @@ const providerBody = z.object({
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
 }).strict();
+/** TEST2-20261218-02 (B02): every model call runs inside the 30s request transaction, so the provider
+ * attempts of one call share a single 20s budget (leaving the transaction room to record the result).
+ * A configured timeout_ms up to 120s and a fallback attempt can no longer outlive the transaction and
+ * roll back a call that succeeded outside it. Returns null when the budget is spent. */
+const AI_CALL_BUDGET_MS = 20_000;
+function boundedProvider<T extends { timeout_ms: number }>(p: T, deadline: number): T | null {
+  const remaining = deadline - Date.now();
+  if (remaining < 1000) return null;
+  return { ...p, timeout_ms: Math.min(p.timeout_ms, remaining) };
+}
+
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
   provider: z.enum(["local", "external"]),
@@ -355,7 +366,9 @@ export class AiService {
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
       if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
-      await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
+      const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
+      if (!bounded) throw new Error("timeout budget spent");
+      await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
       const ms = Date.now() - started;
       await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer) AS r`);
       return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms };
@@ -574,6 +587,7 @@ export class AiService {
     const clean = redactText(prompt, cfg.redact ?? []);
     const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
     let lastCode = "error";
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = providerModel(p);
@@ -582,7 +596,9 @@ export class AiService {
       const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
       try {
-        const reply = await callModel(kind, p, model, token, clean, {});
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, token, clean, {});
         return { text: reply.text, provider: kind, model };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
@@ -603,13 +619,16 @@ export class AiService {
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callEmbeddings(kind, bounded, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         return reply.vector;
       } catch (e) {
@@ -692,6 +711,7 @@ export class AiService {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(p);
@@ -702,7 +722,9 @@ export class AiService {
       attempted += 1;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
-        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
