@@ -6,7 +6,7 @@ import { AccessService } from '../access/access.service';
 import { ProblemException } from '../common/problem';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 import { previewReportSettingImpacts, reportSettingDef, type ReportSettingImpact, type ScheduleKind } from './report-settings.catalogue';
 import { renderReportHeaderHtml, type HeaderLogo } from './report-header.preview';
 
@@ -38,7 +38,7 @@ export class ReportSettingsInsightsService {
   private readonly whereCache = new Map<string, { at: number; value: { key: string; uses: WhereUsedEntry[]; total: number; hidden: number } }>();
 
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
   ) {}
 
@@ -57,13 +57,13 @@ export class ReportSettingsInsightsService {
   }
 
   private async settingValue(key: string): Promise<unknown> {
-    const r = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM public.settings WHERE key = ${key}::text`);
+    const r = await this.door.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM public.settings WHERE key = ${key}::text`);
     return r[0]?.v ?? null;
   }
 
   private async schedules(auth: AuthContext): Promise<ScheduleItem[]> {
     try {
-      const r = await this.db.tx.$queryRaw<{ r: { items: ScheduleItem[] } }[]>(Prisma.sql`SELECT export_schedules_json() AS r`);
+      const r = await this.door.queryRows<{ r: { items: ScheduleItem[] } }[]>(Prisma.sql`SELECT export_schedules_json() AS r`);
       return r[0]?.r?.items ?? [];
     } catch {
       return [];
@@ -80,9 +80,9 @@ export class ReportSettingsInsightsService {
 
   private async subscriptionCount(scheduleIds: string[]): Promise<number> {
     if (!scheduleIds.length) return 0;
-    const exists = await this.db.tx.$queryRaw<{ c: string | null }[]>(Prisma.sql`SELECT to_regclass('public.report_subscriptions') AS c`);
+    const exists = await this.door.queryRows<{ c: string | null }[]>(Prisma.sql`SELECT to_regclass('public.report_subscriptions') AS c`);
     if (!exists[0]?.c) return 0;
-    const r = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.report_subscriptions WHERE schedule_id = ANY (${scheduleIds}::uuid[]) AND paused = false`);
+    const r = await this.door.queryRows<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.report_subscriptions WHERE schedule_id = ANY (${scheduleIds}::uuid[]) AND paused = false`);
     return r[0]?.n ?? 0;
   }
 
@@ -104,10 +104,10 @@ export class ReportSettingsInsightsService {
     }
     if (matching.length > 20) hidden += matching.length - 20;
     if (isAdmin) {
-      const refs = await this.db.tx.$queryRaw<{ key: string }[]>(Prisma.sql`SELECT key FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0 ORDER BY key LIMIT 20`);
+      const refs = await this.door.queryRows<{ key: string }[]>(Prisma.sql`SELECT key FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0 ORDER BY key LIMIT 20`);
       for (const r of refs) uses.push({ kind: 'setting', label: r.key, href: null, detail: 'Another setting reads this key.' });
     } else {
-      const refs = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0`);
+      const refs = await this.door.queryRows<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM public.settings WHERE key <> ${q.key}::text AND strpos(value::text, ${q.key}::text) > 0`);
       hidden += refs[0]?.n ?? 0;
     }
     const subs = await this.subscriptionCount(matching.map((s) => s.id));
@@ -135,7 +135,7 @@ export class ReportSettingsInsightsService {
     } catch {
       throw problems.validation([{ path: '/proposed', code: 'invalid', message: `The proposed value is not a valid value for ${b.key}.` }]);
     }
-    await this.db.tx.$executeRaw(
+    await this.door.execute(
       Prisma.sql`INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after) VALUES ('report_setting_impact_preview'::text, 'setting'::text, ${b.key}::text, ${auth.user.id}::uuid, ${JSON.stringify({ key: b.key, current, proposed: b.proposed, requires_confirmation: graded.requires_confirmation, impacts: graded.impacts.length })}::jsonb)`,
     );
     return {
@@ -154,7 +154,7 @@ export class ReportSettingsInsightsService {
     const b = parse(headerPreviewSchema, raw);
     let logo: HeaderLogo = { present: false, url: null };
     try {
-      const r = await this.db.tx.$queryRaw<{ j: { logo?: { enabled?: boolean; version?: number; key?: string } | null } }[]>(Prisma.sql`SELECT ui_identity_state() AS j`);
+      const r = await this.door.queryRows<{ j: { logo?: { enabled?: boolean; version?: number; key?: string } | null } }[]>(Prisma.sql`SELECT ui_identity_state() AS j`);
       const asset = r[0]?.j?.logo;
       if (asset && asset.enabled === true) logo = { present: true, url: `/ui/assets/${asset.key ?? 'logo'}?v=${asset.version ?? 0}` };
     } catch {
