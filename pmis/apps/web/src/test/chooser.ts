@@ -25,3 +25,16 @@ export async function pickChoiceAt(testid: string, index: number, scope?: HTMLEl
   await waitFor(() => expect(within(panel).getAllByRole('option').length).toBeGreaterThan(index));
   await userEvent.click(within(panel).getAllByRole('option')[index]!);
 }
+
+/** The values of the options a chooser offers (opens it, reads, closes it). */
+export async function listChoices(testid: string, scope?: HTMLElement): Promise<string[]> {
+  const q = scope ? within(scope) : screen;
+  await userEvent.click(q.getByTestId(testid));
+  const panel = await screen.findByTestId(`${testid}-panel`);
+  const ids = within(panel).queryAllByRole('option').map((o) => (o.getAttribute('data-testid') ?? '').slice(`${testid}-opt-`.length));
+  await userEvent.keyboard('{Escape}');
+  return ids;
+}
+
+/** The label a chooser shows for its current value. */
+export const chosenLabel = (testid: string) => (screen.getByTestId(testid) as HTMLInputElement).placeholder;
