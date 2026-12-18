@@ -38,6 +38,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
 import { useSelectAllMax } from "@/api/display";
+import { useMarkRegisterSeen } from "@/api/navCounts";
 import {
   downloadTemplate,
   useColumnLock,
@@ -301,7 +302,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
-  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
+  const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy fiber requests
   // The saved-views control mounts once the first page has settled; the list keeps its previous data, so a filter change does not unmount it.
   const viewsReady = !list.isPending;
   // The unified filter (owner request 2026-11-22): region and state are fields of the register list; the older URL parameters stay as chips so links and saved views keep working.
@@ -1683,6 +1684,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   if (!("def" in found)) return found.gate;
   const def = found.def;
   return (<>
+    <RegisterSeen k={key} />
     <RegisterList key={key} def={def} />
     {key === "quality" ? (
       <div className="mx-auto max-w-5xl p-4">
@@ -1691,6 +1693,12 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
       </div>
     ) : null}
   </>);
+}
+
+/** ENG-17: opening a register clears its menu counter (nothing while the setting is off). */
+function RegisterSeen({ k }: { k: string }) {
+  useMarkRegisterSeen(k);
+  return null;
 }
 
 /**
