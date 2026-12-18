@@ -133,6 +133,10 @@ ON CONFLICT DO NOTHING;
 DROP TABLE pg_temp._pos_new_profile;
 
 -- ------------------------------------------------------------------ 14 new positions (34 total)
+-- Least privilege (Strix 2026-12-18): a seeded position defaults to NO regions and NO
+-- modules. Assignment/registration never inherits all-regions/all-modules from the seed;
+-- a System Admin explicitly sets the position's default scope (named regions/modules, or
+-- 'all') in Settings first, and only then does the default flow to an assignment.
 -- dashboard_tabs: committee and PMO see everything within their permissions; the rest
 -- open the part they own. Sort keeps the catalogue order after the existing roles.
 INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar, team,
@@ -140,7 +144,7 @@ INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar
                           can_hold_matrix_levels, sort, dashboard_tabs)
 SELECT v.code, v.name_en, v.name_ar, v.desc_en, v.desc_ar, v.team::"TeamKind",
        (SELECT id FROM public.permission_profiles WHERE code = v.profile),
-       true, true, true, v.sort, v.tabs
+       false, false, true, v.sort, v.tabs
 FROM (VALUES
   ('SPONSOR', 'Executive Sponsor', 'الراعي التنفيذي',
    'Executive sponsor: owns the business case and the benefits; approves at governance level, never enters data.',
@@ -200,6 +204,20 @@ FROM (VALUES
    'none', 'approver', 740, ARRAY['pmo','cw','te'])
 ) AS v(code, name_en, name_ar, desc_en, desc_ar, team, profile, sort, tabs)
 ON CONFLICT (code) DO NOTHING;
+
+-- Convergence for a database that ran an earlier draft of this seed: the 14 positions
+-- still carrying the draft all-regions/all-modules default, with no admin role-defaults
+-- audit row, return to no default scope. An admin-chosen scope is never overridden.
+UPDATE public.roles r SET default_all_regions = false, default_all_modules = false
+WHERE r.code IN ('SPONSOR','STEERING_CHAIR','STEERING_MEMBER','KEY_USER','KEY_SUPPLIER',
+                 'PROJECT_ASSURANCE','PMO_MANAGER','PMO_ANALYST','PMO_COORDINATOR',
+                 'RISK_CHANGE_MANAGER','PROJECT_PLANNER','COST_CONTROLLER',
+                 'QUALITY_MANAGER','HSE_MANAGER')
+  AND r.default_all_regions AND r.default_all_modules
+  AND NOT EXISTS (SELECT 1 FROM public.audit_log a
+                  WHERE a.action IN ('role_defaults_set','role_updated') AND a.entity_id = r.id::text)
+  AND NOT EXISTS (SELECT 1 FROM public.role_default_regions d WHERE d.role_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM public.role_default_modules d WHERE d.role_id = r.id);
 
 -- Convergence for a database that ran an earlier draft of this seed: correct the sponsor
 -- title only while it still carries the draft seed text, and drop the superseded combined /
@@ -309,6 +327,12 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
       jsonb_build_object('path', '/role_id', 'code', 'not_found', 'message', 'No such active position.'))));
+  END IF;
+  IF (NOT r.default_all_regions AND NOT EXISTS (SELECT 1 FROM public.role_default_regions WHERE role_id = p_role))
+     OR (NOT r.default_all_modules AND NOT EXISTS (SELECT 1 FROM public.role_default_modules WHERE role_id = p_role)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/role_id', 'code', 'no_default_scope',
+        'message', 'The position has no default region/module scope; set it explicitly in Settings first (least privilege: no all-regions/all-modules seed default).'))));
   END IF;
   IF r.default_profile_id IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(

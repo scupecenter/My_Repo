@@ -47,6 +47,11 @@ describe('positions catalogue (12311)', () => {
     expect(counterparts.rows.map((r: { code: string }) => r.code).sort()).toEqual([...COUNTERPARTS].sort());
     const sponsor = await db.query("SELECT name_en, name_ar FROM roles WHERE code = 'SPONSOR'");
     expect(sponsor.rows).toEqual([{ name_en: 'Executive Sponsor', name_ar: 'الراعي التنفيذي' }]);
+    // least privilege: no seeded position defaults to all regions / all modules
+    const wide = await db.query(
+      'SELECT code FROM roles WHERE code = ANY($1) AND (default_all_regions OR default_all_modules)', [NEW_ROLES],
+    );
+    expect(wide.rows).toEqual([]);
     // every new position carries a default profile (registration can bind to it at once)
     const bare = await db.query(
       'SELECT code FROM roles WHERE code = ANY($1) AND default_profile_id IS NULL', [NEW_ROLES],
@@ -102,6 +107,21 @@ describe('positions catalogue (12311)', () => {
   it('local registration bound to a position is atomic and takes its permissions at once', async () => {
     const { api } = await adminApi(app, db);
     const role = await db.query("SELECT id FROM roles WHERE code = 'PMO_COORDINATOR'");
+    // no default scope yet: registration refuses instead of inheriting all regions/modules
+    const refusedEmail = `pos-refused-${Date.now()}@example.test`;
+    const refused = await api.call('post', '/users', {
+      display_name: 'No Scope', email: refusedEmail, role_id: role.rows[0].id, permission_level: 'entry',
+      reason: 'register with position',
+    });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    const refusedLeft = await db.query('SELECT count(*)::int AS n FROM users WHERE email = $1', [refusedEmail]);
+    expect(refusedLeft.rows[0].n).toBe(0);
+    // the admin explicitly sets the position default scope in Settings, then it flows
+    const roleView = await api.call('get', `/roles/${role.rows[0].id}`);
+    const scoped = await api.call('patch', `/roles/${role.rows[0].id}`, {
+      default_region_ids: [1], default_module_keys: ['dashboard'], reason: 'set position default scope for the test',
+    }, { 'If-Match': String(roleView.headers['etag']) });
+    expect(scoped.status).toBe(200);
     const email = `pos-${Date.now()}@example.test`;
     const res = await api.call('post', '/users', {
       display_name: 'Position Bound', email, role_id: role.rows[0].id, permission_level: 'entry',

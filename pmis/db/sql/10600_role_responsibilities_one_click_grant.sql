@@ -76,7 +76,11 @@ BEGIN
   IF r.module_key IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/module_key', 'code', 'missing', 'message', 'This request names no module, so there is nothing to grant. Decide it from the profile editor instead.'))));
   END IF;
-  SELECT * INTO prof FROM public.permission_profiles WHERE id = p_profile;
+  -- Serialize against every other grant-set replacement of this profile (Strix 2026-12-18):
+  -- the profile row lock is held from before the current grants are read until commit, and
+  -- idm_profile_set_grants below takes the same lock, so a concurrent edit can neither be
+  -- overwritten by this merge nor resurrect a grant it removed.
+  SELECT * INTO prof FROM public.permission_profiles WHERE id = p_profile FOR UPDATE;
   IF NOT FOUND OR NOT prof.is_active THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/profile_id', 'code', 'not_found', 'message', 'No such active profile.'))));
   END IF;
@@ -144,4 +148,34 @@ INSERT INTO public.settings_registry
 ON CONFLICT (key) DO NOTHING;
 $reg$;
   END IF;
+END $$;
+
+-- Grant-set replacement serialized on the profile row (Strix 2026-12-18). Same body and
+-- guards as 008_identity_writes, plus the row lock first: access_request_grant reads the
+-- current grants and merges into them, so both paths must hold the same lock or a
+-- concurrent replacement is lost / a removed grant returns. CREATE OR REPLACE keeps the
+-- existing owner (pmis_identity_owner) and grants.
+CREATE OR REPLACE FUNCTION idm_profile_set_grants(p_profile uuid, p_grants jsonb, p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.idm_actor('permission_profiles', 'edit'); g jsonb;
+BEGIN
+  PERFORM public.idm_need_reason(p_reason);
+  PERFORM public.idm_need_global('permission_profiles', 'edit');
+  PERFORM 1 FROM public.permission_profiles WHERE id = p_profile FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'profile not found'; END IF;
+  IF public.idm_actor_uses_profile(p_profile) THEN RAISE EXCEPTION 'you cannot edit a profile that gives you rights' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_actor_is_system_admin() THEN
+    FOR g IN SELECT * FROM jsonb_array_elements(coalesce(p_grants, '[]'::jsonb)) LOOP
+      IF NOT public.app_has_permission(a, g->>'module', (g->>'action')::"PermissionAction") THEN
+        RAISE EXCEPTION 'cannot grant %.% : you do not hold it', g->>'module', g->>'action' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+    END LOOP;
+  END IF;
+  DELETE FROM public.permission_grants WHERE profile_id = p_profile;
+  FOR g IN SELECT * FROM jsonb_array_elements(coalesce(p_grants, '[]'::jsonb)) LOOP
+    INSERT INTO public.permission_grants VALUES (p_profile, g->>'module', (g->>'action')::"PermissionAction") ON CONFLICT DO NOTHING;
+  END LOOP;
+  UPDATE public.permission_profiles SET reason = p_reason, changed_by = a WHERE id = p_profile;
+  IF NOT public.idm_profile_within_actor(p_profile) THEN RAISE EXCEPTION 'resulting profile is wider than your own rights' USING ERRCODE = 'insufficient_privilege'; END IF; -- post-state
+  PERFORM public.idm_audit('profile_grants_set', 'permission_profile', p_profile::text, NULL, p_grants, p_reason);
 END $$;

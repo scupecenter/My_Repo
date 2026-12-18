@@ -14,6 +14,9 @@ Level 1 is data entry (`entry` assignment level / data-entry profiles); level 2 
 review/approve/reject (approvals engine). `comment` and `recommend` are independent
 actions (migration 12310) and never approve. Assurance has no approve and no entry.
 
+Seeded positions default to no regions and no modules (least privilege): a System Admin
+explicitly sets a position's default scope in Settings before it flows to any assignment
+or registration, and registration refuses while no default scope is set.
 Registration: local creation with `role_id` binds the user to the position atomically
 (`idm_create_local_user_with_position`) with the position's default profile/regions/
 modules; invitations already carry assignments atomically. Permissions are edited from
