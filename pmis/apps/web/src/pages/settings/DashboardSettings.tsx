@@ -15,7 +15,7 @@ import {
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
+import { moveRow, setSection, tabRows, toggleWidth, toLayout } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
@@ -27,8 +27,8 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
-import { DashStampSettings } from "./DashStampSettings";
 import { CustomWidgets } from "./CustomWidgets";
+import { DashStampSettings } from "./DashStampSettings";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];

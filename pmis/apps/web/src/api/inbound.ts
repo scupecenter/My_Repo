@@ -1,0 +1,95 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "./client";
+
+/** Gap 12 (contract 0.15.4084): inbound integrations. Off by default; Settings > Alerts > Inbound. */
+export interface InboundKey { key_id: string; status: "active" | "revoked"; created_at: string; expires_at: string | null; last_used_at: string | null }
+export interface InboundSource {
+  id: string;
+  code: string;
+  label: string;
+  register_key: string;
+  record_type: string | null;
+  site_id: string | null;
+  field_map: { from: string; to: string }[];
+  enabled: boolean;
+  dry_run: boolean;
+  daily_cap: number;
+  rate_per_min: number;
+  ip_allowlist: string[];
+  archived: boolean;
+  rev: number;
+  keys: InboundKey[];
+  today: { accepted: number; dry_run: number; rejected: number; retry: number };
+}
+export interface InboundOverview { sources: InboundSource[] }
+export interface InboundRequest {
+  id: string;
+  key_id: string | null;
+  received_at: string;
+  ip: string | null;
+  status: "accepted" | "dry_run" | "rejected" | "retry" | "dead";
+  reason: string | null;
+  mapped: Record<string, unknown> | null;
+  record_id: string | null;
+  attempts: number;
+  can_retry: boolean;
+}
+export interface InboundSourceInput {
+  code: string;
+  label: string;
+  register_key: string;
+  record_type: string | null;
+  site_id: string | null;
+  field_map: { from: string; to: string }[];
+  enabled: boolean;
+  dry_run: boolean;
+  daily_cap: number;
+  rate_per_min: number;
+  ip_allowlist: string[];
+  reason: string;
+}
+
+const KEY = ["inboundIntegrations"];
+const BASE = "/settings/integrations/inbound";
+
+export const useInbound = () => useQuery({ queryKey: KEY, queryFn: () => api.get<InboundOverview>(BASE) });
+export const useInboundRequests = (id: string | null) =>
+  useQuery({ queryKey: ["inboundRequests", id], enabled: !!id, queryFn: () => api.get<{ items: InboundRequest[] }>(`${BASE}/sources/${id}/requests`) });
+
+export function useSaveInboundSource() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id?: string; rev?: number; body: InboundSourceInput }>({
+    mutationFn: ({ id, rev, body }) => (id ? api.put(`${BASE}/sources/${id}`, { body, version: rev }) : api.post(`${BASE}/sources`, { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useArchiveInboundSource() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/sources/${id}/archive`, { body: { archived: true, reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useAddInboundKey() {
+  const qc = useQueryClient();
+  return useMutation<{ key_id: string; secret: string; overview: InboundOverview }, ApiError, { id: string; reason: string; expires_at: string | null }>({
+    mutationFn: ({ id, reason, expires_at }) => api.post(`${BASE}/sources/${id}/keys`, { body: { reason, expires_at } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useRevokeInboundKey() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { keyId: string; reason: string }>({
+    mutationFn: ({ keyId, reason }) => api.post(`${BASE}/keys/${keyId}/revoke`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useRetryInboundRequest() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`${BASE}/requests/${id}/retry`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["inboundRequests"] }),
+  });
+}
+export const previewInbound = (id: string, body: Record<string, unknown>) =>
+  api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
