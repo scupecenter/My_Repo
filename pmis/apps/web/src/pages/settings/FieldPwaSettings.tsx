@@ -47,6 +47,8 @@ export function FieldPwaSettings() {
         <SaveModelNote model="button" />
         <SwitchRow label={t('fps.enabled')} checked={v.enabled} disabled={!can} testid="fps-enabled" def={FIELD_PWA_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <SwitchRow label={t('fps.show_distance')} checked={v.show_distance !== false} disabled={!can} testid="fps-show-distance" def={FIELD_PWA_SEED.show_distance !== false} onChange={(on) => setF({ ...v, show_distance: on })} />
+          <input type="checkbox" disabled={!can} data-testid="fps-comments-outbox" checked={v.comments_outbox === true} onChange={(e) => setF({ ...v, comments_outbox: e.target.checked })} />
+          {t('fps.comments_outbox')}
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>

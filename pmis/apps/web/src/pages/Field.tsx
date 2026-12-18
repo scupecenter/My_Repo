@@ -26,6 +26,8 @@ import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
+import { FieldComment } from '@/components/FieldComment';
+import { commentAction } from '@/lib/fieldComments';
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
  * takes a photo of the fix and submits the fix; each action is queued on the device and sent when there is a connection (see lib/fieldSync.ts for the rules).
@@ -214,6 +216,11 @@ export function Field() {
     if (online) void sync();
     return true;
   }
+  // WH-5: a comment on a task through the same queue, only while the setting is on
+  const commentsOn = cfg.comments_outbox === true;
+  async function addComment(x: TaskSummary, body: string): Promise<boolean> {
+    return queueAction(commentAction(x.id, body, `${x.site_code} ${x.name_en}`.trim()));
+  }
   /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
@@ -359,6 +366,7 @@ export function Field() {
                 {(x.state === 'open' || x.state === 'entry') && pendingTaskOf(x.id).length === 0 && (
                   <button type="button" className="btn btn-accent" data-testid="field-complete-task" onClick={() => void completeTask(x)}><Check size={14} aria-hidden />{t('field.complete_task')}</button>
                 )}
+                {commentsOn && <FieldComment onQueue={(b) => addComment(x, b)} />}
               </li>
             ))}
           </ul>
