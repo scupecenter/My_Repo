@@ -7,16 +7,16 @@ import {
 } from '.';
 import { applyBrand, BRANDS, BRAND_SWATCHES, isBrand, savedBrand } from '@/lib/brands';
 
-describe('primer colour/identity profile', () => {
+describe('carbon colour/identity profile', () => {
   it('is the seventh design, applies as data-brand, and is remembered', () => {
-    expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
-    expect(isBrand('primer')).toBe(true);
-    expect(BRAND_SWATCHES.primer.accent).toBe('#0969DA');
-    applyBrand('primer');
-    expect(document.documentElement.getAttribute('data-brand')).toBe('primer');
-    expect(savedBrand()).toBe('primer');
+    expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']);
+    expect(isBrand('carbon')).toBe(true);
+    expect(BRAND_SWATCHES.carbon.accent).toBe('#0F62FE');
+    applyBrand('carbon');
+    expect(document.documentElement.getAttribute('data-brand')).toBe('carbon');
+    expect(savedBrand()).toBe('carbon');
     document.documentElement.setAttribute('data-theme', 'dark');
-    applyBrand('primer');
+    applyBrand('carbon');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     document.documentElement.removeAttribute('data-theme');
     applyBrand('current');
@@ -24,7 +24,7 @@ describe('primer colour/identity profile', () => {
   });
 });
 
-describe('adapted Primer core primitives', () => {
+describe('adapted Carbon core primitives', () => {
   it('Select and Textarea are native controls wearing the input class', () => {
     render(<><Select aria-label="Region" defaultValue="b"><option value="a">A</option><option value="b">B</option></Select><Textarea aria-label="Note" /></>);
     const sel = screen.getByLabelText('Region') as HTMLSelectElement;

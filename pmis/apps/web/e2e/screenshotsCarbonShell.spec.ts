@@ -2,16 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { login } from './helpers';
 
-// Primer shell visual verification (Master 8433-8438, carrier #3984).
-// Run with: SHOTS=1 npx playwright test e2e/screenshotsPrimerShell.spec.ts
-// Matrix: the seven colour/identity profiles (Primer included) x Arabic/English x light/dark.
+// Carbon shell visual verification (Master 8433-8438, carrier #3984).
+// Run with: SHOTS=1 npx playwright test e2e/screenshotsCarbonShell.spec.ts
+// Matrix: the seven colour/identity profiles (Carbon included) x Arabic/English x light/dark.
 // Each profile captures the shell with favourites, the grouped Settings sidebar and
 // Settings > Identity & themes. Presentation only: routes, rights, values, status
-// colours, sidebar/top positions, favourites order and Cairo RTL are unchanged.
-const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/primer-shell');
+// colours, sidebar/top positions, favourites order and IBM Plex Sans Arabic RTL are unchanged.
+const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/carbon-shell');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
-const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
+const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon'] as const;
 
 async function paint(page: Page, locale: string, theme: string, brand: string) {
   await page.evaluate(([l, t, b]) => {
@@ -31,7 +31,7 @@ async function paint(page: Page, locale: string, theme: string, brand: string) {
 for (const brand of BRANDS) {
   for (const locale of ['en', 'ar'] as const) {
     for (const theme of ['light', 'dark'] as const) {
-      test(`primer shell ${brand} ${locale} ${theme}`, async ({ page }) => {
+      test(`carbon shell ${brand} ${locale} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.addInitScript(([l, t, b]) => {
           localStorage.setItem('sham.locale', l);
