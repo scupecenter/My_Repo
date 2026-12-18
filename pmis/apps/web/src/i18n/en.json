@@ -17014,7 +17014,27 @@
       "instantiated": "Report created from the template.",
       "versions": "Versions",
       "uses": "Reports created from it"
-    }
+    },
+    "pack": "Pack",
+    "pack_archive": "Pack archive",
+    "pack_archive_empty": "No archived packs yet.",
+    "pack_archive_search": "Search packs",
+    "pack_as_of": "As of",
+    "pack_compare_a": "Compare version",
+    "pack_compare_b": "with version",
+    "pack_compare_pick": "Pick a version",
+    "pack_compare_summary": "{{total}} changes, {{major}} major",
+    "pack_format": "Format",
+    "pack_from": "From",
+    "pack_kind": "Kind",
+    "pack_resend": "Re-send this pack",
+    "pack_resend_reason": "A reason of at least 3 characters is needed to re-send a pack.",
+    "pack_resent": "The pack is being re-sent.",
+    "pack_scope": "Scope",
+    "pack_scope_all": "All scopes",
+    "pack_to": "To",
+    "pack_version": "Version",
+    "pack_version_detail": "Pack version"
   },
   "health": {
     "title": "System health",

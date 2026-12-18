@@ -191,6 +191,7 @@ migrations are documented exceptions below, not renames.
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10300 | pmo_pack_versions | #3939 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
@@ -361,4 +362,5 @@ historical exceptions so the gate can run on any tree.
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
+| 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
