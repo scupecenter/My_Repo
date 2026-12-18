@@ -8,15 +8,22 @@ import { loadPref, savePref } from './localPref';
 export const DASH_DENSITIES = ['comfortable', 'compact'] as const;
 export type DashDensity = (typeof DASH_DENSITIES)[number];
 
-export type DashPrefs = { density: DashDensity };
-export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable' };
+/** DB-P2: the size of the big numbers (the headline figures of the cards). */
+export const DASH_NUMBER_SIZES = ['standard', 'large', 'xlarge'] as const;
+export type DashNumberSize = (typeof DASH_NUMBER_SIZES)[number];
+
+export type DashPrefs = { density: DashDensity; number_size: DashNumberSize };
+export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable', number_size: 'standard' };
 const KEY = 'dash.prefs';
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; value: DashPrefs } | null = null;
 
 export function sanitizeDashPrefs(raw: unknown): DashPrefs {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  return { density: (DASH_DENSITIES as readonly unknown[]).includes(r.density) ? (r.density as DashDensity) : DASH_PREF_DEFAULTS.density };
+  return {
+    density: (DASH_DENSITIES as readonly unknown[]).includes(r.density) ? (r.density as DashDensity) : DASH_PREF_DEFAULTS.density,
+    number_size: (DASH_NUMBER_SIZES as readonly unknown[]).includes(r.number_size) ? (r.number_size as DashNumberSize) : DASH_PREF_DEFAULTS.number_size,
+  };
 }
 
 function read(): DashPrefs {
