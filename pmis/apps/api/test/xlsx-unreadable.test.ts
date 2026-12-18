@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../src/templates/xlsx-guard';
+import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../src/imports/xlsx-guard';
 
 /** A minimal package that passes the guard (it has [Content_Types].xml and xl/workbook.xml) with a chosen workbook part. */
 function pkg(workbookXml: string): Buffer {
