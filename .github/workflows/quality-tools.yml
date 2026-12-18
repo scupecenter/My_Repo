@@ -201,7 +201,7 @@ jobs:
       # validate the C4 model and export Mermaid and JSON. Checking and
       # documentation only; this never runs the system.
       - name: Restore pinned structurizr image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/structurizr.tar
           key: tool-image-structurizr-a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84-linux-amd64-v1
@@ -294,22 +294,22 @@ jobs:
           fetch-depth: 0
 
       - name: Restore pinned pgvector image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/pgvector.tar
           key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
       - name: Restore pinned postgres image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/postgres.tar
           key: tool-image-postgres-69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67-linux-amd64-v1
       - name: Restore pinned sonarqube image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/sonarqube.tar
           key: tool-image-sonarqube-94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6-linux-amd64-v1
       - name: Restore pinned sonar-scanner image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/sonar-scanner.tar
           key: tool-image-sonar-scanner-97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe-linux-amd64-v1
