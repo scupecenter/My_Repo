@@ -17171,7 +17171,27 @@
       "instantiated": "تم إنشاء التقرير من القالب.",
       "versions": "الإصدارات",
       "uses": "التقارير المنشأة منه"
-    }
+    },
+    "pack": "الحزمة",
+    "pack_archive": "أرشيف الحزم",
+    "pack_archive_empty": "لا توجد حزم مؤرشفة بعد.",
+    "pack_archive_search": "ابحث في الحزم",
+    "pack_as_of": "كما في",
+    "pack_compare_a": "قارن الإصدار",
+    "pack_compare_b": "مع الإصدار",
+    "pack_compare_pick": "اختر إصداراً",
+    "pack_compare_summary": "{{total}} تغييرات، {{major}} جوهرية",
+    "pack_format": "الصيغة",
+    "pack_from": "من",
+    "pack_kind": "النوع",
+    "pack_resend": "أعد إرسال هذه الحزمة",
+    "pack_resend_reason": "يلزم سبب من 3 أحرف على الأقل لإعادة إرسال حزمة.",
+    "pack_resent": "يجري إعادة إرسال الحزمة.",
+    "pack_scope": "النطاق",
+    "pack_scope_all": "كل النطاقات",
+    "pack_to": "إلى",
+    "pack_version": "الإصدار",
+    "pack_version_detail": "إصدار الحزمة"
   },
   "myDay": {
     "title": "يومي",
