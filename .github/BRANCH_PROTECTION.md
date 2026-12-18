@@ -3,18 +3,18 @@
 This file is the repository-side record of the protection `main` must have. Branch protection
 itself is a GitHub owner setting: no file in this repository can apply it, so the owner applies
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
-what was asked for. Until the owner applies it, the gates below run and report but do not all
-block a merge.
+what was asked for and what is already applied.
 
-Measured live on 2026-12-18 (GitHub API, `branches/main/protection`): 8 required checks,
-`strict=false`, required approving reviews 0, code-owner reviews not required,
-`enforce_admins=false`, required signatures off, conversation resolution required,
-force-push and branch deletion already forbidden, no rulesets.
+Measured live on 2026-12-18 (GitHub API, `branches/main/protection`), after the change below:
+9 required checks, `strict=false`, required approving reviews 0, code-owner reviews not
+required, `enforce_admins=false`, required signatures off, conversation resolution required,
+force-push and branch deletion forbidden, no rulesets.
 
 ## Required status checks (exact names)
 
-Every check below now reports on every pull request to `main` (no `paths:` filter can starve a
-required check; TEST2-39). Require all of them:
+Applied and required now (items 1–9). Every one reports on every pull request to `main`:
+no `paths:` filter can starve it, and each was measured reporting on a merged carrier
+(#3939 head, all success, 2026-12-18) before it was required.
 
 1. `OpenAPI contract lint`
 2. `Installer scripts (syntax and shellcheck)`
@@ -26,32 +26,53 @@ required check; TEST2-39). Require all of them:
 8. `IaC (checkov, report only)` — the historical name is kept for now so the required context
    never goes missing; `--soft-fail` was removed (TEST2-40), so it is a real gate despite the
    name. Renaming job and required context together is a later owner action, in one step.
-9. `RLS coverage`
+9. `RLS coverage` — required on 2026-12-18 (TEST2-12). The job runs the RLS table gate and
+   the database-grants gate (`check-rls.mjs`, `check-db-grants.mjs` and its test) in one
+   context, so requiring it makes grants and RLS mandatory together. It lives in `ci.yml`
+   with no paths filter and no job condition, so it reports on every pull request to `main`.
+
+Not yet required, each with its exact blocker. Adding any of these today would hang pull
+requests whose branch cannot report it (a required check that never reports blocks forever),
+which is worse than the gate being advisory for one more merge cycle:
+
 10. `Structurizr/C4 model and drift check`
 11. `Knip + jscpd + Spectral (shrink-only ratchet gate)`
 12. `Tool pin drift gate (images, actions, Semgrep rules)`
-13. `ast-grep + hadolint (structural and Dockerfile lint gate)`
-14. `Dependency graph (dependency-cruiser + Madge)`
-15. `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL, after
-    its `continue-on-error` removal lands.
+13. `Dependency graph (dependency-cruiser + Madge)`
 
-Sequencing warning: adding a required check whose workflow change has not reached a pull
-request's branch blocks that pull request (the check never reports there). Apply the list when
-the carriers carrying items 9–15 have merged, or restack open carriers onto the new `main`
-first; never add a name before its job exists on the branches it will gate.
+    Items 10–13: on `main` today their workflows still carry `branches: [main]` and `paths:`
+    filters, so a pull request that touches none of the listed paths never reports them.
+    This carrier (#4060) removes those filters. Require 10–13 in the same owner action that
+    follows #4060 merging, after one pull request on the new `main` has reported all four.
+14. `ast-grep + hadolint (structural and Dockerfile lint gate)` — the job exists only on
+    #4060; it does not exist on `main` yet. Require it with items 10–13 after #4060 merges.
+15. `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL.
+    `codeql.yml` is on `main` and reports on every pull request, but the job still carries
+    `continue-on-error: true`, and carriers based before 2026-12-08 do not carry the file at
+    all. Sequence: remove `continue-on-error` in a carrier that carries `codeql.yml`
+    (after #4060 is restacked onto current `main` it will), let it merge, then require the
+    three contexts once open carriers have been restacked past 2026-12-08.
 
 ## Other protection settings
 
-- `strict` (require branches to be up to date before merging): **on**. Without it a carrier
-  tested against an old `main` merges untested against the current one.
-- Required approving reviews: **1**, with code-owner review required. `CODEOWNERS` currently
-  names the single owner for every path; that is a fact of the project, not a setting this
-  repository can widen — a second reviewer identity is an owner decision. Until one exists,
-  the review requirement records the owner's own approval instead of zero.
-- Dismiss stale approvals on new pushes: **on**. Require approval of the most recent push:
-  **on** (the last pusher cannot be the only approver).
-- `enforce_admins`: **on**, so the rules bind administrators too; an emergency bypass then
-  needs an explicit, visible protection change instead of a silent merge.
+- `strict` (require branches to be up to date before merging): **on, after the merge queue
+  can absorb it**. Today most open carriers are behind `main`; turning strict on now forces
+  an update-branch plus a full CI re-run before every single merge and serialises merging
+  behind that cycle. The merge owner already restacks sequentially; strict becomes safe
+  when a merge queue (or equivalent) re-tests the exact merge result. Recorded here so the
+  decision is explicit, not forgotten.
+- Required approving reviews: **1 with code-owner review, once a second reviewer identity
+  exists**. Today `CODEOWNERS` names the single owner and every pull request is authored by
+  that same account, and GitHub does not let an author approve their own pull request, so
+  requiring one approval now would hang every merge with nobody able to satisfy it. Until a
+  second identity exists the count stays 0 by necessity, not by preference. When it exists:
+  1 approval, code-owner review required, dismiss stale approvals on, approval of the most
+  recent push on.
+- `enforce_admins`: **on, once the required checks are green on `main` itself**. Today
+  required contexts have been measured red on a `main` push while green on the merged
+  carrier's head; binding admins now would remove the owner's ability to merge a repair
+  carrier past a red context that the repair itself fixes. Turn it on in the same action as
+  items 10–14, when the full required list reports green on `main`.
 - Required signed commits: owner decision (needs signing keys on every machine that pushes);
   recorded here as not yet required, not silently assumed.
 - Keep: conversation resolution required, force-push forbidden, branch deletion forbidden,
@@ -65,3 +86,5 @@ first; never add a name before its job exists on the branches it will gate.
   every pull request would duplicate the API/Web jobs and couple merging to an external feed.
   A red run on `main` is a repair item, exactly like a red required check.
 - Performance budgets stay warn-first (separate measured topic), so they are not required here.
+- Mobile Android/iOS builds are dispatch/push builds for the in-system App Marketplace, not
+  pull-request gates.

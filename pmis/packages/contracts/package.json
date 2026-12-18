@@ -5,7 +5,7 @@
   "description": "Shared contract, label, scoring, search-normalisation and attachment-profile definitions for API, web, mobile and Connect (engine package H).",
   "type": "module",
   "engines": {
-    "node": ">=22",
+    "node": ">=24",
     "npm": ">=11"
   },
   "packageManager": "npm@11.21.3",

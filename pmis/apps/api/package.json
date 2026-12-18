@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "EPM API combining PMO governance and PMIS project execution for telecom delivery (NestJS, Prisma, PostgreSQL 16)",
   "engines": {
-    "node": ">=22",
+    "node": ">=24",
     "npm": ">=11"
   },
   "packageManager": "npm@11.21.3",
