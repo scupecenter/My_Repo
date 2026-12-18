@@ -22,3 +22,8 @@ Entry drafts only; once per rule and record (a record that moves to the state ag
 ## Notice only (same PR)
 - `params.notice_only: true` (boolean, default false, both events, `link_rule_save` refuses anything else). The event opens no draft. The entry holders of the register that holds the link get one in-app notice (`reg_entry_holders`), and one journal row (`link_trigger_proposals`, no new record) keeps once per rule and record and counts toward the daily cap.
 - No new table, column, role, policy, permission key or grant. Off by default like every rule; the preview reports `notice_only`. Rollback: switch the rule off.
+
+## Require upload (migration 4100, contract 0.15.4100)
+- `params.require_upload` (string, optional, default absent = off, no behaviour change; both events, `link_rule_save` refuses anything else): the code of a published, mandatory library document type placed on the register the rule opens (and its record type when set). The draft the rule opens then carries that document as a mandatory slot, so the existing submit gate refuses the submit until the file is uploaded. A slot the draft has already is left as it is.
+- Settings: it is a param of the link rule, saved with the rule through the link-rule save (same route and audit as `notice_only`).
+- No new table, column, role, policy, permission key or grant; one definer function `link_rule_require_upload(trigger, draft)` (EXECUTE for the definer only). Rollback: clear the setting or switch the rule off.
