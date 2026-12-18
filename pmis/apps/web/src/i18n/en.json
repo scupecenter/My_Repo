@@ -20176,6 +20176,11 @@
     "repeat_note": "0 sends one notice per lead step and none after the date has passed.",
     "types": "Document types to cover (none chosen: every type that tracks expiry)",
     "no_types": "No document type tracks expiry yet.",
-    "confirm_note": "Saving is audited."
+        "recipients": "Who is told (register documents)",
+    "rec_matrix": "The Matrix holders",
+    "rec_responsible": "The person who uploaded the file",
+    "rec_both": "Both",
+    "recipients_note": "Only people who already have access to the record are told; if nobody qualifies the System Admins are told. A document of a task still goes to the current holder of the task. No right is created.",
+"confirm_note": "Saving is audited."
   }
 }
