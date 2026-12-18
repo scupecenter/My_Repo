@@ -41,3 +41,46 @@ SHAM_INSTALL_LOCK="$fx/install.lock" bash -c '
 grep -q "SET LOCAL lock_timeout = '60s'; SELECT pg_advisory_xact_lock(727001, 1);" "$script" \
   || { echo "FAIL: migrations no longer run with the bounded lock wait and advisory lock" >&2; exit 1; }
 echo "ok: one installer at a time; migrations wait at most 60 s for a lock and serialise in the database"
+
+# Concurrent-index migrations: the extracted block must build outside a transaction under the
+# session advisory lock, drop a same-named INVALID index first, verify validity, and record
+# only after that; a marked migration with any other statement must refuse before psql runs.
+sed -n '/# BEGIN concurrent-migration/,/# END concurrent-migration/p' "$script" > "$fx/concurrent-block.sh"
+[[ -s $fx/concurrent-block.sh ]] || { echo "FAIL: no concurrent-migration block in install-ubuntu.sh" >&2; exit 1; }
+cat > "$fx/good.sql" <<'SQL'
+-- sham:no-transaction (CREATE INDEX CONCURRENTLY only)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_widgets_name ON widgets (name);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS idx_widgets_code ON widgets (code);
+SQL
+cat > "$fx/run-concurrent.sh" <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+die() { printf 'xx %s\n' "$*" >&2; exit 1; }
+DB_NAME=testdb
+psql_su() { cat > "$CAPTURE"; }
+. "$1"
+apply_concurrent_migration "$2" 9999_fixture abc123
+EOS
+CAPTURE="$fx/captured.sql" bash "$fx/run-concurrent.sh" "$fx/concurrent-block.sh" "$fx/good.sql"
+for needle in "pg_advisory_lock(727001, 1)" "SET lock_timeout = '60s'" \
+  "DROP INDEX CONCURRENTLY IF EXISTS" "indisvalid" \
+  "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_widgets_name" \
+  "INSERT INTO %s.migrations" "pg_advisory_unlock(727001, 1)"; do
+  grep -qF "$needle" "$fx/captured.sql" \
+    || { echo "FAIL: concurrent migration script is missing: $needle" >&2; cat "$fx/captured.sql" >&2; exit 1; }
+done
+if grep -q '^BEGIN;' "$fx/captured.sql"; then
+  echo "FAIL: concurrent migration script opens a transaction" >&2; exit 1
+fi
+cat > "$fx/bad.sql" <<'SQL'
+-- sham:no-transaction
+CREATE TABLE widgets (id int);
+SQL
+if CAPTURE="$fx/captured-bad.sql" bash "$fx/run-concurrent.sh" "$fx/concurrent-block.sh" "$fx/bad.sql" 2>"$fx/bad.out"; then
+  echo "FAIL: a marked migration with CREATE TABLE was accepted" >&2; exit 1
+fi
+grep -q "not CREATE" "$fx/bad.out" \
+  || { echo "FAIL: refusal did not name the refused statement" >&2; cat "$fx/bad.out" >&2; exit 1; }
+[[ ! -e $fx/captured-bad.sql ]] \
+  || { echo "FAIL: psql ran for a refused concurrent migration" >&2; exit 1; }
+echo "ok: concurrent-index migrations build outside a transaction, heal invalid indexes, and record last"

@@ -46,6 +46,60 @@ function assertName(dbName: string): void {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
 }
 
+
+/**
+ * One migration, as the installer runs it. A migration whose first line is
+ * "-- sham:no-transaction" contains only CREATE [UNIQUE] INDEX CONCURRENTLY
+ * IF NOT EXISTS statements (check-concurrent-index-migrations gate): those
+ * cannot run inside a transaction, and node-pg sends a multi-statement
+ * string as one implicit transaction, so each statement runs on its own
+ * here, a same-named INVALID index left by a crashed build is dropped
+ * concurrently first, and every named index is verified valid afterwards.
+ * Every other migration keeps the single multi-statement query.
+ */
+async function applyMigration(db: Client, sql: string): Promise<void> {
+  const firstLine = sql.split('\n').find((line) => line.trim() !== '') ?? '';
+  if (!firstLine.trimStart().startsWith('-- sham:no-transaction')) {
+    await db.query(sql);
+    return;
+  }
+  const body = sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split('\n')
+    .map((line) => line.slice(0, line.indexOf('--') === -1 ? undefined : line.indexOf('--')))
+    .join('\n');
+  const statements = body.split(';').map((x) => x.trim()).filter(Boolean);
+  const names: string[] = [];
+  for (const statement of statements) {
+    const m = statement.match(
+      /^create\s+(?:unique\s+)?index\s+concurrently\s+if\s+not\s+exists\s+([a-z_][a-z0-9_$]*)\s+on\s+/i,
+    );
+    if (!m) throw new Error(`no-transaction migration refused: ${statement.slice(0, 80)}`);
+    names.push(m[1]!);
+  }
+  if (!names.length) throw new Error('no-transaction migration contains no statement');
+  await db.query("SET lock_timeout = '60s'");
+  for (const name of names) {
+    const invalid = await db.query(
+      `SELECT 1 FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid
+        WHERE c.relname = $1 AND c.relnamespace = 'public'::regnamespace AND NOT i.indisvalid`,
+      [name],
+    );
+    if (invalid.rowCount) await db.query(`DROP INDEX CONCURRENTLY IF EXISTS public."${name}"`);
+  }
+  for (const statement of statements) await db.query(statement);
+  const check = await db.query<{ name: string }>(
+    `SELECT v.name FROM unnest($1::text[]) AS v(name)
+       LEFT JOIN pg_class c ON c.relname = v.name AND c.relnamespace = 'public'::regnamespace
+       LEFT JOIN pg_index i ON i.indexrelid = c.oid
+      WHERE i.indisvalid IS DISTINCT FROM true`,
+    [names],
+  );
+  if (check.rowCount) {
+    throw new Error(`concurrent index build left invalid indexes: ${check.rows.map((r) => r.name).join(', ')}`);
+  }
+}
+
 /**
  * The template database: every migration, app_grants.sql and the region seed, built once per run. Each suite database is a copy of it
  * (CREATE DATABASE ... TEMPLATE), so the migrations are replayed once, not once per database. The per-database steps (document library
@@ -79,7 +133,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       .sort();
     for (const d of dirs) {
       try {
-        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+        await applyMigration(db, readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
       } catch (e) {
         throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }

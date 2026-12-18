@@ -375,6 +375,17 @@ jobs:
         working-directory: pmis
         run: tools/install/test-rollback.sh
 
+      # One installer at a time, bounded migration lock waits, and the
+      # concurrent-index path outside the migration transaction.
+      - name: Migration lock and concurrent-index path
+        working-directory: pmis
+        run: bash tools/install/test-migration-lock.sh
+
+      - name: Concurrent-index migration gate
+        run: |
+          node pmis/tools/checks/check-concurrent-index-migrations.mjs
+          node --test pmis/tools/checks/check-concurrent-index-migrations.test.mjs
+
       - name: Shellcheck (errors only)
         working-directory: pmis
         run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh
