@@ -14,9 +14,9 @@ import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { StorageService } from '../documents/storage.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { SyslogService } from '../auth/syslog.service';
-import { limit } from '../ops/ops-limits';
-import { GeoService } from './geo.service';
-import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from './thumbs';
+import { limit } from '../common/ops-limits';
+import { GeoService } from '../documents/geo.service';
+import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from '../common/thumbs';
 
 /**
  * The central Media gallery (Library > Media, owner decision GAL-1 and LIB-1, 2026-11-27, migration 0396, contract 0.15.292).
@@ -34,7 +34,7 @@ const putBody = z.object({
   page_size: z.number().int(), export_max_mb: z.number().int().optional(),
   notify_new_photo: z.boolean().optional(), notify_min_photos: z.boolean().optional(), notify_export_ready: z.boolean().optional(),
   min_photos_after_hours: z.number().int().optional(), min_photos_repeat_days: z.number().int().optional(),
-  thumbnails: z.object({ enabled: z.boolean(), small_px: z.number().int(), medium_px: z.number().int(), quality: z.number().int(), format: z.string(), max_source_mb: z.number().int() }).strict(),
+  thumbnails: z.object({ enabled: z.boolean(), small_px: z.number().int(), medium_px: z.number().int(), quality: z.number().int(), format: z.string(), max_source_mb: z.number().int(), rate_per_min: z.number().int().optional() }).strict(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -42,7 +42,7 @@ export interface MediaCfg {
   enabled: boolean; snag_photos: boolean; include_site_documents: boolean; image_only: boolean; show_withdrawn: boolean;
   document_kinds: string[]; register_keys: string[]; exclude_doc_codes: string[]; page_size: number; export_max_mb: number;
   notify_new_photo: boolean; notify_min_photos: boolean; notify_export_ready: boolean; min_photos_after_hours: number; min_photos_repeat_days: number;
-  thumbnails: { enabled: boolean; small_px: number; medium_px: number; quality: number; format: ThumbFormat; max_source_mb: number };
+  thumbnails: { enabled: boolean; small_px: number; medium_px: number; quality: number; format: ThumbFormat; max_source_mb: number; rate_per_min: number };
 }
 export type MediaSettingsDto = MediaCfg & { updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean; thumbnails_available: boolean };
 
@@ -125,7 +125,7 @@ export class MediaService {
 
     // documents (document_files)
     if (cfg.document_kinds.length > 0 && source !== 'snags' && (only === undefined || only.kind === 'document_file')) {
-      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql()];
+      const c: Prisma.Sql[] = [Prisma.sql`dt.form_kind IS NULL`, Prisma.sql`dt.kind::text = ANY(${cfg.document_kinds}::text[])`, await this.docs.registerScopeSql(), await this.docs.classificationOkSql()];
       if (regions !== null) c.push(Prisma.sql`(s.region_id = ANY(${regions}::int[]) OR s.is_global)`);
       if (cfg.image_only) c.push(Prisma.sql`f.mime_type LIKE 'image/%'`);
       if (cfg.register_keys.length > 0) c.push(cfg.include_site_documents ? Prisma.sql`(s.register_key IS NULL OR s.register_key = ANY(${cfg.register_keys}::text[]))` : Prisma.sql`s.register_key = ANY(${cfg.register_keys}::text[])`);
@@ -273,7 +273,7 @@ export class MediaService {
       WHERE ${Prisma.join(c, ' AND ')} GROUP BY dt.code, dt.name_en, dt.name_ar, s.register_key ORDER BY dt.name_en`);
     const snags = !cfg.snag_photos ? [] : await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
       SELECT code, name_en, name_ar FROM snag_types WHERE is_active ORDER BY name_en`);
-    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort();
+    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const byCode = new Map<string, { code: string; name_en: string; name_ar: string | null; count: number }>();
     for (const t of types) { const e = byCode.get(t.code); if (e) e.count += t.n; else byCode.set(t.code, { code: t.code, name_en: t.name_en, name_ar: t.name_ar, count: t.n }); }
     return { document_types: [...byCode.values()], snag_types: snags, registers };
@@ -315,7 +315,8 @@ export class MediaService {
       /* not made yet */
     }
     // SEC-2: only making a thumbnail costs; one already made is served above without counting. Per person, per minute, set in Settings > Security > Limits (0 = no limit).
-    const perMinute = limit('media.thumbnails_per_minute');
+    // AH-1: a rate set on the gallery (Settings > Documents > Media, 1 to 2000) overrides the system limit; 0 there means the system limit applies
+    const perMinute = th.rate_per_min > 0 ? th.rate_per_min : limit('media.thumbnails_per_minute');
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`thumb:${auth.user.id}`, perMinute);
       if (wait > 0) {
