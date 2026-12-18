@@ -27,7 +27,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2200 (0.15.75): the Mail section switch
+  | 'mail_off';
 
 export interface FieldError {
   path: string;
@@ -121,6 +123,7 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
 };
 
@@ -163,7 +166,7 @@ export const problems = {
   badRequest: (detail: string) => new ProblemException(400, 'validation_failed', { detail }),
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
-    detail: 'GSDN Workspace requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
+    detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),

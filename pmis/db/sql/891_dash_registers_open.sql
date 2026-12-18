@@ -1,4 +1,4 @@
--- 0891_dash_registers_open (contract 0.15.891): the dashboard card "Open work in every register" (L4), its settings and two functions. Mirror: db/sql/0891_dash_registers_open.sql (kept identical).
+-- 0891_dash_registers_open (contract 0.15.891): the dashboard card "Open work in every register" (L4), its settings and two functions. Mirror: db/sql/891_dash_registers_open.sql (kept identical).
 --
 -- Additive: one card code, ops_registers, is added to the dashboard settings catalogue (migration 0108), so the card can be shown, hidden and ordered per tab in Settings > Dashboard
 -- like every other ops card; the stored function text is patched, never replaced whole, so every other card stays. A card in the catalogue that no saved list names is shown at the
@@ -22,6 +22,10 @@ CREATE OR REPLACE FUNCTION registers_open_cfg_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; idle int; due jsonb; regs jsonb;
 BEGIN
+  -- Door rule (pure reader): a signed-in person, a signed background job (via job, with a job name), a database trigger or a superuser session may call; anyone else is refused.
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on'
+     AND NOT (coalesce(public.app_ctx_get('via'), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'dashboard.registers_open';
   idle := coalesce((s.value ->> 'idle_days')::int, 30);
   due := coalesce(s.value -> 'due_fields', '{}'::jsonb);

@@ -73,7 +73,7 @@ SELECT t.id, t.site_id, t.region_id, cal_today() - 5, cal_today(), 'gecol', 'pla
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE task_delay_periods SET party = 'aljeel';
+UPDATE task_delay_periods SET party = 'sham';
 -- @end
 
 -- @case DA-09
