@@ -336,4 +336,16 @@ describe('zoom integration (9982)', () => {
     expect(link.rows[0].status).toBe('linked');
     expect(link.rows[0].zoom_meeting_id).not.toBeNull();
   });
+
+  it('negatives: a viewer can neither test, create, nor drain the queue', async () => {
+    const v = await viewer();
+    expect((await v.call('post', '/settings/integrations/external/zoom/test', { reason })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/zoom/meetings', {
+      topic: 'Viewer meeting', starts_at: new Date(Date.now() + 3600_000).toISOString(), reason,
+    })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/zoom/queue/process', { reason })).status).toBe(403);
+    expect((await v.call('put', '/settings/integrations/external/zoom', {
+      enabled: false, config: {}, reason,
+    })).status).toBe(403);
+  });
 });
