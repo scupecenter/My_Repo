@@ -1,5 +1,6 @@
 import type { HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
-import { DEFAULT_UI_DENSITY, type UiDensity } from './density';
+import type { CSSProperties } from 'react';
+import { CARBON_CONTROL_HEIGHTS, CARBON_ROW_HEIGHTS, DEFAULT_UI_DENSITY, type UiDensity } from './density';
 
 /** Adapted Carbon foundation: a plain semantic table with a sticky header, zebra rows and
  *  density spacing (comfortable by default, compact optional). It wraps a real <table>, so
@@ -8,7 +9,7 @@ import { DEFAULT_UI_DENSITY, type UiDensity } from './density';
 interface TableProps extends TableHTMLAttributes<HTMLTableElement> { density?: UiDensity; zebra?: boolean }
 export function Table({ density = DEFAULT_UI_DENSITY, zebra = true, className = '', ...rest }: TableProps) {
   return (
-    <div className="ui-table-wrap" data-density={density} data-carbon-table={density}>
+    <div className="ui-table-wrap" data-density={density} data-carbon-table={density} style={{ '--ui-row-h': `${CARBON_ROW_HEIGHTS[density]}px`, '--ui-control-h': `${CARBON_CONTROL_HEIGHTS[density]}px` } as CSSProperties}>
       <table className={['ui-table', zebra ? 'ui-table-zebra' : '', className].filter(Boolean).join(' ')} {...rest} />
     </div>
   );
