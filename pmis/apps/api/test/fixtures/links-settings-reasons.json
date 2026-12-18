@@ -7,5 +7,6 @@
     "AbsenceKind": "A system list read by code for the absence screen (the absence kind codes are fixed). It types a column of the absence table, not a register field; labels and order are editable in Settings > Lists.",
     "PlanItemType": "A system list read by code for the daily plan (plan_type and its RPC, migration 0826). It types a column of the plan table, not a register field; labels and order are editable in Settings > Lists.",
     "SiteStatus": "A system list read by code for the site status (the codes mirror the database enum, migration 0849) on the Sites screens. It types a column of the sites table, not a register field; labels and order are editable in Settings > Lists."
-  }
+  },
+  "untyped_name_ref": {}
 }
