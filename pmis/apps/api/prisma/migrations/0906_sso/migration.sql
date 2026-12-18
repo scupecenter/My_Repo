@@ -85,7 +85,7 @@ CREATE TRIGGER b_settings_sso_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'security.sso') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION sso_value() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'security.sso';
@@ -103,7 +103,7 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 
 CREATE OR REPLACE FUNCTION sso_state() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s public.settings%ROWTYPE; c jsonb := public.sso_value();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -122,7 +122,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION sso_public() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE c jsonb := public.sso_value();
 BEGIN
   -- in-DB proof: a signed-in person or the signed job context sso_login (the pre-auth sign-in button read); any other session is refused.
@@ -133,7 +133,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_sso(p_enabled boolean, p_issuer_url text, p_client_id text, p_client_secret_enc text, p_scopes text, p_button_en text, p_button_ar text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cur jsonb; res jsonb; before_cfg jsonb; new_secret text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -182,7 +182,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION oidc_state_create(p_state_hash text, p_nonce text, p_return_to text, p_registry_email text, p_ip inet) RETURNS timestamptz
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE until timestamptz := clock_timestamp() + interval '10 minutes';
 BEGIN
   -- grant-gate: pre-auth. Called by the SSO start page before any session exists, so there is no caller to check; it only stores a hashed one-time state with a 10 minute life.
@@ -193,14 +193,14 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION oidc_state_load(p_state_hash text) RETURNS TABLE (nonce text, return_to text, registry_email text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   RETURN QUERY SELECT s.nonce, s.return_to, s.registry_email FROM public.oidc_states s
    WHERE s.state_hash = lower(p_state_hash) AND s.used_at IS NULL AND s.expires_at > clock_timestamp();
 END $$;
 
 CREATE OR REPLACE FUNCTION oidc_state_consume(p_state_hash text) RETURNS boolean
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer;
 BEGIN
   -- grant-gate: pre-auth. Called by the SSO callback before the session exists; it only marks a hashed one-time state used, and a state is bound to a single sign-in.
@@ -214,7 +214,7 @@ END $$;
 -- consumed state. The session proof of auth_session_create reads exactly this row. A state that already carries an email (the
 -- sign-in form's identifier) must match it; a state is bound once.
 CREATE OR REPLACE FUNCTION oidc_state_finish(p_state_hash text, p_email text, p_mfa boolean) RETURNS boolean
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer;
 BEGIN
   UPDATE public.oidc_states SET registry_email = lower(btrim(p_email)), mfa_asserted = coalesce(p_mfa, false)
@@ -262,7 +262,7 @@ CREATE OR REPLACE FUNCTION public.auth_session_create(p_user uuid, p_token_hash 
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE sid uuid; two boolean := false; pass_id uuid; pass_via text;
 BEGIN
@@ -359,7 +359,7 @@ END $function$;
 -- SSO callback after a verified identity token. The issuer's subject (sub) is kept in m365_object_id (the historical
 -- "external subject" column); a user who already has one keeps it.
 CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text, p_allow_create boolean DEFAULT false) RETURNS TABLE (user_id uuid, created boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE u uuid; existing_sub text;
 BEGIN
   IF p_email IS NULL OR btrim(p_email) = '' OR char_length(p_email) > 254 THEN
