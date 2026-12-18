@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.12524
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12524 (2026-12-18, migration 12524): the conditional trust slices (key registry and rotation by purpose, optional HSM/KMS/PKCS11 provider, verifiable credential for a named external consumer, OAuth service clients with scopes, quota and idempotency, mobile device revocation with sealed-queue wipe report), each behind its settings switch and off or inert until its condition is imposed. New paths: `GET /trust/status`, `POST /trust/keys`, `POST /trust/keys/revoke`, `POST /trust/oauth/clients`, `POST /trust/oauth/token` (public), `POST /trust/devices/revoke`, `POST /trust/devices/wipe-report`. The registry holds purposes and key ids only; a client secret is shown once, only its hash is stored, and the hash is verified definer-only and never returned.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -59677,6 +59678,163 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/status:
+    get:
+      tags: [settings]
+      operationId: trustStatus
+      summary: Conditional trust slices status
+      description: |
+        0.15.12524. The key registry by purpose with rotation alerts and the
+        key-provider, verifiable-credential and OAuth service settings. Every
+        slice is off or inert until its condition is imposed in settings; no
+        private key material and no client secret or hash is ever returned.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /trust/keys:
+    post:
+      tags: [settings]
+      operationId: trustRegisterKey
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeKey
+      summary: Revoke a trust key
+      description: |
+        0.15.12524. Revokes the active key of a purpose, or marks it
+        compromised. A revoked key keeps verifying through the verify-only
+        overlap when verify_days is given; a compromised key never verifies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients:
+    post:
+      tags: [settings]
+      operationId: trustCreateOAuthClient
+      summary: Create an OAuth service client
+      description: |
+        0.15.12524. Creates a scoped client-credentials service client while
+        the OAuth service slice is on. The secret is shown once; only its
+        hash is stored, and the hash is never read back through the app role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/token:
+    post:
+      tags: [settings]
+      operationId: trustOAuthToken
+      summary: OAuth client-credentials token
+      description: |
+        0.15.12524. Public door. Exchanges a service client id and secret
+        for a scoped, short-lived token while the OAuth service slice is on;
+        refused while it is off, for a revoked or unknown client, a bad
+        secret, or a scope the client was not granted.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthToken'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeDevice
+      summary: Revoke a mobile device
+      description: |
+        0.15.12524. Revokes a mobile device; its sealed offline queue must
+        be wiped on next contact and the wipe reported back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/wipe-report:
+    post:
+      tags: [settings]
+      operationId: trustDeviceWipeReport
+      summary: Report a revoked device queue wipe
+      description: |
+        0.15.12524. Records how many sealed-queue entries and actions a
+        revoked device wiped. A device that is not revoked answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -92846,3 +93004,167 @@ components:
             rescue_plan: {type: [string, 'null']}
             loto: {type: [string, 'null']}
         note: {type: string, description: 'States that a person reviews and approves and the draft never approves.'}
+    TrustKeyRecord:
+      type: object
+      additionalProperties: false
+      required: [purpose, kid, status, created_at, expires_at, verify_until]
+      properties:
+        purpose: {type: string, enum: [report_seal, qr_label, excel_template, vendor_update, vendor_license, mobile_signing, file_encryption, context]}
+        kid: {type: string}
+        status: {type: string, enum: [active, verify_only, revoked, compromised]}
+        provider: {type: string, enum: [local, hsm, kms, pkcs11]}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+        verify_until: {type: [string, 'null'], format: date-time}
+    TrustRotationAlert:
+      type: object
+      additionalProperties: false
+      required: [purpose, kid, days_left, alert_at]
+      properties:
+        purpose: {type: string}
+        kid: {type: string}
+        days_left: {type: integer}
+        alert_at: {type: integer}
+    TrustStatus:
+      type: object
+      additionalProperties: false
+      required: [keys, rotation_alerts, key_provider, verifiable_credential, oauth_service]
+      properties:
+        keys:
+          type: array
+          items: {$ref: '#/components/schemas/TrustKeyRecord'}
+        rotation_alerts:
+          type: array
+          items: {$ref: '#/components/schemas/TrustRotationAlert'}
+        key_provider:
+          type: object
+          additionalProperties: false
+          required: [imposed, by_purpose]
+          properties:
+            imposed: {type: boolean}
+            by_purpose:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties: false
+                required: [provider]
+                properties:
+                  provider: {type: string, enum: [local, hsm, kms, pkcs11]}
+                  key_id: {type: string}
+                  endpoint: {type: string}
+        verifiable_credential:
+          type: object
+          additionalProperties: false
+          required: [external_consumer_enabled, issuer_did, status_path]
+          properties:
+            external_consumer_enabled: {type: boolean}
+            issuer_did: {type: string}
+            status_path: {type: string}
+        oauth_service:
+          type: object
+          additionalProperties: false
+          required: [enabled, token_ttl_seconds, default_quota_per_minute]
+          properties:
+            enabled: {type: boolean}
+            token_ttl_seconds: {type: integer}
+            default_quota_per_minute: {type: integer}
+    TrustKeyRegisterInput:
+      type: object
+      additionalProperties: false
+      required: [purpose, kid]
+      properties:
+        purpose: {type: string, enum: [report_seal, qr_label, excel_template, vendor_update, vendor_license, mobile_signing, file_encryption, context]}
+        kid: {type: string, minLength: 1, maxLength: 128}
+        provider: {type: string, enum: [local, hsm, kms, pkcs11], default: local}
+        expires_at: {type: [string, 'null'], format: date-time}
+    TrustKeyRevokeInput:
+      type: object
+      additionalProperties: false
+      required: [purpose, kid, reason]
+      properties:
+        purpose: {type: string, minLength: 1, maxLength: 80}
+        kid: {type: string, minLength: 1, maxLength: 128}
+        reason: {type: string, minLength: 3, maxLength: 500}
+        compromised: {type: boolean, default: false}
+        verify_days: {type: integer, minimum: 0, maximum: 3650, default: 0}
+    TrustKeyRevoked:
+      type: object
+      additionalProperties: false
+      required: [purpose, kid, status, verify_until]
+      properties:
+        purpose: {type: string}
+        kid: {type: string}
+        status: {type: string, enum: [revoked, compromised]}
+        verify_until: {type: [string, 'null'], format: date-time}
+    TrustOAuthClientInput:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {type: string, minLength: 1, maxLength: 80}
+        quota_per_minute: {type: integer, minimum: 1, maximum: 100000}
+    TrustOAuthClientCreated:
+      type: object
+      additionalProperties: false
+      required: [client_id, client_secret, scopes, note]
+      properties:
+        client_id: {type: string, format: uuid}
+        client_secret: {type: string, description: 'Shown once; only its hash is stored.'}
+        scopes:
+          type: array
+          items: {type: string}
+        note: {type: string}
+    TrustOAuthTokenInput:
+      type: object
+      additionalProperties: false
+      required: [grant_type, client_id, client_secret, scope]
+      properties:
+        grant_type: {type: string, enum: [client_credentials]}
+        client_id: {type: string, format: uuid}
+        client_secret: {type: string, minLength: 1, maxLength: 200}
+        scope: {type: string, minLength: 1, maxLength: 80}
+    TrustOAuthToken:
+      type: object
+      additionalProperties: false
+      required: [token_type, scope, expires_in, client_id]
+      properties:
+        token_type: {type: string, enum: [Bearer]}
+        scope: {type: string}
+        expires_in: {type: integer}
+        client_id: {type: string, format: uuid}
+    TrustDeviceRevokeInput:
+      type: object
+      additionalProperties: false
+      required: [device_id, reason]
+      properties:
+        device_id: {type: string, minLength: 1, maxLength: 128}
+        user_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    TrustDeviceRevoked:
+      type: object
+      additionalProperties: false
+      required: [device_id, revoked, wipe]
+      properties:
+        device_id: {type: string}
+        revoked: {type: boolean}
+        wipe: {type: string, enum: [required_on_next_contact]}
+    TrustDeviceWipeReportInput:
+      type: object
+      additionalProperties: false
+      required: [device_id, wiped_entries, wiped_actions]
+      properties:
+        device_id: {type: string, minLength: 1, maxLength: 128}
+        wiped_entries: {type: integer, minimum: 0}
+        wiped_actions: {type: integer, minimum: 0}
+    TrustDeviceWipeReported:
+      type: object
+      additionalProperties: false
+      required: [device_id, wipe_recorded]
+      properties:
+        device_id: {type: string}
+        wipe_recorded: {type: boolean}

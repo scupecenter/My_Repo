@@ -1,9 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
 import { KEY_PROVIDER_DEFAULTS, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
-import { authorizeClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
 const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
@@ -84,5 +86,63 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
       v: 1, issuer: 'did:web:example.test', subject: { family: 'asset', ref: 'a1', code: 'A-1' },
       jti: 'j9', iat: 1, status_path: vc.status_path, signature: 'sig' };
     expect(cred.subject.code).toBe('A-1');
+  });
+});
+
+describe('conditional trust row security (migration 12524 audit repair)', () => {
+  const migration = readFileSync(join(__dirname, '../prisma/migrations/12524_trust_conditional/migration.sql'), 'utf8');
+  const mirror = readFileSync(join(__dirname, '../../../db/sql/12524_trust_conditional.sql'), 'utf8');
+  const appGrants = readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8');
+  const service = readFileSync(join(__dirname, '../src/trust/trust-conditional.service.ts'), 'utf8');
+
+  it('every app write has an actor policy and the mirror is byte-identical', () => {
+    expect(mirror).toBe(migration);
+    for (const table of ['trust_keys', 'oauth_service_clients', 'mobile_device_revocations']) {
+      expect(migration).toContain(`CREATE POLICY rls_insert ON ${table} FOR INSERT WITH CHECK (app_actor() IS NOT NULL)`);
+    }
+    for (const table of ['trust_keys', 'mobile_device_revocations']) {
+      expect(migration).toContain(`CREATE POLICY rls_update ON ${table} FOR UPDATE`);
+    }
+    expect(migration).not.toContain('FOR SELECT USING (true)');
+    expect(migration).toContain('rls_definer ON %I FOR ALL TO pmis_definer');
+    expect(migration).toContain('FORCE ROW LEVEL SECURITY');
+  });
+
+  it('secret_hash is write-only for the app role and verified definer-only', () => {
+    expect(migration).not.toMatch(/GRANT SELECT \([^)]*secret_hash/);
+    expect(appGrants).not.toMatch(/GRANT SELECT \([^)]*secret_hash/);
+    expect(migration).toContain('GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients');
+    expect(migration).toContain('CREATE OR REPLACE FUNCTION public.trust_oauth_client_verify');
+    expect(migration).toContain('SECURITY DEFINER');
+    expect(migration).toContain('OWNER TO pmis_definer');
+    expect(service).toContain('trust_oauth_client_verify');
+    expect(service).not.toMatch(/SELECT[^`]*secret_hash[^`]*FROM oauth_service_clients/);
+    expect(service).not.toContain('FROM oauth_service_clients');
+  });
+
+  it('no app delete, no grant on the idempotency table, all four tables classified KEEP', () => {
+    expect(appGrants).toContain('REVOKE ALL ON trust_keys, oauth_service_clients, api_idempotency_keys, mobile_device_revocations');
+    expect(migration).not.toMatch(/GRANT[^;]*DELETE[^;]*TO %I/);
+    expect(migration).not.toMatch(/GRANT [^;]*ON api_idempotency_keys TO %I/);
+    for (const table of ['trust_keys', 'oauth_service_clients', 'api_idempotency_keys', 'mobile_device_revocations']) {
+      expect(migration).toContain(`''${table}''`);
+    }
+    expect(migration).toContain('GRANT SELECT, UPDATE ON %I TO pmis_reset_owner');
+  });
+
+  it('the verified verdict refuses a bad secret, a revoked client and an ungranted scope', () => {
+    const on = normalizeOAuthSettings({ enabled: true });
+    const client = { id: 'c1', scopes: ['reports:read'], quota_per_minute: 2, revoked_at: null, secret_ok: true };
+    expect(authorizeVerifiedClient(on, client, 'reports:read')).toMatchObject({ ok: true });
+    expect(authorizeVerifiedClient(on, { ...client, secret_ok: false }, 'reports:read'))
+      .toMatchObject({ ok: false, reason: 'bad_secret' });
+    expect(authorizeVerifiedClient(on, { ...client, revoked_at: '2026-01-01T00:00:00Z' }, 'reports:read'))
+      .toMatchObject({ ok: false, reason: 'client_revoked_or_unknown' });
+    expect(authorizeVerifiedClient(on, null, 'reports:read'))
+      .toMatchObject({ ok: false, reason: 'client_revoked_or_unknown' });
+    expect(authorizeVerifiedClient(on, client, 'reports:write'))
+      .toMatchObject({ ok: false, reason: 'scope_not_granted' });
+    expect(authorizeVerifiedClient(normalizeOAuthSettings({}), client, 'reports:read'))
+      .toMatchObject({ ok: false, reason: 'oauth_disabled' });
   });
 });

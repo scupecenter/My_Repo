@@ -8,7 +8,7 @@ import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
 import { normalizeKeyProviderSettings } from './key-provider';
 import { normalizeVcSettings } from './verifiable-credential';
-import { authorizeClient, hashSecret, newClientSecret, normalizeOAuthSettings } from './oauth-service';
+import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSettings } from './oauth-service';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -93,12 +93,16 @@ export class TrustConditionalService {
       grant_type: z.literal('client_credentials'), client_id: z.string().uuid(),
       client_secret: z.string().min(1).max(500), scope: z.string().trim().min(1).max(80),
     }).strict(), raw);
-    const rows = await this.db.queryRows<{ id: string; secret_hash: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null }[]>(Prisma.sql`
-      SELECT id::text AS id, secret_hash, scopes, quota_per_minute, revoked_at FROM oauth_service_clients WHERE id = ${b.client_id}::uuid`).catch(() => []);
+    // secret_hash is never read by the app role: the definer function compares
+    // the hash of the presented secret where the stored hash lives and answers
+    // the client facts with secret_ok only.
+    const rows = await this.db.queryRows<{ id: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null; secret_ok: boolean }[]>(Prisma.sql`
+      SELECT id::text AS id, scopes, quota_per_minute, revoked_at, secret_ok
+      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(() => []);
     const c = rows[0];
-    const verdict = authorizeClient(cfg,
-      c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null } : null,
-      b.client_secret, c?.secret_hash ?? hashSecret('none'), b.scope);
+    const verdict = authorizeVerifiedClient(cfg,
+      c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
+      b.scope);
     if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
     return { token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
   }
@@ -111,7 +115,7 @@ export class TrustConditionalService {
     await this.db.execute(Prisma.sql`
       INSERT INTO mobile_device_revocations (device_id, user_id, reason)
       VALUES (${b.device_id}, ${b.user_id ?? auth.user.id}::uuid, ${b.reason})
-      ON CONFLICT (device_id) DO UPDATE SET reason = EXCLUDED.reason, revoked_at = now()`);
+      ON CONFLICT (device_id) DO UPDATE SET reason = ${b.reason}, revoked_at = now()`);
     return { device_id: b.device_id, revoked: true, wipe: 'required_on_next_contact' };
   }
 

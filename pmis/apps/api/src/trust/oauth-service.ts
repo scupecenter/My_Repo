@@ -27,13 +27,23 @@ export function secretMatches(secret: string, hash: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 export interface ServiceClient { id: string; scopes: string[]; quota_per_minute: number; revoked_at: string | null }
-export function authorizeClient(cfg: OAuthSettings, client: ServiceClient | null, secret: string, storedHash: string, scope: string):
+/**
+ * The token door's verdict when the secret was already checked where the hash
+ * lives: trust_oauth_client_verify (owner pmis_definer) compares the presented
+ * hash inside the database and answers secret_ok, so the stored hash is never
+ * read by the app role or held in this process.
+ */
+export function authorizeVerifiedClient(cfg: OAuthSettings, client: (ServiceClient & { secret_ok: boolean }) | null, scope: string):
   { ok: true; scopes: string[]; expires_in: number } | { ok: false; reason: string } {
   if (!cfg.enabled) return { ok: false, reason: 'oauth_disabled' };
   if (!client || client.revoked_at) return { ok: false, reason: 'client_revoked_or_unknown' };
-  if (!secretMatches(secret, storedHash)) return { ok: false, reason: 'bad_secret' };
+  if (!client.secret_ok) return { ok: false, reason: 'bad_secret' };
   if (!client.scopes.includes(scope)) return { ok: false, reason: 'scope_not_granted' };
   return { ok: true, scopes: client.scopes, expires_in: cfg.token_ttl_seconds };
+}
+export function authorizeClient(cfg: OAuthSettings, client: ServiceClient | null, secret: string, storedHash: string, scope: string):
+  { ok: true; scopes: string[]; expires_in: number } | { ok: false; reason: string } {
+  return authorizeVerifiedClient(cfg, client ? { ...client, secret_ok: secretMatches(secret, storedHash) } : null, scope);
 }
 /** Fixed-window quota per client; returns seconds to wait, or 0 when the call may proceed. */
 export class QuotaWindow {

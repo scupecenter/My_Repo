@@ -298,4 +298,12 @@ REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_se
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
-REVOKE DELETE, TRUNCATE ON trust_keys, oauth_service_clients, api_idempotency_keys, mobile_device_revocations FROM sham_app, pmis_app;  -- 12524: conditional trust slices are append/update only through the trust service; no direct delete
+REVOKE ALL ON trust_keys, oauth_service_clients, api_idempotency_keys, mobile_device_revocations FROM sham_app, pmis_app;  -- 12524: conditional trust slices only through the trust service door; the column grants below are the whole app surface
+GRANT SELECT (purpose, kid, status, provider, created_at, expires_at, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: registry status list and register/revoke returning; revoke_reason and id stay unread
+GRANT INSERT (purpose, kid, provider, expires_at) ON trust_keys TO sham_app, pmis_app;  -- 12524: register a key by purpose
+GRANT UPDATE (provider, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: refresh on re-register and revoke; never delete
+GRANT SELECT (id) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create returning only; secret_hash is write-only and read only by trust_oauth_client_verify (owner pmis_definer)
+GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create a service client; no app update or delete
+GRANT SELECT (device_id) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: wipe-report returning only; reason and user stay unread
+GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: revoke a device
+GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: refresh a revocation and record the wipe report; api_idempotency_keys gets no app grant at all

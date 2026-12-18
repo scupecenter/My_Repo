@@ -2743,6 +2743,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
+  // Conditional trust slices (migration 12524, contract 0.15.12524).
+  ['get', '/trust/status'],
+  ['post', '/trust/keys'],
+  ['post', '/trust/keys/revoke'],
+  ['post', '/trust/oauth/clients'],
+  ['post', '/trust/oauth/token'],
+  ['post', '/trust/devices/revoke'],
+  ['post', '/trust/devices/wipe-report'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

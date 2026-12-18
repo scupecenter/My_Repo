@@ -1,7 +1,7 @@
 -- 12524_trust_conditional: trust items 4,6,7,16,17,20,21 — conditional slices, each behind its
 -- settings switch (off unless its condition is imposed): key registry by purpose with rotation
 -- alerts, optional HSM/KMS provider choice, VC external consumer, OAuth service clients with
--- quota and idempotency, Excel legacy deadline. Mirror: db/sql/12524_trust_conditional.sql.
+-- quota and idempotency, Excel legacy deadline. Mirror: db/sql/12524_trust_conditional.sql. Contract 0.15.12524: /trust/* doors.
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE IF NOT EXISTS trust_keys (
@@ -53,6 +53,19 @@ CREATE TABLE IF NOT EXISTS mobile_device_revocations (
 );
 COMMENT ON TABLE mobile_device_revocations IS 'Trust item 20: revoked mobile devices; wipe of the sealed offline queue is reported back here.';
 
+-- Row security and grants (audit repair): the trust service writes through the
+-- database door in the request transaction as the app role, so every write it
+-- makes has a matching policy, and nothing wider. Reads and writes of the
+-- registry, the OAuth clients and the device revocations need a signed-in
+-- actor (app_actor()); the column grants name only the columns each door
+-- statement touches. oauth_service_clients.secret_hash is write-only for the
+-- app role: it is never granted for SELECT, and the token door verifies a
+-- presented secret through trust_oauth_client_verify (owner pmis_definer),
+-- which returns the client facts and a boolean, never the stored hash.
+-- api_idempotency_keys has no app door yet, so the app role gets no grant and
+-- no policy on it (deny-all under FORCE); only the definer and seed paths
+-- reach it. No app DELETE or TRUNCATE anywhere; app_grants.sql repeats the
+-- same narrowing after its blanket grant.
 DO $$
 DECLARE t text;
 BEGIN
@@ -60,18 +73,108 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);
-    EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (true)', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_insert ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_definer ON %I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_definer ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO sham_app', t);
+      EXECUTE format('REVOKE ALL ON %I FROM sham_app', t);
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO pmis_app', t);
+      EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON %I TO pmis_reset_owner', t);
     END IF;
   END LOOP;
+END $$;
+
+-- trust_keys: status list, register (insert or refresh provider/expiry),
+-- revoke. revoke_reason is write-only; id and revoked_at are never read back.
+CREATE POLICY rls_select ON trust_keys FOR SELECT USING (app_actor() IS NOT NULL);
+CREATE POLICY rls_insert ON trust_keys FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
+CREATE POLICY rls_update ON trust_keys FOR UPDATE
+  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
+
+-- oauth_service_clients: create only. The SELECT policy exists so the
+-- INSERT ... RETURNING id answers; the only SELECT column granted is id.
+CREATE POLICY rls_select ON oauth_service_clients FOR SELECT USING (app_actor() IS NOT NULL);
+CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
+
+-- mobile_device_revocations: revoke (insert or refresh reason) and the
+-- wipe report update. Only device_id is read back.
+CREATE POLICY rls_select ON mobile_device_revocations FOR SELECT USING (app_actor() IS NOT NULL);
+CREATE POLICY rls_insert ON mobile_device_revocations FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
+CREATE POLICY rls_update ON mobile_device_revocations FOR UPDATE
+  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
+
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT (purpose, kid, status, provider, created_at, expires_at, verify_until) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT INSERT (purpose, kid, provider, expires_at) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT UPDATE (provider, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT SELECT (id) ON oauth_service_clients TO %I', r);
+      EXECUTE format('GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO %I', r);
+      EXECUTE format('GRANT SELECT (device_id) ON mobile_device_revocations TO %I', r);
+      EXECUTE format('GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO %I', r);
+      EXECUTE format('GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
+-- The one read of secret_hash: definer-only. The caller presents the SHA-256
+-- of the secret it was given; the stored hash never leaves this function.
+CREATE OR REPLACE FUNCTION public.trust_oauth_client_verify(p_client_id uuid, p_secret_hash text)
+RETURNS TABLE (id uuid, scopes text[], quota_per_minute integer, revoked_at timestamptz, secret_ok boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT c.id, c.scopes, c.quota_per_minute, c.revoked_at,
+         c.secret_hash = p_secret_hash AS secret_ok
+  FROM public.oauth_service_clients c
+  WHERE c.id = p_client_id AND p_secret_hash ~ '^[0-9a-f]{64}$'
+$$;
+DO $$
+DECLARE r text;
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.trust_oauth_client_verify(uuid, text) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.trust_oauth_client_verify(uuid, text) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.trust_oauth_client_verify(uuid, text) TO pmis_definer';
+  FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.trust_oauth_client_verify(uuid, text) TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Data reset classification (0152 coverage guard): all four tables are KEEP.
+-- The key registry and the OAuth clients are access configuration and
+-- evidence (like api_tokens), the idempotency entries are transient request
+-- state (like idempotency_keys), and a device revocation is identity
+-- evidence; none holds project data. The plan stored text is patched in
+-- place (first occurrence only) and idempotently, after the latest keep
+-- anchor present at replay time; docs/ops/data-reset.md carries the same
+-- decision rows. The reset role grants are in the loop above.
+DO $$
+DECLARE def text; anchor text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''trust_keys''' IN def) = 0 THEN
+    anchor := CASE WHEN position('''map_google_key''' IN def) > 0 THEN '''map_google_key'''
+                   WHEN position('''import_column_mappings''' IN def) > 0 THEN '''import_column_mappings'''
+                   ELSE '''region_aliases''' END;
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '12524: data_reset_plan keep anchor not found'; END IF;
+    def := substring(def, 1, pos + length(anchor) - 1)
+        || ', ''trust_keys'', ''oauth_service_clients'', ''api_idempotency_keys'', ''mobile_device_revocations'''
+        || substring(def, pos + length(anchor));
+    EXECUTE def;
+  END IF;
 END $$;
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
