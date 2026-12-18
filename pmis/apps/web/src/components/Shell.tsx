@@ -47,6 +47,7 @@ import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { HelpMenu } from './HelpMenu';
 import { Avatar } from './Avatar';
 import { PresenceDot } from './PresenceDot';
 import { PresenceMenu } from './PresenceMenu';
@@ -364,6 +365,7 @@ function ShellFrame() {
           <AskButton slot="header_end" />
           <QalAccessLayer />
           <NotificationBell count={pending} />
+          <HelpMenu />
           <Popover.Root>
             <Popover.Trigger asChild>
               <button className="carbon-topbar-user flex items-center gap-2 px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
