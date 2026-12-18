@@ -78,13 +78,16 @@ BEGIN
   REVOKE ALL ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) TO pmis_definer;
   GRANT SELECT, INSERT, UPDATE, DELETE ON dash_card_notes TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON dash_card_notes TO pmis_app;
-    GRANT EXECUTE ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM pmis_app;
-  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM sham_app;
+    GRANT SELECT ON dash_card_notes TO sham_app;
+    GRANT EXECUTE ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) TO sham_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      GRANT SELECT ON dash_card_notes TO pmis_app;
+      GRANT EXECUTE ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) TO pmis_app;
+      REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM sham_app, pmis_app;
+    ELSE
+      REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM sham_app;
+    END IF;
   END IF;
 END $$;
 
