@@ -47,7 +47,7 @@ describe('photo fields of the Daily Plan and Status Updates', () => {
   });
 });
 
-describe('Daily Plan photo read doors (12311, Strix 403 fix)', () => {
+describe('Daily Plan photo read doors (12313, Strix 403 fix)', () => {
   it('the app role still has no direct grant on the plan tables, but may execute the two read doors', async () => {
     const r = await db.query(
       `SELECT has_table_privilege('sham_app', 'daily_plans', 'SELECT') AS plans,

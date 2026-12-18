@@ -8706,7 +8706,11 @@ export interface paths {
         get: operations["getRole"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a position (refused while assigned; disable via PATCH instead) (12311)
+         * @description 12311. Safe delete only: refused while assigned or referenced; disable via PATCH is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deleteRole"];
         options?: never;
         head?: never;
         /**
@@ -8890,7 +8894,11 @@ export interface paths {
          */
         put: operations["replacePermissionProfile"];
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
+         * @description 12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deletePermissionProfile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -42198,6 +42206,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roles/{role_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a position before delete or disable (12311)
+         * @description 12311. Assignment and user counts with can_delete/can_disable, read before deleting or disabling a position.
+         */
+        get: operations["getRoleImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permission-profiles/{profile_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a permission profile before delete or disable (12311)
+         * @description 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
+         */
+        get: operations["getPermissionProfileImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Responsibilities of a role (K-4)
+         * @description K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.
+         */
+        get: operations["getRoleResponsibilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-click grant of an access request (K-4)
+         * @description K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.
+         */
+        post: operations["grantAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/one-click-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One-click grant switch (K-4)
+         * @description K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.
+         */
+        get: operations["getOneClickGrant"];
+        /**
+         * Save the one-click grant switch (K-4)
+         * @description K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.
+         */
+        put: operations["putOneClickGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -46254,6 +46366,15 @@ export interface components {
             }[];
             skipped: components["schemas"]["BulkItemIssue"][];
             failed: components["schemas"]["BulkItemIssue"][];
+            /** @description Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success. */
+            counts: {
+                done: number;
+                skipped: number;
+                failed: number;
+                total: number;
+            };
+            /** @description True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200. */
+            partial: boolean;
         };
         BulkItemIssue: {
             /** @description The item id, or `user_id:role_id` for assign rows. */
@@ -57199,10 +57320,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9982 (9982): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "primer";
+        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "carbon";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -85818,6 +85939,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
@@ -85846,6 +85976,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85890,6 +86029,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -85921,6 +86069,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86009,6 +86166,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -86421,6 +86607,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePermissionProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listGroups: {
@@ -144557,6 +144772,187 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRoleImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment and user counts, can_delete and can_disable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPermissionProfileImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant, role-default, assignment, user and field-rule counts, and can_delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRoleResponsibilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role, default profile, responsibilities, rights, capabilities and dashboard tabs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    grantAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    profile_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Granted and marked granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOneClickGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled, notify_requester and version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOneClickGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    notify_requester: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved switch with its new version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

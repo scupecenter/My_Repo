@@ -191,6 +191,7 @@ migrations are documented exceptions below, not renames.
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10300 | pmo_pack_versions | #3939 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
@@ -360,6 +361,13 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 10600 | role_responsibilities_one_click_grant | #3926 |
+| 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
+| 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
+| 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
+| 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
+| 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
+| 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
-| 12311 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; TEST2-20261218-53 reservation row, the missing row failed the RLS-coverage job's migration-reservations step) |
+| 12313 | daily_plan_photo_read_doors | #4065 (Strix: Daily Plan photo read doors doc_dp_photo_owner/doc_dp_photo_row_ids owned by sham_definer; renumbered from 12311 on the TEST2 item 10 restack because 12311 is positions_catalogue on main; TEST2-20261218-53 reservation row, the missing row failed the RLS-coverage job's migration-reservations step) |
 | 12312 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; sorts after 12311, before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |

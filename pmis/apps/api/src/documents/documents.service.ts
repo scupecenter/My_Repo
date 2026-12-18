@@ -611,7 +611,7 @@ export class DocumentsService {
   private async photoOwnerOf(kind: 'daily_plan' | 'status_update', slotId: string): Promise<{ owner: SlotOwner; site_id: string }> {
     if (!uuidSchema.safeParse(slotId).success) throw problems.notFound();
     // daily_plans/daily_plan_rows carry no app-role grant (app_grants.sql: doors only), so the plan of a Daily Plan
-    // photo slot is read through the definer door doc_dp_photo_owner (12311), never by joining those tables here.
+    // photo slot is read through the definer door doc_dp_photo_owner (12313), never by joining those tables here.
     const q = await this.db.tx.$queryRaw<{ key: string | null; site_id: string; site_code: string; region_id: number; plan_date: string | null }[]>(Prisma.sql`
       SELECT ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_id')` : Prisma.sql`ds.status_update_id::text`} AS key,
         ds.site_id::text AS site_id, s.site_code, ds.region_id,
