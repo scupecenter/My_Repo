@@ -57,17 +57,20 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area.
+The API modules under `pmis/apps/api/src` are grouped below by area. The table lists every one of the 128 tracked module folders (the inventory the architecture-docs gate checks, `pmis/tools/quality/api-folders.json`); `generated/` beside them is build output, ignored by git, and not a module.
 
 | Group | Modules |
 |---|---|
 | Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `presence` |
-| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
-| Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
-| Documents and media | `documents`, `library`, `media`, `exports` |
-| Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
-| Dashboards and insight | `dashboard`, `insights`, `me` |
-| Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
+| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import`, `acceptance`, `capacity`, `field-forms`, `gis`, `maps`, `rollout-plan`, `schedules`, `time`, `weather` |
+| Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban`, `entity-locks`, `excel`, `file-limits`, `imports`, `intake`, `labels`, `record-templates`, `relations`, `template-engine` |
+| Documents and media | `documents`, `library`, `media`, `exports`, `knowledge`, `knowledge-base`, `pdf`, `wiki` |
+| Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail`, `attendance`, `comments`, `mailbox`, `meeting-carry`, `meetings`, `voice` |
+| Dashboards and insight | `dashboard`, `insights`, `me`, `bi`, `board-pack`, `portfolio-insight`, `reports` |
+| PMO and portfolios | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `portfolios` |
+| AI and Ask | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask` |
+| Connect and integrations | `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations` |
+| Engines and platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common`, `advanced-ops`, `approvals-engine`, `automation-ops`, `contract-lifecycle`, `engines`, `engines-hub`, `health`, `perf`, `platform`, `sales-readiness` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
 

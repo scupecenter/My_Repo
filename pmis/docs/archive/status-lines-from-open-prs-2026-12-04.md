@@ -1,6 +1,6 @@
 # Status archive from open pull requests
 
-Lines that open pull requests add to the status and docs files and that are not yet in `main`, kept once each (2026-12-04). Grouped by the file they were written for. Each line ends with up to six example pull requests that carry it. This is a record, not the current status: the current state is in [STATUS.md](STATUS.md) and [../HANDOVER.md](../HANDOVER.md).
+Lines that open pull requests add to the status and docs files and that are not yet in `main`, kept once each (2026-12-04). Grouped by the file they were written for. Each line ends with up to six example pull requests that carry it. This is a record, not the current status: the current state is in [STATUS.md](../STATUS.md) and [../HANDOVER.md](../../HANDOVER.md).
 
 ## pmis/HANDOVER.md (1642 lines)
 
@@ -2003,10 +2003,10 @@ Lines that open pull requests add to the status and docs files and that are not 
 ## pmis/docs/README.md (5 lines)
 
 - | [`../the contributor guide`](../the contributor guide) | The binding project rules and recorded decisions. | _(#1908)_
-- | [`plans/`](plans/) | Plans and designs by date, with the recorded decisions behind each. | Developers, owner | _(#1908)_
-- | [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`). Nothing reads these files; the system (database, migrations, contract) is the reference. | Developers, reviewers | _(#2123 #2548)_
-- | [`changelog-fragments/`](changelog-fragments/) | One fragment per change, Arabic; `tools/assemble-changelog.mjs` prints them into the changelog. | Developers | _(#2803)_
-- Generated reference: [`generated/erd.md`](generated/erd.md) (every table and relation), [`generated/api.md`](generated/api.md) and [`generated/api.html`](generated/api.html) (every API operation). Rebuild with `python3 tools/docs/gen-docs.py`; CI fails when they are out of date. _(#848)_
+- | [`plans/`](../plans/) | Plans and designs by date, with the recorded decisions behind each. | Developers, owner | _(#1908)_
+- | [`archive/`](./) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`). Nothing reads these files; the system (database, migrations, contract) is the reference. | Developers, reviewers | _(#2123 #2548)_
+- | [`changelog-fragments/`](../changelog-fragments/) | One fragment per change, Arabic; `tools/assemble-changelog.mjs` prints them into the changelog. | Developers | _(#2803)_
+- Generated reference: `generated/erd.md` (every table and relation), `generated/api.md` and `generated/api.html` (every API operation). Rebuild with `python3 tools/docs/gen-docs.py`; CI fails when they are out of date. _(#848)_
 
 ## pmis/tests/db-security/README.md (3 lines)
 
