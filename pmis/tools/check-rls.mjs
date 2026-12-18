@@ -47,9 +47,14 @@ for (const dir of dirs) {
   }
   let m;
   createRe.lastIndex = 0;
-  while ((m = createRe.exec(sql))) tables.set(m[1], { rls: false, force: false, migration: dir });
+  while ((m = createRe.exec(sql))) if (!tables.has(m[1])) tables.set(m[1], { rls: false, force: false, migration: dir });
   dropRe.lastIndex = 0;
   while ((m = dropRe.exec(sql))) tables.delete(m[1]);
+  const renameRe = new RegExp(`ALTER TABLE (?:ONLY )?${ident} RENAME TO "?([a-zA-Z_][a-zA-Z0-9_]*)"?`, 'gi');
+  while ((m = renameRe.exec(sql))) {
+    const t = tables.get(m[1]);
+    if (t && m[1] !== m[2]) { tables.delete(m[1]); tables.set(m[2], t); }
+  }
   enableRe.lastIndex = 0;
   while ((m = enableRe.exec(sql))) {
     const t = tables.get(m[1]);
@@ -75,11 +80,43 @@ for (const dir of dirs) {
   // as string literals in ARRAY[...] / VALUES lists or as direct helper arguments. Mark every quoted bare
   // identifier that is a known table; the helpers mark force too, a bare ENABLE loop does not.
   const helper = /_rls_apply\(|_rls_policies\(/.test(sql);
-  if (helper || /ENABLE ROW LEVEL SECURITY', t\)/.test(sql)) {
+  if (helper || /ENABLE ROW LEVEL SECURITY/.test(sql)) {
+    // Only literals that name the loop's tables: unnest(ARRAY[...]) lists, VALUES ... AS v(t, ...)
+    // lists, direct helper first arguments, and FOREACH arrays whose loop body enables RLS on the
+    // loop variable (helper call or EXECUTE format('ALTER TABLE ... %I ENABLE ...', t)). A bare
+    // quoted identifier elsewhere (a REVOKE list, a column value) must not mark a table covered:
+    // live replay 2026-12-18 showed 10 identity tables falsely marked that way.
+    const spans = []; // { text, force }
+    let m2;
+    const arrayRe = /FOR\s+(\w+)\s+IN\s+SELECT\s+unnest\(ARRAY\[([\s\S]*?)\]\)/gi;
+    while ((m2 = arrayRe.exec(sql))) {
+      const body = sql.slice(arrayRe.lastIndex, arrayRe.lastIndex + 1200).split(/END\s+LOOP/i)[0];
+      if (new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body) || /ENABLE ROW LEVEL SECURITY/.test(body))
+        spans.push({ text: m2[2], force: helper || /FORCE ROW LEVEL SECURITY/.test(body) });
+    }
+    const valuesRe = /VALUES\s*((?:\([^()]*\)\s*,?\s*)+)\)?\s*AS\s+\w+\s*\(\s*t\b/gi;
+    while ((m2 = valuesRe.exec(sql))) {
+      const body = sql.slice(valuesRe.lastIndex, valuesRe.lastIndex + 1200).split(/END\s+LOOP/i)[0];
+      if (/_rls_(?:apply|policies)\(/.test(body)) spans.push({ text: m2[1], force: true });
+    }
+    const argRe = /_rls_(?:apply|policies)\(\s*'([a-z_][a-z0-9_]*)'/g;
+    while ((m2 = argRe.exec(sql))) spans.push({ text: `'${m2[1]}'`, force: true });
+    const foreachRe = /FOREACH\s+(\w+)\s+IN\s+ARRAY\s+ARRAY\[([\s\S]*?)\]\s*LOOP/gi;
+    while ((m2 = foreachRe.exec(sql))) {
+      const body = sql.slice(foreachRe.lastIndex, foreachRe.lastIndex + 1500).split(/END\s+LOOP/i)[0];
+      const enables = new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body)
+        || (/ENABLE ROW LEVEL SECURITY/.test(body) && new RegExp(`,\\s*${m2[1]}\\s*\\)`).test(body));
+      if (!enables) continue;
+      const forces = new RegExp(`_rls_(?:apply|policies)\\(\\s*${m2[1]}\\b`).test(body) || /FORCE ROW LEVEL SECURITY/.test(body);
+      spans.push({ text: m2[2], force: forces });
+    }
     const litRe = /'([a-z_][a-z0-9_]*)'/g;
-    while ((m = litRe.exec(sql))) {
-      const t = tables.get(m[1]);
-      if (t) { t.rls = true; if (helper) t.force = true; }
+    for (const span of spans) {
+      litRe.lastIndex = 0;
+      while ((m2 = litRe.exec(span.text))) {
+        const t = tables.get(m2[1]);
+        if (t) { t.rls = true; if (span.force) t.force = true; }
+      }
     }
   }
   // Blanket forcing (9979, sorts after every current migration): a loop over pg_class that forces RLS on every
@@ -101,9 +138,19 @@ if (noReason.length) {
   console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
   if (strict) process.exit(1);
 }
+// Identity tables are no-RLS by design (0003_region_rls): write-protected by privileges,
+// idm_backstop triggers and idm_* SECURITY DEFINER functions, and read by the identity owner.
+// They are classified here, not in rls-allowlist.txt, whose entries the app_grants gate treats
+// as demanding write revokes the identity write path does not allow. Live replay 2026-12-18
+// (all migrations on empty PostgreSQL): exactly these 10 identity tables have no RLS.
+const identityNoRls = new Set([
+  'users', 'groups', 'group_members', 'delegations', 'delegation_grants', 'delegation_regions',
+  'user_role_assignments', 'user_role_assignment_regions', 'user_role_assignment_modules',
+  'user_role_assignment_profiles',
+]);
 const offenders = [];
 for (const [name, t] of [...tables.entries()].sort()) {
-  if (allow.has(name)) continue;
+  if (allow.has(name) || identityNoRls.has(name)) continue;
   if (!t.rls) offenders.push(`${name} (added by migration ${t.migration}): RLS not enabled`);
   else if (!t.force) offenders.push(`${name} (added by migration ${t.migration}): RLS enabled but not forced, so the table owner bypasses its policies`);
 }
@@ -122,4 +169,4 @@ if (stale.length) {
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
 if (offenders.length || stale.length) process.exit(1);
-console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, 0 unclassified.`);
+console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables classified no-RLS by design, 0 unclassified.`);

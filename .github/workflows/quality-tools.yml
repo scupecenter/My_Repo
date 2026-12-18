@@ -185,6 +185,22 @@ jobs:
           (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
           (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
 
+      # Derived-files registry + stale doc-snapshot ratchet
+      # (SKILLS-FIX-20261218-31/36): every generated file many carriers touch
+      # names its source, generator and drift gate; dated status snapshots
+      # in docs may only shrink.
+      - name: Derived files registry and doc snapshot ratchet
+        run: |
+          node pmis/tools/quality/check-derived-files.mjs
+          node pmis/tools/quality/check-doc-snapshots.mjs
+
+      # schema.d.ts is generated from contracts/openapi.yaml (gen:api);
+      # regenerating must be a no-op or the committed copy has drifted.
+      - name: Generated API types match the contract (gen:api drift)
+        run: |
+          (cd pmis/apps/web && npm run gen:api)
+          git diff --exit-code -- pmis/apps/web/src/api/schema.d.ts
+
       - name: Knip (unused files, exports, dependencies)
         working-directory: pmis/tools/quality
         run: npm run knip
