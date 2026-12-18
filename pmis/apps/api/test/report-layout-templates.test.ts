@@ -24,6 +24,17 @@ describe('applyTemplate', () => {
     const cards = applyTemplate(BUILT_IN_TEMPLATES[1], ['name', 'status', 'x']);
     expect(cards.card_fields).toEqual(['name', 'status']);
   });
+  it('escapes every preview value, so a stored-XSS payload renders inert (Strix 2026-12-18)', () => {
+    const preview = renderPrintPreview(BUILT_IN_TEMPLATES[0], {
+      title: '<img src=x onerror=alert(1)>', header: "';alert(2);//", footer: '<script>alert(3)</script>',
+      logo_text: 'x" onerror="alert(4)', columns: ['<b>site</b>'],
+      rows: [{ '<b>site</b>': '<svg onload=alert(5)>' }], totals: { '<b>site</b>': 7 },
+    }, 10);
+    expect(preview.html).not.toContain('<img src=x');
+    expect(preview.html).not.toContain('<script>alert(3)');
+    expect(preview.html).not.toContain('<svg onload');
+    expect(preview.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
   it('knows the three built-ins', () => {
     expect(BUILT_IN_TEMPLATES.map((t) => t.key)).toEqual(['narrow_table', 'cards', 'chart']);
     expect(BUILT_IN_TEMPLATES.find((t) => t.is_default)?.key).toBe('narrow_table');
