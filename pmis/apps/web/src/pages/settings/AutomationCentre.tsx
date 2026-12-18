@@ -170,7 +170,7 @@ export function AutomationCentre() {
 }
 
 /**
- * Assignment rules (contract 0.15.1495, migration 9443): who a step opens to. A rule only chooses among people the Responsibility Matrix, the grants and
+ * Assignment rules (contract 0.15.1495, migration 1495): who a step opens to. A rule only chooses among people the Responsibility Matrix, the grants and
  * the region already allow (the database re-checks when the step opens), so it widens nothing. Remove hides the rule, it is never deleted.
  */
 function AssignmentRules() {
@@ -267,7 +267,7 @@ function AssignmentRules() {
 }
 
 /**
- * Dispatch skills (contract 0.15.827, migration 9444): the guarded setting `dispatch.skills` - the skills a person has, used by the
+ * Dispatch skills (contract 0.15.827, migration 2070): the guarded setting `dispatch.skills` - the skills a person has, used by the
  * smart dispatch suggestion (skill match first, then lightest open load). Skill codes reuse the capacity-plan catalogue when it exists.
  * System Admin only; every change carries a reason and shows in the Audit Log as `dispatch_skills_update`. Saving replaces the whole map.
  */
@@ -306,13 +306,13 @@ function DispatchSkillsCard() {
             {ids.map((id) => (
               <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2" data-testid={`skills-row-${id}`}>
                 <span className="w-40 truncate text-sm" data-testid={`skills-name-${id}`}>{name(id)}</span>
-                <input className="input flex-1" data-testid={`skills-codes-${id}`} aria-label={`${t('automation.skills_codes_ph')} - ${name(id)}`} placeholder={t('automation.skills_codes_ph')} value={rows[id] ?? ''} onChange={(e) => setCodes(id, e.target.value)} />
+                <input className="input flex-1" data-testid={`skills-codes-${id}`} placeholder={t('automation.skills_codes_ph')} value={rows[id] ?? ''} onChange={(e) => setCodes(id, e.target.value)} />
                 <button type="button" className="btn" data-testid={`skills-drop-${id}`} onClick={() => drop(id)}>{t('automation.assign_remove')}</button>
               </li>
             ))}
           </ul>
           <div className="text-sm">
-            <input className="input mt-1" data-testid="skills-search" aria-label={t('automation.assign_person_ph')} placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input mt-1" data-testid="skills-search" placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <ul className="mt-1 max-h-40 overflow-y-auto">
               {(picker.data ?? []).filter((u) => !(u.id in rows)).map((u) => <li key={u.id}><button type="button" className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`skills-pick-${u.id}`} onClick={() => pick(u)}>{u.display_name}</button></li>)}
             </ul>
