@@ -11,7 +11,8 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
-import { tilesOn, useMapSettings } from '@/api/mapSettings';
+import { tilesOn, googleTilesOn, useMapSettings } from '@/api/mapSettings';
+import { useGoogleStatus } from '@/api/mapsGoogle';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
 import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
@@ -33,7 +34,7 @@ const LIST_LIMIT = 300;
 const OPEN_STATES = new Set(['open', 'entry', 'in_review', 'in_approval']);
 
 /** True when the person asked the system for less motion: the lights then do not pulse (a steady halo instead). */
-export function useReducedMotion(): boolean {
+function useReducedMotion(): boolean {
   const q = '(prefers-reduced-motion: reduce)';
   const get = () => currentMotion() === 'reduced' || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(q).matches);
   const [v, setV] = useState(get);
@@ -102,9 +103,10 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const [layout, setLayout] = useState<'map' | 'list'>('map');
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
   const mapCfg = useMapSettings();
+  const googleStatus = useGoogleStatus();
   const wx = useWeatherForecast();
   const [wxOn, setWxOn] = useState(false);
-  const tiles = tilesOn(mapCfg);
+  const tiles = tilesOn(mapCfg) || googleTilesOn(mapCfg, googleStatus);
   const [outline, setOutline] = useState(false);
   const onTiles = tiles && !outline;
   const [viewKey, setViewKey] = useState(0);

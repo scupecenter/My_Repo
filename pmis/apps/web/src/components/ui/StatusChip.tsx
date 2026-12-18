@@ -1,17 +1,17 @@
-import type { ReactNode } from 'react';
-import { Badge, type BadgeTone } from './Badge';
+import type { HTMLAttributes } from 'react';
 
-/**
- * S2-1 — status chip: a Badge with a tone dot, so the state is never colour
- * alone (the dot + the text carry it; the dot is aria-hidden, the text is read).
- * Tones follow the fixed status meaning: done=green, open=blue, wait=amber,
- * late=red, lock=grey, info=blue.
- */
-export function StatusChip({ tone = 'neutral', children, testid }: { tone?: BadgeTone; children: ReactNode; testid?: string }) {
-  return (
-    <Badge tone={tone} testid={testid ?? 'status-chip'}>
-      <span aria-hidden="true" className="me-1 inline-block size-2 rounded-full bg-current motion-reduce:transition-none" />
-      {children}
-    </Badge>
-  );
+/** DS-4 stage 1: the one status chip. It wraps the existing `.chip` classes and the status colour tokens (wait, lock, late, open, done, plain). */
+type StatusTone = 'wait' | 'lock' | 'late' | 'open' | 'done' | 'plain';
+
+const TONE: Record<StatusTone, string> = {
+  wait: 'bg-waitBg text-waitInk',
+  lock: 'bg-lockBg text-lockInk',
+  late: 'bg-lateBg text-lateInk',
+  open: 'bg-openBg text-openInk',
+  done: 'bg-doneBg text-doneInk',
+  plain: 'border border-line',
+};
+
+export function StatusChip({ tone = 'plain', className = '', ...rest }: HTMLAttributes<HTMLSpanElement> & { tone?: StatusTone }) {
+  return <span data-tone={tone} className={['chip', TONE[tone], className].filter(Boolean).join(' ')} {...rest} />;
 }

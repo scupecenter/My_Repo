@@ -13,6 +13,7 @@ export function MockM365() {
   const [state, setState] = useState('');
   const [hint, setHint] = useState('');
   const [err, setErr] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Ask the mock API exactly like the real flow would; follow its redirect to read state + hint.
@@ -21,7 +22,7 @@ export function MockM365() {
       const u = new URL(r.url, window.location.origin);
       setState(u.searchParams.get('state') ?? '');
       setHint(u.searchParams.get('login_hint') ?? '');
-    });
+    }).catch(() => setErr(true)).finally(() => setLoading(false));
   }, [params]);
 
   const pick = async (account: string) => {
@@ -36,6 +37,7 @@ export function MockM365() {
       <div className="card w-[min(440px,100%)] space-y-3 p-6" data-testid="mock-m365">
         <h1 className="text-xl font-bold">{t('mock.title')}</h1>
         {hint && <p className="text-sm text-mute" data-testid="mock-hint">{t('mock.hint')}: <span dir="ltr">{hint}</span></p>}
+        {loading && <p role="status" aria-busy="true" data-testid="mock-loading" className="text-sm text-mute">{t('common.loading')}</p>}
         <p className="font-semibold">{t('mock.pick')}</p>
         {(['pm', 'reviewer', 'auditor', 'newbie', 'pending'] as const).map((a) => (
           <button key={a} className="btn w-full justify-start" data-testid={`mock-account-${a}`} onClick={() => void pick(a)}>{t(`mock.${a}`)}</button>

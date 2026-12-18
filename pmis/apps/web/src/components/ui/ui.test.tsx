@@ -1,60 +1,25 @@
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import '@/i18n';
-import { Badge } from './Badge';
-import { Button } from './Button';
-import { Chooser } from './Chooser';
-import { Input } from './Input';
-import { StatusChip } from './StatusChip';
-import { Toolbar } from './Toolbar';
+import { Button, StatusChip, Toolbar } from '.';
 
-/** S2-1: the shared components render on the DS-11 tokens and the existing .btn system — no second button or chip system. */
-describe('shared settings components', () => {
-  it('Badge and StatusChip use the info tone and never rely on colour alone', () => {
-    render(
-      <>
-        <Badge tone="info" testid="b">New</Badge>
-        <StatusChip tone="late" testid="s">Late</StatusChip>
-      </>,
-    );
-    expect(screen.getByTestId('b').className).toContain('bg-infoBg');
-    expect(screen.getByTestId('b').className).toContain('text-infoInk');
-    expect(screen.getByTestId('s').textContent).toBe('Late');
+describe('DS-4 stage 1 primitives', () => {
+  it('Button wraps the existing classes and defaults to type button', () => {
+    render(<><Button>a</Button><Button priority="primary" size="sm">b</Button><Button priority="danger">c</Button></>);
+    expect(screen.getByText('a').className).toBe('btn min-h-10 px-4');
+    expect(screen.getByText('a')).toHaveAttribute('type', 'button');
+    expect(screen.getByText('b').className).toBe('btn btn-primary min-h-8 px-4 text-xs');
+    expect(screen.getByText('c').className).toBe('btn btn-danger min-h-10 px-4');
   });
-
-  it('Button wraps the existing .btn classes (primary and danger included)', () => {
-    render(
-      <>
-        <Button testid="d">Save</Button>
-        <Button variant="primary" testid="p">Save</Button>
-        <Button variant="danger" testid="x">Delete</Button>
-      </>,
-    );
-    expect(screen.getByTestId('d').className).toBe('btn');
-    expect(screen.getByTestId('p').className).toBe('btn btn-primary');
-    expect(screen.getByTestId('x').className).toBe('btn btn-danger');
+  it('StatusChip uses the status tokens', () => {
+    render(<StatusChip tone="late">x</StatusChip>);
+    expect(screen.getByText('x').className).toBe('chip bg-lateBg text-lateInk');
   });
-
-  it('Chooser and Input share one labelled row shape with a hint', () => {
-    render(
-      <>
-        <Chooser label="Density" hint="Row height" testid="c">
-          <option value="md">Normal</option>
-        </Chooser>
-        <Input label="Name" hint="Shown in the header" testid="i" />
-      </>,
-    );
-    expect(screen.getByTestId('c').tagName).toBe('SELECT');
-    expect(screen.getByText('Row height')).toBeTruthy();
-    expect(screen.getByTestId('i').tagName).toBe('INPUT');
-    expect(screen.getByText('Shown in the header')).toBeTruthy();
-  });
-
-  it('Toolbar puts actions at the inline-end (flips in RTL)', () => {
-    render(
-      <Toolbar title="Settings" actions={<Button testid="a">Save</Button>} testid="tb" />,
-    );
-    expect(screen.getByTestId('tb').textContent).toContain('Settings');
-    expect(screen.getByTestId('a').closest('span')?.className).toContain('ms-auto');
+  it('Toolbar is a labelled toolbar with the end slot, and warns on two primaries', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Toolbar label="Actions" end={<span>end</span>}><Button priority="primary">1</Button><Button priority="primary">2</Button></Toolbar>);
+    expect(screen.getByRole('toolbar', { name: 'Actions' })).toBeInTheDocument();
+    expect(screen.getByText('end').parentElement?.className).toContain('ms-auto');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

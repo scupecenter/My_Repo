@@ -1,12 +1,16 @@
-import type { ReactNode } from 'react';
+import { Children, isValidElement, type HTMLAttributes, type ReactNode } from 'react';
 
-/** S2-1 — toolbar row: title on the inline-start, actions on the inline-end (flips in RTL). No new button system: actions use Button. */
-export function Toolbar({ title, actions, children, testid }: { title?: ReactNode; actions?: ReactNode; children?: ReactNode; testid?: string }) {
+/** DS-4 stage 1: the one toolbar row (DS-1 uses this). A flex row with logical spacing, so it mirrors in RTL. `role="toolbar"` needs a label.
+ *  A toolbar holds at most one primary button: a second one is reported in development. `end` content sits at the far end of the row. */
+export function Toolbar({ label, end, className = '', children, ...rest }: Omit<HTMLAttributes<HTMLDivElement>, 'children'> & { label: string; end?: ReactNode; children?: ReactNode }) {
+  if (import.meta.env.DEV) {
+    const primaries = Children.toArray(children).filter((c) => isValidElement(c) && (c.props as { priority?: string }).priority === 'primary').length;
+    if (primaries > 1) console.warn(`Toolbar "${label}" holds ${primaries} primary buttons; keep one.`);
+  }
   return (
-    <div data-testid={testid ?? 'toolbar'} className="flex flex-wrap items-center gap-2">
-      {title ? <span className="text-sm font-semibold">{title}</span> : null}
+    <div role="toolbar" aria-label={label} className={['flex flex-wrap items-center gap-2', className].filter(Boolean).join(' ')} {...rest}>
       {children}
-      {actions ? <span className="ms-auto inline-flex items-center gap-2">{actions}</span> : null}
+      {end && <div className="ms-auto flex items-center gap-2">{end}</div>}
     </div>
   );
 }

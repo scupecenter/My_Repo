@@ -9,9 +9,11 @@ export function EmployeeId() {
   const qc = useQueryClient();
   const [v, setV] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!/^[0-9]{4}$/.test(v)) return setErr(t('employeeId.invalid'));
+    setBusy(true);
     try {
       await api.post('/auth/employee-id', { body: { employee_id: v } });
       await qc.invalidateQueries({ queryKey: ['session'] });
@@ -20,7 +22,7 @@ export function EmployeeId() {
       // contract 0.15.60: the real API answers 409 invalid_transition until the M365 sign-in and the staff registry exist (Q625)
       setErr(code === 'not_in_registry' ? t('employeeId.not_in_registry') : code === 'duplicate' ? t('employeeId.duplicate')
         : code === 'invalid_transition' ? t('employeeId.unavailable') : code === 'rate_limited' ? t('employeeId.rate_limited') : t('errors.generic'));
-    }
+    } finally { setBusy(false); }
   };
   return (
     <div className="grid min-h-screen place-items-center p-4">
@@ -31,7 +33,7 @@ export function EmployeeId() {
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
         <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
         {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
-        <button className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
+        <button type="submit" className="btn btn-accent w-full" data-testid="employee-id-submit" disabled={busy} aria-busy={busy}>{busy ? t('common.loading') : t('employeeId.submit')}</button>
       </form>
       </DraftRegion>
     </div>
