@@ -122,11 +122,21 @@ export class MeService {
       SELECT d.id::text AS id, d.is_full, d.all_regions,
              (SELECT array_agg(dr.region_id) FROM delegation_regions dr WHERE dr.delegation_id = d.id) AS regions
       FROM app_user_delegations(${auth.user.id}::uuid) x(id) JOIN delegations d ON d.id = x.id`);
+    // One batched read for every delegation's grants (SKILLS-FIX-20261218-38:
+    // this was a findMany per delegation on the session path).
+    const delegGrants = deleg.length
+      ? await this.db.tx.delegationGrant.findMany({ where: { delegation_id: { in: deleg.map((d) => d.id) } } })
+      : [];
+    const grantsByDelegation = new Map<string, typeof delegGrants>();
+    for (const g of delegGrants) {
+      const list = grantsByDelegation.get(g.delegation_id);
+      if (list) list.push(g);
+      else grantsByDelegation.set(g.delegation_id, [g]);
+    }
     for (const d of deleg) {
       const regions: RegionSet = d.all_regions ? 'all' : (d.regions ?? []);
       if (d.is_full) for (const action of ALL_ACTIONS) put('*', action, regions);
-      const dg = await this.db.tx.delegationGrant.findMany({ where: { delegation_id: d.id } });
-      for (const g of dg) put(g.module_key, g.action, regions);
+      for (const g of grantsByDelegation.get(d.id) ?? []) put(g.module_key, g.action, regions);
     }
 
     const effGrants = [...grants.values()]
