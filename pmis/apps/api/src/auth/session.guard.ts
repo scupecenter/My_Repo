@@ -118,6 +118,14 @@ export class SessionGuard implements CanActivate {
     const owner = await this.sessions.loadUser(id.userId);
     if (!owner || owner.status !== 'active') throw problems.unauthenticated('The API token is not valid.');
     const state = await this.states.get(owner.id, owner.email, owner.status);
+    // TEST2-20261218-06: the guest gate applies to API tokens too; a token minted before the
+    // account became a guest (or whose guest access ended) must not keep working on its scopes.
+    if (state.guest) {
+      if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
+      if (!guestMayCall(req.method, apiPath(req.originalUrl))) {
+        throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
+      }
+    }
     await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
