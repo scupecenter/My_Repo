@@ -29763,7 +29763,7 @@ components:
                         expired: { type: integer, minimum: 0 }
     SearchType:
       type: string
-      enum: [sites, registers, documents, meetings, people, contractors, tasks, warehouse_items, snags, risks, issues, invoices, linked]
+      enum: [sites, registers, documents, meetings, people, contractors, tasks, subtasks, warehouse_items, snags, risks, issues, invoices, linked]
     SearchHit:
       type: object
       additionalProperties: false

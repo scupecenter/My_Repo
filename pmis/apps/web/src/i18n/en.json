@@ -630,6 +630,7 @@
       "people": "People",
       "contractors": "Contractors",
       "tasks": "Tasks",
+      "subtasks": "Sub-tasks",
       "warehouse_items": "Warehouse items",
       "snags": "QC snags",
       "risks": "Risks",
