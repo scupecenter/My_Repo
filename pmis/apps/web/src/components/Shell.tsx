@@ -53,7 +53,7 @@ import { PresenceMenu } from './PresenceMenu';
 import { QuickTour } from './QuickTour';
 import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
-import { PEOPLE_TABS } from './PeopleAdmin';
+import { PEOPLE_TABS } from '@/lib/peopleTabs';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { isDataHubPath, NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';

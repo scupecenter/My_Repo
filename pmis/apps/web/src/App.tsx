@@ -8,11 +8,9 @@ import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
-import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
-import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
 import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
@@ -20,13 +18,18 @@ import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
-import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
 /* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+// The signed-in shell (and its palette/panels/sidebar) loads only after sign-in, never on /login.
+const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
+const EnginesHubPage = lazy(() => import('@/pages/EnginesHubPage').then((m) => ({ default: m.EnginesHubPage })));
+const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
+const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
+const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));

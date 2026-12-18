@@ -14,7 +14,7 @@ import { InvitationsTab } from '@/components/InvitationsTab';
 import { InviteDialog } from '@/components/InviteDialog';
 import { CreateUserDialog, LocalBadges, TwoFactorBadge } from '@/components/UserDialogs';
 import { isAdmin } from '@/lib/perm';
-import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/components/PeopleAdmin';
+import { canDecideChanges, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
 import { OnlineNow } from '@/pages/OnlineNow';
 import { Departments } from '@/pages/Departments';
 import { IdBadge } from '@/components/PersonTag';

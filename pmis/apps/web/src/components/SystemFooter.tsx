@@ -35,16 +35,16 @@ export function SystemFooter({ surface, compact = false }: { surface: SystemFoot
           const label = (ar ? link?.title_ar || link?.title_en : link?.title_en || link?.title_ar)?.trim() || t(`systemFooter.links.${key}`);
           const href = footerLinkHref(key, link);
           return href.startsWith('https://')
-            ? <a key={key} data-testid={`system-footer-${key}`} href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-link hover:underline">{label}</a>
-            : <Link key={key} data-testid={`system-footer-${key}`} to={href} className="font-semibold text-link hover:underline">{label}</Link>;
+            ? <a key={key} data-testid={`system-footer-${key}`} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center font-semibold text-link hover:underline">{label}</a>
+            : <Link key={key} data-testid={`system-footer-${key}`} to={href} className="inline-flex min-h-6 items-center font-semibold text-link hover:underline">{label}</Link>;
         })}
-        {data.system_version && <Link to="/legal/version" data-testid="system-footer-version" className="font-semibold text-link hover:underline">{t('systemFooter.version', { version: data.system_version })}</Link>}
+        {data.system_version && <Link to="/legal/version" data-testid="system-footer-version" className="inline-flex min-h-6 items-center font-semibold text-link hover:underline">{t('systemFooter.version', { version: data.system_version })}</Link>}
       </nav>
       {(entity || data.contact_email || contactUrl) && (
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1" data-testid="system-footer-entity">
           {entity && <span>{entity}</span>}
-          {data.contact_email && <a className="text-link hover:underline" href={`mailto:${data.contact_email}`}>{data.contact_email}</a>}
-          {contactUrl && <a className="text-link hover:underline" href={contactUrl} target="_blank" rel="noopener noreferrer">{contactUrl}</a>}
+          {data.contact_email && <a className="inline-flex min-h-6 items-center text-link hover:underline" href={`mailto:${data.contact_email}`}>{data.contact_email}</a>}
+          {contactUrl && <a className="inline-flex min-h-6 items-center text-link hover:underline" href={contactUrl} target="_blank" rel="noopener noreferrer">{contactUrl}</a>}
         </p>
       )}
     </footer>
@@ -69,8 +69,8 @@ export function ClientBrandingLine({ branding, surface, compact = false }: {
       data-testid="client-branding-line" data-surface={surface}
       style={b.accent_color ? { borderTop: '2px solid var(--client-accent, currentColor)', paddingTop: 4 } : undefined}>
       {parts.map((x, i) => <span key={i} className="font-semibold">{x}</span>)}
-      {b.support_email && <a className="font-semibold text-link hover:underline" href={`mailto:${b.support_email}`}>{b.support_email}</a>}
-      {website && <a className="font-semibold text-link hover:underline" href={website} target="_blank" rel="noopener noreferrer">{website}</a>}
+      {b.support_email && <a className="inline-flex min-h-6 items-center font-semibold text-link hover:underline" href={`mailto:${b.support_email}`}>{b.support_email}</a>}
+      {website && <a className="inline-flex min-h-6 items-center font-semibold text-link hover:underline" href={website} target="_blank" rel="noopener noreferrer">{website}</a>}
     </p>
   );
 }
