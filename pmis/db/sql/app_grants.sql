@@ -309,25 +309,3 @@ DO $$ BEGIN
     REVOKE EXECUTE ON FUNCTION public.app_ctx_key_purge(interval) FROM PUBLIC, sham_app, pmis_app;
   END IF;
 END $$;
-
--- 9998 readers (103): re-tightened on every deployment. EXECUTE off PUBLIC on all 103 reading definer functions;
--- the 39 internal reader_revoke helpers also off sham_app/pmis_app (nested definer calls only).
-DO $reader_doors$
-DECLARE f record;
-BEGIN
-  FOR f IN
-    SELECT p.oid::regprocedure AS sig, p.proname
-    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['admin_override_alert_scan','approval_limit_holder','attendance_approvals','attendance_daily','attendance_distance_report','attendance_exceptions','attendance_payroll','audit_log_id_range_hash','automation_flow_action_errs','automation_flow_recipients','automation_notify_targets','automation_rule_errs','calc_alert','calc_stage_leads','calendar_sync_claim','calendar_sync_work','client_setup_existing_id','client_setup_row_errors','client_setup_verify','contractor_merge_log','daily_digest_notify','dash_sec_issues','data_match','data_quality_anomaly_notify','data_reset_user_json','data_reset_user_kept','doc_expiry_recipients','dp_row_json','dp_site_auto','entity_alias_target','guest_access_row','holder_cover_of','imp_async_pending','imp_role_resolve','imp_upload_pending','inbound_map_body','lib_cw_signatory','lib_cw_snags','lock_exception_list','lock_stale_list','lock_stats','log_activity_rows','log_audit_read','log_capability_roles','log_chain_verify_slice','mail_send_to_user','mail_to_system_admins','matrix_cell_json','matrix_people','mi_apply_pending','modules_no_grants_notify','msg_external_digest_due','msg_external_expire_due','my_day_push_due','notif_admin_users','notif_policy_view','notify_admin_ids','outbound_event_kinds','outbound_user_number','p4b_admins','p4b_recipients','password_expiry_status','people_staff_assignee_json','people_staff_json','people_staff_visibility_json','plc22_initiation_validate_follow_ups','plc22_initiation_validate_links','pmo_alloc_export','pmo_alloc_qualification_gaps','pmo_alloc_qualification_guard','pmo_alloc_row_json','pmo_alloc_simulate','pmo_alloc_simulations_json','pmo_alloc_skills','pmo_audit_log_range_hash','pmo_demand_row','pmo_demand_scores_json','pmo_gate_decision_deliveries_json','pmo_qual_exemptions_list','pmo_stage_gate_decision_json','push_due','qc_notify_level','record_lock_unlock_requests_json','reg_eligible_cell','reg_notify_admins','reg_pick_user','reports_config_errs','scim_identity_json','sec_log_session_expired','site_merge_log','sla_escalation_notify','ss_notify_region_move','stakeholder_portal_open','suggestion_list','support_ticket_recipients','sv_audience','task_due_notify','trust_gate','view_lock_list','weekly_digest_notify','wf_notify_admins','wfe_user_ref','what_if_scenarios_json'])
-  LOOP
-    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
-    IF f.proname = ANY (ARRAY['approval_limit_holder','audit_log_id_range_hash','automation_flow_action_errs','automation_flow_recipients','automation_notify_targets','automation_rule_errs','calc_alert','calc_stage_leads','client_setup_existing_id','client_setup_row_errors','data_reset_user_json','data_reset_user_kept','doc_expiry_recipients','dp_site_auto','holder_cover_of','imp_role_resolve','lib_cw_signatory','lib_cw_snags','log_chain_verify_slice','notif_admin_users','notif_policy_view','notify_admin_ids','outbound_event_kinds','outbound_user_number','p4b_admins','p4b_recipients','people_staff_json','plc22_initiation_validate_follow_ups','plc22_initiation_validate_links','pmo_alloc_qualification_guard','pmo_audit_log_range_hash','qc_notify_level','reg_eligible_cell','reg_notify_admins','reg_pick_user','reports_config_errs','support_ticket_recipients','wf_notify_admins','wfe_user_ref']) THEN
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM sham_app', f.sig);
-      END IF;
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM pmis_app', f.sig);
-      END IF;
-    END IF;
-  END LOOP;
-END $reader_doors$;
