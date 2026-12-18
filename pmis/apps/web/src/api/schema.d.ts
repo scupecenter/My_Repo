@@ -64876,6 +64876,18 @@ export interface components {
         LinkRuleInput: {
             /** @description The register that opens the draft (the one that holds the declared link). */
             register_key: string;
+            /**
+             * @description When the draft opens: the linked record is approved, or moves to to_state.
+             * @default approved
+             * @enum {string}
+             */
+            event_kind: "approved" | "target_state_changed";
+            /**
+             * @description Required with target_state_changed; refused with approved.
+             * @enum {string|null}
+             */
+            to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
+            notice_only?: boolean | null;
             /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
             field_code: string;
             /** @description A record type of register_key. */

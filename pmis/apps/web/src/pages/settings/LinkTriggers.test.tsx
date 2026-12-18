@@ -50,6 +50,21 @@ describe('Link triggers (0.15.488)', () => {
     expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('PO-001');
   }, 30_000);
 
+  it('adds a draft rule on the event "linked record moves to a state" (Q6, 0.15.3906)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    await u.selectOptions(screen.getByTestId('lr-event'), 'target_state_changed');
+    await u.selectOptions(screen.getByTestId('lr-state'), 'in_approval');
+    await u.type(screen.getByTestId('lr-reason'), 'follow the order into approval');
+    expect(screen.getByTestId('lr-add')).toBeEnabled();
+    expect(Array.from(screen.getByTestId('lr-state').querySelectorAll('option')).map((o) => o.getAttribute('value'))).toEqual(['entry', 'in_review', 'in_approval', 'voided']);
+    await u.selectOptions(screen.getByTestId('lr-event'), 'approved');
+    expect(screen.queryByTestId('lr-state')).toBeNull();
+  }, 30_000);
+
   it('lists the open proposals and closes one by dismissing it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -63,7 +78,7 @@ describe('Link triggers (0.15.488)', () => {
   }, 30_000);
 
   it('has English and Arabic wording', () => {
-    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft']) {
+    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft', 'draft_kind_state', 'state_voided']) {
       expect((en.linkTriggers as Record<string, string>)[k]).toBeTruthy();
       expect((ar.linkTriggers as Record<string, string>)[k]).toBeTruthy();
     }
