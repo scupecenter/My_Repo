@@ -1,4 +1,4 @@
--- 1167_level_engine_overview (FR-7 phase 1): one read model of the approval levels of every kind of record. Mirror: db/sql/1167_level_engine_overview.sql
+-- 1167_level_engine_overview (FR-7 phase 1): one read model of the approval levels of every kind of record. Mirror: db/sql/1166_level_engine_overview.sql
 -- (kept identical to prisma/migrations/1167_level_engine_overview/migration.sql).
 --
 -- Phase 1 only. It reads the existing configuration (the fixed two levels, the Responsibility Matrix cells of the workflow stages and of the registers) and

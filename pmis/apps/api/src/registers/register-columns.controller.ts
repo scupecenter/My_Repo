@@ -10,7 +10,6 @@ import { UploadInterceptor, type UploadedFile } from '../templates/upload.interc
 import { XLSX_MIME } from '../templates/templates.service';
 import { RegisterColumnsService } from './register-columns.service';
 import { StructureProposalsService } from './structure-proposals.service';
-import { downloadHeaders } from '../documents/naming';
 
 type Json = Record<string, unknown>;
 
@@ -140,7 +139,10 @@ export class StructureProposalsController {
   @Get(':id/differences')
   async differences(@Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, fileName } = await this.proposals.differences(id);
-    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
+    res.setHeader('Content-Type', XLSX_MIME);
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     return new StreamableFile(buffer);
   }
 

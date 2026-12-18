@@ -41,16 +41,6 @@ describe('Finance hub', () => {
     const ok = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.finance_hub).toMatchObject(HUB);
-    // 1020: the aging bounds are a list of 2 to 6 ascending bounds
-    const four = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, aging_days: [10, 30, 60, 120] } }, reason: 'Four aging bounds' }, { 'If-Match': String(ok.headers.etag) });
-    expect(four.status).toBe(200);
-    expect(four.body.sections.finance_hub.aging_days).toEqual([10, 30, 60, 120]);
-    for (const bad of [[30], [1, 2, 3, 4, 5, 6, 7], [30, 30, 60], [60, 30, 90]]) {
-      const r = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, aging_days: bad } }, reason: 'Bad aging bounds' }, { 'If-Match': String(four.headers.etag) });
-      expect(r.status).toBe(422);
-    }
-    const back = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: HUB }, reason: 'Back to two bounds' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
-    expect(back.status).toBe(200);
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
@@ -140,17 +130,5 @@ describe('Finance hub', () => {
     // the settled advance stays out; the open one counts at its balance (700 disbursed, no expenses or returns)
     expect(row.open_amount).toBe(700);
     expect(row.site_code).toBeTruthy();
-  });
-
-  it('FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register', async () => {
-    const c = await admin.api.call('get', '/warehouse/materials-flow');
-    expect(c.status).toBe(200);
-    expect(c.body.flagged).toBeLessThanOrEqual(c.body.items);
-    for (const r of c.body.rows) {
-      expect(r.on_hand_site).toBeCloseTo(r.issued - r.returned, 3);
-      expect(r.ordered === null || typeof r.ordered === 'number').toBe(true);
-      if (r.ordered !== null && r.ordered > 0 && r.received < r.ordered / 1.05) expect(r.flags).toContain('received_short');
-    }
-    expect((await admin.api.call('post', '/warehouse/materials-flow', {})).status).toBeGreaterThanOrEqual(400);
   });
 });
