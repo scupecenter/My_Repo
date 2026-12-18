@@ -12,10 +12,14 @@ describe('task source rules (0770)', () => {
     await signIn('pm');
     renderApp(<TaskSourceRules />);
     expect(await screen.findByTestId('tsr-row-procurement-B2')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-register'), 'procurement');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-task'), 'B3');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-date'), 'po_wo_date');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-cond'), 'order_status');
+    await userEvent.click(screen.getByTestId('tsr-new-register'));
+    await userEvent.click(await screen.findByTestId('tsr-new-register-opt-procurement'));
+    await userEvent.click(screen.getByTestId('tsr-new-task'));
+    await userEvent.click(await screen.findByTestId('tsr-new-task-opt-B3'));
+    await userEvent.click(screen.getByTestId('tsr-new-date'));
+    await userEvent.click(await screen.findByTestId('tsr-new-date-opt-po_wo_date'));
+    await userEvent.click(screen.getByTestId('tsr-new-cond'));
+    await userEvent.click(await screen.findByTestId('tsr-new-cond-opt-order_status'));
     await userEvent.click(within(screen.getByTestId('tsr-new-values')).getByLabelText('Delivered'));
     await userEvent.click(screen.getByTestId('tsr-new-add'));
     expect(screen.getByTestId('tsr-row-procurement-B3').textContent).toMatch(/Delivered/);

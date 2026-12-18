@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { Switch } from '@/components/ui';
 
 /**
@@ -67,25 +68,13 @@ export function TaskSourceRules() {
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>
           <label className="text-sm font-semibold">{t('taskSrc.register')}
-            <Select className="input mt-1 font-normal" data-testid="tsr-new-register" value={n.register_key} onChange={(e) => setN({ ...n, register_key: e.target.value, date_field: '', cond_field: '', cond_values: '' })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {q.data.registers.map((r) => <option key={r.register_key} value={r.register_key}>{(ar && r.name_ar) || r.name_en}</option>)}
-            </Select></label>
+            <ChooserSelect testid="tsr-new-register" label={t('taskSrc.register')} value={n.register_key} onChange={(x) => setN({ ...n, register_key: x, date_field: '', cond_field: '', cond_values: '' })} placeholder={t('taskSrc.pick')} noneLabel={t('taskSrc.pick')} options={q.data.registers.map((r) => ({ id: r.register_key, label: (ar && r.name_ar) || r.name_en }))} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.task')}
-            <Select className="input mt-1 font-normal" data-testid="tsr-new-task" value={n.task_code} onChange={(e) => setN({ ...n, task_code: e.target.value })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {q.data.tasks.map((x) => <option key={x.code} value={x.code}>{x.code} {(ar && x.name_ar) || x.name_en}</option>)}
-            </Select></label>
+            <ChooserSelect testid="tsr-new-task" label={t('taskSrc.task')} value={n.task_code} onChange={(x) => setN({ ...n, task_code: x })} placeholder={t('taskSrc.pick')} noneLabel={t('taskSrc.pick')} options={q.data.tasks.map((x) => ({ id: x.code, label: `${x.code} ${(ar && x.name_ar) || x.name_en}` }))} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.date_field')}
-            <Select className="input mt-1 font-normal" data-testid="tsr-new-date" value={n.date_field} onChange={(e) => setN({ ...n, date_field: e.target.value })}>
-              <option value="">{t('taskSrc.pick')}</option>
-              {dates.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </Select></label>
+            <ChooserSelect testid="tsr-new-date" label={t('taskSrc.date_field')} value={n.date_field} onChange={(x) => setN({ ...n, date_field: x })} placeholder={t('taskSrc.pick')} noneLabel={t('taskSrc.pick')} options={dates.map((f) => ({ id: f.code, label: (ar && f.label_ar) || f.label_en }))} /></label>
           <label className="text-sm font-semibold">{t('taskSrc.cond_field')}
-            <Select className="input mt-1 font-normal" data-testid="tsr-new-cond" value={n.cond_field} onChange={(e) => setN({ ...n, cond_field: e.target.value, cond_values: '' })}>
-              <option value="">{t('taskSrc.no_condition')}</option>
-              {condFields.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </Select></label>
+            <ChooserSelect testid="tsr-new-cond" label={t('taskSrc.cond_field')} value={n.cond_field} onChange={(x) => setN({ ...n, cond_field: x, cond_values: '' })} placeholder={t('taskSrc.no_condition')} noneLabel={t('taskSrc.no_condition')} options={condFields.map((f) => ({ id: f.code, label: (ar && f.label_ar) || f.label_en }))} /></label>
           {n.cond_field && (condOpts ? (
             <fieldset className="flex flex-wrap gap-2 text-sm" data-testid="tsr-new-values">
               {condOpts.map((o) => (
