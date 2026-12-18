@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
@@ -141,13 +142,23 @@ export interface ResolvedWebhookUrl {
  * which is what closes the DNS-rebinding window between checking and connecting.
  */
 export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  return resolvePublicUrl(raw, ["https"]);
+}
+
+/**
+ * The same one-resolution pinning for a caller whose scheme list may include http (link previews):
+ * every address the host resolves to must be public under isBlockedAddress, and the caller must
+ * connect through requestPinnedUrlBody with the returned addresses, never re-resolve by name.
+ * That closes the DNS-rebinding window for user-supplied preview URLs exactly as for webhooks.
+ */
+export async function resolvePublicUrl(raw: string, schemes: readonly string[]): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
     return { error: "not a URL" };
   }
-  if (u.protocol !== "https:") return { error: "https only" };
+  if (!schemes.includes(u.protocol.replace(":", ""))) return { error: u.protocol === "https:" ? "scheme not allowed" : "https only" };
   if (u.username || u.password) return { error: "no credentials in the URL" };
   const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || host.includes("%")) return { error: "address not allowed" };
@@ -238,15 +249,27 @@ export function requestPinnedHttpsBody(
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
 
+/**
+ * One pinned request to a resolved public URL (http or https, as resolved), returning status,
+ * headers and body. Redirects are never followed: a 3xx comes back for the caller to re-resolve
+ * and re-pin the next hop through resolvePublicUrl, so no hop can bounce onto a private address.
+ */
+export function requestPinnedUrlBody(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }> {
+  return pinnedHttps(target, opts, opts.maxResponseBytes);
+}
+
 function pinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
   maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
-  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+  return new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
       if (!settled) {
@@ -254,11 +277,11 @@ function pinnedHttps(
         fn();
       }
     };
-    const req = httpsRequest(
+    const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(
       {
-        protocol: "https:",
+        protocol: u.protocol,
         hostname: host,
-        port: u.port ? Number(u.port) : 443,
+        port: u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80,
         path: `${u.pathname}${u.search}`,
         method: opts.method,
         agent: false,
@@ -277,7 +300,7 @@ function pinnedHttps(
         const status = res.statusCode ?? 0;
         if (maxResponseBytes === null) {
           res.destroy();
-          done(() => resolve({ status, body: Buffer.alloc(0) }));
+          done(() => resolve({ status, headers: res.headers, body: Buffer.alloc(0) }));
           return;
         }
         const fail = (e: Error) => {
@@ -313,7 +336,7 @@ function pinnedHttps(
           chunks.push(chunk);
         });
         stream.on("error", (e: Error) => done(() => reject(e)));
-        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
+        stream.on("end", () => done(() => resolve({ status, headers: res.headers, body: Buffer.concat(chunks, total) })));
       },
     );
     req.on("error", (e) => done(() => reject(e)));
