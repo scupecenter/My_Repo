@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify', 'share'] }, // 11720 six report permissions; C1-14 reports.certify; C1-17 (10324): reports.share — create signed embeds (creator, while sharing is allowed)
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify', 'share'] }, // 11720 six report permissions; C1-14 reports.certify
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
