@@ -27,6 +27,20 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
+  // Request id + security headers (CSP included) run before every parser
+  // and rejection below, so even a refused body answers with them.
+  app.use(requestIdMiddleware);
+  app.use(securityHeaders);
+  // The bare root is not a route: answer the same problem+json 404 as any
+  // unknown route instead of the framework's default page, which names it.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path !== '/' && req.path !== '') return next();
+    res.status(404).type('application/problem+json').json({
+      type: 'https://pmis.aljeel.internal/problems/not_found',
+      title: 'Not found', status: 404, code: 'not_found',
+      request_id: (req as Request & { id?: string }).id ?? '',
+    });
+  });
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
   app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
@@ -47,8 +61,6 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
-  app.use(requestIdMiddleware);
-  app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
