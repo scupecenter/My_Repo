@@ -9162,6 +9162,7 @@
     "change_t_closing": "Closing task changed",
     "change_t_repeatable": "Repeatable setting changed",
     "change_t_pool": "Claim pool changed",
+    "change_t_repeatable": "Repeatable setting changed",
     "change_sla_changed": "SLA changed",
     "change_weight_changed": "Weight changed",
     "new_column": "New Site Master column",

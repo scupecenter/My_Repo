@@ -9254,6 +9254,7 @@
     "change_t_closing": "تغيّرت مهمة الإغلاق",
     "change_t_repeatable": "تغيّر إعداد التكرار",
     "change_t_pool": "تغيّرت مهمة المجموعة",
+    "change_t_repeatable": "تغيّر إعداد التكرار",
     "change_sla_changed": "تغيّرت اتفاقية مستوى الخدمة",
     "change_weight_changed": "تغيّر الوزن",
     "new_column": "عمود Site Master جديد",
