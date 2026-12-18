@@ -113,3 +113,27 @@ describe('marketplace approval settings', () => {
     expect(ok.body.request_ttl_days).toBe(14);
   });
 });
+
+describe('marketplace_requests_expire stays an internal step (9437)', () => {
+  it('only pmis_definer can execute it; no app role and not PUBLIC', async () => {
+    const r = await db.query(
+      `SELECT has_function_privilege('pmis_app', 'public.marketplace_requests_expire()', 'EXECUTE') AS app,
+              has_function_privilege('pmis_definer', 'public.marketplace_requests_expire()', 'EXECUTE') AS definer,
+              (SELECT bool_or(a.grantee = 0) FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                WHERE p.oid = 'public.marketplace_requests_expire()'::regprocedure) AS public_exec`,
+    );
+    expect(r.rows[0].app).toBe(false);
+    expect(r.rows[0].definer).toBe(true);
+    expect(r.rows[0].public_exec).toBeFalsy();
+  });
+
+  it('a call as the app role is refused with insufficient_privilege', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE pmis_app');
+      await expect(db.query(`SELECT public.marketplace_requests_expire()`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});
