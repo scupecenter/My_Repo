@@ -47,7 +47,7 @@ describe('Settings > AI', () => {
     await waitFor(() => expect(aiConfig().has_key.local).toBe(true));
     expect(await screen.findByTestId('aiset-key-state-local')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('sk-live-123456789')).not.toBeInTheDocument();
-    // clearing the key needs a reason and turns has_key off (9974)
+    // clearing the key needs a reason and turns has_key off (9981)
     await u.click(screen.getByTestId('aiset-key-clear-local'));
     const cd = await screen.findByTestId('aiset-key-clear-dialog');
     await u.type(within(cd).getByTestId('aiset-key-clear-dialog-reason'), 'Key revoked');

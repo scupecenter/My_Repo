@@ -330,7 +330,7 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
-  /** 9974: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
+  /** 9981: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
    * deleted, so has_key reads false and the next call goes without a key and fails closed at the provider. */
   async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
     const b = parse(clearKeyBody, raw);
@@ -341,7 +341,7 @@ export class AiService {
 
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
    * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
-   * 9974: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
+   * 9981: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
    * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
    * closed rather than reporting an unaudited success. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {

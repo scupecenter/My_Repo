@@ -360,4 +360,4 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 9974 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |
+| 9981 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |

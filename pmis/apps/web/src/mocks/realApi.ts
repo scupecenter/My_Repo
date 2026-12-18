@@ -1241,7 +1241,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai'],
   ['put', '/settings/ai'],
   ['put', '/settings/ai/key'],
-  ['post', '/settings/ai/key/clear'], // 0.15.9974: clear a provider key (audited)
+  ['post', '/settings/ai/key/clear'], // 0.15.9981: clear a provider key (audited)
   ['get', '/settings/ai/calls'],
   ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
   ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['post', '/ai/visual-inspection/:id/decision'], ['post', '/ai/visual-inspection/:id/run'], ['get', '/ai/visual-inspection/:id'],

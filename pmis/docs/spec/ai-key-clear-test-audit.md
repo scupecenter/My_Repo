@@ -1,4 +1,4 @@
-# AI: clear a provider key, audited connection test, pinned endpoint (migration 9974, contract 0.15.9974)
+# AI: clear a provider key, audited connection test, pinned endpoint (migration 9981, contract 0.15.9981)
 
 Status: built in this PR, extracted onto current main from the stacked carriers that carried these doors; the stacks
 themselves are not merged. Additive: no new table, no new permission key, no role change, no new grant on a table.
@@ -34,8 +34,8 @@ through `useClearAiKey`, the mock handler and the real-API route list. EN + AR s
 
 ## Data
 
-Migration `9974_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
-`pmis/docs/reference/migration-reservations.md`). 9974 sorts after 1661 (`ai_provider`, `ai_state`) and after 9970
+Migration `9981_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
+`pmis/docs/reference/migration-reservations.md`). 9981 sorts after 1661 (`ai_provider`, `ai_state`) and after 9970
 (the last `ai_state` definition) in lexicographic order, so every referenced object exists on a fresh database.
 Functions `admin_clear_ai_key(text,text)` and `admin_ai_test_audit(text,boolean,text,integer)`, owner
 `pmis_definer`, EXECUTE to `pmis_definer` and `pmis_app`. No permission key, no role, no schema change.

@@ -42,7 +42,7 @@ function addressAllowed(kind: AiProviderKind, address: string): boolean {
 }
 
 /**
- * The DNS lookup the connection itself uses (9974, extracted from the stacked carrier): the endpoint is checked before
+ * The DNS lookup the connection itself uses (9981, extracted from the stacked carrier): the endpoint is checked before
  * the call, but a name can answer differently a moment later (DNS rebinding / TOCTOU). The connection therefore resolves
  * the name itself, applies the same address rule to every answer and connects only to an address it has just checked, so
  * the check and the connection cannot disagree. TLS still verifies against the original host name.

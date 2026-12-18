@@ -151,7 +151,7 @@ describe('the union save (governance/eval/memory/semantic/report in one AiServic
   });
 });
 
-describe('clear key and audited connection test (9974)', () => {
+describe('clear key and audited connection test (9981)', () => {
   it('clearing a key needs admin, step-up and a reason; the sealed row goes, has_key turns false, the audit carries no value; clearing again is a 409', async () => {
     const k = await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-clear-me-123', reason: REASON });
     expect(k.status).toBe(200);
