@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { fontPreload } from './font-preload';
 
 // Security headers for the web app (ZAP passive-scan findings: missing CSP, X-Frame-Options and
 // X-Content-Type-Options on / and /login). The API already sends X-Frame-Options + nosniff on its
@@ -71,7 +72,7 @@ function securityHeadersMeta(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), securityHeadersMeta()],
+  plugins: [react(), securityHeadersMeta(), fontPreload()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   // Hybrid / real mode in `npm run dev`: set VITE_PROXY_TARGET (for example https://pmis.example.internal) to forward /api to that server.
   server: { fs: { allow: ['.', '../api/src/reports', '../api/src/messages/link-url.ts', '../api/src/settings/ui-pref-options.ts', '../api/src/ask/plc-draft-ask.rules.ts', '../api/src/registers/quality-capa.rules.ts'] }, port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined, headers: { ...FRAME_HEADERS, 'Content-Security-Policy': DEV_CSP } },
