@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Check, ClipboardList, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, Check, ClipboardList, CloudOff, ListChecks, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -26,6 +26,9 @@ import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
+import type { TaskChecklist } from '@/api/taskChecklist';
+import { FieldChecklist, type FieldChecklistItem } from '@/components/FieldChecklist';
+import { pendingTicks, tickAction } from '@/lib/fieldChecklist';
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
  * takes a photo of the fix and submits the fix; each action is queued on the device and sent when there is a connection (see lib/fieldSync.ts for the rules).
@@ -75,6 +78,20 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
   if (typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
   navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 5000, maximumAge: 60_000 });
 });
+
+/** WH-5: the checklist of one task, read online and kept on the device like the other lists; its ticks are queued (setting checklist_outbox). */
+function TaskChecklistBox({ task, store, cacheHours, queue, onTick }: { task: TaskSummary; store: FieldStore | null; cacheHours: number; queue: FieldAction[]; onTick: (task: TaskSummary, item: FieldChecklistItem, done: boolean) => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const list = useKept<TaskChecklist>(store, `checklist:${task.id}`, cacheHours, open, () => api.get<TaskChecklist>(`/tasks/${task.id}/checklist`));
+  return (
+    <>
+      <button type="button" className="btn" aria-expanded={open} data-testid="field-checklist-open" onClick={() => setOpen((v) => !v)}><ListChecks size={14} aria-hidden />{t('fieldChecklist.title')}</button>
+      {open && list.isError && <p role="alert" className="w-full text-lateInk">{t('field.no_data')}</p>}
+      {open && list.data && <FieldChecklist items={list.data.data.items} canEdit={list.data.data.can_edit} pending={pendingTicks(queue, task.id)} onTick={(i, d) => onTick(task, i, d)} />}
+    </>
+  );
+}
 
 export function Field() {
   const { t, i18n } = useTranslation();
@@ -213,6 +230,11 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
     return true;
+  }
+  // WH-5: a tick on a checklist item of a task through the same queue, only while the setting is on
+  const ticksOn = cfg.checklist_outbox === true;
+  async function addTick(x: TaskSummary, item: FieldChecklistItem, done: boolean) {
+    return queueAction(tickAction(x.id, item.id, done, `${x.site_code} ${x.name_en} - ${item.label}`.trim()));
   }
   /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {
@@ -359,6 +381,7 @@ export function Field() {
                 {(x.state === 'open' || x.state === 'entry') && pendingTaskOf(x.id).length === 0 && (
                   <button type="button" className="btn btn-accent" data-testid="field-complete-task" onClick={() => void completeTask(x)}><Check size={14} aria-hidden />{t('field.complete_task')}</button>
                 )}
+                {ticksOn && <TaskChecklistBox task={x} store={store} cacheHours={cfg.cache_hours} queue={queue} onTick={(task, item, done) => void addTick(task, item, done)} />}
               </li>
             ))}
           </ul>
