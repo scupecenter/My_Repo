@@ -97,7 +97,7 @@ export class PermissionsService extends DoorService {
 
   /** POST /access-requests: any signed-in active person asks for access to the page they are on. */
   async requestAccess(_auth: AuthContext, raw: unknown): Promise<{ id: string }> {
-    const b = parse(z.object({ area: z.string().min(1).max(200).regex(/^\/[A-Za-z0-9/_?=&.%+\-]*$/, 'area must be an internal path').refine((v) => !v.startsWith('//'), 'area must be an internal path'), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
+    const b = parse(z.object({ area: z.string().min(1).max(200).regex(/^\/[A-Za-z0-9/_?=&.%+-]*$/, 'area must be an internal path').refine((v) => !v.startsWith('//'), 'area must be an internal path'), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
     const id = await this.run<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
     return { id };
   }
