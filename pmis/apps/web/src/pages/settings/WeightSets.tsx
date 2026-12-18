@@ -95,7 +95,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
             </span>
           </p>
           {p.errors.length > 0 && (
-            <ul role="alert" className="text-lateInk">
+            <ul role="alert" id="weights-preview-errors" className="text-lateInk">
               {p.errors.map((e) => (
                 <li
                   key={e.path}
@@ -205,6 +205,7 @@ function Publish({
       {list.filter((e) => e.path !== "/effective_date").length > 0 && (
         <ul
           role="alert"
+          id="weights-publish-errors"
           className="text-xs text-lateInk"
           data-testid="weights-publish-errors"
         >
@@ -368,6 +369,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
       {top && (
         <p
           role="alert"
+          id={`weights-error-${set.code}`}
           className="text-sm font-semibold text-lateInk"
           data-testid={`weights-error-${set.code}`}
         >
@@ -412,7 +414,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       step={0.001}
                       className="input w-24"
                       aria-label={t("wtSet.weight")}
-                      aria-invalid={!okWeight(a.weight)}
+                      aria-invalid={!okWeight(a.weight) || !!top} aria-describedby={top ? `weights-error-${set.code}` : undefined}
                       data-testid={`weights-weight-${a.code}`}
                       value={Number.isNaN(a.weight) ? "" : a.weight}
                       onChange={(e) =>
@@ -483,7 +485,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             step={0.001}
                             className="input w-24"
                             aria-label={t("wtSet.weight")}
-                            aria-invalid={!okWeight(it.weight)}
+                            aria-invalid={!okWeight(it.weight) || !!bad} aria-describedby={bad ? `weights-error-${set.code}-${a.code}` : undefined}
                             data-testid={`weights-item-weight-${it.code}`}
                             value={Number.isNaN(it.weight) ? "" : it.weight}
                             onChange={(e) =>
@@ -540,6 +542,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   {bad && (
                     <p
                       role="alert"
+                      id={`weights-error-${set.code}-${a.code}`}
                       className="text-xs text-lateInk"
                       data-testid={`weights-error-${set.code}-${a.code}`}
                     >

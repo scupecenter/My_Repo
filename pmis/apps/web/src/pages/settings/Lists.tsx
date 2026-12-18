@@ -228,6 +228,7 @@ export function Lists() {
             {cur.critical && cur.values.every((v) => !v.is_active) && (
               <span
                 role="alert"
+                id="lists-blocking"
                 className="chip bg-lateBg text-lateInk"
                 data-testid="lists-blocking"
               >

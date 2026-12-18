@@ -39,6 +39,28 @@ describe('field error aria wiring (SKILLS-FIX-20261218-14)', () => {
     }
     expect(bad).toEqual([]);
   });
+  it('no local field/group validation alert lacks an id', () => {
+    // Form/query/copy/probe failures stay unlinked on purpose (no single
+    // field owns them); a validation alert about a field or group must
+    // carry an id its control(s) reference with aria-describedby.
+    const src = join(process.cwd(), 'src');
+    const bad: string[] = [];
+    const validation = /required|invalid|mismatch|weak|_bad|Bad\b|dup_skill|cycle_found|needs_choice|must_100|min_exceeds_max|fieldError\./;
+    const formLevel = /isError|copy_failed|probe_failed|errors\.generic|login\.error|no_data/;
+    for (const f of tsxFiles(src)) {
+      const text = readFileSync(f, 'utf8');
+      for (const m of text.matchAll(/role="alert"/g)) {
+        const tagStart = text.lastIndexOf('<', m.index);
+        const tagEnd = text.indexOf('>', m.index);
+        if (text.slice(tagStart, tagEnd).includes('id=')) continue;
+        const window = text.slice(Math.max(0, m.index - 160), m.index + 260);
+        if (validation.test(window) && !formLevel.test(window)) {
+          bad.push(`${relative(src, f)}:${text.slice(0, m.index).split('\n').length}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
   it('FieldErr carries the id and controls spread fieldAria', () => {
     const src = join(process.cwd(), 'src');
     const calendar = readFileSync(join(src, 'pages/settings/Calendar.tsx'), 'utf8');

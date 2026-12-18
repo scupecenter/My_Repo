@@ -577,7 +577,7 @@ export function AutomationFlows() {
           )}
           {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
-              <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
+              <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" aria-invalid={condBad || undefined} aria-describedby={condBad ? 'am-conditions-error' : undefined} dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>
           )}
           <fieldset className="space-y-3 rounded border border-line p-3">
@@ -699,7 +699,7 @@ export function AutomationFlows() {
           </fieldset>
           <label className="flex items-center gap-2 text-sm font-semibold">
             <input type="checkbox" data-testid="am-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('automationFlows.enabled')}</label>
-          {condBad && <p role="alert" className="text-xs text-danger">{t('automationFlows.conditions_bad')}</p>}
+          {condBad && <p role="alert" id="am-conditions-error" className="text-xs text-danger">{t('automationFlows.conditions_bad')}</p>}
           {['/code', '/name_en', '/name_ar', '/trigger', '/trigger/register_key', '/trigger/to', '/trigger/date_field', '/trigger/days_before', '/trigger/days_after', '/trigger/state', '/trigger/days', '/conditions', '/actions'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="am-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>

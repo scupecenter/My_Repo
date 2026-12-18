@@ -193,6 +193,7 @@ function PublishDialog({
       {others.length > 0 && (
         <ul
           role="alert"
+          id="sla-publish-errors"
           className="text-xs text-lateInk"
           data-testid="sla-publish-errors"
         >
@@ -357,7 +358,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
                       data-testid={`sla-min-${r.task_code}`}
                       disabled={!draft}
@@ -373,7 +374,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
                       data-testid={`sla-max-${r.task_code}`}
                       disabled={!draft}
@@ -386,6 +387,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-${r.task_code}`}
                         data-testid={`sla-err-${r.task_code}`}
                       >
                         {t("fieldError.min_exceeds_max")}
@@ -396,7 +398,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     <select
                       className="input w-56"
                       aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
-                      data-testid={`sla-start-${r.task_code}`}
+                      data-testid={`sla-start-${r.task_code}`} aria-invalid={!!startErr || undefined} aria-describedby={startErr ? `sla-err-start-${r.task_code}` : undefined}
                       disabled={!draft}
                       value={r.start_event}
                       onChange={(e) => upd(r, { start_event: e.target.value })}
@@ -418,6 +420,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-start-${r.task_code}`}
                         data-testid={`sla-err-start-${r.task_code}`}
                       >
                         {t(`fieldError.${startErr}`, {
@@ -532,7 +535,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_min")}
-                                data-testid={`sla-ovr-min-${r.task_code}-${j}`}
+                                data-testid={`sla-ovr-min-${r.task_code}-${j}`} aria-invalid={oBad || undefined} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
                                 disabled={!draft}
                                 value={o.min_working_days}
                                 onChange={(e) =>
@@ -547,8 +550,8 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_max")}
-                                aria-invalid={oBad}
-                                data-testid={`sla-ovr-max-${r.task_code}-${j}`}
+                                aria-invalid={oBad} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
+                                 data-testid={`sla-ovr-max-${r.task_code}-${j}`}
                                 disabled={!draft}
                                 value={o.max_working_days}
                                 onChange={(e) =>
@@ -578,6 +581,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 <span
                                   role="alert"
                                   className="text-xs text-lateInk"
+                                  id={`sla-err-${r.task_code}-o${j}`}
                                   data-testid={`sla-err-${r.task_code}-o${j}`}
                                 >
                                   {t("fieldError.min_exceeds_max")}
@@ -586,6 +590,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               {dup && (
                                 <span
                                   role="alert"
+                                  id={`sla-err-dup-${r.task_code}-o${j}`}
                                   className="text-xs text-lateInk"
                                 >
                                   {t(`fieldError.${dup}`, {

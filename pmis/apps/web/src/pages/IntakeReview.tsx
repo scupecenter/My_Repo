@@ -90,7 +90,7 @@ export function IntakeReview() {
             onClick={() => run({ action: 'reject', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_reject_sel', { n: chosen.length })}</button>
         </div>
       )}
-      {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
+      {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert" id="intake-errors">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm" data-testid="intake-table">
           <caption className="sr-only">{t('tmap.title')}</caption>
