@@ -21,22 +21,24 @@ export function GisFieldCollect({ siteId, onQueue }: {
 
   if (!cfg.gis_enabled || !cfg.gis_field_collection_enabled) return null;
 
+  const buildInput = (p: GeolocationPosition, site: string): GisCollectionInput => ({
+    client_id: crypto.randomUUID(),
+    site_id: site,
+    kind,
+    latitude: p.coords.latitude,
+    longitude: p.coords.longitude,
+    accuracy_m: p.coords.accuracy ?? null,
+    payload: note.trim() ? { note: note.trim() } : {},
+    captured_at: new Date(p.timestamp || Date.now()).toISOString(),
+  });
+
   const capture = () => {
     if (!siteId) { setMsg(t('gis.pick_site_first')); return; }
     if (!navigator.geolocation) { setMsg(t('gis.no_geolocation')); return; }
     setBusy(true);
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        void onQueue({
-          client_id: crypto.randomUUID(),
-          site_id: siteId,
-          kind,
-          latitude: p.coords.latitude,
-          longitude: p.coords.longitude,
-          accuracy_m: p.coords.accuracy ?? null,
-          payload: note.trim() ? { note: note.trim() } : {},
-          captured_at: new Date(p.timestamp || Date.now()).toISOString(),
-        }).then((ok) => {
+        void onQueue(buildInput(p, siteId)).then((ok) => {
           setBusy(false);
           setMsg(ok ? t('gis.queued') : t('gis.queue_failed'));
           if (ok) setNote('');
@@ -68,7 +70,7 @@ export function GisFieldCollect({ siteId, onQueue }: {
             if (!siteId || !navigator.geolocation) { setMsg(t('gis.no_geolocation')); return; }
             setBusy(true);
             navigator.geolocation.getCurrentPosition(
-              (p) => { void gisCollect({ client_id: crypto.randomUUID(), site_id: siteId, kind, latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy_m: p.coords.accuracy ?? null, payload: note.trim() ? { note: note.trim() } : {}, captured_at: new Date(p.timestamp || Date.now()).toISOString() }).then(() => { setBusy(false); setMsg(t('gis.queued')); }).catch(() => { setBusy(false); setMsg(t('gis.queue_failed')); }); },
+              (p) => { void gisCollect(buildInput(p, siteId)).then(() => { setBusy(false); setMsg(t('gis.queued')); }).catch(() => { setBusy(false); setMsg(t('gis.queue_failed')); }); },
               () => { setBusy(false); setMsg(t('gis.no_geolocation')); },
               { timeout: 8000, maximumAge: 30_000, enableHighAccuracy: true });
           }}>{t('gis.capture_online')}</button>

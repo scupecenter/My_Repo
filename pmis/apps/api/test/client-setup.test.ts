@@ -5,6 +5,7 @@ import { q } from './calc-helpers';
 import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
+import { SYSTEM_IDENTIFIER } from '../src/settings/system-identifier';
 
 /**
  * Settings, Client Setup (migration 10860, contract 0.15.10860; footer migration 12230, contract 0.15.12230):
@@ -180,21 +181,21 @@ describe('Client Setup (10860)', () => {
     expect(off.status).toBe(200);
     expect(off.body.trial.status).toBe('disabled');
   });
-  it('the standard footer defaults to fixed Sham, current year, eight links, and the system version', async () => {
+  it('the standard footer defaults to the code identifier, current year, eight links, and the system version', async () => {
     const a = await readFooter(admin);
     expect(a.status).toBe(200);
-    expect(a.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230', can_edit: true });
+    expect(a.body).toMatchObject({ identifier: SYSTEM_IDENTIFIER, year: new Date().getFullYear(), system_version: '0.15.12230', can_edit: true });
     expect(Object.keys(a.body.links).sort()).toEqual(['cookies', 'do_not_share', 'documentation', 'privacy', 'security', 'status', 'support', 'terms']);
     expect((await readFooter(plain)).status).toBe(403);
     const pub = await plain.api.call('get', '/ui/public/system-footer');
     expect(pub.status).toBe(200);
-    expect(pub.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230' });
+    expect(pub.body).toMatchObject({ identifier: SYSTEM_IDENTIFIER, year: new Date().getFullYear(), system_version: '0.15.12230' });
     expect(Object.keys(pub.body.links)).toHaveLength(8);
     const reg = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM settings_registry WHERE key = 'system.footer' AND owner_door = 'admin_set_system_footer'`);
     expect(reg[0]?.n).toBe(1);
   });
 
-  it('refuses footer writes without admin rights, step-up, If-Match, safe links, or fixed Sham/year', async () => {
+  it('refuses footer writes without admin rights, step-up, If-Match, safe links, or identifier/year override', async () => {
     const cur = (await readFooter(admin)).body;
     const body = { ...FOOTER_DEFAULT, responsible_entity_en: 'Example Telecom', reason: REASON };
     expect((await putFooter(plain, body, `"${cur.version}"`)).status).toBe(403);
@@ -246,7 +247,7 @@ describe('Client Setup (10860)', () => {
     };
     const res = await putFooter(admin, body, `"${cur.version}"`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ identifier: 'Sham', responsible_entity_en: 'Example Telecom' });
+    expect(res.body).toMatchObject({ identifier: SYSTEM_IDENTIFIER, responsible_entity_en: 'Example Telecom' });
     expect(res.body.links.terms.body_en).toBe('Custom terms.');
     const pub = await plain.api.call('get', '/ui/public/system-footer');
     expect(pub.body.links.cookies).toBeUndefined();

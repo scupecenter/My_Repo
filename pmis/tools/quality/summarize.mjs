@@ -1,12 +1,12 @@
 // Summarise Knip, jscpd and Spectral JSON reports into one Markdown table.
-// Advisory first measurement: findings are counted and classified, never hidden;
-// the workflow fails only when a report is missing or unparseable (tool crash),
-// not on the findings themselves. A missing report (for example when an early
-// architecture gate fails before the tools run) must not suppress the summary:
-// it is named explicitly below, its counts are shown as missing rather than
-// zero, the summary file is still written, and only then does this script exit
-// non-zero so the missing report still fails the job. Tighten to a shrink-only
-// ratchet once the baseline below is recorded in the Master.
+// Every Knip issue type present in the report is counted and shown, never
+// hidden: the shrink-only ratchet gate (check-ratchet.mjs against
+// ratchet-baseline.json) fails the job on any count above its baseline and
+// on any issue type with no baseline entry. A missing report (for example
+// when an early architecture gate fails before the tools run) must not
+// suppress the summary: it is named explicitly below, its counts are shown
+// as missing rather than zero, the summary file is still written, and only
+// then does this script exit non-zero so the missing report still fails.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const dir = new URL('./quality-reports/', import.meta.url);
@@ -25,10 +25,12 @@ const show = (name, value) => (isMissing(name) ? 'missing report' : value);
 const knip = read('knip.json', {});
 const knipIssues = Array.isArray(knip.issues) ? knip.issues : [];
 const knipCount = (key) => knipIssues.reduce((n, issue) => n + (Array.isArray(issue[key]) ? issue[key].length : 0), 0);
+const knipKeys = [...new Set(knipIssues.flatMap((issue) =>
+  Object.entries(issue).filter(([, value]) => Array.isArray(value)).map(([key]) => key)))].sort();
 const knipByWorkspace = {};
 for (const issue of knipIssues) {
   const ws = issue.file?.includes('apps/api/') ? 'api' : issue.file?.includes('apps/web/') ? 'web' : 'other';
-  knipByWorkspace[ws] = (knipByWorkspace[ws] ?? 0) + ['files','dependencies','unlisted','unresolved','exports','types','duplicates'].reduce((n,k)=>n+(Array.isArray(issue[k])?issue[k].length:0),0);
+  knipByWorkspace[ws] = (knipByWorkspace[ws] ?? 0) + knipKeys.reduce((n,k)=>n+(Array.isArray(issue[k])?issue[k].length:0),0);
 }
 
 const jscpd = read('jscpd/jscpd-report.json', {});
@@ -46,17 +48,12 @@ for (const item of spectral) {
 const spectralCount = (name) => spectral.filter((i) => sev[i.severity] === name).length;
 
 const lines = [
-  '## Code quality tools (advisory measurement)',
+  '## Code quality tools (shrink-only ratchet gate)',
   '',
   '| Tool | Measure | Count |',
   '|---|---|---:|',
-  `| Knip | unused files | ${show('knip.json', knipCount('files'))} |`,
-  `| Knip | unused exports | ${show('knip.json', knipCount('exports'))} |`,
-  `| Knip | unused types | ${show('knip.json', knipCount('types'))} |`,
-  `| Knip | unused dependencies | ${show('knip.json', knipCount('dependencies'))} |`,
-  `| Knip | unlisted dependencies | ${show('knip.json', knipCount('unlisted'))} |`,
-  `| Knip | unresolved imports | ${show('knip.json', knipCount('unresolved'))} |`,
-  `| Knip | duplicate exports | ${show('knip.json', knipCount('duplicates'))} |`,
+  ...knipKeys.map((key) => `| Knip | ${key} | ${show('knip.json', knipCount(key))} |`),
+  `| Knip | suppressed | ${show('knip.json', Array.isArray(knip.suppressed) ? knip.suppressed.length : 'missing')} |`,
   `| Knip | issues in API tree | ${show('knip.json', knipByWorkspace.api ?? 0)} |`,
   `| Knip | issues in web tree | ${show('knip.json', knipByWorkspace.web ?? 0)} |`,
   `| jscpd | clones | ${show('jscpd/jscpd-report.json', clones.length)} |`,
