@@ -8762,7 +8762,8 @@
     "ev_closed": "closed",
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
-    "no_events": "No gate change recorded yet."
+    "no_events": "No gate change recorded yet.",
+    "rfi_pmis": "Workspace (scenario, then flags)"
   },
   "dueDates": {
     "title": "Due dates",
@@ -15227,7 +15228,11 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
-  "lu": {"updated": "Updated {{when}}", "now": "just now", "refresh": "Refresh the data on this page"},
+  "lu": {
+    "now": "just now",
+    "refresh": "Refresh the data on this page",
+    "updated": "Updated {{when}}"
+  },
   "chart": {
     "png": "Download chart as PNG",
     "png_failed": "Could not make the image"
@@ -15535,7 +15540,9 @@
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
     "ce_title": "Shared comment engine",
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
-    "ce_enabled": "Use the shared comment engine"
+    "ce_enabled": "Use the shared comment engine",
+    "extra_relative_due": "Due dates in words",
+    "extra_relative_due_hint": "Shows the due date as tomorrow or 2 days ago, coloured, next to the exact date."
   },
   "scan": {
     "button": "Scan",
@@ -19924,5 +19931,8 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "reldue": {
+    "title": "Due"
   }
 }
