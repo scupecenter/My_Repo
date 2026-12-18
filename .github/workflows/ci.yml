@@ -205,12 +205,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
-    # Measured budget, not a hang: with lazy route chunks (N-020) each e2e navigation loads its route
-    # chunk from the Vite dev server, so the same 204 tests that took 2429 s of test time on main took
-    # 4596 s here (1.89x, run 49733388968 attempt 1: 204/244 passed, 0 failed, when the old 60-minute
-    # job limit cancelled e2e at 38.8 min; main Web finished in 48.4 min with e2e 29.1 min). The
-    # remaining 40 tests are 809 s on main, projecting a ~75-minute job; 100 covers slower runners.
-    # No test, assertion or per-test timeout changes.
+    # Measured budget, not a hang: e2e used to run against the Vite dev server, which transforms
+    # the lazy route chunks (N-020) on navigation; that took 58.3 min of e2e and first-touch pages
+    # stayed on the Loading skeleton past the 30s expect budget (2026-12-18: run 50360147928,
+    # 4 failed; main run 50351664923, 7 failed, counterparts passing). The suite now runs against
+    # the built app with the mock layer on, served by vite preview (playwright.config.ts, the same
+    # arrangement as the perf job below). The 100-minute ceiling stays until the built-app duration
+    # is measured. No test, assertion or per-test timeout changes.
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
@@ -270,6 +271,8 @@ jobs:
           echo "PW_CHROMIUM_PATH=$CHROME" >> "$GITHUB_ENV"
           echo "Chromium: $CHROME"
 
+      # playwright.config.ts builds the app with the mock layer on and serves it with vite preview
+      # in CI; the Build step above stays the mock-free production build verification.
       - name: End-to-end tests
         working-directory: pmis/apps/web
         env:

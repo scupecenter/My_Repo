@@ -7,7 +7,7 @@ python3 - "$here/../../infra/templates/nginx-site.conf.tpl" "$here" <<'PY'
 import re, sys
 site = open(sys.argv[1]).read()
 # the installer and the templates together carry the settings checked below
-s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
+s = ''.join(open(sys.argv[2] + '/' + n).read() for n in ('install-ubuntu.sh', 'lib-csp.sh', '../../infra/templates/nginx-site.conf.tpl', '../../infra/templates/nginx-tiles.location.tpl'))
 assert 'listen @@HTTPS_PORT@@ ssl;' in site, 'HTTPS server not found in the nginx site template'
 need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
 csp = '@@CSP_DIRECTIVE@@'  # SEC-3: the Content-Security-Policy line (empty when CSP_MODE=off)
