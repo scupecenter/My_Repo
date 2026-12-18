@@ -217,5 +217,5 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('reports.pack_compare_enabled', 'true'::jsonb, 'Version comparison between two pack versions is available.', now()),
   ('reports.pack_archive_retention_days', '365'::jsonb, 'Days a pack version stays in the archive before it is purged.', now()),
   ('reports.pack_major_change_threshold_pct', '10'::jsonb, 'Percent change between two consecutive packs that notifies the portfolio board.', now()),
-  ('reports.pack_resend_enabled', 'true'::jsonb, 'An archived pack can be re-sent to its recipients., now()')
+  ('reports.pack_resend_enabled', 'true'::jsonb, 'An archived pack can be re-sent to its recipients.', now())
 ON CONFLICT (key) DO NOTHING;
