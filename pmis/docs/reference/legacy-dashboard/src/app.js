@@ -936,7 +936,7 @@ function sectionRows(sec) {
 }
 function pageSection(root, sec) {
   const C = SEC[sec], tab = S.tab[sec];
-  root.innerHTML = `<div class="phead"><div><h1>${C.short} · ${C.name}</h1></div><div class="sp"></div></div>
+  root.innerHTML = `<div class="phead"><div><h1>${esc(C.short)} · ${esc(C.name)}</h1></div><div class="sp"></div></div>
     <div class="tabs" style="--accent:${C.color}">${TABS.map(([k, l], i) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}"><span class="n">${i + 1}</span>${l}</button>`).join("")}</div><div id="tabBody"></div>`;
   const body = $("#tabBody", root);
   ({ cockpit: tabCockpit, milestones: tabMilestones, schedule: tabSchedule, flow: tabFlow, constraints: tabConstraints, partners: tabPartners, quality: tabQuality, register: tabRegister })[tab](body, sec);
@@ -960,26 +960,26 @@ function tabCockpit(el, sec) {
   const slaC = slaStats(rows, sec);
   const within = slaC.reduce((x, s) => x + s.within, 0), tot = slaC.reduce((x, s) => x + s.n, 0);
   const k = [
-    kpi({ cls: "hero", lab: `${C.short} weighted progress`, big: wa ? (wa.a * 100).toFixed(1) : "—", small: "%", bar: wa && wa.a, mark: wa && wa.p, color: C.color,
+    kpi({ cls: "hero", lab: `${esc(C.short)} weighted progress`, big: wa ? (wa.a * 100).toFixed(1) : "—", small: "%", bar: wa && wa.a, mark: wa && wa.p, color: C.color,
       meta: wa ? `planned <b>${P(wa.p, 1)}</b> · ${wa.acts.map(a => esc(a.name)).join(", ")}` : "Project Status activity not found" }),
     kpi({ lab: `<i class="dot" style="background:${STAGE_COL[MS[C.prime].k]}"></i>${MS[C.prime].n}`, big: fmt(prime.done), small: `/ ${fmt(prime.app)}`, bar: pct(prime.done, prime.app), mark: pct(prime.plan, prime.app), color: STAGE_COL[MS[C.prime].k],
       meta: `plan ${fmt(prime.plan)} ${deltaTag(prime.done - prime.plan)}${from ? ` · +${prime.period} in period` : ""}`, go: { list: "ms", j: C.prime, st: "done" } }),
     kpi({ lab: MS[C.sub].n, big: fmt(sub.done), small: `/ ${fmt(sub.app)}`, bar: pct(sub.done, sub.app), mark: pct(sub.plan, sub.app), color: STAGE_COL[MS[C.sub].k],
       meta: `plan ${fmt(sub.plan)} ${deltaTag(sub.done - sub.plan)}`, go: { list: "ms", j: C.sub, st: "done" } }),
-    kpi({ lab: "In work now", big: fmt(inwork), meta: `${fmt(waiting)} waiting for readiness`, go: { list: "ids", title: `${C.short} · sites in work`, ids: here.filter(x => x.v.state === "due").map(x => x.s.id) } }),
+    kpi({ lab: "In work now", big: fmt(inwork), meta: `${fmt(waiting)} waiting for readiness`, go: { list: "ids", title: `${esc(C.short)} · sites in work`, ids: here.filter(x => x.v.state === "due").map(x => x.s.id) } }),
     kpi({ lab: "Behind baseline", big: fmt(behind.length), meta: behind.length ? `median ${fmt(median(behind.map(x => x.v.overdue)))} days late` : "on or ahead of plan",
-      go: { list: "ids", title: `${C.short} · behind baseline on next milestone`, ids: behind.map(x => x.s.id) } }),
+      go: { list: "ids", title: `${esc(C.short)} · behind baseline on next milestone`, ids: behind.map(x => x.s.id) } }),
     kpi({ lab: "SLA within max", big: tot ? Math.round(within / tot * 100) : "—", small: tot ? "%" : "", meta: `${fmt(tot)} completed steps · ${fmt(iss)} open issues` }),
   ].join("");
-  const pipe = pipeline(rows, C.ms, Tn, from, { scopeLabel: `${C.short} scope`, scopeMeta: `${fmt(rows.filter(s => s.hold).length)} on hold` });
+  const pipe = pipeline(rows, C.ms, Tn, from, { scopeLabel: `${esc(C.short)} scope`, scopeMeta: `${fmt(rows.filter(s => s.hold).length)} on hold` });
   const sc = sCurve(rows, C.prime, Tn, STAGE_COL[MS[C.prime].k], MS[C.prime].s);
   const thr = throughput(rows, C.ms.filter(j => j > 0), Tn);
   el.innerHTML = `<div class="kband">${k}</div>
-    <div class="panel mt"><div class="ph"><h3>${C.short} pipeline</h3><span class="sub">as of ${dstr(Tn)}</span></div>${pipe.html}</div>
+    <div class="panel mt"><div class="ph"><h3>${esc(C.short)} pipeline</h3><span class="sub">as of ${dstr(Tn)}</span></div>${pipe.html}</div>
     <div class="g mt"><div class="panel c7"><div class="ph"><h3>${MS[C.prime].n} burn-up</h3><span class="sub">actual · baseline · forecast</span></div>${sc.html}</div>
       <div class="panel c5"><div class="ph"><h3>Weekly throughput</h3><span class="sub">milestones achieved per week · last 12 weeks</span></div>${thr}</div></div>
-    <div class="g mt"><div class="panel c7"><div class="ph"><h3>Sites on the map</h3><span class="sub">${C.short} stage</span></div>${mapPanel(rows, Tn, sec)}</div>
-      <div class="panel c5"><div class="ph"><h3>Decisions required</h3><span class="sub">${C.short}</span></div>${decisionList(decisions(rows, Tn, sec))}</div></div>`;
+    <div class="g mt"><div class="panel c7"><div class="ph"><h3>Sites on the map</h3><span class="sub">${esc(C.short)} stage</span></div>${mapPanel(rows, Tn, sec)}</div>
+      <div class="panel c5"><div class="ph"><h3>Decisions required</h3><span class="sub">${esc(C.short)}</span></div>${decisionList(decisions(rows, Tn, sec))}</div></div>`;
 }
 function throughput(rows, idx, Tn) {
   const wk = 7 * DAY, end = +Tn, start = end - 12 * wk;
@@ -1027,16 +1027,16 @@ function checkpoint(rows, sec, Tn) {
 }
 function tabMilestones(el, sec) {
   const C = SEC[sec], Tn = T(), from = FROM(), rows = sectionRows(sec);
-  const pipe = pipeline(rows, C.ms, Tn, from, { scopeLabel: `${C.short} scope` });
+  const pipe = pipeline(rows, C.ms, Tn, from, { scopeLabel: `${esc(C.short)} scope` });
   const cp = checkpoint(rows, sec, Tn);
   const max = Math.max(1, ...cp.map(c => c.app));
   const cpt = `<table class="t"><thead><tr><th>Checkpoint</th><th class="r">Applicable</th><th class="r">Done</th><th class="r">Pending (due)</th><th class="r">Not due</th><th style="width:38%">Progress</th><th class="r">% done</th></tr></thead><tbody>
     ${cp.map(c => `<tr><td><b>${c.l}</b></td><td class="r n">${fmt(c.app)}</td><td class="r n">${fmt(c.done)}</td><td class="r n ${c.pend > 0.2 * c.app ? "watch" : ""}">${fmt(c.pend)}</td><td class="r n dim">${fmt(c.nd)}</td>
       <td><div class="stack" style="height:10px;width:${c.app / max * 100}%"><i style="width:${pct(c.done, c.app) * 100 || 0}%;background:${C.color}"></i><i style="width:${pct(c.pend, c.app) * 100 || 0}%;background:color-mix(in srgb,${C.color} 35%,var(--surface2))"></i></div></td>
       <td class="r n">${P(pct(c.done, c.app))}</td></tr>`).join("")}</tbody></table>`;
-  el.innerHTML = `<div class="panel"><div class="ph"><h3>Milestones</h3><span class="sub">the Master milestones of ${C.short}</span></div>${pipe.html}</div>
+  el.innerHTML = `<div class="panel"><div class="ph"><h3>Milestones</h3><span class="sub">the Master milestones of ${esc(C.short)}</span></div>${pipe.html}</div>
     <div class="panel mt"><div class="ph"><h3>Detailed checkpoints</h3><span class="sub">Pending (due) = previous checkpoint done, this one not yet · Not due = previous not done</span></div>${cpt}</div>
-    <div class="panel mt"><div class="ph"><h3>Regions</h3><span class="sub">${C.short} milestones by region</span></div>${heat(rows, C.ms, Tn)}</div>`;
+    <div class="panel mt"><div class="ph"><h3>Regions</h3><span class="sub">${esc(C.short)} milestones by region</span></div>${heat(rows, C.ms, Tn)}</div>`;
 }
 function tabSchedule(el, sec) {
   const C = SEC[sec], Tn = T(), rows = sectionRows(sec);
@@ -1089,7 +1089,7 @@ function tabFlow(el, sec) {
       return `<tr><td><span class="dim">${esc(s.code)}</span> <b>${esc(s.name)}</b></td><td class="r n">${s.max == null ? "—" : fmt(s.max)}</td><td class="r n">${fmt(s.n)}</td><td class="r n">${s.med == null ? "—" : fmt(s.med)}</td><td class="r n">${s.p85 == null ? "—" : fmt(s.p85)}</td>
       <td><div style="position:relative;height:12px;background:var(--surface2);border-radius:6px">${s.p85 != null ? `<i style="position:absolute;left:0;top:3px;height:6px;border-radius:4px;width:${s.p85 / mx * 100}%;background:color-mix(in srgb,${C.color} 40%,transparent)"></i>` : ""}${s.med != null ? `<i style="position:absolute;left:0;top:3px;height:6px;border-radius:4px;width:${s.med / mx * 100}%;background:${C.color}"></i>` : ""}${s.max != null ? `<u style="position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);left:${s.max / mx * 100}%"></u>` : ""}</div></td>
       <td class="r n ${w >= .8 ? "ok" : w >= .6 ? "watch" : "crit"}">${P(w)}</td><td class="r n ${s.openOver ? "crit" : "dim"}">${fmt(s.openOver)}<span class="dim"> / ${fmt(s.openN)}</span></td></tr>`; }).join("")}</tbody></table>` :
-    `<div class="empty">The SLA sheet has no ${C.short} durations for these sites.</div>`;
+    `<div class="empty">The SLA sheet has no ${esc(C.short)} durations for these sites.</div>`;
   const vs = rows.map(s => ({ s, v: siteView(s, Tn) })).filter(x => x.v.next >= 0 && C.ms.includes(x.v.next));
   const cols = C.ms.filter(j => vs.some(x => x.v.next === j)).map(j => {
     const l = vs.filter(x => x.v.next === j);
@@ -1102,7 +1102,7 @@ function tabFlow(el, sec) {
       ${l.length > 5 ? `<button class="lnk" data-go='${esc(JSON.stringify({ list: "next", j }))}' style="text-align:left">All ${fmt(l.length)} sites</button>` : ""}</div>`;
   }).join("");
   el.innerHTML = `<div class="panel"><div class="ph"><h3>Work in progress by next milestone</h3><span class="sub">days since the step became possible · colour bar = age mix</span>
-      <span class="sp"></span><span class="cleg" style="margin:0">${AGE_B.map(([n, , c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</span></div><div class="kan">${cols || `<div class="empty">No ${C.short} work is open.</div>`}</div></div>
+      <span class="sp"></span><span class="cleg" style="margin:0">${AGE_B.map(([n, , c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</span></div><div class="kan">${cols || `<div class="empty">No ${esc(C.short)} work is open.</div>`}</div></div>
     <div class="panel mt"><div class="ph"><h3>SLA durations</h3><span class="sub">working days · from the SLA sheet · bar: median (solid), P85 (light), tick = SLA max</span></div>${slaT}</div>`;
 }
 function tabConstraints(el, sec) {
@@ -1144,8 +1144,8 @@ function tabConstraints(el, sec) {
     { k: "nx", h: "Next milestone", v: r => MS[r.v.next].n }, { k: "is", h: "Issue", v: r => txt(r.s.issue), cls: "wrap" }, { k: "ow", h: "Owner", v: r => txt(r.s.issueOwner) },
     { k: "ag", h: "Age", cls: "r", v: r => r.s.issueAge, f: r => r.s.issueAge == null ? "—" : `<span class="num ${r.s.issueAge > 60 ? "crit" : r.s.issueAge > 30 ? "watch" : ""}">${r.s.issueAge}d</span>` }],
     iss.map(x => Object.assign({ id: x.s.id }, x)), { key: "iss" + sec, click: true, maxh: 380 });
-  el.innerHTML = `<div class="g"><div class="panel c7"><div class="ph"><h3>Where ${C.short} sites wait</h3><span class="sub">grouped by the next milestone · click a number</span></div>${sT}</div>${extra}</div>
-    <div class="g mt"><div class="panel c4"><div class="ph"><h3>Open issues by owner</h3><span class="sub">${fmt(iss.length)} sites</span></div>${iss.length ? ownB : `<div class="empty">No open issue on ${C.short} sites.</div>`}</div>
+  el.innerHTML = `<div class="g"><div class="panel c7"><div class="ph"><h3>Where ${esc(C.short)} sites wait</h3><span class="sub">grouped by the next milestone · click a number</span></div>${sT}</div>${extra}</div>
+    <div class="g mt"><div class="panel c4"><div class="ph"><h3>Open issues by owner</h3><span class="sub">${fmt(iss.length)} sites</span></div>${iss.length ? ownB : `<div class="empty">No open issue on ${esc(C.short)} sites.</div>`}</div>
       <div class="panel c8"><div class="ph"><h3>Open issues</h3><span class="sub">oldest first</span></div>${it}</div></div>
     <div class="panel mt"><div class="ph"><h3>Risks</h3><span class="sub">open · Risk Register</span></div>${riskMatrix(S.risks.filter(r => !/closed/i.test(txt(r.Status))))}</div>`;
 }
@@ -1187,8 +1187,8 @@ function tabQuality(el, sec) {
   const open = qiS.filter(q => !/closed|cleared|released|pass/i.test(txt(q.Status) + " " + txt(q.Result)) || /open/i.test(txt(q.Status)));
   const overdue = open.filter(q => { const d = toDate(q["Target Date"]); return d && d < Tn; });
   const sev = ["Critical", "Major", "Minor"].map(s => ({ l: s, v: open.filter(q => norm(q.Severity) === norm(s)).length, c: s === "Critical" ? "var(--crit)" : s === "Major" ? "var(--watch)" : "var(--ink2)" }));
-  const qiPanel = `<div class="panel c4"><div class="ph"><h3>Quality inspections</h3><span class="sub">${C.short} stage · open records</span></div>
-    ${qiS.length ? barList(sev) + `<div class="note">${fmt(open.length)} open of ${fmt(qiS.length)} · ${fmt(overdue.length)} past target · ${fmt(open.filter(q => yes(q.Blocking)).length)} blocking.</div>` : `<div class="empty">No ${C.short} inspection records.</div>`}</div>`;
+  const qiPanel = `<div class="panel c4"><div class="ph"><h3>Quality inspections</h3><span class="sub">${esc(C.short)} stage · open records</span></div>
+    ${qiS.length ? barList(sev) + `<div class="note">${fmt(open.length)} open of ${fmt(qiS.length)} · ${fmt(overdue.length)} past target · ${fmt(open.filter(q => yes(q.Blocking)).length)} blocking.</div>` : `<div class="empty">No ${esc(C.short)} inspection records.</div>`}</div>`;
   let body = "";
   if (sec === "cw") {
     const cwDone = rows.filter(s => msState(s, 2, Tn) === "done");
@@ -1274,14 +1274,14 @@ function printSheet() {
     const cp = checkpoint(rows, sec, Tn);
     const half = Math.ceil(cp.length / 2);
     const cpb = l => barList(l.map(c => ({ l: c.l, v: pct(c.done, c.app) || 0, vt: P(pct(c.done, c.app)), st: `${c.done}/${c.app}`, c: C.color })), { max: 1 });
-    html = head(`${C.short} · ${C.name}`) +
-      kbox([[`${C.short} weighted progress`, wa ? P(wa.a, 1) : "—", "", wa && wa.p != null ? `planned ${P(wa.p, 1)}` : ""],
+    html = head(`${esc(C.short)} · ${esc(C.name)}`) +
+      kbox([[`${esc(C.short)} weighted progress`, wa ? P(wa.a, 1) : "—", "", wa && wa.p != null ? `planned ${P(wa.p, 1)}` : ""],
         [MS[C.prime].n, fmt(p.done), `/ ${fmt(p.app)}`, `plan ${fmt(p.plan)} (${p.done - p.plan >= 0 ? "+" : ""}${p.done - p.plan})`],
         [MS[C.sub].n, fmt(sb.done), `/ ${fmt(sb.app)}`, `plan ${fmt(sb.plan)}`],
         ["In work now", fmt(vs.filter(v => v.state === "due").length), "", `${fmt(vs.filter(v => v.state === "wait").length)} waiting for readiness`],
         ["Behind baseline", fmt(vs.filter(v => v.overdue > 0).length), "sites", ""],
         ["Open issues", fmt(rows.filter(s => s.issueOpen).length), "sites", ""]]) +
-      `<div class="ps-box"><h3>${C.short} pipeline</h3>${pipeline(rows, C.ms, Tn, from, { scopeLabel: `${C.short} scope` }).html.replace(/<div class="pipe-legend">[\s\S]*$/, "")}</div>
+      `<div class="ps-box"><h3>${esc(C.short)} pipeline</h3>${pipeline(rows, C.ms, Tn, from, { scopeLabel: `${esc(C.short)} scope` }).html.replace(/<div class="pipe-legend">[\s\S]*$/, "")}</div>
       <div class="ps-g" style="flex:1"><div class="ps-box" style="grid-column:span 4"><h3>${MS[C.prime].n} against baseline</h3>${sCurve(rows, C.prime, Tn, STAGE_COL[MS[C.prime].k], MS[C.prime].s).html.replace(/height:\d+px/, "height:140px")}</div>
         <div class="ps-box" style="grid-column:span 5"><h3>Checkpoints (% done)</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:3mm">${cpb(cp.slice(0, half))}${cpb(cp.slice(half))}</div></div>
         <div class="ps-box" style="grid-column:span 3"><h3>Decisions required</h3>${decisionList(decisions(rows, Tn, sec).slice(0, 4))}</div></div>
