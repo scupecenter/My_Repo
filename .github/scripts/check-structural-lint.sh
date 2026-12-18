@@ -26,7 +26,18 @@ trap 'rm -rf "$FIXTURES"' EXIT
 
 cat > "$FIXTURES/bad-eval.ts" <<'EOF'
 export const run = (code: string) => eval(code);
+EOF
+cat > "$FIXTURES/bad-window-eval.ts" <<'EOF'
 export const runWindow = (code: string) => window.eval(code);
+EOF
+cat > "$FIXTURES/bad-eval.tsx" <<'EOF'
+export const Run = ({ code }: { code: string }) => <div>{eval(code)}</div>;
+EOF
+cat > "$FIXTURES/bad-window-eval.tsx" <<'EOF'
+export const RunW = ({ code }: { code: string }) => <div>{window.eval(code)}</div>;
+EOF
+cat > "$FIXTURES/bad-write.tsx" <<'EOF'
+export const Paint = ({ html }: { html: string }) => <div>{document.write(html)}</div>;
 EOF
 cat > "$FIXTURES/bad-write.ts" <<'EOF'
 export const paint = (html: string) => document.write(html);
@@ -74,8 +85,16 @@ expect_pass() {
   echo "self-test ok: $label passes"
 }
 
-expect_fail "ast-grep bad-eval.ts (eval + window.eval)" \
+expect_fail "ast-grep bad-eval.ts (eval)" \
   "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-eval.ts"
+expect_fail "ast-grep bad-window-eval.ts (window.eval)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-window-eval.ts"
+expect_fail "ast-grep bad-eval.tsx (eval)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-eval.tsx"
+expect_fail "ast-grep bad-window-eval.tsx (window.eval)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-window-eval.tsx"
+expect_fail "ast-grep bad-write.tsx (document.write)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-write.tsx"
 expect_fail "ast-grep bad-write.ts (document.write)" \
   "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-write.ts"
 expect_fail "ast-grep bad.tsx (dangerouslySetInnerHTML)" \
