@@ -323,6 +323,7 @@ import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
 import { EmailIntakeController } from './email-intake/email-intake.controller';
+import { EmailIntakePreGuard, EmailIntakeUploadInterceptor } from './email-intake/email-intake.guard';
 import { EmailIntakeService } from './intake/intake.service';
 import { AttachmentIntakeController } from './documents/attachment-intake.controller';
 import { AttachmentIntakeSettingsService } from './settings/imports-settings.service';
@@ -683,6 +684,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
       EmailIntakeService, // C5-7 (10520, own line)
+      EmailIntakePreGuard, EmailIntakeUploadInterceptor, // Strix 2026-12-18: verify before the public upload is read
       AttachmentIntakeSettingsService, // file protection item 10 (own line)
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
