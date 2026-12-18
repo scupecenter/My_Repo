@@ -14,8 +14,9 @@ export function PendingDecisions() {
   const [kind, setKind] = useState('');
   const q = usePendingDecisions(kind || undefined);
   const counts = q.data?.counts ?? {};
+  const [now] = useState(() => Date.now()); // when the screen was opened: the age of a request is read against it, and the next load re-reads it
   const fmt = (v: string) => new Date(v).toLocaleString(i18n.language);
-  const days = (v: string) => Math.max(0, Math.floor((Date.now() - new Date(v).getTime()) / 86_400_000));
+  const days = (v: string) => Math.max(0, Math.floor((now - new Date(v).getTime()) / 86_400_000));
   return (
     <section className="space-y-4" data-testid="page-pending-decisions">
       <div>
