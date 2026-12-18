@@ -16,7 +16,6 @@ import { useRegions } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { useListCatalogues } from '@/api/lists';
-import { HistoryDialog } from '@/components/HistoryDialog';
 import { FieldHistory } from '@/components/logs/FieldHistory';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
@@ -141,8 +140,8 @@ function Items() {
     { id: 'code', label: t('wh.code'), w: 170, pinned: true, text: (x) => x.code,
       cell: (x) => <span className="group flex items-center gap-1"><span className="mono font-bold">{x.code}{x.code_source === 'internal_provisional' && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-provisional-${x.code}`} title={t('wh.code_source')}>{t('wh.cs_internal_provisional')}</span>}</span>{cellHist(x, 'code', t('wh.code'))}</span> },
     { id: 'name', label: t('wh.name'), w: 260, multi: true, text: (x) => name(x),
-      cell: (x) => <span className="group flex items-center gap-1"><span>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
-    { id: 'labels', label: t('labels.button'), w: 200, text: () => '', cell: (x) => <LabelPicker kind="warehouse_item" refId={x.id} /span>{cellHist(x, i18n.language === 'ar' ? 'name_ar' : 'name_en', t('wh.name'))}</span> },
+      cell: (x) => <span className="group flex items-center gap-1"><span>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</span>{cellHist(x, i18n.language === 'ar' ? 'name_ar' : 'name_en', t('wh.name'))}</span> },
+    { id: 'labels', label: t('labels.button'), w: 200, text: () => '', cell: (x) => <LabelPicker kind="warehouse_item" refId={x.id} /> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => <span className="group flex items-center gap-1"><span>{x.uom}</span>{cellHist(x, 'uom', t('wh.uom'))}</span> },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => <span className="group flex items-center gap-1"><span>{x.category ?? '—'}</span>{cellHist(x, 'category', t('wh.category'))}</span> },
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => <span className="group flex items-center gap-1"><span>{x.serial_tracked ? t('wh.yes') : t('wh.no')}</span>{cellHist(x, 'serial_tracked', t('wh.serial'))}</span> },
