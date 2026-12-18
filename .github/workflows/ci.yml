@@ -180,7 +180,6 @@ jobs:
           done
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
       - name: Test (suite, dashboard-perf and data-reset excluded)
-      - name: Migrations apply on an empty database
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
