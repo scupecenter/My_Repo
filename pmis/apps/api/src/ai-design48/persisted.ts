@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 import { beginContext } from '../common/session-context';
+import { jobEnabled } from '../jobs/job-gate';
 
 /**
  * Persisted ai-design48 core (replaces the constants/JSON slice): hierarchical
@@ -205,8 +206,11 @@ export class Ai48Store {
     return this.one(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);
   }
 
-  /** Background trigger pass (SYS-09): signed job context, no UI needed. */
+  /** Background trigger pass (SYS-09): signed job context, no UI needed. TEST2-20261218-29
+   * (P02): the one ai48 tick is also a job_registry loop (code ai48_triggers, seeded in
+   * migration 9982), so an admin can switch it off in Logs > Job runs with a reason. */
   async backgroundTick(): Promise<void> {
+    if (this.cfg.jobName === 'ai48_triggers' && !(await jobEnabled(this.db, 'ai48_triggers'))) return;
     await this.db.client.$transaction(async (tx) => {
       await beginContext(tx, { jobName: this.cfg.jobName, via: 'job' });
       await tx.$queryRaw(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);

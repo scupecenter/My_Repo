@@ -361,3 +361,4 @@ historical exceptions so the gate can run on any tree.
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 9981 | fk_leading_indexes | #4060 (SKILLS-FIX-20261218-07/08: 42 FK leading indexes + 3 schema-declared columns no migration created; 9980 name_text_sweep is in #3905) |
+| 9982 | test2_transport_activation_pmo14 | #4060 (TEST2-20261218-28/29/31 P01/P02/P04: SMTP/VAPID activation gate lifted with runtime door, ai48_triggers job_registry seed, pmo14 settings keys split benefits/readiness; sorts after 12225/12077/12079 lexicographically) |

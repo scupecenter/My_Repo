@@ -119,7 +119,7 @@ interface MobilePushConfig {
   fcmServiceAccountJson: string;
 }
 
-interface WebPushConfig {
+export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
