@@ -25,11 +25,14 @@ class PackageUploadGate implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (PackageUploadGate.inFlight >= 1) throw problems.rateLimited(30);
     PackageUploadGate.inFlight += 1;
-    const req = ctx.switchToHttp().getRequest<{ file?: { path?: string } }>();
+    const req = ctx.switchToHttp().getRequest<{ file?: { path?: string }; packageUploadDir?: string }>();
     return next.handle().pipe(finalize(() => {
       PackageUploadGate.inFlight -= 1;
-      const path = req.file?.path;
-      if (path) void fs.rm(dirname(path), { recursive: true, force: true }).catch(() => undefined);
+      // The destination directory is recorded before multer writes a byte, so a refused or
+      // oversize upload (no req.file, a partial file on disk) is cleaned up exactly like a
+      // finished one; repeated partial uploads cannot fill the disk 512 MB at a time.
+      const dir = req.packageUploadDir ?? (req.file?.path ? dirname(req.file.path) : undefined);
+      if (dir) void fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }));
   }
 }
@@ -107,8 +110,11 @@ export class MarketplaceRequestsController {
     PackageUploadGate,
     FileInterceptor('file', {
       storage: diskStorage({
-        destination: (_req, _file, cb) => {
-          fs.mkdtemp(join(tmpdir(), 'sham-pkg-')).then((dir) => cb(null, dir), (e: Error) => cb(e, ''));
+        destination: (req, _file, cb) => {
+          fs.mkdtemp(join(tmpdir(), 'sham-pkg-')).then((dir) => {
+            (req as { packageUploadDir?: string }).packageUploadDir = dir;
+            cb(null, dir);
+          }, (e: Error) => cb(e, ''));
         },
         filename: (_req, _file, cb) => cb(null, randomUUID()),
       }),
