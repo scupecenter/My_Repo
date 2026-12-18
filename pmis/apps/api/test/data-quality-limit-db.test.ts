@@ -42,7 +42,7 @@ afterAll(async () => {
 describe('data quality report limit on PostgreSQL (#1339)', () => {
   it('returns max_rows rows in binary site-code order with the true total and truncated', async () => {
     const res = await api.call('get', `/reports/data-quality?check=site_required_empty&region_id=${REGION}`);
-    expect(res.status).toBe(200);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
     const c = res.body.checks[0];
     expect(c.check).toBe('site_required_empty');
     expect(c.rows).toHaveLength(10);
