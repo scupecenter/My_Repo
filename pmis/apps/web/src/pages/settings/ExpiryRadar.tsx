@@ -1,4 +1,4 @@
-import { LoadingSkeleton } from '@/components/States';
+import { QueryFallback } from '@/components/States';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +78,7 @@ export function ExpiryRadar() {
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="radar-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <LoadingSkeleton rows={3} testid="expiry-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="expr-loading" />;
   const cands = q.data.candidates;
   const ar = i18n.language === 'ar';
   const v = f ?? { enabled: q.data.enabled, rows: q.data.registers.map((r) => ({ register_key: r.register_key, field: r.field, lead_days: [...r.lead_days], enabled: r.enabled ?? true, recipients: r.recipients ?? 'matrix', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 })), contract: { enabled: q.data.contract_payments.enabled, lead_days: [...q.data.contract_payments.lead_days] }, ends: { ...q.data.delegation_ends, lead_days: [...q.data.delegation_ends.lead_days] } };
