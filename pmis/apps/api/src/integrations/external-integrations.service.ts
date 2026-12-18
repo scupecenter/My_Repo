@@ -185,11 +185,6 @@ const PUBLIC_LIMIT = 120;
 @Injectable()
 export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('ExternalIntegrations');
-  /** A background Teams failure is logged, never swallowed: the row keeps its state for retry,
-   *  and the log is the operator-visible trace when even recording that state fails. */
-  private teamsWarn(what: string, e: unknown): void {
-    this.log.warn(`teams ${what} failed: ${e instanceof Error ? e.message : 'unknown'}`);
-  }
   private teamsTimer: NodeJS.Timeout | undefined;
   private teamsDispatchInflight = false;
 
@@ -839,7 +834,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       if (!(e instanceof Error) || !e.message.includes('404')) {
         return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
-          status: 'failed', error: e.message,
+          status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
         })}::jsonb, ${b.reason}::text) AS r`);
       }
     }
@@ -912,7 +907,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         title: 'Meeting recording / transcript ready',
         text: [out.recording_url ? `Recording: ${String(out.recording_url)}` : '', out.transcript_url ? `Transcript: ${String(out.transcript_url)}` : ''].filter(Boolean).join('\n'),
         reason: b.reason,
-      }).catch((e: unknown) => this.teamsWarn('post-minutes notify', e));
+      }).catch((e: unknown) => {
+        this.log.warn(`teams post-minutes notify failed: ${e instanceof Error ? e.message : 'unknown'}`);
+      });
     }
     return synced;
   }
@@ -938,16 +935,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
       });
       if (error === null) sent += 1; else failed += 1;
-      // If marking fails the row stays queued and would be resent: say so in the log.
       await this.door(Prisma.sql`SELECT teams_message_mark(${String(m.id)}::uuid,
         ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched'}::text) AS r`)
-        .catch((e: unknown) => this.teamsWarn(`message mark ${String(m.id)}`, e));
+        .catch((e: unknown) => {
+          this.log.warn(`teams message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
     }
     let meetings = 0;
     let meetingsFailed = 0;
     for (const id of meetingIds) {
-      const r = await this.teamsMeetingCreate(id, { reason: b.reason })
-        .catch((e: unknown) => { this.teamsWarn(`meeting create ${id}`, e); return null; });
+      const r = await this.teamsMeetingCreate(id, { reason: b.reason }).catch((e: unknown) => {
+        this.log.warn(`teams meeting create failed for ${id}: ${e instanceof Error ? e.message : 'unknown'}`);
+        return null;
+      });
       if (r && r.status === 'created') meetings += 1; else meetingsFailed += 1;
     }
     return { messages_sent: sent, messages_failed: failed, meetings_created: meetings,
@@ -989,11 +989,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         });
         await this.doorJob(Prisma.sql`SELECT teams_message_mark_job(${String(m.id)}::uuid,
           ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched by scheduler'}::text) AS r`, 'teams_dispatch')
-          .catch((e: unknown) => this.teamsWarn(`scheduler message mark ${String(m.id)}`, e));
+          .catch((e: unknown) => {
+            this.log.warn(`teams scheduler message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+          });
       }
       for (const id of meetingIds) {
-        await this.teamsMeetingCreateSystem(id, s.config, env)
-          .catch((e: unknown) => this.teamsWarn(`scheduler meeting create ${id}`, e));
+        await this.teamsMeetingCreateSystem(id, s.config, env).catch((e: unknown) => {
+          this.log.warn(`teams scheduler meeting create failed for ${id}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
       }
     } catch (e) {
       this.log.warn(`teams dispatch scheduler failed: ${e instanceof Error ? e.message : 'unknown'}`);
@@ -1022,8 +1025,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       await this.doorJob(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
         status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
-      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch')
-        .catch((e: unknown) => this.teamsWarn(`meeting failed-state mark ${meetingId}`, e));
+      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch').catch((e2: unknown) => {
+        this.log.warn(`teams scheduler meeting mark failed for ${meetingId}: ${e2 instanceof Error ? e2.message : 'unknown'}`);
+      });
     }
   }
 
@@ -1036,24 +1040,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       // The link row (queued/failed) carries the state; meeting creation itself never fails on
       // Graph, but the failure is logged so a stuck queue is visible to operators.
-      this.teamsWarn(`auto-create ${meetingId}`, e);
+      this.log.warn(`teams auto-create failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
     }
   }
 
   async teamsAutoUpdate(meetingId: string): Promise<void> {
     try {
-      const link = await this.teamsMeetingGet(meetingId)
-        .catch((e: unknown) => { this.teamsWarn(`auto-update link read ${meetingId}`, e); return null; });
+      const link = await this.teamsMeetingGet(meetingId).catch((e: unknown) => {
+        this.log.warn(`teams auto-update link read failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+        return null;
+      });
       if (link?.exists === true && link.graph_event_id) {
         await this.teamsMeetingUpdate(meetingId, { reason: 'Automatic Teams meeting update.' });
       }
-    } catch (e) { this.teamsWarn(`auto-update ${meetingId}`, e); }
+    } catch (e) {
+      this.log.warn(`teams auto-update failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
   }
 
   async teamsAutoCancel(meetingId: string): Promise<void> {
     try {
       await this.teamsMeetingCancel(meetingId, { reason: 'Automatic Teams meeting cancellation.' });
-    } catch (e) { this.teamsWarn(`auto-cancel ${meetingId}`, e); }
+    } catch (e) {
+      this.log.warn(`teams auto-cancel failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
   }
 
   // ---- Release management (FT-43) ----

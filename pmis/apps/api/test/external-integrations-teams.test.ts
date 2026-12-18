@@ -107,17 +107,6 @@ describe('team chat integration (9619)', () => {
       { graph_enabled: true, tenant_id: 'tenant-1', client_id: '11111111-1111-1111-1111-111111111111', organizer_upn: 'org@example.test' },
       { client_secret: 'secret-value' },
     )).toEqual([]);
-    // Partial data names exactly the remaining gaps; an empty secret is still missing.
-    expect(teamsGraphMissing({ graph_enabled: true, tenant_id: 'tenant-1' }, {}))
-      .toEqual(['client_id', 'organizer_upn', 'client_secret']);
-    expect(teamsGraphMissing(
-      { graph_enabled: true, tenant_id: 'tenant-1', client_id: 'x', organizer_upn: 'org@example.test' },
-      { client_secret: '' },
-    )).toEqual(['client_secret']);
-    // No valid invitee at all: the event carries an empty attendee list, never a guessed one.
-    const bare = buildTeamsGraphEvent({}, { title: 'T', starts_at: '2027-01-01T09:00:00Z',
-      ends_at: '2027-01-01T10:00:00Z' }, [{ email: 'bad', name: 'Bad', role: 'required' }]);
-    expect(bare.attendees).toEqual([]);
   });
 
   it('graph activation refuses incomplete data naming each field; test-connection records the failure', async () => {
@@ -271,5 +260,45 @@ describe('team chat integration (9619)', () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+
+  it('graph helpers: defaults are UTC, no auto-record, transcription on, organization lobby', () => {
+    const event = buildTeamsGraphEvent({}, {}, [
+      { email: 'org@example.test', role: 'organizer' },
+      { email: 'not-an-email', name: 'Bad', role: 'required' },
+      { email: 'a@example.test', role: 'required' },
+    ]);
+    expect(event.subject).toBe('Meeting');
+    expect((event.start as Record<string, unknown>).timeZone).toBe('UTC');
+    expect((event.end as Record<string, unknown>).timeZone).toBe('UTC');
+    expect(event.location).toBeUndefined();
+    const attendees = event.attendees as Record<string, unknown>[];
+    expect(attendees.length).toBe(1);
+    expect((attendees[0]?.emailAddress as Record<string, unknown>).name).toBe('a@example.test');
+    expect(attendees[0]?.type).toBe('required');
+    const online = event.onlineMeeting as Record<string, unknown>;
+    expect(online.recordAutomatically).toBe(false);
+    expect(online.allowTranscription).toBe(true);
+    expect((online.lobbyBypassSettings as Record<string, unknown>).scope).toBe('organization');
+    const muted = buildTeamsGraphEvent(
+      { timezone: 'Africa/Tripoli', allow_transcription: false, lobby_bypass: 'everyone' },
+      { title: 'T', location: 'Room 2' }, []);
+    expect((muted.onlineMeeting as Record<string, unknown>).allowTranscription).toBe(false);
+    expect(((muted.onlineMeeting as Record<string, unknown>).lobbyBypassSettings as Record<string, unknown>).scope).toBe('everyone');
+    expect((muted.location as Record<string, unknown>).displayName).toBe('Room 2');
+    expect(muted.attendees).toEqual([]);
+  });
+
+  it('graph missing: each gap is named alone, empty strings count as missing', () => {
+    const full = {
+      graph_enabled: true, tenant_id: 'tenant-1',
+      client_id: '11111111-1111-1111-1111-111111111111', organizer_upn: 'org@example.test',
+    };
+    expect(teamsGraphMissing({ ...full, graph_enabled: false }, { client_secret: 'x' })).toEqual(['graph_enabled']);
+    expect(teamsGraphMissing({ ...full, tenant_id: '' }, { client_secret: 'x' })).toEqual(['tenant_id']);
+    expect(teamsGraphMissing({ ...full, client_id: '' }, { client_secret: 'x' })).toEqual(['client_id']);
+    expect(teamsGraphMissing({ ...full, organizer_upn: '' }, { client_secret: 'x' })).toEqual(['organizer_upn']);
+    expect(teamsGraphMissing(full, { client_secret: '' })).toEqual(['client_secret']);
+    expect(teamsGraphMissing(full, {})).toEqual(['client_secret']);
   });
 });
