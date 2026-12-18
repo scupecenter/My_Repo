@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 import { StorageService } from '../documents/storage.service';
 import { verifyPadesSignature } from '../engines/document-esign';
 
@@ -200,6 +200,29 @@ const PUBLIC_LIMIT = 120;
  */
 @Injectable()
 export class ExternalIntegrationsService {
+  /**
+   * One request to an admin-configured provider URL, connected only to the addresses that
+   * passed the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl
+   * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
+   * time, and these requests carry provider secrets. Redirects are never followed.
+   */
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+    });
+    const text = res.body.toString('utf8');
+    return {
+      status: res.status, ok: res.status >= 200 && res.status < 300,
+      json: async () => JSON.parse(text) as Json,
+      text: async () => text,
+      arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
+    };
+  }
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -526,7 +549,7 @@ export class ExternalIntegrationsService {
     const bad = await checkWebhookUrl(tokenUrl);
     if (bad) return { header: null, error: `provider URL refused: ${bad}` };
     try {
-      const res = await fetch(tokenUrl, {
+      const res = await this.pinnedFetch(tokenUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: params.toString(),
@@ -582,7 +605,7 @@ export class ExternalIntegrationsService {
     const auth = await this.resolveEsignAuth(config, this.esignSecrets(secret));
     if (auth.error || !auth.header) return { ok: false, error: auth.error ?? 'integration is not fully configured' };
     try {
-      const res = await fetch(url, {
+      const res = await this.pinnedFetch(url, {
         method,
         headers: { Authorization: auth.header, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -638,7 +661,7 @@ export class ExternalIntegrationsService {
       return { externalId: null, error: auth.error ?? 'integration is not fully configured' };
     }
     try {
-      const res = await fetch(url, {
+      const res = await this.pinnedFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
         body: JSON.stringify({
@@ -745,7 +768,7 @@ export class ExternalIntegrationsService {
     const bad = await checkWebhookUrl(url);
     if (bad) return record(false, `provider URL refused: ${bad}`, null);
     try {
-      const res = await fetch(url, {
+      const res = await this.pinnedFetch(url, {
         method: 'GET',
         headers: { Authorization: auth.header },
         signal: AbortSignal.timeout(10_000),
@@ -994,7 +1017,7 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.pinnedFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -1094,7 +1117,7 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(webhookUrl, {
+        const res = await this.pinnedFetch(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.teamsCard(s.config, b)),
