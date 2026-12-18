@@ -46,3 +46,22 @@ describe('photo fields of the Daily Plan and Status Updates', () => {
     expect(s.body.can_upload).toBe(false);
   });
 });
+
+describe('Daily Plan photo read doors (12311, Strix 403 fix)', () => {
+  it('the app role still has no direct grant on the plan tables, but may execute the two read doors', async () => {
+    const r = await db.query(
+      `SELECT has_table_privilege('sham_app', 'daily_plans', 'SELECT') AS plans,
+              has_table_privilege('sham_app', 'daily_plan_rows', 'SELECT') AS rows,
+              has_function_privilege('sham_app', 'doc_dp_photo_row_ids(uuid)', 'EXECUTE') AS row_ids,
+              has_function_privilege('sham_app', 'doc_dp_photo_owner(uuid)', 'EXECUTE') AS owner`);
+    expect(r.rows[0]).toEqual({ plans: false, rows: false, row_ids: true, owner: true });
+    const o = await db.query(
+      `SELECT p.proname, pg_get_userbyid(p.proowner) AS owner, p.prosecdef
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname IN ('doc_dp_photo_row_ids', 'doc_dp_photo_owner') ORDER BY p.proname`);
+    expect(o.rows).toEqual([
+      { proname: 'doc_dp_photo_owner', owner: 'pmis_definer', prosecdef: true },
+      { proname: 'doc_dp_photo_row_ids', owner: 'pmis_definer', prosecdef: true },
+    ]);
+  });
+});

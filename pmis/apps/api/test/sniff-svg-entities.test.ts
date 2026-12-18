@@ -28,3 +28,22 @@ describe('SVG script check decodes character references', () => {
     expect(sniff(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toMatchObject({ ok: true, ext: 'png', mime: 'image/png' });
   });
 });
+
+describe('image/script polyglots are refused (Strix)', () => {
+  const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  it('rejects a PNG with a script appended after the image data', () => {
+    expect(sniff(Buffer.concat([PNG_SIG, Buffer.from('IHDR....IDAT....IEND<script>alert(1)</script>')]))).toMatchObject({ ok: false, reason: 'script' });
+  });
+  it('rejects a PNG carrying a web page or an event handler', () => {
+    expect(sniff(Buffer.concat([PNG_SIG, Buffer.from('<html><body onload=alert(1)>')]))).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.concat([PNG_SIG, Buffer.from('tEXtComment\0<a href="javascript:alert(1)">x</a>')]))).toMatchObject({ ok: false, reason: 'script' });
+  });
+  it('rejects a JPEG/GIF polyglot the same way', () => {
+    expect(sniff(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('<script>alert(1)</script>')]))).toMatchObject({ ok: false, reason: 'script' });
+    expect(sniff(Buffer.from('GIF89a<script>alert(1)</script>'))).toMatchObject({ ok: false, reason: 'script' });
+  });
+  it('still accepts a clean PNG', () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+    expect(sniff(png)).toMatchObject({ ok: true, ext: 'png', mime: 'image/png' });
+  });
+});

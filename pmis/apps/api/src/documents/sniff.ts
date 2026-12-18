@@ -75,6 +75,16 @@ const scripty = (text: string): boolean => {
   return SCRIPTY.test(decoded) || SCRIPTY.test(decoded.replace(/[\t\r\n]/g, ''));
 };
 
+// A binary image that also carries a web page or a script (a PNG/script polyglot: script appended after the image
+// data or hidden in a text chunk) is refused, whatever its magic bytes say. The whole file is scanned, not only
+// the head, and entity decoding applies as it does for SVG. Legitimate camera bytes do not contain these markers.
+const IMAGE_POLYGLOT = /<script[\s>]|<html[\s>]|<!doctype\s+html|<body[\s>]|<svg[\s>]|<iframe|<foreignobject|javascript:|vbscript:|\son[a-z]+\s*=|<\?php/i;
+function imageOk(data: Buffer, ext: string): SniffResult {
+  const text = data.toString('latin1');
+  if (IMAGE_POLYGLOT.test(text) || scripty(text)) return no('script', 'Images with embedded scripts or web pages are not accepted.');
+  return ok(ext);
+}
+
 function sniffZip(data: Buffer): SniffResult {
   let names: string[] = [];
   try {
@@ -138,12 +148,12 @@ export function sniff(data: Buffer, fileName = ''): SniffResult {
     return no('executable', 'Programs and scripts are not accepted.');
   }
   if (data.subarray(0, 1024).includes('%PDF-')) return ok('pdf');
-  if (startsWith(data, [0xff, 0xd8, 0xff])) return ok('jpg');
-  if (startsWith(data, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return ok('png');
-  if (ascii(data, 0, 4) === 'GIF8') return ok('gif');
-  if (ascii(data, 0, 4) === 'RIFF' && ascii(data, 8, 12) === 'WEBP') return ok('webp');
-  if (startsWith(data, [0x49, 0x49, 0x2a, 0x00]) || startsWith(data, [0x4d, 0x4d, 0x00, 0x2a])) return ok('tiff');
-  if (ascii(data, 4, 8) === 'ftyp' && HEIC_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return ok('heic');
+  if (startsWith(data, [0xff, 0xd8, 0xff])) return imageOk(data, 'jpg');
+  if (startsWith(data, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return imageOk(data, 'png');
+  if (ascii(data, 0, 4) === 'GIF8') return imageOk(data, 'gif');
+  if (ascii(data, 0, 4) === 'RIFF' && ascii(data, 8, 12) === 'WEBP') return imageOk(data, 'webp');
+  if (startsWith(data, [0x49, 0x49, 0x2a, 0x00]) || startsWith(data, [0x4d, 0x4d, 0x00, 0x2a])) return imageOk(data, 'tiff');
+  if (ascii(data, 4, 8) === 'ftyp' && HEIC_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return imageOk(data, 'heic');
   if (startsWith(data, [0x1a, 0x45, 0xdf, 0xa3])) return ok('webm');
   if (ascii(data, 4, 8) === 'ftyp' && MP4_BRANDS.has(ascii(data, 8, 12).toLowerCase())) return ascii(data, 8, 12).toLowerCase() === 'qt  ' ? ok('mov') : ok('mp4');
   if (startsWith(data, [0x50, 0x4b, 0x03, 0x04]) || startsWith(data, [0x50, 0x4b, 0x05, 0x06])) return sniffZip(data);
