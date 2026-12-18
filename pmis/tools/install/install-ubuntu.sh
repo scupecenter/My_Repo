@@ -94,7 +94,7 @@ ask_no()  { (( AUTO )) && return 0; local a; read -rp "$1 [Y/n]: " a; [[ ! $a =~
 
 is_port() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= 65535 )); }
 port_busy() {
-  if command -v ss >/dev/null; then ss -ltnH "( sport = :$1 )" | grep -q .
+  if command -v ss >/dev/null; then grep -q . <<<"$(ss -ltnH "( sport = :$1 )")"
   else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 
@@ -114,9 +114,9 @@ le_names() {
 le_covers() {
   local cert=$1 host=$2
   if [[ $host =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
-    openssl x509 -noout -checkip "$host" -in "$cert" 2>/dev/null | grep -q 'does match'
+    grep -q 'does match' <<<"$(openssl x509 -noout -checkip "$host" -in "$cert" 2>/dev/null)"
   else
-    openssl x509 -noout -checkhost "$host" -in "$cert" 2>/dev/null | grep -q 'does match'
+    grep -q 'does match' <<<"$(openssl x509 -noout -checkhost "$host" -in "$cert" 2>/dev/null)"
   fi
 }
 
@@ -310,7 +310,7 @@ fi
 say "3/6 Database (PostgreSQL 16, listens on localhost only)"
 # Other PostgreSQL clusters on this server are left alone; The system gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
-if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
+if command -v pg_lsclusters >/dev/null && grep -q . <<<"$(pg_lsclusters -h 2>/dev/null)"; then
   echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"
   pg_lsclusters | sed 's/^/   /'
 fi
@@ -610,7 +610,7 @@ fi
 
 # ---------------------------------------------------------------- API
 say "Building the API"
-id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir $SYSTEM_OPT_DIR --shell /usr/sbin/nologin "$SERVICE_USER"
+id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir "$SYSTEM_OPT_DIR" --shell /usr/sbin/nologin "$SERVICE_USER"
 cd "$API_SRC"
 npm ci --no-audit --no-fund
 npx prisma generate >/dev/null
@@ -623,11 +623,11 @@ service_dir() {
   local dir=$1 mode=$2 parent
   (umask 022; install -d -m "$mode" -o "$SERVICE_USER" -g "$SERVICE_USER" "$dir")
   parent=$(dirname "$dir")
-  if [[ $parent == $SYSTEM_STATE_DIR && -d $parent && ! -L $parent ]]; then chown root:root "$parent"; chmod 755 "$parent"; fi
+  if [[ $parent == "$SYSTEM_STATE_DIR" && -d $parent && ! -L $parent ]]; then chown root:root "$parent"; chmod 755 "$parent"; fi
   runuser -u "$SERVICE_USER" -- test -w "$dir" || die "The service user $SERVICE_USER cannot write $dir. A folder above it is closed to that user; check with: namei -l $dir"
 }
 
-install -d $SYSTEM_OPT_DIR
+install -d "$SYSTEM_OPT_DIR"
 rm -rf "$API_ROOT.new"
 install -d "$API_ROOT.new"
 cp -a dist node_modules package.json prisma "$API_ROOT.new/"
@@ -657,8 +657,8 @@ if [[ $STORAGE_MODE == minio ]]; then
     fi
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
-  id -u $SYSTEM_MINIO_USER >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin $SYSTEM_MINIO_USER
-  install -d -m 700 -o $SYSTEM_MINIO_USER -g $SYSTEM_MINIO_USER "$MINIO_DIR"
+  id -u "$SYSTEM_MINIO_USER" >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin "$SYSTEM_MINIO_USER"
+  install -d -m 700 -o "$SYSTEM_MINIO_USER" -g "$SYSTEM_MINIO_USER" "$MINIO_DIR"
   MINIO_ROOT_PASSWORD=${PREV_MINIO_ROOT_PASSWORD:-$(openssl rand -hex 24)}
   umask 077
   cat > "$CONF_DIR/minio.env" <<EOF
@@ -669,14 +669,14 @@ MINIO_VOLUMES=$MINIO_DIR
 MINIO_OPTS=--address 127.0.0.1:$MINIO_PORT --console-address 127.0.0.1:$((MINIO_PORT + 1))
 EOF
   umask 022
-  chown root:$SYSTEM_MINIO_USER "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
-  render_template "$TEMPLATES/minio.service.tpl" /etc/systemd/system/$SYSTEM_MINIO_UNIT.service CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_MINIO_USER="$SYSTEM_MINIO_USER" \
+  chown root:"$SYSTEM_MINIO_USER" "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
+  render_template "$TEMPLATES/minio.service.tpl" "/etc/systemd/system/$SYSTEM_MINIO_UNIT.service" CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_MINIO_USER="$SYSTEM_MINIO_USER" \
     MINIO_DIR="$MINIO_DIR" || die "Could not write the MinIO service."
   systemctl daemon-reload
-  systemctl enable -q $SYSTEM_MINIO_UNIT
-  systemctl restart $SYSTEM_MINIO_UNIT
+  systemctl enable -q "$SYSTEM_MINIO_UNIT"
+  systemctl restart "$SYSTEM_MINIO_UNIT"
   for i in $(seq 1 30); do curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null && break; sleep 1; done
-  curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null || { journalctl -u $SYSTEM_MINIO_UNIT -n 20 --no-pager; die "MinIO did not start (see the log above)."; }
+  curl -fs "http://127.0.0.1:$MINIO_PORT/minio/health/live" >/dev/null || { journalctl -u "$SYSTEM_MINIO_UNIT" -n 20 --no-pager; die "MinIO did not start (see the log above)."; }
   # the bucket is private; the API's user can use this one bucket only (it cannot administer MinIO or read other buckets)
   MC_DIR=$(mktemp -d); export MC_CONFIG_DIR=$MC_DIR
   "$MC_BIN" alias set pmislocal "http://127.0.0.1:$MINIO_PORT" pmis-root "$MINIO_ROOT_PASSWORD" >/dev/null
@@ -788,19 +788,19 @@ chown root:"$SERVICE_USER" "$SYSTEM_ENV_FILE"; chmod 640 "$SYSTEM_ENV_FILE"; chm
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
-render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
+render_template "$TEMPLATES/api.service.tpl" "/etc/systemd/system/$SYSTEM_API_UNIT.service" CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
   API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
 systemctl daemon-reload
-systemctl enable -q $SYSTEM_API_UNIT
-systemctl restart $SYSTEM_API_UNIT
+systemctl enable -q "$SYSTEM_API_UNIT"
+systemctl restart "$SYSTEM_API_UNIT"
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$API_PORT/api/v1/auth/session" || true)
   [[ $code == 401 || $code == 200 ]] && break
   sleep 1
 done
-[[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u $SYSTEM_API_UNIT -n 30 --no-pager; die "The API did not start (see the log above)."; }
+[[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u "$SYSTEM_API_UNIT" -n 30 --no-pager; die "The API did not start (see the log above)."; }
 echo "API is up on 127.0.0.1:$API_PORT."
-bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u $SYSTEM_API_UNIT -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
+bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u "$SYSTEM_API_UNIT" -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
 
 if (( NEED_ADMIN )); then
   say "Creating the first System Admin"
@@ -860,7 +860,7 @@ case $TLS_MODE in
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
      render_template "$TEMPLATES/nginx-acme.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
        || die "Could not write the nginx site."
-     ln -sf "$SITE" /etc/nginx/sites-enabled/$SYSTEM_SITE_NAME
+     ln -sf "$SITE" "/etc/nginx/sites-enabled/$SYSTEM_SITE_NAME"
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
      command -v certbot >/dev/null || apt-get install -y -qq certbot
@@ -917,12 +917,12 @@ render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" 
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
-cat > $SYSTEM_LIMITS_FILE <<EOF
+cat > "$SYSTEM_LIMITS_FILE" <<EOF
 limit_req_zone \$binary_remote_addr zone=$SYSTEM_NGINX_API_ZONE:10m rate=30r/s;
 limit_req_zone \$binary_remote_addr zone=$SYSTEM_NGINX_AUTH_ZONE:10m rate=10r/m;
 limit_conn_zone \$binary_remote_addr zone=$SYSTEM_NGINX_CONN_ZONE:10m;
 EOF
-ln -sf "$SITE" /etc/nginx/sites-enabled/$SYSTEM_SITE_NAME
+ln -sf "$SITE" "/etc/nginx/sites-enabled/$SYSTEM_SITE_NAME"
 rm -f /etc/nginx/sites-enabled/default
 # nginx before 1.25 does not know "http2 on;": fall back to the old syntax.
 if ! nginx -t 2>/dev/null; then

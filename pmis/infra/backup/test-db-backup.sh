@@ -16,7 +16,7 @@ RESTORE_PORT=55441
 LIVE_PORT=5432
 [[ $TEST_PORT != "$LIVE_PORT" && $RESTORE_PORT != "$LIVE_PORT" ]] || { echo "refusing: the test must not use port 5432" >&2; exit 1; }
 command -v pgbackrest >/dev/null || { echo "pgbackrest is needed" >&2; exit 1; }
-if pg_lsclusters 2>/dev/null | awk '{print $2}' | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" <<<"$(pg_lsclusters 2>/dev/null | awk '{print $2}')"; then
   echo "cluster $CLUSTER already exists; remove it first (pg_dropcluster --stop 16 $CLUSTER)" >&2
   exit 1
 fi

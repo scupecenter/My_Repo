@@ -65,7 +65,7 @@ Wants=clamav-daemon.service
 After=clamav-daemon.service
 EOF
 systemctl daemon-reload
-systemctl restart $SYSTEM_API_UNIT
+systemctl restart "$SYSTEM_API_UNIT"
 
 for _ in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(sed -n 's/^PORT=//p' "$CONF")/api/v1/auth/session" || true)

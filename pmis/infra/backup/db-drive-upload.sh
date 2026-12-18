@@ -154,7 +154,7 @@ r = json.load(sys.stdin); size, md5 = sys.argv[1], sys.argv[2]
 if str(r.get("size")) != size or r.get("md5Checksum") != md5: sys.exit("size or checksum differs")
 print(r["id"])
 ' "$SIZE" "$MD5" >"$WORK/fileid" || fail "the uploaded file does not match the local file"
-FILE_ID=$(cat "$WORK/fileid"); rm -f "$WORK/fileid"
+rm -f "$WORK/fileid"
 
 STEP=retention
 REMOVED=0
@@ -166,7 +166,7 @@ for id in $(printf '%s' "$LIST" | python3 -c 'import json,sys; [print(f["id"]) f
   REMOVED=$((REMOVED + 1))
 done
 
-STEP=done
+STEP="done"
 CTX="{\"script\":\"db-drive-upload\",\"event\":\"drive_upload_ok\",\"name\":\"$NAME\",\"bytes\":$SIZE,\"sha256\":\"$SHA\",\"kept\":$KEEP,\"removed\":$REMOVED}"
 log_row info "Backup copy sent to Drive ($NAME)" "$CTX"
 db_job_finish "$RUN_ID" ok "" "" "$CTX"

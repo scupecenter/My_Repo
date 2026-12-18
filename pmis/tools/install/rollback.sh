@@ -32,7 +32,7 @@ if (( WITH_DB )); then
 fi
 
 echo "==> Stopping the API"
-$SYSTEMCTL stop $SYSTEM_API_UNIT
+$SYSTEMCTL stop "$SYSTEM_API_UNIT"
 if (( WITH_DB )); then
   KEEP_NAME="${DB_NAME}_before_rollback_$(date -u +%Y%m%d%H%M%S)"
   echo "==> Restoring $DB_NAME from $DUMP (the current database is kept as $KEEP_NAME)"
@@ -43,7 +43,7 @@ if (( WITH_DB )); then
     echo "The restore failed. Putting the current database back." >&2
     psql_pg -c "DROP DATABASE IF EXISTS \"$DB_NAME\"" || true
     psql_pg -c "ALTER DATABASE \"$KEEP_NAME\" RENAME TO \"$DB_NAME\""
-    $SYSTEMCTL start $SYSTEM_API_UNIT || true
+    $SYSTEMCTL start "$SYSTEM_API_UNIT" || true
     exit 1
   fi
 fi
@@ -51,7 +51,7 @@ echo "==> Swapping back to the previous release"
 swap "$API_ROOT"
 swap "$WEB_ROOT"
 echo "==> Starting the API"
-$SYSTEMCTL start $SYSTEM_API_UNIT
+$SYSTEMCTL start "$SYSTEM_API_UNIT"
 $SYSTEMCTL reload nginx 2>/dev/null || true
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [[ -x $HERE/health-gate.sh ]]; then bash "$HERE/health-gate.sh" || echo "WARNING: the health check failed after the rollback." >&2; fi

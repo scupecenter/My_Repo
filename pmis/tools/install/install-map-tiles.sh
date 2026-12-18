@@ -172,7 +172,7 @@ SAMPLE=$(find "$WORK/out/$ZOOM_MAX" -name '*.png' -size +2k | head -1)
 
 echo "==> Copying the tiles to $DIR"
 mkdir -p "$DIR"
-rm -rf "$DIR".new; cp -r "$WORK/out" "$DIR".new
+rm -rf "$DIR".new; cp -R "$WORK/out" "$DIR".new
 chmod -R a+rX "$DIR".new
 rm -rf "$DIR".old; [[ -d $DIR ]] && mv "$DIR" "$DIR".old
 mv "$DIR".new "$DIR"; rm -rf "$DIR".old

@@ -92,13 +92,13 @@ run() { bash "$HERE/db-drive-upload.sh" >"$T/out" 2>&1; echo $?; }
 rc=$(T_ENABLED=false run); [[ $rc == 0 ]] || fail "case 1 exit $rc"; grep -q "off" "$T/out" || fail "case 1 text"
 grep -q "job_run_start" "$LOG" && fail "case 1 wrote a job row"
 # 2 config missing
-rc=$(T_ENABLED=true DB_DRIVE_FOLDER_ID= run); [[ $rc == 2 ]] || fail "case 2 exit $rc"
+rc=$(T_ENABLED=true DB_DRIVE_FOLDER_ID='' run); [[ $rc == 2 ]] || fail "case 2 exit $rc"
 # 3 verify fails
 rc=$(T_ENABLED=true T_VERIFY_FAIL=1 run); [[ $rc == 1 ]] || fail "case 3 exit $rc"; grep -q "repository check" "$T/out" || fail "case 3 text"
 grep -q "backup_drive" "$LOG" || fail "case 3 no System Log row"
 
 start_server() { : >"$T/req"; rm -f "$T/port"; python3 "$T/server.py" "$T/req" "$1" "$T/port" & SRV=$!; for _ in $(seq 50); do [[ -s $T/port ]] && break; sleep 0.1; done
-  export DB_DRIVE_API_BASE="http://127.0.0.1:$(cat "$T/port")" DB_DRIVE_TOKEN_URL="http://127.0.0.1:$(cat "$T/port")/token"; }
+  DB_DRIVE_API_BASE="http://127.0.0.1:$(cat "$T/port")"; DB_DRIVE_TOKEN_URL="http://127.0.0.1:$(cat "$T/port")/token"; export DB_DRIVE_API_BASE DB_DRIVE_TOKEN_URL; }
 # 4 shared folder: anyone, a group, another user
 for who in shared group user; do
   case $who in shared) mode=anyone;; *) mode=$who;; esac

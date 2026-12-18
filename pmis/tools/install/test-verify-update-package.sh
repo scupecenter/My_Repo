@@ -81,12 +81,12 @@ expect "installed version via environment" 0 "OK VERIFIED (TEST MODE" \
   env SHAM_VERIFY_TEST_MODE=1 SHAM_INSTALLED_VERSION=1.3.0 bash "$VERIFY" --package "$TMP/pkg" --test-public-key "$PUB"
 
 # --- unsigned -----------------------------------------------------------------
-cp -r "$TMP/pkg" "$TMP/pkg-unsigned"; rm "$TMP/pkg-unsigned/manifest.json.sig"
+cp -R "$TMP/pkg" "$TMP/pkg-unsigned"; rm "$TMP/pkg-unsigned/manifest.json.sig"
 expect "unsigned package refused" 10 "UNSIGNED" \
   verify "$TMP/pkg-unsigned" 1.3.0 "$PUB"
 
 # --- tampered manifest (version edited after signing) -------------------------
-cp -r "$TMP/pkg" "$TMP/pkg-tampered"
+cp -R "$TMP/pkg" "$TMP/pkg-tampered"
 sed -i 's/"to_version": "1.4.0"/"to_version": "9.9.9"/' "$TMP/pkg-tampered/manifest.json"
 expect "tampered manifest refused" 11 "TAMPERED_SIGNATURE" \
   verify "$TMP/pkg-tampered" 1.3.0 "$PUB"
@@ -97,7 +97,7 @@ expect "wrong trusted key refused" 12 "WRONG_KEY" \
   verify "$TMP/pkg" 1.3.0 "$TMP/other-vendor/sham-update-signing-key.pub"
 
 # --- checksum mismatch (artifact altered after signing) -----------------------
-cp -r "$TMP/pkg" "$TMP/pkg-badsum"
+cp -R "$TMP/pkg" "$TMP/pkg-badsum"
 printf 'tampered\n' >> "$TMP/pkg-badsum/sham-pmis-1.4.0.tar.gz"
 expect "checksum mismatch refused" 14 "CHECKSUM_MISMATCH" \
   verify "$TMP/pkg-badsum" 1.3.0 "$PUB"
@@ -157,22 +157,22 @@ expect "unknown installed version refused" 19 "MISSING_INSTALLED_VERSION" \
 expect "signing without a commit refused" 2 "commit" \
   bash "$SIGN" --private-key "$PRIV" --artifact "$TMP/build/sham-pmis-1.4.0.tar.gz" \
     --package-ref sham-pmis-1.4.0.tar.gz --to-version 1.4.0 --out-dir "$TMP/pkg-nocommit"
-cp -r "$TMP/pkg" "$TMP/pkg-badcommit"
+cp -R "$TMP/pkg" "$TMP/pkg-badcommit"
 sed -i 's/"commit": "[0-9a-f]*"/"commit": "abc"/' "$TMP/pkg-badcommit/manifest.json"
 expect "invalid commit in manifest refused" 17 "INVALID_MANIFEST" \
   verify "$TMP/pkg-badcommit" 1.3.0 "$PUB"
 
 # --- one strict manifest parser: no duplicate/unknown/traversal meanings ------
-cp -r "$TMP/pkg" "$TMP/pkg-dupkey"
+cp -R "$TMP/pkg" "$TMP/pkg-dupkey"
 sed -i 's/"commit":/"commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "commit":/' \
   "$TMP/pkg-dupkey/manifest.json"
 expect "manifest with a duplicate key refused" 17 "INVALID_MANIFEST" \
   verify "$TMP/pkg-dupkey" 1.3.0 "$PUB"
-cp -r "$TMP/pkg" "$TMP/pkg-unknownfield"
+cp -R "$TMP/pkg" "$TMP/pkg-unknownfield"
 sed -i 's/"commit":/"extra_field": "x", "commit":/' "$TMP/pkg-unknownfield/manifest.json"
 expect "manifest with an unknown field refused" 17 "INVALID_MANIFEST" \
   verify "$TMP/pkg-unknownfield" 1.3.0 "$PUB"
-cp -r "$TMP/pkg" "$TMP/pkg-traversal"
+cp -R "$TMP/pkg" "$TMP/pkg-traversal"
 sed -i 's#"package_ref": "sham-pmis-1.4.0.tar.gz"#"package_ref": "../sham-pmis-1.4.0.tar.gz"#' \
   "$TMP/pkg-traversal/manifest.json"
 expect "manifest package_ref with .. refused" 17 "INVALID_MANIFEST" \

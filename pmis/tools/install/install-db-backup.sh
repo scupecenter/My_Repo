@@ -67,7 +67,7 @@ prev() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | head -n 1 | tr -d '"'; }
 
 # ask VAR PROMPT DEFAULT: the environment wins; otherwise ask (Enter keeps the default); without a terminal, the default.
 ask() {
-  local var=$1 q=$2 def=$3 cur=${!1:-}
+  local q=$2 def=$3 cur=${!1:-}
   [[ -n $cur ]] && return 0
   if [[ -t 0 ]]; then
     local a
@@ -118,8 +118,8 @@ install -d -m 750 -o postgres -g postgres /var/log/pgbackrest
 # The data root $SYSTEM_STATE_DIR also holds the document store and the log anchors of the API (service user $SYSTEM_USER): it stays root 0755.
 # An older version of this script made it postgres 0750, which locked the API out of its document store (EACCES on mkdir, owner report
 # 2026-11-11). The backup check state now lives in its own postgres folder below it; a state file at the old place is moved there.
-if [[ -d $SYSTEM_STATE_DIR && ! -L $SYSTEM_STATE_DIR ]]; then chown root:root $SYSTEM_STATE_DIR; chmod 755 $SYSTEM_STATE_DIR; fi
-(umask 022; install -d -m 755 -o root -g root $SYSTEM_STATE_DIR)
+if [[ -d $SYSTEM_STATE_DIR && ! -L $SYSTEM_STATE_DIR ]]; then chown root:root "$SYSTEM_STATE_DIR"; chmod 755 "$SYSTEM_STATE_DIR"; fi
+(umask 022; install -d -m 755 -o root -g root "$SYSTEM_STATE_DIR")
 # The parent was postgres-owned before: a link or a file planted at db-backup by then is removed, never followed (security review 2026-11-11).
 BKSTATE_DIR=$SYSTEM_STATE_DIR/db-backup
 if [[ -L $BKSTATE_DIR || ( -e $BKSTATE_DIR && ! -d $BKSTATE_DIR ) ]]; then rm -f -- "$BKSTATE_DIR"; fi
@@ -127,7 +127,7 @@ if [[ -L $BKSTATE_DIR || ( -e $BKSTATE_DIR && ! -d $BKSTATE_DIR ) ]]; then rm -f
 [[ -d $BKSTATE_DIR && ! -L $BKSTATE_DIR ]] || { echo "$BKSTATE_DIR is not a plain directory" >&2; exit 1; }
 chown -h postgres:postgres "$BKSTATE_DIR"; chmod 750 "$BKSTATE_DIR"
 if [[ -f $SYSTEM_STATE_DIR/db-backup-check.state && ! -L $SYSTEM_STATE_DIR/db-backup-check.state && ! -e $BKSTATE_DIR/db-backup-check.state && ! -L $BKSTATE_DIR/db-backup-check.state ]]; then
-  mv -- $SYSTEM_STATE_DIR/db-backup-check.state "$BKSTATE_DIR/db-backup-check.state"
+  mv -- "$SYSTEM_STATE_DIR/db-backup-check.state" "$BKSTATE_DIR/db-backup-check.state"
   chown -h postgres:postgres "$BKSTATE_DIR/db-backup-check.state"
 fi
 install -d -m 750 -o postgres -g postgres /var/lib/postgresql/.ssh 2>/dev/null || true
@@ -279,23 +279,23 @@ unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
     ENV_FILE="$ENV_FILE" LIB="$LIB" EXEC="$4" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
   render_template "$t/db-job.timer.tpl" "/etc/systemd/system/$1.timer" DESCRIPTION="$3" ONCALENDAR="$2"
 }
-unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
-unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
-sed -i 's/^Persistent=true$/Persistent=false/' /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-check.timer
+unit_timer "$SYSTEM_DB_JOB_PREFIX-basebackup" '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
+unit_timer "$SYSTEM_DB_JOB_PREFIX-check" '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
+sed -i 's/^Persistent=true$/Persistent=false/' "/etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-check.timer"
 if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
-  unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
+  unit_timer "$SYSTEM_DB_JOB_PREFIX-basebackup-weekly" 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-weekly.{service,timer}
+  rm -f "/etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-weekly".{service,timer}
 fi
 if [[ -n $DB_BACKUP_MONTHLY_REPO ]]; then
-  unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-monthly '*-*-01 02:20:00' "monthly full copy of the database (pgBackRest)" "db-backup.sh monthly"
+  unit_timer "$SYSTEM_DB_JOB_PREFIX-basebackup-monthly" '*-*-01 02:20:00' "monthly full copy of the database (pgBackRest)" "db-backup.sh monthly"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-monthly.{service,timer}
+  rm -f "/etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-monthly".{service,timer}
 fi
 if [[ -n $DB_DUMP_RESTIC_REPOSITORY ]]; then
-  unit_timer $SYSTEM_DB_JOB_PREFIX-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
+  unit_timer "$SYSTEM_DB_JOB_PREFIX-dump" '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-dump.{service,timer}
+  rm -f "/etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-dump".{service,timer}
 fi
 systemctl daemon-reload
 for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do

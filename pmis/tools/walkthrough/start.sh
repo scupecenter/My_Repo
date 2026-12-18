@@ -30,5 +30,5 @@ setsid nohup node --env-file="$W/api.env" dist/main.js >"$W/api.log" 2>&1 </dev/
 cd "$SHAM/apps/web"; [ -d node_modules ] || npm ci --no-audit --no-fund
 pkill -f "vite --port 5174" 2>/dev/null || true
 VITE_USE_MOCKS=false VITE_PROXY_TARGET=http://127.0.0.1:3000 setsid nohup npx vite --port 5174 --strictPort >"$W/web.log" 2>&1 </dev/null &
-for i in $(seq 1 30); do curl -sf localhost:3000/api/v1/health >/dev/null && curl -sf -o /dev/null localhost:5174/login && { echo "READY api:3000 web:5174"; exit 0; }; sleep 2; done
+for _ in $(seq 1 30); do curl -sf localhost:3000/api/v1/health >/dev/null && curl -sf -o /dev/null localhost:5174/login && { echo "READY api:3000 web:5174"; exit 0; }; sleep 2; done
 echo "NOT READY, see $W/api.log and $W/web.log"; exit 1

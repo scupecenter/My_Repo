@@ -8,7 +8,9 @@ $P -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE
 
 $P -d postgres -tc "select 1 from pg_roles where rolname='sham_app'" | grep -q 1 || $P -d postgres -c "CREATE ROLE sham_app LOGIN PASSWORD 'walk-pass'"
 $P -d postgres -c "ALTER ROLE sham_app PASSWORD 'walk-pass'"
-for d in $(ls "$SHAM/apps/api/prisma/migrations" | grep '^[0-9]' | sort); do
+for migration in "$SHAM/apps/api/prisma/migrations"/[0-9]*; do
+  [ -d "$migration" ] || continue
+  d=$(basename "$migration")
   $P -d "$DB" -1 -f "$SHAM/apps/api/prisma/migrations/$d/migration.sql" >/dev/null 2>/tmp/walk-err.txt || { echo "FAILED $d"; cat /tmp/walk-err.txt; exit 1; }
 
 # Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role must
