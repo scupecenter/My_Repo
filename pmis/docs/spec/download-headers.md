@@ -1,6 +1,6 @@
 # One helper for download headers (S-7 of the security review, no migration)
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/test/download-headers.test.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/api/test/download-headers.test.ts`.
 
 Every file download now gets its headers from `downloadHeaders()` in `documents/naming.ts`: Content-Type, Content-Disposition (attachment by default; inline only for images the browser shows directly), Cache-Control (no-store by default; the public image assets pass their cache line) and `X-Content-Type-Options: nosniff`. Twelve routes were migrated (templates, master-import, calendar ics, me calendar, logs activity, daily plan, register columns, ui-identity and login-page public assets, library template HTML, announcements CSV, dashboard export). `test/download-headers.test.ts` fails the build when a controller sets Content-Disposition or nosniff itself or hands StreamableFile its own disposition, so a new download route cannot forget.
 

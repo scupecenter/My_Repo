@@ -1,6 +1,6 @@
 # Links for acquisition, RF design and readiness handover (LS-1 item 1)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1081_site_chain_links.sql`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/1081_site_chain_links.sql`.
 
 Migration 1081 (mirror `db/sql/1081_site_chain_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 

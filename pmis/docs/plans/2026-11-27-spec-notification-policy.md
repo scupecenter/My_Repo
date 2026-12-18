@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Item 4 notification policy (3 PRs)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/529_notification_policy_applied.sql`, `apps/api/test/notification-policy-applied.test.ts`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/529_notification_policy_applied.sql`, `apps/api/test/notification-policy-applied.test.ts`.
 
 Carrier check (2026-12-04, against main and open PR heads): the reserved range 0450 to 0469 is not used by any migration on main or in open PR heads. Read the code for the migrations that exist.
 

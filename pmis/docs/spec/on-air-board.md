@@ -1,6 +1,6 @@
 # On-Air board of the regions (N-115, contract 0.15.896, no migration)
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/on-air-board.controller.ts`, `apps/api/src/dashboard/on-air-board.rules.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/api/src/dashboard/on-air-board.controller.ts`, `apps/api/src/dashboard/on-air-board.rules.ts`.
 
 A card on the dashboard that shows which region took the most sites On-Air this month and how many months in a row each region has taken at least one.
 

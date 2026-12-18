@@ -1,6 +1,6 @@
 # Pivot table layout (2026-11-28)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/pivot.ts` and `pivot.test.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/web/src/lib/pivot.ts` and `pivot.test.ts`.
 
 A layout of every register, next to list, wide, board, feed, map, calendar and chart. Rows by one field, columns by another, each cell a count or the sum of a number field.
 

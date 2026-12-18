@@ -1,6 +1,6 @@
 # Route planner on the site map (N-081, migration 0863, contract 0.15.863)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/RoutePlanner.tsx`.
+Status (checked against main 2026-12-18): built, code found: `apps/web/src/components/RoutePlanner.tsx`.
 
 Pick sites for a visit day, order them, and open the route as a map link. One build for the "team visit route" and the "daily crew route" requests.
 

@@ -1,6 +1,6 @@
 # Log hygiene (S-6 of the security review, no migration)
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/src/common/redact.ts`, `apps/api/test/log-hygiene.test.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/api/src/common/redact.ts`, `apps/api/test/log-hygiene.test.ts`.
 
 No behaviour change; this makes "no secrets in the journal" enforceable.
 

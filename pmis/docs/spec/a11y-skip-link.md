@@ -1,6 +1,6 @@
 # Skip link and screen-reader announcements (N-069)
 
-Status (checked against main 2026-12-04): built, code found: the skip link in `apps/web/src/components/Shell.tsx`, test `Shell.skip.test.tsx`.
+Status (checked against main 2026-12-18): built, code found: the skip link in `apps/web/src/components/Shell.tsx`, test `Shell.skip.test.tsx`.
 
 - A skip-to-content link is the first focusable element of the shell. It is hidden until focused, then moves focus to `main#main-content`.
 - A polite live region announces each route change ("Page loaded: path").

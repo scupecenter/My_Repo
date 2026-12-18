@@ -1,6 +1,6 @@
 # Gap 2 and extra 7: search coverage and link-aware search (Sham EPM)
 
-Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
+Status (checked against main 2026-12-18): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
 
 Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change:
 

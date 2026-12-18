@@ -1,6 +1,6 @@
 # Field-trip request prerequisites as switches (decX10, migration 1077, contract 0.15.1077)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/825_site_requests_register.sql`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/825_site_requests_register.sql`.
 
 A site that has no approved procurement or no access request stays visible in the Plan page and the Create plan list, with a warning that says why. Only the field-trip request is blocked, as before.
 

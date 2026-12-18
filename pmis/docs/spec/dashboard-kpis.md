@@ -1,6 +1,6 @@
 # Dashboard KPIs: the legacy reference and Workspace mapping (P3)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/dashboardKpis.test.tsx`, `apps/web/src/pages/dashboardKpis.tsx`.
+Status (checked against main 2026-12-18): built, code found: `apps/web/src/pages/dashboardKpis.test.tsx`, `apps/web/src/pages/dashboardKpis.tsx`.
 
 ## Sources
 - **Legacy dashboard (LD).** `docs/reference/legacy-dashboard/GSDN_Dashboard.html`, the repo copy with the XSS fixes. Its app script is `src/app.js` embedded verbatim (checked). Line numbers below are `app.js` lines, cited as "LD L123".

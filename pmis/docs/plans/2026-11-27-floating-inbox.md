@@ -1,6 +1,6 @@
 # Floating Inbox panel
 
-Status (checked against main 2026-12-04): built, code found: `inbox_anchor` and `inbox_panel` settings in `apps/api/src/settings/ui-prefs.ts`.
+Status (checked against main 2026-12-18): built, code found: `inbox_anchor` and `inbox_panel` settings in `apps/api/src/settings/ui-prefs.ts`.
 
 Reuses the notification panel behind the bell (item 8, ui.features `panel`). Per-user choice in the appearance profile (two new dimensions, migration 0526, mirror db/sql/525):
 

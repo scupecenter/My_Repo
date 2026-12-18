@@ -1,6 +1,6 @@
 # Alerts strip: team safety certificates (FINAL-D3 follow-up)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1239_dash_strip_team_certs.sql`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/1239_dash_strip_team_certs.sql`.
 
 **Covered.** The alerts strip (0.15.1070) read the setting `expiry.radar` only, so the safety certificates of contractor teams (`external_teams.safety_cert_expiry`, watched by `contractors_daily_alerts`) were not in it. The strip gets one more chip, "Team safety certificates", with the expired count and the count ending within `contractor_rules.safety_cert_lead_days`. It links to the Contractors register.
 

@@ -1,6 +1,6 @@
 # Rule log and dry run
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1478_rule_dry_run.sql` and the `/settings/alert-rules/{id}/dry-run` route.
+Status (checked against main 2026-12-18): built, code found: `db/sql/1478_rule_dry_run.sql` and the `/settings/alert-rules/{id}/dry-run` route.
 
 Migration 1478 (mirror `db/sql/1478_rule_dry_run.sql`), API 0.15.1478. Additive, read only for the data.
 

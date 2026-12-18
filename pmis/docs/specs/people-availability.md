@@ -1,6 +1,6 @@
 # Availability on people chips
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/availability.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/web/src/lib/availability.ts`.
 
 A small "Away: <kind>" chip beside the ID of any person who has an absence that covers today. It sits in the shared ID badge, so every people chip shows it (holders, task owners, groups, users).
 

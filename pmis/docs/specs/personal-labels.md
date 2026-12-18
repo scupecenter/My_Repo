@@ -1,6 +1,6 @@
 # Personal coloured labels
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/739_personal_labels.sql`, route `/my-labels`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/739_personal_labels.sql`, route `/my-labels`.
 
 A person makes their own coloured labels and puts them on sites and register records.
 

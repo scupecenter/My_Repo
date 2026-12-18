@@ -1,6 +1,6 @@
 # CW warehouse forms (DN, RN, PAC, FAC, snag list)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/711_cw_warehouse_forms.sql`.
+Status (checked against main 2026-12-18): built, code found: `db/sql/711_cw_warehouse_forms.sql`.
 
 Short spec. The full design is `docs/plans/spec-cw-warehouse-forms.md`; the migration is `0712_cw_warehouse_forms` (mirror `db/sql/711_cw_warehouse_forms.sql`), contract 0.15.712.
 

@@ -1,6 +1,6 @@
 # Profile > Notifications test: no dependence on order or load
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/src/notifications/notification-personal.controller.ts`, `apps/api/src/notifications/notification-personal.service.ts`.
+Status (checked against main 2026-12-18): built, code found: `apps/api/src/notifications/notification-personal.controller.ts`, `apps/api/src/notifications/notification-personal.service.ts`.
 
 Test only. `apps/web/src/pages/notificationPersonal.test.tsx` runs the same flow in English and Arabic against one mock that keeps its state between the two runs.
 

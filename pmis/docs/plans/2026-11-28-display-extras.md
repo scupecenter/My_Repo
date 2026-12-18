@@ -1,6 +1,6 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
-Status (checked against main 2026-12-04): only the copy-link switch (`copy_link`) is in `apps/web/src/lib/uiExtras.ts` on main; `chart_png`, `last_updated`, `relative_due` and `totals_row` have no code on main yet (no `lib/chartPng.ts` or `lib/columnTotals.ts`). Original status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
+Status (checked against main 2026-12-18): `copy_link`, `chart_png` and `totals_row` are in `apps/web/src/lib/uiExtras.ts`, and `apps/web/src/lib/chartPng.ts` and `apps/web/src/lib/columnTotals.ts` exist on main; `last_updated` and `relative_due` are not in `uiExtras.ts`. Original status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism

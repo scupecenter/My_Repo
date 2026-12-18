@@ -1,6 +1,6 @@
 # N-058: find and replace with preview and undo
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/FindReplaceDialog.tsx`.
+Status (checked against main 2026-12-18): built, code found: `apps/web/src/components/FindReplaceDialog.tsx`.
 
 No migration, no new API, no new table. Web only.
 
