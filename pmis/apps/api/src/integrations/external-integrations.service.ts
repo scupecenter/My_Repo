@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -184,6 +184,29 @@ const PUBLIC_LIMIT = 120;
  */
 @Injectable()
 export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
+  /**
+   * One request to an admin-configured provider URL, connected only to the addresses that
+   * passed the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl
+   * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
+   * time, and these requests carry provider secrets. Redirects are never followed.
+   */
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+    });
+    const text = res.body.toString('utf8');
+    return {
+      status: res.status, ok: res.status >= 200 && res.status < 300,
+      json: async () => JSON.parse(text) as Json,
+      text: async () => text,
+      arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
+    };
+  }
+
   private readonly log = new Logger('ExternalIntegrations');
   private teamsTimer: NodeJS.Timeout | undefined;
   private teamsDispatchInflight = false;
@@ -431,7 +454,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(url, {
+        const res = await this.pinnedFetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
@@ -492,7 +515,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.pinnedFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -650,7 +673,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const url = `${cloud.authority}/${encodeURIComponent(String(config.tenant_id))}/oauth2/v2.0/token`;
     const bad = await checkWebhookUrl(url);
     if (bad) throw new Error(`authority URL refused: ${bad}`);
-    const res = await fetch(url, {
+    const res = await this.pinnedFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -678,7 +701,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(url);
     if (bad) throw new Error(`graph URL refused: ${bad}`);
     const token = await this.teamsToken(config, env);
-    const res = await fetch(url, {
+    const res = await this.pinnedFetch(url, {
       method,
       headers: { Authorization: `Bearer ${token}`, Accept: accept, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
       body: payload ? JSON.stringify(payload) : undefined,
@@ -719,7 +742,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.teamsCard(config, b)),
         signal: AbortSignal.timeout(10_000), redirect: 'error',
