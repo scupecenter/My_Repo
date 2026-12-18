@@ -15,9 +15,18 @@ const registry = [
   { derived: 'pmis/apps/web/src/api/schema.d.ts', source: 'pmis/contracts/openapi.yaml',
     generator: 'npm run gen:api (openapi-typescript) in pmis/apps/web',
     gate: '.github/workflows/quality-tools.yml', gateText: 'gen:api' },
-  { derived: 'pmis/docs/architecture/c4/workspace.dsl', source: 'pmis/tools/quality/structurizr/inventory.json',
-    generator: 'Structurizr export in the quality-tools C4 job',
-    gate: '.github/workflows/quality-tools.yml', gateText: 'Committed diagram exports in docs match the model' },
+  // workspace.dsl is the source model, not derived from the inventory: the
+  // recorded inventory is the derived side, measured from the repo tree and
+  // checked against the model by the C4 drift gate.
+  { derived: 'pmis/tools/quality/structurizr/inventory.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
+    generator: 'recorded inventory measured from the repo tree (check:c4)',
+    gate: '.github/workflows/quality-tools.yml', gateText: 'Drift check against the recorded inventory' },
+  { derived: 'pmis/contracts/openapi.yaml', source: 'pmis/apps/api/src',
+    generator: 'hand-maintained contract, one operation per served route',
+    gate: '.github/workflows/ci.yml', gateText: 'check-openapi-routes.mjs' },
+  { derived: 'pmis/apps/web/src/mocks/realApi.ts', source: 'pmis/apps/api/src',
+    generator: 'hand-maintained hybrid passthrough list, one line per controller route',
+    gate: '.github/workflows/ci.yml', gateText: 'Web (typecheck, lint, unit tests, build, Playwright e2e)' },
   { derived: 'pmis/docs/architecture/c4/diagrams/workspace.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
     generator: 'Structurizr export in the quality-tools C4 job',
     gate: '.github/workflows/quality-tools.yml', gateText: 'Drift check against the recorded inventory' },
