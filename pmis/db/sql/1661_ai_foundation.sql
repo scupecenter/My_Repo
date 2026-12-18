@@ -7,7 +7,7 @@
 --     read (read-only features) or read_write (read and write; write needs read). Changed only through admin_set_ai_config (admin of `ai`, all
 --     regions, reason, If-Match, audit; a mode change is an audited config change like any other).
 --   * The provider abstraction: `provider` picks the active provider and `providers` holds one entry per provider: endpoint_url (chat-completions-compatible
---     base URL, e.g. an Ollama server http://gpu-box:11434/v1 in local mode), the per-provider model list and its default_model, and the
+--     base URL, e.g. a local model server http://gpu-box:11434/v1 in local mode), the per-provider model list and its default_model, and the
 --     per-provider timeout_ms. `fallback` lets a failed call try the other provider once; `external_allowed` is the lock that keeps every byte
 --     inside the network: an external call (primary or fallback) is refused unless the admin switched it on, and the endpoint rule (external:
 --     https on a public address; local: loopback or private addresses only) is checked at save time and again at every call.
@@ -65,7 +65,9 @@ CREATE INDEX IF NOT EXISTS ai_calls_user_day_idx ON ai_calls (user_id, created_a
 CREATE INDEX IF NOT EXISTS ai_calls_day_idx ON ai_calls (created_at DESC);
 
 ALTER TABLE ai_provider ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_provider FORCE ROW LEVEL SECURITY;
 ALTER TABLE ai_calls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_calls FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_provider' AND policyname = 'ai_provider_door') THEN
     CREATE POLICY ai_provider_door ON ai_provider FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -297,3 +299,8 @@ VALUES ('ai_foundation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_provider', 'ai_calls'),
                            'doors', jsonb_build_array('ai_state', 'admin_set_ai_config', 'admin_set_ai_key', 'ai_key_enc', 'ai_call_begin', 'ai_call_finish', 'ai_calls_of_day')),
         'AI integration foundation (migration 1661). Off by default.');
+
+-- The side-menu catalogue gains the AI screen (default heading work, after messages), so a saved layout that holds it is valid. Idempotent.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('ai', 'work', 10, '1661')
+ON CONFLICT (key) DO NOTHING;
