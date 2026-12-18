@@ -163,8 +163,8 @@ describe('The Master import apply reads the upload policy', () => {
     expect(await q(db, `SELECT 1 FROM import_batch_rows WHERE action = 'error' AND row_key = $1`, [bad.code])).toHaveLength(0);
     expect(await locks(good.id)).toBe(true);   // sites are not opened by this policy
     const ex = await admin.api.raw('get', `/master-import/runs/${up.body.id}/export`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(ex.body as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(ex.body as unknown as Xlsx.Buffer);
     expect(wb.getWorksheet('Skipped rows')).toBeTruthy();
   });
 });

@@ -28056,6 +28056,7 @@ paths:
       summary: Move the legacy fiber requests into Procurement drafts (Q139, one-time)
       description: |
         0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
+        reason and a recent step-up. Each legacy HLC request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope HLC with
         only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
         instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
       x-db-path: hlc_legacy_to_drafts

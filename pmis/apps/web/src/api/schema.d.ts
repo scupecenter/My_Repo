@@ -16994,7 +16994,6 @@ export interface paths {
         /**
          * Change the upload policy (reason, If-Match, audited)
          * @description 0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce`, `accept_incomplete` or (0.15.1410) `valid_rows_only` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.
-         * @description 0.15.322. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `policy` is `enforce` or `accept_incomplete` (422 `validation_failed`, path `/policy`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_upload_policy_update` with before and after.
          */
         put: operations["setImportsUploadPolicy"];
         post?: never;
@@ -51784,10 +51783,15 @@ export interface components {
                 skipped?: number;
                 /** @description 0.15.58: the notes of the Master rules of the batch (counts only). */
                 import_notes?: components["schemas"]["ImportNote"][];
+            }[];
             /** @description 0.15.1410: the apply ran under the upload policy valid_rows_only (present only when rows were left out). */
             valid_rows_only?: boolean;
             /** @description 0.15.1410: under valid_rows_only, the rows the comparison and the staging already marked invalid, left out of their batch, each with its reason code. Part of the stored result of the run (kept for its lifetime); also a sheet of the comparison report download. */
             skipped_rows?: {
+                /** @description The human key of the row (the Site ID). */
+                key: string;
+                /** @description The reason code (for example formula_not_allowed). */
+                code: string;
             }[];
             /** @description 0.15.11: the apply approved the submitted rows directly (historical load, admin override). */
             approve_directly?: boolean;
@@ -56171,7 +56175,7 @@ export interface components {
             policy: "enforce" | "accept_incomplete" | "valid_rows_only";
             /** @enum {string} */
             default_policy: "enforce";
-            policies: ("enforce" | "accept_incomplete")[] | "valid_rows_only";
+            policies: ("enforce" | "accept_incomplete" | "valid_rows_only")[];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -91134,8 +91138,6 @@ export interface operations {
                 ip?: string;
                 session_id?: string;
                 batch_id?: string;
-                /** @description The human key of the row (the Site ID). */
-                /** @description The reason code (for example formula_not_allowed). */
                 bulk_action_id?: string;
                 admin_override?: boolean;
                 privileged?: boolean;
