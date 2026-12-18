@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
-import { checkWebhookUrl } from './outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
@@ -352,23 +352,25 @@ export class ExternalIntegrationsService {
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
+    // Pinned delivery (Strix 2026-12-18): resolve once, connect only to the validated
+    // addresses; a second DNS answer can never steer the secret-bearing request elsewhere.
+    const resolved = await resolveWebhookUrl(url);
     let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
+    let error: string | null = 'error' in resolved ? `provider URL refused: ${resolved.error}` : null;
+    if (!error && 'target' in resolved) {
       try {
-        const res = await fetch(url, {
+        const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
           }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
-        if (!res.ok) error = `provider answered ${res.status}`;
+        let body: Json = {};
+        try { body = JSON.parse(res.body.toString('utf8')) as Json; } catch { body = {}; }
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
       } catch {
@@ -414,11 +416,11 @@ export class ExternalIntegrationsService {
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await requestPinnedHttpsBody(resolved.target, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -426,10 +428,9 @@ export class ExternalIntegrationsService {
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
         }
