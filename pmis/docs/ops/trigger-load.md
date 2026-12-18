@@ -35,6 +35,9 @@ folding them into an existing trigger would mix two registers' rules in one func
 
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
+
+4160-4163 (AH-71 group (a)) add three row triggers on `register_records` (`b_table_link_rules`, `b_fa_entry_links`, `b_contractor_link_rules`, each BEFORE INSERT OR UPDATE OF data, state and gated to its registers), so the budget rises by 3: total 58 -> 61, insert 38 -> 41, update 51 -> 54, data_save 40 -> 43; delete stays 3.
+
 ## Real-server run (not scheduled yet)
 
 Same as `docs/ops/load-test.md`, on the production-like host after the link work is merged: seed the 1000-site database, then run saves (insert and update of
