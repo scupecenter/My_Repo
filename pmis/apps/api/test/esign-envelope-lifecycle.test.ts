@@ -4,6 +4,14 @@ import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, makeUser, startApp, superDb } from './helpers';
+import {
+  ESIGN_ASSURANCE_LEVELS, ESIGN_REQUIREMENTS, ESIGN_ROUTING_MODES, ESIGN_SCOPE_KINDS,
+  ESIGN_SIGNER_STATES, esignActiveSignerSeqs, esignDeclineCloses, esignDigitallySigned,
+  esignJourneyStage, esignQuorumReached,
+  type EsignAssuranceLevel, type EsignJourneyStage, type EsignRequirement,
+  type EsignRoutingMode, type EsignScopeKind, type EsignSignerProgress,
+  type EsignSignerState, type EsignVerifyFacts,
+} from '../src/engines/document-esign';
 
 /**
  * E-sign envelope lifecycle (migration 12311, items 8/10/5): sequential/parallel routing,
@@ -73,6 +81,49 @@ function callback(payload: Record<string, unknown>, opts: {
   if (opts.timestamp !== undefined) req.set('X-Timestamp', String(opts.timestamp));
   return req.send(raw);
 }
+
+describe('e-sign engine vocabulary (12311, pure rules the database doors mirror)', () => {
+  it('routing, signer states, requirements, assurance and scope kinds are the one vocabulary', () => {
+    const routing: EsignRoutingMode[] = [...ESIGN_ROUTING_MODES];
+    const states: EsignSignerState[] = [...ESIGN_SIGNER_STATES];
+    const requirements: EsignRequirement[] = [...ESIGN_REQUIREMENTS];
+    const assurance: EsignAssuranceLevel[] = [...ESIGN_ASSURANCE_LEVELS];
+    const scopes: EsignScopeKind[] = [...ESIGN_SCOPE_KINDS];
+    expect(routing).toEqual(['sequential', 'parallel']);
+    expect(states).toEqual(['pending', 'active', 'signed', 'declined', 'expired', 'voided', 'not_required']);
+    expect(requirements).toEqual(['mandatory', 'optional', 'conditional']);
+    expect(assurance).toEqual([0, 1, 2, 3]);
+    expect(scopes).toEqual(['global', 'party', 'project', 'document_type', 'role']);
+  });
+  it('quorum, active sequence and decline closing follow the routing mode', () => {
+    const signers: EsignSignerProgress[] = [
+      { seq: 1, status: 'signed' }, { seq: 2, status: 'active' }, { seq: 3, status: 'pending' }];
+    expect(esignQuorumReached(signers, 1)).toBe(true);
+    expect(esignQuorumReached(signers, 2)).toBe(false);
+    expect(esignActiveSignerSeqs(signers, 'sequential')).toEqual([2]);
+    expect(esignActiveSignerSeqs(
+      [{ seq: 1, status: 'active' }, { seq: 2, status: 'active' }], 'parallel')).toEqual([1, 2]);
+    expect(esignDeclineCloses(signers, 2, 'sequential')).toBe(true);
+    expect(esignDeclineCloses(signers, 3, 'parallel')).toBe(false);
+    expect(esignDeclineCloses(
+      [{ seq: 1, status: 'declined' }, { seq: 2, status: 'pending' }], 2, 'parallel')).toBe(true);
+  });
+  it('journey stage and the digitally-signed claim stay fail-closed', () => {
+    const stages: EsignJourneyStage[] = [
+      esignJourneyStage('draft', 'pending'), esignJourneyStage('sent', 'pending'),
+      esignJourneyStage('declined', 'pending'), esignJourneyStage('completed', 'pending'),
+      esignJourneyStage('completed', 'landed')];
+    expect(stages).toEqual(['raised', 'with_signers', 'returned', 'completed', 'landed']);
+    const facts: EsignVerifyFacts = {
+      valid: true, assuranceLevel: 2, documentSha256: 'a'.repeat(64),
+      steeringDecisionSha256: 'a'.repeat(64), landingStatus: 'landed', pdfCryptoVerified: false };
+    expect(esignDigitallySigned(facts)).toBe(true);
+    expect(esignDigitallySigned({ ...facts, assuranceLevel: 1 })).toBe(false);
+    expect(esignDigitallySigned({ ...facts, steeringDecisionSha256: 'b'.repeat(64) })).toBe(false);
+    expect(esignDigitallySigned({ ...facts, assuranceLevel: 3 })).toBe(false);
+    expect(esignDigitallySigned({ ...facts, assuranceLevel: 3, pdfCryptoVerified: true })).toBe(true);
+  });
+});
 
 describe('e-sign envelope lifecycle (12311)', () => {
   it('sequential journey: forged/stale/out-of-order rejected, duplicate returned, quorum completes, void needs a second approver, late rejected', async () => {

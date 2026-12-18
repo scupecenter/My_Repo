@@ -618,45 +618,54 @@ export class ExternalIntegrationsService {
         || typeof adapter.config.base_url !== 'string') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off for this scope. A System Admin enables it in Settings first.' });
     }
-    const url = `${adapter.config.base_url.replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
-    let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
-      const auth = await this.resolveEsignAuth(adapter.config, this.esignSecrets(adapter.secret));
-      if (auth.error || !auth.header) error = auth.error ?? 'integration is not fully configured';
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
-            body: JSON.stringify({
-              envelope_id: id, idempotency_key: id,
-              provider: env.provider ?? (adapter.config.provider as string) ?? 'generic',
-              account_id: (adapter.config.esign_account_id as string) ?? null,
-              subject: env.subject, document_ref: env.document_ref, signers: env.signers,
-              routing_mode: env.routing_mode, quorum: env.quorum,
-              requirement: env.requirement, assurance_level: env.assurance_level,
-              approval_level: env.approval_level, document_sha256: env.document_sha256,
-              record_register: env.record_register, record_id: env.record_id,
-              steering_decision_id: env.steering_decision_id ?? null,
-              steering_submission_id: env.steering_submission_id ?? null,
-              steering_decision_sha256: env.steering_decision_sha256 ?? null,
-              steering_evidence_pack_sha256: env.steering_evidence_pack_sha256 ?? null,
-            }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const body = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok) error = `provider answered ${res.status}`;
-          else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
-          if (!error && !externalId) error = 'provider returned no envelope id';
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    }
+    const { externalId, error } = await this.esignPush(id, env, adapter);
     return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
+  }
+
+
+  /**
+   * The one provider push behind both sends (signed-in person and sweep job): same URL
+   * refusal, same provider auth, same envelope payload, same error classes. The caller
+   * records the outcome through its own door (person or signed job).
+   */
+  private async esignPush(id: string, env: Json,
+      adapter: { config: Json; secret: string | null }): Promise<{ externalId: string | null; error: string | null }> {
+    const url = `${(adapter.config.base_url as string).replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return { externalId: null, error: `provider URL refused: ${bad}` };
+    const auth = await this.resolveEsignAuth(adapter.config, this.esignSecrets(adapter.secret));
+    if (auth.error || !auth.header) {
+      return { externalId: null, error: auth.error ?? 'integration is not fully configured' };
+    }
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
+        body: JSON.stringify({
+          envelope_id: id, idempotency_key: id,
+          provider: env.provider ?? (adapter.config.provider as string) ?? 'generic',
+          account_id: (adapter.config.esign_account_id as string) ?? null,
+          subject: env.subject, document_ref: env.document_ref, signers: env.signers,
+          routing_mode: env.routing_mode, quorum: env.quorum,
+          requirement: env.requirement, assurance_level: env.assurance_level,
+          approval_level: env.approval_level, document_sha256: env.document_sha256,
+          record_register: env.record_register, record_id: env.record_id,
+          steering_decision_id: env.steering_decision_id ?? null,
+          steering_submission_id: env.steering_submission_id ?? null,
+          steering_decision_sha256: env.steering_decision_sha256 ?? null,
+          steering_evidence_pack_sha256: env.steering_evidence_pack_sha256 ?? null,
+        }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return { externalId: null, error: `provider answered ${res.status}` };
+      const externalId = typeof body.id === 'string' ? body.id
+        : typeof body.envelope_id === 'string' ? body.envelope_id : null;
+      return { externalId, error: externalId ? null : 'provider returned no envelope id' };
+    } catch {
+      return { externalId: null, error: 'provider request failed' };
+    }
   }
 
   /** The endpoint test-send validates against: the admin-configured URL, or the provider default. */
@@ -918,42 +927,7 @@ export class ExternalIntegrationsService {
         || typeof adapter.config.base_url !== 'string') {
       return { status: typeof env?.status === 'string' ? env.status : 'draft' };
     }
-    const url = `${adapter.config.base_url.replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
-    let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
-      const auth = await this.resolveEsignAuth(adapter.config, this.esignSecrets(adapter.secret));
-      if (auth.error || !auth.header) error = auth.error ?? 'integration is not fully configured';
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
-            body: JSON.stringify({
-              envelope_id: id, idempotency_key: id,
-              provider: env.provider, account_id: (adapter.config.esign_account_id as string) ?? null,
-              subject: env.subject, document_ref: env.document_ref, signers: env.signers,
-              routing_mode: env.routing_mode, quorum: env.quorum,
-              approval_level: env.approval_level, document_sha256: env.document_sha256,
-              steering_decision_id: env.steering_decision_id ?? null,
-              steering_submission_id: env.steering_submission_id ?? null,
-              steering_decision_sha256: env.steering_decision_sha256 ?? null,
-              steering_evidence_pack_sha256: env.steering_evidence_pack_sha256 ?? null,
-            }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const body = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok) error = `provider answered ${res.status}`;
-          else externalId = typeof body.id === 'string' ? body.id
-            : typeof body.envelope_id === 'string' ? body.envelope_id : null;
-          if (!error && !externalId) error = 'provider returned no envelope id';
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    }
+    const { externalId, error } = await this.esignPush(id, env, adapter);
     return this.doorJob(Prisma.sql`SELECT esign_mark_sent(${id}::uuid,
       ${externalId}::text, ${error}::text) AS r`, 'esign_sweep');
   }

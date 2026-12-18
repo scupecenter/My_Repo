@@ -1,7 +1,11 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import {
+  useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests, useExternalIntegrations,
+  useSaveEsignAdapter, useSaveEsignPolicy, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify,
+  type EsignAdapter, type EsignPolicy, type EsignTestRun, type ExtIntegrationSetting,
+} from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,6 +21,25 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+  ],
+  esign: [
+    { key: 'provider', label: 'extint.provider', type: 'select', options: [
+      { value: 'docusign', label: 'extint.provider_docusign' },
+      { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
+      { value: 'generic', label: 'extint.provider_generic' },
+    ] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'esign_account_id', label: 'extint.esign_account_id', type: 'text' },
+    { key: 'esign_auth_mode', label: 'extint.esign_auth_mode', type: 'select', options: [
+      { value: 'bearer', label: 'extint.auth_bearer' },
+      { value: 'oauth_client_credentials', label: 'extint.auth_oauth_client_credentials' },
+      { value: 'oauth_jwt', label: 'extint.auth_oauth_jwt' },
+    ] },
+    { key: 'esign_oauth_client_id', label: 'extint.esign_oauth_client_id', type: 'text' },
+    { key: 'esign_oauth_token_url', label: 'extint.esign_oauth_token_url', type: 'text' },
+    { key: 'esign_oauth_scope', label: 'extint.esign_oauth_scope', type: 'text' },
+    { key: 'esign_oauth_user_id', label: 'extint.esign_oauth_user_id', type: 'text' },
+    { key: 'esign_userinfo_url', label: 'extint.esign_userinfo_url', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -167,8 +190,108 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function EsignToggleRow({ title, detail, enabled, disabled, onToggle }: {
+  title: string; detail: string; enabled: boolean; disabled: boolean; onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex items-center justify-between gap-2 py-2 text-sm">
+      <span>
+        <span className="font-medium">{title}</span>
+        <span className="text-mute">{detail}</span>
+      </span>
+      <button className="btn" disabled={disabled} onClick={onToggle}>
+        {enabled ? t('extint.off') : t('extint.on')}
+      </button>
+    </li>
+  );
+}
+
+function EsignActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const tests = useEsignTests();
+  const adapters = useEsignAdapters();
+  const policies = useEsignPolicies();
+  const testSend = useEsignTestSend();
+  const saveAdapter = useSaveEsignAdapter();
+  const savePolicy = useSaveEsignPolicy();
+  const [pending, setPending] = useState<null | { title: string; run: (reason: string) => Promise<unknown> }>(null);
+  if (!tests.data || !adapters.data || !policies.data) {
+    return <QueryFallback queries={[tests, adapters, policies]} testid="esign-loading" />;
+  }
+  const runs: EsignTestRun[] = tests.data.items;
+  const adapterRows: EsignAdapter[] = adapters.data.items;
+  const policyRows: EsignPolicy[] = policies.data.items;
+  const ask = (title: string, run: (reason: string) => Promise<unknown>) => setPending({ title, run });
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-esign">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('extint.kind_esign')}</h3>
+        <button className="btn" disabled={testSend.isPending}
+          onClick={() => ask(t('extint.test_send'), (reason) => testSend.mutateAsync({ reason }))}>
+          {t('extint.test_send')}
+        </button>
+      </div>
+      <p className="text-sm text-mute">{t('extint.test_send_hint')}</p>
+      <h4 className="mt-4 font-semibold">{t('extint.adapter')}</h4>
+      {adapterRows.length === 0 ? <p className="text-sm text-mute">{t('extint.desc_esign')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {adapterRows.map((a) => (
+            <EsignToggleRow key={a.id} title={t(`extint.provider_${a.provider}`)}
+              detail={` · ${a.scope_kind}${a.scope_id ? `:${a.scope_id}` : ''} · ${a.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={a.enabled} disabled={saveAdapter.isPending}
+              onToggle={() => ask(t('extint.adapter'), (reason) =>
+                saveAdapter.mutateAsync({ scope_kind: a.scope_kind, scope_id: a.scope_id || undefined,
+                  provider: a.provider, enabled: !a.enabled, config: a.config, reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.policy')}</h4>
+      {policyRows.length === 0 ? <p className="text-sm text-mute">{t('extint.policy')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {policyRows.map((p) => (
+            <EsignToggleRow key={p.id} title={`${p.scope_kind}${p.scope_id ? `:${p.scope_id}` : ''}`}
+              detail={` · ${p.requirement ?? ''} · ${t('extint.quorum')} ${p.quorum ?? ''} · ${p.routing_mode === 'parallel' ? t('extint.routing_parallel') : t('extint.routing_sequential')} · ${p.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={p.enabled ?? false} disabled={savePolicy.isPending}
+              onToggle={() => ask(t('extint.policy'), (reason) =>
+                savePolicy.mutateAsync({ scope_kind: p.scope_kind, scope_id: p.scope_id || undefined,
+                  enabled: !(p.enabled ?? false), reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.tests')}</h4>
+      {runs.length === 0 ? <p className="text-sm text-mute">{t('extint.empty_tests')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.ok ? t('extint.test_ok') : t('extint.test_failed')}</span>
+              <span className="text-mute">
+                {' · '}{t(`extint.provider_${r.provider}`)}{' · '}{r.auth_mode}{' · '}{r.endpoint_host}
+                {' · '}{fmtDateTime(r.created_at, ar ? 'ar' : 'en')}{r.error ? ` · ${r.error}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(testSend.isError || saveAdapter.isError || savePolicy.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">
+          {errText(testSend.error ?? saveAdapter.error ?? savePolicy.error, t)}
+        </p>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)}
+        title={pending?.title ?? ''} testid="extint-esign-action" onSubmit={async (reason) => {
+          await pending?.run(reason);
+          toast(t('settings.audited'));
+          setPending(null);
+        }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'esign') return <EsignActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

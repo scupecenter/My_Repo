@@ -246,7 +246,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
-    return jobEnabled(this.db, code);
+    // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'job_registry');
+      return jobEnabled({ client: tx } as unknown as DbService, code);
+    });
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
