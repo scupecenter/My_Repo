@@ -5,7 +5,7 @@ import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 import { MasterExportService } from '../exports/master-export.service';
 import { summarizePackDiff, type PackDiff } from './pmo-pack-versions.diff';
 import { archiveQuerySchema, compareQuerySchema, listVersionsQuerySchema, recordPackVersionSchema, resendBodySchema } from './pmo-pack-versions.schema';
@@ -35,19 +35,19 @@ interface PackVersionRow {
 @Injectable()
 export class PackVersionsService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly exports: MasterExportService,
   ) {}
 
   private async audit(auth: AuthContext, action: string, entityId: string, after: Record<string, unknown>): Promise<void> {
-    await this.db.tx.$executeRaw(
+    await this.door.execute(
       Prisma.sql`INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after) VALUES (${action}::text, 'pmo_pack_version'::text, ${entityId}::text, ${auth.user.id}::uuid, ${JSON.stringify(after)}::jsonb)`,
     );
   }
 
   private async settingBool(key: string, fallback: boolean): Promise<boolean> {
-    const r = await this.db.tx.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT value #>> '{}' AS v FROM public.settings WHERE key = ${key}::text`);
+    const r = await this.door.queryRows<{ v: string | null }[]>(Prisma.sql`SELECT value #>> '{}' AS v FROM public.settings WHERE key = ${key}::text`);
     if (r[0]?.v === 'true') return true;
     if (r[0]?.v === 'false') return false;
     return fallback;
@@ -59,7 +59,7 @@ export class PackVersionsService {
     if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
     const b = parse(recordPackVersionSchema, raw);
     try {
-      const r = await this.db.tx.$queryRaw<{ j: PackVersionRow }[]>(Prisma.sql`SELECT public.pmo_pack_version_record(${b.pack_key}::text, ${b.as_of}::date, ${b.scope}::text, ${b.scope_ref ?? null}::text, ${b.kind}::text, ${b.format}::text, ${auth.user.id}::uuid, ${JSON.stringify(b.snapshot)}::jsonb, ${auth.user.id}::uuid) AS j`);
+      const r = await this.door.queryRows<{ j: PackVersionRow }[]>(Prisma.sql`SELECT public.pmo_pack_version_record(${b.pack_key}::text, ${b.as_of}::date, ${b.scope}::text, ${b.scope_ref ?? null}::text, ${b.kind}::text, ${b.format}::text, ${auth.user.id}::uuid, ${JSON.stringify(b.snapshot)}::jsonb, ${auth.user.id}::uuid) AS j`);
       return r[0]!.j;
     } catch (e) {
       const p = mapDbError(e);
@@ -72,14 +72,14 @@ export class PackVersionsService {
   async listVersions(auth: AuthContext, query: Record<string, unknown>): Promise<{ pack_key: string; versions: PackVersionRow[] }> {
     await this.access.requireRegions('dashboard', 'view');
     const q = parse(listVersionsQuerySchema, query);
-    const r = await this.db.tx.$queryRaw<{ j: { pack_key: string; versions: PackVersionRow[] } }[]>(Prisma.sql`SELECT public.pmo_pack_versions_json(${q.pack_key}::text, ${q.limit}::int) AS j`);
+    const r = await this.door.queryRows<{ j: { pack_key: string; versions: PackVersionRow[] } }[]>(Prisma.sql`SELECT public.pmo_pack_versions_json(${q.pack_key}::text, ${q.limit}::int) AS j`);
     return r[0]!.j;
   }
 
   /** GET /reports/packs/versions/:packKey/:version: one version, as it was, with its snapshot. Opening it is audited. */
   async getVersion(auth: AuthContext, packKey: string, version: number): Promise<PackVersionRow> {
     await this.access.requireRegions('dashboard', 'view');
-    const r = await this.db.tx.$queryRaw<{ j: PackVersionRow | null }[]>(Prisma.sql`SELECT public.pmo_pack_version_json(${packKey}::text, ${version}::int) AS j`);
+    const r = await this.door.queryRows<{ j: PackVersionRow | null }[]>(Prisma.sql`SELECT public.pmo_pack_version_json(${packKey}::text, ${version}::int) AS j`);
     const row = r[0]?.j ?? null;
     if (!row) throw problems.notFound('That pack version does not exist.');
     await this.audit(auth, 'pmo_pack_archive_open', row.id, { pack_key: packKey, version_no: version });
@@ -89,7 +89,7 @@ export class PackVersionsService {
   /** GET /reports/packs/archive/:id (+ /download): one archived pack by id, as it was. Opening it is audited. */
   async archiveVersion(auth: AuthContext, id: string): Promise<PackVersionRow> {
     await this.access.requireRegions('dashboard', 'view');
-    const rows = await this.db.tx.$queryRaw<PackVersionRow[]>(Prisma.sql`SELECT id, pack_key, version_no, as_of, scope, scope_ref, kind, format, owner_id, snapshot, created_at FROM public.pmo_pack_versions WHERE id = ${id}::uuid`);
+    const rows = await this.door.queryRows<PackVersionRow[]>(Prisma.sql`SELECT id, pack_key, version_no, as_of, scope, scope_ref, kind, format, owner_id, snapshot, created_at FROM public.pmo_pack_versions WHERE id = ${id}::uuid`);
     const row = rows[0];
     if (!row) throw problems.notFound('That archived pack does not exist.');
     await this.audit(auth, 'pmo_pack_archive_open', row.id, { pack_key: row.pack_key, version_no: row.version_no });
@@ -103,7 +103,7 @@ export class PackVersionsService {
     if (!(await this.settingBool('reports.pack_compare_enabled', true))) throw problems.forbidden('action_forbidden', 'Version comparison is switched off in the report settings.');
     if (q.a === q.b) throw problems.validation([{ path: '/b', code: 'invalid', message: 'Compare two different versions.' }]);
     try {
-      const r = await this.db.tx.$queryRaw<{ j: PackDiff }[]>(Prisma.sql`SELECT public.pmo_pack_version_diff(${q.pack_key}::text, ${q.a}::int, ${q.b}::int) AS j`);
+      const r = await this.door.queryRows<{ j: PackDiff }[]>(Prisma.sql`SELECT public.pmo_pack_version_diff(${q.pack_key}::text, ${q.a}::int, ${q.b}::int) AS j`);
       const diff = r[0]!.j;
       return { ...diff, summary: summarizePackDiff(diff) };
     } catch (e) {
@@ -117,7 +117,7 @@ export class PackVersionsService {
   async archive(auth: AuthContext, query: Record<string, unknown>): Promise<{ total: number; resend_enabled: boolean; items: PackVersionRow[] }> {
     await this.access.requireRegions('dashboard', 'view');
     const q = parse(archiveQuerySchema, query);
-    const r = await this.db.tx.$queryRaw<{ j: { total: number; resend_enabled: boolean; items: PackVersionRow[] } }[]>(
+    const r = await this.door.queryRows<{ j: { total: number; resend_enabled: boolean; items: PackVersionRow[] } }[]>(
       Prisma.sql`SELECT public.pmo_pack_archive_json(${q.scope ?? null}::text, ${q.kind ?? null}::text, ${q.from ?? null}::date, ${q.to ?? null}::date, ${q.search ?? null}::text, ${q.limit}::int, ${q.offset}::int) AS j`,
     );
     return r[0]!.j;
@@ -134,7 +134,7 @@ export class PackVersionsService {
     if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
     if (!(await this.settingBool('reports.pack_resend_enabled', true))) throw problems.forbidden('action_forbidden', 'Re-sending archived packs is switched off in the report settings.');
     const b = parse(resendBodySchema, raw);
-    const rows = await this.db.tx.$queryRaw<PackVersionRow[]>(Prisma.sql`SELECT id, pack_key, version_no, as_of, scope, scope_ref, kind, format, owner_id, snapshot, created_at FROM public.pmo_pack_versions WHERE id = ${id}::uuid`);
+    const rows = await this.door.queryRows<PackVersionRow[]>(Prisma.sql`SELECT id, pack_key, version_no, as_of, scope, scope_ref, kind, format, owner_id, snapshot, created_at FROM public.pmo_pack_versions WHERE id = ${id}::uuid`);
     const row = rows[0];
     if (!row) throw problems.notFound('That archived pack does not exist.');
     const isOwner = row.owner_id !== null && row.owner_id === auth.user.id;
@@ -145,7 +145,7 @@ export class PackVersionsService {
     if (Array.isArray(recipients)) {
       for (const userId of recipients) {
         if (typeof userId !== 'string') continue;
-        const ok = await this.db.tx.$queryRaw<{ exists: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE id = ${userId}::uuid AND status = 'active') AS "exists"`);
+        const ok = await this.door.queryRows<{ exists: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE id = ${userId}::uuid AND status = 'active') AS "exists"`);
         if (!ok[0]?.exists) throw problems.validation([{ path: '/snapshot/recipients', code: 'invalid', message: 'A recorded recipient is no longer an active user; re-send is refused.' }]);
       }
     }
