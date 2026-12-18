@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
 /** Contract 0.15.94: GET /matrix/coverage is read only, admin only, and its counts are consistent. */
@@ -63,6 +63,7 @@ describe('GET /matrix/coverage', () => {
       expect(g.rows[0].n).toBe(0);
     }
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await beginAs(db, null, { via: 'job', jobName: 'module_no_grants' });
     const grants = await db.query('SELECT count(*)::int AS n FROM permission_grants');
     await db.query('SELECT modules_no_grants_notify()');
     const again = await db.query('SELECT modules_no_grants_notify() AS n');
