@@ -16,6 +16,7 @@ import { isBlockedAddress } from "../integrations/outbound.service";
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+const MAX_STREAM_TOTAL_BYTES = 8 * 1024 * 1024;
 /** One line of a stream is a small JSON event; a line that grows past this has no newline coming and is refused (a misbehaving server cannot fill memory). */
 const MAX_STREAM_LINE_CHARS = 1_000_000;
 
@@ -175,7 +176,12 @@ async function readStream(body: AsyncIterable<Uint8Array>, onToken: ((token: str
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
+  // TEST2-20261218-11: cap total streamed bytes, not only one line / the kept text, so a
+  // provider sending endless small lines cannot burn CPU until its timeout.
+  let totalBytes = 0;
   for await (const value of body) {
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_STREAM_TOTAL_BYTES) throw new Error("bad stream");
     buf += dec.decode(value, { stream: true });
     if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
     let nl: number;
