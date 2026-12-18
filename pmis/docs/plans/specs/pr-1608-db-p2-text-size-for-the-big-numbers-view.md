@@ -35,7 +35,6 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `apps/web/src/components/DashViewMenu.tsx`
 - `apps/web/src/i18n/ar.json`
 - `apps/web/src/i18n/en.json`
 - `apps/web/src/lib/dashPrefs.ts`
