@@ -53,5 +53,13 @@ describe('report setting impact preview', () => {
     expect(plain).not.toContain('<img');
     expect(plain).toContain('Report');
     expect(escapeHeaderHtml('a"b&c<d>')).toBe('a&quot;b&amp;c&lt;d&gt;');
+    // Strix 2026-12-18: a stored-XSS payload in the header text or logo URL renders inert.
+    const evil = renderReportHeaderHtml(
+      { header_text_en: '<img src=x onerror=alert(1)>', header_text_ar: "';alert(2);//", mail_language: 'en', format: 'pdf' },
+      { present: true, url: 'x" onerror="alert(3)' });
+    expect(evil).not.toContain('<img src=x');
+    expect(evil).not.toContain('onerror=alert(1)>');
+    expect(evil).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(evil).not.toContain('" onerror="');
   });
 });
