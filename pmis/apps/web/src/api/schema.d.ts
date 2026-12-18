@@ -62853,8 +62853,9 @@ export interface components {
             remark?: string;
             /** @description 0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it. */
             procurement_order_id?: string;
-             * @description 0.15.1592 (WH-10). Optional: the task the document belongs to; it must be on the document site (422 task_other_site). A data link only - the workflow task link of 0019 stays rule-set.
-             * @description 0.15.1592 (WH-10). Optional: the snag the document belongs to; it must be on the document site (422 snag_other_site).
+            /** @description 0.15.1592 (WH-10). Optional: the task the document belongs to; it must be on the document site (422 task_other_site). A data link only - the workflow task link of 0019 stays rule-set. */
+            task_id?: string;
+            /** @description 0.15.1592 (WH-10). Optional: the snag the document belongs to; it must be on the document site (422 snag_other_site). */
             snag_id?: string;
             lines: components["schemas"]["StockMovementLine"][];
         };
