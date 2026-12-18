@@ -32,3 +32,14 @@ user, job and public transactions alike. EXECUTE is revoked from PUBLIC on every
 and statement with `definer_door_guard` (an invoker helper, no writes) as their first statement.
 `check-db-grants.mjs` recognises the `-- definer-door-patch:` list; a later redefinition without a check
 flags the function again.
+
+The same migration's reader section puts the door on the 103 suspected reader SECURITY DEFINER functions,
+classified 41/23/39 by who legitimately calls them: 41 user read doors (a signed-in person or the signed
+job), 23 producer doors and 39 signed internal helpers (a signed context); a bare session is refused,
+EXECUTE is revoked from PUBLIC and `pg_temp` dropped on every patched overload.
+`outbound_event_kinds` is the one documented exception (an IMMUTABLE constant list: PUBLIC only).
+`push_due` is a producer door, so `PushService.sendDue` signs the `web_push` job context for it, exactly
+as it already did for `push_mark`. `db/sql/app_grants.sql` re-tightens all 103 readers on every
+deployment (it runs after every `migrate deploy`): a reader body that a later redefinition left without
+the door is patched again in place, EXECUTE is revoked from PUBLIC and `pg_temp` is dropped, so a later
+redefinition cannot re-open a reader.
