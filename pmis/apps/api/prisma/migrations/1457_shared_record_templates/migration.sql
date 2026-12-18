@@ -140,6 +140,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON shared_record_templates TO pmis_app;
     GRANT EXECUTE ON FUNCTION shared_tpl_list(text), shared_tpl_save(uuid, text, text, text, jsonb, text), shared_tpl_archive(uuid, text) TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON shared_record_templates FROM sham_app, pmis_app;
   END IF;
 END $$;
 

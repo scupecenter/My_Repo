@@ -1,5 +1,6 @@
 # feat(registers): shared record templates managed by an administrator (ENG-9b, 1457, 0.15.1457)
 
+Status: BUILT locally, draft PR. Product: PMIS.
 Status: BUILT locally, draft PR. Product: Sham PMIS.
 
 What it adds
