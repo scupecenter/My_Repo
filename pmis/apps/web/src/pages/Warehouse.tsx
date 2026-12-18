@@ -1,10 +1,13 @@
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
-import { Lock, Pencil, Plus } from 'lucide-react';
+import { ClipboardCheck, Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { MoreRowsNote } from '@/components/MoreRowsNote';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
+import { Tip } from '@/components/Tip';
+import { StockCountSheet } from '@/components/StockCountSheet';
+import { useStockCountSwitch } from '@/api/stockCount';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -452,6 +455,8 @@ function Stock() {
   const canExit = isAdmin(me) || hasGrant(me, 'create');
   const [q, setQ] = useState('');
   const [exit, setExit] = useState<StockLevel | null>(null);
+  const [count, setCount] = useState(false);
+  const countSwitch = useStockCountSwitch();
   const [receiving, setReceiving] = useState(false);
   const lotsOn = !!useWarehouseLots().data?.enabled;
   const list = useStock(q);
@@ -475,7 +480,8 @@ function Stock() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-stock" value={{ q }} empty={{ q: '' }} onApply={(v) => setQ(String(v.q ?? ''))} />}
-        extra={<ScanButton testId="wh-stock-scan" onScan={setQ} />} />
+        extra={<><ScanButton testId="wh-stock-scan" onScan={setQ} />{countSwitch.data?.enabled && <Tip text={t('count.hint')}><button type="button" className="btn" aria-label={t('count.button')} data-testid="wh-count" onClick={() => setCount(true)}><ClipboardCheck size={16} aria-hidden />{t('count.button')}</button></Tip>}</>} />
+      {count && <StockCountSheet onClose={() => setCount(false)} />}
       <StockLots />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
       {receiving && <ReceiveDialog items={items} lotsOn={lotsOn} onClose={() => setReceiving(false)} />}

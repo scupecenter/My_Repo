@@ -209,6 +209,7 @@ const qcQualityOk = (q: Record<string, unknown> | undefined): boolean => q === u
   && (q.decision_sla_days === undefined || (Number.isInteger(q.decision_sla_days) && (q.decision_sla_days as number) >= 0 && (q.decision_sla_days as number) <= 365))
   && ['sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed'].every((k) => q[k] === undefined || (Number.isInteger(q[k]) && (q[k] as number) >= 0 && (q[k] as number) <= 100)));
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && qcQualityOk(f.quality) && Array.isArray(f.fields) && f.fields.length <= 30
+// WH-1: the stock count switch (in memory, reset with the module).
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
   && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && (x.qc === undefined || (x.type === 'check' && (x.required || x.qc.optional === true) && !(x.qc.optional && x.qc.severity === 'critical') && x.photo === 'required' && ['kcp', 'smart_qc'].includes(x.qc.kind) && ['critical', 'major', 'minor'].includes(x.qc.severity) && ['none', 'snag', 'ncr', 'snag_ncr'].includes(x.qc.on_fail) && typeof x.qc.blocking === 'boolean' && (!['snag', 'snag_ncr'].includes(x.qc.on_fail) || (/^[A-Z][A-Z0-9_]{1,30}$/.test(x.qc.snag_type_code ?? '') && ['CW', 'TE'].includes(x.qc.snag_scope ?? ''))) && (!['ncr', 'snag_ncr'].includes(x.qc.on_fail) || (['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'].includes(x.qc.ncr_stage ?? '') && Number.isInteger(x.qc.ncr_target_days) && (x.qc.ncr_target_days ?? -1) >= 0 && (x.qc.ncr_target_days ?? 366) <= 365)))) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
 
@@ -851,7 +852,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: power and fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الكهرباء والألياف المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -4555,6 +4556,21 @@ export const settingsHandlers = [
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
+  }),
+
+  // ------------------------------------------------- WH-1: warehouse stock count (migration 1461, contract 0.15.1461)
+  http.get(`${B}/warehouse/stock-count-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(scPublic()); }),
+  http.get(`${B}/settings/warehouse-stock-count`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scJson(), tag(SC.version)); }),
+  http.put(`${B}/settings/warehouse-stock-count`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    Object.assign(SC, { enabled: b.enabled, version: SC.version + 1 });
+    return HttpResponse.json(scJson(), tag(SC.version));
   }),
 
   // ------------------------------------------------------------------ freeze
