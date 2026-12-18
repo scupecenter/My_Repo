@@ -29,4 +29,11 @@ pub=$(awk '/^  [a-z]+:/{svc=$1} /^    ports:/{print svc}' "$C" | tr -d ':' | sor
 [[ $pub == "web " ]] && ok "only web publishes ports" || bad "services publishing ports: $pub"
 for v in pgdata storage anchors certs; do grep -qE "^  $v:" "$C" || bad "compose has no $v volume"; done
 ok "compose keeps data in named volumes"
+grep -q 'image: pgvector/pgvector:pg16' "$C" && ok "db image carries pgvector (migration 9735)" || bad "db image has no pgvector"
+grep -q 'migration-checksums.sh' "$HERE/Dockerfile.api" && ok "api image carries migration-checksums.sh for lib-migrate.sh" || bad "Dockerfile.api misses migration-checksums.sh"
+for v in SYSTEM_NGINX_SSL_CACHE SYSTEM_NGINX_API_ZONE SYSTEM_NGINX_AUTH_ZONE SYSTEM_NGINX_CONN_ZONE; do
+  grep -q "$v=" "$HERE/web-entrypoint.sh" || bad "web-entrypoint.sh does not pass $v"
+done
+ok "web entrypoint passes every nginx template value"
+grep -q 'limit_req_zone' "$HERE/web-entrypoint.sh" && grep -q 'limit_conn_zone' "$HERE/web-entrypoint.sh" && ok "web entrypoint defines the rate-limit zones" || bad "web entrypoint defines no zones"
 echo "docker config: all checks passed"

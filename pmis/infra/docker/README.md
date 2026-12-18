@@ -3,7 +3,7 @@
 A second way to run the same system on any server that has Docker with the Compose plugin. The Ubuntu installer
 (`tools/install/install-ubuntu.sh`) stays the main path and is the one with backups, virus scan and certificates from Let's Encrypt.
 
-Three containers: `db` (PostgreSQL 16), `api` (built from `apps/api`), `web` (the web app behind nginx, from the same template and security headers as the installer).
+Three containers: `db` (PostgreSQL 16 with pgvector, `pgvector/pgvector:pg16`, which migration 9735 requires), `api` (built from `apps/api`), `web` (the web app behind nginx, from the same template and security headers as the installer).
 A fourth one-shot container, `migrate`, runs before the API on every start. It uses the same library as the installer
 (`tools/install/lib-migrate.sh`): creates the application role, applies the migrations, refreshes the rights, loads the session key, records the
 deployment and creates the first System Admin when none exists.

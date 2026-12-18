@@ -5,7 +5,8 @@
 name: sham
 services:
   db:
-    image: postgres:16-bookworm
+    # pgvector image (PostgreSQL 16 + the vector extension migration 9735 requires)
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD:?run infra/docker/setup.sh}
