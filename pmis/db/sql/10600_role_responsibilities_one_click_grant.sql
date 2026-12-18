@@ -179,3 +179,23 @@ BEGIN
   IF NOT public.idm_profile_within_actor(p_profile) THEN RAISE EXCEPTION 'resulting profile is wider than your own rights' USING ERRCODE = 'insufficient_privilege'; END IF; -- post-state
   PERFORM public.idm_audit('profile_grants_set', 'permission_profile', p_profile::text, NULL, p_grants, p_reason);
 END $$;
+
+-- Nested-call EXECUTE re-asserted AFTER the redefinition above (CI 2026-12-18:
+-- one-click grant returned 403 action_forbidden). access_request_grant runs as
+-- its owner (pmis_definer, swept to sham_definer by 9403/app_grants) and calls
+-- idm_profile_set_grants, whose EXECUTE is not public: grant it to both owner
+-- role names, whichever exist, and re-assert owner + no PUBLIC execute here so
+-- nothing depends on grants made before the CREATE OR REPLACE above.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    ALTER FUNCTION idm_profile_set_grants(uuid, jsonb, text) OWNER TO pmis_identity_owner;
+  END IF;
+  REVOKE ALL ON FUNCTION idm_profile_set_grants(uuid, jsonb, text) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT EXECUTE ON FUNCTION idm_profile_set_grants(uuid, jsonb, text) TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION idm_profile_set_grants(uuid, jsonb, text) TO sham_definer;
+  END IF;
+END $$;
