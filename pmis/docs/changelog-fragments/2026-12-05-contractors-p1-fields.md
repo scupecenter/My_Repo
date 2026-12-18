@@ -1,0 +1,1 @@
+- Contractors P1 fields (migration 8010): contact email/phone/address, contract value/currency, bank name/account (licence numbers and capacity stay out, D26).
