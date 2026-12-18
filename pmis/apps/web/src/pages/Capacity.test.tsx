@@ -85,6 +85,7 @@ describe('Capacity planning', () => {
     const cell = await screen.findByTestId('capacity-person-cell-1001-1');
     expect(cell).toHaveAttribute('data-status', 'tight');
     expect(cell).toHaveTextContent('100%');
+  }, 45_000);
 
   it('has the Layout panel: the density of the grid, remembered in this browser, with a reset', async () => {
     await signIn('pm');

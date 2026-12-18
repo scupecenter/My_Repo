@@ -9,7 +9,7 @@ import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, type UserRefDto } from '../documents/task-view.service';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const putBody = z.object({

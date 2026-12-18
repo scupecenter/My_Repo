@@ -124,16 +124,14 @@ export function Capacity() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
-      } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
-      <div role="group" className="flex gap-2" aria-label={t('capacity.title')}>
-        {(['regions', 'people'] as const).map((k) => <button key={k} type="button" aria-pressed={view === k} className={`btn ${view === k ? 'btn-accent' : ''}`} data-testid={`capacity-view-${k}`} onClick={() => setView(k)}>{t(`capacity.view_${k}`)}</button>)}
-      </div>
-      {view === 'people' ? peopleBody() : body()}
       } tools={<>
         <LayoutPanel testid="capacity-layout" display={{ density: { value: density, options: DENSITIES, onChange: (v) => setDensity(v as Density) }, onReset: () => setDensity('normal') }} />
         <Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>
       </>} />
-      {body()}
+      <div role="group" className="flex gap-2" aria-label={t('capacity.title')}>
+        {(['regions', 'people'] as const).map((k) => <button key={k} type="button" aria-pressed={view === k} className={`btn ${view === k ? 'btn-accent' : ''}`} data-testid={`capacity-view-${k}`} onClick={() => setView(k)}>{t(`capacity.view_${k}`)}</button>)}
+      </div>
+      {view === 'people' ? peopleBody() : body()}
     </div>
   );
 }
