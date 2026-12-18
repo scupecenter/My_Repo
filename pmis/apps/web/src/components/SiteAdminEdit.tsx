@@ -8,6 +8,7 @@ import type { SiteCustomField } from '@/api/qc';
 import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
+import { CoordinatesEditor } from '@/components/CoordinatesEditor';
 import { useToast } from './Toast';
 
 /**
@@ -99,6 +100,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
             {txt('address', t('siteIdentity.address'))}
             {txt('latitude', t('siteIdentity.latitude'))}
             {txt('longitude', t('siteIdentity.longitude'))}
+            <CoordinatesEditor lat={form.latitude} lon={form.longitude} onChange={(la, lo) => setForm((f) => (f ? { ...f, latitude: la, longitude: lo } : f))} testid="site-admin" />
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteIdentity.region')}</span>
               <select className="input" data-testid="site-admin-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
                 {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
