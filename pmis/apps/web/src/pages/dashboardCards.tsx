@@ -4,7 +4,7 @@ import type { DashCtx } from "./dashboardCtx";
 import { card_site_map, card_f13, card_ops_procurement, card_pinned_views, card_ops_scurve, card_ops_permits_hse, card_ops_gecol_hlc, card_ops_contractors, card_ops_quality, card_ops_approvals, card_ops_finance, card_ops_compare, card_ops_phase, card_ops_changes, card_headline, card_pipeline, card_health_ps } from "./dashboardCards1";
 import { card_ps_detail, card_streams, card_sla, card_gates_issues_delay, card_counters, card_goals, card_regions } from "./dashboardCards2";
 import { card_region_health } from "./dashboardCards3";
-import { card_pinned_cards, card_activity_calendar, card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ops_invoices, card_ops_warehouse, card_ops_stale } from "./dashboardCards4";
+import { card_pinned_cards, card_activity_calendar, card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ops_invoices, card_ops_warehouse, card_ops_stale, card_ehs_ptw, card_attendance } from "./dashboardCards4";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { SlipsCard } from "./dashboardSlips";
 
@@ -24,6 +24,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     pinned_cards: card_pinned_cards(c),
     ops_scurve: card_ops_scurve(c),
     ops_permits_hse: card_ops_permits_hse(c),
+    ehs_ptw: card_ehs_ptw(c),
     ops_gecol_hlc: card_ops_gecol_hlc(c),
     ops_contractors: card_ops_contractors(c),
     ops_quality: card_ops_quality(c),
@@ -32,6 +33,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     activity_calendar: card_activity_calendar(c),
     ops_compare: card_ops_compare(c),
     hub_cards: card_hub_cards(c),
+    attendance: card_attendance(c),
     kpi_disciplines: card_kpi_disciplines(c),
     warehouse_stock: card_warehouse_stock(c),
     ops_phase: card_ops_phase(c),

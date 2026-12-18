@@ -4,7 +4,8 @@ import { CardPinToggle } from "./dashboardCardPins";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { DefaultFilterBar } from "./dashboardDefaultFilter";
-import { DashViewMenu } from "@/components/DashViewMenu";
+import { DASH_DENSITIES, type DashDensity } from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { PeriodCompareSelect } from "./dashboardPeriod";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { savePref } from "@/lib/localPref";
@@ -12,7 +13,7 @@ import { type ReactNode, Fragment } from "react";
 import { Link } from "react-router-dom";
 import { type ExportFormat } from "@/api/dashboard";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
-import { EmptyState } from "@/components/States";
+import { EmptyState, LoadingSkeleton } from "@/components/States";
 import { streamName } from "@/lib/streams";
 import { orderedVisible, type TabLayout, cellClass, effectiveLayout } from "./dashboardLayout";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -28,7 +29,7 @@ import { useDashCtx } from "./dashboardCtx";
 export function Dashboard() {
   const ctx = useDashCtx();
   if (ctx.errorView) return ctx.errorView;
-  const { shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
+  const { setDashPrefs, resetDashPrefs, shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
 
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
@@ -62,6 +63,7 @@ export function Dashboard() {
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
@@ -204,7 +206,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
@@ -265,7 +280,7 @@ export function Dashboard() {
               role="group"
               aria-label={t("dash.share_menu")}
               data-testid="dash-share-panel"
-              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
+              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 pop`}
             >
               <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
@@ -419,9 +434,7 @@ export function Dashboard() {
       )}
 
       {!d ? (
-        <p className="text-mute" role="status" data-testid="dash-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-loading" />
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}

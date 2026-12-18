@@ -7,6 +7,8 @@ import { HubCardsCard } from "./dashboardHubCards";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { WarehouseStockCard } from "./dashboardStock";
 import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { EhsPtwCard } from "./dashboardEhsPtw";
+import { AttendanceCard } from "./dashboardAttendance";
 
 export function card_pinned_cards(_c: DashCtx): ReactNode {
   return (
@@ -50,17 +52,30 @@ export function card_warehouse_stock(_c: DashCtx): ReactNode {
   );
 }
 
+export function card_ehs_ptw(_c: DashCtx): ReactNode {
+  return (
+    <>
+      {/* 0.15.4136 (ISDP-06): live Permit to Work, certificates and PPE figures in the caller's scope */}
+      <EhsPtwCard />
+    </>
+  );
+}
+
+export function card_attendance(_c: DashCtx): ReactNode {
+  return <AttendanceCard />;
+}
+
 export function card_ops_invoices(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsInvoicesCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsInvoicesCard ops={ops.data} compare={opsCompare} />;
 }
 
 export function card_ops_warehouse(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsWarehouseCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsWarehouseCard ops={ops.data} compare={opsCompare} />;
 }
 
 export function card_ops_stale(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsStaleCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsStaleCard ops={ops.data} compare={opsCompare} />;
 }

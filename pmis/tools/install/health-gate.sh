@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: wait for the API to report a healthy installation, or fail. Used by install-ubuntu.sh and update.sh after the API restarts.
+# Sham PMIS: wait for the API to report a healthy installation, or fail. Used by install-ubuntu.sh and update.sh after the API restarts.
 #   bash pmis/tools/install/health-gate.sh <api-port> [seconds]
 # Reads GET /api/v1/health from the API on 127.0.0.1 and requires: database ok, migrations ok, storage ok, status not down.
 # Mail, jobs, integrity and the PDF engine are printed, not required (mail and the PDF engine are optional, the rest report their own alerts).

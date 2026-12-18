@@ -1,12 +1,18 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { AutomationFlowsService } from './automation-flows.service';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
+import { jobEnabled } from './job-gate';
+import { AiService } from '../ai/ai.service';
+import { redactText } from '../ai/ai.client';
 
-export const JOB_HOUR = 2;
+const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
@@ -32,6 +38,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 4297 (I-1): automation rule actions executed by this run (notifications written plus proposals made plus PM drafts created) */
+  automationFlows?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -39,6 +47,15 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
+  aiRetentionDeleted?: number;
+  /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
+  pmoTicks?: number;
+  /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
+  aiAskMemoryDeleted?: number;
+  aiVisualExpired?: number;
+  /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
+  semanticTombstoned?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -91,7 +108,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly ai: AiService,
+    private readonly automation: AutomationFlowsService,
   ) {}
+
+  // (8078) external-channel digest + expiry state is held in the database; the doors decide everything.
 
   get enabled(): boolean {
     return this.config.jobsEnabled;
@@ -101,7 +122,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.config.jobsEnabled) return;
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
-    void this.runOnce();                                    // once at start-up; never blocks the listen
+    void this.runScheduled();                               // once at start-up; never blocks the listen
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
     void this.runPolicyTick();
@@ -116,6 +137,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     if (this.inflight) await this.inflight.catch(() => undefined);
+  }
+
+  /** The timer's door: the registry switch `daily` (8040) pauses the scheduled pass; the audited run-now door calls runOnce directly. */
+  async runScheduled(): Promise<DailyJobResult | null> {
+    if (!(await jobEnabled(this.db, 'daily'))) return null;
+    return this.runOnce();
   }
 
   /** Runs the job now. Never throws; returns null when another process holds the lock or the run failed. */
@@ -133,7 +160,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const run = await this.runs.start('daily');
     try {
       const result: DailyJobResult | null = await this.db.client.$transaction(async (tx): Promise<DailyJobResult | null> => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.daily_job')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.daily_job')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
@@ -154,12 +181,24 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const automated = await this.automationFlows();
+        if (automated > 0) result.automationFlows = automated;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const aiRetained = await this.aiRetention();
+        if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
+        const ticks = await this.pmoTicks();
+        if (ticks > 0) result.pmoTicks = ticks;
+        const askMemory = await this.aiAskMemory();
+        if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
+        const visual = await this.aiVisualRetention();
+        if (visual > 0) result.aiVisualExpired = visual;
+        const tombstoned = await this.semanticTombstones();
+        if (tombstoned > 0) result.semanticTombstoned = tombstoned;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -181,7 +220,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * 0530 (B1): the hourly step of the notification policy (setting notifications.policy): approval reminders and escalations, the no-holder alert, the idle-task alert and the
    * retention of old notices (database function notif_policy_tick), then, once the policy digest hour has come in the policy time zone, the approval digest (0362) and the
-   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws; null when it failed.
+   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws.
+   * The sales-readiness tick (9968) rides this hourly step but is independent of the notification_policy switch:
+   * it is judged only by its own sales_readiness registry row, so switching notifications off (or a failed/locked
+   * policy tick) never blocks license-expiry notices, the audit seal or retention.
    */
   runPolicyTick(): Promise<PolicyTickResult | null> {
     if (this.policyInflight) return this.policyInflight;
@@ -192,22 +234,32 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
-  /** FR-8 (migration 1097): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
-  private async jobEnabled(code: string): Promise<boolean> {
-    try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
-      return r[0]?.on !== false;
-    } catch {
-      return true;
-    }
+  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
+  private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
+    return jobEnabled(this.db, code);
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
+    const result: PolicyTickResult = {};
+    if (await this.jobEnabled('notification_policy')) {
+      const policy = await this.notificationPolicyStep();
+      if (policy) Object.assign(result, policy);
+    }
+    // 9968: sales-readiness expiry notices, audit seal and retention through
+    // the one central tick (sales_readiness_tick), independent of the
+    // notification_policy switch above; its own registry switch is seeded
+    // OFF, so this costs one gate read until an admin activates it.
+    const sales = await this.salesReadinessTick();
+    if (sales > 0) result.salesReadiness = sales;
+    return result;
+  }
 
-    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
+  /** The notification-policy part of the hourly step; null when its tick failed or was locked. */
+  private async notificationPolicyStep(): Promise<PolicyTickResult | null> {
+    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.notification_policy')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
@@ -217,6 +269,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
+      // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
+      const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
+      if (quiet > 0) counts = { ...counts, quietSummary: Number(quiet) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -225,6 +280,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
+    // AUTO (SLA breach within the hour): the escalation notices of 0165 also run in this hourly step, not only at the daily hour. Same function, same job switch
+    // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
+    const escalated = await this.slaEscalations();
+    if (escalated > 0) result.slaEscalations = escalated;
+    const semantic = await this.semanticIngest();
+    if (semantic > 0) result.semanticIndexed = semantic;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -233,7 +294,79 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
     }
+    // 8078: the external-channel email bridge runs on every tick, independent of the in-app digest hour: guests whose
+    // cadence is due get their digest mail, then guests whose access lifetime ran out leave their channels. Never throws.
+    const external = await this.externalBridgeTick();
+    if (external > 0) result.externalDigests = external;
+    // 8080: the Ask retention sweep on every tick; the door reads the setting itself, so an untouched switch costs one
+    // cheap call. Never throws.
+    await this.askRetentionTick();
     return result;
+  }
+
+  /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
+   * backup/export journal retention) through the central hourly step; no parallel engine. The
+   * sales_readiness registry switch is seeded OFF (declared activation lock). Never throws. */
+  private async salesReadinessTick(): Promise<number> {
+    if (!(await this.jobEnabled('sales_readiness'))) return 0;
+    const n = await this.runs.run('sales_readiness', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT sales_readiness_tick() AS t`;
+      return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('sales readiness tick failed');
+      await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design
+   * docs/spec/connect-ask.md). */
+  private async askRetentionTick(): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('ask_retention'));
+        await tx.$executeRaw`SELECT ask_retention_sweep()`;
+      });
+    } catch (e) {
+      this.log.warn(`ask retention sweep failed: ${(e as Error).message}`);
+    }
+  }
+
+  /** 8078: one pass of the external-channel email bridge: a digest mail per due guest + channel, then the access sweep.
+   * The doors read the switch themselves, so a switched-off bridge costs one cheap call. Returns mails queued. */
+  private async externalBridgeTick(): Promise<number> {
+    let mailed = 0;
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('external_digest'));
+        const due = await tx.$queryRaw<{ r: { user_id: string; email: string; display_name: string; channel_id: string; channel: string; messages: { author: string; body: string }[] | null } }[]>`SELECT msg_external_digest_due() AS r`;
+        for (const row of due) {
+          const d = row.r;
+          const msgs = (d.messages ?? []).slice(-20);
+          const body = `Hello ${d.display_name},
+
+New messages in the external channel "${d.channel}":
+
+`
+            + msgs.map((m) => `${m.author}: ${m.body}`).join('\n')
+            + `
+
+Open the app or reply to this email to answer.
+
+رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
+`;
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham PMIS: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          mailed += 1;
+        }
+        await tx.$executeRaw`SELECT msg_external_expire_due()`;
+      });
+    } catch (e) {
+      this.log.warn(`external bridge tick failed: ${(e as Error).message}`);
+      return 0;
+    }
+    return mailed;
   }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
@@ -249,16 +382,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
   private async snapshot(): Promise<number> {
+    if (!(await this.jobEnabled('dashboard_snapshot'))) return 0;
+    const run = await this.runs.start('dashboard_snapshot');
     try {
-      return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.dashboard_snapshot')) AS ok`;
-        if (!lock[0]?.ok) return 0;
+      const n = await this.db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.dashboard_snapshot')) AS ok`;
+        if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'dashboard_snapshot');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT dash_snapshot_weekly() AS n`;
         return Number(r[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 120_000 });
+      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
+      return n ?? 0;
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(run, 'failed', null, message);
       this.log.warn(`dashboard snapshot failed: ${message}`);
       await this.syslog.write('error', 'dashboard snapshot failed', { error: message });
       return 0;
@@ -268,18 +406,22 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** P4b (migration 0061): contractors_daily_alerts in its own transaction and lock; a failure is logged and leaves the other steps alone. */
   private async contractorAlerts(): Promise<number> {
     if (!(await this.jobEnabled('contractor_alerts'))) return 0;
+    const run = await this.runs.start('contractor_alerts');
     try {
-      return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.contractor_alerts')) AS ok`;
-        if (!lock[0]?.ok) return 0;
+      const n = await this.db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.contractor_alerts')) AS ok`;
+        if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
         // 0745: the same alert for the documents and certificates of a company (company_documents_daily_alerts)
         const d = await tx.$queryRaw<{ n: number }[]>`SELECT company_documents_daily_alerts() AS n`;
         return Number(r[0]?.n ?? 0) + Number(d[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 60_000 });
+      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
+      return n ?? 0;
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(run, 'failed', null, message);
       this.log.warn(`contractor alerts failed: ${message}`);
       await this.syslog.write('error', 'contractor alerts failed', { error: message });
       return 0;
@@ -289,16 +431,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
   private async slaEscalations(): Promise<number> {
     if (!(await this.jobEnabled('sla_escalation'))) return 0;
+    const run = await this.runs.start('sla_escalation');
     try {
-      return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.sla_escalation')) AS ok`;
-        if (!lock[0]?.ok) return 0;
+      const n = await this.db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.sla_escalation')) AS ok`;
+        if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'sla_escalation');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
         return Number(r[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 60_000 });
+      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
+      return n ?? 0;
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(run, 'failed', null, message);
       this.log.warn(`sla escalation failed: ${message}`);
       await this.syslog.write('error', 'sla escalation failed', { error: message });
       return 0;
@@ -311,6 +457,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
    * and an audit row written by the database; a failure is logged and leaves the other steps alone.
    */
   private async calendarYearReset(): Promise<number> {
+    if (!(await this.jobEnabled('calendar_year_reset'))) return 0;
     const n = await this.runs.run('calendar_year_reset', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT cal_official_confirmed_reset() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('calendar year reset failed');
@@ -335,6 +482,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0342: the generic alert rules, in-app notifications only; alert_rules_run finds the targets of the day and writes one notification per
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
   private async alertRules(): Promise<number> {
+    if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
       const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
@@ -354,10 +502,37 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */
   private async linkTriggers(): Promise<number> {
+    if (!(await this.jobEnabled('link_triggers'))) return 0;
     const n = await this.runs.run('link_triggers', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT link_triggers_run() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4297 (I-1): the automation rules: trigger + conditions + actions. The service narrows the pending targets with the compiled conditions and
+   * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * A failure is logged and leaves the other steps alone. */
+  private async automationFlows(): Promise<number> {
+    if (!(await this.jobEnabled('automation_flows'))) return 0;
+    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    if (n === null) {
+      this.log.warn('automation rules failed');
+      await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** PMO bundle J-2 (0.15.9673): the six PMO ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due). All ticks are OFF when seeded, so nothing runs until a System Admin switches one on; runtime activation happens only in the isolated test environment later. A failure is logged and leaves the other steps alone. */
+  private async pmoTicks(): Promise<number> {
+    if (!(await this.jobEnabled('pmo_ticks'))) return 0;
+    const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
+      this.log.warn('pmo ticks failed');
+      await this.syslog.write('error', 'pmo ticks failed', {});
       return 0;
     }
     return n;
@@ -382,6 +557,144 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1662: the daily retention sweep of the AI per-use audit; rows older than ai.config retention_days are deleted. Idempotent by nature. */
+  private async aiRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_retention'))) return 0;
+    const n = await this.runs.run('ai_retention', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_retention_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai retention sweep failed');
+      await this.syslog.write('error', 'ai retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
+  private async aiAskMemory(): Promise<number> {
+    if (!(await this.jobEnabled('ai_ask_memory'))) return 0;
+    const n = await this.runs.run('ai_ask_memory', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_ask_memory_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai ask memory sweep failed');
+      await this.syslog.write('error', 'ai ask memory sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12234 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
+  private async aiVisualRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_visual_retention'))) return 0;
+    const n = await this.runs.run('ai_visual_retention', async (tx) => {
+      const r = (await tx.$queryRaw<{ r: { expired?: number; escalated?: number; purged?: number } }[]>`SELECT ai_visual_tick() AS r`)[0]?.r;
+      return Number(r?.expired ?? 0) + Number(r?.escalated ?? 0) + Number(r?.purged ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('ai visual retention sweep failed');
+      await this.syslog.write('error', 'ai visual retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /**
+   * 9735 (ITEM-ASK-SEMANTIC-INDEX): the hourly ingestion of the semantic index, one tick per source kind. A tick is
+   * inert while its source switch in ai.semantic is off (the registry row exists so Settings shows it like every tick;
+   * the source switch is the real gate). At this head only the documents module exists; the other kinds' ticks are
+   * no-ops until their modules land (the Connect M-chain). Chunk text is the same field set the AI reader would show a
+   * fully-entitled reader, minus the masked fields of privacy.masked_fields (scope ai), with the redact[] list applied
+   * before embedding. Every embedding call is an audited ai_calls row (feature semantic_index) under the job context.
+   */
+  private async semanticIngest(): Promise<number> {
+    let total = 0;
+    total += await this.semanticIngestDocuments();
+    // messages / mail / calendar / dashboards: no backing module at this head; the doors are generic and ready.
+    return total;
+  }
+
+  private async semanticIngestDocuments(): Promise<number> {
+    if (!(await this.jobEnabled('ai_semantic_ingest_documents'))) return 0;
+    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
+    const cfg = cfgRows[0]?.c;
+    if (!cfg?.features?.semantic_index) return 0;
+    const semRows = await this.db.tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
+    const sem = semRows[0]?.s;
+    if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
+    if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
+      await this.db.tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
+      return 0;
+    }
+    const chunkChars = sem.chunk_chars ?? 1200;
+    const overlap = sem.chunk_overlap ?? 120;
+    const n = await this.runs.run('ai_semantic_ingest_documents', async (tx) => {
+      const st = (await tx.$queryRaw<{ s: { sources?: Record<string, { last_seen_at?: string | null }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      const wm = st?.sources?.document?.last_seen_at ? new Date(st.sources.document.last_seen_at) : new Date(0);
+      const maskedRows = await tx.$queryRaw<{ m: string[] }[]>`SELECT masked_fields_for('ai'::text) AS m`;
+      const masked = new Set(maskedRows[0]?.m ?? []);
+      const docs = await tx.$queryRaw<
+        { id: string; original_name: string; doc_type: string; code: string; status: string; version: number; mime_type: string; size_bytes: bigint | number; uploaded_at: Date; approved_date: Date | null; valid_to: Date | null; site_code: string | null; site_id: string | null }[]
+      >`SELECT f.id::text, f.original_name, dt.name_en AS doc_type, dt.code, sl.status::text, f.version,
+                f.mime_type, f.size_bytes, f.uploaded_at, f.approved_date, sl.valid_to, s.site_code, sl.site_id::text
+           FROM document_files f
+           JOIN document_slots sl ON sl.id = f.slot_id
+           JOIN document_types dt ON dt.id = sl.doc_type_id
+           LEFT JOIN sites s ON s.id = sl.site_id
+          WHERE f.is_current AND f.withdrawn_at IS NULL AND f.uploaded_at > ${wm}
+          ORDER BY f.uploaded_at ASC
+          LIMIT 50`;
+      let upserted = 0;
+      let seen = wm;
+      for (const d of docs) {
+        const all: [string, string | number | null][] = [
+          ['original_name', d.original_name], ['doc_type', d.doc_type], ['doc_type_code', d.code], ['status', d.status],
+          ['version', d.version], ['mime_type', d.mime_type], ['size_bytes', Number(d.size_bytes)],
+          ['uploaded_at', d.uploaded_at.toISOString()], ['approved_date', d.approved_date ? d.approved_date.toISOString().slice(0, 10) : null],
+          ['valid_to', d.valid_to ? d.valid_to.toISOString().slice(0, 10) : null], ['site_code', d.site_code],
+        ];
+        const text = redactText(all.filter(([code]) => !masked.has(code)).map(([code, v]) => `${code}: ${v ?? ''}`).join('\n'), cfg.redact ?? []);
+        const chunks: string[] = [];
+        for (let at = 0; at < text.length; at += chunkChars - overlap) chunks.push(text.slice(at, at + chunkChars));
+        const rows: { source_kind: string; source_id: string; chunk_seq: number; content: string; embedding: string; region_id: string | null; source_updated_at: string }[] = [];
+        for (let i = 0; i < chunks.length; i++) {
+          const vector = await this.ai.runEmbeddings(chunks[i]!);
+          rows.push({ source_kind: 'document', source_id: d.id, chunk_seq: i, content: chunks[i]!, embedding: `[${vector.join(',')}]`, region_id: d.site_id, source_updated_at: d.uploaded_at.toISOString() });
+        }
+        for (let at = 0; at < rows.length; at += 500) {
+          upserted += Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_semantic_upsert(${JSON.stringify(rows.slice(at, at + 500))}::jsonb) AS n`)[0]?.n ?? 0);
+        }
+        if (d.uploaded_at > seen) seen = d.uploaded_at;
+      }
+      const after = (await tx.$queryRaw<{ s: { sources?: Record<string, { indexed_count?: number }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      await tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'ok'::text, ${after?.sources?.document?.indexed_count ?? 0}::int, ${seen.toISOString()}::timestamptz)`;
+      return upserted;
+    });
+    if (n === null) {
+      this.log.warn('ai semantic documents ingestion failed');
+      await this.syslog.write('error', 'ai semantic documents ingestion failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9735: the daily tombstone sweep: chunks whose source vanished are forgotten (documents only at this head). */
+  private async semanticTombstones(): Promise<number> {
+    if (!(await this.jobEnabled('ai_semantic_tombstones'))) return 0;
+    const n = await this.runs.run('ai_semantic_tombstones', async (tx) => {
+      const ids = await tx.$queryRaw<{ id: string }[]>`SELECT ai_semantic_indexed_ids('document'::text) AS id`;
+      let gone = 0;
+      for (const { id } of ids) {
+        const alive = await tx.$queryRaw<{ ok: boolean }[]>`SELECT EXISTS (SELECT 1 FROM document_files f WHERE f.id = ${id}::uuid AND f.is_current AND f.withdrawn_at IS NULL) AS ok`;
+        if (!alive[0]?.ok) gone += Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_semantic_forget('document'::text, ${id}::text) AS n`)[0]?.n ?? 0);
+      }
+      return gone;
+    });
+    if (n === null) {
+      this.log.warn('ai semantic tombstone sweep failed');
+      await this.syslog.write('error', 'ai semantic tombstone sweep failed', {});
       return 0;
     }
     return n;
@@ -428,7 +741,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const at = nextRunAt(new Date(), await this.timeZone(), jobHour('daily'));
     this.nextRun = at;
     this.timer = setTimeout(() => {
-      void this.runOnce().finally(() => this.scheduleNext());
+      void this.runScheduled().finally(() => this.scheduleNext());
     }, Math.max(1_000, at.getTime() - Date.now()));
     this.timer.unref();
   }
