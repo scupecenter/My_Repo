@@ -10447,7 +10447,12 @@
     "custom_auth_header": "Auth header name",
     "custom_payload": "Payload template (JSON, {text} {to} {sender} {title} {event} {link} {at} {key})",
     "custom_events": "Events (comma separated)",
-    "custom_max_text": "Maximum text length"
+    "custom_max_text": "Maximum text length",
+    "kind_slack": "Slack",
+    "kind_teams": "Microsoft Teams",
+    "format_slack": "Slack",
+    "format_teams": "Microsoft Teams",
+    "format_signed": "Signed webhook"
   },
   "sms": {
     "title": "SMS",
@@ -17417,7 +17422,28 @@
     "ent_document": "Document",
     "kind_teams": "Team chat",
     "desc_teams": "Post messages and cards to a team channel, and receive channel events.",
-    "team_name": "Team name"
+    "team_name": "Team name",
+    "kind_slack": "Channel chat",
+    "desc_slack": "Post messages to a channel, receive channel events, connect OAuth and test the connection.",
+    "workspace_name": "Workspace name",
+    "base_url": "API base URL",
+    "oauth_client_id": "OAuth client ID",
+    "oauth_redirect_uri": "OAuth redirect URI",
+    "oauth_scopes": "OAuth scopes",
+    "ev_decision_recorded": "Decision recorded",
+    "ev_decision_approved": "Decision approved",
+    "ent_decision": "Decision",
+    "ent_meeting": "Meeting",
+    "slack_note": "Enter the channel and the secret envelope, enable, test the connection, then connect OAuth if a bot token is needed. Queued messages are sent automatically.",
+    "test_connection": "Test connection",
+    "test_ok": "Connection test passed",
+    "test_failed": "Connection test failed",
+    "oauth_connect": "Connect OAuth",
+    "channels": "List channels",
+    "dispatch": "Send queued now",
+    "channel_default": "Configured channel",
+    "thread_ts": "Thread timestamp (reply)",
+    "message_text": "Message text"
   },
   "projects": {
     "picker_title": "Choose a project",

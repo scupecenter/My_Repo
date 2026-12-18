@@ -788,7 +788,7 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard', 'POST /inbound/:code/files',
       'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
       'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push',
-      'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages', 'POST /integrations/teams/webhook',
+      'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages', 'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test', 'GET /settings/integrations/external/slack/channels', 'POST /settings/integrations/external/slack/oauth/start', 'POST /settings/integrations/external/slack/dispatch', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events', 'POST /integrations/slack/interactions', 'GET /integrations/slack/oauth/callback', 'POST /integrations/teams/webhook',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',

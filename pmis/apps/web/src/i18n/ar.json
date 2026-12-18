@@ -10511,7 +10511,12 @@
     "custom_auth_header": "اسم ترويسة المصادقة",
     "custom_payload": "قالب الحمولة (JSON، {text} {to} {sender} {title} {event} {link} {at} {key})",
     "custom_events": "الأحداث (مفصولة بفواصل)",
-    "custom_max_text": "الحد الأقصى لطول النص"
+    "custom_max_text": "الحد الأقصى لطول النص",
+    "kind_slack": "Slack",
+    "kind_teams": "Microsoft Teams",
+    "format_slack": "Slack",
+    "format_teams": "Microsoft Teams",
+    "format_signed": "ويب هوك موقّع"
   },
   "sms": {
     "title": "الرسائل القصيرة",
@@ -17551,7 +17556,28 @@
     "ent_document": "مستند",
     "kind_teams": "دردشة الفريق",
     "desc_teams": "انشر رسائل وبطاقات في قناة الفريق، واستقبل أحداث القناة.",
-    "team_name": "اسم الفريق"
+    "team_name": "اسم الفريق",
+    "kind_slack": "دردشة القناة",
+    "desc_slack": "انشر رسائل في قناة، واستقبل أحداث القناة، واربط OAuth واختبر الاتصال.",
+    "workspace_name": "اسم مساحة العمل",
+    "base_url": "عنوان API الأساسي",
+    "oauth_client_id": "معرّف عميل OAuth",
+    "oauth_redirect_uri": "عنوان إعادة توجيه OAuth",
+    "oauth_scopes": "نطاقات OAuth",
+    "ev_decision_recorded": "تسجيل قرار",
+    "ev_decision_approved": "اعتماد قرار",
+    "ent_decision": "قرار",
+    "ent_meeting": "اجتماع",
+    "slack_note": "أدخل القناة وظرف السر، وفعّل، واختبر الاتصال، ثم اربط OAuth عند الحاجة إلى رمز بوت. الرسائل في الطابور تُرسل تلقائيًا.",
+    "test_connection": "اختبار الاتصال",
+    "test_ok": "نجح اختبار الاتصال",
+    "test_failed": "فشل اختبار الاتصال",
+    "oauth_connect": "ربط OAuth",
+    "channels": "قائمة القنوات",
+    "dispatch": "إرسال الطابور الآن",
+    "channel_default": "القناة المضبوطة",
+    "thread_ts": "طابع الخيط (رد)",
+    "message_text": "نص الرسالة"
   },
   "projects": {
     "picker_title": "اختر مشروعا",
