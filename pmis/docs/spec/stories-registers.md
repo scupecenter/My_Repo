@@ -89,7 +89,7 @@ Each register is a separate module with its own menu (owner-answers-2026-11-04.m
 ## RG-RSK Risk Register (D3, D42, D70)
 - **Given** a risk with Probability and Impact
   **When** it is saved
-  **Then** Score = P × I, and Level = Critical if ≥ 15, High if ≥ 10, Medium if ≥ 5, otherwise Low.
+  **Then** Score = P × I, and Level = Critical for 20 to 25, High for 10 to 16, Medium for 5 to 9, Low for 1 to 4 (owner decision of 2026-12-05; 17 to 19 cannot occur and belong to no band).
 - **Given** that Next Review Date is earlier than today and Status is not Closed
   **When** the list is shown
   **Then** the date is shown in red.
