@@ -11,7 +11,6 @@ import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
-import { StaffRegistry } from '@/pages/StaffRegistry';
 import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
@@ -208,7 +207,6 @@ function staffRoutes() {
           <Route path="admin/users/:userId" element={<UserDetailPage />} />
           <Route path="admin/online" element={<Users />} />
           <Route path="admin/assignments" element={<Assignments />} />
-          <Route path="admin/staff-registry" element={<StaffRegistry />} />
           <Route path="admin/roles" element={<Roles />} />
           <Route path="admin/profiles" element={<Profiles />} />
           <Route path="admin/groups" element={<Groups />} />
