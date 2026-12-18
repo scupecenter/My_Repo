@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 import type { StockMovement } from './types';
 
 /** WH-1 (migration 1461, contract 0.15.1461): warehouse stock count. A draft: the switch is off by default. */
-export interface StockCountPublic { enabled: boolean }
+interface StockCountPublic { enabled: boolean }
 export interface StockCountSetting extends StockCountPublic { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
 
 /** The switch, for any signed-in user. While it is off (or not loaded) the screens show no count button. */
