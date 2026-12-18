@@ -1,0 +1,1 @@
+- Commercial P1 fields (migration 4144): invoices currency/tax/payment/approval; BOQ currency/revision/line status/total/measured qty; warranty DLP dates, claim money, retention, reminder; tools purchase/location/warranty/certificate/maintenance.
