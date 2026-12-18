@@ -164,9 +164,20 @@ export class ApprovalsService {
       return item;
     });
     if (groupOnly === true) items = items.filter((i) => i.via_group !== undefined);
+    // ISO-DEEP-F-NEG-10: site-creation drafts waiting for approval are discoverable from the
+    // Approvals queue too (approvers who can act + the creator seeing their own pending site).
+    const siteDrafts = await this.db.tx.$queryRaw<{ id: string; site_code: string; region_id: number; created_by: string; submitted_at: Date | null; created_at: Date }[]>(Prisma.sql`
+      SELECT d.id::text AS id, d.site_code, d.region_id, d.created_by::text AS created_by, d.submitted_at, d.created_at
+      FROM site_drafts d
+      WHERE d.status = 'in_approval'
+        AND (d.created_by = ${me}::uuid OR 'approve' = ANY(site_draft_actions(d.id)))
+        ${regions === null ? Prisma.empty : Prisma.sql`AND d.region_id = ANY(${regions}::int[])`}
+      ORDER BY d.created_at, d.id LIMIT 200`);
     const last = page[page.length - 1];
     const lastExtra = last ? extras.find((e) => e.id === last.id) : undefined;
-    return { items, page: { limit, next_cursor: rows.length > limit && lastExtra ? encodeCursor([lastExtra.ts, lastExtra.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    return { items, page: { limit, next_cursor: rows.length > limit && lastExtra ? encodeCursor([lastExtra.ts, lastExtra.id]) : null }, counts,
+      site_drafts_waiting: { count: siteDrafts.length, items: siteDrafts.map((d) => ({ id: d.id, site_code: d.site_code, region_id: d.region_id, mine: d.created_by === me, waiting_since: d.submitted_at ?? d.created_at })) },
+      ...(pasted ? { search: pasted } : {}) };
   }
 
   private intList(q: Record<string, unknown>, key: string): number[] {
