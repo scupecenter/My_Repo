@@ -158,18 +158,30 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await errCode(api.get('/settings/mail-policy'))).toBe('403:action_forbidden');
   });
 
-  it('document expiry notices: off by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
+  it('approval limits: empty by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
     await signIn('pm');
+    const cur = await api.get<{ rows: unknown[]; version: number; can_edit: boolean }>('/settings/approvals/limits');
+    expect(cur).toMatchObject({ rows: [], can_edit: true });
+    const row = { register_key: 'permits_hse', role: 'Safety Officer', level: 1, max_amount: 5000, amount_field: 'amount' };
+    expect(await errCode(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    const errs = await errBody(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [{ ...row, level: 9, max_amount: -1 }], reason: 'A bad limit' } }));
+    expect(errs).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/rows/0/level' }), expect.objectContaining({ path: '/rows/0/max_amount' })]));
+    const saved = await api.put<{ rows: unknown[]; version: number }>('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'Set a first limit' } });
+    expect(saved).toMatchObject({ rows: [row], version: cur.version + 1 });
+    await signIn('engineer');
+    expect(await api.get('/settings/approvals/limits')).toMatchObject({ can_edit: false });
+  });
+
+  it('document expiry notices: off by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
     const cur = await api.get<{ enabled: boolean; lead_days: number[]; version: number; can_edit: boolean }>('/settings/expiry/documents');
     expect(cur).toMatchObject({ enabled: false, lead_days: [30, 14, 7], can_edit: true });
     const ok = { enabled: true, lead_days: [45, 7], repeat_days: 7, types: ['RF1'] };
     expect(await errCode(api.put('/settings/expiry/documents', { version: cur.version, body: { ...ok, reason: 'No step-up yet' } }))).toBe('401:step_up_required');
-    await stepUpDone();
     const errs = await errBody(api.put('/settings/expiry/documents', { version: cur.version, body: { ...ok, lead_days: [7, 7], repeat_days: 400, types: ['nope'], reason: 'A bad setting' } }));
     expect(errs).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/lead_days/1' }), expect.objectContaining({ path: '/repeat_days' }), expect.objectContaining({ path: '/types/0' })]));
     const saved = await api.put<{ enabled: boolean; lead_days: number[]; version: number }>('/settings/expiry/documents', { version: cur.version, body: { ...ok, reason: 'Turn it on' } });
     expect(saved).toMatchObject({ enabled: true, lead_days: [7, 45], version: cur.version + 1 });
-    await signIn('engineer');
     expect(await api.get('/settings/expiry/documents')).toMatchObject({ can_edit: false });
   });
 

@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 const putSchema = z
   .object({
@@ -38,12 +38,12 @@ interface DocsJson {
  */
 @Injectable()
 export class ExpiryDocumentsService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly door: DbDoorService, private readonly stepUp: StepUpService) {}
 
   private async dto(j: DocsJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
+      const u = await this.door.queryRows<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
     }
     return { ...j, updated_by };
@@ -51,7 +51,7 @@ export class ExpiryDocumentsService {
 
   /** GET /settings/expiry/documents */
   async get() {
-    const r = await this.db.tx.$queryRaw<{ j: DocsJson }[]>(Prisma.sql`SELECT expiry_documents_json() AS j`);
+    const r = await this.door.queryRows<{ j: DocsJson }[]>(Prisma.sql`SELECT expiry_documents_json() AS j`);
     return this.dto(r[0]!.j);
   }
 
@@ -60,7 +60,7 @@ export class ExpiryDocumentsService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const { reason, ...b } = parse(putSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: DocsJson }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ j: DocsJson }[]>(Prisma.sql`
       SELECT admin_save_expiry_documents(${JSON.stringify(b)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
