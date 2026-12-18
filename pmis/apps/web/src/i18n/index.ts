@@ -1,23 +1,43 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './en.json';
-import ar from './ar.json';
 import { withArabicPlurals } from './arPlurals';
 
 type Locale = 'en' | 'ar';
 const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
 
+// English is the fallback and the default first paint, so it stays in the entry chunk. The Arabic
+// catalogue is the same size again and is only needed when Arabic is the chosen language, so it
+// loads as its own chunk (N-020): an English /login never downloads or parses it, and an Arabic
+// boot awaits ensureLocale before first render (main.tsx), so no screen paints in the wrong
+// language. Tests register the Arabic bundle synchronously in test/setup.ts instead.
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: withArabicPlurals(ar) } },
+  resources: { en: { translation: en } },
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
 });
 
-/** Sets lang + dir on <html>; logical CSS does the rest. */
-export function applyLocale(l: Locale) {
+let arabicLoad: Promise<void> | null = null;
+/** Loads the Arabic catalogue chunk once and switches to it; English needs no load. */
+export function ensureLocale(l: Locale): Promise<void> {
+  if (l === 'en') return i18n.changeLanguage('en').then(() => undefined);
+  // Already-registered bundle (tests register it synchronously in test/setup.ts): switch now,
+  // synchronously, exactly as when both catalogues were in the entry chunk.
+  if (i18n.hasResourceBundle('ar', 'translation')) {
+    void i18n.changeLanguage('ar');
+    return Promise.resolve();
+  }
+  arabicLoad ??= import('./ar.json').then((m) => {
+    i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true);
+  });
+  return arabicLoad.then(() => i18n.changeLanguage('ar')).then(() => undefined);
+}
+
+/** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
+export function applyLocale(l: Locale): Promise<void> {
   localStorage.setItem('sham.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  void i18n.changeLanguage(l);
+  return ensureLocale(l);
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'sham.theme.system';

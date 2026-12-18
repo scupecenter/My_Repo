@@ -7,26 +7,32 @@ import { setPasswordChangeHandler } from '@/api/client';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
+import { safeNext } from '@/lib/nextPath';
+import { guestAssignment } from '@/lib/guestAssignment';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
-import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
-import { Portal, guestAssignment } from '@/pages/Portal';
-import { EnginesHubPage } from '@/pages/EnginesHubPage';
+import { Portal } from '@/pages/Portal';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
-import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
 import { EmployeeId } from '@/pages/EmployeeId';
-import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
-import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { Pending } from '@/pages/Pending';
+import { Login, USE_MOCKS } from '@/pages/Login';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
-/* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+/* Staff-shell and secondary screens load as their own chunk when their route opens (N-020);
+ * the boot-path screens (login, session gates, shell, home, portal) stay in the entry chunk,
+ * never lazy, so first paint and the session gate never wait on a chunk. Every Routes block
+ * sits inside a Suspense boundary with a fixed-size skeleton, never a blank page. */
+const EnginesHubPage = lazy(() => import('@/pages/EnginesHubPage').then((m) => ({ default: m.EnginesHubPage })));
+const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
+const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
+const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
+const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));

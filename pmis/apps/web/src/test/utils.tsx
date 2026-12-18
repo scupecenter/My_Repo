@@ -9,6 +9,7 @@ import { StepUpProvider } from '@/components/StepUp';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { ToastProvider } from '@/components/Toast';
 import { api, setCsrfToken } from '@/api/client';
+import { registerQueryClient } from '@/test/queryClients';
 
 export async function signIn(account: 'pm' | 'engineer' | 'reviewer' | 'auditor' | 'newbie' | 'pending' | 'guest' = 'pm') {
   await api.post('/__mock/signin', { body: { account } });
@@ -18,7 +19,7 @@ export async function signIn(account: 'pm' | 'engineer' | 'reviewer' | 'auditor'
 
 export function renderApp(ui: ReactElement, { route = '/', locale = 'en' as 'en' | 'ar' } = {}) {
   applyLocale(locale);
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = registerQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return { qc, ...render(
     <QueryClientProvider client={qc}><MemoryRouter initialEntries={[route]} useTransitions={false}><ToastProvider><StepUpProvider><UnsavedGuardProvider>{ui}</UnsavedGuardProvider></StepUpProvider></ToastProvider></MemoryRouter></QueryClientProvider>,
   ) };
