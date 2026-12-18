@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
+import { AttendanceClockCard } from './AttendanceClockCard';
+import { AiRecordPreview } from '@/components/AiRecordPreview';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
 import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';
@@ -18,6 +20,7 @@ import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
 import { TaskChecklistPanel } from './TaskChecklist';
+import { VoiceNotes } from './VoiceNotes';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -29,6 +32,7 @@ import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { LabelPicker } from './LabelPicker';
 import { LoadingSkeleton } from './States';
 
@@ -122,6 +126,8 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
       </header>
       <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }, { id: 'checklist', label: t('tchk.tab') }]} />
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <AttendanceClockCard siteId={task.site_id} />
+        <AiRecordPreview kind="task" id={task.id} />
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
         {task.last_return_note && task.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="drawer-return-note">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
@@ -134,6 +140,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         {task.holder_absent && <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-absent"><UserX size={16} />{t('drawer.absent')}</div>}
 
         <div {...panelProps('data', tab)} className="space-y-4">
+        <AskAboutRecordButton kind="task" id={task.id} />
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
         <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>
@@ -187,7 +194,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <DocSlots task={task} edit={edit} />
         </section>
         <EntityRelated kind="task" id={task.id} />
-        <div {...panelProps('comments', tab)}><Comments task={task} /></div>
+        <div {...panelProps('comments', tab)}><Comments task={task} />{tab === 'comments' && <VoiceNotes targetType="task" targetId={task.id} />}</div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
