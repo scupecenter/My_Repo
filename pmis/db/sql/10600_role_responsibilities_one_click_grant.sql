@@ -115,3 +115,17 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('one_click_grant_applied', 'setting', 'access_request.one_click_grant',
         jsonb_build_object('enabled', false, 'notify_requester', true),
         'Migration 10600: one-click access grant (N-045, DAY1-18/K-4) seeded off; the grant door and the setting door are live.');
+
+-- The key is declared in the central settings registry (9639), so completeness stays empty.
+SELECT set_config('app.region_ids', '*', true);
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('access_request.one_click_grant', 'access_request', 'object', '{"enabled": false, "notify_requester": true, "version": 0}'::jsonb,
+   'admin_set_one_click_grant', '/admin/profiles',
+   'One-click access grant (migration 10600, N-045): off by default; when on, POST /access-requests/{id}/grant adds View on the request module to the chosen profile in one step. System Admin only, reason, step-up and If-Match, audited one_click_grant_update.',
+   'positions catalogue (10600): key seeded by 10600, declared with its complete seed default', now(), ARRAY['global'],
+   '{"required_keys":["enabled","notify_requester"]}'::jsonb,
+   '{"control":"json","section":"access-requests","label_en":"One-click access grant","label_ar":"منح الوصول بنقرة واحدة","order":100}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"api","route":"/access-requests/:id/grant","en":"One-click grant","ar":"المنح بنقرة واحدة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

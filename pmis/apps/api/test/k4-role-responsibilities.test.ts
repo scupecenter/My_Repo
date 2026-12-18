@@ -49,7 +49,7 @@ describe('one-click grant', () => {
     expect(on.body.version).toBe(1);
 
     const g = await api.call('post', `/access-requests/${made.body.id}/grant`, { profile_id: profileId, reason: 'grant view for the report' });
-    expect(g.status).toBe(204);
+    expect(g.status, JSON.stringify(g.body)).toBe(204);
     const grants = await db.query('SELECT module_key, action FROM permission_grants WHERE profile_id = $1 ORDER BY module_key, action', [profileId]);
     expect(grants.rows).toContainEqual({ module_key: 'reports', action: 'view' });
     expect(grants.rows).toContainEqual({ module_key: 'sites', action: 'edit' });
