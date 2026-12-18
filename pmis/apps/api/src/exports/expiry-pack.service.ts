@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { writeExcelWorkbook } from '../excel/excel-engine';
 import { AccessService } from '../access/access.service';
 import { DbDoorService } from "../platform/db-door";

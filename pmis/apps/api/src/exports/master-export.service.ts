@@ -133,9 +133,9 @@ export class MasterExportService extends ExportJobService {
     private readonly projectStatus: ProjectStatusService,
     private readonly mail: MailService,
     private readonly pack: WeeklyPackService,
+    private readonly expiryPack: ExpiryPackService,
   ) {
     super(db, access, storage, idem, syslog, limiter, 'master_export', 'MasterExport');
-    private readonly expiryPack: ExpiryPackService,
   }
 
   // ------------------------------------------------------------------ parts and their columns
@@ -394,7 +394,7 @@ export class MasterExportService extends ExportJobService {
 
   /** The file name: the full Master, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
-    if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}
+    if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
     if (s.export_kind === 'pack' && s.pack_kind === 'expiry') return `PMIS_Expiry_List_${ymd(at)}.xlsx`;
     if (s.export_kind === 'pack') return `PMIS_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
     if (s.export_kind === 'full') return `PMIS_Site_Master_${ymd(at)}.xlsx`;

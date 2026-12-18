@@ -56,7 +56,7 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'expiry', 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown>; retries?: number; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly' | 'expiry'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown>; retries?: number; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
 /** Calendar settings and delivery subscriptions (11712): demo state, subscriptions off by default. */
 const CAL_SETTINGS = { calendar_enabled: true, subscriptions_enabled: false, max_subscriptions_per_user: 20, conflict_threshold: 3, weekend_days: [5, 6], digest_enabled: true, default_send_time: 8, allowed_formats: ['csv', 'pdf', 'xlsx'], allowed_channels: ['in_app', 'mail', 'both'], holidays: [] as string[], holiday_policy: 'flag', missed_alert_hours: 24, schedule_version_mode: 'follow', version: 1, can_edit: true };
 const SUBS: Record<string, unknown>[] = [];
