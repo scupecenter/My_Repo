@@ -14,7 +14,7 @@ export function LoginLogo({ className, fallback }: { className: string; fallback
   const q = useUiPublicIdentity();
   const l = q.data?.login ?? null;
   if (!l) return fallback;
-  return <ResponsiveImage src={publicLogoUrl('login', l.version)} alt="" testid="auth-logo" className={className} critical sizes="240px" />;
+  return <ResponsiveImage src={publicLogoUrl('login', l.version)} width={240} height={240} alt="" testid="auth-logo" className={className} critical sizes="240px" />;
 }
 
 /** Keeps the browser tab icon on the logo while the admin switch "use as tab icon" is on (OFF by default); removes it when switched off. */

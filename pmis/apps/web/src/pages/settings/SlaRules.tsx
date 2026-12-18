@@ -472,7 +472,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             dup = serverFor(r.task_code, j, "scenario");
                           return (
                             <li
-                              key={j}
+                              key={`${r.task_code}-ovr-${j}`}
                               className="flex flex-wrap items-center gap-2"
                               data-testid={`sla-ovr-${r.task_code}-${j}`}
                             >

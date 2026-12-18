@@ -128,7 +128,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                               <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t('field.check_photo')}: ${label}`} data-testid={`ffp-${f.key}`}
                                 onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; void shrinkPhoto(file).then((u) => { if (u) { setPhotoErr(null); setPhotos((p) => ({ ...p, [f.key]: u })); } else setPhotoErr(f.key); }); }} /></label>
                             {photos[f.key] && (
-                              <span className="flex items-center gap-2"><img src={photos[f.key]} alt={t('field.check_photo_alt', { item: (ar && f.label_ar) || f.label_en })} className="h-12 w-12 rounded object-cover" data-testid={`ffi-${f.key}`} />
+                              <span className="flex items-center gap-2"><img src={photos[f.key]} width={48} height={48} alt={t('field.check_photo_alt', { item: (ar && f.label_ar) || f.label_en })} className="h-12 w-12 rounded object-cover" data-testid={`ffi-${f.key}`} />
                                 <button type="button" className="btn" aria-label={t('field.check_remove')} title={t('field.check_remove')} data-testid={`ffx-${f.key}`} onClick={() => setPhotos((p) => { const n = { ...p }; delete n[f.key]; return n; })}><Trash2 size={14} aria-hidden /></button></span>
                             )}
                             {photoErr === f.key && <span role="alert" className="text-xs text-danger">{t('field.check_photo_failed')}</span>}

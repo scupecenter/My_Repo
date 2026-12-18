@@ -345,6 +345,12 @@ jobs:
       # pmis/docs/reference/api-verb-segments.md; growth needs a row there first.
       - name: API verb segments (classified inventory, no silent growth)
         run: node pmis/tools/checks/check-verb-segments.mjs
+      # Every icon-only button carries an accessible name (ui/IconButton
+      # forces aria-label by type; this covers the raw <button> majority).
+      - name: Icon-only buttons (accessible name on every one)
+        run: |
+          node pmis/tools/checks/check-icon-buttons.mjs
+          node --test pmis/tools/checks/check-icon-buttons.test.mjs
       # One code identifier defined once; Sham EPM default display name; sapphire design profile.
       - name: System identity (one identifier, Sham EPM default, sapphire design)
         run: |

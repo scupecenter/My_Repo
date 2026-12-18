@@ -8,6 +8,7 @@ import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
+import { useRowIds } from '@/lib/rowIds';
 import { DateInput } from '@/components/DateInput';
 
 /**
@@ -63,6 +64,7 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
   const [start, setStart] = useState('');
   const [target, setTarget] = useState('');
   const [points, setPoints] = useState<{ date: string; pct: string }[]>([{ date: '', pct: '' }]);
+  const pointIds = useRowIds(points.length);
   const [reason, setReason] = useState('');
   const [source, setSource] = useState('');
   const pts: ManualPlanPoint[] = points.filter((x) => x.date && x.pct !== '').map((x) => ({ date: x.date, planned_pct: Number(x.pct) }));
@@ -89,10 +91,10 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
       ) : (
         <ol className="space-y-1" data-testid="plan-points">
           {points.map((x, i) => (
-            <li key={i} className="flex flex-wrap items-end gap-2">
+            <li key={pointIds.ids[i]} className="flex flex-wrap items-end gap-2">
               <label className="text-sm">{t('manual.point_date')}<DateInput className="input mono" data-testid={`plan-point-date-${i}`} value={x.date} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} /></label>
               <label className="text-sm">{t('manual.point_pct')}<input type="number" min={0} max={100} step="0.001" className="input mono w-28" data-testid={`plan-point-pct-${i}`} value={x.pct} onChange={(e) => setPoints((ps) => ps.map((y, j) => (j === i ? { ...y, pct: e.target.value } : y)))} /></label>
-              {points.length > 1 && <button type="button" className="btn px-2" aria-label={t('manual.remove_point')} onClick={() => setPoints((ps) => ps.filter((_, j) => j !== i))}>×</button>}
+              {points.length > 1 && <button type="button" className="btn px-2" aria-label={t('manual.remove_point')} onClick={() => { pointIds.removeAt(i); setPoints((ps) => ps.filter((_, j) => j !== i)); }}>×</button>}
             </li>
           ))}
           <li><button type="button" className="btn px-2 text-xs" data-testid="plan-add-point" disabled={points.length >= 120} onClick={() => setPoints((ps) => [...ps, { date: '', pct: '' }])}><Plus size={14} />{t('manual.add_point')}</button></li>

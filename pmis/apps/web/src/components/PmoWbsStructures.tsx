@@ -9,6 +9,7 @@ import {
 import { errText } from './FormDialog';
 import { StandardTable } from './StandardTable';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { useRowIds } from '@/lib/rowIds';
 
 const LISTS = ['sequence', 'phases', 'gates', 'milestones', 'tasks'] as const;
 const KINDS = ['obs', 'cbs', 'rbs', 'wps'] as const;
@@ -63,6 +64,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
   const [nodeId, setNodeId] = useState('');
   const [assign, setAssign] = useState<Record<string, string>>({ node_kind: 'work_package' });
   const [raci, setRaci] = useState<{ user_id: string; role: string }[]>([]);
+  const raciIds = useRowIds(raci.length);
 
   // The draft is the saved settings until the admin edits it; every edit copies, never mutates the query data.
   const draft = edited ?? settingsQ.data?.settings ?? null;
@@ -130,7 +132,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
           <div key={lst} className="space-y-1" data-testid={`pmo-wbs-workflow-${lst}`}>
             <h4 className="text-sm font-semibold">{t(`pmo_wbs.workflow_${lst}`)}</h4>
             {draft.workflow[lst].map((e, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-5">
+              <div key={`${lst}-${i}`} className="grid gap-2 sm:grid-cols-5">
                 <input className="input" aria-label={t('pmo_wbs.code')} data-testid={`pmo-wbs-${lst}-${i}-code`} value={e.code}
                   onChange={(ev) => setList(lst, draft.workflow[lst].map((x, j) => j === i ? { ...x, code: ev.target.value } : x))} />
                 <input className="input" aria-label={t('pmo_wbs.name_en')} data-testid={`pmo-wbs-${lst}-${i}-name-en`} value={e.name_en}
@@ -286,7 +288,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
               <div className="space-y-1" data-testid="pmo-wbs-raci">
                 <h4 className="text-sm font-semibold">RACI</h4>
                 {raci.map((r, i) => (
-                  <div key={i} className="grid gap-2 sm:grid-cols-3">
+                  <div key={raciIds.ids[i]} className="grid gap-2 sm:grid-cols-3">
                     <input className="input" aria-label={t('pmo_wbs.owner_id')} data-testid={`pmo-wbs-raci-${i}-user`} value={r.user_id}
                       onChange={(e) => setRaci(raci.map((x, j) => j === i ? { ...x, user_id: e.target.value } : x))} />
                     <select className="input" aria-label="RACI" data-testid={`pmo-wbs-raci-${i}-role`} value={r.role}
@@ -294,7 +296,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
                       {['R', 'A', 'C', 'I'].map((role) => <option key={role} value={role}>{role}</option>)}
                     </select>
                     <button type="button" className="btn btn-ghost" aria-label={t('pmo_wbs.hide')}
-                      onClick={() => setRaci(raci.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                      onClick={() => { raciIds.removeAt(i); setRaci(raci.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
                   </div>
                 ))}
                 <button type="button" className="btn btn-ghost" data-testid="pmo-wbs-raci-add"

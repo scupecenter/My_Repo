@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useRowIds } from '@/lib/rowIds';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -25,6 +26,7 @@ export function FinanceHubSettings() {
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
   const [f, setF] = useState<UiFinanceHub | null>(null);
   const [open, setOpen] = useState(false);
+  const agingIds = useRowIds((f ?? FINANCE_HUB_SEED).aging_days.length);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fh-settings-error">{errText(q.error, t)}</p>;
@@ -35,7 +37,7 @@ export function FinanceHubSettings() {
   const setNum = (key: 'settle_warn_days', raw: string) => setF({ ...v, [key]: Number(raw) });
   const setAging = (i: number, raw: string) => { const a = [...v.aging_days]; a[i] = Number(raw); setF({ ...v, aging_days: a }); };
   const addBand = () => { const a = [...v.aging_days]; a.push(Math.min(365, (a[a.length - 1] ?? 30) + 30)); setF({ ...v, aging_days: a }); };
-  const dropBand = (i: number) => setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) });
+  const dropBand = (i: number) => { agingIds.removeAt(i); setF({ ...v, aging_days: v.aging_days.filter((_, j) => j !== i) }); };
   return (
     <div className="space-y-4" data-testid="page-fh-settings">
       <section className="card space-y-3 p-4">
@@ -55,7 +57,7 @@ export function FinanceHubSettings() {
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
           {v.aging_days.map((d, i) => (
-            <span key={i} className="flex items-center gap-1">
+            <span key={agingIds.ids[i]} className="flex items-center gap-1">
               <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
               {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
             </span>

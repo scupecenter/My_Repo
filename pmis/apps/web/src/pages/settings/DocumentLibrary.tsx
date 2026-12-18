@@ -16,6 +16,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
+import { useRowIds } from '@/lib/rowIds';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -83,6 +84,7 @@ function PlacementRef({ target, value, onChange, i }: { target: 'task' | 'qc' | 
 
 function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void; create: boolean; errs: Record<string, string> }) {
   const { t } = useTranslation();
+  const placementIds = useRowIds(d.placements.length);
   const err = (p: string) => (errs[p] ? <span role="alert" className="block text-xs text-lateInk" data-testid={`doc-err${p.replace(/\//g, '-')}`}>{t(`docs.lib.err.${errs[p]}`, { defaultValue: errs[p] })}</span> : null);
   const up = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   return (
@@ -99,11 +101,11 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
       <fieldset className="sm:col-span-2">
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
-          <div key={i} className="mt-1 flex gap-2">
+          <div key={placementIds.ids[i]} className="mt-1 flex gap-2">
             <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '' } : x)))}>
               {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</select>
             <PlacementRef i={i} target={p.target} value={p.ref} onChange={(v) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, ref: v } : x)))} />
-            <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</button>
+            <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => { placementIds.removeAt(i); up('placements', d.placements.filter((_, j) => j !== i)); }}>×</button>
           </div>
         ))}
         <button type="button" className="btn mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</button>

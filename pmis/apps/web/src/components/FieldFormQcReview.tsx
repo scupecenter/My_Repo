@@ -52,7 +52,7 @@ function QcPhoto({ submissionId, point, label }: { submissionId: string; point: 
       {show && q.isPending && <span className="text-xs text-mute">{t('field.qc_photo_loading')}</span>}
       {show && q.isError && <span role="alert" className="text-xs text-danger">{t('field.qc_photo_error')}</span>}
       {show && q.data && (
-        <img src={q.data} alt={t('field.check_photo_alt', { item: label })}
+        <img src={q.data} width={1600} height={1200} alt={t('field.check_photo_alt', { item: label })}
           className="max-h-64 w-auto rounded border border-line object-contain" data-testid={`field-qc-photo-img-${point.key}`} />
       )}
     </span>

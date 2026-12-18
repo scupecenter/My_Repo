@@ -51,3 +51,12 @@ CREATE INDEX IF NOT EXISTS attachment_downloads_attachment_id_idx ON public.atta
 ALTER TABLE public.pmo_baseline_cost_matches ADD COLUMN IF NOT EXISTS computed_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE public.pmo_financial_periods ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE public.pmo_scenarios ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+-- The 3 foreign-key columns whose only leading index was partial
+-- (user_sessions_user_open, message_attachments_pending and the partial
+-- unique template_task_fields_master_col_task_idx): a partial index cannot
+-- serve the parent-delete check or a plain leading-column lookup, so each
+-- gets a full leading index too (SKILLS-FIX-20261218-08).
+CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx ON public.user_sessions (user_id);
+CREATE INDEX IF NOT EXISTS message_attachments_uploaded_by_idx ON public.message_attachments (uploaded_by);
+CREATE INDEX IF NOT EXISTS template_task_fields_master_col_idx ON public.template_task_fields (master_col);

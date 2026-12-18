@@ -516,6 +516,7 @@ model UserSession {
   user    User  @relation("SessionUser", fields: [user_id], references: [id])
   revoker User? @relation("SessionRevokedBy", fields: [revoked_by], references: [id])
   @@index([revoked_by])
+  @@index([user_id], map: "user_sessions_user_id_idx")
 
   @@map("user_sessions")
 }
@@ -1998,6 +1999,7 @@ model TemplateTaskField {
   master_column MasterColumn? @relation(fields: [master_col], references: [letter], onUpdate: Cascade)
 
   @@unique([task_code, field_key])
+  @@index([master_col], map: "template_task_fields_master_col_idx")
   @@map("template_task_fields")
 }
 
@@ -3069,6 +3071,7 @@ model MessageAttachment {
 
   @@index([thread_id, created_at], map: "message_attachments_thread_idx")
   @@index([message_id], map: "message_attachments_message_idx")
+  @@index([uploaded_by], map: "message_attachments_uploaded_by_idx")
   @@map("message_attachments")
 }
 
