@@ -239,6 +239,7 @@ RETURNS TABLE (user_id uuid, assignment_id uuid)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE uid uuid; aid uuid; r public.roles%ROWTYPE;
 BEGIN
+  PERFORM public.idm_actor('users', 'create');
   PERFORM public.idm_need_reason(p_reason);
   SELECT * INTO r FROM public.roles WHERE id = p_role AND is_active;
   IF NOT FOUND THEN

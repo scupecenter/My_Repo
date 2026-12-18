@@ -227,7 +227,7 @@ function ImpactView({ role, onClose }: { role: Role; onClose: () => void }) {
             <div className="flex items-center gap-2">
               <input className="input" data-testid="role-delete-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('roles.delete_reason')} />
               <button type="button" className="btn" data-testid="role-delete" disabled={reason.trim().length < 3 || del.isPending}
-                onClick={() => del.mutate({ id: role.id, reason: reason.trim() }, { onSuccess: () => { toast(t('roles.deleted')); onClose(); }, onError: (e) => toast(errText(e)) })}>
+                onClick={() => del.mutate({ id: role.id, reason: reason.trim() }, { onSuccess: () => { toast(t('roles.deleted')); onClose(); }, onError: (e) => toast(errText(e, t)) })}>
                 {t('roles.delete')}
               </button>
             </div>
