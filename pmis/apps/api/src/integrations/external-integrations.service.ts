@@ -845,7 +845,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
       throw problems.unauthenticated('The OAuth state does not match.');
     }
-    let nonce = '';
+    let nonce: string;
     try {
       const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Json;
       nonce = typeof parsed.nonce === 'string' ? parsed.nonce : '';
@@ -870,7 +870,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const url = `${this.slackApiBase(s.config)}/oauth.v2.access`;
     const bad = await checkWebhookUrl(url);
     if (bad) throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `The provider URL was refused: ${bad}.` }]);
-    let data: Json = {};
+    let data: Json;
     try {
       const res = await fetch(url, {
         method: 'POST',
