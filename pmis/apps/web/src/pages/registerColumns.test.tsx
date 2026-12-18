@@ -92,12 +92,9 @@ describe('register columns page: drag and drop, add before and after', () => {
     const before = await rows();
     expect(before.length).toBeGreaterThan(2);
     const [first, second] = before as [string, string];
-    const dt = { setData: () => undefined, getData: () => '' };
-    const { fireEvent } = await import('@testing-library/react');
+    const { dragTo } = await import('@/test/dnd');
     expect(screen.getByTestId(`regcols-row-${first}`)).not.toHaveAttribute('draggable');
-    fireEvent.dragStart(screen.getByTestId(`regcols-grip-${first}`), { dataTransfer: dt });
-    fireEvent.dragOver(screen.getByTestId(`regcols-row-${second}`), { dataTransfer: dt });
-    fireEvent.drop(screen.getByTestId(`regcols-row-${second}`), { dataTransfer: dt });
+    await dragTo(screen.getByTestId(`regcols-grip-${first}`), screen.getByTestId(`regcols-row-${second}`));
     await waitFor(async () => expect((await rows()).slice(0, 2)).toEqual([second, first]));
     const u = userEvent.setup();
     await u.click(screen.getByTestId(`regcols-before-${second}`));
