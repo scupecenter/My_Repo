@@ -215,7 +215,6 @@ import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'receipt-check', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys

@@ -60,6 +60,7 @@ const parseLines = (raw: unknown): OrderLine[] => {
     if (!Array.isArray(v)) return [];
     return v.filter((l): l is OrderLine => !!l && typeof l === 'object' && typeof (l as OrderLine).item_code === 'string' && typeof (l as OrderLine).qty === 'number');
   } catch { return []; }
+};
 const orderLineStatus = (o: MockRecord) => {
   const lines = parseLines(o.data.order_lines);
   const receipts = R().records.filter((w: MockRecord) => w.register_key === 'warehouse' && w.record_type === 'pl' && w.state !== 'voided' && w.data.procurement_order_id === o.entity_id);
@@ -70,6 +71,7 @@ const orderLineStatus = (o: MockRecord) => {
   });
   const status = rows.some((r) => r.open < 0) ? 'over_received' : rows.length > 0 && rows.every((r) => r.open <= 0) ? 'received' : rows.some((r) => r.received > 0) ? 'partially_received' : 'not_received';
   return { lines: rows, status, version: o.version, state: o.state };
+};
 const findOrder = (eid: unknown) => R().records.find((o: MockRecord) => o.register_key === 'procurement' && o.entity_id === eid && o.state !== 'voided');
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
