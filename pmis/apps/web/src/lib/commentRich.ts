@@ -2,7 +2,7 @@
 
 export interface SlashCommand { cmd: string; key: string; text: (today: string) => string }
 /** The slash commands; the label of each is the i18n key `slash.<cmd>`. */
-export const SLASH_COMMANDS: SlashCommand[] = [
+const SLASH_COMMANDS: SlashCommand[] = [
   { cmd: 'date', key: 'slash.date', text: (d) => d },
   { cmd: 'ack', key: 'slash.ack', text: () => 'Acknowledged. ' },
   { cmd: 'done', key: 'slash.done', text: () => 'Done: ' },
@@ -12,7 +12,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
 ];
 
 /** The word after a leading slash when the whole box holds only that word, else null. */
-export function slashQuery(text: string): string | null {
+function slashQuery(text: string): string | null {
   const m = /^\/([a-z]{0,12})$/.exec(text);
   return m ? (m[1] as string) : null;
 }
