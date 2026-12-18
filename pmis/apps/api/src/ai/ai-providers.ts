@@ -207,8 +207,12 @@ export async function vertexAccessToken(apiKey: string | null, timeoutMs: number
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(sa.token_uri || "https://oauth2.googleapis.com/token", {
-      method: "POST", signal: ac.signal,
+    // The signed assertion travels only to Google's token endpoint (Strix 2026-12-18):
+    // a service-account JSON naming another token_uri is refused, never followed.
+    const tokenUri = sa.token_uri || "https://oauth2.googleapis.com/token";
+    if (tokenUri !== "https://oauth2.googleapis.com/token") throw new Error("vertex oauth: token_uri not allowed");
+    const res = await fetchImpl(tokenUri, {
+      method: "POST", signal: ac.signal, redirect: "error",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: vertexJwt(sa, now) }).toString(),
     });
