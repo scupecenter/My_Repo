@@ -15,6 +15,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps } from './ask-contract';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -40,7 +41,6 @@ import {
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
-const ASK_MAX_QUESTION_CHARS = 2000;
 const askContextSchema = z.object({
   surface: z.string().min(1).max(40).optional(),
   screen: z.string().min(1).max(120).optional(),
@@ -182,25 +182,20 @@ export class AskService extends DoorService {
 
   private async open(): Promise<Json> {
     const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
-    if (f.enabled !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask is off. An administrator can turn it on in Settings > Ask.' });
+    assertAskEnabled(resolveAskCaps(f));
     return f;
   }
 
   /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the audit rows. */
   private async checkDailyCap(f: Json): Promise<void> {
-    const cap = Number(f.daily_questions_per_user ?? 100);
-    if (!cap || cap <= 0) return;
+    const caps = resolveAskCaps(f);
+    if (caps.daily_questions_per_user <= 0) return;
     const used = await this.run<number>(Prisma.sql`SELECT ask_questions_today() AS r`);
-    if (Number(used) >= cap) {
-      throw new ProblemException(429, 'rate_limited', { detail: `The daily Ask limit (${cap} questions) is reached. Try again tomorrow.` });
-    }
+    assertDailyCap(caps, Number(used));
   }
 
   private checkQuestionCap(f: Json, question: string): void {
-    const cap = Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS));
-    if (question.length > cap) {
-      throw new ProblemException(422, 'validation_failed', { detail: `The question is at most ${cap} characters.` });
-    }
+    assertQuestionWithinCap(resolveAskCaps(f), question);
   }
 
   /**
@@ -548,7 +543,7 @@ export class AskService extends DoorService {
     };
     // One ask_query audit row per answered question (the daily-cap counter); the question text and
     // resolved params are recorded only while audit_all is on.
-    await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: intent.engine, params: this.paramsOf(intent), question, ...counts } : { engine: intent.engine }, auth.user.id);
+    await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', intent.engine, { params: this.paramsOf(intent), question, ...counts }), auth.user.id);
     const narrative = this.renderDeterministic(intent.engine, out, f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en');
     return {
       engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) },
@@ -713,7 +708,7 @@ export class AskService extends DoorService {
     };
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
     const audit = async (engine: string, sources: number) => {
-      await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine, question, sources } : { engine }, auth.user.id);
+      await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources }), auth.user.id);
     };
     const intent = resolveAsk(question);
     if (!input.records?.length && intent.engine !== 'none') {

@@ -11,11 +11,12 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 
 const askBody = z
   .object({
-    question: z.string().trim().min(1).max(2000),
+    question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS),
     records: z.array(z.object({ kind: kindParam, id: z.string().max(64) }).strict()).min(1).max(10000).optional(),
     /** 9734: continue an ask session (ITEM-ASK-MEMORY); without it the ask is stateless, exactly as before. */
     session_id: z.string().uuid().optional(),
@@ -147,7 +148,7 @@ export class AiAskService {
   /** Connect Ask threads are answered by the Ask module, never by AI directly. */
   async answerConnectThread(auth: AuthContext, body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
     const b = parse(
-      z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(2000) }).strict(),
+      z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS) }).strict(),
       body,
     );
     const ask = await this.askModule();
@@ -222,7 +223,7 @@ export class AiAskService {
    * the ask.features in force so the daily cap, question cap and audit follow the same settings
    * as POST /ask.
    */
-  private async askGate(): Promise<{ audit_all: boolean; daily_questions_per_user: number; max_question_chars: number }> {
+  private async askGate(): Promise<AskCaps> {
     const rows = await this.db.tx.$queryRaw<{ access: string; ask: boolean; can: boolean; f: Record<string, unknown> }[]>(
       Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, coalesce((ai_cfg() -> 'features' ->> 'ask')::boolean, false) AS ask,
                         public.app_has_permission(public.app_actor(), 'ai', 'view') AS can,
@@ -230,29 +231,25 @@ export class AiAskService {
     );
     const g = rows[0];
     if (!g || g.access === "off" || !g.ask || !g.can) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
-    if (g.f?.enabled !== true)
-      throw problems.forbidden("action_forbidden", "Ask is off. An administrator can turn it on in Settings > Ask.");
-    return {
-      audit_all: g.f.audit_all !== false,
-      daily_questions_per_user: Number(g.f.daily_questions_per_user ?? 100),
-      max_question_chars: Math.min(2000, Number(g.f.max_question_chars ?? 2000)),
-    };
+    const caps = resolveAskCaps(g.f);
+    assertAskEnabled(caps);
+    return caps;
   }
 
   /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the
    *  ask_query audit rows both Ask doors write, so neither door can bypass the other's count. */
-  private async checkDailyCap(cap: number): Promise<void> {
-    if (!cap || cap <= 0) return;
+  private async checkDailyCap(caps: AskCaps): Promise<void> {
+    if (caps.daily_questions_per_user <= 0) return;
     const rows = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT public.ask_questions_today() AS used`);
-    if (Number(rows[0]?.used ?? 0) >= cap)
-      throw new ProblemException(429, "rate_limited", { detail: `The daily Ask limit (${cap} questions) is reached. Try again tomorrow.` });
+    assertDailyCap(caps, Number(rows[0]?.used ?? 0));
   }
 
   /** One ask_query audit row per answered question (the daily-cap counter), the same row POST /ask
    *  writes; the question text rides only while audit_all is on. Never breaks the answer. */
-  private async auditAsk(f: { audit_all: boolean }, context: Record<string, unknown>): Promise<void> {
+  private async auditAsk(caps: AskCaps, context: Record<string, unknown>): Promise<void> {
     try {
-      const ctx = f.audit_all ? context : { engine: context.engine };
+      const { engine, ...extra } = context;
+      const ctx = askAuditContext(caps, "ai-ask", String(engine ?? "ai"), extra);
       await this.db.tx.$executeRaw(
         Prisma.sql`SELECT log_system_write('info'::text, 'api'::text, 'ask_query'::text, ${JSON.stringify(ctx)}::jsonb, public.app_actor(), ${null}::text)`,
       );
@@ -262,9 +259,8 @@ export class AiAskService {
   async ask(body: unknown): Promise<AskAnswer> {
     const b = parse(askBody, body);
     const askFeatures = await this.askGate();
-    if (b.question.length > askFeatures.max_question_chars)
-      throw problems.validation([{ path: "/question", code: "too_long", message: `The question is at most ${askFeatures.max_question_chars} characters.` }]);
-    await this.checkDailyCap(askFeatures.daily_questions_per_user);
+    assertQuestionWithinCap(askFeatures, b.question);
+    await this.checkDailyCap(askFeatures);
     const tuning = await this.ai.askSettings();
     const mem = await this.memoryCfg();
     let session: AskSession | null = null;

@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps } from '../ask/ask-contract';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -18,7 +19,7 @@ import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect
 
 const askBody = z.object({
   thread_id: uuidSchema.nullish(),
-  question: z.string().trim().min(1).max(2000),
+  question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS),
 }).strict();
 
 const shareBody = z.object({
@@ -89,7 +90,7 @@ export class ConnectAskService extends FeatureSettingsService {
   async features(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_ask() AS f`;
-      return rows[0]!.f;
+      return { ...rows[0]!.f, doors: ASK_DOORS };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -100,12 +101,30 @@ export class ConnectAskService extends FeatureSettingsService {
     return this.featureState();
   }
 
+  /** The one Ask contract on this door too (TEST2-36): the same switch, question cap and daily
+   * allowance as POST /ask and POST /ai/ask, checked before queueing. While the Ask module is
+   * absent the surface keeps its fallback behaviour and this check is skipped. */
+  private async assertContract(question: string): Promise<void> {
+    const present = await this.db.tx.$queryRaw<{ present: boolean }[]>(
+      Prisma.sql`SELECT to_regprocedure('public.ask_features()') IS NOT NULL AS present`);
+    if (!present[0]?.present) return;
+    const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.ask_features() AS f`;
+    const caps = resolveAskCaps(rows[0]?.f);
+    assertAskEnabled(caps);
+    assertQuestionWithinCap(caps, question);
+    if (caps.daily_questions_per_user > 0) {
+      const used = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT public.ask_questions_today() AS used`);
+      assertDailyCap(caps, Number(used[0]?.used ?? 0));
+    }
+  }
+
   /** Queue a question (8080): a NULL thread opens a new conversation. The door refuses while off, over the daily cap,
    * or past the asker's View scope with the design's plain sentence. The queued question is then handed to the one
    * AI engine through its bridge, guarded: the answer block reports written:false (with the reason) until the
    * engine carrier merges and an answer with citations is written; the question itself never fails on the bridge. */
   async ask(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(askBody, raw);
+    await this.assertContract(b.question);
     let queued: Record<string, unknown>;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
