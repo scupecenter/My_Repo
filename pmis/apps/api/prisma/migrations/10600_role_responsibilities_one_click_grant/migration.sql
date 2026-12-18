@@ -117,6 +117,13 @@ VALUES ('one_click_grant_applied', 'setting', 'access_request.one_click_grant',
         'Migration 10600: one-click access grant (N-045, DAY1-18/K-4) seeded off; the grant door and the setting door are live.');
 
 -- The key is declared in the central settings registry (9639), so completeness stays empty.
+-- Guarded: on a fresh install this migration runs before the registry (9639) in lexical
+-- order, so 9974_one_click_grant_registry_guard declares the key there; on an existing
+-- install the insert below runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
@@ -129,3 +136,6 @@ INSERT INTO public.settings_registry
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"api","route":"/access-requests/:id/grant","en":"One-click grant","ar":"المنح بنقرة واحدة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+$reg$;
+  END IF;
+END $$;

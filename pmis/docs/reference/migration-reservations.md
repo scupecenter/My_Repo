@@ -363,3 +363,4 @@ historical exceptions so the gate can run on any tree.
 | 10600 | role_responsibilities_one_click_grant | #3926 |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
+| 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
