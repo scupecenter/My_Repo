@@ -53,6 +53,9 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
       {rule?.method === 'register' && (
         <input className="input py-1" aria-label={label('register')} placeholder={label('register')} value={rule.register} disabled={disabled} onChange={(e) => set({ register: e.target.value })} />
       )}
+      {rule?.method === 'warehouse' && (
+        <input className="input py-1" aria-label={label('warehouse')} placeholder={label('warehouse')} data-testid={`weights-item-warehouse-${code}`} value={rule.warehouse} disabled={disabled} onChange={(e) => set({ warehouse: e.target.value })} />
+      )}
       {rule && rule.method !== 'tasks' && (
         <Switch label={label('central')} checked={rule.central} disabled={disabled} onChange={(e) => set({ central: e.target.checked })} />
       )}
