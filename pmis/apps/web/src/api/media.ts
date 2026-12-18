@@ -12,8 +12,8 @@ export type MediaFacets = {
   registers: string[];
 };
 /** The filters of the Media tab; each one is a query parameter of GET /media/items (contract 0.15.292). */
-export type MediaFilter = { q: string; source: '' | 'documents' | 'snags'; status: '' | 'withdrawn' | 'pending_evidence'; doc_code: string; snag_type: string; uploaded_from: string; uploaded_to: string; geo: '' | 'far' | 'near' | 'has' | 'missing' | 'unscanned'; media_kind: '' | 'photo' | 'panorama' | 'drone' };
-export const EMPTY_MEDIA_FILTER: MediaFilter = { q: '', source: '', status: '', doc_code: '', snag_type: '', uploaded_from: '', uploaded_to: '', geo: '', media_kind: '' };
+export type MediaFilter = { q: string; source: '' | 'documents' | 'snags'; status: '' | 'withdrawn' | 'pending_evidence'; doc_code: string; snag_type: string; site_id: string; uploaded_from: string; uploaded_to: string; geo: '' | 'far' | 'near' | 'has' | 'missing' | 'unscanned'; media_kind: '' | 'photo' | 'panorama' | 'drone' };
+export const EMPTY_MEDIA_FILTER: MediaFilter = { q: '', source: '', status: '', doc_code: '', snag_type: '', site_id: '', uploaded_from: '', uploaded_to: '', geo: '', media_kind: '' };
 
 export const useMediaSettings = () => useQuery({ queryKey: ['media-settings'], queryFn: () => api.get<MediaSettings>('/media/settings') });
 export const useSetMediaSettings = () => {
