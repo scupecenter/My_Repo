@@ -8,7 +8,7 @@ import { SiteTaskGantt } from './SiteTaskGantt';
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ tasks, tasks, site, today, cpm }: { site: SiteDetail; today?: string; cpm?: Partial<CpmSettings> }) {, critical, boolean,
+export function SiteGantt({ tasks, site, today, cpm }: { tasks?: { critical: boolean } | null; site: SiteDetail; today?: string; cpm?: Partial<CpmSettings> }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network' | 'tasks'>('timeline'); // C-092: the layout choice of the card
   const cpmCfg = { ...CPM_DEFAULTS, ...cpm };

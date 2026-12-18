@@ -1,9 +1,9 @@
 /** ENG-11: critical path and slack of a site's tasks, from the dates the task grid already returns (calendar days, read-only). Pure, no I/O. */
 export interface CpNode { code: string; start?: string | null; end?: string | null }
-export interface CpEdge { from: string; to: string }
-export interface CpTask { code: string; start: number; end: number; slack: number; critical: boolean }
-export interface CpConflict { from: string; to: string }
-export interface CpResult { tasks: Record<string, CpTask>; conflicts: CpConflict[]; projectEnd: number | null; criticalCodes: string[]; hasCycle: boolean }
+interface CpEdge { from: string; to: string }
+interface CpTask { code: string; start: number; end: number; slack: number; critical: boolean }
+interface CpConflict { from: string; to: string }
+interface CpResult { tasks: Record<string, CpTask>; conflicts: CpConflict[]; projectEnd: number | null; criticalCodes: string[]; hasCycle: boolean }
 
 export const isoDay = (d?: string | null): number | null => {
   if (!d) return null;
