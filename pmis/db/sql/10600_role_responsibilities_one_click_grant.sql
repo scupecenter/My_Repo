@@ -28,7 +28,7 @@ ON CONFLICT (key) DO NOTHING;
 
 -- The one-click grant setting, with its version (the 0873 texts shape).
 CREATE OR REPLACE FUNCTION one_click_grant_json() RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $$
   SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false),
            'notify_requester', coalesce((s.value ->> 'notify_requester')::boolean, true),
            'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
@@ -36,7 +36,7 @@ CREATE OR REPLACE FUNCTION one_click_grant_json() RETURNS jsonb
 $$;
 
 CREATE OR REPLACE FUNCTION admin_set_one_click_grant(p_enabled boolean, p_notify boolean, p_reason text, p_version integer) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $$
 DECLARE cur jsonb; v int; nv jsonb;
 BEGIN
   IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'one-click grant: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -56,7 +56,7 @@ END $$;
 -- One-click grant (N-045): grant View on the request's module to a profile and mark the request granted, in one step.
 -- The grant goes through idm_profile_set_grants with the profile's current grants plus the new View, so nothing else is lost.
 CREATE OR REPLACE FUNCTION access_request_grant(p_id uuid, p_profile uuid, p_reason text) RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); r public.access_requests%ROWTYPE; why text := nullif(btrim(coalesce(p_reason, '')), '');
         cfg jsonb; merged jsonb; prof public.permission_profiles%ROWTYPE; notify_req boolean;
 BEGIN
@@ -95,7 +95,7 @@ BEGIN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
     VALUES (r.user_id, 'in_app', 'system',
       left(public.access_request_text('granted', 'Access granted'), 200),
-      left(r.area || E'\n' || why, 2000), r.area);
+      left(r.area || E'\n' || why, 2000), CASE WHEN r.area ~ '^/[A-Za-z0-9/_?=&.%+\-]*$' AND r.area NOT LIKE '//%' THEN r.area ELSE NULL END);
   END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id, reason)
   VALUES ('access_request_decided', 'user', r.user_id::text,
