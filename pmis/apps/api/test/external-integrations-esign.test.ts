@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
 /**
  * E-signature provider auth + test-send (migration 12311): provider fields, OAuth modes, test runs.

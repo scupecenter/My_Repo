@@ -34,6 +34,8 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // E-signature providers (12311): provider labels for the external signing services; they keep their own names, not our product naming.
+  'extint.provider_docusign', 'extint.provider_dropbox_sign', 'extint.auth_oauth_jwt', 'extint.esign_oauth_user_id',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

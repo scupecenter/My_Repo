@@ -864,9 +864,9 @@ export class ExternalIntegrationsService {
   async supersedeEnvelope(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(supersedeBody, raw);
-    const { reason: _reason, ...overrides } = b;
+    const { reason, ...overrides } = b;
     return this.door(Prisma.sql`SELECT esign_supersede(${id}::uuid,
-      ${JSON.stringify(overrides)}::jsonb, ${b.reason}::text) AS r`);
+      ${JSON.stringify(overrides)}::jsonb, ${reason}::text) AS r`);
   }
 
   async verifyEnvelope(id: string): Promise<Json> {
