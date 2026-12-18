@@ -43,7 +43,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'PmoRiskSettings.tsx',
   'PmoType.tsx',
   'PortfolioSettings.tsx',
-  'RegistryKeyCards.tsx',
+  'RegistryKeyCards.tsx', 'ReportCatalogueSettings.tsx',
   'Retention.tsx',
   'StructurePolicyCard.tsx',
   'ChannelsSettings.tsx',
@@ -70,7 +70,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
   'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
-  'SystemHealth.tsx', 'SettingsCoverage.tsx',
+  'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input

@@ -12,7 +12,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 
 - `jszip@3.10.2` is offered under `(MIT OR GPL-3.0-or-later)`. We use it under the MIT terms.
 - `pako@1.0.11` is `(MIT AND Zlib)`, both permissive.
-- `buffers@0.1.1` (through `exceljs` > `unzipper` > `binary`, API only, not in the web app) declares no license in its package: no license field, no license file, none in the registry record. Allowed by the owner (decision D56, 2026-11-27) as a reviewed exception. The gate skips this exact version by name. To review later: alternatives to `exceljs` (or a newer `unzipper` chain) that remove the package.
 - `duck@0.1.12` (through `mammoth` > `lop`, API only) declares the license `BSD` without saying which. Its LICENSE file is the 2-clause BSD text (copyright notice, the two conditions and the disclaimer), so it is permissive. The gate skips this exact version by name; a new version is checked again.
 - `@img/sharp-libvips-linux-x64`, `-linux-arm64`, `-linuxmusl-x64` and `-linuxmusl-arm64` at 1.3.5 (through `sharp`, API only, used for Media gallery thumbnails) are `LGPL-3.0-or-later`. They are the prebuilt libvips image library, used unmodified as a dynamically linked library (a separate shared file that can be replaced); `sharp` itself is Apache-2.0. Allowed by the owner (decision D63, 2026-11-27) as a reviewed exception. The gate skips these exact names and versions. Review again when `sharp` or libvips changes version.
 - `argparse@3.0.4` (through `mammoth` 1.13.1, API only) is `PSF-2.0`, the permissive BSD-style Python Software Foundation License 2.0, with no copyleft. Allowed in the license gate by license name.
@@ -44,8 +43,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | @aws/lambda-invoke-store@0.3.0 | Apache-2.0 |
 | @borewit/text-codec@0.2.2 | MIT |
 | @epic-web/invariant@1.0.0 | MIT |
-| @fast-csv/format@4.3.5 | MIT |
-| @fast-csv/parse@4.3.6 | MIT |
 | @lukeed/csprng@1.1.0 | MIT |
 | @nestjs/common@11.2.8 | MIT |
 | @nestjs/core@11.2.8 | MIT |
@@ -67,32 +64,19 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | @standard-schema/spec@1.1.0 | MIT |
 | @tokenizer/inflate@0.4.1 | MIT |
 | @tokenizer/token@0.3.0 | MIT |
-| @types/node@14.18.63 | MIT |
 | accepts@2.0.0 | MIT |
 | append-field@1.0.0 | MIT |
-| archiver-utils@2.1.0 | MIT |
-| archiver-utils@3.0.4 | MIT |
-| archiver@5.3.2 | MIT |
 | argon2@0.45.1 | MIT |
 | array-buffer-byte-length@1.0.2 | MIT |
 | arraybuffer.prototype.slice@1.0.4 | MIT |
 | async-function@1.0.0 | MIT |
-| async@3.2.6 | MIT |
 | available-typed-arrays@1.0.7 | MIT |
-| balanced-match@1.0.2 | MIT |
 | base64-js@1.5.1 | MIT |
 | big-integer@1.6.52 | Unlicense |
-| binary@0.3.0 | MIT |
-| bl@4.1.0 | MIT |
-| bluebird@3.4.7 | MIT |
 | body-parser@2.4.0 | MIT |
 | bowser@2.15.0 | MIT |
 | brace-expansion@1.1.21 | MIT |
-| brace-expansion@2.1.7 | MIT |
-| buffer-crc32@0.2.13 | MIT |
 | buffer-indexof-polyfill@1.0.2 | MIT |
-| buffer@5.7.1 | MIT |
-| buffers@0.1.1 | UNKNOWN |
 | busboy@1.6.0 | MIT |
 | bytes@3.1.2 | MIT |
 | c12@3.1.0 | MIT |
@@ -103,7 +87,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | chokidar@4.0.3 | MIT |
 | citty@0.1.6 | MIT |
 | citty@0.2.2 | MIT |
-| compress-commons@4.1.2 | MIT |
 | concat-map@0.0.1 | MIT |
 | confbox@0.2.4 | MIT |
 | confbox@0.3.1 | MIT |
@@ -115,14 +98,11 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | cookie@0.7.2 | MIT |
 | core-util-is@1.0.3 | MIT |
 | cors@2.8.6 | MIT |
-| crc-32@1.2.2 | Apache-2.0 |
-| crc32-stream@4.0.3 | MIT |
 | cross-env@10.1.0 | MIT |
 | cross-spawn@7.0.6 | MIT |
 | data-view-buffer@1.0.2 | MIT |
 | data-view-byte-length@1.0.2 | MIT |
 | data-view-byte-offset@1.0.1 | MIT |
-| dayjs@1.11.23 | MIT |
 | debug@4.4.3 | MIT |
 | deepmerge-ts@7.1.5 | BSD-3-Clause |
 | define-data-property@1.1.4 | MIT |
@@ -132,12 +112,10 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | destr@2.0.5 | MIT |
 | dotenv@16.6.1 | BSD-2-Clause |
 | dunder-proto@1.0.1 | MIT |
-| duplexer2@0.1.4 | BSD-3-Clause |
 | ee-first@1.1.1 | MIT |
 | effect@3.22.5 | MIT |
 | empathic@2.0.0 | MIT |
 | encodeurl@2.0.0 | MIT |
-| end-of-stream@1.4.5 | MIT |
 | es-abstract-get@1.0.0 | MIT |
 | es-abstract@1.24.2 | MIT |
 | es-define-property@1.0.1 | MIT |
@@ -147,11 +125,9 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | es-to-primitive@1.3.4 | MIT |
 | escape-html@1.0.3 | MIT |
 | etag@1.8.1 | MIT |
-| exceljs@4.4.0 | MIT |
 | express@5.2.1 | MIT |
 | exsolve@1.2.0 | MIT |
 | fast-check@3.23.2 | MIT |
-| fast-csv@4.3.6 | MIT |
 | fast-safe-stringify@2.1.1 | MIT |
 | fflate@0.8.3 | MIT |
 | file-type@21.3.4 | MIT |
@@ -159,9 +135,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | for-each@0.3.5 | MIT |
 | forwarded@0.2.0 | MIT |
 | fresh@2.0.0 | MIT |
-| fs-constants@1.0.0 | MIT |
 | fs.realpath@1.0.0 | ISC |
-| fstream@1.0.12 | ISC |
 | function-bind@1.1.2 | MIT |
 | function.prototype.name@1.2.0 | MIT |
 | functions-have-names@1.2.3 | MIT |
@@ -170,7 +144,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | get-proto@1.0.1 | MIT |
 | get-symbol-description@1.1.0 | MIT |
 | giget@2.0.0 | MIT |
-| glob@7.2.3 | ISC |
 | globalthis@1.0.4 | MIT |
 | gopd@1.2.0 | MIT |
 | graceful-fs@4.2.11 | ISC |
@@ -217,23 +190,9 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | iterare@1.2.1 | ISC |
 | jiti@2.7.0 | MIT |
 | jszip@3.10.2 | (MIT OR GPL-3.0-or-later) |
-| lazystream@1.0.1 | MIT |
 | lie@3.3.0 | MIT |
 | listenercount@1.0.1 | ISC |
 | load-esm@1.0.3 | MIT |
-| lodash.defaults@4.2.0 | MIT |
-| lodash.difference@4.5.0 | MIT |
-| lodash.escaperegexp@4.1.2 | MIT |
-| lodash.flatten@4.4.0 | MIT |
-| lodash.groupby@4.6.0 | MIT |
-| lodash.isboolean@3.0.3 | MIT |
-| lodash.isequal@4.5.0 | MIT |
-| lodash.isfunction@3.0.9 | MIT |
-| lodash.isnil@4.0.0 | MIT |
-| lodash.isplainobject@4.0.6 | MIT |
-| lodash.isundefined@3.0.1 | MIT |
-| lodash.union@4.6.0 | MIT |
-| lodash.uniq@4.5.0 | MIT |
 | math-intrinsics@1.1.0 | MIT |
 | media-typer@0.3.0 | MIT |
 | media-typer@1.1.1 | MIT |
@@ -243,7 +202,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | mime-types@2.1.35 | MIT |
 | mime-types@3.0.2 | MIT |
 | minimatch@3.1.5 | ISC |
-| minimatch@5.1.9 | ISC |
 | minimist@1.2.8 | MIT |
 | mkdirp@0.5.6 | MIT |
 | ms@2.1.3 | MIT |
@@ -252,7 +210,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | node-addon-api@8.9.2 | MIT |
 | node-fetch-native@1.6.7 | MIT |
 | node-gyp-build@4.8.4 | MIT |
-| normalize-path@3.0.0 | MIT |
 | nypm@0.6.12 | MIT |
 | object-assign@4.1.1 | MIT |
 | object-inspect@1.13.4 | MIT |
@@ -280,8 +237,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | raw-body@3.0.2 | MIT |
 | rc9@2.1.2 | MIT |
 | readable-stream@2.3.8 | MIT |
-| readable-stream@3.6.2 | MIT |
-| readdir-glob@1.1.3 | Apache-2.0 |
 | readdirp@4.1.2 | MIT |
 | reflect-metadata@0.2.2 | Apache-2.0 |
 | reflect.getprototypeof@1.0.10 | MIT |
@@ -295,7 +250,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | safe-push-apply@1.0.0 | MIT |
 | safe-regex-test@1.1.0 | MIT |
 | safer-buffer@2.1.2 | MIT |
-| saxes@5.0.1 | ISC |
 | send@1.2.1 | MIT |
 | serve-static@2.2.1 | MIT |
 | set-function-length@1.2.2 | MIT |
@@ -316,11 +270,8 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | string.prototype.trimend@1.0.10 | MIT |
 | string.prototype.trimstart@1.0.8 | MIT |
 | string_decoder@1.1.1 | MIT |
-| string_decoder@1.3.0 | MIT |
 | strtok3@10.6.3 | MIT |
-| tar-stream@2.2.0 | MIT |
 | tinyexec@1.3.1 | MIT |
-| tmp@0.2.7 | MIT |
 | toidentifier@1.0.1 | MIT |
 | token-types@6.1.2 | MIT |
 | traverse@0.3.10 | MIT |
@@ -337,9 +288,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | uint8array-extras@1.6.0 | MIT |
 | unbox-primitive@1.1.0 | MIT |
 | unpipe@1.0.0 | MIT |
-| unzipper@0.10.14 | MIT |
 | util-deprecate@1.0.2 | MIT |
-| uuid@8.3.2 | MIT |
 | vary@1.1.2 | MIT |
 | which-boxed-primitive@1.1.1 | MIT |
 | which-builtin-type@1.2.1 | MIT |
@@ -347,8 +296,6 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | which-typed-array@1.1.24 | MIT |
 | which@2.0.2 | ISC |
 | wrappy@1.0.2 | ISC |
-| xmlchars@2.2.0 | MIT |
-| zip-stream@4.1.1 | MIT |
 | zod@4.6.7 | MIT |
 
 ## apps/web (production dependencies)
