@@ -5,8 +5,8 @@
 export type CalendarProviderName = "google" | "microsoft";
 export type Http = (url: string, init: RequestInit) => Promise<Response>;
 
-export interface PushAttendee { email: string; name: string | null; optional: boolean }
-export interface PushEvent {
+interface PushAttendee { email: string; name: string | null; optional: boolean }
+interface PushEvent {
   title: string;
   date: string; // YYYY-MM-DD, an all-day event (a task); a meeting sets starts_at/ends_at instead
   starts_at?: string; // ISO instant, a timed meeting
@@ -28,13 +28,13 @@ export interface PulledEvent {
   organizer: string | null;
   attendees: number; // how many invitees the outside event carries (names stay outside)
 }
-export interface Tokens {
+interface Tokens {
   access: string;
   refresh: string | null;
 }
 
 /** The name of the calendar the app makes in the person's account. It holds only what the workspace pushed. */
-export const APP_CALENDAR_NAME = "My Work";
+const APP_CALENDAR_NAME = "My Work";
 
 export class ProviderError extends Error {
   constructor(

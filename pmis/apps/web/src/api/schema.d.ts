@@ -60767,6 +60767,7 @@ export interface components {
                 last_sync_at?: string | null;
                 last_error?: string | null;
             }[];
+        };
         MarketplaceApprovals: {
             /** @description 0.15.5073. Days an open request stays open before it expires. */
             request_ttl_days: number;
@@ -60775,10 +60776,13 @@ export interface components {
             /** @description 0.15.5073. How long request records are kept (informational: records are never deleted). */
             retention_days: number;
             /** @description 0.15.5073. The If-Match counter. */
+            version: number;
+        };
         MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
             request_ttl_days: number;
             alerts: boolean;
             retention_days: number;
+        };
         MarketplaceRequestInput: {
             /** @description 0.15.5073. A catalogue key such as switch:weather. */
             card_key: string;
@@ -60790,6 +60794,7 @@ export interface components {
              * @description 0.15.5073. Required for a rollback: the release to return to.
              */
             release_id?: string | null;
+        };
         MarketplaceRequest: {
             /** Format: uuid */
             id: string;
@@ -60820,6 +60825,7 @@ export interface components {
             /** Format: date-time */
             applied_at: string | null;
             row_version: number;
+        };
         MarketplaceRequestResult: {
             /** Format: uuid */
             id: string;
@@ -60828,6 +60834,7 @@ export interface components {
             row_version: number;
         } & {
             [key: string]: unknown;
+        };
         MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
             card_key: string;
             version: string;
@@ -60848,6 +60855,7 @@ export interface components {
             settings_snapshot?: {
                 [key: string]: unknown;
             } | null;
+        };
         MarketplaceRelease: {
             /** Format: uuid */
             id: string;
@@ -60865,6 +60873,7 @@ export interface components {
             scanned_at: string | null;
             depends_on: string[];
             conflicts: string[];
+            enabled: boolean;
             released_by_name: string | null;
             /** Format: date-time */
             released_at: string;
