@@ -1,20 +1,16 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res, UploadedFile as Upload, UseGuards, UseInterceptors } from '@nestjs/common';
+import { readFile, unlink } from 'node:fs/promises';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
-import { RateLimiter } from '../auth/rate-limiter';
 import { etagHeader } from '../common/etag';
-import { problems } from '../common/problem';
-import type { UploadedFile } from '../imports/upload.interceptor';
-import { UploadInterceptor } from '../imports/upload.interceptor';
+import { EmailIntakePreGuard, EmailIntakeUploadInterceptor, type StagedUpload } from './email-intake.guard';
 import { EmailIntakeService, EmailInboxSettingsDto } from '../intake/intake.service';
-
-const PER_MINUTE = 30;
 
 /** Contract `settings` (C5-7, migration 10520): email as an inbox source — the gateway door, the setting, the log and the preview. */
 @Controller()
 export class EmailIntakeController {
-  constructor(private readonly svc: EmailIntakeService, private readonly limiter: RateLimiter) {}
+  constructor(private readonly svc: EmailIntakeService) {}
 
   /**
    * The mail gateway of the dedicated intake mailbox posts each forwarded mail with its spreadsheet attachment here
@@ -25,11 +21,20 @@ export class EmailIntakeController {
   @Public()
   @Post('import-intake/email-in')
   @HttpCode(200)
-  @UseInterceptors(UploadInterceptor)
-  async receive(@Req() req: Request, @Body() body: unknown, @Upload() file: UploadedFile | undefined) {
-    const wait = await this.limiter.hit(`email-inbox:${req.ip ?? 'unknown'}`, PER_MINUTE);
-    if (wait) throw problems.rateLimited(wait);
-    return this.svc.receive(body, file);
+  // Verified before the file is read (Strix 2026-12-18): the guard rate-limits and caps the
+  // declared size before multer runs, and the interceptor streams to a temp file, not memory.
+  // The bytes enter memory only after the gateway token and sender allowlist pass.
+  @UseGuards(EmailIntakePreGuard)
+  @UseInterceptors(EmailIntakeUploadInterceptor)
+  async receive(@Req() _req: Request, @Body() body: unknown, @Upload() file: StagedUpload | undefined) {
+    try {
+      return await this.svc.receive(body, file && {
+        originalname: file.originalname, size: file.size,
+        load: () => readFile(file.path),
+      });
+    } finally {
+      if (file) await unlink(file.path).catch(() => undefined);
+    }
   }
 
   @Get('settings/imports/email-inbox')
