@@ -26,3 +26,22 @@ export function useRowIds(length: number) {
     insertAt: (i: number) => { ref.current.splice(i, 0, newRowId()); },
   };
 }
+
+/** The same stable identities for nested editable lists (one list per parent
+ *  row): idsFor(parentKey, length) on render, removeAt/insertAt in the
+ *  handler that deletes or inserts a nested row. */
+export function useNestedRowIds() {
+  const ref = useRef<Map<string, string[]>>(new Map());
+  const listFor = (key: string, length: number) => {
+    let ids = ref.current.get(key);
+    if (!ids) { ids = []; ref.current.set(key, ids); }
+    while (ids.length < length) ids.push(newRowId());
+    if (ids.length > length) ids.length = length;
+    return ids;
+  };
+  return {
+    idsFor: listFor,
+    removeAt: (key: string, i: number) => { ref.current.get(key)?.splice(i, 1); },
+    insertAt: (key: string, i: number) => { ref.current.get(key)?.splice(i, 0, newRowId()); },
+  };
+}

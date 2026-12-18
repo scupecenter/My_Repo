@@ -6,7 +6,7 @@ import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
 import { formatQuery, parseQuery, type QueryErrorCode } from '@/lib/filterQuery';
-import { useRowIds } from '@/lib/rowIds';
+import { useNestedRowIds, useRowIds } from '@/lib/rowIds';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -219,6 +219,7 @@ function QueryBox({ tree, fields, onChange }: { tree: FilterTree; fields: Filter
 export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: FilterTree; fields: FilterField[]; onChange: (t: FilterTree) => void; screen?: string }) {
   const { t } = useTranslation();
   const rowIds = useRowIds(tree.items.length);
+  const condIds = useNestedRowIds();
   const conds = countConditions(tree), groups = countGroups(tree);
   const fullRoot = tree.items.length >= LIMITS.items, fullConds = conds >= LIMITS.conditions;
   const first = fields[0];
@@ -243,9 +244,9 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
             </div>
             <ol className="space-y-2">
               {it.items.map((c, j) => (
-                <ConditionRow key={`${rowIds.ids[i]}-cond-${j}`} id={`filter-group-${i}-cond-${j}`} c={c} fields={fields} screen={screen}
+                <ConditionRow key={condIds.idsFor(rowIds.ids[i]!, it.items.length)[j]} id={`filter-group-${i}-cond-${j}`} c={c} fields={fields} screen={screen}
                   onChange={(nc) => setItem(i, { ...it, items: it.items.map((x, k) => (k === j ? nc : x)) })}
-                  onRemove={() => { const items = it.items.filter((_, k) => k !== j); if (items.length) setItem(i, { ...it, items }); else dropItem(i); }} />
+                  onRemove={() => { condIds.removeAt(rowIds.ids[i]!, j); const items = it.items.filter((_, k) => k !== j); if (items.length) setItem(i, { ...it, items }); else dropItem(i); }} />
               ))}
             </ol>
             <button type="button" className="btn text-xs" data-testid={`filter-group-${i}-add`} disabled={!first || it.items.length >= LIMITS.items || fullConds}

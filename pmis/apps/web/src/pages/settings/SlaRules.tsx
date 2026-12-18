@@ -23,6 +23,7 @@ import type {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { useNestedRowIds } from "@/lib/rowIds";
 import { tripoliToday } from "@/lib/today";
 import { FieldErr } from "./Calendar";
 import { SlaBulkAdmin } from "./SlaRuleAdmin";
@@ -217,6 +218,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
   const [edits, setEdits] = useState<Record<string, SlaTaskRule>>({});
   const [dlg, setDlg] = useState<null | "save" | "preview" | "publish">(null);
   const [sent, setSent] = useState<string[]>([]);
+  const overrideIds = useNestedRowIds();
   const set = q.data?.data,
     etag = q.data?.etag ?? 0;
   if (!set)
@@ -472,7 +474,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             dup = serverFor(r.task_code, j, "scenario");
                           return (
                             <li
-                              key={`${r.task_code}-ovr-${j}`}
+                              key={overrideIds.idsFor(r.task_code, (r.overrides ?? []).length)[j]}
                               className="flex flex-wrap items-center gap-2"
                               data-testid={`sla-ovr-${r.task_code}-${j}`}
                             >
@@ -558,13 +560,14 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                   className="btn"
                                   aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
-                                  onClick={() =>
+                                  onClick={() => {
+                                    overrideIds.removeAt(r.task_code, j);
                                     upd(r, {
                                       overrides: (r.overrides ?? []).filter(
                                         (_, k) => k !== j,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   <Trash2 size={14} />
                                 </button>
