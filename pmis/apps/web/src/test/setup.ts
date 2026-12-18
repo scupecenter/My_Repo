@@ -21,6 +21,10 @@ let objectUrlSeq = 0;
 URL.createObjectURL = () => `blob:test-${++objectUrlSeq}`;
 URL.revokeObjectURL = () => undefined;
 
+// #2950's asyncUtilTimeout, the pair of vite.config.ts's testTimeout 30_000: under full-suite load a heavy page's first count takes
+// ~4 s, past the 1000 ms findBy/waitFor default, so the wait would end long before the test budget matters.
+configure({ asyncUtilTimeout: 5000 });
+
 // Node 24 (undici 7) builds the File objects of a multipart body from the global `File`, and jsdom replaces it, so MSW could not read an
 // upload ("Premature close"). While a body is parsed the global File is Node's own; the browser behaves the same way.
 for (const proto of [Request.prototype, Object.getPrototypeOf(Request.prototype), Response.prototype, Object.getPrototypeOf(Response.prototype)]) {
