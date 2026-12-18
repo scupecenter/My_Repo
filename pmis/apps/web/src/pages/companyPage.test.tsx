@@ -34,4 +34,13 @@ describe('Company page', () => {
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');
     expect(await screen.findByTestId('page-company-missing')).toBeInTheDocument();
   });
+  it('shows the status and the line of status changes on the overview', async () => {
+    await signIn('pm');
+    view('/companies/5b0c1d4e-0000-4000-8000-000000000002');
+    expect(await screen.findByTestId('company-status-history')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-status-now')).toHaveTextContent('Suspended');
+    expect(screen.getByTestId('company-status-now')).toHaveTextContent('Late safety report');
+    expect(screen.getByTestId('company-status-row-3')).toHaveTextContent('Suspended');
+    expect(screen.getByTestId('company-status-row-1')).toHaveTextContent('Active');
+  });
 });

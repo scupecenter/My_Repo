@@ -1624,6 +1624,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/settings/file-sources/:source'],
   ['get', '/files'],
   ['get', '/registers/contractor-companies'],
+  ['get', '/registers/contractor-companies/:id/status'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
   ['post', '/registers/:key/fields'],

@@ -20160,5 +20160,17 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "companyStatusHistory": {
+    "title": "Status",
+    "none": "No status",
+    "reason": "Reason: {{reason}}",
+    "since": "since {{date}}",
+    "empty": "No status change recorded yet.",
+    "col_date": "Date",
+    "col_status": "Status",
+    "col_reason": "Reason",
+    "col_approver": "Approved by",
+    "note": "Read from the approved versions of the company record. A change shows after it is approved."
   }
 }
