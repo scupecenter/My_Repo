@@ -452,6 +452,7 @@ describe('hybrid mode list', () => {
       'PUT /projects/default', 'GET /settings/multi-project', 'PUT /settings/multi-project', 'GET /portfolio/rollup',
       'GET /settings/dashboard/portfolio', 'PUT /settings/dashboard/portfolio', 'GET /saved-views/:id', 'PATCH /saved-views/:id',
       'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
+      'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'GET /sub-tasks/:kind/:parentId', 'POST /sub-tasks/:kind/:parentId', 'PATCH /sub-tasks/:kind/:parentId/:id', 'GET /plan-freezes', 'POST /plan-freezes',
       'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab',
       'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply',
       'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views',
