@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
+import { methodNotAllowedMiddleware } from './common/method-not-allowed';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
@@ -59,5 +60,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
       next();
     });
   }
+  // SKILLS-FIX-20261218-05: registered last among the factory middleware, so
+  // request-id, security headers, maintenance and the access log have run,
+  // but before the router Nest mounts at init(): a known route with a wrong
+  // method answers 405 method_not_allowed with Allow (RFC 9110), an unknown
+  // route passes on to the problem filter's 404 not_found.
+  app.use(methodNotAllowedMiddleware(app.getHttpAdapter().getInstance(), `/${API_PREFIX}`));
   return app;
 }

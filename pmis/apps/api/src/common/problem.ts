@@ -1,5 +1,8 @@
 import { HttpException } from '@nestjs/common';
 
+/** Base of every problem `type` URI; the problem filter and the 405 middleware share it. */
+export const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
+
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
