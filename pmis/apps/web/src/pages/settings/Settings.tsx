@@ -183,6 +183,7 @@ import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { SettingsShell } from './SettingsShell';
 import { BiFeed } from './BiFeed';
 import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
@@ -337,6 +338,7 @@ function Layout() {
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
       </div>
+      <SettingsShell><Outlet /></SettingsShell>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -63,6 +64,8 @@ export function DailyPlanSettings() {
   const q = useDailyPlanSettings(), set = useSetDailyPlanSettings();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!form, saving: set.isPending, saveTestId: 'dps-save', onSave: () => setOpen(true), onDiscard: () => setForm(null) });
   if (!q.data) return q.isError ? <p className="text-mute" data-testid="dps-loading">{errText(q.error, t)}</p> : <LoadingSkeleton rows={3} testid="dps-loading" />;
   const f = form ?? toForm(q.data);
   const errs = fieldErrors(set.error);
@@ -118,7 +121,7 @@ export function DailyPlanSettings() {
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        {inShell ? null : <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>}
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

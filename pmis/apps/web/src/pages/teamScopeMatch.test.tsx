@@ -79,7 +79,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     await signIn('pm');
     settings('/admin/settings/registers/team-scope', { locale: 'ar' });
     expect(await screen.findByText('مطابقة الفريق والنطاق (المشتريات)')).toBeInTheDocument();
-    expect(screen.getByTestId('tsm-save')).toHaveTextContent('حفظ الجدول');
+    expect(screen.getByTestId('tsm-save')).toHaveTextContent('حفظ');
     expect(screen.getByTestId('tsm-col-TOWER_RT')).toHaveTextContent('برج سطح');
     expect(cell('TE Installation', 'TE')).toHaveAttribute('aria-label', 'فرق تركيب المعدات يمكنها تنفيذ أوامر TE Installation');
     expect(group('CW', 'CW')).toHaveAttribute('aria-label', 'كل تخصصات CW يمكنها تنفيذ أوامر CW');
