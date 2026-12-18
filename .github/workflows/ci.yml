@@ -305,6 +305,14 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
+      # Every route a controller serves is in the contract, and every contract
+      # operation is served or documented contract-only (shrink-only baseline).
+      - name: Served routes match the OpenAPI contract
+        working-directory: pmis
+        run: |
+          node tools/checks/check-openapi-routes.mjs
+          node --test tools/checks/check-openapi-routes.test.mjs
+
   rls-coverage:
     name: RLS coverage
     runs-on: ubuntu-24.04
@@ -340,7 +348,9 @@ jobs:
       # Fails when schema.prisma declares a model/column no migration creates
       # (migrations run through the installer's psql runner, not prisma migrate).
       - name: Schema drift (schema.prisma against the migration history)
-        run: node pmis/tools/checks/check-schema-drift.mjs
+        run: |
+          node pmis/tools/checks/check-schema-drift.mjs
+          node --test pmis/tools/checks/check-schema-drift.test.mjs
       # Verb-segment ratchet: action segments are classified in
       # pmis/docs/reference/api-verb-segments.md; growth needs a row there first.
       - name: API verb segments (classified inventory, no silent growth)

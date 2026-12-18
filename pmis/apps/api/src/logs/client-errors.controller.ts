@@ -41,14 +41,17 @@ export function sanitiseClientError(body: unknown): { message: string; route: st
  * Personal API tokens are read-only and guest accounts are read-only, so both
  * are refused here as a second lock behind the global guard.
  */
-@Controller('client-errors')
+// No controller prefix: Nest concatenates prefix and method path, so a
+// 'client-errors' prefix would serve the settings doors under
+// /client-errors/settings/... instead of the contract's /settings/....
+@Controller()
 export class ClientErrorsController {
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
   ) {}
 
-  @Post()
+  @Post('client-errors')
   @HttpCode(202)
   async report(@Auth() auth: AuthContext, @Body() body: unknown, @Req() req: Request): Promise<{ accepted: boolean }> {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
@@ -73,14 +76,14 @@ export class ClientErrorsController {
   }
 
   /** Admin settings (9372): the database door checks settings edit + reason and audits. */
-  @Get('/settings/client-errors')
+  @Get('settings/client-errors')
   async settings(@Auth() auth: AuthContext) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT client_error_settings_json() AS j`;
     return rows[0]?.j ?? {};
   }
 
-  @Put('/settings/client-errors')
+  @Put('settings/client-errors')
   async saveSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
@@ -93,14 +96,14 @@ export class ClientErrorsController {
   }
 
   /** Health check settings (9373): switches, thresholds and cadences; the door checks settings view/edit + reason and audits. */
-  @Get('/settings/health-checks')
+  @Get('settings/health-checks')
   async healthSettings(@Auth() auth: AuthContext) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT health_check_settings_json() AS j`;
     return rows[0]?.j ?? {};
   }
 
-  @Put('/settings/health-checks')
+  @Put('settings/health-checks')
   async saveHealthSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
@@ -112,14 +115,14 @@ export class ClientErrorsController {
     return rows[0]?.j ?? {};
   }
 
-  @Get('/settings/client-errors/alerts')
+  @Get('settings/client-errors/alerts')
   async alerts(@Auth() auth: AuthContext) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT client_error_alerts_json() AS j`;
     return rows[0]?.j ?? { items: [] };
   }
 
-  @Post('/settings/client-errors/alerts/:id/ack')
+  @Post('settings/client-errors/alerts/:id/ack')
   @HttpCode(200)
   async ack(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();

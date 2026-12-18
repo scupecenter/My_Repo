@@ -14,17 +14,34 @@
 // database (236 models over ~680 tables; the rest is SQL-door territory),
 // so extra tables/columns in migrations are not drift and are not flagged.
 //
+// It also checks the enum types and values (CREATE/ALTER/DROP TYPE ... AS
+// ENUM), and guards the two Prisma 7 facts a past fix established: pool size
+// is the pg Pool `max` alone, so no code may append a `connection_limit` URL
+// parameter (pg ignores it) or revive the deleted `withPoolSize` helper, and
+// no comment may claim `$on` was removed from Prisma 7 (it exists; the
+// service simply registers no handler).
+//
 // Run from the repository root: node pmis/tools/checks/check-schema-drift.mjs
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOT = process.cwd();
+const ROOT = process.env.SCHEMA_DRIFT_ROOT || process.cwd(); // self-test points it at a fixture tree
 const SCHEMA = join(ROOT, 'pmis/apps/api/prisma/schema.prisma');
 const MIG_DIR = join(ROOT, 'pmis/apps/api/prisma/migrations');
 
 // --- schema.prisma: models, tables, scalar columns --------------------------
 const schema = readFileSync(SCHEMA, 'utf8');
-const enums = new Set([...schema.matchAll(/^enum (\w+)/gm)].map((m) => m[1]));
+const enumDecls = [];
+for (const [, name, body] of schema.matchAll(/^enum (\w+) \{([\s\S]*?)^\}/gm)) {
+  const type = (body.match(/@@map\("([^"]+)"\)/) || [])[1] || name;
+  const values = [];
+  for (const line of body.split('\n')) {
+    const vm = line.match(/^\s*(\w+)(?:\s+@map\("([^"]+)"\))?\s*$/);
+    if (vm) values.push(vm[2] || vm[1]);
+  }
+  enumDecls.push({ name, type, values });
+}
+const enums = new Set(enumDecls.map((e) => e.name));
 const SCALARS = new Set(['String', 'Int', 'BigInt', 'Float', 'Decimal', 'Boolean', 'DateTime', 'Json', 'Bytes', 'Unsupported', ...enums]);
 const models = [];
 for (const [, name, body] of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
@@ -42,6 +59,7 @@ for (const [, name, body] of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) 
 
 // --- migrations: replay table/column state ----------------------------------
 const tables = new Map(); // table -> Set(column)
+const enumTypes = new Map(); // enum type -> Set(value)
 const ensure = (t) => {
   if (!tables.has(t)) tables.set(t, new Set());
   return tables.get(t);
@@ -144,6 +162,25 @@ for (const dir of dirs) {
     }
   }
   for (const [, table] of sql.matchAll(/DROP TABLE (?:IF EXISTS )?(?:public\.)?"?(\w+)"?/gi)) tables.delete(table);
+  // Enum types: values are string literals, so read them from the raw text
+  // (stripSql blanks them); the CREATE TYPE shape is unambiguous.
+  for (const [, type, body] of raw.matchAll(/CREATE TYPE (?:public\.)?"?(\w+)"? AS ENUM \(([^)]*)\)/gi)) {
+    const values = enumTypes.get(type) || new Set();
+    for (const [, v] of body.matchAll(/'((?:[^']|'')*)'/g)) values.add(v.replace(/''/g, "'"));
+    enumTypes.set(type, values);
+  }
+  for (const [, type, v] of raw.matchAll(/ALTER TYPE (?:public\.)?"?(\w+)"? ADD VALUE (?:IF NOT EXISTS )?'([^']*)'/gi)) {
+    if (!enumTypes.has(type)) enumTypes.set(type, new Set());
+    enumTypes.get(type).add(v);
+  }
+  for (const [, type, a, b] of raw.matchAll(/ALTER TYPE (?:public\.)?"?(\w+)"? RENAME VALUE '([^']*)' TO '([^']*)'/gi)) {
+    const values = enumTypes.get(type);
+    if (values?.has(a)) { values.delete(a); values.add(b); }
+  }
+  for (const [, type, next] of raw.matchAll(/ALTER TYPE (?:public\.)?"?(\w+)"? RENAME TO "?(\w+)"?/gi)) {
+    if (enumTypes.has(type)) { enumTypes.set(next, enumTypes.get(type)); enumTypes.delete(type); }
+  }
+  for (const [, type] of sql.matchAll(/DROP TYPE (?:IF EXISTS )?(?:public\.)?"?(\w+)"?/gi)) enumTypes.delete(type);
 }
 
 // --- verdict -----------------------------------------------------------------
@@ -163,7 +200,51 @@ for (const { name, table, cols } of models) {
     }
   }
 }
+let checkedValues = 0;
+for (const { name, type, values } of enumDecls) {
+  if (!enumTypes.has(type)) {
+    console.error(`schema drift: enum ${name} maps to type ${type}, which no migration creates`);
+    fail = 1;
+    continue;
+  }
+  for (const v of values) {
+    checkedValues++;
+    if (!enumTypes.get(type).has(v)) {
+      console.error(`schema drift: enum ${name} value '${v}' (type ${type}) is declared in schema.prisma but no migration creates that value`);
+      fail = 1;
+    }
+  }
+}
+
+// Prisma 7 pool / $on regression guards over the API sources.
+function walkTs(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'generated' && e.name !== 'node_modules') walkTs(p, out); }
+    else if (e.name.endsWith('.ts')) out.push(p);
+  }
+  return out;
+}
+for (const file of walkTs(join(ROOT, 'pmis/apps/api/src'))) {
+  const text = readFileSync(file, 'utf8');
+  const where = file.slice(ROOT.length + 1).split('\\').join('/');
+  if (/\bwithPoolSize\b/.test(text)) {
+    console.error(`prisma guard: ${where}: withPoolSize is back; pool size is the pg Pool max alone (a connection_limit URL parameter is ignored by pg)`);
+    fail = 1;
+  }
+  const code = text.replace(/\/\/[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  if (/connection_limit/.test(code)) {
+    console.error(`prisma guard: ${where}: connection_limit in code; pg ignores that URL parameter, size the pg Pool max instead`);
+    fail = 1;
+  }
+  if (/\$on\b[^.\n]*\b(removed|does not exist|no longer exists|gone|dropped)\b/i.test(text)) {
+    console.error(`prisma guard: ${where}: comment claims $on was removed; $on exists in Prisma 7, the service registers no handler by choice`);
+    fail = 1;
+  }
+}
+
 if (!fail) {
-  console.log(`schema drift ok: ${models.length} models, ${checkedCols} scalar columns, all created by the ${dirs.length} migrations`);
+  console.log(`schema drift ok: ${models.length} models, ${checkedCols} scalar columns, ${enumDecls.length} enums, ${checkedValues} enum values, all created by the ${dirs.length} migrations`);
 }
 process.exit(fail);

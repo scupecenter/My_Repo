@@ -4,7 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - contract completion (2026-12-18): 175 operations in 144 paths that the API code already served but this contract did not list were added from the controllers (the design48 AI surfaces and the remaining pmo/site360/reports/settings doors); no route, shape or behaviour changed.
+    - contract completion (2026-12-18): 175 operations in 144 paths that the API code already served but this contract did not list were added from the controllers (the design48 AI surfaces and the remaining pmo/site360/reports/settings doors); a follow-up the same day added the 14 operations the first pass missed (the design48 pmo14 surface and the project portfolios), removed the phantom `/settings/<area>` a documentation comment had produced, and fixed the client-errors settings doors to serve the `/settings/...` paths below instead of `/client-errors/settings/...`. The code-to-contract route gate (tools/checks/check-openapi-routes.mjs) now fails on any served route missing here.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
@@ -31563,6 +31563,127 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/surface:
+    get:
+      tags: [AI]
+      operationId: getDesign48Pmo14Surface
+      description: Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
+      summary: PMO14 surface with stored settings, scope, grants and typed operations
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/settings:
+    get:
+      tags: [AI]
+      operationId: getDesign48Pmo14Settings
+      description: Resolves the stored hierarchical PMO14 settings layers for the caller.
+      summary: Resolve stored hierarchical pmo14 settings
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [AI]
+      operationId: saveDesign48Pmo14Settings
+      description: Saves one PMO14 settings layer with a recorded reason.
+      summary: Save a pmo14 settings layer with reason
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: rollbackDesign48Pmo14Settings
+      description: Rolls back a PMO14 settings layer to a stored version.
+      summary: Roll back a pmo14 settings layer
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/settings/export:
+    get:
+      tags: [AI]
+      operationId: exportDesign48Pmo14Settings
+      description: Exports the resolved PMO14 settings with their layers.
+      summary: Export pmo14 settings
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/records:
+    get:
+      tags: [AI]
+      operationId: listDesign48Pmo14Records
+      description: Lists scoped PMO14 records for an item, optionally filtered by kind and status.
+      summary: List scoped pmo14 records for an item
+      parameters:
+        - { name: item, in: query, required: false, schema: { type: string } }
+        - { name: kind, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [AI]
+      operationId: createDesign48Pmo14Record
+      description: Creates a scoped PMO14 record with typed links, events and audit.
+      summary: Create a scoped pmo14 record with links
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: transitionDesign48Pmo14Record
+      description: Transitions a PMO14 record to a new status with a recorded reason.
+      summary: Transition a pmo14 record with reason
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/pmo14/tick:
+    post:
+      tags: [AI]
+      operationId: tickDesign48Pmo14
+      description: Runs the PMO14 trigger tick; administrators or ai.edit holders only.
+      summary: Run the pmo14 background trigger tick
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/pmo14/run:
+    post:
+      tags: [AI]
+      operationId: runDesign48Pmo14Operation
+      description: Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
+      summary: Run one typed pmo14 operation
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /ai/design48/report22/surface:
     get:
       tags: [AI]
@@ -34378,6 +34499,126 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /project-portfolios:
+    get:
+      tags: [dashboard]
+      operationId: listProjectPortfolios
+      summary: Every project portfolio with the codes of its projects (P-03, 0.15.9343)
+      description: |
+        0.15.9343. One entry per portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with
+        `project_codes`: the codes of its projects, listing a project only when the caller can see
+        one of its sites in their `portfolio` view regions (403 `module_forbidden` without it).
+        404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, code, name_en, name_ar, is_active, project_codes]
+                  properties:
+                    id: {type: string, format: uuid}
+                    code: {type: string}
+                    name_en: {type: string}
+                    name_ar: {type: [string, 'null']}
+                    is_active: {type: boolean}
+                    project_codes: {type: array, items: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: createProjectPortfolio
+      summary: Make a project portfolio (P-03, 0.15.9343)
+      description: |
+        0.15.9343. A System Admin, or a delegation of `admin.settings` edit for all regions
+        (403 `action_forbidden` otherwise). Strict body with a recorded reason; the database door
+        `admin_create_portfolio` checks the shape again and audits the creation.
+      x-db-path: admin_create_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, code, name_en]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                code: {type: string, minLength: 2, maxLength: 32}
+                name_en: {type: string, minLength: 1, maxLength: 200}
+                name_ar: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: The created portfolio.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /project-portfolios/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getProjectPortfoliosRollup
+      summary: The portfolio rollup, one layer above the project (P-03, 0.15.9343; activation + reconciliation contract 0.15.12085)
+      parameters:
+        - { name: ref_date, in: query, required: false, schema: { type: string, format: date }, description: Explicit reference date; resolved once and named in the answer (never a hidden NULL). }
+        - { name: definition_version, in: query, required: false, schema: { type: integer, minimum: 1 }, description: Metric definition version the caller reconciles against; a mismatch is declared in reconciliation.difference_reason. }
+      description: |
+        0.15.9343. The same figures as `GET /portfolio/rollup` rolled one layer up: one entry per
+        portfolio (`portfolio`, `sites`, `progress_pct`, `planned_pct`, `spi`, `rag`, its `projects`,
+        `best_project`, `worst_project`) plus `unassigned` for projects in no portfolio, over the
+        caller's `portfolio` view regions (403 `module_forbidden` without it). Answers with
+        `ref_date`, `definition_version` and `reconciliation` (requested version, `difference_reason`,
+        `excluded_projects` with reasons), so board and detail reconcile for the same user,
+        membership, date and version or declare the difference. 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The portfolios rollup.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /project-portfolios/assign:
+    post:
+      tags: [dashboard]
+      operationId: assignProjectPortfolio
+      summary: Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+      description: |
+        0.15.9343. A System Admin, or a delegation of `admin.settings` edit for all regions
+        (403 `action_forbidden` otherwise). Strict body with a recorded reason; `portfolio_code`
+        null takes the project out of its portfolio. The database door
+        `admin_assign_project_portfolio` checks the shape again and audits the move.
+      x-db-path: admin_assign_project_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, project_id, portfolio_code]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                project_id: {type: string, format: uuid}
+                portfolio_code: {type: [string, 'null'], minLength: 2, maxLength: 32}
+      responses:
+        '200':
+          description: The assignment, with the project's portfolio code (null when unassigned).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/portfolio:
     get:
       tags: [settings]
@@ -61806,33 +62047,6 @@ paths:
       - {name: sourceKey, in: path, required: true, schema: {type: string}}
       responses:
         '201':
-          description: The answer of the door, in the shape the surface returns.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/<area>:
-    get:
-      tags: [settings]
-      operationId: getSettingsArea
-      summary: "Read settings <area> (get)"
-      responses:
-        '200':
-          description: The answer of the door, in the shape the surface returns.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    put:
-      tags: [settings]
-      operationId: putSettingsArea
-      summary: "Save settings <area> (put)"
-      responses:
-        '200':
           description: The answer of the door, in the shape the surface returns.
           content:
             application/json:
