@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, CallHandler, Controller, Delete, ExecutionContext, Get, HttpCode, Injectable, NestInterceptor, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
@@ -9,6 +9,21 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
+import { Observable, finalize } from 'rxjs';
+
+
+/** At most 2 message uploads in flight process-wide (Strix 2026-12-18): attachments may
+ * buffer 100 MB in memory (chat 25 MB), so concurrency is capped (200 MB worst case) and
+ * a further upload is refused with 429 instead of multiplying memory use. */
+@Injectable()
+class MessageUploadGate implements NestInterceptor {
+  private static inFlight = 0;
+  intercept(_ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (MessageUploadGate.inFlight >= 2) throw problems.rateLimited(30);
+    MessageUploadGate.inFlight += 1;
+    return next.handle().pipe(finalize(() => { MessageUploadGate.inFlight -= 1; }));
+  }
+}
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
 const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
@@ -26,7 +41,7 @@ export class MessagesController {
   /** FT-10: stage a file for the first message of a thread not yet started (no thread id yet). */
   @Post('attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @UseInterceptors(MessageUploadGate, chatUpload())
   uploadStaged(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, null, file);
   }
@@ -94,7 +109,7 @@ export class MessagesController {
 
   @Post('uploads')
   @HttpCode(201)
-  @UseInterceptors(attachmentUpload())
+  @UseInterceptors(MessageUploadGate, attachmentUpload())
   upload(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.upload(auth, file);
   }
@@ -257,7 +272,7 @@ export class MessagesController {
   /** FT-10: upload a file for this thread; the reply or the first message then links it with attachment_ids. */
   @Post('threads/:id/attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @UseInterceptors(MessageUploadGate, chatUpload())
   uploadAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, id, file);
   }
