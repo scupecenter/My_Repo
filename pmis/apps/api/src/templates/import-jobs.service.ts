@@ -1,26 +1,27 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
-export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
+const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
 /** How often the resume job looks for batches left in `processing` (an API restart, a lost process). */
-export const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
+const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
 /** A run is resumed by the job when nothing happened for this long (a run of this process is never taken twice). */
-export const IMPORT_RESUME_IDLE_S = 60;
+const IMPORT_RESUME_IDLE_S = 60;
 /** Consecutive chunk failures (not row failures, which are recorded on the row) after which the run is stopped. */
-export const IMPORT_MAX_CHUNK_FAILURES = 3;
+const IMPORT_MAX_CHUNK_FAILURES = 3;
 /** 0083: the rows of a stream part (or of a legacy Master) read in one transaction of an upload staged in the background. */
-export const UPLOAD_CHUNK_ROWS = 100;
+const UPLOAD_CHUNK_ROWS = 100;
 /**
  * 0086: the limit of the background apply of a big Master import, one transaction (all or nothing, as in the request): 470 sites took 71 s in the tests, so a
  * slower server keeps a wide margin.
  */
-export const MI_APPLY_TIMEOUT_MS = 20 * 60_000;
+const MI_APPLY_TIMEOUT_MS = 20 * 60_000;
 
 export interface PendingJob {
   job_id: string;
@@ -82,11 +83,11 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void this.resumeAll(IMPORT_RESUME_IDLE_S), IMPORT_RESUME_EVERY_MS);
+    const t = setInterval(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(IMPORT_RESUME_IDLE_S)), IMPORT_RESUME_EVERY_MS);
     t.unref();
     this.timers.push(t);
     // after a restart: the runs this process was doing are idle now
-    const s = setTimeout(() => void this.resumeAll(0), 10_000);
+    const s = setTimeout(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(0)), 10_000);
     s.unref();
     this.timers.push(s);
   }
