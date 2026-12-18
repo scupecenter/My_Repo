@@ -110,6 +110,18 @@ function one(q: Query, key: string): string | undefined {
   return v;
 }
 
+/** The admin user search text: `q` is the contract name and `search` its
+ * accepted alias, so a caller using either is filtered, never silently
+ * ignored. Both present with different values is a validation error. */
+function searchText(q: Query): string | undefined {
+  const a = one(q, 'q')?.trim();
+  const b = one(q, 'search')?.trim();
+  if (a !== undefined && b !== undefined && a !== b) {
+    throw problems.validation([{ path: '/search', code: 'invalid', message: 'q and search differ; send one of them.' }]);
+  }
+  return a ?? b;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -133,7 +145,7 @@ export class UsersService {
     await this.access.requireModuleView(auth, 'admin.users');
     const limit = parseLimit(one(q, 'limit'));
     const cursor = decodeCursor(one(q, 'cursor'), 2);
-    const text = one(q, 'q')?.trim();
+    const text = searchText(q);
     const status = one(q, 'status');
     if (status !== undefined && !['pending_assignment', 'active', 'suspended', 'disabled'].includes(status)) {
       throw problems.validation([{ path: '/status', code: 'invalid', message: 'Unknown status.' }]);
@@ -167,7 +179,7 @@ export class UsersService {
 
   /** GET /users/picker: any signed-in, non-pending user (the guard ensures that); never the full User shape. */
   async picker(q: Query): Promise<{ items: PickerItem[]; page: { limit: number; next_cursor: string | null } }> {
-    const text = one(q, 'q')?.trim() ?? '';
+    const text = searchText(q) ?? '';
     if (text.length < 2 || text.length > 100) throw problems.validation([{ path: '/q', code: 'invalid', message: 'Type 2 to 100 characters.' }]);
     const roleId = one(q, 'role_id');
     if (roleId !== undefined && !uuidSchema.safeParse(roleId).success) throw problems.validation([{ path: '/role_id', code: 'invalid', message: 'Not a uuid.' }]);
@@ -272,7 +284,7 @@ export class UsersService {
    */
   async listDeleted(auth: AuthContext, q: Query): Promise<{ items: (UserDto & { can_restore: boolean; restore_blocked_reason: string | null })[]; page: { limit: number; next_cursor: null; total: number } }> {
     await this.access.requireModuleView(auth, 'admin.users');
-    const text = one(q, 'q')?.trim();
+    const text = searchText(q);
     const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
     if (text && norm === '') return { items: [], page: { limit: 200, next_cursor: null, total: 0 } };
     const { rows, total } = await this.repo.list({ deleted: true }, 200, null, norm ? likePattern(norm) : null);
