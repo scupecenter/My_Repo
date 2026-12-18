@@ -9,11 +9,11 @@
 --   * Setting reports.designer = {"version": 1, "enabled": false, "enabled_roles": [], "default_template": "executive-cover",
 --     "templates": [...]}: the designer switch (OFF by default), the roles it is enabled for, and the ready-made canvas
 --     templates. Changed only through admin_set_reports_designer (System Admin, reason, step-up, If-Match, audit).
---   * Table report_designs: one layout per report (report_key: a saved-view id or register-<key>), owned by its author
+--   * Table report_layout_designs: one layout per report (report_key: a saved-view id or register-<key>), owned by its author
 --     (owner_id) or shared as the default (owner_id NULL, is_shared). Elements and the A4 print layout are JSON with the
 --     design, versioned (version +1 on every save). KEEP in data_reset_plan (a design is the author's own layout, like a
---     saved view); changes are audit rows (report_design_save / report_design_delete).
---   * Functions report_designs_json / report_design_save / report_design_delete (own design, or the shared default;
+--     saved view); changes are audit rows (report_layout_design_save / report_layout_design_delete).
+--   * Functions report_layout_designs_json / report_layout_design_save / report_layout_design_delete (own design, or the shared default;
 --     a shared design is written only by a System Admin) and reports_designer_json / admin_set_reports_designer.
 --   * The shared A4 print layout (header, logo, table, footer) is the one ADR 0016 requires; the print layout of a
 --     design is derived from its elements (page A4/A3/Letter, orientation, margins). Mobile shows the layout read-only.
@@ -37,7 +37,7 @@ CREATE TRIGGER b_settings_reports_designer_delete BEFORE DELETE ON settings FOR 
   WHEN (OLD.key = 'reports.designer') EXECUTE FUNCTION settings_guarded_keys();
 
 -- 2. the designs
-CREATE TABLE IF NOT EXISTS report_designs (
+CREATE TABLE IF NOT EXISTS report_layout_designs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   report_key text NOT NULL,
   owner_id uuid NULL,
@@ -48,17 +48,17 @@ CREATE TABLE IF NOT EXISTS report_designs (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS report_designs_own_one ON report_designs (report_key, owner_id) WHERE owner_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS report_designs_shared_one ON report_designs (report_key) WHERE owner_id IS NULL;
-CREATE INDEX IF NOT EXISTS report_designs_owner_idx ON report_designs (owner_id);
-ALTER TABLE report_designs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_designs FORCE ROW LEVEL SECURITY;
-ALTER TABLE report_designs OWNER TO pmis_definer;
-REVOKE ALL ON report_designs FROM PUBLIC;
-GRANT ALL ON report_designs TO pmis_definer;
+CREATE UNIQUE INDEX IF NOT EXISTS report_layout_designs_own_one ON report_layout_designs (report_key, owner_id) WHERE owner_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS report_layout_designs_shared_one ON report_layout_designs (report_key) WHERE owner_id IS NULL;
+CREATE INDEX IF NOT EXISTS report_layout_designs_owner_idx ON report_layout_designs (owner_id);
+ALTER TABLE report_layout_designs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_layout_designs FORCE ROW LEVEL SECURITY;
+ALTER TABLE report_layout_designs OWNER TO pmis_definer;
+REVOKE ALL ON report_layout_designs FROM PUBLIC;
+GRANT ALL ON report_layout_designs TO pmis_definer;
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_designs' AND policyname = 'report_designs_door') THEN
-    CREATE POLICY report_designs_door ON report_designs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_layout_designs' AND policyname = 'report_layout_designs_door') THEN
+    CREATE POLICY report_layout_designs_door ON report_layout_designs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 
@@ -105,7 +105,7 @@ END $$;
 
 -- 4. element validation: a settings list, never a drag-and-drop canvas. Placement is by numbered grid rows and
 -- columns with spans and a z-index; every arrangement has a keyboard alternative (up/down in the panel).
-CREATE OR REPLACE FUNCTION report_design_normalize(p_elements jsonb, p_print_layout jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_layout_design_normalize(p_elements jsonb, p_print_layout jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE el jsonb; out jsonb := '[]'::jsonb; i int := 0; kind text; lay jsonb;
 BEGIN
@@ -170,7 +170,7 @@ BEGIN
 END $$;
 
 -- 5. read: the shared default and the caller's own design for one report, plus the designer settings
-CREATE OR REPLACE FUNCTION report_designs_json(p_report_key text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_layout_designs_json(p_report_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE me uuid := public.app_actor();
 BEGIN
@@ -180,15 +180,15 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('report_key', p_report_key, 'designer', public.reports_designer_json(),
     'shared', (SELECT jsonb_build_object('id', id, 'version', version, 'elements', elements, 'print_layout', print_layout, 'updated_at', updated_at)
-              FROM public.report_designs WHERE report_key = p_report_key AND owner_id IS NULL),
+              FROM public.report_layout_designs WHERE report_key = p_report_key AND owner_id IS NULL),
     'mine', (SELECT jsonb_build_object('id', id, 'version', version, 'elements', elements, 'print_layout', print_layout, 'updated_at', updated_at)
-            FROM public.report_designs WHERE report_key = p_report_key AND owner_id = me));
+            FROM public.report_layout_designs WHERE report_key = p_report_key AND owner_id = me));
 END $$;
 
 -- 6. save: the caller's own design, or the shared default (System Admin only). Version +1 on every save.
-CREATE OR REPLACE FUNCTION report_design_save(p_report_key text, p_elements jsonb, p_print_layout jsonb, p_shared boolean) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_layout_design_save(p_report_key text, p_elements jsonb, p_print_layout jsonb, p_shared boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); norm jsonb; old jsonb; nw public.report_designs%ROWTYPE; is_shared boolean := coalesce(p_shared, false);
+DECLARE me uuid := public.app_actor(); norm jsonb; old jsonb; nw public.report_layout_designs%ROWTYPE; is_shared boolean := coalesce(p_shared, false);
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_report_key IS NULL OR char_length(btrim(p_report_key)) < 1 OR char_length(p_report_key) > 120 THEN
@@ -197,39 +197,39 @@ BEGIN
   IF is_shared AND NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'report design: the shared default is written by a System Admin only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  norm := public.report_design_normalize(p_elements, p_print_layout);
-  SELECT * INTO nw FROM public.report_designs WHERE report_key = p_report_key AND owner_id IS NOT DISTINCT FROM (CASE WHEN is_shared THEN NULL ELSE me END) FOR UPDATE;
+  norm := public.report_layout_design_normalize(p_elements, p_print_layout);
+  SELECT * INTO nw FROM public.report_layout_designs WHERE report_key = p_report_key AND owner_id IS NOT DISTINCT FROM (CASE WHEN is_shared THEN NULL ELSE me END) FOR UPDATE;
   IF nw.id IS NULL THEN
-    INSERT INTO public.report_designs (report_key, owner_id, version, elements, print_layout, is_shared)
+    INSERT INTO public.report_layout_designs (report_key, owner_id, version, elements, print_layout, is_shared)
     VALUES (p_report_key, CASE WHEN is_shared THEN NULL ELSE me END, 1, norm -> 'elements', norm -> 'print_layout', is_shared)
     RETURNING * INTO nw;
     old := NULL;
   ELSE
     old := jsonb_build_object('version', nw.version, 'elements', nw.elements, 'print_layout', nw.print_layout);
-    UPDATE public.report_designs SET version = nw.version + 1, elements = norm -> 'elements',
+    UPDATE public.report_layout_designs SET version = nw.version + 1, elements = norm -> 'elements',
       print_layout = norm -> 'print_layout', updated_at = clock_timestamp() WHERE id = nw.id RETURNING * INTO nw;
   END IF;
-  PERFORM public.log_audit_write('report_design_save', 'report_design', nw.id::text, old,
+  PERFORM public.log_audit_write('report_layout_design_save', 'report_layout_design', nw.id::text, old,
     jsonb_build_object('report_key', p_report_key, 'version', nw.version, 'shared', is_shared), NULL);
   RETURN jsonb_build_object('id', nw.id, 'report_key', p_report_key, 'version', nw.version,
     'elements', nw.elements, 'print_layout', nw.print_layout, 'shared', is_shared, 'updated_at', nw.updated_at);
 END $$;
 
 -- 7. delete: the caller's own design, or the shared default (System Admin only)
-CREATE OR REPLACE FUNCTION report_design_delete(p_report_key text, p_shared boolean) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_layout_design_delete(p_report_key text, p_shared boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); old public.report_designs%ROWTYPE; is_shared boolean := coalesce(p_shared, false);
+DECLARE me uuid := public.app_actor(); old public.report_layout_designs%ROWTYPE; is_shared boolean := coalesce(p_shared, false);
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF is_shared AND NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'report design: the shared default is deleted by a System Admin only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT * INTO old FROM public.report_designs WHERE report_key = p_report_key AND owner_id IS NOT DISTINCT FROM (CASE WHEN is_shared THEN NULL ELSE me END) FOR UPDATE;
+  SELECT * INTO old FROM public.report_layout_designs WHERE report_key = p_report_key AND owner_id IS NOT DISTINCT FROM (CASE WHEN is_shared THEN NULL ELSE me END) FOR UPDATE;
   IF old.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
-  DELETE FROM public.report_designs WHERE id = old.id;
-  PERFORM public.log_audit_write('report_design_delete', 'report_design', old.id::text,
+  DELETE FROM public.report_layout_designs WHERE id = old.id;
+  PERFORM public.log_audit_write('report_layout_design_delete', 'report_layout_design', old.id::text,
     jsonb_build_object('report_key', p_report_key, 'version', old.version, 'shared', is_shared), NULL, NULL);
-  RETURN public.report_designs_json(p_report_key);
+  RETURN public.report_layout_designs_json(p_report_key);
 END $$;
 
 -- 8. the design is the author's own layout: KEEP in the data-reset plan, like a saved view
@@ -237,9 +237,9 @@ DO $$
 DECLARE def text; n text := '''settings'', ''nav_item_catalogue''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('report_designs' IN def) = 0 THEN
+  IF position('report_layout_designs' IN def) = 0 THEN
     IF position(n IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the settings row was not found'; END IF;
-    EXECUTE replace(def, n, n || ', ''report_designs''');
+    EXECUTE replace(def, n, n || ', ''report_layout_designs''');
   END IF;
 END $$;
 
@@ -248,14 +248,14 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['reports_designer_json()', 'admin_set_reports_designer(boolean,jsonb,text,text,integer)',
-    'report_design_normalize(jsonb,jsonb)', 'report_designs_json(text)', 'report_design_save(text,jsonb,jsonb,boolean)',
-    'report_design_delete(text,boolean)'] LOOP
+    'report_layout_design_normalize(jsonb,jsonb)', 'report_layout_designs_json(text)', 'report_layout_design_save(text,jsonb,jsonb,boolean)',
+    'report_layout_design_delete(text,boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION reports_designer_json(), admin_set_reports_designer(boolean, jsonb, text, text, integer),
-      report_designs_json(text), report_design_save(text, jsonb, jsonb, boolean), report_design_delete(text, boolean) TO pmis_app;
+      report_layout_designs_json(text), report_layout_design_save(text, jsonb, jsonb, boolean), report_layout_design_delete(text, boolean) TO pmis_app;
   END IF;
 END $$;

@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { ReportDesignerPage } from './ReportDesigner';
+import type { DesignerSettings, DesignerTemplate, ReportDesign, ReportDesignsResponse } from '@/api/reportDesigner';
 
 /**
  * Report layout designer as a settings panel (C1-5, 10280): elements are placed by numbered grid rows and columns
@@ -46,5 +47,14 @@ describe('Report designer settings panel', () => {
     fireEvent.change(screen.getByTestId('report-designer-template'), { target: { value: 'executive-cover' } });
     await waitFor(() => expect(screen.getByTestId('report-designer-pos-0')).toHaveTextContent(/Row 1, column 1/));
     expect(screen.getByTestId('report-designer-page')).toHaveValue('A4');
+  });
+
+  it('keeps the designer API types aligned with the panel payload', () => {
+    const template: DesignerTemplate = { key: 'executive-cover', name_en: 'Executive cover', name_ar: 'غلاف تنفيذي', elements: [{ kind: 'header' }] };
+    const settings: DesignerSettings = { version: 1, enabled: true, enabled_roles: [], default_template: template.key, templates: [template], updated_at: null, updated_by: null };
+    const design: ReportDesign = { id: 'd1', report_key: 'register-permits_hse', version: 2, elements: template.elements, print_layout: { page: 'A4' }, shared: false, updated_at: null };
+    const response: ReportDesignsResponse = { report_key: design.report_key, designer: settings, shared: null, mine: design };
+    expect(response.designer.templates[0].key).toBe('executive-cover');
+    expect(response.mine?.elements[0].kind).toBe('header');
   });
 });

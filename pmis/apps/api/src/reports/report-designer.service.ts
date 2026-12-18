@@ -61,21 +61,21 @@ export class ReportDesignerService {
   /** GET /reports/designer/:reportKey: the shared default, the caller's own design and the designer settings. */
   async get(reportKey: string): Promise<Record<string, unknown>> {
     const key = parse(z.string().trim().min(1).max(120), reportKey);
-    return this.one(Prisma.sql`SELECT report_designs_json(${key}::text) AS j`);
+    return this.one(Prisma.sql`SELECT report_layout_designs_json(${key}::text) AS j`);
   }
 
   /** PUT /reports/designer/:reportKey: save the caller's own design, or the shared default (System Admin only). */
   async save(reportKey: string, raw: unknown): Promise<ReportDesign> {
     const key = parse(z.string().trim().min(1).max(120), reportKey);
     const b = parse(saveSchema, raw);
-    const rows = await this.call<ReportDesign>(Prisma.sql`SELECT report_design_save(${key}::text, ${JSON.stringify(b.elements)}::jsonb, ${JSON.stringify(b.print_layout ?? {})}::jsonb, ${b.shared ?? false}::boolean) AS j`);
+    const rows = await this.call<ReportDesign>(Prisma.sql`SELECT report_layout_design_save(${key}::text, ${JSON.stringify(b.elements)}::jsonb, ${JSON.stringify(b.print_layout ?? {})}::jsonb, ${b.shared ?? false}::boolean) AS j`);
     return rows;
   }
 
   /** DELETE /reports/designer/:reportKey: delete the caller's own design, or the shared default (System Admin only). */
   async remove(reportKey: string, shared: boolean): Promise<Record<string, unknown>> {
     const key = parse(z.string().trim().min(1).max(120), reportKey);
-    return this.one(Prisma.sql`SELECT report_design_delete(${key}::text, ${shared}::boolean) AS j`);
+    return this.one(Prisma.sql`SELECT report_layout_design_delete(${key}::text, ${shared}::boolean) AS j`);
   }
 
   /** GET /reports/designer-settings: the designer switch, roles, default template and templates. */

@@ -6,8 +6,10 @@ describe('visible UI designs', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists sapphire among the seven designs', () => {
-    expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
+    expect(BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']);
     expect(normalizeBrand('sham')).toBe('sapphire');
+    expect(normalizeBrand('primer')).toBe('carbon');
+    expect(normalizeBrand('carbon')).toBe('carbon');
     expect(normalizeBrand('sapphire')).toBe('sapphire');
     expect(normalizeBrand('neon')).toBeNull();
   });

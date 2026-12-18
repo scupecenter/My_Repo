@@ -18,9 +18,9 @@ describe('report designer migration 10280', () => {
     expect(migration).toContain(`settings_guarded_keys()`);
   });
   it('stores one layout per report, owned or shared-default, versioned', () => {
-    expect(migration).toContain('CREATE TABLE IF NOT EXISTS report_designs');
-    expect(migration).toContain('report_designs_own_one');
-    expect(migration).toContain('report_designs_shared_one');
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS report_layout_designs');
+    expect(migration).toContain('report_layout_designs_own_one');
+    expect(migration).toContain('report_layout_designs_shared_one');
     expect(migration).toContain('version integer NOT NULL DEFAULT 1');
     expect(migration).toContain('print_layout');
   });
@@ -41,17 +41,17 @@ describe('report designer migration 10280', () => {
   });
   it('the shared default is written only by a System Admin, and every save is audited', () => {
     expect(migration).toContain('app_actor_is_system_admin()');
-    expect(migration).toContain(`log_audit_write('report_design_save'`);
-    expect(migration).toContain(`log_audit_write('report_design_delete'`);
+    expect(migration).toContain(`log_audit_write('report_layout_design_save'`);
+    expect(migration).toContain(`log_audit_write('report_layout_design_delete'`);
     expect(migration).toContain(`log_audit_write('reports_designer_update'`);
   });
   it('the table is classified KEEP in the data-reset plan and the functions are closed to PUBLIC', () => {
     expect(migration).toContain(`data_reset_plan()`);
-    expect(migration).toContain(`'report_designs'`);
+    expect(migration).toContain(`'report_layout_designs'`);
     expect(migration).toContain('REVOKE ALL ON FUNCTION');
     expect(migration).toContain('GRANT EXECUTE ON FUNCTION');
     expect(migration).toContain('TO pmis_app');
-    expect(migration).toContain('REVOKE ALL ON report_designs FROM PUBLIC');
+    expect(migration).toContain('REVOKE ALL ON report_layout_designs FROM PUBLIC');
   });
   it('uses generic names only', () => {
     for (const name of [['GS','DN'].join(''), ['Al','-Jeel'].join(''), ['GE','COL'].join(''), ['HL','C'].join('')]) expect(migration).not.toContain(name);

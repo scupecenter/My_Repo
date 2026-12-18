@@ -30,6 +30,9 @@ const createSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   employee_id: employeeId.nullable().optional(),
   phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/).nullable().optional(),
+  /** 12311: bind the new local user to a position atomically; they take its default profile/regions/modules at once. */
+  role_id: z.guid().optional(),
+  permission_level: z.enum(['view', 'entry', 'review', 'approve', 'admin']).default('entry'),
   temporary_password: z.string().max(1024).optional(),
   reason,
 }).strict();
@@ -216,8 +219,12 @@ export class UsersService {
     const temporary = body.temporary_password ?? generateTemporaryPassword(ctx);
     if (body.temporary_password !== undefined) this.requireStrong(temporary, ctx, '/temporary_password');
     const hash = await this.passwords.hash(temporary);
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT idm_create_local_user(${body.email}::text, ${body.display_name}::text,
-      ${body.employee_id ?? null}::text, ${body.phone ?? null}::text, ${hash}::text, ${body.reason}::text)::text AS id`;
+    const rows = body.role_id
+      ? await this.db.tx.$queryRaw<{ id: string }[]>`SELECT user_id::text AS id FROM idm_create_local_user_with_position(${body.email}::text, ${body.display_name}::text,
+          ${body.employee_id ?? null}::text, ${body.phone ?? null}::text, ${hash}::text, ${body.role_id}::uuid,
+          ${body.permission_level}::"PermissionLevel", ${body.reason}::text)`
+      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT idm_create_local_user(${body.email}::text, ${body.display_name}::text,
+          ${body.employee_id ?? null}::text, ${body.phone ?? null}::text, ${hash}::text, ${body.reason}::text)::text AS id`;
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     const id = rows[0]!.id;
     const user = await this.repo.find(id);

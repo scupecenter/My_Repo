@@ -109,7 +109,7 @@ export function ReportDesignerPage() {
                       </span>}
                     </div>
                     <label className="block text-sm">{t(`reportDesigner.field_${field}`)}
-                      <input className="input mt-1 w-full" value={(e as Record<string, string | undefined>)[field] ?? ''} disabled={narrow} onChange={(ev) => patch(i, { [field]: ev.target.value } as Partial<DesignElement>)} data-testid={`report-designer-${field}-${i}`} />
+                      <input className="input mt-1 w-full" value={(e as unknown as Record<string, string | undefined>)[field] ?? ''} disabled={narrow} onChange={(ev) => patch(i, { [field]: ev.target.value } as Partial<DesignElement>)} data-testid={`report-designer-${field}-${i}`} />
                     </label>
                     <div className="grid grid-cols-5 gap-2 text-sm">
                       {(['grid_row', 'grid_col', 'col_span', 'row_span', 'z_index'] as const).map((f) => (
