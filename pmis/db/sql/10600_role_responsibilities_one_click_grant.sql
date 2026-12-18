@@ -198,4 +198,19 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT EXECUTE ON FUNCTION idm_profile_set_grants(uuid, jsonb, text) TO sham_definer;
   END IF;
+  -- access_request_grant runs as its owner (pmis_definer, renamed/swept to
+  -- sham_definer) and locks the profile row FOR UPDATE before reading its
+  -- grants; row locking needs UPDATE privilege and the definer held SELECT
+  -- only on permission_profiles, so the grant door died with permission
+  -- denied (403 action_forbidden, CI 2026-12-18). UPDATE (id) is the
+  -- narrowest privilege that allows the lock. Both role names, whichever
+  -- exist: on a fresh install this runs before 8853 creates sham_definer,
+  -- so the pmis_definer grant follows the rename; on an existing install
+  -- both names exist and the working role is sham_definer.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT UPDATE (id) ON public.permission_profiles TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT UPDATE (id) ON public.permission_profiles TO sham_definer;
+  END IF;
 END $$;
