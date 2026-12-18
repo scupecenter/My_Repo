@@ -17001,6 +17001,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/registers/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most sites one Copy to sites request may name
+         * @description m124, migration 1415. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).
+         */
+        get: operations["getRegistersCopySettings"];
+        /**
+         * Change the most sites of one Copy to sites request (reason, If-Match, audited)
+         * @description m124. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `max_sites` 1 to 100 (422 `validation_failed`), a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `registers_copy_cap_update` with before and after.
+         */
+        put: operations["setRegistersCopySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/imports/upload-policy": {
         parameters: {
             query?: never;
@@ -20266,7 +20290,7 @@ export interface paths {
         /**
          * Name the HLC purchase requests an HLC record covers (Q150)
          * @description 0.12.11. The L1 holder of the HLC record, while it is in entry, names the Procurement records of scope HLC (of the same site) that the execution covers.
-         *     The list replaces the previous one; an empty list means every submitted HLC request of the site is required. An approved version keeps its list
+         *     The list replaces the previous one; an empty list means every submitted fiber request of the site is required. An approved version keeps its list
          *     (history); a new version starts with the same list. C3 closes when every required request has an approved version with an HLC approval date.
          *     Field errors: `not_hlc_pr`, `too_many`.
          */
@@ -20288,9 +20312,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Move the legacy HLC requests into Procurement drafts (Q139, one-time)
+         * Move the legacy fiber requests into Procurement drafts (Q139, one-time)
          * @description 0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-         *     reason and a recent step-up. Each legacy HLC request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope HLC with
+         *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
          *     only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
          *     instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
          */
@@ -27188,6 +27212,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/copy-to-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a record to other sites (partial success)
+         * @description m124 (migrations 1415, 1416; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
+         *     (`reg_save_record`): rights per site, the entry-holder rule, locks, scope, duplicate checks and the create audit all apply per copy. A site that refuses
+         *     is listed as `skipped` with the error code as `reason` (never copied); the others are kept, so the answer is 200 with both lists. The copy starts in
+         *     `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the duplicate-warned numbers (PR No., PO / WO No.)
+         *     unless listed in `fields`; `fields` narrows the list (422 `not_copyable` for an unknown code). Document slots are not copied; non-site dates are.
+         *     `site_ids` at most the Settings limit `registers.copy_max_sites` (default 25; 422 `too_many`). Registers without a site: 422 `not_site_scoped`.
+         *     The same `request_id` again returns the copies already made (`already: true`). The source is never changed. No sync after creation.
+         *     Audit: `register_record_create` and `register_record_copy` per copy, `register_record_copy_request` for the request. Needs `view` on the source.
+         */
+        post: operations["copyRegisterRecordToSites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -27932,7 +27988,7 @@ export interface paths {
         /**
          * New version of an approved record (state `entry`)
          * @description Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
-         *     force until the new one is approved (R9, RE-03). GECOL and HLC: a new request is a new version of the site's record (Q55).
+         *     force until the new one is approved (R9, RE-03). power and fiber: a new request is a new version of the site's record (Q55).
          *     Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
          */
         post: operations["createRegisterRecordVersion"];
@@ -45991,7 +46047,7 @@ export interface components {
             scope?: "CW" | "TE";
             /**
              * Format: uuid
-             * @description 0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).
+             * @description 0.4.5. With `duplicate` on a register record: the record that exists already (power and fiber have one per site; make a new version of it).
              */
             existing_id?: string;
             /**
@@ -52462,7 +52518,7 @@ export interface components {
             /** @description 0.12.9, optional: labels, group and aliases of listed codes. */
             catalogue?: components["schemas"]["TeamSpecialization"][];
         };
-        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; GECOL the group CW and GECOL; TE Installation TE; HLC Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
+        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; power the group CW and power; TE Installation TE; Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
         TeamScopeMatch: components["schemas"]["TeamScopeMatchInput"] & {
             groups: components["schemas"]["SpecializationGroup"][];
             version: number;
@@ -55860,7 +55916,7 @@ export interface components {
             /** @description Base fields plus active custom fields visible to the caller. */
             fields: components["schemas"]["RegisterField"][];
             record_count?: number;
-            /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope HLC is entered by the HLC Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
+            /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope fiber is entered by the Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
             entry_scopes?: string[];
             /** @description 0.12.2 (Q222). Permits & HSE only: the permit types the caller may enter (by their Matrix L1 rows and regions), in the order of the type list; a type the caller may not enter is left out. The server decides again on every write. */
             entry_permit_types?: components["schemas"]["PermitEntryType"][];
@@ -55885,7 +55941,7 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for). */
+            /** @description 0.15.90. Power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). Fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
             procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
@@ -56006,7 +56062,7 @@ export interface components {
             /** @description ETag (If-Match). */
             version: number;
         };
-        /** @description 0.12.11 (Q150), HLC records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every HLC request of the site the L1 may name. */
+        /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
@@ -56472,6 +56528,63 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
+        RegistersCopySettings: {
+            max_sites: number;
+            /** @description The default (25). */
+            default_max_sites: number;
+            /** @description 1 */
+            min: number;
+            /** @description 100 */
+            max: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        RegisterCopyToSitesInput: {
+            /** @description Duplicates are ignored; at most the Settings limit. */
+            site_ids: string[];
+            /** @description Narrow the copied fields (codes of the register). */
+            fields?: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Optional: repeat it to retry without copying twice.
+             */
+            request_id?: string;
+        };
+        RegisterCopyToSitesResult: {
+            /** Format: uuid */
+            source_id: string;
+            /** Format: uuid */
+            request_id: string;
+            requested: number;
+            copied: number;
+            skipped: number;
+            items: {
+                /** Format: uuid */
+                site_id: string;
+                site_code?: string | null;
+                /** @enum {string} */
+                status: "copied" | "skipped";
+                /**
+                 * Format: uuid
+                 * @description The new record (copied).
+                 */
+                record_id?: string;
+                /** @description The same request id had copied it before. */
+                already?: boolean;
+                /** @description The error code of the refusal (skipped), or same_site. */
+                reason?: string;
+                message?: string;
+                warnings?: {
+                    [key: string]: unknown;
+                }[];
+            }[];
         };
         /** @description 0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data. */
         ImportsUploadPolicy: {
@@ -59595,6 +59708,9 @@ export interface components {
         ImportsSettingsInput: components["schemas"]["WithReason"] & {
             async_rows: number;
         };
+        RegistersCopySettingsInput: components["schemas"]["WithReason"] & {
+            max_sites: number;
+        };
         CalendarConfirmationInput: components["schemas"]["WithReason"] & {
             /** @description true confirms the official calendar, false withdraws the confirmation. */
             confirmed: boolean;
@@ -59889,7 +60005,7 @@ export interface components {
                 }[];
             } | null;
         };
-        /** @description 0.15.201: GECOL and HLC readiness (dashboard proposals item 4). */
+        /** @description 0.15.201: power and fiber readiness (dashboard proposals item 4). */
         DashboardOpsGecolHlc: {
             gecol: components["schemas"]["DashboardOpsUtilityReadiness"];
             hlc: components["schemas"]["DashboardOpsUtilityReadiness"];
@@ -59900,14 +60016,14 @@ export interface components {
             available: boolean;
             /** @description The active, not cancelled sites with the scope. */
             in_scope: number | null;
-            /** @description GECOL only: power_on_date set; null in the HLC part. */
+            /** @description Power only: power_on_date set; null in the fiber part. */
             powered: number | null;
             /** @description HLC only: in_service_date set; null in the GECOL part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
-            /** @description GECOL only: the CW PAC (task B13) is approved but the power is not on; null in the HLC part. */
+            /** @description Power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
             civil_ready_no_power: number | null;
             /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
             installed_not_in_service: number | null;
@@ -62322,7 +62438,7 @@ export interface components {
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
         };
-        /** @description 0.15.260. Seed: the GECOL and HLC contractor from Procurement (the rules that were hard-coded). */
+        /** @description 0.15.260. Seed: the power and fiber contractor from Procurement (the rules that were hard-coded). */
         DeriveRules: components["schemas"]["DeriveRulesInput"] & {
             version: number;
             /** Format: date-time */
@@ -100952,6 +101068,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRegistersCopySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistersCopySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersCopySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getImportsUploadPolicy: {
         parameters: {
             query?: never;
@@ -118539,6 +118711,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    copyRegisterRecordToSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterCopyToSitesInput"];
+            };
+        };
+        responses: {
+            /** @description The result per site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterCopyToSitesResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -488,6 +488,8 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { RegistersCopySettingsController } from './settings/registers-copy-settings.controller';
+import { RegistersCopySettingsService } from './settings/registers-copy-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -629,6 +631,7 @@ GuestAccessController,
       FileSourcesController,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
+      RegistersCopySettingsController,
     ],
     providers: [
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
@@ -759,6 +762,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       LinkTypesService,
       FileSourcesService,
       ApprovalLimitsService,
+      RegistersCopySettingsService,
     ],
   })
   class AppModule {}

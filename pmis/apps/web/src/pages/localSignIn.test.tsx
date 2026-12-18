@@ -776,6 +776,7 @@ describe('hybrid mode list', () => {
       'GET /settings/pmo-type', 'PUT /settings/pmo-type', 'GET /settings/rag-thresholds',
       'PUT /settings/rag-thresholds', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting',
       'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/registers/copy', 'PUT /settings/registers/copy', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/github/repos', 'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id',
       'GET /integrations/github/links', 'POST /integrations/github/webhook', 'GET /settings/integrations/outbound/channels',

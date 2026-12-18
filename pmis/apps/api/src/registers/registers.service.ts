@@ -13,7 +13,6 @@ import { RISK_DEFAULT, riskThresholdsOf, type RiskThresholds } from '../common/r
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
 import { DbCallService } from '../db/db-call.service';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
@@ -67,6 +66,14 @@ const createSchema = z
     data: z.record(z.string(), z.unknown()),
     custom: z.record(z.string(), z.unknown()).optional(),
     external_party_id: z.guid().nullable().optional(),
+  })
+  .strict();
+const copyToSitesSchema = z
+  .object({
+    site_ids: z.array(z.guid()).min(1).max(100),
+    fields: z.array(z.string().min(1).max(80)).max(300).optional(),
+    reason: z.string().trim().min(3).max(1000),
+    request_id: z.guid().optional(),
   })
   .strict();
 const patchSchema = z
@@ -220,7 +227,6 @@ const PERMIT_STREAMS: Record<string, { label_en: string; label_ar: string }> = {
 @Injectable()
 export class RegistersService {
   constructor(
-    private readonly db: DbService,
     private readonly dbCall: DbCallService,
     private readonly door: DbDoorService,
     private readonly access: AccessService,
@@ -241,7 +247,7 @@ export class RegistersService {
   }
 
   private async loadWorkOrderSettings(): Promise<WorkOrderSettings> {
-    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     return workOrderSettings(rows[0]?.rules);
   }
@@ -279,18 +285,18 @@ export class RegistersService {
     void auth; // region scope is read from the request context by requireRegions
     const def = await this.definition('corrective_work_orders');
     const regs = await this.access.requireRegions(def.module_key, 'view');
-    const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ data: Record<string, unknown> }[]>(Prisma.sql`
       SELECT r.data FROM register_records r
        WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
          AND ${this.visibility(regs)}`);
-    const ruleRows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+    const ruleRows = await this.door.queryRows<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10), workOrderSettings(ruleRows[0]?.rules)) };
   }
 
   async workOrderAiDraft(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
     const { row } = await this.rowFor(auth, 'corrective_work_orders', id);
-    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     const settings = workOrderSettings(rows[0]?.rules);
     if (!settings.ai_draft_enabled) throw new ProblemException(403, 'action_forbidden', {
@@ -301,7 +307,7 @@ export class RegistersService {
   // ------------------------------------------------------------------ catalogue
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
   private async definition(key: string): Promise<DefRow> {
-    const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<DefRow[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
       FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
     const d = rows[0];
@@ -314,12 +320,12 @@ export class RegistersService {
    * Read only: active companies with the scopes of their active contracts (NULL scopes = every scope). Needs `view` on one of the three registers.
    */
   async contractorCompanies(auth: AuthContext): Promise<{ items: { id: string; name: string; type: string; scopes: string[] | null }[] }> {
-    const mods = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`
+    const mods = await this.door.queryRows<{ module_key: string }[]>(Prisma.sql`
       SELECT module_key FROM register_definitions WHERE register_key IN ('procurement', 'gecol', 'hlc') AND is_active AND enabled`);
     let ok = false;
     for (const m of mods) if (await this.access.hasGrant(auth, m.module_key, 'view')) { ok = true; break; }
     if (!ok) throw problems.forbidden('action_forbidden', 'You need view on Procurement, GECOL or HLC.');
-    const rows = await this.db.tx.$queryRaw<{ id: string; name: string; type: string; scopes: string[] | null }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string; name: string; type: string; scopes: string[] | null }[]>(Prisma.sql`
       SELECT p.id::text AS id, p.name, p.type::text AS type,
         CASE WHEN bool_or(c.scopes IS NULL) THEN NULL ELSE array_agg(DISTINCT s ORDER BY s) FILTER (WHERE s IS NOT NULL) END AS scopes
       FROM external_parties p
@@ -330,7 +336,7 @@ export class RegistersService {
   }
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
-    const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
+    const defs = await this.door.queryRows<DefRow[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
@@ -344,8 +350,8 @@ export class RegistersService {
       if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
       const regs = regionsOf.get(d.module_key)!;
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
-      const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
-      const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      const scopes = await this.door.queryRows<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
+      const cnt = await this.door.queryRows<{ n: bigint }[]>(Prisma.sql`
         SELECT count(*) AS n FROM register_records r WHERE r.register_key = ${d.register_key} AND r.state <> 'voided'
           AND NOT EXISTS (SELECT 1 FROM register_records x WHERE x.entity_id = r.entity_id AND x.version_no > r.version_no)
           ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}`);
@@ -369,7 +375,7 @@ export class RegistersService {
   }
 
   private async entryPermitTypes(): Promise<unknown[]> {
-    const rows = await this.db.tx.$queryRaw<{ r: unknown[] | null }[]>(Prisma.sql`SELECT reg_entry_permit_types() AS r`);
+    const rows = await this.door.queryRows<{ r: unknown[] | null }[]>(Prisma.sql`SELECT reg_entry_permit_types() AS r`);
     return rows[0]?.r ?? [];
   }
 
@@ -377,9 +383,9 @@ export class RegistersService {
   private async catalogues(codes: string[]): Promise<Map<string, CatalogueInfo>> {
     const out = new Map<string, CatalogueInfo>();
     if (codes.length === 0) return out;
-    const cats = await this.db.tx.$queryRaw<{ code: string; status: string; critical: boolean; allow_other: boolean }[]>(Prisma.sql`
+    const cats = await this.door.queryRows<{ code: string; status: string; critical: boolean; allow_other: boolean }[]>(Prisma.sql`
       SELECT code, status, critical, allow_other FROM list_catalogues WHERE code = ANY(${codes}::text[])`);
-    const vals = await this.db.tx.$queryRaw<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null }[]>(Prisma.sql`
+    const vals = await this.door.queryRows<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null }[]>(Prisma.sql`
       SELECT catalogue_code, code, label_en, label_ar, groups, is_active, colour FROM list_values WHERE catalogue_code = ANY(${codes}::text[]) ORDER BY sort_order, code COLLATE "C"`);
     for (const c of cats) {
       const mine = vals.filter((v) => v.catalogue_code === c.code);
@@ -394,7 +400,7 @@ export class RegistersService {
 
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
-    const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<FieldRow[]>(Prisma.sql`
       SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
@@ -411,7 +417,7 @@ export class RegistersService {
     const { rows, cats } = await this.fieldRows(key);
     let permitTypes: string[] | null = null;
     const out: unknown[] = [];
-    const lockedCols = new Set((await this.db.tx.$queryRaw<{ field_code: string }[]>(Prisma.sql`SELECT field_code FROM register_column_locks WHERE register_key = ${key} AND unlocked_at IS NULL`)).map((x) => x.field_code));
+    const lockedCols = new Set((await this.door.queryRows<{ field_code: string }[]>(Prisma.sql`SELECT field_code FROM register_column_locks WHERE register_key = ${key} AND unlocked_at IS NULL`)).map((x) => x.field_code));
     for (const f of rows) {
       let options: { value: string; label_en: string; label_ar?: string | null; colour?: string | null }[] | undefined;
       const cat = f.list_catalogue ? cats.get(f.list_catalogue) : undefined;
@@ -422,7 +428,7 @@ export class RegistersService {
         options = (f.options as string[]).map((v) => (labels?.[v] ? { value: v, ...labels[v] } : { value: v, label_en: v }));
       }
       else if (f.options && typeof f.options === 'object' && (f.options as { source?: string }).source === 'permit_types') {
-        permitTypes ??= (await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`SELECT code FROM permit_types WHERE is_active ORDER BY sort_order`)).map((r) => r.code);
+        permitTypes ??= (await this.door.queryRows<{ code: string }[]>(Prisma.sql`SELECT code FROM permit_types WHERE is_active ORDER BY sort_order`)).map((r) => r.code);
         options = permitTypes.map((v) => ({ value: v, label_en: v }));
       }
       const multiple = f.field_type === 'list_code' && (f.options as { multiple?: boolean } | null)?.multiple === true;
@@ -459,7 +465,7 @@ export class RegistersService {
     }
     const entity = FIELD_ENTITY[key];
     if (entity) {
-      const custom = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; in_list_filters: boolean }[]>(Prisma.sql`
+      const custom = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; in_list_filters: boolean }[]>(Prisma.sql`
         SELECT code, label_en, label_ar, data_type::text AS data_type, required, in_list_filters FROM field_definitions
         WHERE entity_type = ${entity}::"FieldEntityType" AND is_active AND task_code IS NULL ORDER BY sort_order, code`);
       for (const c of custom) out.push({ code: c.code, label_en: c.label_en, label_ar: c.label_ar, type: c.data_type, required: c.required, in_list: c.in_list_filters, is_custom: true });
@@ -517,7 +523,7 @@ export class RegistersService {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs)}`));
+    const rows = await this.door.queryRows<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs)}`));
     const row = rows[0];
     if (!row) throw problems.notFound('The record does not exist or is not visible to you.');
     return { row, def };
@@ -573,18 +579,18 @@ export class RegistersService {
     // W8 item 6 (0.15.68): the counts, read with the caller's rights (the visibility above and row security), before the cursor narrows the rows.
     // D62: one pass over the register for both numbers (it used to be two full count(*) queries)
     const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
-    const cn = (await this.db.tx.$queryRaw<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
+    const cn = (await this.door.queryRows<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${Prisma.join(scope, ' AND ')}) AS total, count(*) FILTER (WHERE ${Prisma.join(conds, ' AND ')}) AS filtered
       ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs)}`))[0];
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
-    const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
+    const pasted = search.kind === 'list' ? await pastedSearchResult(this.door.database().tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
-    const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const ids = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
     const rows = ids.length
-      ? await this.db.tx.$queryRaw<RecordRow[]>(
+      ? await this.door.queryRows<RecordRow[]>(
         this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
       : [];
     const page = rows.slice(0, limit);
@@ -603,7 +609,7 @@ export class RegistersService {
   async versions(auth: AuthContext, key: string, id: string): Promise<{ items: unknown[] }> {
     const { row, def } = await this.rowFor(auth, key, id);
     const regs = await this.access.requireRegions(def.module_key, 'view');
-    const rows = await this.db.tx.$queryRaw<RecordRow[]>(
+    const rows = await this.door.queryRows<RecordRow[]>(
       this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs)}`, Prisma.sql`ORDER BY r.version_no DESC`));
     return { items: await this.dtos(auth, rows) };
   }
@@ -611,7 +617,7 @@ export class RegistersService {
   async history(auth: AuthContext, key: string, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     const { row } = await this.rowFor(auth, key, id);
     const { limit, after } = historyPageQuery(q);
-    const rows = await this.db.tx.$queryRaw<
+    const rows = await this.door.queryRows<
       { id: string; level: number; action: string; acted_by: string | null; note: string | null; before_state: string | null; after_state: string | null; self_approval: boolean; stepup_verified: boolean; batch_row_id: string | null; previous_path: boolean; created_at: Date; ts: string }[]
     >(Prisma.sql`
       SELECT w.id::text AS id, w.level, w.action, w.acted_by::text AS acted_by, w.note, w.before_state, w.after_state, w.self_approval, w.stepup_verified,
@@ -629,7 +635,7 @@ export class RegistersService {
     const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
     const partyIds = [...new Set(rows.map((r) => r.external_party_id).filter((x): x is string => !!x))];
     const assignees = cells.length
-      ? await this.db.tx.$queryRaw<{ cell_id: string; kind: string; ref_id: string; label: string; employee_id: string | null; status: string | null; deleted: boolean | null }[]>(Prisma.sql`
+      ? await this.door.queryRows<{ cell_id: string; kind: string; ref_id: string; label: string; employee_id: string | null; status: string | null; deleted: boolean | null }[]>(Prisma.sql`
           SELECT a.cell_id::text AS cell_id, a.kind::text AS kind, a.ref_id::text AS ref_id,
             coalesce(u.display_name, ro.name_en, g.name, '') AS label, u.employee_id, u.status::text AS status, (u.deleted_at IS NOT NULL) AS deleted
           FROM matrix_cell_assignees a
@@ -640,13 +646,13 @@ export class RegistersService {
       : [];
     const refs = await this.view.userRefs(userIds);
     const parties = partyIds.length
-      ? await this.db.tx.$queryRaw<{ id: string; name: string; type: string }[]>(Prisma.sql`SELECT id::text AS id, name, type::text AS type FROM external_parties WHERE id = ANY(${partyIds}::uuid[])`)
+      ? await this.door.queryRows<{ id: string; name: string; type: string }[]>(Prisma.sql`SELECT id::text AS id, name, type::text AS type FROM external_parties WHERE id = ANY(${partyIds}::uuid[])`)
       : [];
-    // 0363: cross-register derive. The values a register shows from ANOTHER register (the setting derive.rules; GECOL and HLC contractor from Procurement are the seeded rules),
+    // 0363: cross-register derive. The values a register shows from ANOTHER register (the setting derive.rules; power and fiber contractor from Procurement are the seeded rules),
     // read through derive_values(): only the configured value of the matching source record, never the record. Computed on read, not stored, audited by the function.
     const derivedBy = new Map<string, Record<string, unknown>>();
     if (rows.length) {
-      const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
+      const dv = await this.door.queryRows<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
     }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
@@ -673,13 +679,13 @@ export class RegistersService {
     // the QC photo flow). An approved snag record without a snag could not be linked (no Stage / stream): it shows as needs_review.
     const snagRecs = rows.filter((r) => r.register_key === 'quality' && r.record_type === 'snag').map((r) => r.entity_id);
     const qcSnags = new Map(snagRecs.length
-      ? (await this.db.tx.$queryRaw<{ entity_id: string; id: string; status: string; scope: string }[]>(Prisma.sql`
+      ? (await this.door.queryRows<{ entity_id: string; id: string; status: string; scope: string }[]>(Prisma.sql`
           SELECT register_entity_id::text AS entity_id, id::text AS id, status::text AS status, scope FROM snags WHERE register_entity_id = ANY(${snagRecs}::uuid[])`)).map((x) => [x.entity_id, x])
       : []);
     const QC_STATE: Record<string, string> = { open: 'open', fix_uploaded: 'fix_submitted', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
     // the evidence of the records of this page (read only): one grouped query over the mandatory document slots of their logical records
     const entityIds = [...new Set(rows.map((r) => r.entity_id))];
-    const docRows = await this.db.tx.$queryRaw<{ entity_id: string; need: number; missing: number; rejected: number; pending: number; expired: number }[]>(Prisma.sql`
+    const docRows = await this.door.queryRows<{ entity_id: string; need: number; missing: number; rejected: number; pending: number; expired: number }[]>(Prisma.sql`
       SELECT ds.register_entity_id::text AS entity_id,
              count(*) FILTER (WHERE ds.status::text <> 'not_required')::int AS need,
              count(*) FILTER (WHERE ds.status::text = 'missing')::int AS missing,
@@ -698,7 +704,7 @@ export class RegistersService {
       const invRegs = await this.access.regions('invoices', 'view');
       if (invRegs === null || invRegs.length > 0) {
         const keys = orderRows.flatMap((r) => [r.id, r.entity_id]);
-        const sums = await this.db.tx.$queryRaw<{ k: string; total: string }[]>(Prisma.sql`
+        const sums = await this.door.queryRows<{ k: string; total: string }[]>(Prisma.sql`
           SELECT r.data ->> 'procurement_record_id' AS k, sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> 'amount')::numeric END)::text AS total
           FROM register_records r
           WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
@@ -713,7 +719,7 @@ export class RegistersService {
     }
     // ENG-19 (0.15.4918): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
     const riskTh = rows.some((r) => r.register_key === 'risks')
-      ? riskThresholdsOf((await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
+      ? riskThresholdsOf((await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
       : RISK_DEFAULT;
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
@@ -847,7 +853,7 @@ export class RegistersService {
       }
     }
     if (!checks.length) return;
-    const rows = await this.db.tx.$queryRaw<{ entity: string; field: string; n: number }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ entity: string; field: string; n: number }[]>(Prisma.sql`
       SELECT c.entity::text AS entity, c.field, count(DISTINCT x.entity_id)::int AS n
       FROM unnest(${checks.map((c) => c.entity)}::uuid[], ${checks.map((c) => c.register)}::text[], ${checks.map((c) => c.field)}::text[], ${checks.map((c) => c.value)}::text[]) AS c(entity, register, field, value)
       JOIN register_records x ON x.register_key = c.register AND x.is_current AND x.state <> 'voided' AND x.entity_id <> c.entity
@@ -864,7 +870,7 @@ export class RegistersService {
   private async warnedFields(keys: string[]): Promise<Map<string, string[]>> {
     const m = new Map<string, string[]>();
     if (!keys.length) return m;
-    const rows = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ register_key: string; code: string }[]>(Prisma.sql`
       SELECT register_key, code FROM register_fields WHERE register_key = ANY(${keys}::text[]) AND warn_duplicates AND is_active AND field_type = 'text' ORDER BY sort_order, code COLLATE "C"`);
     for (const r of rows) m.set(r.register_key, [...(m.get(r.register_key) ?? []), r.code]);
     return m;
@@ -880,7 +886,7 @@ export class RegistersService {
     const entity = oneParam(q, 'entity_id');
     if (entity && !uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
     if (!value) return { field, count: 0, sites: [] };
-    const rows = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ entity_id: string; site_code: string | null }[]>(Prisma.sql`
       SELECT DISTINCT ON (x.entity_id) x.entity_id::text AS entity_id, s.site_code
       FROM register_records x LEFT JOIN sites s ON s.id = x.site_id
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
@@ -932,21 +938,21 @@ export class RegistersService {
     await this.attachDuplicateWarnings(out);
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),
-      sites: ids.sites.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...ids.sites]}::uuid[])`) : [],
-      items: ids.items.size ? await this.db.tx.$queryRaw<{ id: string; item_code: string; name: string; is_active: boolean }[]>(Prisma.sql`SELECT id::text AS id, item_code, name, is_active FROM warehouse_items WHERE id = ANY(${[...ids.items]}::uuid[])`) : [],
+      sites: ids.sites.size ? await this.door.queryRows<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...ids.sites]}::uuid[])`) : [],
+      items: ids.items.size ? await this.door.queryRows<{ id: string; item_code: string; name: string; is_active: boolean }[]>(Prisma.sql`SELECT id::text AS id, item_code, name, is_active FROM warehouse_items WHERE id = ANY(${[...ids.items]}::uuid[])`) : [],
       // a file name is shown only for a file of a slot of the same logical record. LIB-1: a file field follows the latest version of its file (the
       // newest version of the same file_group_id that is neither superseded nor withdrawn); `latest` is that version's id, `name` its name
-      files: ids.files.size ? await this.db.tx.$queryRaw<{ id: string; entity: string; name: string; latest: string }[]>(Prisma.sql`
+      files: ids.files.size ? await this.door.queryRows<{ id: string; entity: string; name: string; latest: string }[]>(Prisma.sql`
         SELECT f.id::text AS id, s.register_entity_id::text AS entity, coalesce(l.original_name, f.original_name) AS name, coalesce(l.id, f.id)::text AS latest
         FROM document_files f JOIN document_slots s ON s.id = f.slot_id
         LEFT JOIN LATERAL (SELECT x.id, x.original_name FROM document_files x WHERE x.file_group_id = f.file_group_id AND x.superseded_by IS NULL AND x.withdrawn_at IS NULL
                            ORDER BY x.version DESC LIMIT 1) l ON true
         WHERE f.id = ANY(${[...ids.files]}::uuid[]) AND s.register_entity_id IS NOT NULL`) : [],
-      tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
+      tasks: ids.tasks.size ? await this.door.queryRows<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
-      issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
+      issues: ids.issues.size ? await this.door.queryRows<{ id: string; title: string }[]>(Prisma.sql`
         SELECT i.id::text AS id, i.title FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, coalesce(r.data ->> 'pending_issue', '?') AS title FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.issues]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
-      risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
+      risks: ids.risks.size ? await this.door.queryRows<{ id: string; risk_code: string }[]>(Prisma.sql`
         SELECT i.id::text AS id, i.risk_code FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.data ->> 'risk_id' AS risk_code FROM register_records r WHERE r.register_key = 'risks' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.risks]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
     };
     for (const d of out) {
@@ -999,6 +1005,80 @@ export class RegistersService {
     return this.get(auth, key, id);
   }
 
+  /**
+   * m124 (migrations 1415, 1416; spec PR 1471): copy one record to other sites. Each target goes through the register's own create path (reg_save_record, as the
+   * caller), so rights, entry-holder rule, locks, scope, duplicate checks and the create audit apply per copy. A target that refuses is reported as skipped, never
+   * copied; the others are kept (partial success). The copy starts in `entry`, with `copied_from` in its data. Fields: the active, non-derived ones, without the
+   * duplicate-warned numbers (PR No., PO / WO No.) unless the caller lists them; the caller may narrow the list. Document slots are not copied; non-site dates are.
+   * Idempotent per (source, target site) within one `request_id`. One audit row per copy (create + register_record_copy) and one for the request.
+   */
+  async copyToSites(auth: AuthContext, key: string, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    const body = parse(copyToSitesSchema, rawBody);
+    if (!def.site_scoped) throw problems.validation([{ path: '/site_ids', code: 'not_site_scoped', message: 'This register has no site, so it cannot be copied to sites.' }]);
+    const cap = (await this.door.queryRows<{ j: { max_sites: number } }[]>(Prisma.sql`SELECT registers_copy_cap_json() AS j`))[0]!.j.max_sites;
+    const siteIds = [...new Set(body.site_ids.map((x) => x.toLowerCase()))];
+    if (siteIds.length > cap) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${cap} sites per request (Settings).` }]);
+    const { row } = await this.rowFor(auth, key, id);
+    // a copy is made from the version in front of the caller; the source is never changed
+    const { rows: fieldRows } = await this.fieldRows(key);
+    const copyable = new Set(fieldRows.filter((f) => !f.derived).map((f) => f.code));
+    const numbers = new Set(fieldRows.filter((f) => f.warn_duplicates).map((f) => f.code));
+    let codes: string[];
+    if (body.fields) {
+      const bad = body.fields.filter((c) => !copyable.has(c));
+      if (bad.length > 0) throw problems.validation(bad.map((c) => ({ path: '/fields', code: 'not_copyable', message: `${c} is not a field that can be copied.` })));
+      codes = [...new Set(body.fields)];
+    } else {
+      codes = [...copyable].filter((c) => !numbers.has(c));
+    }
+    const data: Record<string, unknown> = {};
+    for (const c of codes) {
+      const v = (row.data as Record<string, unknown>)[c];
+      if (v !== undefined && v !== null) data[c] = v;
+    }
+    const requestId = body.request_id ?? (await this.door.queryRows<{ r: string }[]>(Prisma.sql`SELECT gen_random_uuid()::text AS r`))[0]!.r;
+    const sites = await this.door.queryRows<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${siteIds}::uuid[])`);
+    const codeOf = new Map(sites.map((x) => [x.id, x.site_code]));
+    type Item = { site_id: string; site_code: string | null; status: 'copied' | 'skipped'; record_id?: string; already?: boolean; reason?: string; message?: string; warnings?: unknown[] };
+    const results: Item[] = [];
+    for (const site of siteIds) {
+      const base = { site_id: site, site_code: codeOf.get(site) ?? null };
+      if (site === row.site_id) {
+        results.push({ ...base, status: 'skipped', reason: 'same_site', message: 'This is the site of the source record.' });
+        continue;
+      }
+      const prior = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
+        SELECT id::text AS id FROM register_records WHERE register_key = ${key} AND site_id = ${site}::uuid AND data -> 'copied_from' ->> 'source_id' = ${row.id}
+          AND data -> 'copied_from' ->> 'request_id' = ${requestId} LIMIT 1`);
+      if (prior[0]) {
+        results.push({ ...base, status: 'copied', record_id: prior[0].id, already: true });
+        continue;
+      }
+      await this.door.execute`SAVEPOINT m124_copy`;
+      try {
+        const newId = await this.call<string>(
+          auth,
+          Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${site}::uuid, ${row.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
+            ${row.custom && Object.keys(row.custom).length > 0 && !body.fields ? JSON.stringify(row.custom) : null}::jsonb, ${row.external_party_id ?? null}::uuid, false)::text AS r`,
+        );
+        await this.call(auth, Prisma.sql`SELECT reg_mark_copied(${newId}::uuid, ${row.id}::uuid, ${requestId}::uuid, ${body.reason}::text) AS r`);
+        const created = await this.get(auth, key, newId);
+        await this.door.execute`RELEASE SAVEPOINT m124_copy`;
+        results.push({ ...base, status: 'copied', record_id: newId, ...(Array.isArray(created.warnings) && created.warnings.length > 0 ? { warnings: created.warnings } : {}) });
+      } catch (e) {
+        if (!(e instanceof ProblemException) || e.code === 'step_up_required') throw e;
+        await this.door.execute`ROLLBACK TO SAVEPOINT m124_copy`;
+        const detail = (e.opts as { detail?: string }).detail;
+        results.push({ ...base, status: 'skipped', reason: e.code, ...(detail ? { message: detail } : {}) });
+      }
+    }
+    const copied = results.filter((r) => r.status === 'copied').length;
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('register_record_copy_request', 'register_record', ${row.id}::text, NULL,
+      ${JSON.stringify({ register: key, request_id: requestId, requested: siteIds.length, copied, skipped: results.length - copied, fields: codes })}::jsonb, ${body.reason}::text)`);
+    return { source_id: row.id, request_id: requestId, requested: siteIds.length, copied, skipped: results.length - copied, items: results };
+  }
+
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
@@ -1025,10 +1105,10 @@ export class RegistersService {
    */
   private async acceptanceFollowUps(auth: AuthContext, key: string, id: string): Promise<void> {
     if (key !== 'acceptance_tests') return;
-    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    const cfg = await this.door.queryRows<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
     const s = acceptanceSettings(cfg[0]?.j?.sections?.acceptance);
     if (!s.fail_opens_snag) return;
-    const rows = await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown>; version: number }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ site_id: string | null; data: Record<string, unknown>; version: number }[]>(Prisma.sql`
       SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const r = rows[0];
     if (!r || !r.site_id || !shouldOpenSnag(s, r.data ?? {})) return;
@@ -1045,9 +1125,9 @@ export class RegistersService {
    */
   private async acceptanceRefresh(auth: AuthContext, key: string, id: string): Promise<void> {
     if (key !== 'acceptance_tests') return;
-    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    const cfg = await this.door.queryRows<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
     if (!acceptanceSettings(cfg[0]?.j?.sections?.acceptance).gate_requires_pass) return;
-    const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
+    const rows = await this.door.queryRows<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const site = rows[0]?.site_id;
     if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
   }
@@ -1074,7 +1154,7 @@ export class RegistersService {
     if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
       await this.workOrderGuard(key, { data: row.data });
     }
-    await setVia(this.db.tx, body.via);
+    await setVia(this.door.database().tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     // Separation of duties (approvals.separation_of_duties, seeded by 9920): the one shared helper
     // (approvals-engine/sod.ts) — a missing setting falls back to SOD_DEFAULT (off, as seeded), never on.
@@ -1194,7 +1274,7 @@ export class RegistersService {
     if (row.state !== 'approved' || !row.is_current) throw problems.validation([{ path: '/state', code: 'invalid', message: 'Only an approved inspection (the version in force) is re-inspected.' }]);
     const code = str('record_code');
     if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
-    const prior = await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
+    const prior = await this.door.queryRows<{ code: string; result: string; state: string }[]>(Prisma.sql`
       SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
       FROM register_records r WHERE r.register_key = 'quality' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided'
         AND (r.data ->> 'linked_record' = ${code}::text OR r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text)
@@ -1218,12 +1298,12 @@ export class RegistersService {
 
   /** 11990: the quality NCR/CAPA settings (ui.features section quality_capa; the seed fills a missing section). */
   private async qualityCapa(): Promise<QualityCapaSettings> {
-    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { quality_capa?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    const cfg = await this.door.queryRows<{ j: { sections?: { quality_capa?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
     return qualityCapaSettings(cfg[0]?.j?.sections?.quality_capa);
   }
 
   private async openNcrs(siteId: string): Promise<{ code: string; severity: string; status: string; state: string }[]> {
-    return this.db.tx.$queryRaw<{ code: string; severity: string; status: string; state: string }[]>(Prisma.sql`
+    return this.door.queryRows<{ code: string; severity: string; status: string; state: string }[]>(Prisma.sql`
       SELECT coalesce(r.data ->> 'record_code', '') AS code, coalesce(r.data ->> 'severity', '') AS severity,
         coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state
       FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
@@ -1249,7 +1329,7 @@ export class RegistersService {
     if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
     const settings = await this.qualityCapa();
     if (!severityOpensNcr(settings, str('severity'))) throw problems.validation([{ path: '/data/severity', code: 'invalid', message: 'This severity does not open a non-conformance under the quality settings.' }]);
-    const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const existing = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       SELECT r.id::text AS id FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr'
         AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided' AND r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text
         AND app_region_read(r.is_global, r.region_id) LIMIT 1`);
@@ -1277,7 +1357,7 @@ export class RegistersService {
     const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
     if (['closed', 'verified'].includes(str('ncr_status').toLowerCase())) throw new ProblemException(409, 'conflict', { detail: 'This non-conformance is already closed.' });
     const failedCode = str('linked_record');
-    const retests = failedCode ? await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
+    const retests = failedCode ? await this.door.queryRows<{ code: string; result: string; state: string }[]>(Prisma.sql`
       SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
       FROM register_records r WHERE r.register_key = 'quality' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided'
         AND r.data ->> 'linked_record' = ${failedCode}::text AND r.record_type IN ('qc', 'itp')
@@ -1334,7 +1414,7 @@ export class RegistersService {
     const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the NCR report.');
     void auth;
-    const rows = await this.db.tx.$queryRaw<NcrReportRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<NcrReportRow[]>(Prisma.sql`
       SELECT coalesce(r.data ->> 'record_code', '') AS code,
         coalesce(r.data ->> 'severity', '') AS severity,
         coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state,
@@ -1375,7 +1455,7 @@ export class RegistersService {
   async initiationQualityDraftCreate(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const preview = await this.initiationQualityAiDraft(auth, body) as { draft: Record<string, unknown> };
     const payload = { ...preview.draft, surface_link: '/registers/quality' };
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_save('quality', ${JSON.stringify(payload)}::jsonb) AS j`);
     return { preview_only: false, writes: true, draft: rows[0]!.j,
       permissions: INITIATION_QUALITY_PERMISSIONS, caller_scope: { user_id: auth.user.id } };
@@ -1384,7 +1464,7 @@ export class RegistersService {
     const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for initiation drafts.');
     void auth;
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_list('quality',
         ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
         ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
@@ -1392,13 +1472,13 @@ export class RegistersService {
   }
   async initiationQualityDraftGet(id: string): Promise<Record<string, unknown>> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_get(${id}::uuid) AS j`);
     return rows[0]!.j;
   }
   async initiationQualityDraftTransition(id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT initiation_draft_transition(${id}::uuid, ${String(body.action ?? '')}::text,
         ${typeof body.current_version === 'number' ? body.current_version : null}::int,
         ${typeof body.reason === 'string' ? body.reason : null}::text) AS j`);
@@ -1419,13 +1499,13 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id);
     const d = row.data as Record<string, unknown>;
     const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string) : null);
-    const done = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+    const done = await this.door.queryRows<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records WHERE entity_id = ${row.entity_id}::uuid AND data ? 'legacy_converted_at'`);
     const tokens = (t: string | null, re: RegExp) => [...new Set((t ?? '').split(re).map((x) => x.trim()).filter(Boolean))];
     const attendees: Record<string, unknown>[] = [], sites: Record<string, unknown>[] = [];
     const unmatched = { attendees: [] as string[], sites: [] as string[] };
     for (const t of tokens(str('attendees'), /[,;\n]+/)) {
-      const u = await this.db.tx.$queryRaw<{ id: string; display_name: string; employee_id: string | null }[]>(Prisma.sql`
+      const u = await this.door.queryRows<{ id: string; display_name: string; employee_id: string | null }[]>(Prisma.sql`
         SELECT id::text AS id, display_name, employee_id FROM users WHERE deleted_at IS NULL
           AND (lower(display_name) = lower(${t}) OR lower(email) = lower(${t}) OR btrim(employee_id) = ${t}) LIMIT 2`);
       if (u.length === 1 && u[0]) attendees.push({ text: t, user_id: u[0].id, display_name: u[0].display_name, employee_id: u[0].employee_id?.trim() ?? null });
@@ -1434,7 +1514,7 @@ export class RegistersService {
     // the sites the caller may link: those of the regions of the register's module (the same rule as the multi-site field)
     const regs = await this.access.regions('meetings', 'view');
     for (const t of tokens(str('linked_sites'), /[,;\s]+/)) {
-      const s2 = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`
+      const s2 = await this.door.queryRows<{ id: string; site_code: string }[]>(Prisma.sql`
         SELECT id::text AS id, site_code FROM sites WHERE upper(site_code) = upper(${t})
           ${regs === null ? Prisma.empty : Prisma.sql`AND region_id = ANY(${regs}::int[])`} LIMIT 1`);
       if (s2[0]) sites.push({ text: t, site_id: s2[0].id, site_code: s2[0].site_code });
@@ -1465,17 +1545,17 @@ export class RegistersService {
   async comments(auth: AuthContext, key: string, id: string, q: Record<string, unknown>) {
     const { row, def } = await this.rowFor(auth, key, id);
     const regs = await this.access.requireRegions(def.module_key, 'view');
-    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'register_record', id: row.id, key }, q, regs);
+    const { page, limit, next_cursor } = await listCommentRows(this.door.database().tx, { kind: 'register_record', id: row.id, key }, q, regs);
     return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
   }
 
   async addComment(auth: AuthContext, key: string, id: string, rawBody: unknown) {
     const body = parse(commentSchema, rawBody);
     const { row } = await this.rowFor(auth, key, id);
-    const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
+    const mentions = await resolveMentions(this.door.database().tx, body.body, body.mention_user_ids);
     // N-062 and ENG-27: one door writes the comment, its mentions and a reply and/or a field, in the same transaction (a refused reply writes no comment)
     const cid = await this.call<string>(auth, commentPostSql({ kind: 'register_record', id: row.id, key }, body, mentions));
-    const [dto] = await this.workflow.commentDtos(await commentRowById(this.db.tx, cid), auth.user.id);
+    const [dto] = await this.workflow.commentDtos(await commentRowById(this.door.database().tx, cid), auth.user.id);
     return dto;
   }
 }
