@@ -93,6 +93,7 @@ export function IntakeReview() {
       {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm" data-testid="intake-table">
+          <caption className="sr-only">{t('tmap.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['', 'value', 'kind', 'best', 'score', 'why', 'decision'].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.review_col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {items.map((r: IntakeRow) => {

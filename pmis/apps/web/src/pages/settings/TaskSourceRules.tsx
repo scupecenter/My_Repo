@@ -45,6 +45,7 @@ export function TaskSourceRules() {
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('taskSrc.title')}</caption>
           <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('taskSrc.active')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

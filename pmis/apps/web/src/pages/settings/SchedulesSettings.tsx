@@ -70,6 +70,7 @@ export function SchedulesSettings() {
       <section className="card space-y-2 p-4" data-testid="schedules-registry">
         <div><h3 className="font-semibold">{t("schedules.reg_title")}</h3><p className="text-sm text-mute">{t("schedules.reg_note")}</p></div>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('schedules.reg_title')}</caption>
           <tbody>
             {(reg.data?.items ?? []).map((r) => (
               <tr key={r.code} className="border-b border-line" data-testid={`schedules-reg-${r.code}`}>

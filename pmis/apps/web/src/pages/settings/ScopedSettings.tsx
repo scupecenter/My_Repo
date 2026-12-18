@@ -64,6 +64,7 @@ export function ScopedSettings() {
             <p className="text-sm text-mute" data-testid="scoped-empty">{t("scopedSettings.empty")}</p>
           ) : (
             <table className="w-full text-sm" data-testid="scoped-table">
+              <caption className="sr-only">{t('scopedSettings.title')}</caption>
               <thead><tr className="text-start"><th className="text-start">{t("scopedSettings.col_key")}</th><th className="text-start">{t("scopedSettings.col_value")}</th><th className="text-start">{t("scopedSettings.col_updated")}</th><th /></tr></thead>
               <tbody>
                 {q.data.items.map((it) => (

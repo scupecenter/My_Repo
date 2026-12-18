@@ -132,6 +132,7 @@ export function Lists() {
         {q.isLoading && <LoadingSkeleton rows={3} />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
+            <caption className="sr-only">{t('lists.title')}</caption>
             <thead className="text-mute">
               <tr>
                 <th className="p-2 text-start">{t("lists.code")}</th>
@@ -287,6 +288,7 @@ export function Lists() {
             </p>
           )}
           <table className="w-full text-sm" data-testid="lists-values">
+            <caption className="sr-only">{t('lists.title')}</caption>
             <thead className="text-mute">
               <tr>
                 <th className="p-2 text-start">{t("lists.code")}</th>

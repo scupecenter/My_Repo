@@ -73,6 +73,7 @@ function DeletedTab() {
   return (
     <div className="card overflow-x-auto" data-testid="users-deleted">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('common.reason')}</th><th className="p-2 text-start">{t('users.deleted_by')}</th><th className="p-2 text-start">{t('users.deleted_at')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((d) => (
@@ -111,6 +112,7 @@ function EmailChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="email-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('emailChange.old')}</th><th className="p-2 text-start">{t('emailChange.new')}</th><th className="p-2 text-start">{t('emailChange.verified')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -163,6 +165,7 @@ function PhoneChangesTab() {
   return (
     <div className="card overflow-x-auto" data-testid="phone-changes">
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('phoneChange.old')}</th><th className="p-2 text-start">{t('phoneChange.new')}</th><th className="p-2 text-start">{t('emailChange.requested')}</th><th className="p-2" /></tr></thead>
         <tbody>
           {items.map((r) => (
@@ -242,6 +245,7 @@ export function Users() {
       </div>
       {deleted ? <DeletedTab /> : <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+        <caption className="sr-only">{t('users.title')}</caption>
           <thead className="border-b border-line bg-card2 text-start text-mute"><tr>
             <th className="w-10 p-2" /><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('users.department')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('users.flags')}</th><th className="p-2" />
           </tr></thead>

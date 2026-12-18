@@ -1871,6 +1871,7 @@ export function Dashboard() {
                         className="mt-2 w-full text-sm"
                         data-testid="dash-streams-table"
                       >
+                        <caption className="sr-only">{t('dash.streams.title')}</caption>
                         <thead>
                           <tr className="text-start text-mute">
                             <th className="py-1 text-start">
@@ -1939,6 +1940,7 @@ export function Dashboard() {
                         </summary>
                         <div className="overflow-x-auto">
                           <table className="mt-1 w-full text-sm">
+                        <caption className="sr-only">{t('dash.streams.by_region')}</caption>
                             <thead>
                               <tr className="text-mute">
                                 <th className="py-1 text-start">
@@ -2460,6 +2462,7 @@ export function Dashboard() {
                   <Card title={t("dash.regions.title")} testid="dash-regions">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] text-sm">
+                        <caption className="sr-only">{t('dash.regions.title')}</caption>
                         <thead>
                           <tr className="text-mute">
                             <th className="py-1 text-start">

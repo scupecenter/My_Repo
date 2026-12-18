@@ -195,6 +195,7 @@ export function AlertRules() {
         </p>
       )}
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('alertRules.title')}</caption>
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
           <th className="p-1 text-start">{t('alertRules.col_kind')}</th>

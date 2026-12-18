@@ -232,6 +232,7 @@ export function Calendar() {
         <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('cal.holidays')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('cal.date')}</th><th className="p-2 text-start">{t('cal.name')}</th><th className="p-2 text-start">{t('cal.kind')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
           <tbody data-testid="cal-list">
             {(list.data?.items ?? []).map((h) => (
@@ -259,6 +260,7 @@ export function Calendar() {
         <h2 className="mb-2 font-bold">{t('holSum.title')}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="hol-months">
+            <caption className="sr-only">{t('holSum.title')}</caption>
             <thead><tr className="text-start"><th className="text-start">{t('holSum.month')}</th><th>{t('holSum.days')}</th><th>{t('holSum.weekend')}</th><th>{t('holSum.holidays')}</th><th>{t('holSum.working')}</th></tr></thead>
             <tbody>
               {mRows.map((r) => <tr key={r.month} data-testid={`hol-month-${r.month + 1}`}><td>{monthName(r.month)}</td><td className="text-center">{r.days}</td><td className="text-center">{r.weekend}</td><td className="text-center">{r.holidays}</td><td className="text-center font-semibold">{r.working}</td></tr>)}

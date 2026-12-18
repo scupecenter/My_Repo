@@ -238,6 +238,7 @@ export function DocumentLibrary() {
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="lib-table">
+          <caption className="sr-only">{t('docs.lib.title')}</caption>
           <thead><tr className="text-mute"><th className="p-2 text-start" scope="col">{t('docs.lib.code')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.name')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.kind')}</th>
             <th className="p-2 text-start" scope="col">{t('docs.lib.placements')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.rules')}</th><th className="p-2 text-start" scope="col">{t('docs.lib.state')}</th><th className="p-2" scope="col"><span className="sr-only">{t('docs.lib.actions')}</span></th></tr></thead>
           <tbody>

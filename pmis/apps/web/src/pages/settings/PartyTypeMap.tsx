@@ -32,6 +32,7 @@ export function PartyTypeMap() {
       <p className="text-sm text-mute">{t('partyTypeMap.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('partyTypeMap.title')}</caption>
           <thead><tr className="text-start"><th className="text-start">{t('partyTypeMap.company_type')}</th><th className="text-start">{t('partyTypeMap.party_type')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

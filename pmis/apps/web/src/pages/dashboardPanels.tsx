@@ -223,6 +223,7 @@ export function F13Panel({
               className="w-full min-w-[18rem] table-fixed text-center text-sm"
               data-testid="dash-risk-grid"
             >
+              <caption className="sr-only">{t("dash.f13.risk_title")}</caption>
               <thead>
                 <tr>
                   <th className="p-1 text-start text-xs text-mute">
@@ -419,6 +420,7 @@ export function F13Panel({
           <>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
+              <caption className="sr-only">{t("dash.f13.sw_title")}</caption>
               <thead>
                 <tr className="text-start text-mute">
                   <th className="text-start">{t("dash.f13.sw_scenario")}</th>

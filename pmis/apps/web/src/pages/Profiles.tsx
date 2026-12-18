@@ -86,6 +86,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       )}
       <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
         <table className="w-full text-xs">
+          <caption className="sr-only">{t('profiles.title')}</caption>
           <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<input type="checkbox" className="ms-1" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></th>)}</tr></thead>
           <tbody>
             {modules.filter((mod) => shown.some((x) => x.key === mod.key)).map((mod) => (
@@ -123,6 +124,7 @@ export function Profiles() {
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
+          <caption className="sr-only">{t('profiles.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('profiles.code')}</th><th className="p-2 text-start">{t('profiles.grants')}</th><th className="p-2 text-start">{t('profiles.assignments')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="profiles-list">
           {(list.data ?? []).map((p) => (

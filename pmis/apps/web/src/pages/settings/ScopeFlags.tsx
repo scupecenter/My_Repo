@@ -32,6 +32,7 @@ export function ScopeFlags() {
       <p className="text-sm text-mute">{t('scopeFlags.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('scopeFlags.title')}</caption>
           <thead><tr className="text-start"><th className="text-start">{t('scopeFlags.code')}</th><th className="text-start">{t('companyDocs.label_en')}</th><th className="text-start">{t('companyDocs.label_ar')}</th><th className="text-start">{t('scopeFlags.reads')}</th><th className="text-start">{t('companyDocs.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

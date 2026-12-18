@@ -71,6 +71,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
       <p className="mono text-xs text-mute" data-testid="tsm-version">{t('scopeMatch.version', { version: q.data?.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="tsm-grid">
+          <caption className="sr-only">{t('scopeMatch.title')}</caption>
           <thead className="text-mute">
             <tr>
               <th className="p-2 text-start">{t('scopeMatch.scope')}</th>

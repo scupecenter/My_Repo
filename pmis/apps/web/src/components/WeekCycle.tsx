@@ -84,6 +84,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
+          <caption className="sr-only">{t('week.title')}</caption>
           <thead>
             <tr className="text-mute">
               <th className="p-1 text-start">{t('week.site')}</th>

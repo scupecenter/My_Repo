@@ -159,6 +159,7 @@ export function Notifications() {
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('np.matrix')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2 text-start">{t('np.record')}</th>{MATRIX_CHANNELS.map((ch) => <th key={ch} className="p-2">{t(`np.ch_${ch}`)}</th>)}{customCols.map((c) => <th key={c.channel} className="p-2" data-testid={`np-custom-col-${c.channel}`}>{customLabel(c)}</th>)}{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (

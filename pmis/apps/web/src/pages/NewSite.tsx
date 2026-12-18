@@ -165,6 +165,7 @@ export function NewSite() {
         <h2 id="ns-drafts-title" className="mb-2 text-lg font-bold">{t('newSite.drafts')}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm" data-testid="ns-drafts">
+            <caption className="sr-only">{t('newSite.drafts')}</caption>
             <thead className="bg-card2 text-mute"><tr>{['code', 'name', 'region', 'status', 'note', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`newSite.col_${c}`) : ''}</th>)}</tr></thead>
             <tbody>
               {items.map((d) => {

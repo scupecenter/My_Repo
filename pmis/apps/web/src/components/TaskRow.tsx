@@ -23,6 +23,7 @@ export function TaskRow({ stages, onOpen, selected, onVisible }: { stages: SiteT
   return (
     <div className="card gx relative max-h-[70vh] overflow-auto" data-testid="task-row">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
+        <caption className="sr-only">{t('grid.title')}</caption>
         <thead className="sticky top-0 z-30">
           <tr className="gx-head">
             <th className={`${head} bg-[var(--gx-head)]`} />

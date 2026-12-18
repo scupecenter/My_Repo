@@ -143,6 +143,7 @@ export function ManualItems() {
           </div>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm" data-testid="manual-table">
+              <caption className="sr-only">{t('manual.title')}</caption>
               <thead>
                 <tr className="text-mute">
                   <th className="p-2 text-start">{t('manual.item')}</th><th className="p-2 text-start">{t('manual.activity')}</th>

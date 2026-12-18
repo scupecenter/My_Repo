@@ -42,6 +42,7 @@ export function LinkFills() {
       <p className="text-sm text-mute">{t('linkFills.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('linkFills.title')}</caption>
           <thead><tr><th className="text-start">{t('linkFills.from')}</th><th className="text-start">{t('linkFills.link')}</th><th className="text-start">{t('linkFills.to')}</th><th className="text-start">{t('linkFills.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (

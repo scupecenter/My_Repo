@@ -262,6 +262,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       ) : (
         <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100dvh - 220px)' : height }}>
           <table className="w-full text-sm" data-testid="map-list">
+            <caption className="sr-only">{t('siteMap.title')}</caption>
             <thead><tr className="text-mute"><th className="px-2 py-1 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.name')}</th><th className="px-2 text-start">{t('sites.region')}</th>
               <th className="px-2 text-start">{t('siteMap.light_col')}</th><th className="px-2 text-start">{t('siteMap.f.stream')}</th><th className="px-2 text-start">{t('siteMap.f.ms')}</th><th className="px-2"><span className="sr-only">{t('route.add')}</span></th></tr></thead>
             <tbody>

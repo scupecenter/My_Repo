@@ -189,6 +189,7 @@ export function DashboardSettings() {
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('dashSettings.title')}</caption>
           <thead>
             <tr className="text-start text-mute">
               <th className="text-start font-semibold">

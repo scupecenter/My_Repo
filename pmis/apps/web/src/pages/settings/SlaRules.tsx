@@ -326,6 +326,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
       )}
       <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("slaSet.title")}>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('slaSet.title')}</caption>
           <thead className="text-mute">
             <tr>
               {["task", "min", "max", "start", "calendar", "end", "pending"].map((k) => (
