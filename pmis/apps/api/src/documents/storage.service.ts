@@ -1,7 +1,7 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID, createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -333,12 +333,27 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   async get(key: string): Promise<Readable> {
+    return this.getStream(key, false);
+  }
+
+  /**
+   * Plain bytes as a stream for maintenance only (marketplace package rescan, verify): a
+   * quarantined object may be read here because the caller is the admin-gated rescan itself,
+   * never a download. The GCM tag, size and SHA-256 are still verified before a byte is
+   * released (large objects spool re-encrypted, exactly as get), so a 512 MB package is
+   * hashed and rescanned without ever being held whole in process memory (Strix 2026-12-18).
+   */
+  async readPlainStream(key: string): Promise<Readable> {
+    return this.getStream(key, true);
+  }
+
+  private async getStream(key: string, allowQuarantined: boolean): Promise<Readable> {
     checkKey(key);
     const row = await this.meta.get(key);
     if (!row) return this.raw.get(key);                     // legacy plaintext object
-    if (row.scan_status === 'infected') throw new ProblemException(404, 'not_found', { detail: 'The file does not exist.' });
+    if (!allowQuarantined && row.scan_status === 'infected') throw new ProblemException(404, 'not_found', { detail: 'The file does not exist.' });
     // Q195: a file stored while the scanner was down (fail_open) stays in quarantine until the rescan passes it
-    if (row.scan_status === 'pending_rescan') {
+    if (!allowQuarantined && row.scan_status === 'pending_rescan') {
       throw new ProblemException(409, 'file_pending_scan', { detail: 'The file waits for the virus scan and cannot be downloaded yet: try again later.' });
     }
     const master = this.keys.keys.get(row.key_id);
@@ -401,9 +416,16 @@ export class ProtectedStorage implements ObjectStorage {
     const row = await this.meta.get(key);
     if (!row) return 'no envelope row';
     try {
-      const body = await this.readPlainRaw(key);
-      if (body.length !== row.size_bytes) return `size ${body.length}, expected ${row.size_bytes}`;
-      if (sha256Hex(body) !== row.plain_sha256) return 'SHA-256 differs from the recorded value';
+      // Streamed: verifying a 512 MB package must not load it whole into memory.
+      const hash = createHash('sha256');
+      let n = 0;
+      for await (const c of await this.readPlainStream(key)) {
+        const b = Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array);
+        n += b.length;
+        hash.update(b);
+      }
+      if (n !== Number(row.size_bytes)) return `size ${n}, expected ${row.size_bytes}`;
+      if (hash.digest('hex') !== row.plain_sha256) return 'SHA-256 differs from the recorded value';
       return null;
     } catch (e) {
       return e instanceof Error ? e.message.split('\n')[0] ?? 'unreadable' : 'unreadable';
@@ -424,8 +446,7 @@ export class ProtectedStorage implements ObjectStorage {
     const row = await this.meta.get(key);
     if (!row) return 'clean';
     try {
-      const body = await this.readPlainRaw(key);
-      const v = await this.scanner.scan(body);
+      const v = await this.scanner.scan(await this.readPlainStream(key));
       if (v.infected) {
         await this.meta.setScan(key, 'infected');
         await this.meta.malwareAlert('A stored file was found to contain malware on rescan', { storage_key: key, signature: v.signature, stage: 'rescan' }, `malware_rescan:${key}`);
@@ -438,20 +459,6 @@ export class ProtectedStorage implements ObjectStorage {
       if (e instanceof ScannerUnavailable) return 'pending_rescan';
       throw e;
     }
-  }
-
-  private async readPlainRaw(key: string): Promise<Buffer> {
-    const row = await this.meta.get(key);
-    if (!row) return this.readPlain(key);
-    const master = this.keys.keys.get(row.key_id);
-    if (!master) throw new Error(`no master key for ${row.key_id}`);
-    const dec = gcmDecryptStream(unwrapDataKey(master, row.wrapped_key), row.nonce, row.tag);
-    const raw = await this.raw.get(key);
-    raw.once('error', (e) => dec.destroy(e));
-    raw.pipe(dec);
-    const chunks: Buffer[] = [];
-    for await (const c of dec) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
-    return Buffer.concat(chunks);
   }
 
   /** Rewraps the data keys of the envelopes that are not under the active master key. The content is not read or written. */
