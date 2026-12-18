@@ -32,7 +32,37 @@ There are two places where SQL lives, and they are kept the same on purpose.
 
 ## If a migration fails on a server
 
-See `docs/ops/deploy-and-migrations.md`, section 3.
+Migrations are forward-only: there are no down files, and a recorded
+migration is never edited. Recovery is by class, not by reversal:
+
+1. **A migration fails while applying.** Each migration, its tracking row
+   and its checksum commit in one transaction, so a failure leaves the
+   database exactly at the previous migration — nothing half-applied to
+   undo. Fix the cause (the installer prints the failing migration and the
+   PostgreSQL error) and re-run the installer; recorded migrations are
+   skipped. A lock wait is bounded (the installer sets a 60s
+   `lock_timeout` inside each migration transaction), so a busy table
+   fails the run for a retry instead of queueing writers behind an index
+   build without limit.
+2. **A migration applied but is wrong.** Ship a new forward-fix migration
+   with the next reserved number; never edit or delete the applied one
+   (customer checksums would refuse it). This is the only reversal path
+   for additive changes, and it is how every historical repair here was
+   done.
+3. **A destructive migration** (DROP TABLE/COLUMN, a narrowing type change,
+   a bulk rewrite): before it ships, its pull request states the backup
+   taken before the update (`tools/install/pre-update-backup.sh`), the
+   restore path (`tools/install/rollback.sh`, drilled by
+   `restore-drill.sh`), and why a forward fix cannot recover the data.
+   Destructive migrations run in a maintenance window, not unattended.
+4. **Index builds on large tables** run inside the migration transaction
+   (CREATE INDEX CONCURRENTLY cannot), so they hold a share lock for the
+   build. Keep new indexes on hot tables in their own migration, expect
+   the build time at the customer's row count, and schedule accordingly;
+   the bounded lock wait above caps the queueing damage when the table is
+   busy, at the price of a retry.
+
+See also `docs/ops/deploy-and-migrations.md`.
 
 ## Other files in this folder
 

@@ -66,7 +66,7 @@ export class ProblemFilter implements ExceptionFilter {
   private fromHttp(e: HttpException): ProblemException {
     const status = e.getStatus();
     if (status === 404) return new ProblemException(404, 'not_found', { detail: 'No such route.' });
-    if (status === 405) return new ProblemException(404, 'not_found', { detail: 'No such route.' });
+    if (status === 405) return new ProblemException(405, 'method_not_allowed', { detail: 'The route exists, but not for this method.' });
     if (status === 400) return new ProblemException(400, 'validation_failed', { detail: 'The request is not valid.' });
     if (status === 401) return new ProblemException(401, 'unauthenticated', {});
     if (status === 403) return new ProblemException(403, 'action_forbidden', {});

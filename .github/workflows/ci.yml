@@ -337,6 +337,14 @@ jobs:
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: node pmis/tools/checks/check-migration-reservations.mjs
+      # Fails when schema.prisma declares a model/column no migration creates
+      # (migrations run through the installer's psql runner, not prisma migrate).
+      - name: Schema drift (schema.prisma against the migration history)
+        run: node pmis/tools/checks/check-schema-drift.mjs
+      # Verb-segment ratchet: action segments are classified in
+      # pmis/docs/reference/api-verb-segments.md; growth needs a row there first.
+      - name: API verb segments (classified inventory, no silent growth)
+        run: node pmis/tools/checks/check-verb-segments.mjs
       # One code identifier defined once; Sham EPM default display name; sapphire design profile.
       - name: System identity (one identifier, Sham EPM default, sapphire design)
         run: |

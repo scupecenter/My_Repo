@@ -66244,6 +66244,7 @@ components:
         - guest_read_only
         - last_admin
         - not_found
+        - method_not_allowed
         - already_claimed
         - already_assigned
         - invalid_transition
