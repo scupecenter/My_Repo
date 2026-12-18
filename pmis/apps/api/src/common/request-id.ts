@@ -14,6 +14,9 @@ export function requestIdMiddleware(req: Request & { id?: string }, res: Respons
 
 /** Plain security headers for a JSON API behind nginx. */
 export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+  // No framework fingerprint (Strix 2026-12-18): app.factory disables x-powered-by, and this
+  // layer removes it again so an early error path cannot re-add it.
+  res.removeHeader('X-Powered-By');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
