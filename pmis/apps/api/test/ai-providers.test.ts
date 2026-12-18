@@ -2,8 +2,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callEmbeddings, callModel, discoverProviderModels, type AiProviderCfg } from '../src/ai/ai.client';
 import {
-  AI_PROVIDER_PRESETS, aiProviderStyleOf, chatRequest, clearVertexTokenCache, discoveryModels,
-  discoveryRequest, embeddingsRequest, signSigV4,
+  AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
+  discoveryRequest, embeddingsRequest, signSigV4, vertexAccessToken,
 } from '../src/ai/ai-providers';
 
 /**
@@ -240,5 +240,24 @@ describe('model discovery', () => {
     await expect(discoverProviderModels('local', cfg({ style: 'openai_compatible' }), 'bad')).rejects.toThrow(/http 401/);
     fakeProvider(() => jsonRes({ data: [] }));
     await expect(discoverProviderModels('local', cfg({ style: 'openai_compatible' }), 'k')).rejects.toThrow(/empty reply/);
+  });
+});
+
+describe('malformed adapter input fails closed (SKILLS-FIX-20261218-27)', () => {
+  it('a malformed endpoint URL detects no provider host, and an explicit style still wins', () => {
+    expect(aiProviderStyleOf({ endpoint_url: 'not a url' })).toBe('openai_compatible');
+    expect(aiProviderStyleOf({ endpoint_url: 'not a url', style: 'bedrock' })).toBe('bedrock');
+    expect(aiProviderStyleOf({ endpoint_url: 'https://bedrock-runtime.eu-west-1.amazonaws.com' })).toBe('bedrock');
+  });
+  it('malformed Bedrock key JSON is refused, never signed with a partial secret', () => {
+    expect(bedrockCredentials(cfg({ access_key_id: 'AKID' }), '{not json')).toBeNull();
+    expect(bedrockCredentials(cfg({ access_key_id: 'AKID' }), '{"secret_access_key":""}')).toBeNull();
+    expect(bedrockCredentials(cfg({}), 'bare-secret')).toBeNull();
+    expect(bedrockCredentials(cfg({ access_key_id: 'AKID' }), null)).toBeNull();
+  });
+  it('a Vertex key that is neither service-account JSON nor a token is refused', async () => {
+    await expect(vertexAccessToken(null, 1000)).rejects.toThrow(/no service-account/);
+    await expect(vertexAccessToken('   ', 1000)).rejects.toThrow(/no service-account/);
+    await expect(vertexAccessToken('{"client_email":"a@b.c"}', 1000)).resolves.toBe('{"client_email":"a@b.c"}');
   });
 });
