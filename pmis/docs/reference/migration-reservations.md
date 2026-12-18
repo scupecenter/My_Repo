@@ -363,3 +363,4 @@ historical exceptions so the gate can run on any tree.
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 12522 | qr_labels_guard_registry_reset | #2506 (signed QR label definer doors with the per-family write guard and restricted read policy only; sorts after 12521 signed_qr_labels and before 9639 in lexical order, so the qr_labels.trust registry declaration and qr_signed_labels data-reset classification live in this carrier's 9974) |
+| 12521 | signed_qr_labels | #2506 |

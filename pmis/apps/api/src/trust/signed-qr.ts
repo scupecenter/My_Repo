@@ -11,13 +11,13 @@ const readEnvWithFallback = (a: string, b: string): string | undefined => proces
  */
 export const QR_FAMILIES = ['register_record', 'warehouse_item', 'warehouse_serial', 'library_form', 'site_sign', 'asset', 'document'] as const;
 export type QrFamily = (typeof QR_FAMILIES)[number];
-export type QrLabelStatus = 'active' | 'revoked' | 'superseded' | 'expired';
+type QrLabelStatus = 'active' | 'revoked' | 'superseded' | 'expired';
 
-export interface QrPayload { v: 1; fam: QrFamily; ref: string; code: string; jti: string; iat: number; exp: number | null; kid: string }
-export interface QrFamilySettings { enabled: boolean; ttl_days: number; public_verify: boolean; require_signed_scan: boolean }
+interface QrPayload { v: 1; fam: QrFamily; ref: string; code: string; jti: string; iat: number; exp: number | null; kid: string }
+interface QrFamilySettings { enabled: boolean; ttl_days: number; public_verify: boolean; require_signed_scan: boolean }
 export interface QrTrustSettings { enabled: boolean; families: Record<string, QrFamilySettings>; revoked_kids: string[] }
 
-export const QR_TRUST_DEFAULTS: QrTrustSettings = {
+const QR_TRUST_DEFAULTS: QrTrustSettings = {
   enabled: true,
   families: Object.fromEntries(QR_FAMILIES.map((f) => [f, { enabled: true, ttl_days: 0, public_verify: false, require_signed_scan: false }])),
   revoked_kids: [],
@@ -44,7 +44,7 @@ export function normalizeQrTrustSettings(raw: unknown): QrTrustSettings {
   return out;
 }
 
-export function canonicalJson(value: unknown): string {
+function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   const o = value as Record<string, unknown>;
@@ -91,7 +91,7 @@ export function issueQrToken(input: { family: QrFamily; ref: string; code: strin
   return { token: `qr1.${body}.${b64u(sign(current.key, body))}`, payload };
 }
 
-export interface QrVerdict {
+interface QrVerdict {
   integrity: 'valid' | 'invalid' | 'expired' | 'revoked_key' | 'malformed';
   payload: QrPayload | null;
   /** Offline integrity never proves current status; the online door sets this true. */

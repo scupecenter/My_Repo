@@ -5,7 +5,7 @@ export function haversineM(lat1: number, lon1: number, lat2: number, lon2: numbe
   const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
   return Math.round(2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a))) * 10) / 10;
 }
-export type GeofenceResult = 'inside' | 'outside' | 'no_gps';
+type GeofenceResult = 'inside' | 'outside' | 'no_gps';
 export function geofence(lat: number | null, lon: number | null, siteLat: number | null, siteLon: number | null, radiusM: number): { result: GeofenceResult; distance_m: number | null } {
   if (lat === null || lon === null || siteLat === null || siteLon === null) return { result: 'no_gps', distance_m: null };
   const d = haversineM(lat, lon, siteLat, siteLon);
@@ -19,14 +19,14 @@ export function scanItemCode(raw: string): string | null {
   const code = (m ? m[1]! : s).trim().toUpperCase();
   return /^[A-Z0-9][A-Z0-9_-]{1,60}$/.test(code) ? code : null;
 }
-export type SiteSignStatus = 'signed' | 'partial' | 'discrepancy';
+type SiteSignStatus = 'signed' | 'partial' | 'discrepancy';
 export function receiptStatus(lines: { expected_qty: number; received_qty: number; damaged_qty?: number; condition?: string | null }[]): SiteSignStatus {
   if (lines.some((l) => l.received_qty > l.expected_qty || (l.damaged_qty ?? 0) > 0 || l.condition === 'damaged' || l.condition === 'faulty')) return 'discrepancy';
   if (lines.some((l) => l.received_qty < l.expected_qty)) return 'partial';
   return 'signed';
 }
 /** BOQ match of one line: cumulative site receipt (before + this) against the contract quantity. No BOQ line is recorded, not refused. */
-export type BoqMatch = 'matched' | 'over' | 'no_boq' | 'not_checked';
+type BoqMatch = 'matched' | 'over' | 'no_boq' | 'not_checked';
 export function boqMatch(boqQty: number | null, receivedBefore: number, receivedNow: number, check = true): BoqMatch {
   if (!check) return 'not_checked';
   if (boqQty === null) return 'no_boq';
