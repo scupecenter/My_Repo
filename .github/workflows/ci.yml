@@ -53,32 +53,20 @@ jobs:
           fetch-depth: 2
 
       # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
-      # API is skipped only when every changed file is under pmis/apps/web or pmis/docs (docs/ops stays: a test reads it).
-      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra or pmis/docs
-      # (the web tests read apps/api/src, apps/api/prisma/migrations and the contract, so those always run it).
+      # The path table lives in .github/scripts/changed-areas.sh and its table test runs first, so a
+      # table error fails this job (and the heavy jobs fail open) instead of silently skipping a job.
+      - name: Changed-areas path table test
+        run: bash .github/scripts/changed-areas.test.sh
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          api=true; web=true
           if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
-            api=false; web=false
-            while IFS= read -r f; do
-              case "$f" in
-                pmis/apps/web/*) ;;
-                pmis/docs/ops/*) api=true ;;
-                pmis/docs/*) ;;
-                *) api=true ;;
-              esac
-              case "$f" in
-                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
-                *) web=true ;;
-              esac
-            done <<< "$files"
+            printf '%s\n' "$files" | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
+          else
+            printf '' | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
           fi
-          echo "api=$api" >> "$GITHUB_OUTPUT"
-          echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "api=$api web=$web"
+          cat "$GITHUB_OUTPUT"
 
   # !cancelled(), not always(): with always() a run cancelled by the concurrency group
   # still starts API/Web once runners free up, holding the group and leaving the new
