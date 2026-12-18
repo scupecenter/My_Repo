@@ -183,6 +183,8 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     const saved = await api.put<{ enabled: boolean; lead_days: number[]; version: number }>('/settings/expiry/documents', { version: cur.version, body: { ...ok, reason: 'Turn it on' } });
     expect(saved).toMatchObject({ enabled: true, lead_days: [7, 45], version: cur.version + 1 });
     expect(await api.get('/settings/expiry/documents')).toMatchObject({ can_edit: false });
+  });
+
   it('the tab is hidden from a user who is not a System Admin', async () => {
     await signIn('engineer');
     settings('calendar');
