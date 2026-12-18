@@ -9,6 +9,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, GECOL order warnings (contract 0.12.11, Q151). Each chain lists GECOL dates in their expected order; a later step dated before an earlier one
@@ -34,6 +36,7 @@ export function GecolOrderWarnings() {
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
       <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
+      <Switch label={t('gecolOrder.enabled')} data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>
@@ -46,10 +49,10 @@ export function GecolOrderWarnings() {
               </li>
             ))}
             <li>
-              <select className="input w-auto" aria-label={t('gecolOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])}>
+              <Select className="input w-auto" aria-label={t('gecolOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])}>
                 <option value="">{t('gecolOrder.add_step')}</option>
                 {fields.filter((f) => !chain.includes(f.code)).map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
-              </select>
+              </Select>
             </li>
           </ol>
           {errs[`/chains/${i}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
@@ -58,10 +61,10 @@ export function GecolOrderWarnings() {
       ))}
       <button type="button" className="btn" data-testid="gow-add-chain" disabled={cur.chains.length >= 10} onClick={() => setDraft({ ...cur, chains: [...cur.chains, []] })}><Plus size={14} />{t('gecolOrder.add_chain')}</button>
       <label className="block text-sm font-semibold">{t('gecolOrder.billing_after')}
-        <select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
+        <Select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
           <option value="">{t('gecolOrder.billing_none')}</option>
           {fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
-        </select>
+        </Select>
       </label>
       <button className="btn btn-accent" data-testid="gow-save" data-sui-save="" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

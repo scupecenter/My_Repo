@@ -5,6 +5,7 @@ import { useRecycleBinDocuments, useRecycleBinSites, useRestoreFile, useRecycleB
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
@@ -35,6 +36,7 @@ export function RecycleBinScreen() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1">{t('recycleBin.register')}
           <ChooserSelect testid="rb-register" label={t('recycleBin.register')} value={reg} onChange={setReg} placeholder={t('recycleBin.all')} noneLabel={t('recycleBin.all')} options={regs.map(([k, n]) => ({ id: k, label: n }))} />
+<ChooserSelect testid="rb-register" label={t('recycleBin.register')} value={reg} onChange={setReg} placeholder={t('recycleBin.all')} noneLabel={t('recycleBin.all')} options={regs.map(([k, n]) => ({ id: k, label: n }))} />
         </label>
         <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>

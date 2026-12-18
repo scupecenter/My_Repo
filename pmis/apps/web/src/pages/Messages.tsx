@@ -22,6 +22,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
+import { Select } from '@/components/Select';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
 import { mobileSkeleton } from '@/lib/mobilePerf';
@@ -1134,10 +1135,10 @@ function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: 
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
         <label className="block text-sm font-semibold">{t('messages.to')}
-          <select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
             <option value="">{t('messages.choose')}</option>
             {options.map((o) => <option key={o.id} value={o.id} data-testid={`new-message-opt-${o.employee_id}`}>{o.display_name} ({o.employee_id}) — {t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}

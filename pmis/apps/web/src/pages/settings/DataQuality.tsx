@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/Select';
 import { ChooserSelect, Switch } from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
@@ -67,8 +68,8 @@ export function DataQualityScreen() {
         <div className="flex flex-wrap items-end gap-3">
           <h2 className="me-auto font-bold">{t('dq.report')}</h2>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_check')}
-            <select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
-              <option value="">{t('dq.all_checks')}</option>{DQ_ALL_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</select></label>
+            <Select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
+              <option value="">{t('dq.all_checks')}</option>{DQ_ALL_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</Select></label>
           <span className="text-xs font-semibold text-mute">{t('dq.pick_region')}
             <span className="mt-1 block"><ChooserSelect testid="dq-region" label={t('dq.pick_region')} value={region} onChange={setRegion} placeholder={t('dq.all_regions')} noneLabel={t('dq.all_regions')}
               options={regs.map((r) => ({ id: String(r.id), label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))} /></span></span>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
+import { Switch } from '@/components/ui';
 import { SettingRow } from "@/components/ChangedBadge";
 import { Toggle } from "@/components/Toggle";
 import { SaveModelNote } from "@/components/SaveModelNote";
@@ -56,6 +57,8 @@ export function MotionSettings() {
           </label>
         ))}
       </fieldset>
+      <Switch label={t("motion.swipe_label")} description={t("motion.swipe_note")} checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
+      <Switch label={t("motion.celebrate_label")} description={t("motion.celebrate_note")} checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
       <SettingRow label={t("motion.swipe_label")} hint={t("motion.swipe_note")} value={swipe} def={true} format={(v) => t(v ? "common.yes" : "common.no")} onReset={() => flip("swipe", true)} testid="motion-swipe-row">
         <Toggle checked={swipe} onChange={(v) => flip("swipe", v)} ariaLabel={t("motion.swipe_label")} testid="motion-swipe" />
       </SettingRow>

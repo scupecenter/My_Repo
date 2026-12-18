@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
+import { Select } from '@/components/Select';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
 
@@ -13,22 +14,22 @@ function DateRefInput({ value, onChange, tasks, prefix }: { value: string | unde
   const sel = 'input';
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <select className={sel} aria-label={t('wfe.cond.date_kind')} data-testid={`${prefix}-dkind`} value={kind}
+      <Select className={sel} aria-label={t('wfe.cond.date_kind')} data-testid={`${prefix}-dkind`} value={kind}
         onChange={(e) => onChange(dateRefString(e.target.value === 'task' ? { kind: 'task', task: tasks[0]?.task_code ?? '', field: 'actual_date' } : e.target.value === 'custom' ? { kind: 'custom', code: '' } : { kind: 'site', field: 'rf_survey_date' }))}>
         <option value="task">{t('wfe.cond.kind_task')}</option><option value="site">{t('wfe.cond.kind_site')}</option><option value="custom">{t('wfe.cond.kind_custom')}</option>
-      </select>
+      </Select>
       {d.kind === 'task' && <>
-        <select className={sel} aria-label={t('wfe.cond.task')} data-testid={`${prefix}-dtask`} value={d.task} onChange={(e) => onChange(dateRefString({ ...d, task: e.target.value }))}>
+        <Select className={sel} aria-label={t('wfe.cond.task')} data-testid={`${prefix}-dtask`} value={d.task} onChange={(e) => onChange(dateRefString({ ...d, task: e.target.value }))}>
           {tasks.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code}</option>)}
-        </select>
-        <select className={sel} aria-label={t('wfe.cond.field')} data-testid={`${prefix}-dfield`} value={d.field} onChange={(e) => onChange(dateRefString({ ...d, field: e.target.value }))}>
+        </Select>
+        <Select className={sel} aria-label={t('wfe.cond.field')} data-testid={`${prefix}-dfield`} value={d.field} onChange={(e) => onChange(dateRefString({ ...d, field: e.target.value }))}>
           {TASK_DATES.map((f) => <option key={f} value={f}>{t(`wfe.cond.f_${f}`)}</option>)}
-        </select>
+        </Select>
       </>}
       {d.kind === 'site' && (
-        <select className={sel} aria-label={t('wfe.cond.field')} data-testid={`${prefix}-dfield`} value={d.field} onChange={(e) => onChange(dateRefString({ kind: 'site', field: e.target.value }))}>
+        <Select className={sel} aria-label={t('wfe.cond.field')} data-testid={`${prefix}-dfield`} value={d.field} onChange={(e) => onChange(dateRefString({ kind: 'site', field: e.target.value }))}>
           {SITE_DATES.map((f) => <option key={f} value={f}>{t(`wfe.cond.f_${f}`)}</option>)}
-        </select>
+        </Select>
       )}
       {d.kind === 'custom' && <input className={`${sel} w-32`} dir="ltr" aria-label={t('wfe.cond.custom_code')} placeholder="field_code" data-testid={`${prefix}-dcustom`} value={d.code} onChange={(e) => onChange(dateRefString({ kind: 'custom', code: e.target.value.toLowerCase() }))} />}
     </span>
@@ -59,18 +60,18 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
       {value.length === 0 && <p className="text-xs text-mute">{t('wfe.cond.none')}</p>}
       {value.map((c, i) => (
         <div key={i} className={`flex flex-wrap items-center gap-2 rounded-md border border-line p-2 ${quickAdd ? '[&_.input]:min-h-11 [&_.input]:w-auto' : ''}`} data-testid={`${prefix}-cond-${i}`}>
-          <select className="input" aria-label={t('wfe.condition_type')} data-testid={`${prefix}-ctype-${i}`} value={c.type} onChange={(e) => setType(i, e.target.value)}>
+          <Select className="input" aria-label={t('wfe.condition_type')} data-testid={`${prefix}-ctype-${i}`} value={c.type} onChange={(e) => setType(i, e.target.value)}>
             {TYPES.map((x) => <option key={x} value={x}>{t(`wfe.cond.type_${x}`)}</option>)}
-          </select>
+          </Select>
           {c.type === 'task' && (
-            <select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
+            <Select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
               {tasks.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {p.name_en}</option>)}
-            </select>
+            </Select>
           )}
           {c.type === 'milestone' && (
-            <select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
+            <Select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
               {milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {m.name_en}</option>)}
-            </select>
+            </Select>
           )}
           {(c.type === 'permit' || c.type === 'stop_work_blocks') && (
             <>

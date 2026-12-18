@@ -7,6 +7,7 @@ import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/Select';
 
 /**
  * The Onboarding tab of the Companies page (Companies K4): the list of companies with the document and onboarding chips, the pick-and-act bar (set one checklist item to one status for the companies
@@ -38,15 +39,15 @@ export function CompaniesOnboarding() {
       <div className="card flex flex-wrap items-end gap-2 p-3" data-testid="companies-bulk" role="group" aria-label={t('companyOnb.bulk_title')}>
         <span className="text-sm font-semibold" data-testid="companies-picked">{t('companyOnb.picked', { count: picked.length })}</span>
         <label className="text-xs text-mute">{t('companyOnb.item')}
-          <select className="input mt-1 block w-48" data-testid="companies-bulk-item" value={item} onChange={(e) => setItem(e.target.value)}>
+          <Select className="input mt-1 block w-48" data-testid="companies-bulk-item" value={item} onChange={(e) => setItem(e.target.value)}>
             <option value="">{t('companyOnb.pick_item')}</option>
             {active.map((x) => <option key={x.code} value={x.code}>{label(x)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-xs text-mute">{t('companyOnb.status')}
-          <select className="input mt-1 block w-40" data-testid="companies-bulk-status" value={status} onChange={(e) => setStatus(e.target.value as OnboardingState)}>
+          <Select className="input mt-1 block w-40" data-testid="companies-bulk-status" value={status} onChange={(e) => setStatus(e.target.value as OnboardingState)}>
             {ONBOARDING_STATES.map((s) => <option key={s} value={s}>{t(`companyOnb.s_${s}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <button type="button" className="btn btn-accent" data-testid="companies-bulk-apply" disabled={!picked.length || !item || bulk.isPending} onClick={apply}>{t('companyOnb.apply')}</button>
       </div>

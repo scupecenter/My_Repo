@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ImportBatch, ImportRow } from '@/api/types';
 import { Tip } from './Tip';
 import { batchTotals, pct } from './BatchProgress';
+import { Select } from '@/components/Select';
 
 /** P8 (data-entry review 2026-11-27): the building blocks of the redesigned upload review. Presentation only: every number is a server count of the batch, every row action is the existing decision door. */
 
@@ -123,9 +124,9 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
       </div>
       <label className="flex items-center gap-1 text-xs text-mute">
         {t('batchReview.sort')}
-        <select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>
+        <Select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>
           {(['row', 'result', 'key'] as const).map((s) => <option key={s} value={s}>{t(`batchReview.sort_${s}`)}</option>)}
-        </select>
+        </Select>
       </label>
       <Tip text={reportable ? t('batchReview.report_hint') : t('batchReview.report_none')}>
         <button type="button" className="btn" data-testid="batch-error-report" disabled={!reportable || reportBusy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</button>

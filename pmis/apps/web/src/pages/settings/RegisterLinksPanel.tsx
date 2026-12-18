@@ -5,6 +5,7 @@ import { checkRegisterLink, useRegisterLinkCatalogue, type RegisterLinkCheck, us
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 

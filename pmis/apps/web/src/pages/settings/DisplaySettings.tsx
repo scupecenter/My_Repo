@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -52,6 +53,9 @@ export function DisplaySettings() {
       <SwitchRow label={t('tstd.display_wrap')} checked={v.wrap} disabled={!can} testid="display-default-wrap" def={DISPLAY_SEED.wrap} onChange={(on) => setF({ ...v, wrap: on })} />
       <SwitchRow label={t('tstd.display_zebra')} checked={v.zebra} disabled={!can} testid="display-default-zebra" def={DISPLAY_SEED.zebra} onChange={(on) => setF({ ...v, zebra: on })} />
       <SwitchRow label={t('tstd.display_groupbar')} checked={v.groupbar} disabled={!can} testid="display-default-groupbar" def={DISPLAY_SEED.groupbar} onChange={(on) => setF({ ...v, groupbar: on })} />
+      <Switch label={t('tstd.display_wrap')} disabled={!can} data-testid="display-default-wrap" checked={v.wrap} onChange={(e) => setF({ ...v, wrap: e.target.checked })} />
+      <Switch label={t('tstd.display_zebra')} disabled={!can} data-testid="display-default-zebra" checked={v.zebra} onChange={(e) => setF({ ...v, zebra: e.target.checked })} />
+      <Switch label={t('tstd.display_groupbar')} disabled={!can} data-testid="display-default-groupbar" checked={v.groupbar} onChange={(e) => setF({ ...v, groupbar: e.target.checked })} />
       <div className="space-y-1">
         <label className="text-sm font-semibold" htmlFor="display-default-selectall">{t('tstd.display_select_all_max')}</label>
         <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })} />

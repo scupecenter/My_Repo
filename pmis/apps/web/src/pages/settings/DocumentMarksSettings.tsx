@@ -7,6 +7,7 @@ import type { ApiError } from '@/api/client';
 import { useDocMarks, useSaveDocMark } from '@/api/documents';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 
@@ -43,6 +44,8 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
             <span className="mono w-28">{x.code}</span><span className="min-w-40 flex-1">{x.name}</span>
             <SwitchRow label={t('marks.signature')} checked={cur(x.code).signature} testid={`marks-signature-${x.code}`} onChange={(on) => set(x.code, 'signature', on)} />
             <SwitchRow label={t('marks.stamp')} checked={cur(x.code).stamp} testid={`marks-stamp-${x.code}`} onChange={(on) => set(x.code, 'stamp', on)} />
+            <Switch label={t('marks.signature')} data-testid={`marks-signature-${x.code}`} checked={cur(x.code).signature} onChange={(e) => set(x.code, 'signature', e.target.checked)} />
+            <Switch label={t('marks.stamp')} data-testid={`marks-stamp-${x.code}`} checked={cur(x.code).stamp} onChange={(e) => set(x.code, 'stamp', e.target.checked)} />
           </li>
         ))}
       </ul>

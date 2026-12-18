@@ -24,6 +24,8 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { LoadingSkeleton } from '@/components/States';
 
 const CODES: WeightSetCode[] = [
@@ -623,7 +625,7 @@ export function WeightSets() {
     <div className="space-y-4" data-testid="page-weights">
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             className="input w-auto"
             aria-label={t("wtSet.set")}
             data-testid="weights-code"
@@ -638,7 +640,7 @@ export function WeightSets() {
                 {t(`rules.set_${c}`)}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="me-auto" />
           {draft ? (
             <button
@@ -729,21 +731,8 @@ export function WeightSets() {
         >
           <label className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <select
-              className="input mt-1 font-normal"
-              data-testid="weights-base"
-              value={base}
-              onChange={(e) => setBase(e.target.value)}
-            >
-              <option value="">{t("wtSet.base_current")}</option>
-              {sets
-                .filter((w) => w.status === "published" && !w.is_active)
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    v{w.version} · {w.effective_from}
-                  </option>
-                ))}
-            </select>
+            <ChooserSelect testid="weights-base" label={t("wtSet.base")} value={base} onChange={setBase} placeholder={t("wtSet.base_current")} noneLabel={t("wtSet.base_current")}
+              options={sets.filter((w) => w.status === "published" && !w.is_active).map((w) => ({ id: w.id, label: `v${w.version} · ${w.effective_from}` }))} />
           </label>
         </FormDialog>
       )}
