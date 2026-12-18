@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { parse } from '../common/zod';
 import { z } from 'zod';
+import { downloadHeaders } from '../documents/naming';
 import { PackVersionsService } from './pmo-pack-versions.service';
 
 /** C1-9 (migration 10300): the version register and archive of scheduled PMO packs. */
@@ -41,8 +42,7 @@ export class PackVersionsController {
   @Get('archive/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const row = await this.packs.archiveVersion(auth, id);
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="pack-${row.pack_key}-v${row.version_no}.json"`);
+    downloadHeaders(res, { name: `pack-${row.pack_key}-v${row.version_no}.json`, contentType: 'application/json' });
     return row.snapshot ?? {};
   }
 
