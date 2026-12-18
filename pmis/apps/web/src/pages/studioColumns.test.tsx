@@ -52,7 +52,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
   it('lists the columns whose source is the task: letter, name, type, dropdown list with its name, menus as chips, state', async () => {
     const u = userEvent.setup();
     await openTask(u, 'A1');
-    expect(screen.getByTestId('studio-col-table')).toHaveAttribute('aria-label', 'Site Master columns filled by task A1');
+    expect(screen.getByRole('table', { name: 'Site Master columns filled by task A1' })).toBeInTheDocument();
     for (const l of ['N', 'O', 'P', 'Q']) expect(screen.getByTestId(`studio-col-row-${l}`)).toBeInTheDocument();
     expect(screen.queryByTestId('studio-col-row-R')).toBeNull();
     expect(screen.getByTestId('studio-col-name-N')).toHaveTextContent('SAR Planned Date');
@@ -76,7 +76,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await waitFor(() => expect(screen.getByTestId('studio-col-row-R')).toBeInTheDocument());
     await u.click(await screen.findByTestId('studio-ms-toggle-MS2'));
     await u.click(await screen.findByTestId('studio-task-B1'));
-    expect(await screen.findByTestId('studio-master-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('studio-col-table-empty')).toBeInTheDocument();
   }, 90_000);
 
   it('shows the Arabic name in Arabic', async () => {

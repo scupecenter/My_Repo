@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useListCatalogues } from '@/api/lists';
 import { useColumnAdmin, useColumnDetails, useColumnSections, useDeactivateColumn, useDeleteColumn, useReactivateColumn, useUpdateColumn } from '@/api/siteMasterColumns';
+import { StandardTable } from '@/components/StandardTable';
 import type { ColCtx } from './studio/studioCtx';
 import { useAsk } from './studio/studioCtx';
 import { colName, Dialogs, RowActions, type Dlg } from './studio/StudioColumns';
@@ -38,26 +39,15 @@ export function StreamColumns({ menu }: { menu: StreamMenu }) {
       {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="stream-columns-table" aria-label={t('studio.columns.menu_' + menu)}>
-            <thead className="text-mute"><tr>
-              {(['col', 'name', 'type', 'list', 'state'] as const).map((k) => <th key={k} scope="col" className="p-2 text-start">{t(`studio.columns.${k}`)}</th>)}
-              <th className="p-2" />
-            </tr></thead>
-            <tbody>
-              {cols.map((col) => (
-                <tr key={col.ord} className={`border-t border-line ${col.is_active ? '' : 'opacity-60'}`} data-testid={`stream-col-row-${col.letter}`}>
-                  <td className="mono p-2" dir="ltr">{col.letter}</td>
-                  <td className="p-2">{colName(col, ar)}{col.is_protected && <span className="chip ms-2" title={col.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</td>
-                  <td className="p-2">{t(`studio.columns.type_${col.value_type}`)}</td>
-                  <td className="p-2">{col.value_type === 'list' ? listName(col.list_catalogue) : ''}</td>
-                  <td className="p-2">{t(col.is_active ? 'regcols.active' : 'regcols.inactive')}</td>
-                  <td className="p-2 text-end"><RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StandardTable screen="stream-columns" testid="stream-columns-table" ariaLabel={t('studio.columns.menu_' + menu)} cols={[
+          { id: 'col', label: t('studio.columns.col'), w: 70, pinned: true, text: (col) => col.letter, cell: (col) => <span className="mono" dir="ltr">{col.letter}</span> },
+          { id: 'name', label: t('studio.columns.name'), w: 230, text: (col) => colName(col, ar), cell: (col) => <>{colName(col, ar)}{col.is_protected && <span className="chip ms-2" title={col.protected_reason ?? undefined}>{t('studio.columns.protected')}</span>}</> },
+          { id: 'type', label: t('studio.columns.type'), w: 100, text: (col) => t(`studio.columns.type_${col.value_type}`), cell: (col) => t(`studio.columns.type_${col.value_type}`) },
+          { id: 'list', label: t('studio.columns.list'), w: 160, text: (col) => (col.value_type === 'list' ? listName(col.list_catalogue) ?? '' : ''), cell: (col) => (col.value_type === 'list' ? listName(col.list_catalogue) : '') },
+          { id: 'state', label: t('studio.columns.state'), w: 100, text: (col) => t(col.is_active ? 'regcols.active' : 'regcols.inactive'), cell: (col) => t(col.is_active ? 'regcols.active' : 'regcols.inactive') },
+          { id: 'actions', label: '', w: 64, action: true, text: () => '', cell: (col) => <div className="text-end"><RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} /></div> },
+        ]} rows={cols} rowId={(col) => String(col.ord)} rowTestId={(col) => `stream-col-row-${col.letter}`}
+          rowClass={(col) => (col.is_active ? '' : 'opacity-60')} exportName="stream-columns" noun="items" />
       )}
       <Dialogs c={c} dlg={dlg} onClose={() => setDlg(null)} />
       {node}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -35,6 +36,28 @@ export function SiteMasterColumns() {
     setEdit({ ord: c.ord, letter: c.letter, header: c.header });
   };
   const toggle = (key: string) => setPick((cur) => (cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]));
+  type MasterCol = (typeof columns)[number];
+  const menuText = (c: MasterCol) => (c.sections.includes('status') ? t('siteMasterCols.status_fixed') : c.sections.map((s) => name(s)).join(', '));
+  const cols: StdCol<MasterCol>[] = [
+    { id: 'col', label: t('siteMasterCols.col'), w: 80, pinned: true, text: (c) => c.letter, cell: (c) => <span className="font-mono">{c.letter}</span> },
+    { id: 'header', label: t('siteMasterCols.header'), w: 260, text: (c) => c.header, cell: (c) => c.header },
+    { id: 'menus', label: t('siteMasterCols.menus'), w: 320, multi: true, text: menuText, cell: (c) => {
+      const fixed = c.sections.includes('status');
+      return fixed ? (
+        <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
+      ) : c.sections.length === 0 ? (
+        <span className="text-mute">{t('siteMasterCols.none')}</span>
+      ) : (
+        <>{c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)}</>
+      );
+    } },
+    { id: 'actions', label: '', w: 90, action: true, text: () => '', cell: (c) => {
+      const fixed = c.sections.includes('status');
+      return fixed ? null : (
+        <div className="text-end"><button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>{t('siteMasterCols.edit')}</button></div>
+      );
+    } },
+  ];
 
   return (
     <div data-testid="site-master-columns">
@@ -43,45 +66,8 @@ export function SiteMasterColumns() {
       <p className="mb-3 text-sm text-mute" data-testid="siteMasterCols-studio-note">
         {t('siteMasterCols.studio_note')} <Link to="/admin/settings/workflow/editor" className="text-accentText underline" data-testid="siteMasterCols-studio-link">{t('siteMasterCols.studio_link')}</Link>
       </p>
-      <div className="card overflow-auto">
-        <table className="w-full text-sm" aria-label={t('siteMasterCols.title')}>
-          <thead>
-            <tr className="text-start text-mute">
-              <th className="p-2 text-start">{t('siteMasterCols.col')}</th>
-              <th className="p-2 text-start">{t('siteMasterCols.header')}</th>
-              <th className="p-2 text-start">{t('siteMasterCols.menus')}</th>
-              <th className="p-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {columns.map((c) => {
-              const fixed = c.sections.includes('status');
-              return (
-                <tr key={c.ord} className="border-t border-line" data-testid={`siteMasterCols-row-${c.letter}`}>
-                  <td className="p-2 font-mono">{c.letter}</td>
-                  <td className="p-2">{c.header}</td>
-                  <td className="p-2">
-                    {fixed ? (
-                      <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
-                    ) : c.sections.length === 0 ? (
-                      <span className="text-mute">{t('siteMasterCols.none')}</span>
-                    ) : (
-                      c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)
-                    )}
-                  </td>
-                  <td className="p-2 text-end">
-                    {fixed ? null : (
-                      <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
-                        {t('siteMasterCols.edit')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<MasterCol> screen="site-master-columns" testid="siteMasterCols" ariaLabel={t('siteMasterCols.title')} cols={cols} rows={columns}
+        rowId={(c) => String(c.ord)} rowTestId={(c) => `siteMasterCols-row-${c.letter}`} exportName="site-master-columns" noun="items" />
       <FormDialog inline
         open={edit !== null}
         onClose={() => setEdit(null)}
