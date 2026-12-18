@@ -211,8 +211,10 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sub_tasks_json(text, uuid), public.sub_task_save(text, uuid, uuid, integer, jsonb) TO pmis_app;
-    REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.sub_tasks FROM pmis_app;
+    EXECUTE format('REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM %s',
+                   CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.sub_tasks FROM %s',
+                   CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     GRANT SELECT ON public.sub_tasks TO pmis_app;
   END IF;
 END $$;
