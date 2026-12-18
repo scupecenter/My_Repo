@@ -215,8 +215,6 @@ import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
-  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'registry', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys

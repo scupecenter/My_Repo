@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ListTree } from 'lucide-react';
+import { fmtDateTime } from '@/lib/time';
 import { useTranslation } from 'react-i18next';
 import {
   useDeleteSettingValue,
@@ -300,33 +302,39 @@ export function SettingsRegistryScreen() {
     </section>
   );
 }
-import { ListTree } from 'lucide-react';
-import { useState } from 'react';
-import { useSettingsRegistry } from '@/api/settingsRegistry';
-import { fmtDateTime } from '@/lib/time';
+
 const SHORT = 120;
+
+/**
  * Settings > Data > Settings registry (FR-8 follow-up). A read-only list of every settings key: its description, who changed it last and when. The value is
  * shown on request and cut at 120 characters. Nothing is created or changed here; each key is edited on its own Settings screen.
+ */
 export function SettingsRegistry() {
+  const { t, i18n } = useTranslation();
+  const q = useSettingsRegistry();
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<Set<string>>(new Set());
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const f = find.trim().toLowerCase();
   const items = q.data.items.filter((i) => !f || i.key.toLowerCase().includes(f) || (i.description ?? '').toLowerCase().includes(f));
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  return (
     <section className="card space-y-3 p-4" data-testid="page-settings-registry">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><ListTree size={16} aria-hidden />{t('setreg.title')}</h2>
         <p className="text-sm text-mute">{t('setreg.note')}</p>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <input className="input w-full max-w-xs" type="search" aria-label={t('setreg.search')} placeholder={t('setreg.search')} data-testid="settings-registry-search" value={find} onChange={(e) => setFind(e.target.value)} />
         <span className="text-sm text-mute" data-testid="settings-registry-count">{t('setreg.count', { shown: items.length, total: q.data.items.length })}</span>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line bg-card2 text-mute">{(['key', 'description', 'changed', 'by', 'value'] as const).map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`setreg.col_${c}`)}</th>)}</tr></thead>
           <tbody data-testid="settings-registry-list">
             {items.map((i) => {
               const shown = open.has(i.key);
-              const v = i.value.length > SHORT ? `${i.value.slice(0, SHORT)}…` : i.value;
+              const raw = i.value ?? ''; const v = raw.length > SHORT ? `${raw.slice(0, SHORT)}…` : raw;
               return (
                 <tr key={i.key} className="border-b border-line align-top" data-testid={`settings-registry-${i.key}`}>
                   <td className="mono px-3 py-2" dir="ltr">{i.key}</td>
@@ -343,3 +351,7 @@ export function SettingsRegistry() {
           </tbody>
         </table>
         {!items.length && <p className="p-6 text-center text-mute" data-testid="settings-registry-empty">{t('setreg.empty')}</p>}
+      </div>
+    </section>
+  );
+}

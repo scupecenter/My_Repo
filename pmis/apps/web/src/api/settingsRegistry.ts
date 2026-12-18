@@ -112,7 +112,3 @@ export const useDeleteSettingValue = () => {
     },
   });
 };
-import { useQuery } from '@tanstack/react-query';
-import type { components } from './schema';
-/** FR-8 (migration 1097): the read-only catalogue of every settings key (GET /settings/registry). */
-export type SettingsRegistryItem = components['schemas']['SettingsRegistry']['items'][number];
