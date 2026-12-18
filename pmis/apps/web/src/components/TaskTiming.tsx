@@ -1,4 +1,4 @@
-import { Building2, Hourglass, TimerOff } from 'lucide-react';
+import { Ban, Building2, Hourglass, TimerOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/api/types';
 
@@ -48,6 +48,17 @@ export function StaleBadge({ task, testid }: { task: TaskSummary; testid?: strin
   return (
     <span className="chip bg-waitBg text-waitInk" data-testid={testid ?? `stale-${task.id}`} title={t('timing.stale_title', { count: task.idle_working_days ?? 0, limit: task.stale_after_wd ?? 2 })}>
       <TimerOff size={12} className="me-1" aria-hidden />{t('timing.stale')}
+    </span>
+  );
+}
+
+/** SC-2 (contract 0.15.1503): the site of the task is cancelled. Derived live by the API - it clears by itself when the cancellation is withdrawn. */
+export function SiteCancelledBadge({ task, testid }: { task: TaskSummary; testid?: string }) {
+  const { t } = useTranslation();
+  if (!task.site_cancelled) return null;
+  return (
+    <span className="chip bg-waitBg text-waitInk" data-testid={testid ?? `site-cancelled-${task.id}`} title={t('timing.site_cancelled_title')}>
+      <Ban size={12} className="me-1" aria-hidden />{t('timing.site_cancelled')}
     </span>
   );
 }

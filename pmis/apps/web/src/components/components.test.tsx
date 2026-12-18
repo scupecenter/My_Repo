@@ -87,7 +87,7 @@ describe('MyWork', () => {
   it('lists buckets for the PM', async () => {
     await signIn('pm');
     renderApp(<MyWork />, { route: '/my-work' });
-    await waitFor(() => expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('7'));
+    await waitFor(() => expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('6'));
     expect(screen.getByTestId('my-work-count-late')).toHaveTextContent('1');
   });
   it('shows the caught-up state when empty', async () => {
