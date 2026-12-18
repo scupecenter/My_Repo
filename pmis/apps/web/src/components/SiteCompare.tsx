@@ -17,7 +17,7 @@ export function SiteCompare({ siteId }: { siteId: string }) {
   const [other, setOther] = useState('');
   const list = useSites({ q, ...NO_FILTER }, q.trim().length >= 2);
   const cmp = useSiteCompare(siteId, other);
-  const options = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((s) => s.id !== siteId).slice(0, 12);
+  const options = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((s) => s.id !== siteId);
   return (
     <section className="card space-y-3 p-4" data-testid="site-compare" aria-label={t('siteCompare.title')}>
       <header>
@@ -60,11 +60,14 @@ function Result({ d, onChange }: { d: Compare; onChange: () => void }) {
         <p className="text-sm font-semibold">{d.a.site_code} {nm(d.a)} <span className="text-mute">vs</span> {d.b.site_code} {nm(d.b)}</p>
         <button className="btn" data-testid="sc-change" onClick={onChange}>{t('siteCompare.change')}</button>
       </div>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
         <thead><tr className="text-mute"><th className="p-1 text-start" /><th className="p-1 text-start" data-testid="sc-head-a">{d.a.site_code}</th><th className="p-1 text-start" data-testid="sc-head-b">{d.b.site_code}</th></tr></thead>
         <tbody>{rows.map(([k, a, b]) => <tr key={k} className="border-t border-line"><td className="p-1 text-mute">{k}</td><td className="p-1">{a}</td><td className="p-1">{b}</td></tr>)}</tbody>
-      </table>
-      <table className="w-full text-sm" data-testid="sc-stages">
+        </table>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" data-testid="sc-stages">
         <thead><tr className="text-mute"><th className="p-1 text-start">{t('siteCompare.stage')}</th><th className="p-1 text-start">{d.a.site_code}</th><th className="p-1 text-start">{d.b.site_code}</th><th className="p-1 text-start">{t('siteCompare.diff')}</th></tr></thead>
         <tbody>
           {d.stages.map((s) => (
@@ -76,7 +79,8 @@ function Result({ d, onChange }: { d: Compare; onChange: () => void }) {
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </div>
   );
 }
