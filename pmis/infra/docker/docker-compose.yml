@@ -6,7 +6,7 @@ name: sham
 services:
   db:
     # pgvector image (PostgreSQL 16 + the vector extension migration 9735 requires)
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD:?run infra/docker/setup.sh}
@@ -81,7 +81,7 @@ services:
     # Virus scan for uploads, on by default and fail_closed (Strix 2026-12-18), the same
     # posture as the Ubuntu installer. Exact patch tag; Dependabot (docker ecosystem)
     # proposes digest-pinned updates for every image in this file and the Dockerfiles.
-    image: clamav/clamav:1.5.5
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     restart: unless-stopped
     volumes:
       - clamav-db:/var/lib/clamav
