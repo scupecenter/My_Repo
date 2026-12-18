@@ -11,7 +11,7 @@ import {
   passwordPolicyErrors,
 } from "../auth/password.policy";
 import { RateLimiter } from "../auth/rate-limiter";
-import { loginLimits } from "../ops/ops-limits";
+import { loginLimits } from "../common/ops-limits";
 import { StepUpService } from "../auth/step-up.service";
 import {
   decodeTypedCursor,
@@ -161,7 +161,7 @@ const toDto = (r: Row): InvitationDto => ({
 });
 
 /** The text of the invitation mail. It carries the link, which is the secret: the mail is stored as sensitive and never reaches a log. */
-export const INVITE_MAIL = {
+const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
     subject: "Sham PMIS: you are invited to join",
@@ -392,7 +392,7 @@ export class InvitationsService {
     const key = `invite:ip:${ip ?? "unknown"}`;
     // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
-    let wait = 0;
+    let wait: number;
     try {
       wait = await this.limiter.progressiveWait(
         key,
