@@ -11,6 +11,22 @@ type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' 
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
+const m365Fields = (target: FieldDef[]): FieldDef[] => [
+  { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+  { key: 'client_id', label: 'extint.client_id', type: 'text' },
+  { key: 'auth_mode', label: 'extint.auth_mode', type: 'select', options: [{ value: 'client_credentials', label: 'extint.auth_app' }, { value: 'delegated_refresh', label: 'extint.auth_delegated' }] },
+  { key: 'cloud', label: 'extint.cloud', type: 'select', options: ['global', 'gcc', 'gcc_high', 'dod', 'china'].map((v) => ({ value: v, label: `extint.cloud_${v}` })) },
+  ...target,
+  { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
+  { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
+  { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
+  { key: 'auto_link_decisions', label: 'extint.auto_link_decisions', type: 'bool' },
+  { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
+  { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
+  { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
+  { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+];
+
 const KIND_FIELDS: Record<string, FieldDef[]> = {
   teams: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -18,37 +34,13 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
   ],
-  sharepoint: [
-    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
-    { key: 'client_id', label: 'extint.client_id', type: 'text' },
-    { key: 'auth_mode', label: 'extint.auth_mode', type: 'select', options: [{ value: 'client_credentials', label: 'extint.auth_app' }, { value: 'delegated_refresh', label: 'extint.auth_delegated' }] },
-    { key: 'cloud', label: 'extint.cloud', type: 'select', options: ['global', 'gcc', 'gcc_high', 'dod', 'china'].map((v) => ({ value: v, label: `extint.cloud_${v}` })) },
+  sharepoint: m365Fields([
     { key: 'site_hostname', label: 'extint.site_hostname', type: 'text' },
     { key: 'site_path', label: 'extint.site_path', type: 'text' },
-    { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
-    { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
-    { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
-    { key: 'auto_link_decisions', label: 'extint.auto_link_decisions', type: 'bool' },
-    { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
-    { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
-    { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
-    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
-  ],
-  onedrive: [
-    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
-    { key: 'client_id', label: 'extint.client_id', type: 'text' },
-    { key: 'auth_mode', label: 'extint.auth_mode', type: 'select', options: [{ value: 'client_credentials', label: 'extint.auth_app' }, { value: 'delegated_refresh', label: 'extint.auth_delegated' }] },
-    { key: 'cloud', label: 'extint.cloud', type: 'select', options: ['global', 'gcc', 'gcc_high', 'dod', 'china'].map((v) => ({ value: v, label: `extint.cloud_${v}` })) },
+  ]),
+  onedrive: m365Fields([
     { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
-    { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
-    { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
-    { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
-    { key: 'auto_link_decisions', label: 'extint.auto_link_decisions', type: 'bool' },
-    { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
-    { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
-    { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
-    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
-  ],
+  ]),
   // __MORE_KIND_FIELDS__
 };
 

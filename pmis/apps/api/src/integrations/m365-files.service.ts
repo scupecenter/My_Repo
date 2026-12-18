@@ -106,7 +106,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
 
   constructor(
     private readonly ext: ExternalIntegrationsService,
-    private readonly door: DbDoorService,
+    private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -114,7 +114,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
    *  decisions with no manual step (job m365_files, seeded on; kind toggle is the switch). */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.door.database(), 'm365_files', () => this.scheduledQueuePass()), 60_000);
+    this.timer = setInterval(() => void gated(this.doorSvc.database(), 'm365_files', () => this.scheduledQueuePass()), 60_000);
     this.timer.unref();
   }
 
@@ -290,7 +290,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       : `${this.drive(ctx)}${m365ItemPathRef(path ?? this.rootPath(ctx.cfg))}`;
     const { data } = await this.graph(ctx, 'GET',
       `${base}/children?$top=200&$select=id,name,size,webUrl,file,folder,createdDateTime,lastModifiedDateTime,parentReference`);
-    const items = (Array.isArray(data.value) ? (data.value as Json[}::text) AS r`) : []).map(mapM365Item);
+    const items = (Array.isArray(data.value) ? (data.value as Json[]) : []).map(mapM365Item);
     return { kind: ctx.kind, path: path ?? this.rootPath(ctx.cfg), items };
   }
 

@@ -12,6 +12,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
+import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'sharepoint', 'onedrive'] as const;
@@ -207,15 +208,17 @@ export class ExternalIntegrationsService {
       throw p;
     }
     const r = rows[0]?.r ?? {};
-    let secret: string | null = null;
-    if (typeof r.secret_enc === 'string' && r.secret_enc) {
-      try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
-      } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-      }
-    }
+    const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
+    if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+    }
   }
 
   /** Framework access for sibling connectors (Microsoft 365 files, migration 12317): the stored
@@ -232,14 +235,7 @@ export class ExternalIntegrationsService {
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
-    let secret: string | null = null;
-    if (typeof r.secret_enc === 'string' && r.secret_enc) {
-      try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
-      } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-      }
-    }
+    const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
   }
 
@@ -539,7 +535,7 @@ export class ExternalIntegrationsService {
 
   // ---- Team chat (migration 9619) ----
   private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
-    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : DEFAULT_DISPLAY_NAME;
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
     return {
       '@type': 'MessageCard', '@context': 'https://schema.org/extensions', summary: b.title, themeColor: '0078D4',
