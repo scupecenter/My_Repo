@@ -1,6 +1,8 @@
 # Plan: templates, Columns page, direct edit (PR #214)
 
 Status: in progress. This file mirrors the coverage checklist in the pull request description and is updated with each area pushed in the same pull request.
+
+Carrier check (2026-12-04, against main and open PR heads): the pull request this tracked, #214, is merged. Treat this file as the record of that work.
 Owner decisions came from the project owner in voice notes on 2026-11-25. Merge order, deploy and main stay with the owner.
 
 Legend: DONE = in this PR and pushed, P2..P6 = area planned in this PR, ASK = not approved, ask first, NOT POSSIBLE = computed or without a write path.

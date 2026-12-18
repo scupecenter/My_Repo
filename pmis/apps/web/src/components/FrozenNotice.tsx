@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 export function FrozenGate({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const cfg = useLoginCfg();
-  const [pass, setPass] = useState(() => sessionStorage.getItem('pmis.frozenSeen') === '1');
+  const [pass, setPass] = useState(() => sessionStorage.getItem('sham.frozenSeen') === '1');
   if (!cfg?.frozen || pass) return <>{children}</>;
   const ar = i18n.language === 'ar';
   const ann = cfg.announcement;
@@ -25,7 +25,7 @@ export function FrozenGate({ children }: { children: ReactNode }) {
       {cfg.frozen_contact_url && (
         <p><a className="font-semibold text-link hover:underline" data-testid="auth-frozen-contact" href={cfg.frozen_contact_url} target="_blank" rel="noopener noreferrer">{t('auth.frozen_contact')}</a></p>
       )}
-      <button type="button" className="btn" data-testid="auth-frozen-continue" onClick={() => { sessionStorage.setItem('pmis.frozenSeen', '1'); setPass(true); }}>{t('auth.frozen_continue')}</button>
+      <button type="button" className="btn" data-testid="auth-frozen-continue" onClick={() => { sessionStorage.setItem('sham.frozenSeen', '1'); setPass(true); }}>{t('auth.frozen_continue')}</button>
     </section>
   );
 }

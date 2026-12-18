@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -11,7 +11,7 @@ import { oneParam, Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MODULES } from '../permissions/catalogue';
-import { accountStatus } from '../workflow/task-view.service';
+import { accountStatus } from '../documents/task-view.service';
 
 const reason = z.string().trim().min(3).max(1000);
 const code = z.string().trim().min(1).max(60);
@@ -30,8 +30,6 @@ const patchSchema = z.object({
   reason,
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
 
-export type MatrixPatchBody = z.infer<typeof patchSchema>;
-
 interface UserRefDto { id: string; display_name: string; employee_id: string | null }
 interface AssigneeDto {
   kind: 'user' | 'role' | 'group'; ref_id: string; label: string; employee_id: string | null;
@@ -46,14 +44,14 @@ interface SkipCaseDto {
   task_code: string | null; user: UserRefDto; from_level_kind: 'entry' | 'review'; from_level_code: 'L1' | 'L2'; skipped_level_kinds: ('review' | 'approve')[]; skipped_level_codes: 'L2'[]; self_approval: boolean; region_ids: number[];
 }
 /** Who holds what in the row's default cells: L1 only, L2 only, or both (a person holding both approves their own submission, B5). */
-export interface HolderDto { kind: 'user' | 'role' | 'group'; ref_id: string; label: string; employee_id: string | null; levels: ('L1' | 'L2')[]; both: boolean }
-export interface MatrixRowDto {
+interface HolderDto { kind: 'user' | 'role' | 'group'; ref_id: string; label: string; employee_id: string | null; levels: ('L1' | 'L2')[]; both: boolean }
+interface MatrixRowDto {
   kind: 'stage' | 'register' | 'dismantle'; register_key: string | null; code: string; name_en: string; name_ar: string | null; approval_levels: number;
   used_levels: number[]; holders: HolderDto[]; region_ids_with_cells: number[]; task_counts?: { not_submitted: number; in_flight: number };
   preview: { single_level: boolean; skips: SkipCaseDto[] }; cells: CellDto[];
 }
-export type CoverageStatus = 'ok' | 'empty' | 'no_active_holder';
-export interface MatrixCoverageRow {
+type CoverageStatus = 'ok' | 'empty' | 'no_active_holder';
+interface MatrixCoverageRow {
   kind: string; code: string; name_en: string; name_ar: string | null; module: string; gaps: number;
   cells: { region_id: number; level_code: 'L1' | 'L2'; source: 'region' | 'default' | 'none'; assignees: number; holders: number; status: CoverageStatus }[];
 }
@@ -77,7 +75,7 @@ interface PreviewRow { o_row: string; o_task: string | null; o_region: number; o
 
 const LEVEL_KIND = ['entry', 'review', 'approve'] as const;
 /** Two fixed levels (owner decision 2026-11-01, converted in 0050): L1 is cell level 1 and L2 is cell level 3. Cell level 2 (the old review cell) is retired and only kept for history. */
-export const usedLevels = (): number[] => [1, 3];
+const usedLevels = (): number[] => [1, 3];
 
 /** The people, roles and groups named in the default L1 cell (level 1) and the default L2 cell (level 3), each with the levels they hold. */
 function holdersOf(defaults: CellRow[], byCell: Map<string, AssigneeDto[]>): HolderDto[] {
@@ -126,7 +124,7 @@ export class MatrixService {
     if (wv !== undefined && !/^[1-9][0-9]{0,8}$/.test(wv)) throw problems.validation([{ path: '/workflow_version', code: 'invalid', message: 'workflow_version is a positive integer.' }]);
     let region: number | undefined;
     if (rg !== undefined) {
-      region = /^[0-9]{1,3}$/.test(rg) ? Number(rg) : NaN;
+      region = /^[0-9]{1,3}$/.test(rg) ? Number(rg) : Number.NaN;
       const ok = Number.isInteger(region) && (await this.db.tx.$queryRaw<{ id: number }[]>(Prisma.sql`SELECT id FROM regions WHERE id = ${region}::int`)).length > 0;
       if (!ok) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Unknown region.' }]);
     }

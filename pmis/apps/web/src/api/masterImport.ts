@@ -13,6 +13,12 @@ export type TemplateMappingChange = S['TemplateMappingChange'];
 export type TemplateMappingResult = S['TemplateMappingResult'];
 export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
+export type IntakeRow = S['IntakeRow'];
+export type IntakeQueue = S['IntakeQueue'];
+export type IntakeStageInput = S['IntakeStageInput'];
+export type IntakeStageResult = S['IntakeStageResult'];
+export type IntakeDecideInput = S['IntakeDecideInput'];
+export type IntakeDecideResult = S['IntakeDecideResult'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
@@ -20,8 +26,6 @@ export type DiffFilters = { kind: string; reason: string; resolution: string; si
 /** Q1 / Q211 (contract 0.12.8): the legacy Master import runs (System Admin or a delegate of templates administer). */
 export const useMasterRuns = () => useQuery({ queryKey: ['master-runs'], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50 } }) });
 export type MasterImportRunProgress = S['MasterImportRunProgress'];
-export type MasterImportStagingProgress = S['MasterImportStagingProgress'];
-export type MasterImportApplyProgress = S['MasterImportApplyProgress'];
 /** 0.14.6: how often an applied run whose batches are sent in the background is read again. */
 export const RUN_POLL = { ms: 3000 };
 /** The run; while its batches are sent in the background (`progress.state` running) it is read again every 3 s, and the batch lists once more when it ends. */
@@ -74,7 +78,7 @@ export function useUploadLegacyMaster() {
 /** Apply a previewed run (reason; the step-up dialog opens when the server asks). */
 export function useApplyRun() {
   const qc = useQueryClient();
-  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in GSDN Workspace first
+  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Sham EPM first
   return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
     mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
       { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),
@@ -112,5 +116,24 @@ export function useSaveAlias() {
   return useMutation<ImportAlias, ApiError, ImportAliasInput>({
     mutationFn: (body) => api.put('/import-aliases', { body }),
     onSuccess: (_r, v) => void qc.invalidateQueries({ queryKey: ['import-aliases', v.kind] }),
+  });
+}
+
+/** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
+/** DI-8 (10210): the review queue, optionally filtered to one kind (the Data quality report links here per kind). */
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict', kind?: string) =>
+  useQuery({ queryKey: ['import-intake', status, kind ?? ''], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status, ...(kind ? { kind } : {}) } }) });
+export function useStageIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
+    mutationFn: (body) => api.post('/import-intake/stage', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['import-intake'] }),
+  });
+}
+export function useDecideIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
+    mutationFn: (body) => api.post('/import-intake/decide', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }

@@ -3,12 +3,13 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../db/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
 @Controller('registers')
 export class RegistersController {
-  constructor(private readonly registers: RegistersService) {}
+  constructor(private readonly registers: RegistersService, private readonly idem: IdempotencyService) {}
 
   private tag(res: Response, r: Record<string, unknown>): Record<string, unknown> {
     res.setHeader('ETag', etagHeader(r.version as number));
@@ -23,6 +24,17 @@ export class RegistersController {
   @Get('contractor-companies')
   contractorCompanies(@Auth() auth: AuthContext) {
     return this.registers.contractorCompanies(auth);
+  }
+
+  @Get('corrective_work_orders/summary')
+  workOrderSummary(@Auth() auth: AuthContext) {
+    return this.registers.workOrderSummary(auth);
+  }
+
+  @Post('corrective_work_orders/records/:id/ai-draft')
+  @HttpCode(200)
+  workOrderAiDraft(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.registers.workOrderAiDraft(auth, id);
   }
 
   @Get(':key/duplicate-check')
@@ -148,6 +160,74 @@ export class RegistersController {
     return this.tag(res, await this.registers.cancelSnagRecord(auth, id, ifMatch, body));
   }
 
+  /** B14 (F12): a new Quality inspection for a failed one (QC or ITP, result Fail or Rejected), linked to it; the normal create rules and L1/L2 route apply. */
+  @Post('quality/records/:id/reinspect')
+  @HttpCode(201)
+  async reinspect(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.reinspect(auth, id));
+  }
+
+  /** 11990: the one non-conformance of a failed inspection, in the Quality register (idempotent per failure event). */
+  @Post('quality/records/:id/ncr')
+  @HttpCode(201)
+  async raiseNcr(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.raiseNcr(auth, id));
+  }
+
+  /** 11990: CAPA closure of an NCR (evidence, passed retest, effectiveness, independent reviewer). */
+  @Post('quality/records/:id/capa-close')
+  async closeCapa(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.closeCapa(auth, id));
+  }
+
+  /** INIT-05/PMI-02: initiation Quality/Acceptance assessment (preview only). */
+  @Post('quality/initiation-assessment')
+  @HttpCode(200)
+  initiationQualityAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAssessment(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  /** PMI-02: open/overdue/repeat NCR report in the caller's scope. */
+  @Get('quality/ncr-report')
+  ncrReport(@Auth() auth: AuthContext) {
+    return this.registers.ncrReport(auth);
+  }
+
+  /** INIT-AI: governed quality/acceptance AI draft; never closes or accepts. */
+  @Post('quality/initiation-ai-draft')
+  @HttpCode(200)
+  initiationQualityAiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAiDraft(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('quality/initiation-ai-drafts')
+  @HttpCode(200)
+  initiationQualityDraftCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftCreate(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Get('quality/initiation-ai-drafts')
+  initiationQualityDraftList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.registers.initiationQualityDraftList(auth, q);
+  }
+
+  @Get('quality/initiation-ai-drafts/:id')
+  initiationQualityDraftGet(@Param('id') id: string) {
+    return this.registers.initiationQualityDraftGet(id);
+  }
+
+  @Post('quality/initiation-ai-drafts/:id/transition')
+  @HttpCode(200)
+  initiationQualityDraftTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftTransition(id, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('quality/roles')
+  @HttpCode(200)
+  initiationQualityRoles(@Body() body: unknown) {
+    return this.registers.initiationQualityRoles((body ?? {}) as Record<string, unknown>);
+  }
+
   @Get(':key/records/:id/history')
   history(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.registers.history(auth, key, id, q);
@@ -182,7 +262,8 @@ export class RegistersController {
 
   @Post(':key/records/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.registers.addComment(auth, key, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') idemKey: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addRecordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
   }
 }

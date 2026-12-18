@@ -1,8 +1,9 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { encodeCursor } from '../common/cursor';
 import { z } from 'zod';
 import { checkIfMatch, contentVersion } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
@@ -12,16 +13,16 @@ import { oneParam } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { HAS_COORDINATES } from '../dashboard/site-map.service';
+import { HAS_COORDINATES } from '../common/site-coordinates';
 import { RegistersService } from '../registers/registers.service';
-import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-view.service';
 import { OverrideJson, overrideDtos } from '../workflow/override-dto';
 
 /**
  * The stage that holds the TE PAC milestone in the default workflow (stable code, ADR 0010). The cluster progress line
  * ("6 of 9 sites at TE PAC") counts the sites of the cluster whose milestone task of this stage is approved.
  */
-export const TE_PAC_STAGE_CODE = 'MS7';
+const TE_PAC_STAGE_CODE = 'MS7';
 const SORTS = ['site_code', '-site_code', 'region', '-region', 'stage', '-stage', 'due_date', '-due_date'] as const;
 export const BUCKETS = ['all', 'mine', 'late', 'waiting_approval', 'closed'] as const;
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
@@ -178,7 +179,7 @@ export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => Pri
 export interface SiteStageFilter { stageCode?: string; bucket: string; stream?: string; view?: string }
 
 /** The conditions of the stage and bucket filters on `vis` and `ss` (see siteStageCtes); empty when neither filter is set. `mine` is the caller's own open work. */
-export function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
+function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
   const { stageCode, bucket, stream, view } = f;
   const out: Prisma.Sql[] = [];
   if (stageCode) out.push(Prisma.sql`ss.cur_stage = ${stageCode}`);
@@ -225,7 +226,7 @@ export class SitesService {
     if (v === undefined) return [];
     const arr = Array.isArray(v) ? v : [v];
     return arr.map((x) => {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is an integer from ${min} to ${max}.` }]);
       return n;
     });
@@ -262,10 +263,7 @@ export class SitesService {
   // ------------------------------------------------------------------ GET /sites
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
 
     const stageCode = oneParam(q, 'stage_code');
     const bucket = oneParam(q, 'bucket') ?? 'all';
@@ -379,7 +377,7 @@ export class SitesService {
     if (milestone !== undefined && !/^[A-Za-z0-9_-]{1,40}$/.test(milestone)) {
       throw problems.validation([{ path: '/milestone_reached', code: 'invalid', message: 'milestone_reached is a milestone (stage) code such as MS6.' }]);
     }
-    const regionIds = this.intList(q, 'region_id', 1, 7);
+    const regionIds = this.intList(q, 'region_id', 1, 99);
     const region = regionIds.length === 1 ? regionIds[0]! : null;
     const r = await this.db.tx.$queryRaw<{ ids: string[] | null }[]>(Prisma.sql`
       SELECT dash_drill_sites(${ref ?? null}::date, ${region}::int, ${oneParam(q, 'cluster_code') ?? null}::text, ${oneParam(q, 'scenario') ?? null}::text,
@@ -403,7 +401,7 @@ export class SitesService {
     const coords = oneParam(q, 'coordinates');
     const locks = oneParam(q, 'workflow_locks');
     const gaps = oneParam(q, 'data_gaps');
-    const regionIds = this.intList(q, 'region_id', 1, 7);
+    const regionIds = this.intList(q, 'region_id', 1, 99);
     if (scenario !== undefined && !SCENARIOS.includes(scenario)) throw problems.validation([{ path: '/scenario', code: 'invalid', message: 'Unknown delivery scenario.' }]);
     if (status !== undefined && !STATUSES.includes(status)) throw problems.validation([{ path: '/overall_status', code: 'invalid', message: 'Unknown overall status.' }]);
     if (coords !== undefined && coords !== 'missing' && coords !== 'valid') throw problems.validation([{ path: '/coordinates', code: 'invalid', message: 'coordinates is missing or valid.' }]);
@@ -560,7 +558,8 @@ export class SitesService {
     const nodes = await this.pipeline(site);
     const counts = await this.db.tx.$queryRaw<{ open_snags: bigint; open_issues: bigint; documents_missing: bigint }[]>(Prisma.sql`
       SELECT (SELECT count(*) FROM snags WHERE site_id = ${site.id}::uuid AND status IN ('open', 'fix_uploaded', 'in_review')) AS open_snags,
-        (SELECT count(*) FROM issues WHERE site_id = ${site.id}::uuid AND status IN ('open', 'in_progress')) AS open_issues,
+        (SELECT count(*) FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.data FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) i
+          WHERE i.site_id = ${site.id}::uuid AND (CASE WHEN i.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (i.data ->> 'raised_date')::date END) IS NOT NULL AND (CASE WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(i.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(i.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text IN ('open', 'in_progress')) AS open_issues,
         (SELECT count(*) FROM document_slots ds JOIN document_types dt ON dt.id = ds.doc_type_id
            WHERE ds.site_id = ${site.id}::uuid AND ds.status = 'missing' AND dt.is_mandatory) AS documents_missing`);
     const cluster = site.cluster_id ? await this.clusterProgress(String(site.cluster_id), String(site.cluster_code)) : null;

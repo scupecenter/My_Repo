@@ -7,8 +7,8 @@ import { SideTree, type SideTreeNode } from './SideTree';
 
 const nodes: SideTreeNode[] = [
   { id: 'd:A1', label: 'A1 SAR', count: 8, children: [
-    { id: 'r:1', label: 'Tripoli', count: 5, children: [{ id: 's:s1', label: 'MI101', mono: true, count: 2 }, { id: 's:s2', label: 'MI102', mono: true, count: 3 }] },
-    { id: 'r:2', label: 'Benghazi', count: 3, children: [{ id: 's:s3', label: 'BN201', mono: true, count: 3 }] },
+    { id: 'r:1', label: 'Region A', count: 5, children: [{ id: 's:s1', label: 'MI101', mono: true, count: 2 }, { id: 's:s2', label: 'MI102', mono: true, count: 3 }] },
+    { id: 'r:2', label: 'Region B', count: 3, children: [{ id: 's:s3', label: 'BN201', mono: true, count: 3 }] },
   ] },
   { id: 'd:A2', label: 'A2 TSSR', count: 7 },
 ];

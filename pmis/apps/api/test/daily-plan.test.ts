@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -125,7 +125,7 @@ describe('pre-fill from system data', () => {
     expect(r).toBeTruthy();
     expect(r.origin).toBe('auto');
     expect(r.values).toMatchObject({
-      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'GM',
+      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'Region 6',
       site_type: 'Greenfield', sow: 'New Build: Tower Erection, TE Full Scope', contractor: partyName, aat_se: seName, access_valid: 'Yes (to 2025-07-15)',
     });
     expect(r.values.planned_work.split('\n')).toHaveLength(3); // B5, B6 and the field work of the order
@@ -305,8 +305,8 @@ describe('export', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(res.body as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(res.body as Xlsx.Buffer);
     const ws = wb.worksheets[0]!;
     const values = (n: number) => (ws.getRow(n).values as unknown[]).slice(1).map((x) => (x == null ? '' : String(x)));
     expect(values(1)[0]).toBe(`Daily Progress ${D}`);
