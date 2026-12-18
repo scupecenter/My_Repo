@@ -94,12 +94,31 @@ const AI48_STORE_CONFIG: PersistedStoreConfig = {
 
 const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer', 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'];
 
+/** TEST2-20261218-29 (P02): process-wide background-tick ownership. Every surface (and the automation
+ * service) used to start its own 5-minute timer for the same trigger_tick — 22 identical timers. The first
+ * claimant owns a tick key; later claimants start no timer. Returns true when this caller owns the tick. */
+const tickOwners = new Set<string>();
+export function claimBackgroundTick(key: string): boolean {
+  if (tickOwners.has(key)) return false;
+  tickOwners.add(key);
+  return true;
+}
+export function releaseBackgroundTick(key: string): void { tickOwners.delete(key); }
+/** The process gates every background loop obeys (config jobsEnabled): api role = HTTP only, JOBS_ENABLED=false stops all. */
+export function backgroundJobsAllowed(): boolean {
+  return process.env.PROCESS_ROLE !== 'api' && process.env.JOBS_ENABLED !== 'false' && process.env.NODE_ENV !== 'test';
+}
+
 export class Ai48Store {
   constructor(
     protected readonly db: DbService,
     protected readonly access: AccessService,
     protected readonly cfg: PersistedStoreConfig = AI48_STORE_CONFIG,
   ) {}
+
+  /** TEST2-20261218-29 (P02): identity of this store's background tick, so one process-wide timer owns each
+   * distinct trigger_tick instead of every surface service starting its own identical 5-minute timer. */
+  tickKey(): string { return `${this.cfg.prefix}:${this.cfg.jobName}`; }
 
   moduleOf(item: string): string {
     return this.cfg.itemModule[item] ?? this.cfg.defaultModule;

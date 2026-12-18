@@ -6,8 +6,8 @@
 name: Security
 
 on:
+  # TEST2-20261218-37 (A01): stacked carriers get the security scan too, not only main-based ones.
   pull_request:
-    branches: [main]
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
@@ -194,7 +194,10 @@ jobs:
       - name: Install checkov
         run: pip install checkov==3.2.300
       - name: Scan Dockerfiles and workflows
-        run: checkov -d . --framework dockerfile github_actions --compact --soft-fail
+        # TEST2-20261218-40 (A04): no --soft-fail — this required check now fails on findings.
+        # The job name keeps its historical '(checkov, report only)' text until branch protection
+        # is renamed with it, so the required context never goes missing.
+        run: checkov -d . --framework dockerfile github_actions --compact
 
   # OWASP Dependency-Check (wired 2026-12-16; previously not in CI at all):
   # weekly, manual dispatch, and on pull requests labeled security-owasp.

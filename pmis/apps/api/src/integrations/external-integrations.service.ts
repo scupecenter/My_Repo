@@ -126,10 +126,25 @@ export class ExternalIntegrationsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** TEST2-20261218-09 (B09): the key new integration secrets encrypt under — INTEGRATION_ENC_KEY when set,
+   * otherwise the legacy TOTP key (existing installs change nothing until the admin sets the new key). */
   private encKey(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
+    const raw = this.config.integrationEncKey && this.config.integrationEncKey.trim() !== '' ? this.config.integrationEncKey : this.config.totpEncKey;
+    const k = parseEncKey(raw);
     if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
     return k;
+  }
+
+  /** Decrypt a stored integration secret: the current key first, then the legacy TOTP key, so secrets saved
+   * before INTEGRATION_ENC_KEY existed keep reading until they are re-saved under the new key (B09). */
+  private decryptStored(kind: ExtKind, enc: string): string {
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, enc).toString('utf8');
+    } catch (e) {
+      const legacy = parseEncKey(this.config.totpEncKey);
+      if (!legacy || !this.config.integrationEncKey) throw e;
+      return decryptSecret(legacy, `ext:${kind}`, enc).toString('utf8');
+    }
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {
@@ -193,7 +208,7 @@ export class ExternalIntegrationsService {
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
       try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+        secret = this.decryptStored(kind, r.secret_enc);
       } catch {
         throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
       }

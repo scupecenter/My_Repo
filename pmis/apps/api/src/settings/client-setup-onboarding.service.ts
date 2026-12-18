@@ -54,13 +54,21 @@ const runCreateSchema = z.object({
 
 const reasonSchema = z.object({ reason: z.string().trim().max(1000).optional() }).strict();
 
+/** TEST2-20261218-20 (FE08, server shard): a stored link is an https URL or an internal app path only —
+ * the same rule the web safeHref applies at render time, now enforced at save time so javascript:/data:
+ * and other schemes never reach the database. Empty stays allowed (no link). */
+const safeLink = (max: number) => z.string().trim().max(max).refine(
+  (v) => v === '' || /^\/(?!\/)[A-Za-z0-9/_?=&#%.-]*$/.test(v) || /^https:\/\/[^\s<>"']+$/.test(v),
+  'A link must be an https URL or an internal path.',
+);
+
 const checklistAddSchema = z.object({
   step_key: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/),
   title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).default(''),
   description_en: z.string().trim().max(1000).default(''),
   description_ar: z.string().trim().max(1000).default(''),
-  link: z.string().trim().max(500).default(''),
+  link: safeLink(500).default(''),
   sort_order: z.number().int().min(0).max(100000).default(100),
   reason,
 }).strict();
@@ -69,7 +77,7 @@ const checklistPatchSchema = z.object({
   status: z.enum(['pending', 'in_progress', 'done', 'blocked', 'not_applicable']).optional(),
   owner_id: uuidSchema.nullable().optional(),
   due_date: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).nullable().optional(),
-  evidence_link: z.string().trim().max(1000).nullable().optional(),
+  evidence_link: safeLink(1000).nullable().optional(),
   notes: z.string().trim().max(4000).nullable().optional(),
   reason,
   version: z.number().int().min(1),

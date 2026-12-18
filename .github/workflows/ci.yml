@@ -6,8 +6,9 @@
 name: CI
 
 on:
+  # TEST2-20261218-37 (A01): no base-branch filter — stacked carriers (base = another carrier branch)
+  # get the same real CI as main-based ones instead of only the neutral Graphify context.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   # Manual quiet measurement (SKILLS-FIX-20261218-18): dispatch on any branch

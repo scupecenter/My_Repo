@@ -15,6 +15,11 @@ const schema = z.object({
   LOG_HMAC_KEY: z.string().min(16, 'LOG_HMAC_KEY must be at least 16 characters'),
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
+  // TEST2-20261218-09 (B09): integration secrets get their own key, separate from the TOTP key, so rotating or
+  // leaking one does not touch the other. Optional for existing installs: while unset, integration secrets keep
+  // using TOTP_ENC_KEY exactly as before; once set, new secrets encrypt under it and old ones still decrypt
+  // under TOTP_ENC_KEY (legacy fallback in ExternalIntegrationsService) until re-saved. Generate: openssl rand -hex 32
+  INTEGRATION_ENC_KEY: z.string().refine((v) => v.trim() === '' || parseEncKey(v) !== null, 'INTEGRATION_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64').optional(),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
 
   // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
@@ -134,6 +139,8 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
+  /** Raw text of INTEGRATION_ENC_KEY (validated: 32 bytes) when set; absent/empty keeps the legacy TOTP key for integration secrets (B09). Test literals may omit it. */
+  integrationEncKey?: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
   /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
@@ -257,6 +264,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
+    integrationEncKey: v.INTEGRATION_ENC_KEY && v.INTEGRATION_ENC_KEY.trim() !== '' ? v.INTEGRATION_ENC_KEY : undefined,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
     processRole: v.PROCESS_ROLE,
     jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),

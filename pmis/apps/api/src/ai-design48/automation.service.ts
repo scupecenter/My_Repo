@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
-import { Ai48Store, rejectForgedScope } from './persisted';
+import { Ai48Store, backgroundJobsAllowed, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick } from './persisted';
 import { AI_AUTOMATION_OPS_DEFAULTS, BACKGROUND_SERVICES } from '../automation-ops/ai-automation-ops.rules';
 import { AUTOMATION_OPS, runAutomation } from './automation.dispatch';
 
@@ -45,13 +45,18 @@ export class Design48AutomationService implements OnModuleInit, OnModuleDestroy 
   }
   onModuleInit(): void {
     if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
+    // TEST2-20261218-29 (P02): same tick, same single owner and process gates as the surfaces.
+    if (!backgroundJobsAllowed()) return;
+    if (!claimBackgroundTick(`${this.store.tickKey()}:AI48_TICK_DISABLED`)) return;
     this.timer = setInterval(() => {
       void this.store.backgroundTick().catch((e: unknown) =>
         this.log.warn(`automation background tick failed: ${e instanceof Error ? e.message : 'unknown error'}`));
     }, 5 * 60_000);
     this.timer.unref?.();
   }
-  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
+  onModuleDestroy(): void {
+    if (this.timer) { clearInterval(this.timer); releaseBackgroundTick(`${this.store.tickKey()}:AI48_TICK_DISABLED`); }
+  }
 
   private ctx(auth: AuthContext) { return this.store.context(auth, [...AUTOMATION_ITEMS]); }
   private item(item: string): string {
