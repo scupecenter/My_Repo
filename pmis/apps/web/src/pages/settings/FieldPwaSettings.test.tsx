@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
+import { api } from '@/api/client';
 
 describe('Settings > Screens > Field mode', () => {
   it('is off by default; the admin turns it on with a reason', async () => {

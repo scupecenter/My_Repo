@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { NewBadge } from '@/components/NewBadge';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
+import { api } from '@/api/client';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Settings > Screens > Interface (migration 0196): generated avatars and the New badge; the preview follows the unsaved choice. */
@@ -16,6 +17,7 @@ const settings = () => renderApp(<Routes><Route path="/admin/settings/*" element
 describe('Settings > Interface', () => {
   it('an admin saves the avatar choice with a reason and If-Match; the preview follows the choice before saving', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const puts: { body: unknown; ifMatch: string | null }[] = [];
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
@@ -41,6 +43,7 @@ describe('Settings > Interface', () => {
 
   it('shows the field error of a bad number of days and a user without the right reads only', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     server.use(http.put(`${API_BASE}/settings/ui-features`, () => HttpResponse.json({ code: 'validation_failed', title: 'Invalid', status: 422, errors: [{ path: '/sections/new_badge/days', code: 'out_of_range' }] }, { status: 422 })));
     const u = userEvent.setup();
     settings();
@@ -65,6 +68,7 @@ describe('Settings > Interface', () => {
 describe('Settings > Interface > Inbox tabs and priority', () => {
   it('an admin turns a kind into priority, picks the first tab, and saves the inbox section with a reason', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const puts: { body: { sections: { inbox: unknown } } }[] = [];
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
@@ -89,6 +93,7 @@ describe('Settings > Interface > Inbox tabs and priority', () => {
 describe('Settings > Interface > Notification panel', () => {
   it('an admin picks the side panel and its width; the width and tabs are off while the popover is chosen; saved with a reason', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const puts: { body: { sections: { panel: unknown } } }[] = [];
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
@@ -111,6 +116,7 @@ describe('Settings > Interface > Notification panel', () => {
 describe('Avatar component', () => {
   it('draws initials and follows the avatar setting in lists', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     renderApp(<div><Avatar name="Demo Person A" /><Avatar name="Demo Person B" lists /><NewBadge feature="interface-settings" /></div>);
     const av = await screen.findAllByTestId('avatar');
     expect(av[0]).toHaveTextContent('DP');
