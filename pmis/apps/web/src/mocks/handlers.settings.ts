@@ -7,7 +7,7 @@ import { isFooterContactEmail } from '@/lib/systemFooter';
 import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
 import { sblock } from './signinBlock';
 /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
-const sso: {
+export const sso: {
   enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
   allowed_domains: string[]; oidc_client_id: string; oidc_scopes: string; client_secret_set: boolean;
   saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string; saml_idp_cert_set: boolean;
