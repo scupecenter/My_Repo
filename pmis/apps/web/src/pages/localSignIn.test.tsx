@@ -1046,6 +1046,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history', 'POST /daily-plans/:date/regions/:regionId/sites', 'GET /daily-plans/plan-rows/:rowId/tasks', 'PUT /daily-plans/plan-rows/:rowId/tasks/:taskId', 'PUT /daily-plans/plan-rows/:rowId/work-type', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
