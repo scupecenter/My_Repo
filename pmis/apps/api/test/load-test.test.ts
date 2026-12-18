@@ -146,12 +146,11 @@ describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
       `| **All** | ${all.length} | ${Math.round(pct(all, 50))} | ${Math.round(pct(all, 95))} | ${Math.round(pct(all, 99))} | ${Math.round(all[all.length - 1]!)} |`,
       '',
     ].join('\n');
-    let md2 = md;
     if (REPORTS_ON) {
       const g = Object.entries(gen).map(([n, xs]) => { xs.sort((a, b) => a - b); return `| ${n} | ${xs.length} | ${Math.round(pct(xs, 50))} | ${Math.round(pct(xs, 95))} | ${Math.round(xs[xs.length - 1]!)} |`; });
       const w = [...waits].sort((a, b) => a - b);
       const leftover = pdfDirs().filter((n) => !before.has(n));
-      md2 = [md, `Reports: ${REPORT_PCT}% of rounds, ${reportBad.length} failed, PDF engine ${pdfOk ? 'present' : 'ABSENT (PDF rows skipped, not passed)'}, leftover pmis-pdf-* dirs: ${leftover.length}.`, '',
+      const md2 = [md, `Reports: ${REPORT_PCT}% of rounds, ${reportBad.length} failed, PDF engine ${pdfOk ? 'present' : 'ABSENT (PDF rows skipped, not passed)'}, leftover pmis-pdf-* dirs: ${leftover.length}.`, '',
         '| Report output | Count | p50 ms | p95 ms | Max ms |', '|---|---|---|---|---|', ...g,
         pdfOk ? `| PDF queue wait (request to render start) | ${w.length} | ${w.length ? Math.round(pct(w, 50)) : 0} | ${w.length ? Math.round(pct(w, 95)) : 0} | ${w.length ? Math.round(w[w.length - 1]!) : 0} |` : '| PDF rows | skipped (no Chromium) | | | |', ''].join('\n');
       process.stdout.write(md2 + '\n');
