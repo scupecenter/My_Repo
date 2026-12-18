@@ -836,6 +836,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/mail-policy'],
   ['get', '/settings/approvals/limits'],
   ['put', '/settings/approvals/limits'],
+  ['get', '/settings/mfa-admins'],
+  ['put', '/settings/mfa-admins'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],

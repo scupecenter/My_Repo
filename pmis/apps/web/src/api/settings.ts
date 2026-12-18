@@ -77,24 +77,34 @@ export const useSetCalendarConfirmation = () => {
 };
 
 /** 0.14.2 (Q441): the notification kinds that are also mailed (System Admin only; step-up on save). */
-export const useMailKinds = () => useQuery({ queryKey: ['mail-kinds'], retry: false, queryFn: () => api.get<MailNotificationKinds>('/settings/mail-notification-kinds') });
-export const useSetMailKinds = () => {
-  const qc = useQueryClient();
-  return useMutation<MailNotificationKinds, ApiError, { version: number; kinds: string[]; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/mail-notification-kinds', { version, body }), onSettled: () => refresh(qc, 'mail-kinds'),
-  });
-};
+/** One versioned settings document: read it, save it with If-Match and a reason, refresh its query. */
+const versionedDoc = <Doc, Save>(key: string, path: string) => ({
+  use: () => useQuery({ queryKey: [key], retry: false, queryFn: () => api.get<Doc>(path) }),
+  useSet: () => {
+    const qc = useQueryClient();
+    return useMutation<Doc, ApiError, { version: number } & Save>({
+      mutationFn: ({ version, ...body }) => api.put(path, { version, body }), onSettled: () => refresh(qc, key),
+    });
+  },
+});
+
+const mailKinds = versionedDoc<MailNotificationKinds, { kinds: string[]; reason: string }>('mail-kinds', '/settings/mail-notification-kinds');
+export const useMailKinds = mailKinds.use;
+export const useSetMailKinds = mailKinds.useSet;
 
 /** 0.15.261 (migration 0364): the mail policy (global switch, internal or external recipients, per kind). System Admin only; step-up on save. */
 export type MailPolicyDoc = import('./schema').components['schemas']['MailPolicy'];
 export type MailPolicySave = import('./schema').components['schemas']['MailPolicyInput'] & { reason: string };
-export const useMailPolicy = () => useQuery({ queryKey: ['mail-policy'], retry: false, queryFn: () => api.get<MailPolicyDoc>('/settings/mail-policy') });
-export const useSetMailPolicy = () => {
-  const qc = useQueryClient();
-  return useMutation<MailPolicyDoc, ApiError, { version: number } & MailPolicySave>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/mail-policy', { version, body }), onSettled: () => refresh(qc, 'mail-policy'),
-  });
-};
+const mailPolicy = versionedDoc<MailPolicyDoc, MailPolicySave>('mail-policy', '/settings/mail-policy');
+export const useMailPolicy = mailPolicy.use;
+export const useSetMailPolicy = mailPolicy.useSet;
+
+/** 0.15.908 (migration 0908): the two-factor policy for System Admin accounts. System Admin only. */
+type MfaAdminsDoc = import('./schema').components['schemas']['MfaAdmins'];
+type MfaAdminsSave = import('./schema').components['schemas']['MfaAdminsInput'] & { reason: string };
+const mfaAdmins = versionedDoc<MfaAdminsDoc, MfaAdminsSave>('mfa-admins', '/settings/mfa-admins');
+export const useMfaAdmins = mfaAdmins.use;
+export const useSetMfaAdmins = mfaAdmins.useSet;
 
 /** 0.14.6: the background threshold of batches (imports.async_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 /** 0.15.41 (migration 0130): Settings, Identity & themes. Saving refreshes /me so the design of the page follows at once. */
