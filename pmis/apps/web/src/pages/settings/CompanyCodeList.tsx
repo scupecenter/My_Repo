@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fieldErrorId } from '@/lib/fields';
 import { useTranslation } from 'react-i18next';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -45,7 +46,7 @@ export function CompanyListSave<TBody>({ prefix, titleKey, can, dirty, errs, ver
   const [open, setOpen] = useState(false);
   return (
     <>
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid={`${prefix}-version`}>{t('scopeMatch.version', { version })}</p>
       <button className="btn btn-accent" data-testid={`${prefix}-save`} data-sui-save="" disabled={!can || !dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

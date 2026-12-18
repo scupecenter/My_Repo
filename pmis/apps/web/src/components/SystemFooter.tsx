@@ -25,7 +25,7 @@ export function SystemFooter({ surface, compact = false }: { surface: SystemFoot
   const entity = (ar ? data.responsible_entity_ar || data.responsible_entity_en : data.responsible_entity_en || data.responsible_entity_ar).trim();
   const contactUrl = safeFooterUrl(data.contact_url);
   return (
-    <footer className={compact ? 'text-xs text-faint' : 'space-y-2 border-t border-line pt-3 text-center text-xs text-faint'} data-testid="system-footer" data-surface={surface}>
+    <footer style={{ paddingBottom: compact ? 'env(safe-area-inset-bottom)' : 'max(0.75rem, env(safe-area-inset-bottom))' }} className={compact ? 'text-xs text-faint' : 'space-y-2 border-t border-line pt-3 text-center text-xs text-faint'} data-testid="system-footer" data-surface={surface}>
       <nav aria-label={t('systemFooter.nav')} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <span className="font-semibold text-mute" data-testid="system-footer-copyright">{systemFooterNotice()}</span>
         {SYSTEM_FOOTER_LINK_KEYS.map((key: SystemFooterLinkKey) => {

@@ -1,4 +1,5 @@
 import { SwitchRow } from '@/components/SwitchRow';
+import { fieldAria, fieldErrorId } from '@/lib/fields';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
@@ -613,7 +614,7 @@ function ListDialog({
   const err = (p: string) =>
     errs[p] && (
       <p
-        role="alert"
+        role="alert" id={fieldErrorId(p)}
         className="text-xs text-lateInk"
         data-testid={`lists-err-${p.slice(1)}`}
       >
@@ -731,7 +732,7 @@ function ListDialog({
         value={String(f[k])}
         onChange={(e) => set(k)(e.target.value)}
         {...extra}
-      />
+       {...fieldAria(errs, "/allow_other")}/>
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
@@ -786,7 +787,7 @@ function ListDialog({
                 data-testid="lists-in-value_type"
                 value={f.value_type}
                 onChange={(e) => set("value_type")(e.target.value)}
-              >
+               {...fieldAria(errs, "/multi_select")}>
                 {VALUE_TYPES.map((vt) => (
                   <option key={vt} value={vt}>
                     {t(`lists.type_${vt}`)}
@@ -804,7 +805,7 @@ function ListDialog({
                 data-testid="lists-in-parent_catalogue"
                 value={f.parent_catalogue}
                 onChange={(e) => set("parent_catalogue")(e.target.value)}
-              >
+               {...fieldAria(errs, "/parent_catalogue")}>
                 <option value="">{t("lists.parent_none")}</option>
                 {parentChoices.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -823,7 +824,7 @@ function ListDialog({
                     data-testid="lists-in-status"
                     value={f.status}
                     onChange={(e) => set("status")(e.target.value)}
-                  >
+                   {...fieldAria(errs, "/is_default")}>
                     <option value="pending">{t("lists.status_pending")}</option>
                     <option value="confirmed">
                       {t("lists.status_confirmed")}
@@ -860,7 +861,7 @@ function ListDialog({
                   data-testid="lists-in-parent_code"
                   value={f.parent_code}
                   onChange={(e) => set("parent_code")(e.target.value)}
-                >
+                 {...fieldAria(errs, "/is_active")}>
                   <option value="">{t("lists.parent_none")}</option>
                   {parentValues.map((v) => (
                     <option key={v.code} value={v.code}>

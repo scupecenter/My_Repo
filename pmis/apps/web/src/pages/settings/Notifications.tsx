@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
@@ -135,10 +135,10 @@ export function Notifications() {
         <SwitchRow label={t('np.enabled')} checked={d.enabled} testid="np-enabled" onChange={(on) => set({ enabled: on })} />
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /><FieldErr errs={errs} path="/timezone" /></label>
-          <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
+          <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })}  {...fieldAria(errs, '/timezone')}/><FieldErr errs={errs} path="/timezone" /></label>
+          <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })}  {...fieldAria(errs, '/digest_hour')}/><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
-        <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
+        <fieldset aria-describedby={errs['/work_days'] ? fieldErrorId('/work_days') : undefined}><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <SwitchRow label={t('np.follow_calendar')} checked={d.follow} testid="np-follow" onChange={(on) => set({ follow: on })} />
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />
@@ -149,7 +149,7 @@ export function Notifications() {
         <div className="grid gap-3 sm:grid-cols-3">
           {(Object.keys(LIMITS) as (keyof NotificationThresholds)[]).map((k) => (
             <label key={k} className="text-sm font-semibold">{t(`np.th_${k}`)}
-              <input type="number" className="input mt-1 font-normal" aria-invalid={!!errs[`/thresholds/${k}`]} data-testid={`np-th-${k}`} value={d.thresholds[k]} onChange={(e) => set({ thresholds: { ...d.thresholds, [k]: e.target.value === '' ? '' : Number(e.target.value) } })} />
+              <input type="number" className="input mt-1 font-normal" data-testid={`np-th-${k}`} value={d.thresholds[k]} onChange={(e) => set({ thresholds: { ...d.thresholds, [k]: e.target.value === '' ? '' : Number(e.target.value) } })}  {...fieldAria(errs, `/thresholds/${k}`)}/>
               <span className="text-xs font-normal text-mute" data-testid={`np-range-${k}`}>{t('rules.range', { min: LIMITS[k][0], max: LIMITS[k][1] })}</span>
               <FieldErr errs={errs} path={`/thresholds/${k}`} />
             </label>))}

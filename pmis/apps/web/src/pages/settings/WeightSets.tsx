@@ -1,4 +1,5 @@
 import { RuleVersionsTable } from "./RuleVersionsTable";
+import { fieldAria } from '@/lib/fields';
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -196,7 +197,7 @@ function Publish({
           data-testid="weights-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />

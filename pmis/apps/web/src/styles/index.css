@@ -411,11 +411,20 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-menu-item-danger{color:var(--lateInk)}
 .ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
 .ui-dialog-overlay{overscroll-behavior:contain;position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in oklab,var(--scrim) 55%,transparent)}
-.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-6);background:var(--card);color:var(--ink);outline:none}
+.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-6);background:var(--card);color:var(--ink);outline:none}
 .ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;padding-inline:16px;border-bottom:1px solid var(--line)}
 .ui-dialog-title{margin:0;font-size:var(--text-lg);font-weight:700}
 .ui-dialog-body{padding:16px}
 .ui-dialog-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-block:12px;padding-inline:16px;border-top:1px solid var(--line)}
+/* Safe-area expansion (SKILLS-FIX-20261218-13): --safe-start/end are logical,
+   swapped in RTL, so one rule pads the physical notch side in both directions.
+   Unlayered on purpose (like the coarse-pointer block): utilities such as
+   px-4/py-2 on the topbar would otherwise win over a components-layer rule. */
+:root{--safe-top:env(safe-area-inset-top);--safe-bottom:env(safe-area-inset-bottom);--safe-start:env(safe-area-inset-left);--safe-end:env(safe-area-inset-right)}
+[dir='rtl']{--safe-start:env(safe-area-inset-right);--safe-end:env(safe-area-inset-left)}
+[data-testid='topbar']{padding-top:calc(0.5rem + var(--safe-top));padding-inline-start:calc(1rem + var(--safe-start));padding-inline-end:calc(1rem + var(--safe-end))}
+[data-testid='sidebar-drawer']{padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);padding-inline-start:var(--safe-start)}
+.safe-toast{bottom:calc(1rem + var(--safe-bottom));inset-inline-end:calc(1rem + var(--safe-end))}
 .ui-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card)}
 .ui-table{width:100%;border-collapse:collapse;font-size:var(--text-sm);color:var(--ink)}
 .ui-table-head th{position:sticky;inset-block-start:0;z-index:1;background:var(--card2);color:var(--mute);font-weight:700;text-align:start}

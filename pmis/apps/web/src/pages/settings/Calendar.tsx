@@ -29,13 +29,13 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
 import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId, fieldAria } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
   const c = errs[path];
-  return c ? <p role="alert" className="mt-1 text-xs text-lateInk" data-testid={`err${path.replace(/\//g, '-')}`}>{t(`fieldError.${c}`, { defaultValue: c })}</p> : null;
+  return c ? <p role="alert" id={fieldErrorId(path)} className="mt-1 text-xs text-lateInk" data-testid={`err${path.replace(/\//g, '-')}`}>{t(`fieldError.${c}`, { defaultValue: c })}</p> : null;
 };
 
 function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void }) {
@@ -53,9 +53,9 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
         if (h) change.mutate({ h, patch: body }, done); else create.mutate({ ...body, tentative: f.tentative }, done);
       }}>
         <SaveModelNote model="button" />
-      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })}  {...fieldAria(errs, '/date')}/></label>
       <FieldErr errs={errs} path="/date" />
-      <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })}  {...fieldAria(errs, '/name_en')}/></label>
       <FieldErr errs={errs} path="/name_en" />
       <label className="block text-sm font-semibold">{t('cal.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="holiday-name-ar" value={f.name_ar} onChange={(e) => setF({ ...f, name_ar: e.target.value })} /></label>
       <label className="block text-sm font-semibold">{t('cal.kind')}

@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { fieldAria } from '@/lib/fields';
 import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
@@ -81,7 +82,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
           data-testid="sla-preview-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
@@ -178,7 +179,7 @@ function PublishDialog({
           data-testid="sla-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />

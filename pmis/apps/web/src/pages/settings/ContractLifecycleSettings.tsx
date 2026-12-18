@@ -12,7 +12,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatu
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /** The one settings save bar (jscpd wave 3): save/discard or read-only, and the reason dialog; testids keep the caller's prefix. */
@@ -79,31 +79,31 @@ export function ContractLifecycleSettings() {
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('cls.expiry_warn_days')}</span>
           <input type="number" min={1} max={365} disabled={!can} data-testid="cls-expiry-warn" className="input w-24" value={v.lifecycle.expiry_warn_days}
-            onChange={(e) => setNum('expiry_warn_days', e.target.value)} />
+            onChange={(e) => setNum('expiry_warn_days', e.target.value)}  {...fieldAria(errs, '/sections/contract_lifecycle/expiry_warn_days')}/>
         </label>
         <FieldErr errs={errs} path="/sections/contract_lifecycle/expiry_warn_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('cls.renewal_warn_days')}</span>
           <input type="number" min={1} max={365} disabled={!can} data-testid="cls-renewal-warn" className="input w-24" value={v.lifecycle.renewal_warn_days}
-            onChange={(e) => setNum('renewal_warn_days', e.target.value)} />
+            onChange={(e) => setNum('renewal_warn_days', e.target.value)}  {...fieldAria(errs, '/sections/contract_lifecycle/renewal_warn_days')}/>
         </label>
         <FieldErr errs={errs} path="/sections/contract_lifecycle/renewal_warn_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('cls.critical_days')}</span>
           <input type="number" min={0} max={90} disabled={!can} data-testid="cls-critical" className="input w-24" value={v.lifecycle.critical_days}
-            onChange={(e) => setNum('critical_days', e.target.value)} />
+            onChange={(e) => setNum('critical_days', e.target.value)}  {...fieldAria(errs, '/sections/contract_lifecycle/critical_days')}/>
         </label>
         <FieldErr errs={errs} path="/sections/contract_lifecycle/critical_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('cls.default_currency')}</span>
           <input disabled={!can} data-testid="cls-currency" className="input w-24" value={v.lifecycle.default_currency}
-            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, default_currency: e.target.value.toUpperCase() } })} />
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, default_currency: e.target.value.toUpperCase() } })}  {...fieldAria(errs, '/sections/contract_lifecycle/default_currency')}/>
         </label>
         <FieldErr errs={errs} path="/sections/contract_lifecycle/default_currency" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('cls.amendment_approval_levels')}</span>
           <input type="number" min={1} max={3} disabled={!can} data-testid="cls-levels" className="input w-24" value={v.lifecycle.amendment_approval_levels}
-            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, amendment_approval_levels: Number(e.target.value) } })} />
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, amendment_approval_levels: Number(e.target.value) } })}  {...fieldAria(errs, '/sections/contract_lifecycle/amendment_approval_levels')}/>
         </label>
         <p className="text-xs text-mute">{t('cls.levels_note')}</p>
         <FieldErr errs={errs} path="/sections/contract_lifecycle/amendment_approval_levels" />

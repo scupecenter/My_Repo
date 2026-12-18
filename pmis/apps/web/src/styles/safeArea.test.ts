@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 // and the bottom bars sit under the home indicator / notch. The fixed
 // surfaces that touch a screen edge pad by the matching inset: bottom tab
 // bar and field tabs (bottom + inline for landscape), the Ask bottom sheet
-// (bottom + inline), and the dialog overlay (all four sides).
+// (bottom + inline), the dialog overlay (all four sides), and the expanded
+// set: topbar, sidebar drawer, toast, drawer frame, notification panel,
+// Qal sheet and system footer. --safe-start/end are logical (RTL-swapped).
 const read = (p: string) => readFileSync(path(process.cwd(), p), 'utf8');
 
 describe('safe-area insets (SKILLS-FIX-20261218-13)', () => {
@@ -29,5 +31,20 @@ describe('safe-area insets (SKILLS-FIX-20261218-13)', () => {
     for (const side of ['top', 'right', 'bottom', 'left']) {
       expect(css).toContain(`max(16px,env(safe-area-inset-${side}))`);
     }
+  });
+  it('expanded edge surfaces pad by their insets', () => {
+    const css = read('src/styles/index.css');
+    expect(css).toContain('--safe-start:env(safe-area-inset-left)');
+    expect(css).toContain("[dir='rtl']{--safe-start:env(safe-area-inset-right)");
+    expect(css).toContain("[data-testid='topbar']{padding-top:calc(0.5rem + var(--safe-top))");
+    expect(css).toContain("[data-testid='sidebar-drawer']{padding-top:var(--safe-top)");
+    expect(css).toContain('.safe-toast{bottom:calc(1rem + var(--safe-bottom))');
+    expect(css).toContain('max-height:calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))');
+    for (const f of ['src/components/DrawerFrame.tsx', 'src/components/NotificationPanel.tsx', 'src/components/QalAccessLayer.tsx', 'src/components/SystemFooter.tsx']) {
+      const s = read(f);
+      expect(s, f).toContain('env(safe-area-inset-bottom)');
+      expect(s, f).toContain('env(safe-area-inset-top)');
+    }
+    expect(read('src/components/Toast.tsx')).toContain('safe-toast');
   });
 });
