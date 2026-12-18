@@ -1,49 +1,54 @@
 #!/usr/bin/env node
 // Derived-files registry gate (SKILLS-FIX-20261218-31): every file that many carriers
-// touch because it is generated from something else is named here with its source,
-// its generator and the CI gate that proves it has not drifted. The gate fails when
-// a registered derived file or its source disappears, or when the workflow step that
-// guards it is removed, so a derived file can never silently become hand-maintained
-// truth again. Regeneration itself stays with each generator; this gate only proves
-// the wiring exists. Run: node pmis/tools/quality/check-derived-files.mjs
+// touch because it is generated from something else is named here with its kind
+// (derived, or a hand-written guarded source/list), its source, its generator and
+// the CI gate that proves it has not drifted. The gate fails when a registered file
+// or its source disappears, or when the workflow step that guards it is removed, so
+// a derived file can never silently become hand-maintained truth again and a
+// hand-written source is never claimed as generated. Regeneration itself stays with
+// each generator; this gate only proves the wiring exists.
+// Run: node pmis/tools/quality/check-derived-files.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const registry = [
-  { derived: 'pmis/apps/web/src/api/schema.d.ts', source: 'pmis/contracts/openapi.yaml',
+  { kind: 'derived', file: 'pmis/apps/web/src/api/schema.d.ts', source: 'pmis/contracts/openapi.yaml',
     generator: 'npm run gen:api (openapi-typescript) in pmis/apps/web',
     gate: '.github/workflows/quality-tools.yml', gateText: 'gen:api' },
   // workspace.dsl is the source model, not derived from the inventory: the
   // recorded inventory is the derived side, measured from the repo tree and
   // checked against the model by the C4 drift gate.
-  { derived: 'pmis/tools/quality/structurizr/inventory.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
-    generator: 'recorded inventory measured from the repo tree (check:c4)',
+  { kind: 'derived', file: 'pmis/tools/quality/structurizr/inventory.json', source: 'pmis',
+    generator: 'repo tree measured by structurizr/check-drift.mjs --write, checked against workspace.dsl',
     gate: '.github/workflows/quality-tools.yml', gateText: 'Drift check against the recorded inventory' },
-  { derived: 'pmis/contracts/openapi.yaml', source: 'pmis/apps/api/src',
+  { kind: 'guarded-source', file: 'pmis/contracts/openapi.yaml', source: 'pmis/apps/api/src',
     generator: 'hand-maintained contract, one operation per served route',
     gate: '.github/workflows/ci.yml', gateText: 'check-openapi-routes.mjs' },
-  { derived: 'pmis/apps/web/src/mocks/realApi.ts', source: 'pmis/apps/api/src',
-    generator: 'hand-maintained hybrid passthrough list, one line per controller route',
-    gate: '.github/workflows/ci.yml', gateText: 'Web (typecheck, lint, unit tests, build, Playwright e2e)' },
-  { derived: 'pmis/docs/architecture/c4/diagrams/workspace.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
+  { kind: 'guarded-list', file: 'pmis/apps/web/src/mocks/realApi.ts', source: 'pmis/contracts/openapi.yaml',
+    generator: 'hand-maintained hybrid passthrough allowlist; every entry must be a contract operation, no duplicates',
+    gate: '.github/workflows/quality-tools.yml', gateText: 'check-realapi-contract.mjs' },
+  { kind: 'guarded-source', file: 'pmis/docs/architecture/c4/workspace.dsl', source: 'pmis/tools/quality/structurizr/inventory.json',
+    generator: 'hand-written C4 model; the recorded inventory is measured from the tree and checked against it',
+    gate: '.github/workflows/quality-tools.yml', gateText: 'Validate and export the C4 model' },
+  { kind: 'derived', file: 'pmis/docs/architecture/c4/diagrams/workspace.json', source: 'pmis/docs/architecture/c4/workspace.dsl',
     generator: 'Structurizr export in the quality-tools C4 job',
-    gate: '.github/workflows/quality-tools.yml', gateText: 'Drift check against the recorded inventory' },
-  { derived: 'pmis/tools/quality/ratchet-baseline.json', source: 'pmis/tools/quality/check-ratchet.mjs',
+    gate: '.github/workflows/quality-tools.yml', gateText: 'Committed diagram exports in docs match the model' },
+  { kind: 'derived', file: 'pmis/tools/quality/ratchet-baseline.json', source: 'pmis/tools/quality/check-ratchet.mjs',
     generator: 'measured Knip/jscpd/Spectral counts on main, shrink-only',
     gate: '.github/workflows/quality-tools.yml', gateText: 'node check-ratchet.mjs' },
-  { derived: 'pmis/tools/quality/api-folders.json', source: 'pmis/apps/api/src',
+  { kind: 'derived', file: 'pmis/tools/quality/api-folders.json', source: 'pmis/apps/api/src',
     generator: 'architecture docs gate inventory',
     gate: '.github/workflows/quality-tools.yml', gateText: 'check-architecture-docs.mjs' },
 ];
 const problems = [];
 for (const e of registry) {
-  if (!existsSync(join(root, e.derived))) problems.push(`derived file missing: ${e.derived} (source ${e.source}, generator ${e.generator})`);
-  if (!existsSync(join(root, e.source))) problems.push(`source missing for ${e.derived}: ${e.source}`);
+  if (!existsSync(join(root, e.file))) problems.push(`registered file missing: ${e.file} (${e.kind}, source ${e.source}, generator ${e.generator})`);
+  if (!existsSync(join(root, e.source))) problems.push(`source missing for ${e.file}: ${e.source}`);
   let wf = '';
   try { wf = readFileSync(join(root, e.gate), 'utf8'); } catch { problems.push(`gate workflow missing: ${e.gate}`); }
-  if (wf && !wf.includes(e.gateText)) problems.push(`drift gate step removed for ${e.derived}: "${e.gateText}" not in ${e.gate}`);
+  if (wf && !wf.includes(e.gateText)) problems.push(`drift gate step removed for ${e.file}: "${e.gateText}" not in ${e.gate}`);
 }
 if (problems.length) {
   console.error(`Derived files: ${problems.length} problem(s):`);

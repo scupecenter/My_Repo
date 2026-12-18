@@ -192,6 +192,8 @@ jobs:
       - name: Derived files registry and doc snapshot ratchet
         run: |
           node pmis/tools/quality/check-derived-files.mjs
+          node pmis/tools/quality/check-realapi-contract.mjs
+          node --test pmis/tools/quality/check-realapi-contract.test.mjs
           node pmis/tools/quality/check-doc-snapshots.mjs
 
       # schema.d.ts is generated from contracts/openapi.yaml (gen:api);
