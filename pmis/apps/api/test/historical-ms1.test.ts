@@ -69,7 +69,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -295,7 +295,7 @@ describe('0124: A3 from the Acquisition sheet of the historical load (Master T)'
     const batch = async (st: string, site: Site, date: string) => {
       const b = (await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
           historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-        VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('d', 64), $2, $3, 'acquisition', 'submit', true, '2026-06-30', $4, $3, now(), true, now()) RETURNING id::text AS id`,
+        VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('d', 64), $2, $3, 'acquisition', 'submit', true, '2026-06-30', $4, $3, now(), true, now()) RETURNING id::text AS id`,
         [tv, st, admin.user.id, REASON]))[0]!.id;
       await db.query(`INSERT INTO import_batch_rows (batch_id, row_no, sheet, site_code, region_id, site_id, target_entity, action, payload, errors, decision, source_ref)
         VALUES ($1, 3, 'Acquisition', $2, $3, $4, 'acquisition', 'error', $5::jsonb, '[{"field":"selection_date","code":"required"}]'::jsonb, 'pending', 'Acquisition!3')`,
