@@ -24,8 +24,11 @@ cd "$ROOT"
 FIXTURES="$(mktemp -d)"
 trap 'rm -rf "$FIXTURES"' EXIT
 
-cat > "$FIXTURES/bad.ts" <<'EOF'
+cat > "$FIXTURES/bad-eval.ts" <<'EOF'
 export const run = (code: string) => eval(code);
+export const runWindow = (code: string) => window.eval(code);
+EOF
+cat > "$FIXTURES/bad-write.ts" <<'EOF'
 export const paint = (html: string) => document.write(html);
 EOF
 cat > "$FIXTURES/bad.tsx" <<'EOF'
@@ -49,7 +52,7 @@ FROM ubuntu:24.04
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl=8.5.0-2ubuntu10 \
  && rm -rf /var/lib/apt/lists/*
-USER nobody
+USER 65534
 EOF
 
 expect_fail() {
@@ -71,8 +74,10 @@ expect_pass() {
   echo "self-test ok: $label passes"
 }
 
-expect_fail "ast-grep bad.ts (eval + document.write)" \
-  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad.ts"
+expect_fail "ast-grep bad-eval.ts (eval + window.eval)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-eval.ts"
+expect_fail "ast-grep bad-write.ts (document.write)" \
+  "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad-write.ts"
 expect_fail "ast-grep bad.tsx (dangerouslySetInnerHTML)" \
   "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml "$FIXTURES/bad.tsx"
 expect_pass "ast-grep good.ts" \
@@ -84,9 +89,10 @@ expect_fail "hadolint Dockerfile.bad (unpinned base + apt)" \
 expect_pass "hadolint Dockerfile.good" \
   "$HADOLINT" --config .hadolint.yaml "$FIXTURES/Dockerfile.good"
 
-echo "ast-grep: scanning pmis/apps/api/src and pmis/apps/web/src"
+echo "ast-grep: scanning api/web/connectmobile/contracts sources"
 "$AST_GREP" scan --config .github/ast-grep/sgconfig.yml \
-  pmis/apps/api/src pmis/apps/web/src
+  pmis/apps/api/src pmis/apps/web/src pmis/apps/connectmobile/src \
+  pmis/packages/contracts/src
 
 mapfile -t DOCKERFILES < <(
   find . -path ./node_modules -prune -o -path '*/node_modules' -prune -o \

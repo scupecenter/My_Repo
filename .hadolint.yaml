@@ -1,4 +1,4 @@
 # hadolint gate configuration. No rule is ignored: a Dockerfile that
 # needs an exception must carry a reviewed inline hadolint ignore with
 # a reason, so the exception stays visible at the line it covers.
-failure-threshold: warning
+failure-threshold: info
