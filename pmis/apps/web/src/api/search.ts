@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 /** Global search (contract 0.15.19, plan F4). Read only; the server applies visibility per group. */
-export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked';
+export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked' | 'knowledge';
 
 export interface SearchHit {
   id: string;
@@ -16,7 +16,7 @@ export interface SearchHit {
   snippet?: string | null;
 }
 
-export interface SearchGroup {
+interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;
@@ -35,7 +35,7 @@ export interface SiteIdLookup {
   not_found: string[];
 }
 
-export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'];
+export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'];
 
 /** The global search for one text (2 to 100 characters). */
 export const useGlobalSearch = (q: string) =>
@@ -43,7 +43,8 @@ export const useGlobalSearch = (q: string) =>
     queryKey: ['global-search', q],
     enabled: q.length >= 2,
     placeholderData: keepPreviousData,
-    queryFn: () => api.get<SearchResponse>('/search', { query: { q, limit: 5 } }),
+    // The signal aborts the stale search on the network when a newer term supersedes it (only the last term's answer is used).
+    queryFn: ({ signal }) => api.get<SearchResponse>('/search', { query: { q, limit: 5 }, signal }),
   });
 
 /** Many Site IDs at once. The key is the joined list, so the same paste is answered from the cache. */
@@ -51,5 +52,5 @@ export const useSiteIdLookup = (ids: string[]) =>
   useQuery({
     queryKey: ['site-id-lookup', ids.join(',')],
     enabled: ids.length > 0,
-    queryFn: () => api.post<SiteIdLookup>('/search/site-ids', { body: { ids } }),
+    queryFn: ({ signal }) => api.post<SiteIdLookup>('/search/site-ids', { body: { ids }, signal }),
   });
