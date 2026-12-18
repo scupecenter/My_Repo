@@ -7,7 +7,7 @@ import { useAcceptExternal } from '@/api/msg';
 import { ruleKey } from '@/lib/passwordRules';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
-  <div className="grid min-h-screen place-items-center p-4" data-connect-surface><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
+  <div className="grid min-h-dvh place-items-center p-4" data-connect-surface><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
 );
 
 /**
@@ -48,7 +48,7 @@ export function ConnectExternalAccept() {
     accept.mutate({ display_name: name.trim(), password: pw });
   };
   return (
-    <form onSubmit={submit} noValidate className="grid min-h-screen place-items-center p-4" data-testid="ext-accept-form" data-connect-surface>
+    <form onSubmit={submit} noValidate className="grid min-h-dvh place-items-center p-4" data-testid="ext-accept-form" data-connect-surface>
       <div className="card w-[min(460px,100%)] space-y-4 p-6">
         <h1 className="text-xl font-bold">{t('ext_accept.title')}</h1>
         <p className="text-mute">{t('ext_accept.intro')}</p>

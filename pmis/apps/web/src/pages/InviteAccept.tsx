@@ -8,7 +8,7 @@ import { ruleKey } from '@/lib/passwordRules';
 import { LoadingSkeleton } from '@/components/States';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
-  <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
+  <div className="grid min-h-dvh place-items-center p-4"><div className="card w-[min(460px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
 );
 
 /** Public page of the mailed invitation link: shows who is invited, the person chooses a password, the account is created. No session. */
@@ -47,7 +47,7 @@ export function InviteAccept() {
   };
   if (gone) return <Shell testid="invite-invalid"><h1 className="text-xl font-bold">{t('invite.invalid_title')}</h1><p className="text-mute">{t('invite.invalid_text')}</p></Shell>;
   return (
-    <form onSubmit={submit} noValidate className="grid min-h-screen place-items-center p-4" data-testid="invite-form">
+    <form onSubmit={submit} noValidate className="grid min-h-dvh place-items-center p-4" data-testid="invite-form">
       <div className="card w-[min(460px,100%)] space-y-4 p-6">
         <h1 className="text-xl font-bold">{t('invite.title', { name: p.display_name })}</h1>
         <p className="text-mute">{t('invite.intro')}</p>

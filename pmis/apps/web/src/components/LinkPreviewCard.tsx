@@ -77,7 +77,7 @@ export function LinkPreviewCards({ cards, threadId, messageId, meId, own, testid
             </div>
           ) : (
             <a href={c.url} target={c.source === 'internal' ? '_self' : '_blank'} rel="noreferrer noopener" className="flex gap-2 hover:bg-hover" data-testid={`${testid}-preview-link`}>
-              {showImages && c.image_url && <img src={c.image_url} alt="" className="h-14 w-14 shrink-0 rounded object-cover" loading="lazy" />}
+              {showImages && c.image_url && <img src={c.image_url} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded object-cover" loading="lazy" />}
               <span className="min-w-0">
                 {c.internal_kind && (() => { const Icon = KIND_ICON[c.internal_kind]; return <span className="chip mb-0.5 bg-card text-mute"><Icon size={10} aria-hidden />{t(`lp.kind_${c.internal_kind.replace('-', '_')}`)}</span>; })()}
                 <span className="block truncate text-sm font-semibold text-ink">{c.title ?? c.site_name ?? domainOf(c.url)}</span>
