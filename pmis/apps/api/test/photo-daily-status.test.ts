@@ -60,8 +60,8 @@ describe('Daily Plan photo read doors (12311, Strix 403 fix)', () => {
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public' AND p.proname IN ('doc_dp_photo_row_ids', 'doc_dp_photo_owner') ORDER BY p.proname`);
     expect(o.rows).toEqual([
-      { proname: 'doc_dp_photo_owner', owner: 'pmis_definer', prosecdef: true },
-      { proname: 'doc_dp_photo_row_ids', owner: 'pmis_definer', prosecdef: true },
+      { proname: 'doc_dp_photo_owner', owner: 'sham_definer', prosecdef: true },
+      { proname: 'doc_dp_photo_row_ids', owner: 'sham_definer', prosecdef: true },
     ]);
   });
 });
