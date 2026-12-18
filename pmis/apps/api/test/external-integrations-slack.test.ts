@@ -6,7 +6,7 @@ import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
 /**
- * Channel chat (migration 9620): activation only after the admin enters the data. Off by default,
+ * Channel chat (migration 9621): activation only after the admin enters the data. Off by default,
  * encrypted secret envelope never returned, OAuth with signed single-use state, connection test,
  * channels, threaded replies, signed inbound with dedup, decision events through the one notify
  * framework, and a queue the scheduler drains. The provider is faked in-process; no real keys.
@@ -77,7 +77,7 @@ function fakeProvider(opts: { authOk?: boolean; oauthOk?: boolean } = {}) {
   return { calls, restore: () => { globalThis.fetch = realFetch; } };
 }
 
-describe('channel chat integration (9620)', () => {
+describe('channel chat integration (9621)', () => {
   it('off refuses notify/test/channels/oauth; enabling names the missing channel and secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',

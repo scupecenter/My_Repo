@@ -1,5 +1,5 @@
--- 9620_external_integrations_slack: Slack as an external integration kind (off by default).
--- Mirror: db/sql/9620_external_integrations_slack.sql (kept identical to prisma/migrations/9620_external_integrations_slack/migration.sql).
+-- 9621_external_integrations_slack: Slack as an external integration kind (off by default).
+-- Mirror: db/sql/9621_external_integrations_slack.sql (kept identical to prisma/migrations/9621_external_integrations_slack/migration.sql).
 --
 -- WHAT THIS CHANGES. Slack joins the external integrations (migration 4296) as kind 'slack', complete
 -- for activation only: a System Admin enters the data in Settings, tests, and flips the toggle.
@@ -457,4 +457,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_slack_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_slack',
           'tables', jsonb_build_array('slack_messages')),
-        'External integration kind slack (migration 9620).');
+        'External integration kind slack (migration 9621).');

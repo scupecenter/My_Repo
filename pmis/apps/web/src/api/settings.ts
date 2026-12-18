@@ -995,7 +995,7 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** Channel chat (migration 9620): message log, notify, connection test, channels, OAuth, dispatch. */
+/** Channel chat (migration 9621): message log, notify, connection test, channels, OAuth, dispatch. */
 type SlackTestResult = { ok: boolean; mode: string; enabled: boolean; channel: string | null; channel_found?: boolean; workspace_name?: string | null; detail?: string };
 type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members: number | null };
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });

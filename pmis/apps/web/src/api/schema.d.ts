@@ -2427,7 +2427,7 @@ export interface paths {
         put?: never;
         /**
          * Post a notification to the channel now (reason, audited)
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
          */
         post: operations["slackNotify"];
         delete?: never;
@@ -2447,7 +2447,7 @@ export interface paths {
         put?: never;
         /**
          * Test the channel chat connection (reason, recorded)
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
          */
         post: operations["slackTestConnection"];
         delete?: never;
@@ -2465,7 +2465,7 @@ export interface paths {
         };
         /**
          * The channel list (bot token)
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
          */
         get: operations["listSlackChannels"];
         put?: never;
@@ -2487,7 +2487,7 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth connect flow (reason, audited)
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
          */
         post: operations["slackOauthStart"];
         delete?: never;
@@ -2507,7 +2507,7 @@ export interface paths {
         put?: never;
         /**
          * Send the queued channel messages now (reason)
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
          */
         post: operations["slackDispatch"];
         delete?: never;
@@ -2525,7 +2525,7 @@ export interface paths {
         };
         /**
          * The channel chat message log
-         * @description 0.15.9620. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
         get: operations["listSlackMessages"];
         put?: never;
@@ -2550,7 +2550,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel events (public, v0-signed)
-         * @description 0.15.9620. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled; a redelivery is a duplicate.
+         * @description 0.15.9621. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled; a redelivery is a duplicate.
          */
         post: operations["slackEvents"];
         delete?: never;
@@ -2573,7 +2573,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel interactions (public, v0-signed)
-         * @description 0.15.9620. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally.
+         * @description 0.15.9621. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally.
          */
         post: operations["slackInteractions"];
         delete?: never;
@@ -2595,7 +2595,7 @@ export interface paths {
         };
         /**
          * OAuth callback (public, signed state)
-         * @description 0.15.9620. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
+         * @description 0.15.9621. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
          */
         get: operations["slackOauthCallback"];
         put?: never;

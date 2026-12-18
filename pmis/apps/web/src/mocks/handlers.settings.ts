@@ -1943,8 +1943,7 @@ export const settingsHandlers = [
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (b.kind === 'chat') {
-      let host = '';
-      try { const u = new URL(b.target ?? ''); host = u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { host = ''; }
+      const host = (() => { try { const u = new URL(b.target ?? ''); return u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { return ''; } })();
       const slack = host === 'hooks.slack.com';
       const teams = /(\.webhook\.office\.com|\.logic\.azure\.com|\.environment\.api\.powerplatform\.com)$/.test(host);
       if (!slack && !teams) errs.push({ path: '/target', code: 'invalid' });

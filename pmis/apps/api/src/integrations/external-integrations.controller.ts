@@ -174,7 +174,7 @@ export class TeamsSettingsController {
   }
 }
 
-/** Channel chat (migration 9620): signed Events API, interactions and the OAuth callback (public). */
+/** Channel chat (migration 9621): signed Events API, interactions and the OAuth callback (public). */
 @Controller('integrations/slack')
 export class SlackWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}

@@ -1,4 +1,4 @@
-# Slack integration (channel chat, migration 9620, contract 0.15.9620)
+# Slack integration (channel chat, migration 9621, contract 0.15.9621)
 
 Slack is an external integration kind (`slack`) in the one framework of migration 4296, beside
 `teams` (9619). It is off by default. A System Admin enters the data in Settings > Security >
@@ -86,7 +86,7 @@ records). Public doors run only as their signed jobs (`slack_inbound`, `slack_oa
 
 - The Alerts > Outbound chat destination (N-094, this carrier #1812) is unchanged: it posts
   notification titles only to an incoming webhook. This kind is the full integration.
-- #3883 carried the first form of this kind (notify, inbound, settings, migration 9620); this
+- #3883 carried the first form of this kind (notify, inbound, settings, migration 9621, renumbered from 9620 which is reserved for task_due_reminder); this
   carrier absorbs it whole and adds OAuth, the connection test, the channel list, thread
   replies, interactions, unfurl, the decision events, dedup identity and the scheduler.
 - #3148 is a separate native multi-workspace app with its own workspace registry, user linking

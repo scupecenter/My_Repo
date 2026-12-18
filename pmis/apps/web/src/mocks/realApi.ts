@@ -1879,7 +1879,7 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
-  // Channel chat (migration 9620).
+  // Channel chat (migration 9621).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test'],
   ['get', '/settings/integrations/external/slack/channels'],

@@ -568,7 +568,7 @@ GuestAccessController,
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
-      TeamsSettingsController, TeamsWebhookController, SlackSettingsController, SlackWebhookController, // teams + slack 9620 (own line)
+      TeamsSettingsController, TeamsWebhookController, SlackSettingsController, SlackWebhookController, // teams + slack 9621 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,

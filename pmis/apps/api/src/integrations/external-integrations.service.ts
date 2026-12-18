@@ -126,7 +126,7 @@ const PUBLIC_LIMIT = 120;
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migration 9620): the full Slack kind, activation only. Config carries channel,
+ * Channel chat (migration 9621): the full Slack kind, activation only. Config carries channel,
  * workspace, the notify_on catalogue (including decision_recorded / decision_approved through this
  * one framework point), message format, API base URL and OAuth client data; the secret envelope is
  * {"webhook_url?", "bot_token?", "signing_secret?", "client_secret?"}, encrypted, never returned.
@@ -617,7 +617,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  // ---- Channel chat (migration 9620) ----
+  // ---- Channel chat (migration 9621) ----
   private slackApiBase(config: Json): string {
     return (typeof config.base_url === 'string' && config.base_url ? config.base_url : 'https://slack.com/api').replace(/\/$/, '');
   }
@@ -910,20 +910,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let sent = 0;
     let failed = 0;
     for (const m of messages) {
-      const payload = (m.payload as Json) ?? {};
-      const posted = await this.slackPost(s.config, env, {
-        channel: String(m.channel ?? s.config.channel ?? ''), event_type: String(m.event_type ?? 'notify'),
-        entity_type: typeof m.entity_type === 'string' ? m.entity_type : undefined,
-        local_id: typeof m.local_id === 'string' ? m.local_id : undefined,
-        title: String(m.title ?? ''), text: String(m.text ?? ''),
-        thread_ts: typeof payload.thread_ts === 'string' ? payload.thread_ts : undefined,
-      });
+      const posted = await this.slackPostQueued(s.config, env, m);
       if (posted.error) failed += 1; else sent += 1;
       await this.door(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
         ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? `dispatched (${b.reason})`}::text,
         ${posted.externalId}::text) AS r`).catch(() => undefined);
     }
     return { messages_sent: sent, messages_failed: failed, queued: messages.length };
+  }
+
+  /** Posts one queued channel-chat message (shared by the admin dispatch and the scheduler). */
+  private async slackPostQueued(config: Json, env: Json, m: Json): Promise<{ error: string | null; externalId: string | null }> {
+    const payload = (m.payload as Json) ?? {};
+    return this.slackPost(config, env, {
+      channel: String(m.channel ?? config.channel ?? ''), event_type: String(m.event_type ?? 'notify'),
+      entity_type: typeof m.entity_type === 'string' ? m.entity_type : undefined,
+      local_id: typeof m.local_id === 'string' ? m.local_id : undefined,
+      title: String(m.title ?? ''), text: String(m.text ?? ''),
+      thread_ts: typeof payload.thread_ts === 'string' ? payload.thread_ts : undefined,
+    });
   }
 
   /** Scheduler pass as the signed slack_dispatch job; failures requeue in the database until 3 attempts. */
@@ -937,14 +942,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const queued = await this.doorJob(Prisma.sql`SELECT slack_queued(50) AS r`, 'slack_dispatch');
       const messages = (queued.messages as Json[]) ?? [];
       for (const m of messages) {
-        const payload = (m.payload as Json) ?? {};
-        const posted = await this.slackPost(s.config, env, {
-          channel: String(m.channel ?? s.config.channel ?? ''), event_type: String(m.event_type ?? 'notify'),
-          entity_type: typeof m.entity_type === 'string' ? m.entity_type : undefined,
-          local_id: typeof m.local_id === 'string' ? m.local_id : undefined,
-          title: String(m.title ?? ''), text: String(m.text ?? ''),
-          thread_ts: typeof payload.thread_ts === 'string' ? payload.thread_ts : undefined,
-        });
+        const posted = await this.slackPostQueued(s.config, env, m);
         await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
           ${posted.error ? 'failed' : 'sent'}::text, ${posted.error ?? 'dispatched by scheduler'}::text,
           ${posted.externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);

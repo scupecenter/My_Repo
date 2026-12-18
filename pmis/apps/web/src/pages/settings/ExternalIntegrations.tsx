@@ -110,6 +110,80 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   );
 }
 
+type NotifyFormState = {
+  event: string; setEvent: (v: string) => void;
+  entity: string; setEntity: (v: string) => void;
+  localId: string; setLocalId: (v: string) => void;
+  title: string; setTitle: (v: string) => void;
+  text: string; setText: (v: string) => void;
+};
+
+function EventEntityFields({ event, setEvent, entity, setEntity, localId, setLocalId }: Pick<NotifyFormState, 'event' | 'setEvent' | 'entity' | 'setEntity' | 'localId' | 'setLocalId'>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.event')}</span>
+        <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+          {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+        <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+          {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+        <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
+      </label>
+    </>
+  );
+}
+
+function TitleTextFields({ title, setTitle, text, setText, textLabel, pending }: Pick<NotifyFormState, 'title' | 'setTitle' | 'text' | 'setText'> & { textLabel: string; pending: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
+        <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
+      </label>
+      <label className="block text-sm sm:col-span-2">
+        <span className="mb-1 block font-medium">{t(textLabel)}</span>
+        <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="sm:col-span-2 flex justify-end">
+        <button className="btn btn-primary" type="submit" disabled={!title || pending}>{t('extint.send')}</button>
+      </div>
+    </>
+  );
+}
+
+type ActivityMessage = { id: string; title: string; direction: string; event_type: string; status: string; created_at: string };
+
+function MessageList({ items, ar }: { items: ActivityMessage[]; ar: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 function TeamsActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -126,33 +200,8 @@ function TeamsActivity({ ar }: { ar: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
       <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
+        <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
+        <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_format" pending={notify.isPending} />
       </form>
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
@@ -160,19 +209,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <MessageList items={list.data.items} ar={ar} />
     </div>
   );
 }
@@ -220,22 +257,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
         </ul>
       )}
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); openReason('notify'); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
+        <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.channel')}</span>
           <input className="input w-full" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder={t('extint.channel_default')} />
@@ -244,17 +266,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
           <span className="mb-1 block font-medium">{t('extint.thread_ts')}</span>
           <input className="input w-full" value={threadTs} onChange={(e) => setThreadTs(e.target.value)} />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_text')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
+        <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_text" pending={notify.isPending} />
       </form>
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.kind_slack')} testid="extint-slack-action" onSubmit={async (reason) => {
@@ -271,19 +283,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <MessageList items={list.data.items} ar={ar} />
     </div>
   );
 }
