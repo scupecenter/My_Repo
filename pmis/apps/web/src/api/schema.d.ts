@@ -8706,7 +8706,11 @@ export interface paths {
         get: operations["getRole"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a position (refused while assigned; disable via PATCH instead) (12311)
+         * @description 12311. Safe delete only: refused while assigned or referenced; disable via PATCH is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deleteRole"];
         options?: never;
         head?: never;
         /**
@@ -8890,7 +8894,11 @@ export interface paths {
          */
         put: operations["replacePermissionProfile"];
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
+         * @description 12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deletePermissionProfile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9788,7 +9796,8 @@ export interface paths {
          * L2 approves or returns a draft (0.14.0)
          * @description L2 (holder of the Approve level of the Matrix row `site_creation` with `approve` on `sites` in the region). `approve` creates the site on the workflow version in
          *     force with all its tasks, runs the scenario applicability and recalculates (needs step-up); `reject` returns the draft to L1 with a mandatory `note`
-         *     (422 `note_required`). A draft that came from an uploaded file is decided in its batch (409 `invalid_transition`).
+         *     (422 `note_required`). A draft that came from an uploaded file is decided in its batch (409 `invalid_transition`). Separation of duties — the draft
+         *     creator approving their own draft answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
          */
         post: operations["decideSiteDraft"];
         delete?: never;
@@ -10069,7 +10078,7 @@ export interface paths {
         put?: never;
         /**
          * Pass a review level (levels 2..N-1)
-         * @description Pass a review level (levels 2..N-1)
+         * @description Pass a review level (levels 2..N-1). Separation of duties — the latest submitter reviewing their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
          */
         post: operations["reviewTask"];
         delete?: never;
@@ -10089,7 +10098,7 @@ export interface paths {
         put?: never;
         /**
          * Final approval (level N)
-         * @description Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing.
+         * @description Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing. Separation of duties — the latest submitter approving their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
          */
         post: operations["approveTask"];
         delete?: never;
@@ -12565,26 +12574,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ui/public/client-branding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Public client branding for the sign-in page (no session)
-         * @description 0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.
-         */
-        get: operations["getPublicClientBranding"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/client-setup/migration-import": {
         parameters: {
             query?: never;
@@ -12636,7 +12625,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Migration/import runs, newest first */
+        /**
+         * Migration/import runs, newest first
+         * @description 0.15.10870. Migration/import runs, newest first, with status and counts; System Admin only.
+         */
         get: operations["listClientSetupImportRuns"];
         put?: never;
         /**
@@ -12657,7 +12649,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One migration/import run with its rows */
+        /**
+         * One migration/import run with its rows
+         * @description 0.15.10870. One migration/import run with its staged rows and per-row outcomes; System Admin only.
+         */
         get: operations["getClientSetupImportRun"];
         put?: never;
         post?: never;
@@ -12714,7 +12709,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The run report as CSV (what imported, what failed and why) */
+        /**
+         * The run report as CSV (what imported, what failed and why)
+         * @description 0.15.10870. The run report as CSV: what imported, what failed and why; System Admin only.
+         */
         get: operations["getClientSetupImportReport"];
         put?: never;
         post?: never;
@@ -12736,7 +12734,10 @@ export interface paths {
          * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Commercial checklist. Off by default.
          */
         get: operations["getClientSetupChecklistSettings"];
-        /** Change commercial checklist settings (reason, If-Match, audited) */
+        /**
+         * Change commercial checklist settings (reason, If-Match, audited)
+         * @description 0.15.10870. Change the commercial checklist settings with a reason and If-Match; audited.
+         */
         put: operations["setClientSetupChecklistSettings"];
         post?: never;
         delete?: never;
@@ -12758,7 +12759,10 @@ export interface paths {
          */
         get: operations["listClientSetupChecklistItems"];
         put?: never;
-        /** Add a custom checklist step (reason, audited) */
+        /**
+         * Add a custom checklist step (reason, audited)
+         * @description 0.15.10870. Add a custom checklist step with a reason; audited.
+         */
         post: operations["createClientSetupChecklistItem"];
         delete?: never;
         options?: never;
@@ -12779,7 +12783,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update a checklist step (status, owner, due date, evidence; reason, audited) */
+        /**
+         * Update a checklist step (status, owner, due date, evidence; reason, audited)
+         * @description 0.15.10870. Update a checklist step (status, owner, due date, evidence) with a reason; audited.
+         */
         patch: operations["updateClientSetupChecklistItem"];
         trace?: never;
     };
@@ -12792,8 +12799,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Re-add missing default steps (never deletes progress; reason, audited) */
+        /**
+         * Re-add missing default steps (never deletes progress; reason, audited)
+         * @description 0.15.10870. Re-add missing default checklist steps with a reason; never deletes progress; audited.
+         */
         post: operations["resetClientSetupChecklist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/client-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public client branding for the sign-in page (no session)
+         * @description 0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.
+         */
+        get: operations["getPublicClientBranding"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17637,65 +17667,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/ai/semantic": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save the semantic index settings (0.15.9735)
-         * @description The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
-         */
-        put: operations["putAiSemantic"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/visual": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never;
-        /** Save the AI visual inspection settings (0.15.12234, ISDP-09) */
-        put: operations["putAiVisual"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/ai/visual-inspection": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        /** List visual-inspection drafts in my regions (0.15.12234) */
-        get: operations["listAiVisualInspections"];
-        put?: never;
-        /** Draft an AI visual inspection for human review (0.15.12234, ISDP-09); no automatic acceptance. */
-        post: operations["postAiVisualInspection"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/ai/visual-inspection/stats": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["getAiVisualStats"];
-        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/ai/visual-inspection/{id}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["getAiVisualInspection"];
-        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/ai/visual-inspection/{id}/run": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        post: operations["runAiVisualInspection"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/ai/visual-inspection/{id}/decision": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        /** Approve or reject the draft only; approving accepts no photo or task. */
-        post: operations["decideAiVisualInspection"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
     "/ai/ask/convert": {
         parameters: {
             query?: never;
@@ -20303,7 +20274,7 @@ export interface paths {
         /**
          * Name the HLC purchase requests an HLC record covers (Q150)
          * @description 0.12.11. The L1 holder of the HLC record, while it is in entry, names the Procurement records of scope HLC (of the same site) that the execution covers.
-         *     The list replaces the previous one; an empty list means every submitted HLC request of the site is required. An approved version keeps its list
+         *     The list replaces the previous one; an empty list means every submitted fiber request of the site is required. An approved version keeps its list
          *     (history); a new version starts with the same list. C3 closes when every required request has an approved version with an HLC approval date.
          *     Field errors: `not_hlc_pr`, `too_many`.
          */
@@ -20325,9 +20296,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Move the legacy HLC requests into Procurement drafts (Q139, one-time)
+         * Move the legacy fiber requests into Procurement drafts (Q139, one-time)
          * @description 0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-         *     reason and a recent step-up. Each legacy HLC request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope HLC with
+         *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
          *     only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
          *     instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
          */
@@ -27270,7 +27241,7 @@ export interface paths {
         put?: never;
         /**
          * Submit for review (Entry holder)
-         * @description Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+         * @description Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up. Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
          */
         post: operations["submitRegisterRecord"];
         delete?: never;
@@ -27969,7 +27940,7 @@ export interface paths {
         /**
          * New version of an approved record (state `entry`)
          * @description Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
-         *     force until the new one is approved (R9, RE-03). GECOL and HLC: a new request is a new version of the site's record (Q55).
+         *     force until the new one is approved (R9, RE-03). power and fiber: a new request is a new version of the site's record (Q55).
          *     Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
          */
         post: operations["createRegisterRecordVersion"];
@@ -34452,10 +34423,12 @@ export interface paths {
         };
         /**
          * Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
+         * @description Returns the approval engine switch, escalation working days, registered areas and stages, separation-of-duties policy and current version for the settings screen.
          */
         get: operations["getApprovalEngine"];
         /**
          * Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+         * @description Updates the approval engine switch, escalation working days, stages and separation-of-duties policy; requires an all-regions settings admin, a reason, step-up and a matching If-Match version.
          */
         put: operations["putApprovalEngine"];
         post?: never;
@@ -34474,6 +34447,7 @@ export interface paths {
         };
         /**
          * One decision record, newest first (approvals view, region-filtered)
+         * @description Lists approval decision records newest first, optionally filtered by area, register, subject and time, within the caller region scope.
          */
         get: operations["getApprovalDecisions"];
         put?: never;
@@ -34493,6 +34467,7 @@ export interface paths {
         };
         /**
          * One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+         * @description Returns the single approvals inbox of workflow tasks and quorum subjects currently waiting on the signed-in caller.
          */
         get: operations["getApprovalInbox"];
         put?: never;
@@ -34514,6 +34489,7 @@ export interface paths {
         put?: never;
         /**
          * Run the approval escalation tick now (settings admin, step-up)
+         * @description Runs one approval escalation tick immediately, notifying holders of decisions waiting beyond the configured working days; requires a settings admin and step-up.
          */
         post: operations["postApprovalEscalationTick"];
         delete?: never;
@@ -41799,7 +41775,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510) */
+        /**
+         * The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
         get: operations["getFieldFormQc"];
         put?: never;
         post?: never;
@@ -41818,7 +41797,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510) */
+        /**
+         * Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510)
+         * @description Needs the Quality approve right in the region; the approver differs from the executor; a failed point is never approved; a rejection needs a note; an existing Snag or Quality NCR record may be linked.
+         */
         post: operations["decideFieldFormQcPoint"];
         delete?: never;
         options?: never;
@@ -41833,7 +41815,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510) */
+        /**
+         * Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510)
+         * @description Needs the view right on `sites`, or the Quality view or approve right, in the region of the site. Each point carries `sla_days` from its pinned quality snapshot with its own `overdue`/`overdue_days`.
+         */
         get: operations["getFieldFormQcReport"];
         put?: never;
         post?: never;
@@ -41852,8 +41837,155 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** AI/Ask draft summary of the control points (ISDP-05, 0.15.1510) */
+        /**
+         * AI/Ask draft summary of the control points (ISDP-05, 0.15.1510)
+         * @description Draft only when the form enables it; never approves, rejects or closes a Snag or NCR/CAPA.
+         */
         post: operations["draftFieldFormQcAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the semantic index settings (0.15.9735)
+         * @description The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+         */
+        put: operations["putAiSemantic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/visual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI visual inspection settings (0.15.12234, ISDP-09)
+         * @description Scope kinds (quality_photo|site|task|kcp), vision model (empty = provider default), image limits, minimum confidence, retention, draft TTL, daily cost cap and per-call cost, external-provider lock (enforced before any model call), emergency stop, auto-request on photo upload (queues only), reviewer notifications, maker-checker and escalation hours. Reason, If-Match and step-up, audited (ai_visual_update).
+         */
+        put: operations["putAiVisual"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/visual-inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visual-inspection drafts in my regions (0.15.12234)
+         * @description Region-scoped visual-inspection review queue for the caller, optionally filtered by status; drafts never settle anything by themselves.
+         */
+        get: operations["listAiVisualInspections"];
+        put?: never;
+        /**
+         * Draft an AI visual inspection for human review (0.15.12234, ISDP-09)
+         * @description Human reviewer first; no automatic acceptance, sending or deletion. Needs ai view, sites view in the region, the visual_inspection switch on and no emergency stop. Relations (quality photo document_file/slot, site, work-order task, quality_ref, kcp_code) are validated against each other and the caller's region membership; outside scope is 404. Images (1..4 JPEG/PNG/WebP, magic-checked) are never stored. The draft carries findings, checklist diff, sources and confidence; auto_accepted is always false.
+         */
+        post: operations["postAiVisualInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/visual-inspection/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live visual-inspection dashboard counts (0.15.12234)
+         * @description Live counts, pending, average confidence, cost today and by-site rows in the caller's regions; auto_accepted is always false. No hand-written numbers.
+         */
+        get: operations["getAiVisualStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/visual-inspection/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one visual-inspection draft in my regions (0.15.12234)
+         * @description One visual-inspection draft with findings, diff, sources and confidence, visible only inside the caller's regions.
+         */
+        get: operations["getAiVisualInspection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/visual-inspection/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run or re-run a requested visual inspection (0.15.12234)
+         * @description For a requested row (for example queued by the photo-upload trigger) or a draft retry. Same gates as create; settles nothing.
+         */
+        post: operations["runAiVisualInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/visual-inspection/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject the visual-inspection draft only (0.15.12234)
+         * @description A person settles the draft; rejection needs a reason; maker-checker applies while the setting is on. Approving changes no photo, slot, site or task and sends or deletes nothing.
+         */
+        post: operations["decideAiVisualInspection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42074,6 +42206,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roles/{role_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a position before delete or disable (12311)
+         * @description 12311. Assignment and user counts with can_delete/can_disable, read before deleting or disabling a position.
+         */
+        get: operations["getRoleImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permission-profiles/{profile_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a permission profile before delete or disable (12311)
+         * @description 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
+         */
+        get: operations["getPermissionProfileImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Responsibilities of a role (K-4)
+         * @description K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.
+         */
+        get: operations["getRoleResponsibilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-click grant of an access request (K-4)
+         * @description K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.
+         */
+        post: operations["grantAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/one-click-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One-click grant switch (K-4)
+         * @description K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.
+         */
+        get: operations["getOneClickGrant"];
+        /**
+         * Save the one-click grant switch (K-4)
+         * @description K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.
+         */
+        put: operations["putOneClickGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -42121,6 +42357,180 @@ export interface components {
         };
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
             turns: components["schemas"]["AiAskTurn"][];
+        };
+        /** @description 0.15.9735. The five semantic-index source doors, each off on its own. */
+        AiSemanticSources: {
+            documents: boolean;
+            messages: boolean;
+            mail: boolean;
+            calendar: boolean;
+            dashboards: boolean;
+        };
+        /** @description 0.15.9735. The semantic index settings (PUT /settings/ai/semantic). */
+        AiSemanticSettings: {
+            sources: components["schemas"]["AiSemanticSources"];
+            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
+            embedding_dim: number;
+            chunk_chars: number;
+            /** @description Stays below chunk_chars. */
+            chunk_overlap: number;
+            /** @description The most index hits one ask may re-read. */
+            max_candidates: number;
+        };
+        /** @description 0.15.9735. The ingestion state of one semantic source. */
+        AiSemanticSourceState: {
+            indexed_count?: number;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @enum {string} */
+            last_status?: "never" | "ok" | "not_configured" | "error";
+        };
+        /** @description 0.15.12234 (ISDP-09). The visual-inspection settings (PUT /settings/ai/visual); all automation off by default. */
+        AiVisualSettings: {
+            scope_kinds: ("quality_photo" | "site" | "task" | "kcp")[];
+            /** @description Empty = provider default. */
+            model: string;
+            max_images: number;
+            max_image_mb: number;
+            min_confidence: number;
+            retention_days: number;
+            draft_ttl_days: number;
+            /** @description 0 = no cap. */
+            daily_cost_cap: number;
+            cost_per_call: number;
+            cost_unit: string;
+            /** @description Off removes the external provider before any model call, fallback included. */
+            allow_external: boolean;
+            emergency_stop: boolean;
+            /** @description Queues a requested row on photo upload only; never runs or settles. */
+            auto_request_on_photo: boolean;
+            notify_reviewers: boolean;
+            require_different_reviewer: boolean;
+            escalation_hours: number;
+        };
+        /** @description 0.15.12234. The visual settings block of GET /settings/ai (admin only). */
+        AiVisualState: {
+            settings?: components["schemas"]["AiVisualSettings"];
+            version?: number;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        AiVisualImage: {
+            filename: string;
+            /** @enum {string} */
+            mime: "image/jpeg" | "image/png" | "image/webp";
+            content_base64: string;
+        };
+        AiVisualChecklistItem: {
+            code: string;
+            label: string;
+            expected?: string;
+        };
+        AiVisualRequest: {
+            /** Format: uuid */
+            site_id?: string;
+            /** Format: uuid */
+            task_id?: string;
+            /** Format: uuid */
+            slot_id?: string;
+            /** Format: uuid */
+            document_file_id?: string;
+            quality_ref?: string;
+            kcp_code?: string;
+            region_id?: number;
+            checklist: components["schemas"]["AiVisualChecklistItem"][];
+            instruction?: string;
+            images: components["schemas"]["AiVisualImage"][];
+        };
+        AiVisualFinding: {
+            code?: string;
+            /** @enum {string} */
+            status?: "pass" | "fail" | "unclear";
+            confidence?: number | null;
+            evidence?: string;
+            note?: string;
+        };
+        AiVisualDiff: {
+            code?: string;
+            label?: string;
+            expected?: string | null;
+            /** @enum {string} */
+            observed?: "pass" | "fail" | "unclear";
+            confidence?: number | null;
+            evidence?: string;
+        };
+        AiVisualSource: {
+            /** @enum {string} */
+            entity?: "quality_photo" | "site" | "task" | "kcp" | "upload";
+            id?: string;
+            display?: string;
+        };
+        /** @description 0.15.12234. A draft for human review; auto_accepted is always false. */
+        AiVisualInspection: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            status?: "requested" | "draft" | "approved" | "rejected" | "expired";
+            region_id?: number | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            slot_id?: string | null;
+            /** Format: uuid */
+            document_file_id?: string | null;
+            quality_ref?: string | null;
+            kcp_code?: string | null;
+            site_code?: string | null;
+            task_code?: string | null;
+            photo_name?: string | null;
+            checklist?: components["schemas"]["AiVisualChecklistItem"][];
+            summary?: string | null;
+            findings?: components["schemas"]["AiVisualFinding"][];
+            diff?: components["schemas"]["AiVisualDiff"][];
+            sources?: components["schemas"]["AiVisualSource"][];
+            overall_confidence?: number | null;
+            low_confidence?: string[];
+            provider?: string | null;
+            model?: string | null;
+            cost_estimate?: number | null;
+            human_decision_required?: boolean;
+            /** @enum {boolean} */
+            auto_accepted?: false;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        AiVisualStats: {
+            counts?: {
+                [key: string]: number;
+            };
+            pending?: number;
+            avg_confidence?: number | null;
+            cost_today?: number;
+            by_site?: {
+                site_id?: string | null;
+                site_code?: string | null;
+                total?: number;
+                pending?: number;
+            }[];
+            /** @enum {boolean} */
+            auto_accepted?: false;
+        };
+        /** @description 0.15.9735. The semantic settings and per-source state; the save answer carries reindex_required when the vector size changed. */
+        AiSemanticState: {
+            settings?: components["schemas"]["AiSemanticSettings"];
+            version?: number;
+            sources?: {
+                [key: string]: components["schemas"]["AiSemanticSourceState"];
+            };
+            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
+            reindex_required?: boolean;
         };
         AssetLifecyclePicture: {
             warranty_alert_days: number;
@@ -45693,7 +46103,7 @@ export interface components {
             scope?: "CW" | "TE";
             /**
              * Format: uuid
-             * @description 0.4.5. With `duplicate` on a register record: the record that exists already (GECOL and HLC have one per site; make a new version of it).
+             * @description 0.4.5. With `duplicate` on a register record: the record that exists already (power and fiber have one per site; make a new version of it).
              */
             existing_id?: string;
             /**
@@ -45956,6 +46366,15 @@ export interface components {
             }[];
             skipped: components["schemas"]["BulkItemIssue"][];
             failed: components["schemas"]["BulkItemIssue"][];
+            /** @description Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success. */
+            counts: {
+                done: number;
+                skipped: number;
+                failed: number;
+                total: number;
+            };
+            /** @description True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200. */
+            partial: boolean;
         };
         BulkItemIssue: {
             /** @description The item id, or `user_id:role_id` for assign rows. */
@@ -52164,7 +52583,7 @@ export interface components {
             /** @description 0.12.9, optional: labels, group and aliases of listed codes. */
             catalogue?: components["schemas"]["TeamSpecialization"][];
         };
-        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; GECOL the group CW and GECOL; TE Installation TE; HLC Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
+        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; power the group CW and power; TE Installation TE; Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
         TeamScopeMatch: components["schemas"]["TeamScopeMatchInput"] & {
             groups: components["schemas"]["SpecializationGroup"][];
             version: number;
@@ -53601,12 +54020,24 @@ export interface components {
             weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
+            /**
+             * @description 0.15.9635. The tile layer; self-hosted (OpenStreetMap) is the base and the default.
+             * @enum {string}
+             */
             tile_source?: "self_hosted" | "google";
+            /** @description 0.15.9635. Master switch for Google Maps; off by default, needs the admin-entered write-only key. */
             google_enabled?: boolean;
+            /** @enum {string} */
             google_layer?: "roadmap" | "satellite";
+            /** @enum {string} */
             geocoding_provider?: "none" | "google";
             google_region?: string;
+            /** @description 0.15.12308 ISDP-08. The GIS network layer switch. */
             gis_enabled?: boolean;
+            /**
+             * @description 0.15.12308. osm is the base; google needs google_enabled and the admin key.
+             * @enum {string}
+             */
             gis_provider?: "osm" | "google";
             gis_layers_visible?: string[];
             gis_cluster_radius_px?: number;
@@ -53721,7 +54152,7 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
+            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
             /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855) 0.15.9907: report_threshold {source? (a bare register key), metric (count or a column code), op, value} and the PMO kinds {metric (a dictionary key), scope?, op, value} for pmo_evm_variance, pmo_risk_threshold, pmo_budget_overrun, pmo_capacity_crisis, and {value (the count that fires), window_days? 1..365 default 7, op} for pmo_gate_due and pmo_benefits_review_due. Every 0.15.9907 kind takes pending_minutes? 0..1440 (default 0), cooldown_hours? 1..720 (default 24) and channels? in_app|mail|both (default in_app). */
             params: {
                 [key: string]: unknown;
@@ -53748,7 +54179,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
+            kind: "weekly_status_missing" | "record_idle" | "task_overdue" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry" | "report_threshold" | "pmo_evm_variance" | "pmo_risk_threshold" | "pmo_gate_due" | "pmo_benefits_review_due" | "pmo_budget_overrun" | "pmo_capacity_crisis";
             params: {
                 [key: string]: unknown;
             };
@@ -55318,6 +55749,8 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /** @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only. */
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -55393,6 +55826,8 @@ export interface components {
             label_ar?: string | null;
             aliases: string[];
             groups: string[];
+            /** @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral. */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             sort_order: number;
             is_active: boolean;
             colour?: string | null;
@@ -55550,7 +55985,7 @@ export interface components {
             /** @description Base fields plus active custom fields visible to the caller. */
             fields: components["schemas"]["RegisterField"][];
             record_count?: number;
-            /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope HLC is entered by the HLC Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
+            /** @description 0.9.0. Only for a register whose scopes have their own Matrix rows (Procurement: scope fiber is entered by the Fiber Team). The values of the `scope` list the caller may enter (empty = none). The server decides again on every write. */
             entry_scopes?: string[];
             /** @description 0.12.2 (Q222). Permits & HSE only: the permit types the caller may enter (by their Matrix L1 rows and regions), in the order of the type list; a type the caller may not enter is left out. The server decides again on every write. */
             entry_permit_types?: components["schemas"]["PermitEntryType"][];
@@ -55575,7 +56010,7 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for). */
+            /** @description 0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
             procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
@@ -55696,7 +56131,7 @@ export interface components {
             /** @description ETag (If-Match). */
             version: number;
         };
-        /** @description 0.12.11 (Q150), HLC records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every HLC request of the site the L1 may name. */
+        /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
@@ -56379,6 +56814,7 @@ export interface components {
             visible_to: "all" | "admins";
             reason: string;
         };
+        /** @description 0.15.10870. The setting `client.migration_import` (Settings > Client Setup > Migration/import), off by default. */
         ClientSetupMigrationImportSettings: {
             enabled: boolean;
             allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
@@ -56498,7 +56934,7 @@ export interface components {
             items: components["schemas"]["ClientSetupImportRun"][];
             total: number;
         };
-/** @description 0.15.10870. The setting `client.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
+        /** @description 0.15.10870. The setting `client.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
         ClientSetupChecklistSettings: {
             enabled: boolean;
             require_owner: boolean;
@@ -56884,10 +57320,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9982 (9982): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "primer";
+        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "carbon";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -57491,7 +57927,7 @@ export interface components {
              * @enum {string}
              */
             photo?: "none" | "optional" | "required";
-            /** @description A KCP/Smart QC control point (ISDP-05). */
+            /** @description A KCP/Smart QC control point (ISDP-05): a check item with a mandatory photo, answered pass/fail; only a non-critical point may be optional. */
             qc?: components["schemas"]["FieldFormQcPointSetting"];
             /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
             options: string[];
@@ -57534,18 +57970,21 @@ export interface components {
              * @description The moment the form was signed or filled on the device.
              */
             captured_at: string;
-            /** @description Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). */
+            /** @description Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). Every answered KCP/Smart QC point needs its photo, pass or fail (ISDP-05). Answers may carry `<key>__measurement` and `<key>__comment` for a control point. */
             photos?: {
                 [key: string]: string;
             };
-            /** @description ISDP-05 relations: task, work order, acceptance record. */
+            /** @description ISDP-05 relations of a quality submission: the task, work order and acceptance record it belongs to. */
             links?: {
                 /** Format: uuid */
                 task_id?: string | null;
                 work_order_ref?: string | null;
                 /** Format: uuid */
                 acceptance_record_id?: string | null;
-                /** Format: uuid */
+                /**
+                 * Format: uuid
+                 * @description The earlier submission this one reworks.
+                 */
                 rework_of_submission_id?: string | null;
             };
         };
@@ -59575,7 +60014,7 @@ export interface components {
                 }[];
             } | null;
         };
-        /** @description 0.15.201: GECOL and HLC readiness (dashboard proposals item 4). */
+        /** @description 0.15.201: power and fiber readiness (dashboard proposals item 4). */
         DashboardOpsGecolHlc: {
             gecol: components["schemas"]["DashboardOpsUtilityReadiness"];
             hlc: components["schemas"]["DashboardOpsUtilityReadiness"];
@@ -59586,14 +60025,14 @@ export interface components {
             available: boolean;
             /** @description The active, not cancelled sites with the scope. */
             in_scope: number | null;
-            /** @description GECOL only: power_on_date set; null in the HLC part. */
+            /** @description power only: power_on_date set; null in the fiber part. */
             powered: number | null;
             /** @description HLC only: in_service_date set; null in the GECOL part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
-            /** @description GECOL only: the CW PAC (task B13) is approved but the power is not on; null in the HLC part. */
+            /** @description power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
             civil_ready_no_power: number | null;
             /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
             installed_not_in_service: number | null;
@@ -59862,21 +60301,27 @@ export interface components {
             } | null;
             /** @description The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections. */
             first_pass_pct: number | null;
+            /** @description 0.15.1510 (ISDP-05): the KCP/Smart QC control points of the in-scope sites, live; null without the quality view. Skipped points never block and are outside the pass-rate denominator. */
             qc_points: {
                 total: number;
                 kcp: number;
                 smart_qc: number;
                 pass: number;
                 fail: number;
+                /** @description Points waiting for the independent decision. */
                 pending: number;
                 approved: number;
                 rejected: number;
                 rework: number;
                 skipped: number;
                 critical_failed: number;
+                /** @description Blocking points not approved and not skipped. */
                 blocking_open: number;
+                /** @description Snags created automatically at a failed point and linked from it. */
                 snags_created: number;
+                /** @description Quality NCR records created automatically at a failed point and linked from it. */
                 ncrs_created: number;
+                /** @description Pass over inspected (non-skipped) points, one decimal; null when none inspected. */
                 pass_rate: number | null;
             } | null;
         };
@@ -62002,7 +62447,7 @@ export interface components {
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
         };
-        /** @description 0.15.260. Seed: the GECOL and HLC contractor from Procurement (the rules that were hard-coded). */
+        /** @description 0.15.260. Seed: the power and fiber contractor from Procurement (the rules that were hard-coded). */
         DeriveRules: components["schemas"]["DeriveRulesInput"] & {
             version: number;
             /** Format: date-time */
@@ -63190,9 +63635,18 @@ export interface components {
             code: "cluster_will_be_created" | "outside_libya" | "list_other" | "similar_site_code" | "duplicate_name" | "close_coordinates";
             message: string;
         };
-        /** @description Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. */
+        SiteDraftDecision: {
+            /** @enum {string} */
+            action: "approve" | "reject";
+            /** @description Required for `reject`. */
+            note?: string;
+            /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
+            break_glass_reason?: string;
+        };
+        /** @description Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. Off by default; an admin enables it in Settings. */
         SeparationOfDuties: {
             enabled: boolean;
+            /** @description Register keys plus workflow_tasks and site_creation; unknown or duplicate scopes are refused 422. */
             registers: string[];
             apply_to_admins: boolean;
             /** @description Break-glass self-approval needs a reason and step-up and is noted in history. */
@@ -63215,13 +63669,6 @@ export interface components {
             } | null;
             version: number;
             can_edit: boolean;
-        };
-        SiteDraftDecision: {
-            /** @enum {string} */
-            action: "approve" | "reject";
-            /** @description Required for `reject`. */
-            note?: string;
-            break_glass_reason?: string;
         };
         SitePatch: {
             /** @description Field code -> value; null clears. */
@@ -63386,7 +63833,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest" | "quality_qc_submitted" | "quality_qc_decided" | "quality_qc_followup";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -64125,7 +64572,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest" | "quality_qc_submitted" | "quality_qc_decided" | "quality_qc_followup";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -64157,6 +64604,7 @@ export interface components {
             /** @description Mandatory on reject. */
             note?: string;
             via?: components["schemas"]["WorkflowVia"];
+            /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
             break_glass_reason?: string;
         };
         /**
@@ -71126,22 +71574,38 @@ export interface components {
             kind: "kcp" | "smart_qc";
             /** @enum {string} */
             severity: "critical" | "major" | "minor";
-            /** @enum {string} */
+            /**
+             * @description The follow-up a failed point opens in the existing Quality register.
+             * @enum {string}
+             */
             on_fail: "none" | "snag" | "ncr" | "snag_ncr";
+            /** @description A failed or pending blocking point blocks acceptance. */
             blocking: boolean;
+            /** @description May be left unanswered; never for a critical point. An answered point still needs its photo. */
             optional?: boolean;
             measurement?: {
                 unit: string;
+                /** @description Lower acceptance limit. */
                 min?: number | null;
+                /** @description Upper acceptance limit. */
                 max?: number | null;
                 required: boolean;
             } | null;
+            /** @description Default true. */
             comment_required_on_fail?: boolean;
+            /** @description Required when on_fail creates a Snag: the code of an active snag type; the failed point creates that Snag at once. */
             snag_type_code?: string;
-            /** @enum {string} */
+            /**
+             * @description Required with snag_type_code; the type must allow this stream.
+             * @enum {string}
+             */
             snag_scope?: "CW" | "TE";
-            /** @enum {string} */
+            /**
+             * @description Required when on_fail creates an NCR: the stage of the Quality NCR record created at the failure.
+             * @enum {string}
+             */
             ncr_stage?: "CW QC" | "TE QC" | "CW PAC" | "CW FAC" | "TE PAC" | "TE FAC";
+            /** @description Required with ncr_stage: target date is the failure date plus this many days. */
             ncr_target_days?: number;
         };
         FieldFormQualitySettings: {
@@ -71151,8 +71615,11 @@ export interface components {
             require_work_order: boolean;
             require_acceptance: boolean;
             decision_sla_days: number;
+            /** @description Share of non-critical, non-blocking points inspected; sampled-out points are recorded skipped. Default 100. */
             sample_rate_pct?: number;
+            /** @description Acceptance limit for the submission pass rate. Default 0. */
             min_pass_rate_pct?: number;
+            /** @description Acceptance limit for failed critical points. Default 0. */
             max_critical_failed?: number;
             ai_draft_enabled: boolean;
             notify_on_submit: boolean;
@@ -71162,6 +71629,7 @@ export interface components {
             field_key: string;
             /** @enum {string} */
             decision: "approve" | "reject" | "rework";
+            /** @description Required for a rejection or rework decision. */
             note?: string | null;
             /** Format: uuid */
             snag_id?: string | null;
@@ -71179,7 +71647,9 @@ export interface components {
             executor_id: string;
             /** Format: date-time */
             submitted_at?: string;
-            quality?: { [key: string]: unknown };
+            quality?: {
+                [key: string]: unknown;
+            };
             points: {
                 key: string;
                 /** @enum {string} */
@@ -71197,8 +71667,11 @@ export interface components {
                 measurement_unit?: string | null;
                 comment?: string | null;
                 sampled?: boolean;
+                /** @description The pinned field-forms template version of this point. */
                 template_version?: number | null;
-                point_snapshot?: { [key: string]: unknown };
+                point_snapshot?: {
+                    [key: string]: unknown;
+                };
                 /** Format: uuid */
                 rework_of_submission_id?: string | null;
                 /** Format: uuid */
@@ -71214,6 +71687,7 @@ export interface components {
                 decided_by?: string | null;
                 /** Format: date-time */
                 decided_at?: string | null;
+                /** @description Only for a reader with the Quality view or approve right in the region; null otherwise. */
                 decision_note?: string | null;
                 /** Format: date-time */
                 submitted_at?: string;
@@ -71576,159 +72050,6 @@ export interface components {
             content: {
                 "application/json": components["schemas"]["TransitionResult"];
             };
-        };
-        AiSemanticSources: {
-            documents: boolean;
-            messages: boolean;
-            mail: boolean;
-            calendar: boolean;
-            dashboards: boolean;
-        };
-        AiAskTurn: {
-            seq: number;
-            question: string;
-            answer: string;
-            sources: components["schemas"]["AiSource"][];
-            /** Format: date-time */
-            created_at: string;
-        };
-        AiAskSessionSummary: {
-            /** Format: uuid */
-            id: string;
-            /** @description The first question, trimmed to 120 characters. */
-            title: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /**
-             * Format: date-time
-             * @description 24 hours after the last turn.
-             */
-            expires_at: string;
-            state?: {
-                [key: string]: unknown;
-            };
-        };
-        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
-        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
-        AiAskBundle: {
-            [key: string]: unknown;
-        };
-        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
-        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
-        AiAskAnswer: {
-            /** Format: uuid */
-            id: string | null;
-            text: string;
-            sources: components["schemas"]["AiSource"][];
-            bundle: components["schemas"]["AiAskBundle"];
-        };
-        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
-            turns: components["schemas"]["AiAskTurn"][];
-        };
-    };
-    responses: {
-        /** @description Malformed request. */
-        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
-        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
-        /** @description Not found, or outside the caller's visibility. */
-        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
-        /** @description The resource existed but has expired (`export_expired`). */
-        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
-        /** @description `If-Match` is missing (`precondition_required`). */
-        /** @description File larger than the slot allows (`file_too_large`). */
-        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
-        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
-        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
-        /** @description Transition applied; the task after the transition and what happened. */
-        AiSemanticSettings: {
-            sources: components["schemas"]["AiSemanticSources"];
-            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
-            embedding_dim: number;
-            chunk_chars: number;
-            /** @description Stays below chunk_chars. */
-            chunk_overlap: number;
-            /** @description The most index hits one ask may re-read. */
-            max_candidates: number;
-        };
-        AiSemanticSourceState: {
-            indexed_count?: number;
-            /** Format: date-time */
-            last_seen_at?: string | null;
-            /** Format: date-time */
-            last_run_at?: string | null;
-            /** @enum {string} */
-            last_status?: "never" | "ok" | "not_configured" | "error";
-        };
-        AiSemanticState: {
-            settings?: components["schemas"]["AiSemanticSettings"];
-            version?: number;
-            sources?: {
-                [key: string]: components["schemas"]["AiSemanticSourceState"];
-            };
-            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
-            reindex_required?: boolean;
-        };
-        AiVisualSettings: {
-            scope_kinds: ("quality_photo" | "site" | "task" | "kcp")[];
-            /** @description Empty = provider default. */
-            model: string;
-            max_images: number;
-            max_image_mb: number;
-            min_confidence: number;
-            retention_days: number;
-            draft_ttl_days: number;
-            /** @description 0 = no cap. */
-            daily_cost_cap: number;
-            cost_per_call: number;
-            cost_unit: string;
-            /** @description Off removes the external provider before any model call, fallback included. */
-            allow_external: boolean;
-            emergency_stop: boolean;
-            /** @description Queues a requested row on photo upload only; never runs or settles. */
-            auto_request_on_photo: boolean;
-            notify_reviewers: boolean;
-            require_different_reviewer: boolean;
-            escalation_hours: number;
-        };
-        AiVisualState: {
-            settings?: components["schemas"]["AiVisualSettings"];
-            version?: number;
-            counts?: { [key: string]: number };
-        };
-        AiVisualImage: { filename: string; mime: "image/jpeg" | "image/png" | "image/webp"; content_base64: string };
-        AiVisualChecklistItem: { code: string; label: string; expected?: string };
-        AiVisualRequest: {
-            site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string;
-            quality_ref?: string; kcp_code?: string; region_id?: number;
-            checklist: components["schemas"]["AiVisualChecklistItem"][];
-            instruction?: string;
-            images: components["schemas"]["AiVisualImage"][];
-        };
-        AiVisualFinding: { code?: string; status?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string; note?: string };
-        AiVisualDiff: { code?: string; label?: string; expected?: string | null; observed?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string };
-        AiVisualSource: { entity?: "quality_photo" | "site" | "task" | "kcp" | "upload"; id?: string; display?: string };
-        AiVisualInspection: {
-            id?: string; status?: "requested" | "draft" | "approved" | "rejected" | "expired";
-            region_id?: number | null; site_id?: string | null; task_id?: string | null; slot_id?: string | null;
-            document_file_id?: string | null; quality_ref?: string | null; kcp_code?: string | null;
-            site_code?: string | null; task_code?: string | null; photo_name?: string | null;
-            checklist?: components["schemas"]["AiVisualChecklistItem"][];
-            summary?: string | null;
-            findings?: components["schemas"]["AiVisualFinding"][];
-            diff?: components["schemas"]["AiVisualDiff"][];
-            sources?: components["schemas"]["AiVisualSource"][];
-            overall_confidence?: number | null; low_confidence?: string[];
-            provider?: string | null; model?: string | null; cost_estimate?: number | null;
-            human_decision_required?: boolean; auto_accepted?: false;
-            created_at?: string; expires_at?: string | null;
-        };
-        AiVisualStats: {
-            counts?: { [key: string]: number }; pending?: number; avg_confidence?: number | null;
-            cost_today?: number;
-            by_site?: { site_id?: string | null; site_code?: string | null; total?: number; pending?: number }[];
-            auto_accepted?: false;
         };
     };
     parameters: {
@@ -85315,7 +85636,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    decision: "approve" | "reject";
+                    decision: "approve" | "reject" | "rework";
                     reason: components["schemas"]["Reason"];
                     /** @description 0.12.6: how the admin confirmed the address when it is not verified by code. */
                     identity_check?: string;
@@ -85618,6 +85939,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
@@ -85646,6 +85976,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85690,6 +86029,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -85721,6 +86069,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -85809,6 +86166,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -86221,6 +86607,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePermissionProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listGroups: {
@@ -88274,6 +88689,8 @@ export interface operations {
                      */
                     actual_start?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -88304,6 +88721,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
                     break_glass_reason?: string;
                 };
             };
@@ -88336,6 +88754,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
                     break_glass_reason?: string;
                 };
             };
@@ -88367,6 +88786,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    /** @description Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note. */
                     break_glass_reason?: string;
                 };
             };
@@ -92490,481 +92910,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    applyClientSetupImportRun: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The applied run. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    createClientSetupChecklistItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupChecklistItemInput"];
-            };
-        };
-        responses: {
-            /** @description The steps after adding. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createClientSetupImportRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupImportRunInput"];
-            };
-        };
-        responses: {
-            /** @description The previewed run. */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getClientSetupChecklistSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getClientSetupImportEntities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The catalogue. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportEntities"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getClientSetupImportReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description CSV report. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getClientSetupImportRun: {
-        parameters: {
-            query?: {
-                rows_limit?: number;
-                rows_offset?: number;
-                row_status?: string;
-            };
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The run. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getClientSetupMigrationImport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listClientSetupChecklistItems: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The steps. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listClientSetupImportRuns: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The runs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportRunList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    resetClientSetupChecklist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The steps after reset. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setClientSetupChecklistSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupChecklistSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    setClientSetupMigrationImport: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupMigrationImportSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    undoClientSetupImportRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The undone run. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupImportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    updateClientSetupChecklistItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientSetupChecklistItemPatch"];
-            };
-        };
-        responses: {
-            /** @description The steps after the update. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getExcelSecuritySettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings in force. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExcelSecuritySettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setExcelSecuritySettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExcelSecuritySettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExcelSecuritySettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getClientSetup: {
         parameters: {
             query?: never;
@@ -93072,6 +93017,426 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupMigrationImportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getClientSetupImportEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportEntities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClientSetupImportRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupImportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The previewed run. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientSetupImportRun: {
+        parameters: {
+            query?: {
+                rows_limit?: number;
+                rows_offset?: number;
+                row_status?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The applied run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    undoClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The undone run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientSetupImportReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listClientSetupChecklistItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after adding. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemPatch"];
+            };
+        };
+        responses: {
+            /** @description The steps after the update. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetClientSetupChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPublicClientBranding: {
@@ -100862,6 +101227,61 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getExcelSecuritySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelSecuritySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExcelSecuritySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcelSecuritySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelSecuritySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getImportsMatch: {
         parameters: {
             query?: never;
@@ -101942,100 +102362,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    putAiSemantic: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag of the semantic settings (the version of the semantic block of GET /settings/ai). */
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiSemanticSettings"] & {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved; reindex_required is true when the vector size changed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiSemanticState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    putAiVisual: {
-        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["AiVisualSettings"] & { reason: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualState"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"]; 412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiVisualInspection: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["AiVisualRequest"] } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
-        };
-    };
-    listAiVisualInspections: {
-        parameters: { query?: { status?: "requested" | "draft" | "approved" | "rejected" | "expired" }; header?: never; path?: never; cookie?: never };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": { items?: components["schemas"]["AiVisualInspection"][] } } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-        };
-    };
-    getAiVisualStats: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualStats"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-        };
-    };
-    getAiVisualInspection: {
-        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    runAiVisualInspection: {
-        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
-        requestBody: { content: { "application/json": { instruction?: string; images: components["schemas"]["AiVisualImage"][] } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
-        };
-    };
-    decideAiVisualInspection: {
-        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
-        requestBody: { content: { "application/json": { decision: "approved" | "rejected"; reason?: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
-            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"]; 409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -130727,7 +131053,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Quoted integer version */
-                    ETag: string;
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -130754,7 +131080,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description The ETag last read. */
                 "If-Match": string;
             };
             path?: never;
@@ -130764,6 +131089,7 @@ export interface operations {
             content: {
                 "application/json": {
                     enabled: boolean;
+                    /** @description Working days a decision may wait before the holder is notified once per day; kept when omitted. */
                     escalate_workdays?: number;
                     stages: {
                         [key: string]: unknown;
@@ -130850,9 +131176,7 @@ export interface operations {
     };
     getApprovalInbox: {
         parameters: {
-            query?: {
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -143476,6 +143800,32 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listGisFieldCollections: {
+        parameters: {
+            query?: {
+                state?: "pending" | "reviewed" | "accepted" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     createGisFieldCollection: {
         parameters: {
             query?: never;
@@ -143493,32 +143843,6 @@ export interface operations {
         responses: {
             /** @description OK */
             201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listGisFieldCollections: {
-        parameters: {
-            query?: {
-                state?: "pending" | "reviewed" | "accepted" | "rejected";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -143783,7 +144107,33 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a JPEG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        photo: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getFieldFormQc: {
@@ -143893,31 +144243,241 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getFieldFormPhoto: {
+    putAiSemantic: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                id: string;
-                key: string;
+            header: {
+                /** @description The ETag of the semantic settings (the version of the semantic block of GET /settings/ai). */
+                "If-Match": string;
             };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSemanticSettings"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; reindex_required is true when the vector size changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSemanticState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiVisual: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the visual settings (the version of the visual block of GET /settings/ai). */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiVisualSettings"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiVisualInspections: {
+        parameters: {
+            query?: {
+                status?: "requested" | "draft" | "approved" | "rejected" | "expired";
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The image as a JPEG data URL. */
+            /** @description The region-scoped review queue. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        photo: string;
+                        items?: components["schemas"]["AiVisualInspection"][];
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postAiVisualInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiVisualRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft awaiting a human decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualInspection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiVisualStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualStats"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiVisualInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft with findings, diff, sources and confidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualInspection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runAiVisualInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    instruction?: string;
+                    images: components["schemas"]["AiVisualImage"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The draft awaiting a human decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualInspection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAiVisualInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The settled draft; auto_accepted stays false. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiVisualInspection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAttendanceFieldOptions: {
@@ -144212,6 +144772,187 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRoleImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment and user counts, can_delete and can_disable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPermissionProfileImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant, role-default, assignment, user and field-rule counts, and can_delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRoleResponsibilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role, default profile, responsibilities, rights, capabilities and dashboard tabs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    grantAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    profile_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Granted and marked granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOneClickGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled, notify_requester and version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOneClickGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    notify_requester: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved switch with its new version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

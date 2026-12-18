@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes } from 'react';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-/** Adapted Primer foundation: the one search field. A plain search input with a leading
+/** Adapted Carbon foundation: the one search field. A plain search input with a leading
  *  (inline-start, so RTL mirrors) search mark and an optional clear button. It reports
  *  typing exactly like the input it replaces; filtering stays with the caller, so the
  *  advanced collective filter and every existing search behaviour are untouched. */

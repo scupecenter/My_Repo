@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAccessRequests, useCatalogue, useDecideAccessRequest, useEffectiveAccess, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
+import { useAccessRequests, useCatalogue, useDecideAccessRequest, useEffectiveAccess, useGrantAccessRequest, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryError } from './States';
@@ -19,16 +19,16 @@ export function profileWithView(profile: PermissionProfile, moduleKey: string, r
 }
 
 /**
- * N-045G: one click. View on the requested module goes to the profile the requester already holds (their active assignments name exactly one), through the same
- * profile PUT as Approve (step-up, reason, audit), then the decision is recorded. When the requester holds no profile or several, or the request names no module,
+ * N-045G: one click. View on the requested module goes to the profile the requester already holds (their active assignments name exactly one).
+ * K-4 (migration 10600): one server call (POST /access-requests/{id}/grant) grants the View and records the decision, audited;
+ * the switch access_request.one_click_grant must be on. When the requester holds no profile or several, or the request names no module,
  * the dialog says so and Approve (with its choice of profile) is the way. A profile is shared: everyone who holds it gets the View, and the dialog says so.
  */
 function GrantViewDialog({ req, profiles, onClose }: { req: AccessRequest; profiles: PermissionProfile[]; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const eff = useEffectiveAccess(req.user_id);
-  const replace = useReplaceProfile();
-  const decide = useDecideAccessRequest();
+  const grant = useGrantAccessRequest();
   const [err, setErr] = useState<string | null>(null);
   const held = new Set((eff.data?.assignments ?? []).filter((a) => a.is_active_now).flatMap((a) => a.profile_ids ?? []));
   const mine = profiles.filter((p) => held.has(p.id) && p.is_active);
@@ -36,14 +36,11 @@ function GrantViewDialog({ req, profiles, onClose }: { req: AccessRequest; profi
   const moduleKey = req.module_key;
   const submit = (reason: string) => {
     if (!target || !moduleKey) return;
-    replace.mutate({ profile: target, body: profileWithView(target, moduleKey, reason) }, {
-      onSuccess: () => decide.mutate({ id: req.id, status: 'granted', profile_id: target.id, reason }, { onSuccess: () => { toast(t('accessReq.decided')); onClose(); }, onError: (e) => setErr(errText(e, t)) }),
-      onError: (e) => setErr(errText(e, t)),
-    });
+    grant.mutate({ id: req.id, profile_id: target.id, reason }, { onSuccess: () => { toast(t('accessReq.decided')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
     <FormDialog open onClose={onClose} testid="access-grant-dialog" title={t('accessReq.grant_title', { name: req.user_name })}
-      disabled={!target || !moduleKey || eff.isPending} busy={replace.isPending || decide.isPending} error={err} onSubmit={submit}>
+      disabled={!target || !moduleKey || eff.isPending} busy={grant.isPending} error={err} onSubmit={submit}>
       <p className="text-sm">{req.area}</p>
       {eff.isPending ? null : target && moduleKey
         ? <p className="text-sm" data-testid="access-grant-target">{t('accessReq.grant_note', { module: moduleKey, profile: target.name_en })}</p>

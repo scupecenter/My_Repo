@@ -15,6 +15,7 @@ import {
 import { useRegisterColumns, useUpdateColumn } from "@/api/registerColumns";
 import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
+import { QueryError } from "@/components/States";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
@@ -130,6 +131,7 @@ export function Lists() {
           </button>
         </div>
         {q.isLoading && <LoadingSkeleton rows={3} />}
+        {q.isError && <QueryError error={q.error} onRetry={() => void q.refetch()} testid="lists-error" />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">

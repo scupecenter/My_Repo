@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Regression check: the installer takes a whole-run lock before it changes anything, so two
 # installs/updates cannot race the migrations, and each migration runs with a bounded lock wait
-# and a database advisory lock. The lock block is extracted from install-ubuntu.sh and run against
+# and a database advisory lock. The lock block is extracted from install-ubuntu.sh and the
+# concurrent-migration block from lib-migrate.sh (where main moved the migration runner), run against
 # a throw-away lock file; nothing is installed or applied.
 # Run: tools/install/test-migration-lock.sh
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 script="$here/install-ubuntu.sh"
+lib="$here/lib-migrate.sh"
 fx=$(mktemp -d); trap 'rm -rf "$fx"' EXIT
 sed -n '/# BEGIN install-lock/,/# END install-lock/p' "$script" > "$fx/lock-block.sh"
 [[ -s $fx/lock-block.sh ]] || { echo "FAIL: no install-lock block in install-ubuntu.sh" >&2; exit 1; }
@@ -38,15 +40,15 @@ SHAM_INSTALL_LOCK="$fx/install.lock" bash -c '
   . "$1"' _ "$fx/lock-block.sh" \
   || { echo "FAIL: the lock stayed held after the holder exited" >&2; exit 1; }
 # Each migration: bounded lock wait and the advisory lock inside its transaction.
-grep -q "SET LOCAL lock_timeout = '60s'; SELECT pg_advisory_xact_lock(727001, 1);" "$script" \
+grep -q "SET LOCAL lock_timeout = '60s'; SELECT pg_advisory_xact_lock(727001, 1);" "$lib" \
   || { echo "FAIL: migrations no longer run with the bounded lock wait and advisory lock" >&2; exit 1; }
 echo "ok: one installer at a time; migrations wait at most 60 s for a lock and serialise in the database"
 
 # Concurrent-index migrations: the extracted block must build outside a transaction under the
 # session advisory lock, drop a same-named INVALID index first, verify validity, and record
 # only after that; a marked migration with any other statement must refuse before psql runs.
-sed -n '/# BEGIN concurrent-migration/,/# END concurrent-migration/p' "$script" > "$fx/concurrent-block.sh"
-[[ -s $fx/concurrent-block.sh ]] || { echo "FAIL: no concurrent-migration block in install-ubuntu.sh" >&2; exit 1; }
+sed -n '/# BEGIN concurrent-migration/,/# END concurrent-migration/p' "$lib" > "$fx/concurrent-block.sh"
+[[ -s $fx/concurrent-block.sh ]] || { echo "FAIL: no concurrent-migration block in lib-migrate.sh" >&2; exit 1; }
 cat > "$fx/good.sql" <<'SQL'
 -- sham:no-transaction (CREATE INDEX CONCURRENTLY only)
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_widgets_name ON widgets (name);
