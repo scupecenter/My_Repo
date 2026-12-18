@@ -1,5 +1,6 @@
--- 8040_chain_rules_seed (G5, full-automation gap: on-approval chains ship OFF in 4116): seed the first on-approval chain rule, OFF by default (Report2 Opp3).
--- Mirror: db/sql/8040_chain_rules_seed.sql (kept identical).
+-- 8041_chain_rules_seed (G5, full-automation gap: on-approval chains ship OFF in 4116): seed the first on-approval chain rule, OFF by default (Report2 Opp3).
+-- Mirror: db/sql/8041_chain_rules_seed.sql (kept identical).
+-- Renumbered 8040 -> 8041 on 2026-12-16: 8040 was also carried by 8040_worker_registry_complete on main.
 --
 --   The gap (#2694, migration 4116, REG-PROP-8): the chain engine is built but ships OFF -- no rule is seeded and new
 --   rules default to inactive, so nothing fires until the owner switches a rule on. This seeds the one chain, inactive until an admin enables it in Settings (defaults OFF): that is
@@ -11,7 +12,7 @@
 --   One draft per source record and rule: register_chain_log (4116) is the idempotency key and the evidence.
 --
 --   Dependency: this applies AFTER #2694 (migration 4116) merges. The INSERT is guarded on the table existing, so on a
---   branch without 4116 it is a no-op and CI stays green; in migration order (4116 < 8040) it seeds. Idempotent:
+--   branch without 4116 it is a no-op and CI stays green; in migration order (4116 < 8041) it seeds. Idempotent:
 --   ON CONFLICT DO NOTHING -- an owner-edited row is never overwritten.
 --   Data reset: rules are configuration (KEEP, 4116 patches data_reset_plan); the log cascades with its record.
 --   No grant, role or permission change; no deployment; nothing is deleted.
