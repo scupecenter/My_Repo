@@ -24,7 +24,7 @@ export interface MyCalendarSync {
   accounts: { provider: CalProvider; label: string | null; status: 'active' | 'needs_reconnect'; connected_at?: string; last_sync_at?: string | null; last_error?: string | null }[];
 }
 export interface ExternalEvent { id: string; title: string; starts_on: string; ends_on: string; starts_at: string | null; ends_at: string | null; location: string | null; organizer: string | null; attendees: number; provider: CalProvider }
-export interface CalendarSyncTest { provider: CalProvider; ok: boolean; code: string | null; checks?: Record<string, boolean>; checked_at?: string }
+interface CalendarSyncTest { provider: CalProvider; ok: boolean; code: string | null; checks?: Record<string, boolean>; checked_at?: string }
 
 const ADMIN = ['calendarSyncAdmin'];
 const MINE = ['myCalendarSync'];
