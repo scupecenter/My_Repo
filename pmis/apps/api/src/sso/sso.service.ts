@@ -19,7 +19,7 @@ import { ldapAuthenticate, ldapBindTest } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { loginLimits } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
@@ -556,6 +556,7 @@ export class SsoService {
     }
     let tokenJson: Json;
     try {
+      // strix-ssrf: token_endpoint comes from verified Entra discovery (checkDiscovery), redirect refused below
       const res = await fetch(discovery.token_endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1043,50 +1044,31 @@ export class SsoService {
 
 }
 
-/** True for loopback/private/link-local/reserved addresses (the metadata URL must never reach the inside network). */
-function isPrivateAddress(address: string): boolean {
-  const a = address.toLowerCase();
-  if (a === '::1' || a.startsWith('fe80:') || a.startsWith('fc') || a.startsWith('fd') || a === '::') return true;
-  const parts = a.replace(/^::ffff:/, '').split('.').map(Number);
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
-  const [x, y] = parts as [number, number, number, number];
-  return x === 0 || x === 10 || x === 127 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31)
-    || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127) || x >= 224;
-}
-
 /**
- * Fetches IdP metadata from the admin-configured URL: https only, the host must resolve only to public
- * addresses, no redirects, 10 seconds, 512 KB. (DNS is checked before the fetch; a rebinding race between the
- * check and the connect remains a known residual, so the URL stays an admin-only, step-up-guarded setting.)
+ * Fetches IdP metadata from the admin-configured URL: https only, resolved once, connected
+ * only to the checked public addresses (Strix 2026-12-18; the old check-then-fetch left a
+ * DNS-rebinding window), no redirects, 10 seconds, 512 KB.
  */
 export async function fetchIdpMetadata(url: string): Promise<string> {
-  let parsed: URL;
-  try { parsed = new URL(url); } catch {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL is not a valid URL.' });
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) {
+    const detail = resolved.error === 'host not found'
+      ? 'The IdP metadata host cannot be resolved.'
+      : 'The IdP metadata URL must be a public https address without a user name or password.';
+    throw new ProblemException(resolved.error === 'host not found' ? 502 : 422,
+      resolved.error === 'host not found' ? 'internal_error' : 'validation_failed', { detail });
   }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be an https URL without a user name or password.' });
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be a public https address.' });
-  }
-  let addresses: Array<{ address: string }>;
-  try { addresses = await lookup(host, { all: true }); } catch {
-    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata host cannot be resolved.' });
-  }
-  if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL resolves to a private address and is refused.' });
-  }
-  let res: Response;
+  let res: { status: number; body: Buffer };
   try {
-    res = await fetch(parsed, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { Accept: 'application/xml, text/xml' } });
+    res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'GET', headers: { Accept: 'application/xml, text/xml' },
+      timeoutMs: 10_000, maxResponseBytes: 512_000,
+    });
   } catch {
     throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata URL cannot be reached.' });
   }
-  if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `The IdP metadata URL answered ${res.status}.` });
-  const text = await res.text();
-  if (text.length > 512_000) throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata is too large.' });
-  return text;
-
+  if (res.status < 200 || res.status >= 300) {
+    throw new ProblemException(502, 'internal_error', { detail: `The IdP metadata URL answered ${res.status}.` });
+  }
+  return res.body.toString('utf8');
 }
