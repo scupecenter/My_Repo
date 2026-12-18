@@ -51,6 +51,17 @@ legacy_env SHAM_SKIP_PRE_UPDATE_BACKUP GSDN_SKIP_PRE_UPDATE_BACKUP
 legacy_env SHAM_UNATTENDED GSDN_UNATTENDED
 die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 
+# BEGIN install-lock (tools/install/test-migration-lock.sh extracts this block; keep the markers)
+# One installer at a time on this server: two installs/updates running together would race the
+# migrations below (both see a migration unrecorded, both apply it). The lock is held for the whole
+# run and released by the kernel when this process exits, however it exits; update.sh execs this
+# script, so the update path is covered by the same lock. A second run changes nothing.
+INSTALL_LOCK=${SHAM_INSTALL_LOCK:-/var/lock/sham-install.lock}
+: >>"$INSTALL_LOCK" 2>/dev/null || die "Cannot open the install lock file $INSTALL_LOCK. Run as root: sudo bash $0"
+exec 9>>"$INSTALL_LOCK"
+flock -n 9 || die "Another install or update is already running on this server. Wait for it to finish, then run this again. Nothing was changed."
+# END install-lock
+
 # ask VAR "Question" [default]
 ask() {
   local __var=$1 __q=$2 __def=${3-} __ans
@@ -573,7 +584,14 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
   # migration ran, so the inserts are built at run time instead of naming a fixed schema.
   sum=$(sham_sha "$d/migration.sql")
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo
+  # Bounded lock wait + one migration at a time in the database itself: a plain CREATE INDEX
+  # (CONCURRENTLY cannot run inside this transaction) waits for a share lock while writes queue
+  # behind it, so the wait is capped at 60 s (longer than any request transaction) and the
+  # migration fails for a re-run instead of blocking writes without limit. The advisory lock
+  # serialises migrations even against an installer on another host; a migration may still set
+  # its own lock_timeout, which then wins. No statement_timeout: building an index on a large
+  # table legitimately takes longer than any safe cap.
+  { echo "BEGIN; SET LOCAL lock_timeout = '60s'; SELECT pg_advisory_xact_lock(727001, 1);"; cat "$d/migration.sql"; echo
     echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
     echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
   APPLIED=$((APPLIED + 1))
