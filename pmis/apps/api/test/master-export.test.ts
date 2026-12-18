@@ -258,7 +258,7 @@ describe('the background job and the workbook', () => {
     const e = await finished(a.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', kind: 'view', row_count: 1 });
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Master')!;
-    expect(rowValues(ws, 5, 2)).toEqual([sebha2.code, 'Sebha']);
+    expect(rowValues(ws, 5, 2)).toEqual([sebha2.code, 'Region 7']);
     expect(text(ws.getRow(6).getCell(1).value)).toBeNull();
     const audit = (await db.query(`SELECT after FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1`, [start.body.id])).rows[0].after;
     expect(audit.view.filter).toMatchObject(tree);
