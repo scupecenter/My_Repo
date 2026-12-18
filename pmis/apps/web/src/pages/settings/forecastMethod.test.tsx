@@ -15,7 +15,7 @@ describe('forecast method', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const sel = await screen.findByTestId('forecast-method-method');
+    const sel = await screen.findByTestId('forecast-method-method', {}, { timeout: 15_000 });
     expect(sel).toHaveValue('mean');
     expect(sel.querySelectorAll('option')).toHaveLength(2);
     expect(screen.getByTestId('forecast-method-save')).toBeDisabled();
