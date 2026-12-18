@@ -14968,6 +14968,9 @@ paths:
       tags: [documents]
       operationId: listTrustKeyPurposes
       summary: The separated key-purpose register (purposes and status only, no key material)
+      description: |
+        Lists every separated signing key purpose with its status and rotation facts.
+        Purposes and status only: no key material, private or public, is ever returned.
       x-db-path: trust_key_purposes
       responses:
         '200': { description: The key purposes. }
@@ -14977,6 +14980,10 @@ paths:
       tags: [documents]
       operationId: listTrustEvidence
       summary: Hash-chained trust evidence of one document, with whole-chain verification
+      description: |
+        Returns the hash-chained trust evidence entries of one document (by kind and
+        reference) together with the whole-chain verification verdict, so a reader can
+        prove the evidence was not altered after it was recorded.
       x-db-path: trust_evidence_verify
       parameters:
         - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
