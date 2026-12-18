@@ -337,6 +337,7 @@ import {
   setFbud,
   setPerf,
   setMapGoogleKey,
+  setMapGoogleKeyVersion,
   setPC,
   setScoreCfg,
   setScoreAdj,
@@ -3919,7 +3920,7 @@ export const settingsHandlers = [
     else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
     if (errs.length) return fields(...errs);
     setMapGoogleKey(b.clear === true ? false : true);
-    mapGoogleKeyVersion += 1;
+    setMapGoogleKeyVersion(mapGoogleKeyVersion + 1);
     save();
     return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
   }),
@@ -4127,7 +4128,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ period: string; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (!frozen.some((f) => f.period === b.period)) { setFrozen([...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]; return HttpResponse.json({ period: b.period, written: 1, skipped: 0 })); }
+    if (!frozen.some((f) => f.period === b.period)) { setFrozen([...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]); return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
     return HttpResponse.json({ period: b.period, written: 0, skipped: 1 });
   }),
   http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {

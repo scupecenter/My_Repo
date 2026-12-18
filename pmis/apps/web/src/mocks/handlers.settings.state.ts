@@ -1496,6 +1496,7 @@ export const setPmfEntries = (v: typeof pmfEntries) => { pmfEntries = v; };
 export const setFbud = (v: typeof fbud) => { fbud = v; };
 export const setPerf = (v: typeof perf) => { perf = v; };
 export const setMapGoogleKey = (v: typeof mapGoogleKey) => { mapGoogleKey = v; };
+export const setMapGoogleKeyVersion = (v: typeof mapGoogleKeyVersion) => { mapGoogleKeyVersion = v; };
 export const setPC = (v: typeof PC) => { PC = v; };
 export const setScoreCfg = (v: typeof scoreCfg) => { scoreCfg = v; };
 export const setScoreAdj = (v: typeof scoreAdj) => { scoreAdj = v; };

@@ -6,7 +6,7 @@ import { App } from './App';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { ChangePreviewProvider } from './components/ChangePreview';
-import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
+import { applyLocale, applyTheme, currentLocale, currentTheme, ensureLocale } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -24,6 +24,15 @@ applyMobilePerfProfile();
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 
 async function boot() {
+  // The language catalogues are lazy chunks (SKILLS-FIX-20261218-18); load the saved language
+  // before first render so no screen paints in the wrong language or with raw keys. A failed
+  // chunk (for example a stale index.html after a deploy) falls back to the other language and
+  // still renders, rather than leaving a blank page.
+  try {
+    await ensureLocale(currentLocale());
+  } catch {
+    await ensureLocale(currentLocale() === 'ar' ? 'en' : 'ar').catch(() => undefined);
+  }
   // Swap mocks for the real API with VITE_USE_MOCKS=false (see README).
   if (import.meta.env.VITE_USE_MOCKS === 'true') {
     const { worker } = await import('./mocks/browser');
