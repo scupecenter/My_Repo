@@ -151,7 +151,6 @@ export class AlertRulesService extends RuleSaveService<typeof bodySchema> {
           { kind: 'pmo_benefits_review_due', params: ['value', 'window_days', 'op', 'pending_minutes', 'cooldown_hours', 'channels'] },
           { kind: 'pmo_budget_overrun', params: ['metric', 'scope', 'op', 'value', 'pending_minutes', 'cooldown_hours', 'channels'] },
           { kind: 'pmo_capacity_crisis', params: ['metric', 'scope', 'op', 'value', 'pending_minutes', 'cooldown_hours', 'channels'] },
-          { kind: 'company_doc_expiry', params: [] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
