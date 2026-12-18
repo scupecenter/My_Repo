@@ -47468,6 +47468,38 @@ export interface components {
             can_hold_matrix_levels: boolean;
             reason: components["schemas"]["Reason"];
         };
+        DispatchSkillsState: {
+            /** @description user id to the skill codes the person has (2070). */
+            user_skills: {
+                [key: string]: string[];
+            };
+            updated_at?: string;
+            updated_by?: string;
+            version: number;
+        };
+        DispatchSkillsInput: {
+            user_skills: {
+                [key: string]: string[];
+            };
+            reason: string;
+        };
+        AssignSuggestion: {
+            /** @description The skill the task's capacity-plan effort row names (2070); null for records and when no effort row exists. */
+            task_skill?: string | null;
+            candidates: {
+                /** Format: uuid */
+                user_id: string;
+                user_name: string;
+                /** @description The person lists the task skill; null when no skill is known. */
+                skill_match?: boolean | null;
+                open_load: number;
+                suggested: boolean;
+            }[];
+            description_en?: string;
+            description_ar?: string;
+            default_region_ids?: "all" | unknown[];
+            default_module_keys?: "all" | unknown[];
+        };
         RolePatch: {
             /** @description 0.15.500 (0500, D51). Changes the code; built-in codes are locked (422), a duplicate is 409. */
             code?: string;

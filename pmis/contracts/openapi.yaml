@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2070 (2026-11-28): the dispatch suggestion (work list N-098; migration 2070, mirror `db/sql/2070_dispatch_suggest.sql`; spec `docs/specs/dispatch-suggest.md`), stacked on the assignment rules of 0.15.481. Additive, read-only doors, no state change. `GET`/`PUT /settings/assignment-rules/skills` (System Admin; the guarded setting `dispatch.skills` = {"user_skills": {user_id: [skill_code, ...]}}, If-Match, reason, audit `dispatch_skills_update`; skill codes reuse the capacity-plan catalogue when it exists): the skills a person has. `GET /settings/assignment-rules/suggest/task/{task_id}` and `GET /settings/assignment-rules/suggest/record/{record_id}` (kind query): the people eligible for that level right now (region, matrix and grants already applied), each with `skill_match` (the person lists the skill the task's effort row names; null when no skill is known, records never carry one) and `open_load` (open balls pinned to the person), ranked skill first then lightest load, the first flagged `suggested`; at most 5. The caller must be eligible for the level or a System Admin. A suggestion never assigns: the rule pick stays the only automatic pin. No grant, role or permission change.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -65236,6 +65237,61 @@ components:
               items: { $ref: '#/components/schemas/ModuleKey' }
         can_hold_matrix_levels: { type: boolean }
         reason: { $ref: '#/components/schemas/Reason' }
+    DispatchSkillsState:
+      type: object
+      required: [user_skills, version]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+          description: user id to the skill codes the person has (2070).
+        updated_at: {type: string}
+        updated_by: {type: string}
+        version: {type: integer}
+    DispatchSkillsInput:
+      type: object
+      required: [user_skills, reason]
+      properties:
+        user_skills:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+        reason: {type: string, maxLength: 300}
+    AssignSuggestion:
+      type: object
+      required: [candidates]
+      properties:
+        task_skill:
+          type: [string, 'null']
+          description: The skill the task's capacity-plan effort row names (2070); null for records and when no effort row exists.
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [user_id, user_name, open_load, suggested]
+            properties:
+              user_id: {type: string, format: uuid}
+              user_name: {type: string}
+              skill_match:
+                type: [boolean, 'null']
+                description: The person lists the task skill; null when no skill is known.
+              open_load: {type: integer}
+              suggested: {type: boolean}
+        description_en: { type: string }
+        description_ar: { type: string }
+        default_region_ids:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+        default_module_keys:
+          oneOf:
+            - type: string
+              const: all
+            - type: array
     RolePatch:
       type: object
       minProperties: 1

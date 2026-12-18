@@ -391,6 +391,8 @@ describe('hybrid mode list', () => {
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
       'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings',
       'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview',
+      'GET /settings/assignment-rules/skills', 'PUT /settings/assignment-rules/skills', 'GET /settings/assignment-rules/suggest',
+      'GET /settings/assignment-rules/suggest/record/:record_id',
       'GET /me/link-proposals', 'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss',
       'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
       'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index',
