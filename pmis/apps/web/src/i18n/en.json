@@ -3347,8 +3347,26 @@
     "dash_tabs_none": "Choose at least one tab.",
     "hide_msg": "Hide Messages and Inbox from the menu",
     "dash_hint": "Default: all tabs, nothing hidden. A user with several roles gets the tabs of all of them. This does not change any permission.",
+    "responsibilities": "Responsibilities",
+    "responsibilities_title": "Responsibilities of {{name}}",
+    "responsibilities_none": "This role has no default profile, so it carries no responsibilities yet.",
+    "responsibilities_profile": "Default profile",
+    "responsibilities_module": "Module",
+    "responsibilities_actions": "Actions",
+    "responsibilities_screens": "Screens",
+    "responsibilities_rights": "Rights",
+    "responsibilities_owner": "Owner role",
+    "responsibilities_close": "Close",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "impact": "Impact",
+    "impact_title": "Impact of {{name}}",
+    "impact_counts": "{{active}} active assignment(s), {{open}} open, {{users}} user(s).",
+    "impact_can_delete": "Nothing references this position: it can be deleted safely.",
+    "impact_cannot_delete": "Assignments reference this position: it cannot be deleted. Disable it from Edit instead; existing assignments never change silently.",
+    "delete": "Delete position",
+    "delete_reason": "Reason for deletion",
+    "deleted": "Position deleted."
   },
   "groups": {
     "ends_on": "Ends on",
@@ -4048,7 +4066,14 @@
     "text_title": "Notice title (admins)",
     "text_body": "Notice text (admins)",
     "text_granted": "Notice to the requester: granted",
-    "text_declined": "Notice to the requester: declined"
+    "text_declined": "Notice to the requester: declined",
+    "one_click_title": "One-click grant",
+    "one_click_note": "When on, an admin grants View on the requested module to a profile in one click, and the request is marked granted. Off by default; changing it needs a reason and is audited.",
+    "one_click_edit": "Change",
+    "one_click_enabled": "Allow one-click grant",
+    "one_click_notify": "Tell the requester when granted",
+    "one_click_on": "One-click grant is on.",
+    "one_click_off": "One-click grant is off."
   },
   "teamCal": {
     "toggle": "Show the team's planned tasks",
@@ -5169,6 +5194,14 @@
     "precondition_failed": "Changed by someone else"
   },
   "profiles": {
+    "impact": "Impact",
+    "impact_title": "Impact of {{name}}",
+    "impact_counts": "{{grants}} grant(s), default of {{roles}} role(s), {{active}} active assignment(s), {{users}} user(s), {{rules}} field rule(s).",
+    "impact_can_delete": "Nothing references this profile: it can be deleted safely.",
+    "impact_cannot_delete": "Assignments, a role default or field rules reference this profile: it cannot be deleted. Disable it from Edit instead; existing assignments never change silently.",
+    "delete": "Delete profile",
+    "delete_reason": "Reason for deletion",
+    "deleted": "Profile deleted.",
     "title": "Permission profiles",
     "subtitle": "Named permission grids that can be applied to many assignments.",
     "new": "New profile",
@@ -11964,8 +11997,8 @@
     "sahara": "Sahara",
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme.",
-    "primer": "Primer",
-    "primer_desc": "Primer palette over the same foundation: a light sidebar and blue accent, with a true dark theme."
+    "carbon": "Carbon",
+    "carbon_desc": "IBM Carbon for dense enterprise data: tables, menus, fields and IBM Plex type, light and dark."
   },
   "apitokens": {
     "title": "API tokens",
@@ -17021,7 +17054,27 @@
       "instantiated": "Report created from the template.",
       "versions": "Versions",
       "uses": "Reports created from it"
-    }
+    },
+    "pack": "Pack",
+    "pack_archive": "Pack archive",
+    "pack_archive_empty": "No archived packs yet.",
+    "pack_archive_search": "Search packs",
+    "pack_as_of": "As of",
+    "pack_compare_a": "Compare version",
+    "pack_compare_b": "with version",
+    "pack_compare_pick": "Pick a version",
+    "pack_compare_summary": "{{total}} changes, {{major}} major",
+    "pack_format": "Format",
+    "pack_from": "From",
+    "pack_kind": "Kind",
+    "pack_resend": "Re-send this pack",
+    "pack_resend_reason": "A reason of at least 3 characters is needed to re-send a pack.",
+    "pack_resent": "The pack is being re-sent.",
+    "pack_scope": "Scope",
+    "pack_scope_all": "All scopes",
+    "pack_to": "To",
+    "pack_version": "Version",
+    "pack_version_detail": "Pack version"
   },
   "health": {
     "title": "System health",
