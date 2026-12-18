@@ -259,3 +259,20 @@ BEGIN
       report_layout_designs_json(text), report_layout_design_save(text, jsonb, jsonb, boolean), report_layout_design_delete(text, boolean) TO pmis_app;
   END IF;
 END $$;
+
+-- 10. the central settings registry declaration (9639): reports.designer declared once with its seed
+-- default, global scope, owner door, screen, editor labels, audit policy and consumers, so the
+-- completeness check stays empty. No default changes; an admin-set value is never touched.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('reports.designer', 'reports', 'object', '{"version": 1, "enabled": false, "enabled_roles": [], "default_template": "executive-cover", "templates": [{"key": "executive-cover", "name_en": "Executive cover", "name_ar": "غلاف تنفيذي", "elements": [{"kind": "header", "grid_row": 1, "grid_col": 1, "col_span": 12, "row_span": 1, "z_index": 0, "text": ""}, {"kind": "logo", "grid_row": 1, "grid_col": 11, "col_span": 2, "row_span": 1, "z_index": 1, "src": ""}, {"kind": "table", "grid_row": 2, "grid_col": 1, "col_span": 12, "row_span": 6, "z_index": 0, "source": ""}, {"kind": "footer", "grid_row": 8, "grid_col": 1, "col_span": 12, "row_span": 1, "z_index": 0, "text": ""}]}]}'::jsonb, 'admin_set_reports_designer', '/reports/designer', 'Report layout designer (10280): the settings-panel designer switch (off by default), the roles it is enabled for, the default template and the ready-made templates. Changed only through admin_set_reports_designer.',
+   'report designer settings panel (10280): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled","enabled_roles","default_template","templates"]}'::jsonb, '{"control":"json","section":"data/report-designer","label_en":"Report layout designer","label_ar":"مصمم تخطيط التقارير","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/reports/designer","en":"Report designer settings panel","ar":"لوحة إعدادات مصمم التقارير"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- 11. the reset owner reads and marks the KEEP table (0152 pattern), so a real reset is not refused.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.report_layout_designs TO pmis_reset_owner;
+  END IF;
+END $$;
