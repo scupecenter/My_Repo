@@ -453,8 +453,13 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
       if (code !== 0) return { ok: false, reason: 'invalid', detail: 'The user name or the password is not correct.' };
       if (!entry || !firstValue(entry, cfg.email_attribute)) {
         // Direct mode has no entry yet; search mode may have hidden attributes from the service account.
-        const read = await conn.search(dn, 0, '(objectClass=*)', wanted, 1).catch(() => null);
-        if (read?.entries[0]) entry = read.entries[0];
+        // No silent swallow: a failed entry read is unavailable (fail closed, audited by the
+        // caller), never a sign-in with silently missing attributes.
+        const read = await conn.search(dn, 0, '(objectClass=*)', wanted, 1);
+        if (read.code !== 0 && read.code !== 4) {
+          return { ok: false, reason: 'unavailable', detail: `The LDAP entry read failed (result code ${read.code}). Check the LDAP settings.` };
+        }
+        if (read.entries[0]) entry = read.entries[0];
       }
       const groups = new Set<string>();
       if (cfg.group_sync_enabled) {
@@ -465,12 +470,15 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
             .split('{dn}').join(ldapEscapeFilter(dn))
             .split('{username}').join(ldapEscapeFilter(user));
           const nameAttr = (cfg.group_name_attribute || 'cn').trim() || 'cn';
-          const found = await conn.search(groupBase, 2, filter, [nameAttr], 100).catch(() => null);
-          if (found && (found.code === 0 || found.code === 4)) {
-            for (const g of found.entries) {
-              const name = firstValue(g, nameAttr) || ldapGroupNamesFromMemberOf([g.dn])[0] || '';
-              if (name) groups.add(name);
-            }
+          // Group sync is on: a failed group search must not pass as "no groups" (that would
+          // silently strip group-derived access). Fail closed as unavailable instead.
+          const found = await conn.search(groupBase, 2, filter, [nameAttr], 100);
+          if (found.code !== 0 && found.code !== 4) {
+            return { ok: false, reason: 'unavailable', detail: `The LDAP group search failed (result code ${found.code}). Check the LDAP settings.` };
+          }
+          for (const g of found.entries) {
+            const name = firstValue(g, nameAttr) || ldapGroupNamesFromMemberOf([g.dn])[0] || '';
+            if (name) groups.add(name);
           }
         }
       }

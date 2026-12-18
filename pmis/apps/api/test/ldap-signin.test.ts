@@ -95,6 +95,10 @@ beforeAll(async () => {
           sock.write(msg(p.id, result(0x61, ok ? 0 : 49)));
         } else if (p.opTag === 0x63) { // SearchRequest
           const searchBase = p.children[0]!.value.toString('utf8');
+          if (searchBase === 'ou=broken,dc=x') {
+            sock.write(msg(p.id, result(0x65, 32))); // no such object: the group search itself fails
+            return;
+          }
           if (searchBase === 'ou=groups,dc=x') {
             sock.write(entry(p.id, 'cn=Ops,ou=groups,dc=x', { cn: ['Ops'] }));
           } else {
@@ -138,6 +142,12 @@ describe('LDAP sign-in flows against a fake directory (9632)', () => {
   it('a wrong password is the plain invalid answer', async () => {
     const r = await ldapAuthenticate(live(), 'john', 'wrong-password');
     expect(r).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+
+  it('a failed group search is unavailable, never a silent sign-in with no groups', async () => {
+    const r = await ldapAuthenticate({ ...live(), group_base_dn: 'ou=broken,dc=x' }, 'john', 'john-password');
+    expect(r).toMatchObject({ ok: false, reason: 'unavailable' });
+    if (!r.ok) expect(r.detail).toContain('group search failed');
   });
 
   it('direct bind through the DN template reads the entry and groups', async () => {
