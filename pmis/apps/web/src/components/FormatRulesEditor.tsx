@@ -78,7 +78,7 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
               <select className="input w-auto py-1 text-sm" aria-label={t('fmt.context')} data-testid={`${testid}-ctx`} value={ctx} onChange={(e) => setCtx(e.target.value)}>
                 <option value="">{t('fmt.context_pick')}</option>
                 {ragCtxs.map((x: RagContext) => <option key={x.code} value={x.code}>{i18n.language === 'ar' ? x.label_ar : x.label_en}{x.enabled ? '' : ` (${t('fmt.context_off')})`}</option>)}
-              </select>
+            </Select>
             )}
             {needsValue(opNow) && (c?.options && (opNow === 'eq' || opNow === 'ne')
               ? <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
