@@ -54,7 +54,7 @@ describe('POST /assignments/bulk-assign', () => {
     // the same role again for 3 of them and for 2 new people: the 3 are skipped, the 2 are created
     const fresh = [await pending(), await pending()];
     const again = await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [...people.slice(0, 3), ...fresh]));
-    expect(again.status).toBe(200);
+    expect(again.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(again.body.done).toHaveLength(2);
     expect(again.body.skipped.map((x: { ref: string }) => x.ref).sort()).toEqual(people.slice(0, 3).map((u) => `${u.id}:${s.role}`).sort());
     expect(again.body.skipped.every((x: { code: string }) => x.code === 'already_assigned')).toBe(true);
@@ -72,7 +72,7 @@ describe('POST /assignments/bulk-assign', () => {
     const rowsBefore = await count(rowsSql, [s.role]);
     const auditBefore = await count(auditSql, [s.admin.id]);
     const res = await s.api.call('post', '/assignments/bulk-assign', { ...assignBody(s, people), dry_run: true });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(res.body.dry_run).toBe(true);
     expect(res.body.done).toHaveLength(2);
     expect(res.body.skipped).toEqual([expect.objectContaining({ ref: `${people[0]!.id}:${s.role}`, code: 'already_assigned' })]);
@@ -122,7 +122,7 @@ describe('POST /assignments/bulk-assign', () => {
     const res = await api.call('post', '/assignments/bulk-assign', {
       user_ids: [person.id, randomUUID()], role_ids: [bare, randomUUID()], defaults: { permission_level: 'view' }, reason: 'no defaults',
     });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(res.body.done).toEqual([]);
     const byRef = Object.fromEntries(res.body.failed.map((f: { ref: string; code: string }) => [f.ref, f.code]));
     expect(byRef[`${person.id}:${bare}`]).toBe('validation_failed');
@@ -180,7 +180,7 @@ describe('POST /assignments/bulk-assign', () => {
     const s = await setup();
     const person = await pending();
     const res = await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [s.admin, person]));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(res.body.failed).toEqual([expect.objectContaining({ ref: `${s.admin.id}:${s.role}`, code: 'self_beneficiary' })]);
     expect(res.body.done).toHaveLength(1);
     expect(await count('SELECT count(*) AS n FROM user_role_assignments WHERE user_id = $1', [s.admin.id])).toBe(0);
@@ -326,7 +326,7 @@ describe('POST /assignments/bulk-update', () => {
 
     const patch = { permission_level: 'approve', region_ids: [2, 6], module_keys: ['sites', 'warehouse'], valid_to: '2031-01-01T00:00:00Z' };
     const res = await s.api.call('post', '/assignments/bulk-update', { items: rows.map((r) => ({ id: r.id, version: r.version })), patch, reason: 'promotion' });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(207) // partial bulk outcome: 207, never a silent 200;
     expect(res.body.done).toHaveLength(2);
     expect(res.body.failed).toEqual([expect.objectContaining({ ref: rows[2]!.id, code: 'precondition_failed' })]);
     const after = (await s.api.call('get', `/users/${people[0]!.id}/assignments`)).body.items[0];

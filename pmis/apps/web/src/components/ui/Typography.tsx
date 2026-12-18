@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 
-/** Adapted Primer foundation: heading and text on the existing type scale and Cairo font.
+/** Adapted Carbon foundation: heading and text on the existing type scale and IBM Plex Sans Arabic font.
  *  `as` picks the semantic level independently of the visual size, so document outline and
  *  look never fight; Arabic line height stays the html[lang=ar] rule in index.css. */
 type HeadingSize = 'xl' | 'lg' | 'md' | 'sm';
