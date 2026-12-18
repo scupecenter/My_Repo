@@ -23,6 +23,7 @@ export interface FieldMovementDraft {
   site_id: string;
   remark?: string;
   lines: { item_id: string; qty: number; item_label?: string }[];
+}
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 type FieldActionState = 'waiting' | 'attention' | 'done';
 
@@ -56,7 +57,7 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
-""  // warehouse note
+  // warehouse note (ENG-6)
   movement?: FieldMovementDraft;
   // field form (0.15.1496): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
   siteId?: string;

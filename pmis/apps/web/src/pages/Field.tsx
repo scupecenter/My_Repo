@@ -35,7 +35,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * record on the server is still the version read on the device; a task already submitted is done with a note. Lists are read online and kept on the device
  * (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'forms' | 'records' | 'stock', 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'records' | 'stock' | 'queue';
 
 /** FT-01: the register field types the offline form can type (the same set TaskRegisterFields.tsx edits inline). Anything else is left out of the form. */
 const EDITABLE_FIELD_TYPES = ['text', 'number', 'date', 'list', 'yes_no'];
