@@ -27968,6 +27968,7 @@ export interface paths {
         /**
          * New version of an approved record (state `entry`)
          * @description Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
+         *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
          *     force until the new one is approved (R9, RE-03). power and fiber: a new request is a new version of the site's record (Q55).
          *     Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
          */
@@ -55574,6 +55575,7 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
+            /** @description 0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). Fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
             procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
@@ -55694,6 +55696,7 @@ export interface components {
             /** @description ETag (If-Match). */
             version: number;
         };
+        /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
@@ -59583,12 +59586,14 @@ export interface components {
             available: boolean;
             /** @description The active, not cancelled sites with the scope. */
             in_scope: number | null;
+            /** @description power only: power_on_date set; null in the fiber part. */
             powered: number | null;
             /** @description HLC only: in_service_date set; null in the GECOL part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
+            /** @description power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
             civil_ready_no_power: number | null;
             /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
             installed_not_in_service: number | null;
