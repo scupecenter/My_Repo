@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +14,7 @@ import { useSettingsPageBar } from './SettingsShell';
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
 /**
- * Settings > Data > Training mode (N-095, a reading to confirm with Ahmed; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
+ * Settings > Data > Training mode (N-095, a reading to confirm with the owner; migration 0829, contract 0.15.829). A switch that shows a "Training mode" banner on every screen,
  * with an optional text in English and Arabic. It changes nothing else: no data is separated, no mail or notification is changed, no permission moves. A System Admin
  * changes it with a reason and a step-up (audited).
  */
@@ -35,12 +37,10 @@ export function TrainingModeSettings() {
     <section className="card space-y-4 p-4" data-testid="page-training-mode">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><GraduationCap size={16} aria-hidden />{t('training.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="training-on" disabled={ro} checked={v.on} onChange={(e) => patch({ on: e.target.checked })} />
-        <span><span className="font-semibold">{t('training.on')}</span><span className="block text-xs text-mute">{t('training.on_note')}</span></span>
-      </label>
+      <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
           <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>
@@ -53,7 +53,7 @@ export function TrainingModeSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="training-readonly">{t('training.readonly')}</p>
-        : inShell ? null : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="training-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('training.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
