@@ -8,9 +8,9 @@
  * Accessibility basics are declared `locked`: they are listed so nobody
  * re-adds them as a switch, and they can never be turned off.
  */
-export type UiSettingScope = 'server' | 'device' | 'locked';
+type UiSettingScope = 'server' | 'device' | 'locked';
 
-export interface UiSettingDef {
+interface UiSettingDef {
   /** Stable key, unique across the registry. */
   key: string;
   scope: UiSettingScope;
@@ -86,4 +86,3 @@ export const uiSetting = (key: string): UiSettingDef | undefined => UI_SETTINGS_
 /** The switchable device extras, in registry order (the Settings card renders exactly these). */
 export const UI_EXTRA_DEFS: readonly UiSettingDef[] = UI_SETTINGS_REGISTRY.filter((d) => d.key.startsWith('extra.'));
 export const uiExtraKey = (d: UiSettingDef): string => d.key.slice('extra.'.length);
-export const isLockedUiSetting = (key: string): boolean => uiSetting(key)?.scope === 'locked';

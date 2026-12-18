@@ -19,6 +19,7 @@ const ALLOW = new Set([
   'apps/web/src/styles/tokens.css',
   'apps/web/src/components/ui/CARBON.md',
   'apps/api/src/settings/ui-identity.service.ts',
+  'apps/web/src/api/schema.d.ts', // generated contract; historical design description only
   'design/tokens.css',
 ]);
 const SKIP = /(^|\/)(node_modules|dist)(\/|$)|package-lock\.json$|i18n\/(ar|en)\.json$/;
