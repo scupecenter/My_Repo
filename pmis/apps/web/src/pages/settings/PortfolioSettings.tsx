@@ -60,7 +60,7 @@ export function PortfolioSettings() {
         label={t("ui.guard_settings")}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { enabled: cur, reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))}
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="portfolio-settings-save"
         disabled={!changed}

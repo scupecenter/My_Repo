@@ -92,7 +92,7 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
         {bool('notify_on_complete', t('clientSetup.notify_on_complete'))}
       </div>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid={`${P}-settings-save`} disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid={`${P}-settings-save`} disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid={`${P}-readonly`}>{t('clientSetup.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid={`${P}-settings-dialog`} title={t('clientSetup.import_title')}
@@ -122,9 +122,9 @@ function RunView({ run }: { run: ClientImportRun }) {
         {' · '}<span className="chip" data-testid={`${P}-run-status`}>{label('run_status', run.status)}</span>
       </p>
       <div className="flex flex-wrap gap-2">
-        {run.status === 'previewed' && <button className="btn btn-accent" data-testid={`${P}-apply`} onClick={() => setDialog('apply')}>{t('clientSetup.apply')}</button>}
-        {run.status === 'applied' && <button className="btn" data-testid={`${P}-undo`} onClick={() => setDialog('undo')}>{t('clientSetup.undo')}</button>}
-        <button className="btn" data-testid={`${P}-report`} onClick={() => { void downloadClientImportReport(run.id).catch((e: unknown) => toast(errText(e, t))); }}>{t('clientSetup.report')}</button>
+        {run.status === 'previewed' && <button type="button" className="btn btn-accent" data-testid={`${P}-apply`} onClick={() => setDialog('apply')}>{t('clientSetup.apply')}</button>}
+        {run.status === 'applied' && <button type="button" className="btn" data-testid={`${P}-undo`} onClick={() => setDialog('undo')}>{t('clientSetup.undo')}</button>}
+        <button type="button" className="btn" data-testid={`${P}-report`} onClick={() => { void downloadClientImportReport(run.id).catch((e: unknown) => toast(errText(e, t))); }}>{t('clientSetup.report')}</button>
       </div>
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -285,7 +285,7 @@ export function ClientSetupMigrationImport() {
             </ul>
           </fieldset>
         )}
-        <button className="btn btn-accent" data-testid={`${P}-preview`} disabled={!canPreview} onClick={() => setOpen(true)}>{t('clientSetup.preview')}</button>
+        <button type="button" className="btn btn-accent" data-testid={`${P}-preview`} disabled={!canPreview} onClick={() => setOpen(true)}>{t('clientSetup.preview')}</button>
         {open && file && format && (
           <FormDialog open onClose={() => setOpen(false)} testid={`${P}-preview-dialog`} title={t('clientSetup.preview')}
             busy={preview.isPending} error={preview.isError ? errText(preview.error, t) : null}
@@ -309,7 +309,7 @@ export function ClientSetupMigrationImport() {
                   <span className="chip">{label('run_status', r.status)}</span>
                   <span>{t(`clientSetup.entity_${r.entity}`)}</span>
                   <span className="text-mute">{r.source_name} · {r.file_name} · {new Date(r.created_at).toLocaleString()}</span>
-                  <button className="btn px-2 py-0.5 text-xs" data-testid={`${P}-open-${r.id}`} onClick={() => setSelectedId(r.id)}>{t('clientSetup.open_run')}</button>
+                  <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`${P}-open-${r.id}`} onClick={() => setSelectedId(r.id)}>{t('clientSetup.open_run')}</button>
                 </li>
               ))}
             </ul>

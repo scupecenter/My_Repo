@@ -58,7 +58,7 @@ function SettingsCard({ cur }: { cur: CommercialChecklistSettings }) {
         </label>
       </div>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid={`${P}-settings-save`} disabled={strip(draft) === strip(cur)} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid={`${P}-settings-save`} disabled={strip(draft) === strip(cur)} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid={`${P}-readonly`}>{t('clientSetup.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid={`${P}-settings-dialog`} title={t('clientSetup.checklist_title')}
@@ -127,7 +127,7 @@ function StepRow({ item }: { item: ChecklistItem }) {
         {item.verify.detail && <p className="text-xs text-mute">{item.verify.detail}</p>}
       </td>
       <td className="p-2">
-        <button className="btn px-2 py-1 text-xs" data-testid={`${P}-save-${item.step_key}`} disabled={!dirty} onClick={() => setOpen(true)}>{t('clientSetup.save_step')}</button>
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${P}-save-${item.step_key}`} disabled={!dirty} onClick={() => setOpen(true)}>{t('clientSetup.save_step')}</button>
         {open && (
           <FormDialog open onClose={() => setOpen(false)} testid={`${P}-step-dialog-${item.step_key}`} title={title}
             busy={patch.isPending} error={patch.isError ? errText(patch.error, t) : null}
@@ -170,14 +170,14 @@ function AddStep({ allowCustom }: { allowCustom: boolean }) {
             {field('description_ar', t('clientSetup.description_ar'))}
             {field('sort_order', t('clientSetup.sort_order'))}
           </div>
-          <button className="btn btn-accent" data-testid={`${P}-add-save`}
+          <button type="button" className="btn btn-accent" data-testid={`${P}-add-save`}
             disabled={!form.step_key.trim() || !form.title_en.trim() || !form.title_ar.trim()} onClick={() => setDialog('add')}>
             {t('clientSetup.add_step')}
           </button>
         </>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn" data-testid={`${P}-reset`} onClick={() => setDialog('reset')}>{t('clientSetup.reset')}</button>
+        <button type="button" className="btn" data-testid={`${P}-reset`} onClick={() => setDialog('reset')}>{t('clientSetup.reset')}</button>
         <p className="text-xs text-mute">{t('clientSetup.reset_note')}</p>
       </div>
       {dialog && (

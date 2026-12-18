@@ -111,7 +111,7 @@ export function MilestoneWeightSuggestionSettings() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="ms-weight-suggestion-save"
         disabled={!draft || !changed}

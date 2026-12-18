@@ -53,8 +53,8 @@ export function HistoricalWaiver() {
       </div>
       {w.can_manage ? (
         w.open
-          ? <button className="btn btn-danger" data-testid="hw-close" onClick={() => { set.reset(); setDialog('close'); }}>{t('hw.close')}</button>
-          : <button className="btn btn-accent" data-testid="hw-open" onClick={() => { set.reset(); setDialog('open'); }}>{t('hw.open')}</button>
+          ? <button type="button" className="btn btn-danger" data-testid="hw-close" onClick={() => { set.reset(); setDialog('close'); }}>{t('hw.close')}</button>
+          : <button type="button" className="btn btn-accent" data-testid="hw-open" onClick={() => { set.reset(); setDialog('open'); }}>{t('hw.open')}</button>
       ) : <p className="text-sm text-mute" data-testid="hw-admin-only">{t('hw.admin_only')}</p>}
       {dialog === 'open' && (
         <FormDialog open onClose={() => setDialog(null)} testid="hw-open-dialog" title={t('hw.open_title')} busy={set.isPending} disabled={!cutoff}

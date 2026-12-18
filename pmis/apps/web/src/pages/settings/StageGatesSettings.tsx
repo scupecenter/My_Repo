@@ -88,7 +88,7 @@ export function StageGatesSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="stage-gates-readonly">{t('stageGates.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="stage-gates-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="stage-gates-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate(
           { target_level: v, reason, version: cur.version },

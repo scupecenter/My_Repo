@@ -146,7 +146,7 @@ export function CapacitySettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="capset-readonly">{t('capset.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="capset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="capset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="capset-dialog" title={t('capset.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} onSubmit={save}>

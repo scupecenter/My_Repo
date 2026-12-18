@@ -41,7 +41,7 @@ export function ApprovalLimits() {
             </select>
             <input className="input w-32" type="number" min={0} dir="ltr" aria-label={t('approvalLimits.max')} placeholder={t('approvalLimits.max')} disabled={!cur.can_edit} value={r.max_amount} onChange={(e) => edit(i, { max_amount: Number(e.target.value) })} />
             <input className="input" dir="ltr" aria-label={t('approvalLimits.field')} placeholder={t('approvalLimits.field')} disabled={!cur.can_edit} value={r.amount_field} onChange={(e) => edit(i, { amount_field: e.target.value })} />
-            {cur.can_edit && <button className="btn" data-testid={`approval-limit-remove-${i}`} onClick={() => setDraft(rows.filter((_, k) => k !== i))}>{t('common.remove')}</button>}
+            {cur.can_edit && <button type="button" className="btn" data-testid={`approval-limit-remove-${i}`} onClick={() => setDraft(rows.filter((_, k) => k !== i))}>{t('common.remove')}</button>}
           </li>
         ))}
       </ul>
@@ -49,8 +49,8 @@ export function ApprovalLimits() {
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, rows }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {cur.can_edit && (
         <div className="flex gap-2">
-          <button className="btn" data-testid="approval-limits-add" onClick={() => setDraft([...rows, { ...EMPTY }])}>{t('approvalLimits.add')}</button>
-          <button className="btn btn-accent" data-testid="approval-limits-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="approval-limits-add" onClick={() => setDraft([...rows, { ...EMPTY }])}>{t('approvalLimits.add')}</button>
+          <button type="button" className="btn btn-accent" data-testid="approval-limits-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         </div>
       )}
       {open && (

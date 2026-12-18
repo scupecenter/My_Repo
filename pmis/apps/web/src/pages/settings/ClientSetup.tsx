@@ -115,7 +115,7 @@ export function ClientBrandingSettings() {
       </div>
       {updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(updated_at, i18n.language), who: updated_by?.display_name ?? '' })}</p>}
       {!valid && <p className="text-xs text-lateInk" role="alert" data-testid="client-branding-invalid">{t('clientSetup.name_required')}</p>}
-      {!dis && <button className="btn btn-accent" data-testid="client-branding-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!dis && <button type="button" className="btn btn-accent" data-testid="client-branding-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="client-branding-dialog" title={t('clientSetup.branding_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -203,7 +203,7 @@ export function ClientTrialSettings() {
       <Check testid="client-trial-show-banner" label={t('clientSetup.show_banner')} value={v.show_banner} disabled={dis} onChange={(x) => patch({ show_banner: x })} />
       <p className="text-xs text-mute">{t('clientSetup.demo_note')}</p>
       {cur.updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(cur.updated_at, i18n.language), who: cur.updated_by?.display_name ?? '' })}</p>}
-      {!dis && <button className="btn btn-accent" data-testid="client-trial-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!dis && <button type="button" className="btn btn-accent" data-testid="client-trial-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="client-trial-dialog" title={t('clientSetup.trial_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -300,7 +300,7 @@ export function ClientFooterSettings() {
       </div>
       {cur.updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(cur.updated_at, i18n.language), who: cur.updated_by?.display_name ?? '' })}</p>}
       {!valid && <p className="text-xs text-lateInk" role="alert" data-testid="system-footer-invalid">{t('systemFooter.invalid')}</p>}
-      {!dis && <button className="btn btn-accent" data-testid="system-footer-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!dis && <button type="button" className="btn btn-accent" data-testid="system-footer-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="system-footer-dialog" title={t('systemFooter.settings_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

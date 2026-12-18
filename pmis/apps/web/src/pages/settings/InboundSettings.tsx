@@ -95,7 +95,7 @@ export function InboundSettings() {
         <p className="text-xs text-mute">{t("inbound.note")}</p>
         <p className="mono text-xs" dir="ltr">POST /api/v1/inbound/&lt;code&gt;</p>
         <p className="mono text-xs" dir="ltr">X-GSDN-Key · X-GSDN-Timestamp · X-GSDN-Nonce · X-GSDN-Signature = sha256=HMAC(secret, timestamp.nonce.body)</p>
-        <button className="btn btn-accent" data-testid="inbound-add" onClick={() => openSource(null)}>{t("inbound.add")}</button>
+        <button type="button" className="btn btn-accent" data-testid="inbound-add" onClick={() => openSource(null)}>{t("inbound.add")}</button>
         {sources.length === 0 && <p className="text-sm text-mute">{t("inbound.none")}</p>}
       </fieldset>
 
@@ -107,20 +107,20 @@ export function InboundSettings() {
           <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-on-${s.code}`} checked={s.enabled} onChange={(e) => flip(s, { enabled: e.target.checked })} />{t("inbound.enabled")}</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-dry-${s.code}`} checked={s.dry_run} onChange={(e) => flip(s, { dry_run: e.target.checked })} />{t("inbound.dry_run")}</label>
-            <button className="btn" onClick={() => openSource(s)}>{t("inbound.edit")}</button>
-            <button className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
-            <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
-            <button className="btn" data-testid={`inbound-pull-${s.code}`} onClick={() => { setPf({ url: s.pull_url ?? "", interval: String(s.pull_interval_min ?? 60), token: "", clear: false }); setDlg({ t: "pull", src: s }); }}>{t("inbound.pull")}</button>
-            <button className="btn" data-testid={`inbound-mode-${s.code}`} onClick={() => { setModeV({ mode: s.mode, match: s.match_field ?? "" }); setDlg({ t: "mode", src: s }); }}>{t("inbound.mode")}</button>
-            <button className="btn" data-testid={`inbound-props-${s.code}`} onClick={() => setProps(props === s.id ? null : s.id)}>{t("inbound.proposals", { count: s.pending_proposals })}</button>
-            <button className="btn" data-testid={`inbound-files-${s.code}`} onClick={() => setFilesOf(filesOf === s.id ? null : s.id)}>{t("inbound.files")}</button>
-            <button className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
+            <button type="button" className="btn" onClick={() => openSource(s)}>{t("inbound.edit")}</button>
+            <button type="button" className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
+            <button type="button" className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
+            <button type="button" className="btn" data-testid={`inbound-pull-${s.code}`} onClick={() => { setPf({ url: s.pull_url ?? "", interval: String(s.pull_interval_min ?? 60), token: "", clear: false }); setDlg({ t: "pull", src: s }); }}>{t("inbound.pull")}</button>
+            <button type="button" className="btn" data-testid={`inbound-mode-${s.code}`} onClick={() => { setModeV({ mode: s.mode, match: s.match_field ?? "" }); setDlg({ t: "mode", src: s }); }}>{t("inbound.mode")}</button>
+            <button type="button" className="btn" data-testid={`inbound-props-${s.code}`} onClick={() => setProps(props === s.id ? null : s.id)}>{t("inbound.proposals", { count: s.pending_proposals })}</button>
+            <button type="button" className="btn" data-testid={`inbound-files-${s.code}`} onClick={() => setFilesOf(filesOf === s.id ? null : s.id)}>{t("inbound.files")}</button>
+            <button type="button" className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
           </div>
           <ul className="space-y-1 text-xs">
             {s.keys.map((k) => (
               <li key={k.key_id} className="flex items-center gap-2" data-testid={`inbound-key-${k.key_id}`}>
                 <span className="mono" dir="ltr">{k.key_id}</span> · {t(`inbound.key_${k.status}`)}{k.expires_at ? ` · ${t("inbound.expires", { at: k.expires_at.slice(0, 10) })}` : ""}{k.last_used_at ? ` · ${t("inbound.last_used", { at: k.last_used_at.slice(0, 16).replace("T", " ") })}` : ""}
-                {k.status === "active" && <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-revoke-${k.key_id}`} onClick={() => setDlg({ t: "revoke", keyId: k.key_id })}>{t("inbound.revoke")}</button>}
+                {k.status === "active" && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`inbound-revoke-${k.key_id}`} onClick={() => setDlg({ t: "revoke", keyId: k.key_id })}>{t("inbound.revoke")}</button>}
               </li>
             ))}
           </ul>
@@ -128,7 +128,7 @@ export function InboundSettings() {
             <label className="block text-xs">{t("inbound.test")}
               <textarea className="input mt-1 w-full mono" dir="ltr" rows={3} data-testid={`inbound-sample-${s.code}`} value={sample} onChange={(e) => setSample(e.target.value)} />
             </label>
-            <button className="btn" data-testid={`inbound-test-${s.code}`} onClick={() => {
+            <button type="button" className="btn" data-testid={`inbound-test-${s.code}`} onClick={() => {
               let body: Record<string, unknown>;
               try { body = JSON.parse(sample) as Record<string, unknown>; } catch { setResult(t("inbound.bad_json")); return; }
               previewInbound(s.id, body).then((r) => setResult(r.errors.length ? r.errors.join(", ") : JSON.stringify(r.mapped)), (e) => setResult(errText(e, t)));
@@ -142,8 +142,8 @@ export function InboundSettings() {
                   <span dir="ltr">{x.name}</span> · {Math.max(1, Math.round(x.size_bytes / 1024))} KB · {t(`inbound.file_${x.status}`)}
                   {x.status === "held" && (
                     <>
-                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-attach-${x.id}`} onClick={() => { setSlot(""); setDlg({ t: "attach", file: x }); }}>{t("inbound.file_attach")}</button>
-                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-discard-${x.id}`} onClick={() => setDlg({ t: "discard", id: x.id })}>{t("inbound.file_discard")}</button>
+                      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-attach-${x.id}`} onClick={() => { setSlot(""); setDlg({ t: "attach", file: x }); }}>{t("inbound.file_attach")}</button>
+                      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`inbound-file-discard-${x.id}`} onClick={() => setDlg({ t: "discard", id: x.id })}>{t("inbound.file_discard")}</button>
                     </>
                   )}
                 </li>
@@ -162,8 +162,8 @@ export function InboundSettings() {
                   </ul>
                   {x.status === "pending" && (
                     <div className="flex gap-2">
-                      <button className="btn btn-accent px-2 py-0.5 text-xs" data-testid={`inbound-apply-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: true })}>{t("inbound.apply")}</button>
-                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-decline-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: false })}>{t("inbound.decline")}</button>
+                      <button type="button" className="btn btn-accent px-2 py-0.5 text-xs" data-testid={`inbound-apply-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: true })}>{t("inbound.apply")}</button>
+                      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`inbound-decline-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: false })}>{t("inbound.decline")}</button>
                     </div>
                   )}
                 </li>
@@ -178,7 +178,7 @@ export function InboundSettings() {
                     <td className="mono" dir="ltr">{r.received_at.slice(0, 16).replace("T", " ")}</td>
                     <td>{t(`inbound.status_${r.status}`)}{r.reason ? ` (${r.reason})` : ""}</td>
                     <td className="mono" dir="ltr">{r.ip ?? ""}</td>
-                    <td>{r.can_retry && (r.status === "retry" || r.status === "dead") && <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-retry-${r.id}`} onClick={() => setDlg({ t: "retry", id: r.id })}>{t("inbound.retry")}</button>}</td>
+                    <td>{r.can_retry && (r.status === "retry" || r.status === "dead") && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`inbound-retry-${r.id}`} onClick={() => setDlg({ t: "retry", id: r.id })}>{t("inbound.retry")}</button>}</td>
                   </tr>
                 ))}
               </tbody>

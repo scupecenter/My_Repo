@@ -56,7 +56,7 @@ export function MaskedFields() {
       <div className="flex items-center gap-2">
         <button type="button" className="btn" data-testid="masking-add" disabled={v.length >= 200}
           onClick={() => setDraft([...v, { field: '', scope: 'both', note_en: '', note_ar: '' }])}><Plus size={14} aria-hidden className="me-1" />{t('masking.add')}</button>
-        <button className="btn btn-accent" data-testid="masking-save" disabled={!dirty || !valid} onClick={() => setConfirm(true)}>{t('masking.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="masking-save" disabled={!dirty || !valid} onClick={() => setConfirm(true)}>{t('masking.save')}</button>
       </div>
       {!valid && dirty && <p className="text-xs text-red-600" data-testid="masking-invalid">{t('masking.invalid')}</p>}
 

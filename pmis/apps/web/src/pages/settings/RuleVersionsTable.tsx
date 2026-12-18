@@ -53,7 +53,7 @@ export function RuleVersionsTable({ prefix, columns, rows }: { prefix: string; c
               <td className="p-2 text-mute">{s.reason}</td>
               {s.applied !== undefined && <td className="p-2">{s.applied}</td>}
               <td className="p-2 text-end">
-                <button className="btn" data-testid={s.viewTestid} onClick={s.onView}>
+                <button type="button" className="btn" data-testid={s.viewTestid} onClick={s.onView}>
                   {t("slaSet.view")}
                 </button>
               </td>

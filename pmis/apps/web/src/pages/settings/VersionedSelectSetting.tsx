@@ -86,7 +86,7 @@ export function VersionedSelectSetting<V extends string | number>(props: {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid={`${props.prefix}-save`} data-sui-save=""
         disabled={draft === null || !changed}

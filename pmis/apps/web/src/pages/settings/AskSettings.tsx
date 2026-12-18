@@ -262,7 +262,7 @@ export function AskSettings() {
               )
             }
           />
-          <button className="btn btn-accent" data-testid="ask-settings-save" disabled={draft === null || !changed} onClick={() => setOpen(true)}>
+          <button type="button" className="btn btn-accent" data-testid="ask-settings-save" disabled={draft === null || !changed} onClick={() => setOpen(true)}>
             {t('scopeMatch.save')}
           </button>
         </>

@@ -101,7 +101,7 @@ export function PmoFinanceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="pmf-require-match" disabled={!can} checked={requireMatch} onChange={(e) => setReq(e.target.checked)} />{t('pmf.require_match')}</label>
       </div>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
-      <button className="btn btn-accent" data-testid="pmf-save" disabled={!can || !dirty} onClick={() => setDlg({ kind: 'settings' })}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="pmf-save" disabled={!can || !dirty} onClick={() => setDlg({ kind: 'settings' })}>{t('common.save')}</button>
 
       <h3 className="font-semibold">{t('pmf.funding_title')}</h3>
       {funding.data && funding.data.sources.length === 0 && <p className="text-sm text-mute" data-testid="pmf-funding-empty">{t('pmf.funding_empty')}</p>}
@@ -119,11 +119,11 @@ export function PmoFinanceSettings() {
                   {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <input type="date" className="input" data-testid={`pmf-disb-date-${s.id}`} aria-label={t('pmf.received_date')} value={dDate[s.id] ?? ''} onChange={(e) => setDDate({ ...dDate, [s.id]: e.target.value })} />
-                <button className="btn" data-testid={`pmf-disb-add-${s.id}`} disabled={!dAmt[s.id] || !dDate[s.id]} onClick={() => setDlg({ kind: 'disburse', id: s.id, amount: Number(dAmt[s.id]), currency: dCur[s.id] ?? s.currency, date: dDate[s.id]! })}>{t('pmf.add_disbursement')}</button>
+                <button type="button" className="btn" data-testid={`pmf-disb-add-${s.id}`} disabled={!dAmt[s.id] || !dDate[s.id]} onClick={() => setDlg({ kind: 'disburse', id: s.id, amount: Number(dAmt[s.id]), currency: dCur[s.id] ?? s.currency, date: dDate[s.id]! })}>{t('pmf.add_disbursement')}</button>
               </span>
             )}
             {can && (
-              <button className="btn ms-2" data-testid={`pmf-source-toggle-${s.id}`} onClick={() => setDlg({ kind: 'funding-status', id: s.id, status: s.status === 'active' ? 'closed' : 'active' })}>{t(s.status === 'active' ? 'pmf.close_source' : 'pmf.reopen_source')}</button>
+              <button type="button" className="btn ms-2" data-testid={`pmf-source-toggle-${s.id}`} onClick={() => setDlg({ kind: 'funding-status', id: s.id, status: s.status === 'active' ? 'closed' : 'active' })}>{t(s.status === 'active' ? 'pmf.close_source' : 'pmf.reopen_source')}</button>
             )}
           </li>
         ))}
@@ -147,7 +147,7 @@ export function PmoFinanceSettings() {
             <div className="mt-1 font-normal"><SitePicker value={fsite} onChange={(s) => setFsite(s)} /></div></div>
           <label className="text-sm font-semibold">{t('pmf.contract_ref')}
             <input className="input mt-1 font-normal" data-testid="pmf-add-contract" value={fcontract} onChange={(e) => setFcontract(e.target.value)} /></label>
-          <button className="btn btn-accent" data-testid="pmf-add-funding" disabled={!fname.trim() || !fcommitted} onClick={() => setDlg({ kind: 'funding', name: fname.trim(), currency: fcur, committed: Number(fcommitted), funder: ffunder, site: fsite?.id ?? '', contract: fcontract.trim() })}>{t('pmf.add_funding')}</button>
+          <button type="button" className="btn btn-accent" data-testid="pmf-add-funding" disabled={!fname.trim() || !fcommitted} onClick={() => setDlg({ kind: 'funding', name: fname.trim(), currency: fcur, committed: Number(fcommitted), funder: ffunder, site: fsite?.id ?? '', contract: fcontract.trim() })}>{t('pmf.add_funding')}</button>
         </div>
       )}
 
@@ -172,7 +172,7 @@ export function PmoFinanceSettings() {
             <input type="number" min={0} step="any" className="input mt-1 w-32 font-normal" data-testid="pmf-fx-rate" value={fxRate} onChange={(e) => setFxRate(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.effective_date')}
             <input type="date" className="input mt-1 font-normal" data-testid="pmf-fx-date" value={fxDate} onChange={(e) => setFxDate(e.target.value)} /></label>
-          <button className="btn btn-accent" data-testid="pmf-add-fx" disabled={!fxRate || fxFrom === fxTo} onClick={() => setDlg({ kind: 'fx', from: fxFrom, to: fxTo, rate: Number(fxRate), date: fxDate })}>{t('pmf.add_fx')}</button>
+          <button type="button" className="btn btn-accent" data-testid="pmf-add-fx" disabled={!fxRate || fxFrom === fxTo} onClick={() => setDlg({ kind: 'fx', from: fxFrom, to: fxTo, rate: Number(fxRate), date: fxDate })}>{t('pmf.add_fx')}</button>
         </div>
       )}
 
@@ -200,14 +200,14 @@ export function PmoFinanceSettings() {
               {e.entry_ref} — {e.amount} {e.currency} ({t(`pmf.status_${e.status}`)}) · {t('pmf.matched')}: {e.matched_total}
               {(e.matches ?? []).map((m) => (
                 <span key={m.id} className="ms-2" data-testid={`pmf-match-${m.id}`}>{m.matched_amount} {m.currency}
-                  {can && <button className="btn ms-1" data-testid={`pmf-unmatch-${m.id}`} onClick={() => setDlg({ kind: 'unmatch', matchId: m.id })}>{t('pmf.unmatch')}</button>}
+                  {can && <button type="button" className="btn ms-1" data-testid={`pmf-unmatch-${m.id}`} onClick={() => setDlg({ kind: 'unmatch', matchId: m.id })}>{t('pmf.unmatch')}</button>}
                 </span>
               ))}
               {can && (
                 <span className="mt-1 flex flex-wrap items-end gap-2">
                   <input className="input w-64" data-testid={`pmf-match-invoice-${e.id}`} aria-label={t('pmf.invoice_id')} placeholder={t('pmf.invoice_id')} value={mInv[e.id] ?? ''} onChange={(ev) => setMInv({ ...mInv, [e.id]: ev.target.value })} />
                   <input type="number" step="any" className="input w-28" data-testid={`pmf-match-amount-${e.id}`} aria-label={t('pmf.amount')} value={mAmt[e.id] ?? ''} onChange={(ev) => setMAmt({ ...mAmt, [e.id]: ev.target.value })} />
-                  <button className="btn" data-testid={`pmf-match-add-${e.id}`} disabled={!(mInv[e.id] ?? '').trim() || !mAmt[e.id]} onClick={() => setDlg({ kind: 'match', entryId: e.id, invoice: (mInv[e.id] ?? '').trim(), amount: Number(mAmt[e.id]) })}>{t('pmf.match')}</button>
+                  <button type="button" className="btn" data-testid={`pmf-match-add-${e.id}`} disabled={!(mInv[e.id] ?? '').trim() || !mAmt[e.id]} onClick={() => setDlg({ kind: 'match', entryId: e.id, invoice: (mInv[e.id] ?? '').trim(), amount: Number(mAmt[e.id]) })}>{t('pmf.match')}</button>
                 </span>
               )}
             </li>
@@ -231,7 +231,7 @@ export function PmoFinanceSettings() {
             <select className="input mt-1 font-normal" data-testid="pmf-entry-currency" value={eCur} onChange={(e) => setECur(e.target.value)}>
               {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select></label>
-          <button className="btn btn-accent" data-testid="pmf-add-entry" disabled={!eRef.trim() || !eAmount} onClick={() => setDlg({ kind: 'entry', source: eSource, ref: eRef.trim(), date: eDate, amount: Number(eAmount), currency: eCur })}>{t('pmf.add_entry')}</button>
+          <button type="button" className="btn btn-accent" data-testid="pmf-add-entry" disabled={!eRef.trim() || !eAmount} onClick={() => setDlg({ kind: 'entry', source: eSource, ref: eRef.trim(), date: eDate, amount: Number(eAmount), currency: eCur })}>{t('pmf.add_entry')}</button>
         </div>
       )}
       {recon.data?.available && (

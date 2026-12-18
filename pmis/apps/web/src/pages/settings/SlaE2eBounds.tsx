@@ -62,7 +62,7 @@ export function SlaE2eBounds() {
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t('slaE2e.reason')}<input className="input mt-1 block w-72" data-testid="sla-e2e-reason" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-        <button className="btn btn-accent" data-testid="sla-e2e-save" disabled={bad || why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaE2e.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="sla-e2e-save" disabled={bad || why.trim().length < 3 || save.isPending} onClick={submit}>{t('slaE2e.save')}</button>
       </div>
     </section>
   );

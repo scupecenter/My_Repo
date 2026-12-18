@@ -14,19 +14,23 @@ interface FormControlProps {
   visuallyHiddenLabel?: boolean;
   htmlFor?: string;
   className?: string;
+  /** Keeps the test id an existing screen and its tests already use for the validation line. */
+  validationTestId?: string;
   children: ReactNode;
 }
-export function FormControl({ label, caption, validation, required = false, visuallyHiddenLabel = false, htmlFor, className = '', children }: FormControlProps) {
+export function FormControl({ label, caption, validation, required = false, visuallyHiddenLabel = false, htmlFor, className = '', validationTestId, children }: FormControlProps) {
   const uid = useId();
   const captionId = caption !== undefined ? `${uid}-caption` : undefined;
   const validationId = validation !== undefined ? `${uid}-validation` : undefined;
-  const describedBy = [captionId, validationId].filter(Boolean).join(' ') || undefined;
+  const childProps = isValidElement(children) ? (children.props as Record<string, unknown>) : {};
+  // The wrapper adds its caption/validation ids to any description the control already carries; it never replaces it.
+  const describedBy = [childProps['aria-describedby'] as string | undefined, captionId, validationId].filter(Boolean).join(' ') || undefined;
   const child = isValidElement(children)
     ? cloneElement(children as ReactElement<Record<string, unknown>>, {
-        id: htmlFor ?? (children.props as { id?: string }).id ?? uid,
+        id: htmlFor ?? (childProps.id as string | undefined) ?? uid,
         'aria-describedby': describedBy,
-        'aria-invalid': validation?.tone === 'error' ? true : undefined,
-        'aria-required': required || undefined,
+        'aria-invalid': validation?.tone === 'error' ? true : (childProps['aria-invalid'] as boolean | undefined),
+        'aria-required': required || (childProps['aria-required'] as boolean | undefined),
         'data-validation': validation?.tone,
       })
     : children;
@@ -40,7 +44,7 @@ export function FormControl({ label, caption, validation, required = false, visu
       {caption !== undefined && <span id={captionId} className="ui-form-caption">{caption}</span>}
       {child}
       {validation !== undefined && (
-        <span id={validationId} role={validation.tone === 'error' ? 'alert' : 'status'} className={`ui-form-validation ui-form-validation-${validation.tone}`}>
+        <span id={validationId} data-testid={validationTestId} role={validation.tone === 'error' ? 'alert' : 'status'} className={`ui-form-validation ui-form-validation-${validation.tone}`}>
           {validation.message}
         </span>
       )}

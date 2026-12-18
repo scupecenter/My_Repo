@@ -343,14 +343,14 @@ function AskPanel() {
       <div className="space-y-1 overflow-y-auto">
         <div className="flex items-center gap-2 p-1">
           <h2 className="me-auto text-sm font-bold">{t('ask.conversations')}</h2>
-          <button className="btn btn-accent btn-sm" data-testid="ask-new" onClick={() => setThreadId('')}>{t('ask.new')}</button>
+          <button type="button" className="btn btn-accent btn-sm" data-testid="ask-new" onClick={() => setThreadId('')}>{t('ask.new')}</button>
         </div>
         {threads.isPending && <LoadingSkeleton rows={3} />}
         {threads.data && threads.data.length === 0 && <EmptyState testid="ask-list-empty" title={t('ask.empty')} hint={t('ask.empty_hint')} />}
         {(threads.data ?? []).map((th) => (
           <div key={th.id} className="flex items-center gap-1 rounded px-1 py-1.5 hover:bg-hover">
-            <button className="flex-1 text-start text-sm" data-testid={`ask-thread-${th.id}`} onClick={() => setThreadId(th.id)}>{th.title}</button>
-            <button className="btn btn-sm" data-testid={`ask-thread-del-${th.id}`} aria-label={t('ask.delete')} onClick={() => drop.mutate({ id: th.id })}><Trash2 size={14} /></button>
+            <button type="button" className="flex-1 text-start text-sm" data-testid={`ask-thread-${th.id}`} onClick={() => setThreadId(th.id)}>{th.title}</button>
+            <button type="button" className="btn btn-sm" data-testid={`ask-thread-del-${th.id}`} aria-label={t('ask.delete')} onClick={() => drop.mutate({ id: th.id })}><Trash2 size={14} /></button>
           </div>
         ))}
       </div>
@@ -384,7 +384,7 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 p-1">
-        <button className="btn btn-sm" data-testid="ask-back" aria-label={t('ask.conversations')} onClick={onBack}><Back size={14} /></button>
+        <button type="button" className="btn btn-sm" data-testid="ask-back" aria-label={t('ask.conversations')} onClick={onBack}><Back size={14} /></button>
         <h2 className="text-sm font-bold">{t('ask.title')}</h2>
       </div>
       <div className="min-h-32 flex-1 space-y-2 overflow-y-auto p-1">
@@ -412,7 +412,7 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
         <input className="input flex-1" data-testid="ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } }} />
-        <button className="btn btn-accent" data-testid="ask-send" aria-label={t('ask.send')} disabled={!text.trim() || ask.isPending} onClick={send}><Send size={14} /></button>
+        <button type="button" className="btn btn-accent" data-testid="ask-send" aria-label={t('ask.send')} disabled={!text.trim() || ask.isPending} onClick={send}><Send size={14} /></button>
       </div>
     </div>
   );
@@ -429,13 +429,13 @@ function ShareAnswer({ threadId, messageId }: { threadId: string; messageId: str
   if (done) return <Link className="mt-1 inline-block text-xs underline" data-testid="ask-share-done" to={`/connect/chat/${done}`}>{t('ask.share_open')}</Link>;
   return (
     <div className="mt-1">
-      <button className="btn btn-sm" data-testid={`ask-share-${messageId}`} onClick={() => setPicking((v) => !v)}>
+      <button type="button" className="btn btn-sm" data-testid={`ask-share-${messageId}`} onClick={() => setPicking((v) => !v)}>
         <Share2 size={12} />{t('ask.share')}
       </button>
       {picking && (
         <div className="card mt-1 max-h-40 space-y-0.5 overflow-y-auto p-1" data-testid="ask-share-picker">
           {(threads.data?.items ?? []).slice(0, 20).map((th) => (
-            <button key={th.id} className="block w-full rounded px-1 py-1 text-start text-xs hover:bg-hover" data-testid={`ask-share-target-${th.id}`}
+            <button type="button" key={th.id} className="block w-full rounded px-1 py-1 text-start text-xs hover:bg-hover" data-testid={`ask-share-target-${th.id}`}
               disabled={share.isPending}
               onClick={() => share.mutate({ message_id: messageId, target_thread_id: th.id }, { onSuccess: (r) => setDone(r.thread_id) })}>
               {th.subject || th.id}

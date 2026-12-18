@@ -26,7 +26,7 @@ export function AiPage() {
       <h1 className="text-xl font-bold">{t('ai.title')}</h1>
       <div className="flex gap-2" role="tablist">
         {TABS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : t(`ai.tab.${k}`)}</button>
+          <button type="button" key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : t(`ai.tab.${k}`)}</button>
         ))}
       </div>
       <QueryFallback queries={[state]} />
@@ -53,7 +53,7 @@ function SitePicker({ siteId, onPick }: { siteId: string; onPick: (id: string, l
       <ul className="divide-y text-sm" data-testid="ai-sites">
         {(sites.data?.pages[0]?.items ?? []).slice(0, 10).map((s) => (
           <li key={s.id}>
-            <button className={`w-full p-2 text-start ${siteId === s.id ? 'font-bold' : ''}`} data-testid={`ai-site-${s.id}`}
+            <button type="button" className={`w-full p-2 text-start ${siteId === s.id ? 'font-bold' : ''}`} data-testid={`ai-site-${s.id}`}
               onClick={() => onPick(s.id, `${s.site_code} ${s.name}`)}>
               {s.site_code} {s.name}
             </button>
@@ -95,7 +95,7 @@ function DraftTab() {
       <SitePicker siteId={siteId} onPick={(id, label) => { setSiteId(id); setSiteLabel(label); setAnswer(null); }} />
       {siteId && <p className="text-sm" data-testid="ai-draft-picked">{siteLabel}</p>}
       <textarea className="input w-full" rows={2} data-testid="ai-draft-instruction" placeholder={t('ai.draft.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
-      <button className="btn" data-testid="ai-draft-run" disabled={!siteId || run.isPending}
+      <button type="button" className="btn" data-testid="ai-draft-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
@@ -117,7 +117,7 @@ function SummarizeTab() {
     <section className="card space-y-3 p-3" data-testid="ai-summarize">
       <SitePicker siteId={siteId} onPick={(id, label) => { setSiteId(id); setSiteLabel(label); setAnswer(null); }} />
       {siteId && <p className="text-sm" data-testid="ai-summarize-picked">{siteLabel}</p>}
-      <button className="btn" data-testid="ai-summarize-run" disabled={!siteId || run.isPending}
+      <button type="button" className="btn" data-testid="ai-summarize-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId }, {
           onSuccess: setAnswer,
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
@@ -137,7 +137,7 @@ function SearchTab() {
   return (
     <section className="card space-y-3 p-3" data-testid="ai-search">
       <input className="input w-full" data-testid="ai-search-question" placeholder={t('ai.search.question')} value={question} onChange={(e) => setQuestion(e.target.value)} />
-      <button className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
+      <button type="button" className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
         onClick={() => run.mutate({ question: question.trim() }, {
           onSuccess: setAnswer,
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
@@ -156,7 +156,7 @@ function QualityTab() {
   return (
     <section className="card space-y-3 p-3" data-testid="ai-quality">
       <p className="text-sm text-mute">{t('ai.quality.note')}</p>
-      <button className="btn" data-testid="ai-quality-run" disabled={run.isPending}
+      <button type="button" className="btn" data-testid="ai-quality-run" disabled={run.isPending}
         onClick={() => run.mutate({ scope: 'sites' }, {
           onSuccess: setAnswer,
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
@@ -188,7 +188,7 @@ function DocTab() {
       <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="ai-doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
       {file && <p className="text-sm" data-testid="ai-doc-picked">{file.filename}</p>}
       <textarea className="input w-full" rows={2} data-testid="ai-doc-instruction" placeholder={t('ai.doc.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
-      <button className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}
+      <button type="button" className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}
         onClick={() => file && run.mutate({ ...file, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
           onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),

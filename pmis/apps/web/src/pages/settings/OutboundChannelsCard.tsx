@@ -83,7 +83,7 @@ export function OutboundChannelsCard() {
     <section className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid="outbound-channels">
       <h3 className="font-semibold">{t("outbound.channels_title")}</h3>
       <p className="text-xs text-mute">{t("outbound.channels_note")}</p>
-      <button className="btn" data-testid="outbound-custom-add" onClick={() => setAdding(true)}>{t("outbound.custom_add")}</button>
+      <button type="button" className="btn" data-testid="outbound-custom-add" onClick={() => setAdding(true)}>{t("outbound.custom_add")}</button>
       {!q.data && <p className="text-xs text-mute" data-testid="outbound-channels-loading">{q.isError ? t("errors.generic") : t("common.loading")}</p>}
       <ul className="space-y-2">
         {(q.data?.channels ?? []).map((c) => (
@@ -98,7 +98,7 @@ export function OutboundChannelsCard() {
               {t("outbound.channel_stats", { queued: c.queued, held: c.held, sent: c.sent_24h, dead: c.dead_24h })}
             </div>
             {c.last_error && <div className="text-xs text-danger" data-testid={`outbound-channel-${c.channel}-error`}>{t("outbound.channel_last_error", { text: c.last_error })}</div>}
-            <button className="btn mt-1" data-testid={`outbound-channel-edit-${c.channel}`} aria-label={`${t("outbound.channel_edit")}: ${labelOf(c)}`} onClick={() => open(c)}>
+            <button type="button" className="btn mt-1" data-testid={`outbound-channel-edit-${c.channel}`} aria-label={`${t("outbound.channel_edit")}: ${labelOf(c)}`} onClick={() => open(c)}>
               {t("outbound.channel_edit")}
             </button>
           </li>

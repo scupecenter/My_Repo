@@ -15,7 +15,7 @@ function Page() {
   const [dirty, setDirty] = useState(false);
   return (
     <div>
-      <button onClick={() => setDirty(true)}>edit</button>
+      <button type="button" onClick={() => setDirty(true)}>edit</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label="Sample page" onSave={async (r) => { await onSave(r); setDirty(false); return true; }} />
       <SettingsUnsavedBanner />
       <SettingsSaveBar onDiscard={() => setDirty(false)} />

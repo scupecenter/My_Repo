@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import { BulkLinkDialog, commonSiteId } from './BulkLinkDialog';
 
-vi.mock('./P4cPanels', () => ({ RecordLinkSelect: ({ field, onChange }: { field: string; onChange: (v: string | null) => void }) => <button data-testid={`pick-${field}`} onClick={() => onChange('rec-1')}>pick</button> }));
+vi.mock('./P4cPanels', () => ({ RecordLinkSelect: ({ field, onChange }: { field: string; onChange: (v: string | null) => void }) => <button type="button" data-testid={`pick-${field}`} onClick={() => onChange('rec-1')}>pick</button> }));
 
 describe('commonSiteId', () => {
   it('is the shared site, or null when the sites differ or are missing', () => {

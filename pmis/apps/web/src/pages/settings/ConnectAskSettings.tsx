@@ -81,7 +81,7 @@ export function ConnectAskSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="ask-set-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="ask-set-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="ask-set-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('ask_set.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

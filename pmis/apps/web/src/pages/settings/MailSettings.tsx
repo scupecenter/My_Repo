@@ -26,7 +26,7 @@ export function MailModuleSettings() {
       <label className="block text-sm">{t('mailbox.reason')}
         <input className="input mt-1 w-full" data-testid="mail-module-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
-      <button className="btn btn-accent" data-testid="mail-module-toggle" disabled={set.isPending || reason.trim().length < 3}
+      <button type="button" className="btn btn-accent" data-testid="mail-module-toggle" disabled={set.isPending || reason.trim().length < 3}
         onClick={() => set.mutate({ enabled: !cur.enabled, reason, version: cur.version }, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => setReason('') })}>
         {t(cur.enabled ? 'mailbox.moduleTurnOff' : 'mailbox.moduleTurnOn')}
       </button>
@@ -73,7 +73,7 @@ export function MailAccountSettings() {
         <div className="space-y-2 text-sm" data-testid="mail-account-current">
           <p>{acc.email_address} · {t(`mailbox.provider_${acc.provider}`)} · {t(`mailbox.status_${acc.status}`)}</p>
           {acc.last_sync_at && <p className="text-mute">{t('mailbox.lastSync', { at: new Date(acc.last_sync_at).toLocaleString() })}</p>}
-          <button className="btn" data-testid="mail-disconnect" disabled={disconnect.isPending}
+          <button type="button" className="btn" data-testid="mail-disconnect" disabled={disconnect.isPending}
             onClick={() => disconnect.mutate(undefined, { onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.disconnect')}</button>
         </div>
       )}

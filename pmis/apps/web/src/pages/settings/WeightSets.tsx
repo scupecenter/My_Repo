@@ -325,7 +325,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
         </span>
         {draft && (
           <>
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-save"
               disabled={!dirty || invalid || save.isPending}
@@ -333,7 +333,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("common.save")}
             </button>
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-preview"
               disabled={dirty}
@@ -342,7 +342,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
             >
               {t("wtSet.preview")}
             </button>
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid={`weights-publish-${set.code}`}
               disabled={dirty}
@@ -489,7 +489,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               setItem(ai, ii, { weight: num(e.target.value) })
                             }
                           />
-                          <button
+                          <button type="button"
                             className="btn"
                             aria-label={t("common.remove")}
                             data-testid={`weights-item-remove-${it.code}`}
@@ -526,7 +526,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       </>
                     )}
                     {draft && (
-                      <button
+                      <button type="button"
                         className="btn"
                         data-testid={`weights-item-add-${a.code}`}
                         onClick={() => addItem(ai)}
@@ -641,7 +641,7 @@ export function WeightSets() {
           </select>
           <span className="me-auto" />
           {draft ? (
-            <button
+            <button type="button"
               className="btn"
               data-testid="weights-open-draft"
               onClick={() => openDraft(draft)}
@@ -649,7 +649,7 @@ export function WeightSets() {
               {t("slaSet.open_draft")}
             </button>
           ) : (
-            <button
+            <button type="button"
               className="btn btn-accent"
               data-testid="weights-create-draft"
               onClick={() => {

@@ -52,8 +52,8 @@ export function PortfolioDetail() {
         {p.rag && <span className={`chip ${RAG_CLASS[p.rag]}`}>{t(`portfolios.health_${p.rag}`)}</span>}
         {p.latest_status && <span>{t('portfolios.latest_status')}: <span className={`chip ${RAG_CLASS[p.latest_status.health]}`}>{t(`portfolios.health_${p.latest_status.health}`)}</span> <span className="text-mute">{fmtDate(p.latest_status.week_start, i18n.language)}</span></span>}
         {p.can_edit && <span className="ms-auto flex gap-2">
-          <button className="btn px-2 py-1 text-xs" data-testid="portfolio-edit" onClick={() => setEditing(true)}>{t('common.edit')}</button>
-          <button className="btn px-2 py-1 text-xs" data-testid="portfolio-delete" disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="portfolio-edit" onClick={() => setEditing(true)}>{t('common.edit')}</button>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="portfolio-delete" disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button>
         </span>}
       </div>
       {!p.rows.length ? <EmptyState testid="portfolio-empty" title={t('portfolios.empty_grid')} /> : (
@@ -127,7 +127,7 @@ function PrioritySelect({ row, portfolioId }: { row: PortfolioSiteRow; portfolio
 function RemoveSiteButton({ portfolioId, siteId }: { portfolioId: string; siteId: string }) {
   const { t } = useTranslation();
   const remove = useRemovePortfolioSite(portfolioId);
-  return <button className="btn px-2 py-1 text-xs" data-testid={`portfolio-remove-${siteId}`} disabled={remove.isPending} onClick={() => remove.mutate(siteId)}>{t('common.remove')}</button>;
+  return <button type="button" className="btn px-2 py-1 text-xs" data-testid={`portfolio-remove-${siteId}`} disabled={remove.isPending} onClick={() => remove.mutate(siteId)}>{t('common.remove')}</button>;
 }
 
 const EMPTY_FILTERS: SiteFilters = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
@@ -158,7 +158,7 @@ function AddSiteForm({ portfolioId, memberIds }: { portfolioId: string; memberId
             {PRIORITIES.map((x) => <option key={x} value={x}>{t(`portfolios.priority_${x}`)}</option>)}
           </select>
         </label>
-        <button className="btn" data-testid="portfolio-site-add" disabled={!picked || add.isPending} onClick={() => { add.mutate({ site_id: picked, priority }); setPicked(''); setQ(''); }}>{t('portfolios.add')}</button>
+        <button type="button" className="btn" data-testid="portfolio-site-add" disabled={!picked || add.isPending} onClick={() => { add.mutate({ site_id: picked, priority }); setPicked(''); setQ(''); }}>{t('portfolios.add')}</button>
       </div>
       {add.isError && <p role="alert" className="text-sm text-lateInk">{errText(add.error, t)}</p>}
     </section>
@@ -182,7 +182,7 @@ function StatusForm({ portfolioId }: { portfolioId: string }) {
         <label className="block grow text-sm font-semibold">{t('portfolios.summary')}
           <textarea className="input mt-1 min-h-16 w-full font-normal" data-testid="portfolio-status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </label>
-        <button className="btn" data-testid="portfolio-status-post" disabled={!summary.trim() || post.isPending} onClick={() => { post.mutate({ health, summary: summary.trim() }); setSummary(''); }}>{t('portfolios.post')}</button>
+        <button type="button" className="btn" data-testid="portfolio-status-post" disabled={!summary.trim() || post.isPending} onClick={() => { post.mutate({ health, summary: summary.trim() }); setSummary(''); }}>{t('portfolios.post')}</button>
       </div>
       {post.isError && <p role="alert" className="text-sm text-lateInk">{errText(post.error, t)}</p>}
     </section>

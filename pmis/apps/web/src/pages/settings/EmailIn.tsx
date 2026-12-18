@@ -77,7 +77,7 @@ export function EmailInSettingsPage() {
       <p className="text-xs text-mute" data-testid="emailin-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('emailin.never')}
       </p>
-      <button className="btn btn-accent" data-testid="emailin-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="emailin-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('emailin.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="emailin-dialog" title={t('emailin.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
@@ -89,9 +89,9 @@ export function EmailInSettingsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{t('emailin.drafts')}</h3>
           {STATUSES.map((k) => (
-            <button key={k} className={`btn ${status === k ? 'btn-accent' : ''}`} data-testid={`emailin-filter-${k}`} onClick={() => setStatus(k)}>{t(`emailin.status_${k}`)}</button>
+            <button type="button" key={k} className={`btn ${status === k ? 'btn-accent' : ''}`} data-testid={`emailin-filter-${k}`} onClick={() => setStatus(k)}>{t(`emailin.status_${k}`)}</button>
           ))}
-          <button className={`btn ${status === null ? 'btn-accent' : ''}`} data-testid="emailin-filter-all" onClick={() => setStatus(null)}>{t('emailin.all')}</button>
+          <button type="button" className={`btn ${status === null ? 'btn-accent' : ''}`} data-testid="emailin-filter-all" onClick={() => setStatus(null)}>{t('emailin.all')}</button>
         </div>
         {!drafts.data && <QueryFallback queries={[drafts]} testid="emailin-drafts-loading" />}
         {drafts.data && (
@@ -113,7 +113,7 @@ export function EmailInSettingsPage() {
                         <td className="px-2 py-1" dir="ltr">{d.from}</td>
                         <td className="px-2 py-1">
                           {d.status === 'pending'
-                            ? <button className="hover:underline" data-testid={`emailin-open-${d.id}`} onClick={() => { setSelected(d); setReviewAction('discarded'); setRecordId(''); }}>{d.subject || t('emailin.no_subject')}</button>
+                            ? <button type="button" className="hover:underline" data-testid={`emailin-open-${d.id}`} onClick={() => { setSelected(d); setReviewAction('discarded'); setRecordId(''); }}>{d.subject || t('emailin.no_subject')}</button>
                             : <span>{d.subject || t('emailin.no_subject')}</span>}
                         </td>
                         <td className="px-2 py-1 text-mute" dir="ltr">SPF {d.spf ?? '-'} · DKIM {d.dkim ?? '-'}</td>

@@ -179,13 +179,13 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
         </button>
       )}
       {!!state.data?.features?.ask && !open && (
-        <button className="btn" data-testid={`${tid}-open`} onClick={() => setOpen(true)}>{t('ai.ask.button')}</button>
+        <button type="button" className="btn" data-testid={`${tid}-open`} onClick={() => setOpen(true)}>{t('ai.ask.button')}</button>
       )}
       {open && (
         <>
           {memoryOn && !sessionId && (
             <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-sessions`}>
-              <button className="btn" data-testid={`${tid}-session-new`} disabled={createSession.isPending} onClick={startSession}>{t('ai.ask.session_new')}</button>
+              <button type="button" className="btn" data-testid={`${tid}-session-new`} disabled={createSession.isPending} onClick={startSession}>{t('ai.ask.session_new')}</button>
               {(sessions.data ?? []).length > 0 && (
                 <select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
                   <option value="">{t('ai.ask.session_pick')}</option>
@@ -198,8 +198,8 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-session-active`}>
               <span className="text-xs text-mute">{t('ai.ask.session_active', { count: turns })}</span>
               <input className="input min-w-0 flex-1" data-testid={`${tid}-session-title`} placeholder={t('ai.ask.session_rename_placeholder')} aria-label={t('ai.ask.session_rename')} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
-              <button className="btn" data-testid={`${tid}-session-rename`} disabled={!title.trim() || renameSession.isPending} onClick={() => renameSession.mutate({ id: sessionId, title: title.trim() }, { onSuccess: () => setTitle(''), onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err') })}>{t('ai.ask.session_rename')}</button>
-              <button className="btn" data-testid={`${tid}-session-delete`} disabled={deleteSession.isPending} onClick={dropSession}>{t('ai.ask.session_delete')}</button>
+              <button type="button" className="btn" data-testid={`${tid}-session-rename`} disabled={!title.trim() || renameSession.isPending} onClick={() => renameSession.mutate({ id: sessionId, title: title.trim() }, { onSuccess: () => setTitle(''), onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err') })}>{t('ai.ask.session_rename')}</button>
+              <button type="button" className="btn" data-testid={`${tid}-session-delete`} disabled={deleteSession.isPending} onClick={dropSession}>{t('ai.ask.session_delete')}</button>
             </div>
           )}
           <TrainingSection tid={tid} ar={!!ar} />
@@ -211,7 +211,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               {bundleContext && Object.keys(bundleContext.filters ?? {}).length > 0 && (
                 <span>{t('ai.ask.state_filters', { filters: JSON.stringify(bundleContext.filters) })}</span>
               )}
-              <button className="btn" data-testid={`${tid}-clear-context`} onClick={() => setContextOn(false)}>{t('ai.ask.clear_context')}</button>
+              <button type="button" className="btn" data-testid={`${tid}-clear-context`} onClick={() => setContextOn(false)}>{t('ai.ask.clear_context')}</button>
             </div>
           )}
           <textarea className="input w-full" rows={2} data-testid={`${tid}-question`}
@@ -223,9 +223,9 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             </label>
           )}
           <div className="flex gap-2">
-            <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
+            <button type="button" className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
               onClick={() => ask(sessionId, question.trim())}>{t('ai.ask.run')}</button>
-            <button className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); }}>{t('ai.ask.close')}</button>
+            <button type="button" className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); }}>{t('ai.ask.close')}</button>
           </div>
           {bundle?.clarification && (
             <div className="space-y-2" data-testid={`${tid}-clarification`}>
@@ -233,7 +233,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               <p className="text-sm">{ar ? bundle.clarification.question_ar : bundle.clarification.question_en}</p>
               <div className="flex flex-wrap gap-2">
                 {bundle.clarification.options.map((o) => (
-                  <button key={o.id} className="btn" data-testid={`${tid}-clarify-${o.id}`} disabled={run.isPending}
+                  <button type="button" key={o.id} className="btn" data-testid={`${tid}-clarify-${o.id}`} disabled={run.isPending}
                     title={ar ? o.effect_ar : o.effect_en}
                     onClick={() => ask(sessionId, lastQuestion, o.id)}>{ar ? o.label_ar : o.label_en}</button>
                 ))}
@@ -287,7 +287,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               {sessionId && bundle.proposed_actions.length > 0 && (
                 <div className="flex flex-wrap gap-2" data-testid={`${tid}-convert`}>
                   {bundle.proposed_actions.map((a) => (
-                    <button key={a.kind} className="btn" data-testid={`${tid}-convert-${a.kind}`} disabled={convert.isPending} onClick={() => propose(a.kind)}>
+                    <button type="button" key={a.kind} className="btn" data-testid={`${tid}-convert-${a.kind}`} disabled={convert.isPending} onClick={() => propose(a.kind)}>
                       {t(`ai.ask.convert_${a.kind}`)}
                     </button>
                   ))}

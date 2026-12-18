@@ -132,7 +132,7 @@ export function RagSaveBar<B>(props: {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid={`${props.prefix}-save`}
         {...(props.suiSave ? { "data-sui-save": "" } : {})}

@@ -2,11 +2,12 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 
 /** DS-4 stage 1: the one button. It wraps the existing `.btn` classes, so a converted screen looks exactly as before. Carbon sizes (xs 24, sm 32, md 40, lg 48), and a priority:
  *  `primary` (the one main action of a toolbar or dialog), `secondary` (the default), `danger`, `ghost`. */
-export type ButtonPriority = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonPriority = 'primary' | 'accent' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const PRIORITY: Record<ButtonPriority, string> = {
   primary: 'btn btn-primary',
+  accent: 'btn btn-accent',
   secondary: 'btn',
   danger: 'btn btn-danger',
   ghost: 'btn btn-ghost',

@@ -46,7 +46,7 @@ export function AiWriteSettings() {
                 <option value="off">{t('aiwrite.phase_off')}</option><option value="pilot">{t('aiwrite.phase_pilot')}</option><option value="general">{t('aiwrite.phase_general')}</option>
               </select></label>
             <span className="text-sm text-mute" data-testid={`aiwset-key-${s}`}>{cur.has_key?.[s] ? t('aiwrite.set_has_key') : t('aiwrite.set_no_key')}</span>
-            <button className="btn" data-testid={`aiwset-keybtn-${s}`} onClick={() => setKeyScope(s)}>{t('aiwrite.set_key')}</button>
+            <button type="button" className="btn" data-testid={`aiwset-keybtn-${s}`} onClick={() => setKeyScope(s)}>{t('aiwrite.set_key')}</button>
           </li>
         ))}
       </ul>
@@ -73,13 +73,13 @@ export function AiWriteSettings() {
         <label>{t('aiwrite.set_global_cap')} <input className="input w-28" type="number" min={1} max={50000} data-testid="aiwset-global-cap" value={cfg.global_daily_writes} onChange={(e) => setC({ global_daily_writes: Number(e.target.value) })} /></label>
       </div>
       {cfg.anomaly && <p className="text-sm text-mute" data-testid="aiwset-anomaly">{t('aiwrite.set_anomaly', { n: cfg.anomaly.refusals_per_hour })}</p>}
-      <button className="btn" data-testid="aiwset-confirm" onClick={() => setConfirmOpen(true)}>{t('aiwrite.set_confirm')}</button>
+      <button type="button" className="btn" data-testid="aiwset-confirm" onClick={() => setConfirmOpen(true)}>{t('aiwrite.set_confirm')}</button>
       <FormDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t('aiwrite.set_confirm')} testid="aiwset-confirm-dialog" busy={confirm.isPending} error={confirm.isError ? errText(confirm.error, t) : null} submitLabel={t('aiwrite.set_confirm')}
         onSubmit={(reason) => confirm.mutate({ version: cur.version ?? 0, reason }, { onSuccess: () => { toast(t('settings.audited')); setConfirmOpen(false); } })} />
       <OpsPlanSection />
       <PlcExternalSection />
       <p><Link className="underline" to="/ai/plc-external" data-testid="aiwset-plc-external-surface">{t('aiwrite.plc_external_title')}</Link></p>
-      <button className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
+      <button type="button" className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
       <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aiwrite.set_title')} testid="aiwset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
         onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, config: cfg, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />
       <FormDialog open={keyScope !== null} onClose={() => { setKeyScope(null); setKeyText(''); }} title={t('aiwrite.set_key')} testid="aiwset-key-dialog" busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} submitLabel={t('aiwrite.set_key')}

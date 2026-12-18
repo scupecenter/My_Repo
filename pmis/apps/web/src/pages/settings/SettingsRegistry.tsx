@@ -179,7 +179,7 @@ export function SettingsRegistryScreen() {
               <h3 className="font-semibold">{(ar ? i.editor?.label_ar : i.editor?.label_en) || i.key}</h3>
               <p className="font-mono text-xs text-mute" dir="ltr">{i.key}</p>
             </div>
-            <button className="btn" data-testid={`settings-registry-edit-${i.key}`} onClick={() => openEdit(i)}>{t('settingsRegistry.edit')}</button>
+            <button type="button" className="btn" data-testid={`settings-registry-edit-${i.key}`} onClick={() => openEdit(i)}>{t('settingsRegistry.edit')}</button>
           </div>
           {i.description && <p className="text-sm text-mute">{i.description}</p>}
           <dl className="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">

@@ -39,7 +39,7 @@ export function SiteMerge() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold">{t('siteMerge.keep')}<input className="input mt-1 font-normal" data-testid="sm-keep" value={codes.keep} onChange={(e) => setCodes({ ...codes, keep: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('siteMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="sm-dup" value={codes.duplicate} onChange={(e) => setCodes({ ...codes, duplicate: e.target.value })} /></label>
-        <button className="btn" data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</button>
+        <button type="button" className="btn" data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</button>
       </div>
       {missing.length > 0 && <p role="alert" className="text-xs text-lateInk" data-testid="sm-missing">{t('siteMerge.not_found', { ids: missing.join(', ') })}</p>}
       {sites && <QueryFallback queries={[preview]} testid="sm-loading" />}
@@ -70,7 +70,7 @@ export function SiteMerge() {
             </div>
           )}
           {p.conflicts.map((c, i) => <p key={i} role="alert" className="text-xs text-lateInk" data-testid="sm-conflict">{t(`siteMerge.conflict.${c.code}`, { defaultValue: c.code })}{c.table ? ` (${c.table})` : ''}</p>)}
-          <button className="btn btn-accent" data-testid="sm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('siteMerge.merge')}</button>
+          <button type="button" className="btn btn-accent" data-testid="sm-merge" disabled={!p.ok} onClick={() => setOpen(true)}>{t('siteMerge.merge')}</button>
         </div>
       )}
       {done && <p className="text-sm text-okInk" role="status" data-testid="sm-done">{done}</p>}

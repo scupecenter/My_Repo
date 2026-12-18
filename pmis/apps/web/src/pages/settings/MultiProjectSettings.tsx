@@ -92,7 +92,7 @@ export function MultiProjectSettings() {
         label={t("ui.guard_settings")}
         onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))}
       />
-      <button className="btn btn-accent" data-testid="multi-project-save" disabled={!changed} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-accent" data-testid="multi-project-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
       </button>
       {open && (

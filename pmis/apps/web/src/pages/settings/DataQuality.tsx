@@ -53,7 +53,7 @@ export function DataQualityScreen() {
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
         {ro ? <p className="text-sm text-mute" data-testid="dq-readonly">{t('dq.readonly')}</p>
-          : <button className="btn btn-accent" data-testid="dq-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          : <button type="button" className="btn btn-accent" data-testid="dq-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
         {open && (
           <FormDialog open onClose={() => setOpen(false)} testid="dq-dialog" title={t('dq.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
             onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -175,7 +175,7 @@ function TrendsSettings() {
         <span className="mt-1 block text-xs font-normal text-mute">{t('dq.trends_mute_note')}</span></label>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
       {ro ? <p className="text-sm text-mute" data-testid="dq-trends-readonly">{t('dq.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="dq-trends-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="dq-trends-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dq-trends-dialog" title={t('dq.trends_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...merged, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setDaysText(null); setPmoText(null); } })}>
@@ -209,7 +209,7 @@ function TrendBlock({ check, scope, registerKey, enabled }: { check: string; sco
           <p className="text-xs text-mute">{delta === null ? '' : delta > 0 ? t('dq.trend_delta_up', { n: delta }) : delta < 0 ? t('dq.trend_delta_down', { n: Math.abs(delta) }) : t('dq.trend_delta_flat')}</p>
         </>
       )}
-      <button className="btn mt-1" data-testid={`${testid}-csv`} onClick={onCsv}>{t('dq.trend_csv')}</button>
+      <button type="button" className="btn mt-1" data-testid={`${testid}-csv`} onClick={onCsv}>{t('dq.trend_csv')}</button>
     </div>
   );
 }
@@ -244,7 +244,7 @@ function TrendSection({ enabled }: { enabled: boolean }) {
               {a.muted ? ` · ${t('dq.alert_muted')}` : ''} · {a.notified ? t('dq.alert_notified') : t('dq.alert_not_notified')}
             </p>))}
       </div>
-      <button className="btn" data-testid="dq-prune" disabled={prune.isPending} onClick={() => prune.mutate(undefined, { onSuccess: (r) => toast(t('dq.trend_pruned', { deleted: r.deleted, rolled_up: r.rolled_up })) })}>
+      <button type="button" className="btn" data-testid="dq-prune" disabled={prune.isPending} onClick={() => prune.mutate(undefined, { onSuccess: (r) => toast(t('dq.trend_pruned', { deleted: r.deleted, rolled_up: r.rolled_up })) })}>
         {t('dq.trend_prune')}</button>
     </section>
   );
@@ -304,7 +304,7 @@ function AnomalySettings() {
         <span className="mt-1 block text-xs font-normal text-mute">{t('dq.anomaly_mute_note')}</span></label>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
       {ro ? <p className="text-sm text-mute" data-testid="dq-anomaly-readonly">{t('dq.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="dq-anomaly-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="dq-anomaly-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dq-anomaly-dialog" title={t('dq.anomaly_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
@@ -361,7 +361,7 @@ function AnomalyList({ enabled }: { enabled: boolean }) {
               <p className="text-xs text-mute">{t('dq.anomaly_count')} {a.count}
                 {a.expected_low !== null && a.expected_high !== null ? ` · ${t('dq.anomaly_expected', { low: a.expected_low, high: a.expected_high })}` : ''}
                 {a.z != null ? ` · ${t('dq.anomaly_deviation', { z: Math.round(a.z * 10) / 10 })}` : ''} · {t('dq.anomaly_at')} {a.detected_at}</p>
-              {a.status === 'open' && <button className="btn mt-1" data-testid={`dq-anomaly-ack-${a.id}`} disabled={ack.isPending} onClick={() => ack.mutate(a.id, { onSuccess: () => toast(t('dq.anomaly_acknowledged')) })}>{t('dq.anomaly_acknowledge')}</button>}
+              {a.status === 'open' && <button type="button" className="btn mt-1" data-testid={`dq-anomaly-ack-${a.id}`} disabled={ack.isPending} onClick={() => ack.mutate(a.id, { onSuccess: () => toast(t('dq.anomaly_acknowledged')) })}>{t('dq.anomaly_acknowledge')}</button>}
             </div>);
         })}
     </section>

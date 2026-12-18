@@ -25,7 +25,7 @@ export function Portfolios() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('portfolios.title')} subtitle={t('portfolios.subtitle')} />
-      {canCreate && <div><button className="btn" data-testid="portfolios-new" onClick={() => setCreating(true)}>{t('portfolios.new')}</button></div>}
+      {canCreate && <div><button type="button" className="btn" data-testid="portfolios-new" onClick={() => setCreating(true)}>{t('portfolios.new')}</button></div>}
       {!items.length ? <EmptyState testid="portfolios-empty" title={t('portfolios.empty')} /> : (
         <StandardTable<PortfolioSummary>
           screen="portfolios" testid="portfolios-table" exportName="portfolios"
@@ -43,7 +43,7 @@ export function Portfolios() {
               cell: (p) => p.latest_status ? <span className="chip bg-card2">{t(`portfolios.health_${p.latest_status.health}`)}</span> : '—',
               text: (p) => p.latest_status ? t(`portfolios.health_${p.latest_status.health}`) : '' },
             { id: 'actions', label: '', w: 120, action: true,
-              cell: (p) => p.can_edit ? <button className="btn px-2 py-1 text-xs" data-testid={`portfolio-delete-${p.id}`} disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button> : null,
+              cell: (p) => p.can_edit ? <button type="button" className="btn px-2 py-1 text-xs" data-testid={`portfolio-delete-${p.id}`} disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button> : null,
               text: () => '' },
           ] as StdCol<PortfolioSummary>[]}
         />

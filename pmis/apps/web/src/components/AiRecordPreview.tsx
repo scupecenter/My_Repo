@@ -18,13 +18,13 @@ export function AiRecordPreview({ kind, id }: { kind: AiRecordKind; id: string }
   return (
     <div className="card space-y-2 p-3" data-testid={`ai-record-preview-${kind}`}>
       {!open && (
-        <button className="btn" data-testid="ai-record-preview-open" onClick={() => setOpen(true)}>{t('ai.record.button')}</button>
+        <button type="button" className="btn" data-testid="ai-record-preview-open" onClick={() => setOpen(true)}>{t('ai.record.button')}</button>
       )}
       {open && (
         <>
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-bold">{t('ai.record.title')}</span>
-            <button className="btn" data-testid="ai-record-preview-close" onClick={() => setOpen(false)}>{t('ai.record.close')}</button>
+            <button type="button" className="btn" data-testid="ai-record-preview-close" onClick={() => setOpen(false)}>{t('ai.record.close')}</button>
           </div>
           {rec.isPending && <p className="text-sm text-mute">{t('ai.record.loading')}</p>}
           {rec.isError && <p className="text-sm text-mute" data-testid="ai-record-preview-denied">{t('ai.record.denied')}</p>}

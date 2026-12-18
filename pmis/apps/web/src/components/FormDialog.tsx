@@ -8,6 +8,7 @@ import { useConfirmPrefs } from '@/lib/confirmPrefs';
 import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { InlinePanel } from './InlinePanel';
+import { Button } from './ui/Button';
 
 /** Message for a failed call: a specific text for known problem codes, else the generic one. */
 export function errText(e: unknown, t: (k: string) => string) {
@@ -69,15 +70,16 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           {withReason && (
             <div>
               <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}<RequiredMark /></label>
-              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
-              {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
+              <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)}
+                aria-invalid={touched && short ? true : undefined} aria-describedby={touched && short ? `${testid}-reason-error` : undefined} aria-required="true" />
+              {touched && short && <p role="alert" id={`${testid}-reason-error`} data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
             </div>
           )}
           {error && <p role="alert" data-testid={errorTestid ?? `${testid}-error`} className="text-lateInk">{error}</p>}
           {danger && left > 0 && <p className="text-xs text-mute" data-testid={`${testid}-countdown`}>{t('confirmations.waiting', { n: left })}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
+            <Button onClick={close}>{t('common.cancel')}</Button>
+            <Button priority={danger ? 'danger' : 'accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

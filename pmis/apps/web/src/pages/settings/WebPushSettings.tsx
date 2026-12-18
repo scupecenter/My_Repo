@@ -80,7 +80,7 @@ export function WebPushSettings() {
         <label className="block text-sm">{t('wps.reason')}
           <input className="input mt-1 w-full" data-testid="wps-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <button className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
+        <button type="button" className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
               ...(privateKey.trim() ? { secret: privateKey.trim() } : {}),

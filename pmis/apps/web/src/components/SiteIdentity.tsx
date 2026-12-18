@@ -84,7 +84,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
         <span className="font-semibold">{t('siteIdentity.title')}</span>
         <span><span className="text-mute">{t('siteIdentity.site_id')}:</span> <b className="mono" data-testid="site-identity-site-code">{site.site_code}</b></span>
         <span className="chip bg-card2 text-xs" title={t('siteIdentity.site_id_hint')} data-testid="site-identity-immutable">{t('siteIdentity.immutable')}</span>
-        {!form && <button className="btn ms-auto" data-testid="site-identity-open" onClick={() => { setErrors([]); setForm(initial()); }}>{t('siteIdentity.open')}</button>}
+        {!form && <button type="button" className="btn ms-auto" data-testid="site-identity-open" onClick={() => { setErrors([]); setForm(initial()); }}>{t('siteIdentity.open')}</button>}
       </div>
       {form && (
         <div className="mt-3 flex flex-col gap-3" data-testid="site-identity-form">
@@ -117,8 +117,8 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-identity-reason" value={form.reason}
               onChange={(e) => set('reason', e.target.value)} />
-            <button className="btn btn-primary" data-testid="site-identity-send" disabled={!form.reason.trim() || Object.keys(body).length === 0 || propose.isPending} onClick={send}>{t('siteIdentity.propose')}</button>
-            <button className="btn" data-testid="site-identity-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-primary" data-testid="site-identity-send" disabled={!form.reason.trim() || Object.keys(body).length === 0 || propose.isPending} onClick={send}>{t('siteIdentity.propose')}</button>
+            <button type="button" className="btn" data-testid="site-identity-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>
         </div>
       )}

@@ -61,7 +61,7 @@ export function ConnectPinsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="pins-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="pins-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="pins-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('pins.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

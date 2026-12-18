@@ -58,7 +58,7 @@ export function SupportAccess() {
           <label>{t('supportaccess.max_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
           <label>{t('supportaccess.default_hours')}<input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
         </div>
-        <button className="btn btn-accent" data-testid="support-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('supportaccess.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="support-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('supportaccess.save')}</button>
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
@@ -83,13 +83,13 @@ export function SupportAccess() {
           </fieldset>
           <label>{t('supportaccess.hours')}<input type="number" min={1} max={cur.max_hours} className="input ms-2 w-24" data-testid="support-hours" disabled={!cur.enabled} value={h} onChange={(e) => setHours(Number(e.target.value))} /></label>
         </div>
-        <button className="btn btn-accent" data-testid="support-grant" disabled={!canGrant} onClick={() => setPending({ kind: 'grant' })}>{t('supportaccess.grant_btn')}</button>
+        <button type="button" className="btn btn-accent" data-testid="support-grant" disabled={!canGrant} onClick={() => setPending({ kind: 'grant' })}>{t('supportaccess.grant_btn')}</button>
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">{t('supportaccess.grants')}</h3>
-          <button className="btn" data-testid="support-revoke-all" disabled={!(grants.data ?? []).some((g) => g.state === 'active')} title={t('supportaccess.revoke_all_note')} onClick={() => setPending({ kind: 'revoke_all' })}>{t('supportaccess.revoke_all')}</button>
+          <button type="button" className="btn" data-testid="support-revoke-all" disabled={!(grants.data ?? []).some((g) => g.state === 'active')} title={t('supportaccess.revoke_all_note')} onClick={() => setPending({ kind: 'revoke_all' })}>{t('supportaccess.revoke_all')}</button>
         </div>
         {grants.data && grants.data.length === 0 && <p className="text-sm text-mute" data-testid="support-none">{t('supportaccess.none')}</p>}
         <ul className="space-y-1 text-sm" data-testid="support-list">
@@ -99,7 +99,7 @@ export function SupportAccess() {
               <span className={`chip ${g.state === 'active' ? '' : 'bg-state-locked-bg text-state-locked-fg'}`} data-testid={`support-state-${g.id}`}>{t(`supportaccess.state_${g.state === 'active' ? 'active' : g.state === 'revoked' ? 'revoked' : 'expired'}`)}</span>
               <span className="text-mute">{g.valid_to ? t('supportaccess.until', { when: fmtDateTime(g.valid_to, ar ? 'ar' : 'en') }) : ''}</span>
               <span className="text-mute">{t('supportaccess.by', { name: g.from_user.display_name })}</span>
-              {g.state === 'active' && <button className="btn" data-testid={`support-revoke-${g.id}`} onClick={() => setPending({ kind: 'revoke', id: g.id })}>{t('supportaccess.revoke')}</button>}
+              {g.state === 'active' && <button type="button" className="btn" data-testid={`support-revoke-${g.id}`} onClick={() => setPending({ kind: 'revoke', id: g.id })}>{t('supportaccess.revoke')}</button>}
             </li>
           ))}
         </ul>

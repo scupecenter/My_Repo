@@ -3,6 +3,7 @@ import { DraftNote } from '@/components/DraftNote';
 import { useTranslation } from 'react-i18next';
 import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
+import { Button } from './ui/Button';
 
 /**
  * Settings, edit in place: the same contract as FormDialog (same testids `<testid>-reason`, `-reason-error`, `-error`, `-submit`, same mandatory reason of
@@ -41,14 +42,15 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {withReason && (
         <div>
           <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}</label>
-          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
-          {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
+          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)}
+            aria-invalid={touched && short ? true : undefined} aria-describedby={touched && short ? `${testid}-reason-error` : undefined} aria-required="true" />
+          {touched && short && <p role="alert" id={`${testid}-reason-error`} data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
         </div>
       )}
       {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={submit}>{submitLabel ?? t('common.save')}</button>
+        <Button onClick={close}>{t('common.cancel')}</Button>
+        <Button priority="accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={submit}>{submitLabel ?? t('common.save')}</Button>
       </div>
     </Tag>
   );

@@ -34,7 +34,7 @@ export function AiWriteTab() {
         </select>
         {IDS.map((k) => <input key={k} className="input w-full" dir="ltr" data-testid={`aiw-${k}`} placeholder={t(`aiwrite.t_${k}`)} aria-label={t(`aiwrite.t_${k}`)} value={target[k] ?? ''} onChange={(e) => setTarget({ ...target, [k]: e.target.value })} />)}
         <textarea className="input w-full" rows={3} maxLength={4000} data-testid="aiw-instruction" placeholder={t('aiwrite.instruction')} aria-label={t('aiwrite.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
-        <button className="btn btn-primary" data-testid="aiw-propose" disabled={propose.isPending || instruction.trim().length < 3 || !usable.includes(scope)} onClick={submit}>{t('aiwrite.propose')}</button>
+        <button type="button" className="btn btn-primary" data-testid="aiw-propose" disabled={propose.isPending || instruction.trim().length < 3 || !usable.includes(scope)} onClick={submit}>{t('aiwrite.propose')}</button>
         {propose.isError && <p className="text-sm text-danger" role="alert" data-testid="aiw-error">{errText(propose.error, t)}</p>}
       </div>
       <input className="input w-full" data-testid="aiw-reason" placeholder={t('aiwrite.reason')} aria-label={t('aiwrite.reason')} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
@@ -47,8 +47,8 @@ export function AiWriteTab() {
             {r.status === 'proposed' && (state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).includes(r.scope)) && !r.second_approved && <p className="text-sm" data-testid={`aiw-needs-second-${r.id}`}>{t('aiwrite.needs_second')}</p>}
             {r.status === 'proposed' && (
               <div className="flex flex-wrap gap-2">
-                <button className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending || ((state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).includes(r.scope)) && !r.second_approved) || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => approve.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.approve')}</button>
-                <button className="btn" data-testid={`aiw-reject-${r.id}`} disabled={reject.isPending || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => reject.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.reject')}</button>
+                <button type="button" className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending || ((state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).includes(r.scope)) && !r.second_approved) || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => approve.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.approve')}</button>
+                <button type="button" className="btn" data-testid={`aiw-reject-${r.id}`} disabled={reject.isPending || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => reject.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.reject')}</button>
               </div>
             )}
           </li>
@@ -62,7 +62,7 @@ export function AiWriteTab() {
               <li key={r.id} className="card space-y-1 p-3" data-testid={`aiw-pend-${r.id}`}>
                 <p className="font-medium">{t(`aiwrite.scope_${r.scope}`)}</p>
                 {r.dry_run && <pre className="whitespace-pre-wrap text-sm" dir="ltr">{JSON.stringify(r.dry_run, null, 2)}</pre>}
-                <button className="btn btn-primary" data-testid={`aiw-second-${r.id}`} disabled={second.isPending} onClick={() => second.mutate({ id: r.id }, { onSuccess: () => void pendingList.refetch() })}>{t('aiwrite.second')}</button>
+                <button type="button" className="btn btn-primary" data-testid={`aiw-second-${r.id}`} disabled={second.isPending} onClick={() => second.mutate({ id: r.id }, { onSuccess: () => void pendingList.refetch() })}>{t('aiwrite.second')}</button>
               </li>
             ))}
           </ul>

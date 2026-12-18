@@ -43,8 +43,8 @@ export function FreezeCard({ compact, canLock = true }: { compact?: boolean; can
       {f?.lifted && <p className="text-sm text-mute">{t('rules.lift_reason', { reason: f.lift_reason })}</p>}
       {!compact && <p className="text-xs text-mute">{t('rules.freeze_note')}</p>}
       <div className="flex flex-wrap gap-2">
-        {f && canLock && !f.active && <button className="btn btn-accent" data-testid="freeze-lock" onClick={() => { lock.reset(); setDlg('lock'); }}><Lock size={14} aria-hidden /> {t(f.lifted ? 'wfe.lock.relock' : 'wfe.lock.lock')}</button>}
-        {canLift && <button className="btn btn-accent" data-testid="freeze-lift" onClick={() => { lift.reset(); setTyped(''); setDlg('lift'); }}><LockOpen size={14} aria-hidden /> {t('rules.lift')}</button>}
+        {f && canLock && !f.active && <button type="button" className="btn btn-accent" data-testid="freeze-lock" onClick={() => { lock.reset(); setDlg('lock'); }}><Lock size={14} aria-hidden /> {t(f.lifted ? 'wfe.lock.relock' : 'wfe.lock.lock')}</button>}
+        {canLift && <button type="button" className="btn btn-accent" data-testid="freeze-lift" onClick={() => { lift.reset(); setTyped(''); setDlg('lift'); }}><LockOpen size={14} aria-hidden /> {t('rules.lift')}</button>}
       </div>
       {dlg === 'lift' && f && (
         <FormDialog open onClose={() => setDlg(null)} testid="freeze-dialog" title={t('rules.lift')} disabled={typed !== FREEZE_CONFIRM} busy={lift.isPending} error={lift.isError && !liftErrs['/confirm_text'] ? errText(lift.error, t) : null}

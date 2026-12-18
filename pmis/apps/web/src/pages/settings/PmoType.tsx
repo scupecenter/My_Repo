@@ -148,7 +148,7 @@ export function PmoType() {
         </fieldset>
       </div>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
-      <button className="btn btn-accent" data-testid="pmo-save" disabled={!can || ((!pick || pick === current) && !limitsDirty)} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="pmo-save" disabled={!can || ((!pick || pick === current) && !limitsDirty)} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={(!!pick && pick !== current) || limitsDirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ reason, type: chosen, governance_limits: lim }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmo-dialog" title={t('pmoType.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

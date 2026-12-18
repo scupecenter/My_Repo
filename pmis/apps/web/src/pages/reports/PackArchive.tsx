@@ -65,7 +65,7 @@ export function PackArchivePage() {
           <TBody>
             {items.map((item) => (
               <Tr key={item.id}>
-                <Td><button data-testid={`pack-archive-open-${item.id}`} onClick={() => { setOpen(item); setVersionA(null); setVersionB(null); }}>{item.pack_key}</button></Td>
+                <Td><button type="button" data-testid={`pack-archive-open-${item.id}`} onClick={() => { setOpen(item); setVersionA(null); setVersionB(null); }}>{item.pack_key}</button></Td>
                 <Td>{item.version_no}</Td>
                 <Td>{item.as_of}</Td>
                 <Td>{item.scope}{item.scope_ref ? ` / ${item.scope_ref}` : ''}</Td>
@@ -95,7 +95,7 @@ export function PackArchivePage() {
           {archive.data.resend_enabled && (
             <div>
               <input data-testid="pack-resend-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('reports.pack_resend_reason')} aria-label={t('reports.pack_resend_reason')} />
-              <button data-testid="pack-resend" onClick={doResend} disabled={resend.isPending}>{t('reports.pack_resend')}</button>
+              <button type="button" data-testid="pack-resend" onClick={doResend} disabled={resend.isPending}>{t('reports.pack_resend')}</button>
             </div>
           )}
           {err && <p role="alert">{err}</p>}

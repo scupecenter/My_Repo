@@ -103,7 +103,7 @@ export function ContractLifecycle() {
           <p className="text-sm text-mute">{t('cl.note')}</p>
           {summary.data?.pmo_type && <p className="text-xs text-mute">{summary.data.pmo_type}</p>}
         </div>
-        {enabled && <button className="btn btn-accent" data-testid="cl-new" onClick={() => setShowCreate((v) => !v)}>{t('cl.new')}</button>}
+        {enabled && <button type="button" className="btn btn-accent" data-testid="cl-new" onClick={() => setShowCreate((v) => !v)}>{t('cl.new')}</button>}
       </div>
 
       {!enabled ? (
@@ -128,7 +128,7 @@ export function ContractLifecycle() {
             <section className="card space-y-1 p-4" data-testid="cl-alerts">
               <h2 className="font-bold">{t('cl.alerts_title')}</h2>
               {expiry.data.items.filter((i) => i.level === 'expired' || i.level === 'critical').map((i) => (
-                <button key={i.contract_id} className={`block text-start text-sm hover:underline ${levelTone(i.level)}`} data-testid={`cl-alert-${i.contract_ref}`}
+                <button type="button" key={i.contract_id} className={`block text-start text-sm hover:underline ${levelTone(i.level)}`} data-testid={`cl-alert-${i.contract_ref}`}
                   onClick={() => setSelectedId(i.contract_id)}>
                   {i.contract_ref} — {i.title_en} — {t(`cl.level_${i.level}`)} ({i.days_to_expiry ?? '—'} {t('cl.days')})
                 </button>
@@ -166,7 +166,7 @@ export function ContractLifecycle() {
                   <input className="input mt-1 font-normal" data-testid="cl-f-advance-record" placeholder={t('cl.id_hint')} value={create.advance_record_id} onChange={(e) => setCreate({ ...create, advance_record_id: e.target.value })} />{err('/advance_record_id')}</label>
               </div>
               <p className="text-xs text-mute">{t('cl.links_note')}</p>
-              <button className="btn btn-accent" data-testid="cl-create-save" disabled={!create.contract_ref.trim() || !create.title_en.trim() || doCreate.isPending} onClick={submitCreate}>{t('common.save')}</button>
+              <button type="button" className="btn btn-accent" data-testid="cl-create-save" disabled={!create.contract_ref.trim() || !create.title_en.trim() || doCreate.isPending} onClick={submitCreate}>{t('common.save')}</button>
               {anyError && <p role="alert" className="text-sm text-lateInk">{errText(anyError.error, t)}</p>}
             </section>
           )}
@@ -192,7 +192,7 @@ export function ContractLifecycle() {
               <ul>
                 {list.data.items.map((c) => (
                   <li key={c.id} className="grid grid-cols-8 gap-2 border-t py-1">
-                    <span><button className="font-semibold hover:underline" data-testid={`cl-open-${c.contract_ref}`} onClick={() => setSelectedId(c.id)}>{c.contract_ref}</button></span>
+                    <span><button type="button" className="font-semibold hover:underline" data-testid={`cl-open-${c.contract_ref}`} onClick={() => setSelectedId(c.id)}>{c.contract_ref}</button></span>
                     <span>{c.title_en}</span>
                     <span>{c.contractor_name ?? '—'}</span>
                     <span>{c.site_name ?? '—'}</span>
@@ -220,7 +220,7 @@ export function ContractLifecycle() {
                   <p className="text-sm text-mute">{t(`cl.state_${d.state}`)} · {t('cl.version', { version: d.version })} · {t('cl.amendments_count', { count: d.current_amendment_no })}</p>
                   {d.closure_reason && <p className="text-sm">{t('cl.closure_reason', { reason: d.closure_reason })}</p>}
                 </div>
-                <button className="btn" data-testid="cl-detail-close" onClick={() => setSelectedId(null)}>{t('common.close')}</button>
+                <button type="button" className="btn" data-testid="cl-detail-close" onClick={() => setSelectedId(null)}>{t('common.close')}</button>
               </div>
               <dl className="grid gap-2 text-sm sm:grid-cols-3">
                 <div><dt className="text-mute">{t('cl.contractor')}</dt><dd>{d.contractor?.name ?? '—'}{d.contractor?.team_name ? ` (${d.contractor.team_name})` : ''}</dd></div>
@@ -239,15 +239,15 @@ export function ContractLifecycle() {
                     <input className="input mt-1 font-normal" data-testid="cl-reason" value={reason} onChange={(e) => setReason(e.target.value)} />{err('/reason')}</label>
                   <div className="flex flex-wrap gap-2">
                     {actions.map((a) => (
-                      <button key={a.to} className="btn" data-testid={`cl-move-${a.to}`} disabled={doTransition.isPending}
+                      <button type="button" key={a.to} className="btn" data-testid={`cl-move-${a.to}`} disabled={doTransition.isPending}
                         onClick={() => move(a.to, a.closure)}>{t(a.label)}</button>
                     ))}
                     {d.state === 'active' && (
-                      <button className="btn" data-testid="cl-start-renewal" disabled={doStartRenewal.isPending}
+                      <button type="button" className="btn" data-testid="cl-start-renewal" disabled={doStartRenewal.isPending}
                         onClick={() => doStartRenewal.mutate({ id: d.id, reason: reason || undefined }, { onSuccess: () => { toast(t('cl.renewal_started')); setReason(''); } })}>{t('cl.start_renewal')}</button>
                     )}
                     {d.state === 'expired' && (
-                      <button className="btn" data-testid="cl-start-renewal" disabled={doStartRenewal.isPending}
+                      <button type="button" className="btn" data-testid="cl-start-renewal" disabled={doStartRenewal.isPending}
                         onClick={() => doStartRenewal.mutate({ id: d.id, reason: reason || undefined }, { onSuccess: () => { toast(t('cl.renewal_started')); setReason(''); } })}>{t('cl.start_renewal')}</button>
                     )}
                   </div>
@@ -257,7 +257,7 @@ export function ContractLifecycle() {
                         <input type="date" className="input mt-1 font-normal" data-testid="cl-renewal-end" value={renewal.new_end_date} onChange={(e) => setRenewal({ ...renewal, new_end_date: e.target.value })} />{err('/new_end_date')}</label>
                       <label className="block text-sm font-semibold">{t('cl.value_delta')}
                         <input type="number" className="input mt-1 font-normal" data-testid="cl-renewal-delta" value={renewal.value_delta} onChange={(e) => setRenewal({ ...renewal, value_delta: e.target.value })} /></label>
-                      <button className="btn btn-accent" data-testid="cl-complete-renewal" disabled={!renewal.new_end_date || doCompleteRenewal.isPending}
+                      <button type="button" className="btn btn-accent" data-testid="cl-complete-renewal" disabled={!renewal.new_end_date || doCompleteRenewal.isPending}
                         onClick={() => doCompleteRenewal.mutate(
                           { id: d.id, body: { new_end_date: renewal.new_end_date, value_delta: num(renewal.value_delta), reason: renewal.reason || reason || undefined } },
                           { onSuccess: () => { toast(t('cl.renewal_completed')); setRenewal({ new_end_date: '', value_delta: '', reason: '' }); } },
@@ -275,9 +275,9 @@ export function ContractLifecycle() {
                     <span className="font-semibold">#{a.amendment_no}</span><span>{a.title}</span>
                     <span className="text-mute">{t(`cl.amend_type_${a.amendment_type}`)} · {a.value_delta > 0 ? '+' : ''}{a.value_delta.toLocaleString()} · {t(`cl.amend_status_${a.status}`)}</span>
                     {a.new_end_date && <span className="text-mute">→ {a.new_end_date}</span>}
-                    {a.status === 'draft' && <button className="btn px-2 py-1 text-xs" data-testid={`cl-amend-approve-${a.amendment_no}`} onClick={() => doApprove.mutate({ id: d.id, amendmentId: a.id })}>{t('cl.approve')}</button>}
-                    {a.status === 'draft' && <button className="btn px-2 py-1 text-xs" data-testid={`cl-amend-reject-${a.amendment_no}`} onClick={() => doReject.mutate({ id: d.id, amendmentId: a.id, reason: reason || undefined })}>{t('cl.reject')}</button>}
-                    {(a.status === 'draft' || a.status === 'approved') && <button className="btn px-2 py-1 text-xs" data-testid={`cl-amend-apply-${a.amendment_no}`} onClick={() => doApply.mutate({ id: d.id, amendmentId: a.id }, { onSuccess: () => toast(t('cl.amendment_applied')) })}>{t('cl.apply')}</button>}
+                    {a.status === 'draft' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`cl-amend-approve-${a.amendment_no}`} onClick={() => doApprove.mutate({ id: d.id, amendmentId: a.id })}>{t('cl.approve')}</button>}
+                    {a.status === 'draft' && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`cl-amend-reject-${a.amendment_no}`} onClick={() => doReject.mutate({ id: d.id, amendmentId: a.id, reason: reason || undefined })}>{t('cl.reject')}</button>}
+                    {(a.status === 'draft' || a.status === 'approved') && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`cl-amend-apply-${a.amendment_no}`} onClick={() => doApply.mutate({ id: d.id, amendmentId: a.id }, { onSuccess: () => toast(t('cl.amendment_applied')) })}>{t('cl.apply')}</button>}
                   </div>
                 ))}
                 {['awarded', 'active', 'suspended', 'renewal_pending'].includes(d.state) && (
@@ -292,7 +292,7 @@ export function ContractLifecycle() {
                       <input type="number" className="input mt-1 font-normal" data-testid="cl-amend-delta" value={amend.value_delta ?? ''} onChange={(e) => setAmend({ ...amend, value_delta: num(e.target.value) })} /></label>
                     <label className="block text-sm font-semibold">{t('cl.new_end_date')}
                       <input type="date" className="input mt-1 font-normal" data-testid="cl-amend-end" value={amend.new_end_date} onChange={(e) => setAmend({ ...amend, new_end_date: e.target.value })} /></label>
-                    <button className="btn self-end" data-testid="cl-amend-add" disabled={!amend.title.trim() || doAddAmend.isPending}
+                    <button type="button" className="btn self-end" data-testid="cl-amend-add" disabled={!amend.title.trim() || doAddAmend.isPending}
                       onClick={() => doAddAmend.mutate({ id: d.id, body: { ...amend, reason: amend.reason || reason || undefined } }, { onSuccess: () => { toast(t('cl.amendment_added')); setAmend(EMPTY_AMEND); } })}>{t('cl.amend_add')}</button>
                   </div>
                 )}
@@ -379,7 +379,7 @@ function SiteEsgAssetSection() {
         {field(t('cl.esg_title_en'), 'esg-a-title', assessment.title_en, (v) => setAssessment({ ...assessment, title_en: v }))}
         {field(t('cl.esg_title_ar'), 'esg-a-title-ar', assessment.title_ar, (v) => setAssessment({ ...assessment, title_ar: v }))}
         {field(t('cl.esg_reason'), 'esg-a-reason', assessment.reason, (v) => setAssessment({ ...assessment, reason: v }))}
-        <button className="btn self-end" data-testid="esg-a-add"
+        <button type="button" className="btn self-end" data-testid="esg-a-add"
           disabled={!assessment.code.trim() || !assessment.site_ref.trim() || !assessment.period.trim() || !assessment.title_en.trim() || assessment.reason.trim().length < 3 || save.isPending}
           onClick={() => save.mutate(
             { kind: 'site_esg_assessment', record: { code: assessment.code, site_ref: assessment.site_ref, period: assessment.period, title_en: assessment.title_en, title_ar: assessment.title_ar || undefined }, reason: assessment.reason },
@@ -393,7 +393,7 @@ function SiteEsgAssetSection() {
         {field(t('cl.esg_title_en'), 'esg-b-title', asset.title_en, (v) => setAsset({ ...asset, title_en: v }))}
         {field(t('cl.esg_title_ar'), 'esg-b-title-ar', asset.title_ar, (v) => setAsset({ ...asset, title_ar: v }))}
         {field(t('cl.esg_reason'), 'esg-b-reason', asset.reason, (v) => setAsset({ ...asset, reason: v }))}
-        <button className="btn self-end" data-testid="esg-b-add"
+        <button type="button" className="btn self-end" data-testid="esg-b-add"
           disabled={!asset.code.trim() || !asset.asset_ref.trim() || !asset.site_ref.trim() || !asset.title_en.trim() || asset.reason.trim().length < 3 || save.isPending}
           onClick={() => save.mutate(
             { kind: 'asset_lifecycle', record: { code: asset.code, asset_ref: asset.asset_ref, site_ref: asset.site_ref, title_en: asset.title_en, title_ar: asset.title_ar || undefined }, reason: asset.reason },

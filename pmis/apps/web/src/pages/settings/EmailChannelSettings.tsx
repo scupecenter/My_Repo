@@ -135,7 +135,7 @@ export function EmailChannelSettings() {
         <label className="block text-sm">{t('emailchan.reason')}
           <input className="input mt-1 w-full" data-testid="emailchan-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <button className="btn" data-testid="emailchan-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
+        <button type="button" className="btn" data-testid="emailchan-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
               ...(password ? { secret: password } : {}),
@@ -157,7 +157,7 @@ export function EmailChannelSettings() {
       <div className="space-y-2 rounded-md border border-line p-3">
         <h3 className="text-sm font-semibold">{t('emailchan.test_title')}</h3>
         <p className="text-xs text-mute">{t('emailchan.test_note')}</p>
-        <button className="btn btn-accent" data-testid="emailchan-test" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => toast(t('emailchan.test_sent')) })}>
+        <button type="button" className="btn btn-accent" data-testid="emailchan-test" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => toast(t('emailchan.test_sent')) })}>
           {t('emailchan.test')}
         </button>
         {test.isError && <p className="text-xs text-danger" data-testid="emailchan-test-error">{errText(test.error, t)}</p>}
