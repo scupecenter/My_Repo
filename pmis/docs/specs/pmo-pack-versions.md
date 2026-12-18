@@ -22,10 +22,10 @@ spec-named interfaces and stands alone.
 - `pmo_pack_archive_json(...)`: the archive browse (scope, kind, date range,
   text search over pack key and scope reference), with the re-send switch.
 - Settings seeded: `reports.pack_versions_per_pack` (12),
-  `reports.pack_compare_enabled` (true),
+  `reports.pack_compare_enabled` (false),
   `reports.pack_archive_retention_days` (365),
   `reports.pack_major_change_threshold_pct` (10),
-  `reports.pack_resend_enabled` (true).
+  `reports.pack_resend_enabled` (false).
 
 ## API (`/reports/packs`)
 

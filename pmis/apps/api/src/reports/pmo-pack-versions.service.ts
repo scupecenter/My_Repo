@@ -100,7 +100,7 @@ export class PackVersionsService {
   async compare(auth: AuthContext, query: Record<string, unknown>): Promise<PackDiff & { summary: { total: number; major: number; top: PackDiff['changes'] } }> {
     await this.access.requireRegions('dashboard', 'view');
     const q = parse(compareQuerySchema, query);
-    if (!(await this.settingBool('reports.pack_compare_enabled', true))) throw problems.forbidden('action_forbidden', 'Version comparison is switched off in the report settings.');
+    if (!(await this.settingBool('reports.pack_compare_enabled', false))) throw problems.forbidden('action_forbidden', 'Version comparison is switched off in the report settings.');
     if (q.a === q.b) throw problems.validation([{ path: '/b', code: 'invalid', message: 'Compare two different versions.' }]);
     try {
       const r = await this.door.queryRows<{ j: PackDiff }[]>(Prisma.sql`SELECT public.pmo_pack_version_diff(${q.pack_key}::text, ${q.a}::int, ${q.b}::int) AS j`);
@@ -132,7 +132,7 @@ export class PackVersionsService {
   async resend(auth: AuthContext, id: string, raw: unknown): Promise<{ job: Record<string, unknown>; version_no: number; pack_key: string }> {
     await this.access.requireRegions('dashboard', 'view');
     if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
-    if (!(await this.settingBool('reports.pack_resend_enabled', true))) throw problems.forbidden('action_forbidden', 'Re-sending archived packs is switched off in the report settings.');
+    if (!(await this.settingBool('reports.pack_resend_enabled', false))) throw problems.forbidden('action_forbidden', 'Re-sending archived packs is switched off in the report settings.');
     const b = parse(resendBodySchema, raw);
     const rows = await this.door.queryRows<PackVersionRow[]>(Prisma.sql`SELECT id, pack_key, version_no, as_of, scope, scope_ref, kind, format, owner_id, snapshot, created_at FROM public.pmo_pack_versions WHERE id = ${id}::uuid`);
     const row = rows[0];

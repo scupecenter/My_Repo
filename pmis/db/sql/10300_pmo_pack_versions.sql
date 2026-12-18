@@ -15,9 +15,9 @@
 --      reports.pack_major_change_threshold_pct (default 10).
 --   4. pmo_pack_archive_json(): the browseable archive of past packs (portfolio/project scope, kind, date range,
 --      text search) over the version register.
---   5. Settings keys seeded: reports.pack_versions_per_pack (12), reports.pack_compare_enabled (true),
+--   5. Settings keys seeded: reports.pack_versions_per_pack (12), reports.pack_compare_enabled (false),
 --      reports.pack_archive_retention_days (365), reports.pack_major_change_threshold_pct (10),
---      reports.pack_resend_enabled (true). No other table, grant, role or permission change.
+--      reports.pack_resend_enabled (false). No other table, grant, role or permission change.
 -- The delivery log of the report schedules (R1-1) and the run snapshots (R1-3) do not exist on main yet; the
 -- archive reads this register, and joins those rows when they land (same pack_key, same as-of date).
 
@@ -202,7 +202,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $
         OR pack_key ILIKE '%' || p_search || '%' OR COALESCE(scope_ref, '') ILIKE '%' || p_search || '%')
   )
   SELECT jsonb_build_object('total', (SELECT count(*) FROM filtered),
-    'resend_enabled', public.pmo_pack_setting_bool('reports.pack_resend_enabled', true),
+    'resend_enabled', public.pmo_pack_setting_bool('reports.pack_resend_enabled', false),
     'items', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'pack_key', pack_key, 'version_no', version_no,
         'as_of', as_of, 'scope', scope, 'scope_ref', scope_ref, 'kind', kind, 'format', format, 'created_at', created_at)
         ORDER BY as_of DESC, version_no DESC)
@@ -214,8 +214,8 @@ GRANT EXECUTE ON FUNCTION public.pmo_pack_archive_json(text, text, date, date, t
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('reports.pack_versions_per_pack', '12'::jsonb, 'Versions kept per scheduled pack; older versions are purged when a new one is recorded.', now()),
-  ('reports.pack_compare_enabled', 'true'::jsonb, 'Version comparison between two pack versions is available.', now()),
+  ('reports.pack_compare_enabled', 'false'::jsonb, 'Version comparison between two pack versions is available.', now()),
   ('reports.pack_archive_retention_days', '365'::jsonb, 'Days a pack version stays in the archive before it is purged.', now()),
   ('reports.pack_major_change_threshold_pct', '10'::jsonb, 'Percent change between two consecutive packs that notifies the portfolio board.', now()),
-  ('reports.pack_resend_enabled', 'true'::jsonb, 'An archived pack can be re-sent to its recipients.', now())
+  ('reports.pack_resend_enabled', 'false'::jsonb, 'An archived pack can be re-sent to its recipients.', now())
 ON CONFLICT (key) DO NOTHING;
