@@ -541,6 +541,8 @@ const progress = (s: Pick<WeightSet, 'activities'>) => Math.round(s.activities.r
 /** Q440: the confirmation state, with what stops a confirmation (the current and the next year need holidays, none tentative). A store saved before 0.14.2 starts from the seed. */
 const CC = () => (C().calConfirm ??= initCfg().calConfirm);
 const AL = () => (C().approvalLimits ??= initCfg().approvalLimits);
+const ED = () => (C().expiryDocuments ??= initCfg().expiryDocuments);
+const ED_TYPES = [{ code: 'RF1', name_en: 'RF frequency licence', name_ar: 'ترخيص الترددات' }, { code: 'S1', name_en: 'Safety certificate', name_ar: null }];
 const MP = () => (C().mailPolicy ??= initCfg().mailPolicy);
 const MK = () => (C().mailKinds ??= initCfg().mailKinds);
 /** 0.15.1: nav.layout (a store saved before 0.15.1 starts from the seed). */
@@ -851,7 +853,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: power and fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الكهرباء والألياف المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -4397,6 +4399,30 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...m, can_edit: true, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.1590: document expiry notices (read: everyone; write: System Admin)
+  http.get(`${B}/settings/expiry/documents`, () => {
+    const g = guard(); if (g) return g;
+    const m = ED();
+    return HttpResponse.json({ ...m, type_catalogue: ED_TYPES, can_edit: isAdmin(), updated_by: m.updated_by ? ref(m.updated_by) : null }, tag(m.version));
+  }),
+  http.put(`${B}/settings/expiry/documents`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ED().version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; lead_days?: number[]; repeat_days?: number; types?: string[] }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Array.isArray(b.lead_days) || b.lead_days.length < 1 || b.lead_days.length > 6) errs.push({ path: '/lead_days', code: 'invalid' });
+    else b.lead_days.forEach((x, i) => { if (!Number.isInteger(x) || x < 0 || x > 365 || b.lead_days!.indexOf(x) !== i) errs.push({ path: `/lead_days/${i}`, code: 'invalid' }); });
+    if (!Number.isInteger(b.repeat_days) || b.repeat_days! < 0 || b.repeat_days! > 90) errs.push({ path: '/repeat_days', code: 'invalid' });
+    (b.types ?? []).forEach((x, i) => { if (!ED_TYPES.some((c) => c.code === x)) errs.push({ path: `/types/${i}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    Object.assign(ED(), { enabled: b.enabled!, lead_days: [...b.lead_days!].sort((x, y) => x - y), repeat_days: b.repeat_days!, types: b.types ?? [], version: ED().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    const m = ED();
+    return HttpResponse.json({ ...m, type_catalogue: ED_TYPES, can_edit: true, updated_by: ref(m.updated_by!) }, tag(m.version));
+  }),
   // ------------------------------------------------------------------ SLA rule sets (0.2.6)
   http.get(`${B}/settings/sla-rules`, () => {
     const g = guard(); if (g) return g;

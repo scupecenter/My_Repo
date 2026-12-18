@@ -2,7 +2,7 @@
 
 Status: reference. The tables and the foreign-key appendix were generated from the database on 2026-11-26 (all migrations up to 0172 applied locally; main now holds 300 migration folders, the highest 0713, so links added since then are in `CHANGELOG.md` and in the register link catalogue in Settings, and the appendix count below is the 2026-11-26 count), read together with 0173 and 0180 and the code). It changes nothing.
 Where a link is missing or typed by hand, section 4 lists it as a proposal (the owner principle: registers feed each other, settings are editable, a value is typed once).
-The state of the GECOL and HLC links is the state on main when this was written; the build agent that owns the Procurement to GECOL / HLC flow may change it.
+The state of the power and fiber links is the state on main when this was written; the build agent that owns the Procurement to power / fiber flow may change it.
 
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
 2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
@@ -184,7 +184,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
    Procurement. Proposal: an optional order picker on the receipt, PR / PO / supplier shown read-only from the order, and a received-against list on the order.
-2. **GECOL record to Procurement.** `gecol.pr_no` and `gecol.contractor` are typed fields on main, while the owner decision (2026-11-26) is that GECOL and HLC
+2. **Power record to Procurement.** `gecol.pr_no` and `gecol.contractor` are typed fields on main, while the owner decision (2026-11-26) is that power and fiber
    read them from Procurement by Site ID. Owned by the build agent of the Procurement to GECOL / HLC flow.
 3. **Car dispatcher and Financial advances to Procurement.** `procurement_record_id` is a typed text field; a picker over the orders of the site would
    remove the typing.
@@ -354,6 +354,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
 **Approval limits (1420, 0.15.1420, FINAL-S5).** The setting `approvals.limits` (rows of register, role, level, max amount, amount field) is read by `approval_limit_check`, called from `reg_transition_record` on approve. It reads `register_records`, `register_definitions`, `roles` and `user_role_assignments`; it writes nothing except the audit row `approval_limit_bypass` for a System Admin override. The setting is written by `admin_save_approval_limits`. No table is added, so the data reset plan is unchanged (settings are kept).
 
+**Document expiry notices (1590, 0.15.1590, ENG-1).** `doc_expiry_notify` (daily job, after the expiry radar) reads the setting `expiry.documents`, `document_slots` (status approved, `valid_to`), `document_types` (`has_expiry`, `code`), `sites`, and through `doc_expiry_recipients` `task_instances.ball_in_court_user_id`, the register Matrix (`reg_cell_row`, `reg_eligible_cell`) and `p4b_admins`. It writes `notifications` (kind `expiry_radar`) and `contractor_alerts_sent` (kinds `doc_expiry_*`, the dedupe and repeat counter). It changes no document, slot or date. The setting is written by `admin_save_expiry_documents`. No table is added, so the data reset plan is unchanged.
 
 **Dashboard skeleton (FINAL-D5, part).** Display only: the dashboard page shows a skeleton until the first `GET /dashboard` answer. No data, endpoint or permission link.
 **Dashboard hub tiles (1235, FINAL-D1).** The card `hub_cards` reads only the answer of `GET /dashboard/ops` (approvals waiting, warehouse documents waiting, NCRs, snags and first time acceptance, stop work orders and expired permits, contractors with late snags, open advances). No new query, table or grant: a tile shows only when `available` is true for the caller, so the card never widens what a person sees. Each tile links to its hub.

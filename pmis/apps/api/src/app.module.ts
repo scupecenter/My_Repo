@@ -267,6 +267,8 @@ import { ApprovalLimitsController } from './settings/approval-limits.controller'
 import { ApprovalLimitsService } from './settings/approval-limits.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
+import { ExpiryDocumentsController } from './settings/expiry-documents.controller';
+import { ExpiryDocumentsService } from './settings/expiry-documents.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
@@ -532,6 +534,7 @@ GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
       PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController,
+      ExpiryDocumentsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -663,6 +666,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
+      ExpiryDocumentsService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

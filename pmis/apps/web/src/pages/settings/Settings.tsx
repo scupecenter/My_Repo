@@ -43,6 +43,7 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
+import { ExpiryDocuments } from './ExpiryDocuments';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
@@ -528,6 +529,7 @@ export function SettingsRoutes() {
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
+          <Route path="documents-expiry" element={<ExpiryDocuments />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
           <Route path="orchestration" element={<Orchestration />} />
