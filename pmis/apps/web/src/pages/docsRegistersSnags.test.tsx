@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { snagError } from '@/components/SiteSnags';
 import { resetQcMocks, siteProposals } from '@/mocks/handlers.qc';
@@ -129,7 +130,7 @@ describe('Q132: QC snag photos', () => {
   });
 
   it('says why a photo was refused, in plain words', () => {
-    const t = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`;
+    const t = ((k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`) as unknown as TFunction<'translation', undefined>;
     const err = (status: number, code: string, extra: Record<string, unknown> = {}) => new ApiError(status, { type: 'about:blank', title: 'x', status, code, ...extra } as never);
     expect(snagError(t, err(422, 'file_rejected', { reason: 'before_snag_raised' }))).toBe('snags.err.before_raised');
     expect(snagError(t, err(422, 'file_rejected', { reason: 'format_not_allowed', allowed: ['JPG'] }))).toBe('snags.err.format{"formats":"JPG"}');
