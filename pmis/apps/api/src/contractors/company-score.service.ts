@@ -81,11 +81,11 @@ export class CompanyScoreService {
     const col = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM register_records WHERE register_key = 'procurement' AND state = 'approved' AND data ? 'po_value'`);
     let po: { party_id: string; v: string }[] = [];
     if (col[0]!.n > 0) {
+      po = await this.db.tx.$queryRaw<{ party_id: string; v: string }[]>(Prisma.sql`
         SELECT external_party_id::text AS party_id, sum((data ->> 'po_value')::numeric)::text AS v
         FROM (SELECT DISTINCT ON (entity_id) entity_id, external_party_id, data FROM register_records
               WHERE register_key = 'procurement' AND state = 'approved' ORDER BY entity_id, version_no DESC) pr
         WHERE external_party_id IS NOT NULL AND data ? 'po_value' GROUP BY external_party_id`);
-      po = await this.db.tx.$queryRaw<{ party_id: string; v: string }[]>(Prisma.sql`
     }
     return flowsOf(aggregateTasks(tasks, accessBy, assignedBy), po, cfg, thresholds);
   }

@@ -249,7 +249,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
-    return jobEnabled(this.db, code);
+    // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'job_registry');
+      return jobEnabled({ client: tx } as unknown as DbService, code);
+    });
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
@@ -728,8 +732,14 @@ Open the app or reply to this email to answer.
   private async companyScoreFreeze(): Promise<number> {
     if (!(await this.jobEnabled('company_score_freeze'))) return 0;
     const n = await this.runs.run('company_score_freeze', (tx) => freezeLastMonth((sql) => tx.$queryRaw(sql)));
+    if (n === null) {
       this.log.warn('company score freeze failed');
       await this.syslog.write('error', 'company score freeze failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 0367 (P3): in-app notice to the entry holders when a register template gets a new version; the setting is templates.change_notice. */
   private async templateChanges(): Promise<number> {
     if (!(await this.jobEnabled('template_change_notice'))) return 0;
