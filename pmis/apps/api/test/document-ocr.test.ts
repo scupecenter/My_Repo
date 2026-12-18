@@ -13,6 +13,16 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 import { DocumentTextService } from '../src/documents/document-text.service';
 import { ocrWorkerFactoryReset, ocrWorkerFactorySet } from '../src/documents/ocr-extract';
 
+// 9464: the worker doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /** The second half of N-090 (migration 0892, contract 0.15.892): OCR of scanned image files behind the System Admin switch documents.ocr_enabled. Runs on the documents database (the seeded document slots live there, as in documents.test.ts). */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -64,28 +74,21 @@ describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
     await beginAs(db, null, { via: 'job', jobName: 'document_ocr' });
     await expect(db.query(`SELECT * FROM document_ocr_pending(5)`)).rejects.toMatchObject({ code: '42501' });
     await db.query('ROLLBACK');
-    await db.query('BEGIN');
-    await beginAs(db, null, { via: 'job', jobName: 'document_text' });
-    const pending = await db.query(`SELECT file_id::text AS id FROM document_ocr_pending(200)`);
+    const pending = await jobQuery('document_text', `SELECT file_id::text AS id FROM document_ocr_pending(200)`);
     const ids = pending.rows.map((r: { id: string }) => r.id);
     expect(ids).toContain(s.imgUnsupported);
     expect(ids).toContain(s.imgEmpty);
     expect(ids).not.toContain(s.imgDone);       // a text row that already has text is never re-read
     expect(ids).toContain(s.pdfEmpty);          // a PDF without a text layer (a scan) is read through page rendering
     // the writer: normalised text, counts, the attempt stamp; a bad status and an unknown file are refused
-    await db.query(`SELECT document_ocr_put($1::uuid, 'done', $2::text)`, [s.imgUnsupported, `Scanned tower note ${U}`]);
+    await jobQuery('document_text', `SELECT document_ocr_put($1::uuid, 'done', $2::text)`, [s.imgUnsupported, `Scanned tower note ${U}`]);
     const row = await db.query(`SELECT status, text_norm, chars, ocr_at IS NOT NULL AS stamped FROM document_texts WHERE file_id = $1`, [s.imgUnsupported]);
     expect(row.rows[0]).toMatchObject({ status: 'done', text_norm: `scanned tower note ${U}`, stamped: true });
     expect(row.rows[0].chars).toBe(`scanned tower note ${U}`.length);
-    const pendingAfter = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
+    const pendingAfter = await jobQuery('document_text', `SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
     expect(pendingAfter.rows[0].n).toBe(0);     // ocr_at marks the attempt: never read twice
-    await db.query('COMMIT');
-    for (const [args, re] of [[[s.imgEmpty, 'failed', ''], /bad status/], [[randomUUID(), 'done', 'x'], /unknown file/]] as const) {
-      await db.query('BEGIN');
-      await beginAs(db, null, { via: 'job', jobName: 'document_text' });
-      await expect(db.query(`SELECT document_ocr_put($1::uuid, $2::text, $3::text)`, [...args])).rejects.toThrow(re);
-      await db.query('ROLLBACK');
-    }
+    await expect(jobQuery('document_text', `SELECT document_ocr_put($1::uuid, 'failed', '')`, [s.imgEmpty])).rejects.toThrow(/bad status/);
+    await expect(jobQuery('document_text', `SELECT document_ocr_put($1::uuid, 'done', 'x')`, [randomUUID()])).rejects.toThrow(/unknown file/);
   });
 });
 
@@ -153,5 +156,15 @@ describe('the OCR switch and the background pass (0.15.892)', () => {
     // restore the default for the next suite
     const st2 = await admin.api.call('get', '/admin/document-search-index');
     await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: false, reason: 'restore default' }, { 'If-Match': `"${st2.body.ocr_version}"` });
+  });
+});
+
+describe('9464: the worker doors refuse a session without their signed job context', () => {
+  it('document_ocr_pending and document_ocr_put are refused with 42501', async () => {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+    await expect(db.query(`SELECT * FROM document_ocr_pending(1)`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT document_ocr_put($1::uuid, 'done', 'x')`, [randomUUID()])).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT * FROM push_due(1)`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT guest_session_state($1::uuid)`, [randomUUID()])).rejects.toMatchObject({ code: '42501' });
   });
 });

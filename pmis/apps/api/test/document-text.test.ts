@@ -8,6 +8,16 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
+// 9464: the worker doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /** Item 12 (migration 0255, contract 0.15.104): extraction of PDF and DOCX text, and global search over file contents with permissions. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -66,7 +76,7 @@ describe('search inside file contents', () => {
     const slot = await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id, status) VALUES ($1, $2, $3, 'uploaded') RETURNING id`, [site.id, R, dt.rows[0].id]);
     const file = await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
       VALUES ($1, gen_random_uuid(), 'plain-name.pdf', 'plain-name.pdf', $2, 'application/pdf', 10, 'x', $3) RETURNING id`, [slot.rows[0].id, `dcs/${U}`, admin.user.id]);
-    await db.query(`SELECT document_text_put($1::uuid, 'done', $2::text)`, [file.rows[0].id, `The ${WORD} test passed at the tower`]);
+    await jobQuery('document_text', `SELECT document_text_put($1::uuid, 'done', $2::text)`, [file.rows[0].id, `The ${WORD} test passed at the tower`]);
     const find = async (a: Actor) => {
       const r = await a.api.call('get', `/search?q=${WORD}&types=documents`);
       expect(r.status).toBe(200);
