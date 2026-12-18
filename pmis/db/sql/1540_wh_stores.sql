@@ -28,12 +28,7 @@ CREATE POLICY rls_select ON wh_stores FOR SELECT USING (app_region_read(false, r
 CREATE POLICY rls_seed_write ON wh_stores FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 GRANT SELECT, INSERT, UPDATE ON wh_stores TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON wh_stores FROM pmis_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON wh_stores FROM sham_app;
-  END IF;
+  EXECUTE format('REVOKE ALL ON public.wh_stores FROM %s', CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
 END $$;
 
 -- Create (p_id NULL) or change a store.

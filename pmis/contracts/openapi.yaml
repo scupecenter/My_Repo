@@ -40383,6 +40383,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseStores
       summary: Stores of the regions the caller may read (contract 0.15.1540)
+      description: Lists the warehouse stores of the regions the caller may read, by code; inactive stores are left out unless include_inactive is true.
       parameters:
       - {name: include_inactive, in: query, required: false, schema: {type: boolean}}
       responses:
@@ -40403,6 +40404,7 @@ paths:
       tags: [warehouse]
       operationId: createWarehouseStore
       summary: Create a store (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: Creates one warehouse store in a region, with a reason; the store is configuration only and no stock moves through it yet.
       x-db-path: admin_save_store
       requestBody:
         required: true
@@ -40423,6 +40425,7 @@ paths:
       tags: [warehouse]
       operationId: putWarehouseStore
       summary: Change or switch off a store (a store is never deleted)
+      description: Changes a warehouse store or switches it off, with a reason and an optional If-Match version; a store is never deleted.
       x-db-path: admin_save_store
       parameters:
       - {name: store_id, in: path, required: true, schema: {type: string, format: uuid}}
