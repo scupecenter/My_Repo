@@ -301,7 +301,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-50 min-w-48 p-1 pop"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -393,6 +393,7 @@ export function HeaderRow({
             key={c.id}
             role="columnheader"
             aria-sort={sort ? (sort.find((k) => k.id === c.id) ? (sort.find((k) => k.id === c.id)!.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
+            tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}
@@ -426,8 +427,8 @@ export function HeaderRow({
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
-              role="separator"
-              aria-orientation="vertical"
+              role="slider"
+              aria-orientation="horizontal"
               tabIndex={0}
               aria-label={t("table.resize", { col: label(c.id) })}
               aria-valuenow={c.px}
@@ -491,7 +492,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-50 w-80 p-3 text-sm pop"
           data-testid="cols-panel"
         >
           <div className="mb-2 flex items-center gap-2">
@@ -508,7 +509,7 @@ export function ColumnMenu({
             <button type="button" className="btn" data-testid="cols-none" onClick={api.hideAll}>{t("table.cols_none")}</button>
           </div>
           <p className="mb-1 text-xs text-mute" data-testid="cols-count">{t("table.cols_count", { shown: shownCount, total: api.menuCols.length })}</p>
-          <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">
+          <ul className="max-h-72 space-y-1 overflow-y-auto">
             {api.menuCols.map((d, i) => {
               if (q && !label(d.id).toLowerCase().includes(q)) return null;
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),

@@ -16,7 +16,7 @@ const rows: Row[] = [
 const cols: StdCol<Row>[] = [
   { id: 'team', label: 'Team', w: 120, cell: (r) => r.team, text: (r) => r.team },
   { id: 'qty', label: 'Qty', w: 80, cell: (r) => r.qty, text: (r) => String(r.qty) },
-  { id: 'open', label: 'Open', w: 60, cell: () => <button>open</button>, text: () => '', action: true },
+  { id: 'open', label: 'Open', w: 60, cell: () => <button type="button">open</button>, text: () => '', action: true },
 ];
 const table = (extra: { hasMore?: boolean } = {}) =>
   renderApp(<StandardTable<Row> screen="sort-test" testid="st" cols={cols} rows={rows} rowId={(r) => r.id} exportName="sort-test" {...extra} />);

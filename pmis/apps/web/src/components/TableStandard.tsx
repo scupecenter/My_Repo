@@ -1,7 +1,8 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Copy, Download, Search } from 'lucide-react';
-import type { ClipboardEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { perfSettings } from '@/lib/perf';
 import { Trans, useTranslation } from 'react-i18next';
 import type { Me } from '@/api/types';
 import type { ColDef, Display } from '@/lib/tablePrefs';
@@ -106,7 +107,7 @@ export function ShownFooter({ shown, filtered, testid = 'table-shown', children 
 }
 
 /** Text pasted from Excel cells keeps its codes apart: new lines and tabs become spaces (a one-line input would otherwise drop them and join the codes). */
-export function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
+function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
   const text = e.clipboardData?.getData('text') ?? '';
   if (!/[\r\n\t]/.test(text)) return;
   e.preventDefault();
@@ -116,15 +117,38 @@ export function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string
   onChange(`${value.slice(0, start)}${start > 0 && !/\s$/.test(value.slice(0, start)) ? ' ' : ''}${flat}${value.slice(end)}`);
 }
 
-/** The search box of a site-data list (W8 item 5): one word searches code and name; several Site IDs pasted from Excel find each of them (on the server). */
+/**
+ * The search box of a site-data list (W8 item 5): one word searches code and name; several Site IDs pasted from Excel find each of them (on the server).
+ * Typing is echoed at once and reported debounced (`searchDebounceMs`): one search per pause, not one per keystroke, and a pending report is
+ * cancelled by further typing or unmount. Enter, blur and a paste flush at once; a value set from outside (clear, saved view) replaces the echo.
+ */
 export function SearchBox({ value, onChange, testid, placeholder, label }: { value: string; onChange: (v: string) => void; testid: string; placeholder?: string; label?: string }) {
   const { t } = useTranslation();
   const ph = placeholder ?? t('tstd.search_sites');
+  const [echo, setEcho] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emitted = useRef(value);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    if (value !== emitted.current) { emitted.current = value; setEcho(value); }
+  }, [value]);
+  const flush = (v: string) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (v !== emitted.current) { emitted.current = v; onChange(v); }
+  };
   return (
     <span className="relative inline-flex max-w-72 flex-1 items-center" title={t('tstd.search_hint')}>
       <Search size={14} className="pointer-events-none absolute start-2 text-mute" aria-hidden />
-      <input className="input w-full ps-7" data-testid={testid} data-table-search="" placeholder={ph} aria-label={label ?? ph} value={value}
-        onChange={(e) => onChange(e.target.value)} onPaste={(e) => pasteAsTokens(e, value, onChange)} />
+      <input className="input w-full ps-7" data-testid={testid} data-table-search="" placeholder={ph} aria-label={label ?? ph} value={echo}
+        onChange={(e) => {
+          const v = e.target.value;
+          setEcho(v);
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => flush(v), perfSettings().searchDebounceMs);
+        }}
+        onKeyDown={(e) => { if (e.key === 'Enter') flush(echo); }}
+        onBlur={() => flush(echo)}
+        onPaste={(e) => pasteAsTokens(e, echo, (v) => { setEcho(v); flush(v); })} />
     </span>
   );
 }
@@ -156,7 +180,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
 }
 
 /** The `#` column (W8 item 1): first of the frozen columns, 1..n in the current sort and filter, continuing across "Load more" pages. */
-export const ROWNO_ID = 'rowno';
+const ROWNO_ID = 'rowno';
 export const ROWNO_COL: ColDef = { id: ROWNO_ID, w: 52, min: 40, max: 80, pinned: true };
 export function RowNo({ n }: { n: number }) {
   return <span className="mono block text-end text-mute tabular-nums" data-testid="row-no" data-row-no={n}>{n}</span>;
@@ -241,7 +265,7 @@ export function displayAttrs(d: Display): Record<string, string> {
 export const WRAP_EXTRA = 18;
 
 /** One cell of a CSV line: quoted when it holds a separator, a quote or a new line; a leading formula sign is neutralised (CSV injection). */
-export function csvCell(v: unknown): string {
+function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

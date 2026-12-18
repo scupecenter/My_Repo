@@ -149,8 +149,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           {t('tstd.sorted_by', { list: sortLine })} <button type="button" className="underline" data-testid={`${testid}-sort-reset`} onClick={() => setSort([])}>{t('tstd.sort_clear')}</button>
         </p>
       )}
-      <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} colMenu={colMenu} sort={canSort ? sort : undefined} />
+      <div className="card overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" role="grid" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} colMenu={canSort ? colMenu : undefined} sort={canSort ? sort : undefined} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {ordered.map((r) => {
             const id = rowId(r), on = id === activeId;
