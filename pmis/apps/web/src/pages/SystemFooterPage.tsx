@@ -9,7 +9,7 @@ import { defaultSystemFooter, footerKeyFromRoute, safeFooterUrl, systemFooterNot
 
 /** One built-in footer page (12230): Terms, Privacy, Security, Support, Documentation, Status,
  * Cookie preferences, or Do not share my personal information. Admin text replaces the standard
- * bilingual default for that page; Sham and the year stay fixed. */
+ * bilingual default for that page; the identifier is read from its one code source and the year is derived. */
 export function SystemFooterPage() {
   const { key: routeKey } = useParams();
   const { t, i18n } = useTranslation();
