@@ -191,6 +191,7 @@ migrations are documented exceptions below, not renames.
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10300 | pmo_pack_versions | #3939 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
