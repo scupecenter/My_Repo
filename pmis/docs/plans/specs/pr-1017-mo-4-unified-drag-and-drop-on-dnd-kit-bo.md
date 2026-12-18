@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: MO-4: unified drag and drop on dnd-kit (boards first)
 - Base branch: `main`
-- Size: 16 files changed, 263 insertions(+), 74 deletions(-)
+- Size: 18 files changed (prepared on main 7f1339dace3b in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
