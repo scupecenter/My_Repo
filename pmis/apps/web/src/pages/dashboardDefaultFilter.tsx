@@ -4,7 +4,7 @@ import { Filter, X } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 
 /** DB-P9 (migration 1073): a default filter per user. It is kept in this browser under the user's id (like the personal card layout), never on the server, and never changes what the user may see. */
-export const FILTER_KEYS = ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view", "adv"] as const;
+const FILTER_KEYS = ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view", "adv"] as const;
 export type DefaultFilter = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
 const key = (user: string) => `dash.defaultFilter.${user}`;
 
