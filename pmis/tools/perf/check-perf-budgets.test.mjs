@@ -113,3 +113,17 @@ test('named chunks: entry and ar/en locale chunks measured by name (SKILLS-FIX-2
   assert.match(report, /Named chunks/);
   assert.match(report, /ar-def456\.js/);
 });
+test('CI can measure one branch quietly: workflow_dispatch perf_only gates every non-perf job', () => {
+  // SKILLS-FIX-20261218-18: a dirty carrier gets no pull-request CI and a
+  // loaded local machine inflates LCP, so the quiet exact-head measurement
+  // is a manual dispatch that runs only the Performance budgets job. This
+  // guard fails if that dispatch or any job gate is removed.
+  const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.match(ci, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+perf_only:/);
+  const gate = "github.event_name != 'workflow_dispatch' || !inputs.perf_only";
+  // changes, api, web, contract, rls-coverage, installer: six gated jobs.
+  assert.equal(ci.split(gate).length - 1, 6);
+  // The perf job itself is never gated away.
+  const perfJob = ci.slice(ci.indexOf('\n  perf-budgets:'));
+  assert.doesNotMatch(perfJob.slice(0, perfJob.indexOf('steps:')), /perf_only/);
+});
