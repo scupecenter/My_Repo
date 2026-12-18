@@ -1,18 +1,18 @@
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
+import { QueryFallback } from '@/components/States';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalogue, useCreateProfile, useProfiles, useReplaceProfile, useRoles } from '@/api/admin';
+import { useCatalogue, useCreateProfile, useDeleteProfile, useProfileImpact, useProfiles, useReplaceProfile, useRoles } from '@/api/admin';
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
-import { Select } from '@/components/Select';
 
 const gk = grantKey;
 
@@ -70,9 +70,9 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       <div className="flex flex-wrap items-end gap-2" data-testid="profile-grid-tools">
         <label className="text-sm font-semibold">{t('profiles.grid_search')}<input className="input mt-1 font-normal" data-testid="profile-grid-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('profiles.start_from')}
-          <Select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
+          <select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
             <option value="">{t('profiles.start_none')}</option>{(profiles.data ?? []).filter((p) => p.id !== profile?.id).map((p) => <option key={p.id} value={p.id}>{(i18n.language === 'ar' && p.name_ar) || p.name_en}</option>)}
-          </Select></label>
+          </select></label>
         <button type="button" className="btn" data-testid="profile-start-apply" disabled={!base} onClick={() => { const p = (profiles.data ?? []).find((x) => x.id === base); if (p) setOn(startFrom(p.grants ?? [], gridRows)); }}>{t('profiles.start_apply')}</button>
       </div>
       <p className="text-xs text-mute" data-testid="profile-diff" role="status">{diff.added.length || diff.removed.length ? t('profiles.diff', { added: diff.added.length, removed: diff.removed.length }) : t('profiles.diff_none')}</p>
@@ -111,6 +111,7 @@ export function Profiles() {
   const [all, setAll] = useState(false);
   const list = useProfiles(all);
   const [copy, setCopy] = useState<PermissionProfile | null>(null);
+  const [impact, setImpact] = useState<PermissionProfile | null>(null);
   const [dlg, setDlg] = useState<null | 'new' | PermissionProfile>(null);
   return (
     <div data-testid="page-profiles">
@@ -132,14 +133,49 @@ export function Profiles() {
               <td className="p-2">{t('profiles.n_grants', { count: p.grants.length })}</td>
               <td className="p-2">{p.assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${p.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{p.is_active ? t('profiles.active') : t('profiles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></td>
+              <td className="p-2 text-end"><button className="btn" data-testid={`profile-impact-${p.code}`} onClick={() => setImpact(p)}>{t('profiles.impact')}</button> <button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
+          {!list.data && <tr><td colSpan={6} className="p-2"><QueryFallback queries={[list]} testid="profiles-loading" /></td></tr>}
           {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="profiles-empty">{t('profiles.empty')}</td></tr>}
         </tbody>
       </table></div>
+      {impact && <ProfileImpactView profile={impact} onClose={() => setImpact(null)} />}
       {copy && <ProfileForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <ProfileForm key={dlg === 'new' ? 'new' : dlg.id} profile={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
+    </div>
+  );
+}
+
+/** 12311: impact preview of a permission profile before delete/disable; delete is safe-only and needs a reason. */
+function ProfileImpactView({ profile, onClose }: { profile: PermissionProfile; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useProfileImpact(profile.id);
+  const del = useDeleteProfile();
+  const [reason, setReason] = useState('');
+  const d = q.data;
+  return (
+    <div className="card mt-4 space-y-2 p-4" data-testid="profile-impact">
+      <div className="flex items-center gap-3">
+        <h3 className="me-auto text-base font-bold">{t('profiles.impact_title', { name: (i18n.language === 'ar' && profile.name_ar) || profile.name_en })}</h3>
+        <button type="button" className="btn" data-testid="profile-impact-close" onClick={onClose}>{t('roles.responsibilities_close')}</button>
+      </div>
+      {!d ? <QueryFallback queries={[q]} testid="profile-impact-loading" /> : (
+        <>
+          <p className="text-sm">{t('profiles.impact_counts', { grants: d.grants, roles: d.roles_default, active: d.active_assignments, users: d.users, rules: d.field_rules })}</p>
+          <p className="text-sm text-mute">{d.can_delete ? t('profiles.impact_can_delete') : t('profiles.impact_cannot_delete')}</p>
+          {d.can_delete && (
+            <div className="flex items-center gap-2">
+              <input className="input" data-testid="profile-delete-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('profiles.delete_reason')} />
+              <button type="button" className="btn" data-testid="profile-delete" disabled={reason.trim().length < 3 || del.isPending}
+                onClick={() => del.mutate({ id: profile.id, reason: reason.trim() }, { onSuccess: () => { toast(t('profiles.deleted')); onClose(); }, onError: (e) => toast(errText(e, t)) })}>
+                {t('profiles.delete')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

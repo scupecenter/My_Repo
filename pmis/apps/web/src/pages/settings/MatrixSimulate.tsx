@@ -6,7 +6,6 @@ import { api } from '@/api/client';
 import { useMatrix, useMatrixSimulation, useSites } from '@/api/sites';
 import type { TaskDefinition } from '@/api/types';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
 
 /**
  * Settings > Workflow > Who approves? (contract 0.15.100). Read only: pick a site and a stage task or a register and see who would hold
@@ -37,23 +36,23 @@ export function MatrixSimulateScreen() {
           <input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setSiteId(''); }} data-testid="ms-site-search" />
         </label>
         <label className="flex flex-col gap-1">{t('matrixSimulate.site')}
-          <Select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="ms-site">
+          <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="ms-site">
             <option value="">{t('matrixSimulate.choose')}</option>
             {siteItems.map((s) => <option key={s.id} value={s.id}>{s.site_code}{s.name ? ` · ${s.name}` : ''}</option>)}
-          </Select>
+          </select>
         </label>
         <label className="flex flex-col gap-1">{t('matrixSimulate.kind')}
-          <Select className="input" value={kind} onChange={(e) => { setKind(e.target.value as 'task' | 'register'); setCode(''); }} data-testid="ms-kind">
+          <select className="input" value={kind} onChange={(e) => { setKind(e.target.value as 'task' | 'register'); setCode(''); }} data-testid="ms-kind">
             <option value="task">{t('matrixSimulate.kind_task')}</option><option value="register">{t('matrixSimulate.kind_register')}</option>
-          </Select>
+          </select>
         </label>
         <label className="flex flex-col gap-1">{t('matrixSimulate.what')}
-          <Select className="input" value={code} onChange={(e) => setCode(e.target.value)} data-testid="ms-code">
+          <select className="input" value={code} onChange={(e) => setCode(e.target.value)} data-testid="ms-code">
             <option value="">{t('matrixSimulate.choose')}</option>
             {kind === 'task'
               ? (tasks.data ?? []).map((x) => <option key={x.code} value={x.code}>{x.code} · {ar && x.name_ar ? x.name_ar : x.name_en}</option>)
               : registers.map((x) => <option key={x.code} value={x.code}>{x.code} · {ar && x.name_ar ? x.name_ar : x.name_en}</option>)}
-          </Select>
+          </select>
         </label>
         <Link className="link ms-auto" to="/admin/settings/workflow/coverage" data-testid="ms-open-coverage">{t('matrixSimulate.open_coverage')}</Link>
       </div>

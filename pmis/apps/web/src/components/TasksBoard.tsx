@@ -8,7 +8,6 @@ import { Holders } from './HolderChip';
 import { BallSince, SlaOverrun, StaleBadge } from './TaskTiming';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
 
 /**
  * F5 (contract 0.15.32): the tasks board by approval state. A card dropped on a column, or moved with its "Open action" menu (keyboard),
@@ -16,7 +15,7 @@ import { Select } from '@/components/Select';
  * its mandatory note), and only when the server lists that action in `allowed_actions` of the task; otherwise the drop is refused with a
  * message. The action then runs only when the person confirms it with the usual button, through the usual endpoint.
  */
-export const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
+const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
 
 /** The existing actions a drop on a column may open, in order of preference (a final review approves, so it may open on Approved). */
 export function intentFor(target: TaskBoardColumn, allowed: TaskDetail['allowed_actions']): DrawerIntent | null {
@@ -44,11 +43,11 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
       {column === 'rejected' && task.last_return_note && <p className="mt-1 text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</p>}
       <label className="mt-1 flex items-center gap-1 text-xs text-mute">
         <span>{t('board.open_action')}</span>
-        <Select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
+        <select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
           onChange={(e) => { if (e.target.value) onMove(task, e.target.value as TaskBoardColumn); }}>
           <option value="">—</option>
           {BOARD_COLUMNS.filter((c) => c !== column).map((c) => <option key={c} value={c}>{t(`board.col_${c}`)}</option>)}
-        </Select>
+        </select>
       </label>
     </li>
   );

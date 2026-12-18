@@ -10,6 +10,7 @@ import type { UserRef } from '@/api/types';
 import { useStateDurations, useTimeReport, useWorkload } from '@/api/x';
 import { useDurationUnits } from '@/components/InsightPanels';
 import { PlanBaselines } from '@/components/PlanBaselines';
+import { PmoWbsPanel } from '@/components/PmoWbsPanel';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { PersonTag } from '@/components/PersonTag';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
@@ -17,7 +18,6 @@ import { ApiError } from '@/api/client';
 import { heatLevel } from '@/lib/heat';
 import { canReassign, fmtDuration } from '@/lib/x';
 import { CoverDialog } from './Absence';
-import { Select } from '@/components/Select';
 
 const TEAM_TONE: Record<string, string> = { cw: 'bg-openBg text-openInk', te: 'bg-waitBg text-waitInk', both: 'bg-card2 text-ink', none: 'bg-lockBg text-lockInk' };
 
@@ -25,10 +25,10 @@ function RegionSelect({ value, onChange }: { value: string; onChange: (v: string
   const { t, i18n } = useTranslation();
   const regions = useRegions();
   return (
-    <Select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="workload-region" value={value} onChange={(e) => onChange(e.target.value)}>
+    <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="workload-region" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('sites.all_regions')}</option>
       {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-    </Select>
+    </select>
   );
 }
 
@@ -161,6 +161,7 @@ export function Workload() {
       <StageTimesRanking region={region} />
       <StateDurations region={region} />
       <PlanBaselines region={region} />
+      <PmoWbsPanel region={region} />
     </div>
   );
 }

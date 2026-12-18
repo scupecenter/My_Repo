@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -6,8 +6,10 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { TickingJobService } from "../platform/ticking-job.service";
+import { applyContext, jobContext } from "../common/context";
+import { JobRunsService } from "../jobs/job-runs.service";
+import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
 
@@ -41,28 +43,19 @@ interface DueJson {
  * sites that have no fresh cache row, a few at a time, and stores the days in site_weather. Fixed hosts, no secret, no redirect, a timeout; a failure leaves the old row in place.
  */
 @Injectable()
-export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly log = new Logger("weather");
-  private timer: NodeJS.Timeout | undefined;
-  private busy: Promise<unknown> | null = null;
+export class WeatherService extends TickingJobService {
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
-
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.refresh(), EVERY_MS);
-    this.timer.unref();
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    super(db, "weather", config, EVERY_MS);
   }
 
-  async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+  protected tick(): void {
+    void gated(this.db, "weather_refresh", () => this.refresh());
   }
 
   private async dto(c: ConfigJson) {

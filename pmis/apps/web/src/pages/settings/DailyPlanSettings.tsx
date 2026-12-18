@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -7,7 +8,6 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { Select } from '@/components/Select';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -63,7 +63,7 @@ export function DailyPlanSettings() {
   const q = useDailyPlanSettings(), set = useSetDailyPlanSettings();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError ? <p className="text-mute" data-testid="dps-loading">{errText(q.error, t)}</p> : <LoadingSkeleton rows={3} testid="dps-loading" />;
   const f = form ?? toForm(q.data);
   const errs = fieldErrors(set.error);
   const known = q.data.known_columns;
@@ -79,10 +79,10 @@ export function DailyPlanSettings() {
       </div>
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
         <label className="text-sm font-semibold">{t('dailyPlanSettings.scope')}
-          <Select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
+          <select className="input mt-1 font-normal" data-testid="dps-scope" value={f.scope} onChange={(e) => setForm({ ...f, scope: e.target.value as Form['scope'] })}>
             <option value="mine">{t('dailyPlanSettings.scope_mine')}</option>
             <option value="all">{t('dailyPlanSettings.scope_all')}</option>
-          </Select>
+          </select>
           <FieldErr errs={errs} path="/default_region_scope" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
@@ -91,10 +91,10 @@ export function DailyPlanSettings() {
           <FieldErr errs={errs} path="/auto_lock_time" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.reminder')}
-          <Select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
+          <select className="input mt-1 font-normal" data-testid="dps-hour" value={f.hour} onChange={(e) => setForm({ ...f, hour: e.target.value })}>
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-          </Select>
+          </select>
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
@@ -118,7 +118,7 @@ export function DailyPlanSettings() {
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

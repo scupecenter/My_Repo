@@ -2,6 +2,7 @@ import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lu
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
@@ -13,15 +14,17 @@ import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
+import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
+import { VoiceNotes } from './VoiceNotes';
+import { LoadingSkeleton } from './States';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
-export function snagError(t: (k: string, o?: Record<string, unknown>) => string, e: unknown): string {
+export function snagError(t: TFunction<'translation', undefined>, e: unknown): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[]; errors?: { code: string }[] };
     if (e.code === 'file_rejected' && p.reason === 'before_snag_raised') return t('snags.err.before_raised');
@@ -31,7 +34,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
     const first = p.errors?.[0]?.code;
     if (e.code === 'validation_failed' && first && ['min_count', 'shot_type_missing', 'unknown_shot_type'].includes(first)) return t(`snags.err.${first}`);
   }
-  return taskErrorMessage(t as never, e) || t('snags.err.failed');
+  return taskErrorMessage(t, e) || t('snags.err.failed');
 }
 
 function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {
@@ -74,6 +77,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
         {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
+        <LabelPicker kind="snag" refId={snag.id} />
         <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
       </div>
       {snag.description && <p className="mt-1 text-sm text-mute">{snag.description}</p>}
@@ -117,9 +121,9 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {shots.length > 0 && (
-            <Select className="input w-40" aria-label={t('snags.shot_type')} data-testid={`snag-shot-${snag.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
+            <select className="input w-40" aria-label={t('snags.shot_type')} data-testid={`snag-shot-${snag.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
               {shots.map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
+            </select>
           )}
           <label className="btn cursor-pointer text-sm" data-testid={`snag-upload-${snag.id}`}>
             <FileUp size={14} />{t('snags.add_photo')}
@@ -146,6 +150,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
+      <VoiceNotes targetType="snag" targetId={snag.id} />
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
 
@@ -178,20 +183,20 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
     }}>
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
-          <Select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
+          <select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
             {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </Select>
+          </select>
         </label>
         <label className="text-sm">{t('snags.scope')}
-          <Select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
+          <select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
             <option value="CW">CW</option><option value="TE">TE</option>
-          </Select>
+          </select>
         </label>
         <label className="text-sm">{t('snags.severity')}
-          <Select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
+          <select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
             <option value="">{t('snags.severity_choose')}</option>
             {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </Select>
+          </select>
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">
@@ -238,7 +243,7 @@ export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
       {raising && <RaiseForm siteId={siteId} onDone={() => setRaising(false)} />}
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
+      {q.isLoading ? <LoadingSkeleton rows={3} />
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>

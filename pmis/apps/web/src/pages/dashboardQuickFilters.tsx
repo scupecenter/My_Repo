@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useFilterFields, type FilterTree } from "@/api/views";
 import { isGroup } from "@/components/FilterBuilder";
-import { Select } from '@/components/Select';
 
 /**
  * Item 10 (contract 0.15.207): quick dropdowns for the four site filters the proposal names. The filters already exist
@@ -47,7 +46,7 @@ export function QuickSiteFilters({ tree, onChange }: { tree: FilterTree | null; 
         return (
           <label key={q.key} className="text-sm font-semibold">
             {t(q.label)}
-            <Select
+            <select
               className="input mt-1 w-auto font-normal"
               data-testid={`dash-quick-${q.key}`}
               value={quickValue(tree, q.key)}
@@ -59,7 +58,7 @@ export function QuickSiteFilters({ tree, onChange }: { tree: FilterTree | null; 
                   {(ar && o.label_ar) || o.label_en}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
         );
       })}

@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
@@ -23,7 +22,7 @@ export function MatrixCoverageScreen() {
   const d = q.data;
   if (!d) return <section className="card p-4" data-testid="page-matrix-coverage"><QueryFallback queries={[q]} testid="mc-loading" /></section>;
   const ar = i18n.language.startsWith('ar');
-  const modules = [...new Set(d.rows.map((r) => r.module))].sort();
+  const modules = [...new Set(d.rows.map((r) => r.module))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const regionName = (id: number) => { const r = d.regions.find((x) => x.id === id); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : String(id); };
   const rows = d.rows.filter((r) => !mod || r.module === mod).map((r) => ({
     ...r, cells: r.cells.filter((c) => (!region || String(c.region_id) === region) && (!gapsOnly || c.status !== 'ok')),
@@ -38,10 +37,10 @@ export function MatrixCoverageScreen() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Switch label={t('matrixCoverage.gaps_only')} checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} data-testid="mc-gaps-only" />
         <label className="flex items-center gap-1">{t('matrixCoverage.region')}
-<ChooserSelect testid="mc-region" label={t('matrixCoverage.region')} value={region} onChange={setRegion} placeholder={t('matrixCoverage.all')} noneLabel={t('matrixCoverage.all')} options={d.regions.map((r) => ({ id: String(r.id), label: regionName(r.id) }))} />
+          <ChooserSelect testid="mc-region" label={t('matrixCoverage.region')} value={region} onChange={setRegion} placeholder={t('matrixCoverage.all')} noneLabel={t('matrixCoverage.all')} options={d.regions.map((r) => ({ id: String(r.id), label: regionName(r.id) }))} />
         </label>
         <label className="flex items-center gap-1">{t('matrixCoverage.module')}
-          <Select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</Select>
+          <select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</select>
         </label>
         <Link className="link ms-auto" to="/admin/matrix" data-testid="mc-open-matrix">{t('matrixCoverage.open_matrix')}</Link>
       </div>

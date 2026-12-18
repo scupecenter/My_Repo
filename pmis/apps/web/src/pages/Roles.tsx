@@ -4,16 +4,16 @@ import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
-import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
+import { useCreateRole, useDeleteRole, useProfiles, useRoleImpact, useRolePatch, useRoleResponsibilities, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 import { regionChoice, useRegions } from '@/api/sites';
 import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
-import { Select } from '@/components/Select';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -31,7 +31,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
   const [profile, setProfile] = useState(src?.default_profile_id ?? '');
   // Q165 (contract 0.12.3): who reads the whole Audit Log, and who reads it as a Team Lead. System Admin only.
   const admin = isAdmin(useMe(true).data);
-  const [caps, setCaps] = useState<string[]>([...(src?.capabilities ?? [])].sort());
+  const [caps, setCaps] = useState<string[]>([...(src?.capabilities ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   // 0163 (contract 0.15.80): what holders of the role see of the dashboard and the menu. System Admin only.
   const [tabs, setTabs] = useState<string[]>(src?.dashboard_tabs ?? ['pmo', 'cw', 'te']);
   const [hideMsg, setHideMsg] = useState(src?.hide_messages_inbox ?? false);
@@ -51,8 +51,8 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
           if ((profile || null) !== (role.default_profile_id ?? null)) p.default_profile_id = profile || null;
           if (!same(reg, role.default_region_ids ?? 'all')) p.default_region_ids = reg;
           if (!same(mods, role.default_module_keys ?? 'all')) p.default_module_keys = mods;
-          if (admin && !same(caps, [...(role.capabilities ?? [])].sort())) (p as Record<string, unknown>).capabilities = caps;
-          if (admin && !same([...tabs].sort(), [...(role.dashboard_tabs ?? ['pmo', 'cw', 'te'])].sort())) (p as Record<string, unknown>).dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
+          if (admin && !same(caps, [...(role.capabilities ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) (p as Record<string, unknown>).capabilities = caps;
+          if (admin && !same([...tabs].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), [...(role.dashboard_tabs ?? ['pmo', 'cw', 'te'])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) (p as Record<string, unknown>).dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
           if (admin && hideMsg !== (role.hide_messages_inbox ?? false)) (p as Record<string, unknown>).hide_messages_inbox = hideMsg;
           patch.mutate({ role, reason, patch: p as Partial<Role> }, { onSuccess: done });
         } else {
@@ -62,7 +62,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             const extra: Record<string, unknown> = {};
             if (!active) extra.is_active = false;
             if (admin && caps.length) extra.capabilities = caps;
-            if (admin && !same([...tabs].sort(), ['cw', 'pmo', 'te'])) extra.dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
+            if (admin && !same([...tabs].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), ['cw', 'pmo', 'te'])) extra.dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
             if (admin && hideMsg) extra.hide_messages_inbox = true;
             if (from && Object.keys(extra).length) patch.mutate({ role: made, reason, patch: extra as Partial<Role> }, { onSuccess: done });
             else done();
@@ -75,13 +75,13 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             className={`btn px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</button>))}
       </div>
       <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
-      <label className="block text-sm font-semibold">{t('roles.code')}
+      <label className="block text-sm font-semibold">{t('roles.code')}<RequiredMark />
         <input className="input mono mt-1 font-normal" data-testid="role-code" dir="ltr" value={code} disabled={!!role && builtIn} title={builtIn ? t('roles.code_locked') : undefined} onChange={(e) => setCode(e.target.value.toUpperCase())} />
         <span className="text-xs font-normal text-mute">{builtIn ? t('roles.code_locked') : t('roles.code_hint')}</span>
         {role && !builtIn && code !== role.code && <span className="mt-1 block rounded border border-warn/40 bg-warn/10 p-2 text-xs font-normal" role="note" data-testid="role-code-warning">{t('roles.code_change_warning')}</span>}
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('roles.name_en')}<input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('roles.name_en')}<RequiredMark /><input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
         <label className="block text-sm font-semibold">{t('roles.name_ar')}<input className="input mt-1 font-normal" data-testid="role-name-ar" dir="rtl" value={arName ?? ''} onChange={(e) => setAr(e.target.value)} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -94,9 +94,9 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
       <div role="tabpanel" id="role-tab-panel-defaults" aria-labelledby="role-tab-btn-defaults" hidden={tab !== 'defaults'} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('roles.default_profile')}
-          <Select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
+          <select className="input mt-1 font-normal" data-testid="role-profile" value={profile} onChange={(e) => setProfile(e.target.value)}>
             <option value="">{t('roles.no_profile')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}
-          </Select></label>
+          </select></label>
       </div>
       <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
@@ -108,7 +108,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
           <legend className="px-1 text-sm font-semibold">{t('roles.capabilities')}</legend>
           {(['audit_full_reader', 'team_lead'] as const).map((c) => (
             <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`role-cap-${c}`} checked={caps.includes(c)}
-              onChange={(e) => setCaps((x) => (e.target.checked ? [...x, c].sort() : x.filter((y) => y !== c)))} />{t(`roles.cap_${c}`)}</label>))}
+              onChange={(e) => setCaps((x) => (e.target.checked ? [...x, c].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : x.filter((y) => y !== c)))} />{t(`roles.cap_${c}`)}</label>))}
           <p className="text-xs text-mute">{t('roles.cap_hint')}</p>
         </fieldset>
       )}
@@ -134,6 +134,8 @@ export function Roles() {
   const roles = useRoles();
   const [dlg, setDlg] = useState<null | 'new' | Role>(null);
   const [copy, setCopy] = useState<Role | null>(null);
+  const [resp, setResp] = useState<Role | null>(null);
+  const [impact, setImpact] = useState<Role | null>(null);
   const meaning = roleMeaningOn();
   return (
     <div data-testid="page-roles">
@@ -152,7 +154,7 @@ export function Roles() {
               <td className="p-2"><span className={`chip ${r.can_hold_matrix_levels ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.can_hold_matrix_levels ? t('roles.holds_levels') : t('roles.no_levels')}</span></td>
               <td className="p-2">{r.active_assignment_count ?? 0}</td>
               <td className="p-2"><span className={`chip ${r.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{r.is_active ? t('roles.active') : t('roles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
+              <td className="p-2 text-end"><button className="btn" data-testid={`role-resp-${r.code}`} onClick={() => setResp(r)}>{t('roles.responsibilities')}</button> <button className="btn" data-testid={`role-impact-${r.code}`} onClick={() => setImpact(r)}>{t('roles.impact')}</button> <button className="btn" data-testid={`role-edit-${r.code}`} onClick={() => setDlg(r)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`role-copy-${r.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && r.name_ar) || r.name_en}`} onClick={() => setCopy(r)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
         </tbody>
@@ -161,6 +163,77 @@ export function Roles() {
       {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
+      {resp && <ResponsibilitiesView role={resp} onClose={() => setResp(null)} />}
+      {impact && <ImpactView role={impact} onClose={() => setImpact(null)} />}
+    </div>
+  );
+}
+
+/** K-4 (DAY1-18): the responsibilities of one role — its default profile's grants, each with its module, actions and screens, and the owning role. */
+function ResponsibilitiesView({ role, onClose }: { role: Role; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const q = useRoleResponsibilities(role.id);
+  const d = q.data;
+  return (
+    <div className="card mt-4 space-y-2 p-4" data-testid="role-responsibilities">
+      <div className="flex items-center gap-3">
+        <h3 className="me-auto text-base font-bold">{t('roles.responsibilities_title', { name: (ar && role.name_ar) || role.name_en })}</h3>
+        <button type="button" className="btn" data-testid="role-resp-close" onClick={onClose}>{t('roles.responsibilities_close')}</button>
+      </div>
+      {!d ? <QueryFallback queries={[q]} testid="role-resp-loading" />
+      : !d.default_profile ? <p className="text-sm text-mute">{t('roles.responsibilities_none')}</p>
+      : (
+        <>
+          <p className="text-sm">{t('roles.responsibilities_profile')}: <span className="font-semibold">{(ar && d.default_profile.name_en) || d.default_profile.name_en}</span> · {t('roles.responsibilities_owner')}: <span className="font-semibold">{(ar && role.name_ar) || role.name_en}</span></p>
+          <ul className="divide-y divide-line text-sm">
+            <li className="grid grid-cols-3 gap-2 bg-card2 p-2 font-semibold text-mute" aria-hidden>
+              <span>{t('roles.responsibilities_module')}</span><span>{t('roles.responsibilities_actions')}</span><span>{t('roles.responsibilities_screens')}</span>
+            </li>
+            {d.responsibilities.map((r) => (
+              <li key={r.module_key} className="grid grid-cols-3 gap-2 p-2" data-testid={`role-resp-${r.module_key}`}>
+                <span className="font-semibold">{r.module_name_en}</span>
+                <span>{r.actions.join(', ')}</span>
+                <span className="text-mute">{r.screens.length ? r.screens.map((s) => s.name_en).join(', ') : '-'}</span>
+              </li>
+            ))}
+          </ul>
+          {d.rights.length > 0 && <p className="text-sm text-mute">{t('roles.responsibilities_rights')}: {d.rights.join(', ')}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 12311: impact preview of a position before delete/disable; delete is safe-only and needs a reason. */
+function ImpactView({ role, onClose }: { role: Role; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useRoleImpact(role.id);
+  const del = useDeleteRole();
+  const [reason, setReason] = useState('');
+  const d = q.data;
+  return (
+    <div className="card mt-4 space-y-2 p-4" data-testid="role-impact">
+      <div className="flex items-center gap-3">
+        <h3 className="me-auto text-base font-bold">{t('roles.impact_title', { name: (i18n.language === 'ar' && role.name_ar) || role.name_en })}</h3>
+        <button type="button" className="btn" data-testid="role-impact-close" onClick={onClose}>{t('roles.responsibilities_close')}</button>
+      </div>
+      {!d ? <QueryFallback queries={[q]} testid="role-impact-loading" /> : (
+        <>
+          <p className="text-sm">{t('roles.impact_counts', { active: d.active_assignments, open: d.open_assignments, users: d.users })}</p>
+          <p className="text-sm text-mute">{d.can_delete ? t('roles.impact_can_delete') : t('roles.impact_cannot_delete')}</p>
+          {d.can_delete && (
+            <div className="flex items-center gap-2">
+              <input className="input" data-testid="role-delete-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('roles.delete_reason')} />
+              <button type="button" className="btn" data-testid="role-delete" disabled={reason.trim().length < 3 || del.isPending}
+                onClick={() => del.mutate({ id: role.id, reason: reason.trim() }, { onSuccess: () => { toast(t('roles.deleted')); onClose(); }, onError: (e) => toast(errText(e, t)) })}>
+                {t('roles.delete')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

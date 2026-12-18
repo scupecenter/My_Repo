@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -6,7 +8,6 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 /**
@@ -31,6 +32,7 @@ export function DeriveRulesScreen() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
       <h2 className="font-bold">{t('deriveRules.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('deriveRules.note')}</p>
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.map((r, i) => (
@@ -38,39 +40,39 @@ export function DeriveRulesScreen() {
           <Switch label={<>{t('deriveRules.enabled')}
             <span className="mono text-xs font-normal text-mute">{r.key}</span></>} data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />
           <label className="text-sm">{t('deriveRules.target')}
-            <Select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
+            <select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </Select>
+            </select>
           </label>
           <label className="text-sm">{t('deriveRules.output')}
             <input className="input mt-1" data-testid={`derive-output-${i}`} value={r.output} onChange={(e) => edit(i, { output: e.target.value })} />
           </label>
           <label className="text-sm">{t('deriveRules.source_register')}
-            <Select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
+            <select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </Select>
+            </select>
           </label>
           <label className="text-sm">{t('deriveRules.source')}
-            <Select className="input mt-1" data-testid={`derive-source-${i}`} value={r.source} onChange={(e) => edit(i, { source: e.target.value })}>
+            <select className="input mt-1" data-testid={`derive-source-${i}`} value={r.source} onChange={(e) => edit(i, { source: e.target.value })}>
               <option value="external_party">{t('deriveRules.source_party')}</option>
               {fieldsOf(r.source_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </Select>
+            </select>
           </label>
           <label className="text-sm">{t('deriveRules.link')}
-            <Select className="input mt-1" data-testid={`derive-link-${i}`} value={r.link_field ?? ''} onChange={(e) => edit(i, { link_field: e.target.value || null })}>
+            <select className="input mt-1" data-testid={`derive-link-${i}`} value={r.link_field ?? ''} onChange={(e) => edit(i, { link_field: e.target.value || null })}>
               <option value="">{t('deriveRules.link_none')}</option>
               {fieldsOf(r.target_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </Select>
+            </select>
           </label>
           {r.link_field && (
-            <Switch label={t('deriveRules.site_fallback')} data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />
+            <SwitchRow label={t('deriveRules.site_fallback')} checked={r.site_fallback === true} testid={`derive-fallback-${i}`} onChange={(on) => edit(i, { site_fallback: on })} />
           )}
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
         </fieldset>
       ))}
       <div className="flex gap-2">
         <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
-        <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+        <button className="btn btn-accent" data-testid="derive-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

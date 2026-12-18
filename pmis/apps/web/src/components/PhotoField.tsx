@@ -6,14 +6,13 @@ import { api } from '@/api/client';
 import { dailyPlanPhotoTarget, statusPhotoTarget, useDailyPlanPhotos, useNewPhoto, useStatusPhotos, type ScreenPhotos, type SlotTarget } from '@/api/documents';
 import { SlotList, uploadMessage } from './DocSlots';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
 
 /**
  * The photo field of a screen (decision 32, 0473): the Daily Plan (one photo set per site and day) and Status Updates (per update, with a site of its region).
  * Same slots as every document: versions, withdraw (hidden, never deleted), audit, Media gallery. Shown only when its document type is on in
  * Settings > Documents; the minimum and the formats come from that type. A missing photo only informs, it blocks nothing.
  */
-export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos | undefined; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
+function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos | undefined; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const add = useNewPhoto(target);
@@ -39,9 +38,9 @@ export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos
       {data.can_upload && sites.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('photoField.site')}
-            <Select className="input mt-1 w-auto font-normal" data-testid={`${testid}-site`} value={pick} onChange={(e) => setSite(e.target.value)}>
+            <select className="input mt-1 w-auto font-normal" data-testid={`${testid}-site`} value={pick} onChange={(e) => setSite(e.target.value)}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </Select>
+            </select>
           </label>
           <label className="btn cursor-pointer" data-testid={`${testid}-add`}>
             <Camera size={16} aria-hidden />{t('photoField.add')}

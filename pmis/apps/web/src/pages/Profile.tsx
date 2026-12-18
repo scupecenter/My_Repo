@@ -1,3 +1,5 @@
+import { InfoBanner } from '@/components/InfoBanner';
+import { useLibraryForms } from '@/api/library';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -25,7 +27,7 @@ import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
 import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
-import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
+import { ADMIN_HEADING, applySidebarOverlay, BADGE_STYLES, isHideable, isMovable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
 import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
@@ -33,10 +35,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
-import { Select } from '@/components/Select';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 
 function Section({ id, icon, title, children }: { id: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -157,22 +158,22 @@ function Details({ p }: { p: MyProfile }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold">{t('profile.locale')}
-            <Select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
+            <select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
               <option value="en">English</option><option value="ar">العربية</option>
-            </Select></label>
+            </select></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <Select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
+            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
               onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
               <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
-            </Select></label>
+            </select></label>
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-brand">{t('profile.appearance')}</label>
-          <Select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
+          <select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
             aria-describedby="pf-brand-note" onChange={(e) => setF({ ...f, brand: e.target.value as Brand | '' })}>
             <option value="">{t('profile.appearance_default', { name: t(`brand.${p.identity.default_brand}`) })}</option>
             {BRANDS.map((b) => <option key={b} value={b}>{t(`brand.${b}`)}</option>)}
-          </Select>
+          </select>
           <p id="pf-brand-note" className="mt-1 text-xs text-mute" data-testid="pf-brand-note">
             {choice ? t('profile.appearance_note') : t('profile.appearance_locked', { name: t(`brand.${p.identity.default_brand}`) })}
           </p>
@@ -191,7 +192,7 @@ function Details({ p }: { p: MyProfile }) {
           <dt className="text-mute">{t('profile.department')}</dt><dd>{ro.department ? (ar && ro.department.name_ar) || ro.department.name_en : '—'}</dd>
           <dt className="text-mute">{t('profile.manager')}</dt><dd>{ro.manager?.display_name ?? '—'}</dd>
         </dl>
-        <p className="mt-2 text-xs text-mute">{t('profile.admin_owned_note')}</p>
+        <div className="mt-2"><InfoBanner tone="notice" inline testid="profile-locked-banner">{t('profile.admin_owned_note')}</InfoBanner></div>
       </div>
     </Section>
   );
@@ -260,12 +261,12 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <div className="grid grid-cols-2 gap-3">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="block text-sm font-semibold">{dimLabel(k)}
-              <Select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
+              <select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
                 value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? undefined : e.target.value })}>
                 {/* the org default of a dimension without a saved org value is the dimension's built-in standard (APPEARANCE_DEFAULTS), not a literal 'standard' that some dimensions do not have */}
                 <option value="">{t('appearance.org_default', { name: t(`appearance.opt.${k}.${p.identity.defaults?.[k] ?? APPEARANCE_DEFAULTS[k]}`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((v) => <option key={v} value={v}>{t(`appearance.opt.${k}.${v}`)}</option>)}
-              </Select>
+              </select>
             </label>
           ))}
         </div>
@@ -301,6 +302,8 @@ function SidebarSection({ p }: { p: MyProfile }) {
     if (n.hidden?.length) o.hidden = n.hidden;
     if (n.order?.length) o.order = n.order;
     if (n.pins?.length) o.pins = n.pins;
+    if (n.moves && Object.keys(n.moves).length) o.moves = n.moves;
+    if (n.heading_order?.length) o.heading_order = n.heading_order;
     return o;
   };
   const saved = sanitizeUiNav(p.ui_prefs.sidebar ?? {});
@@ -319,10 +322,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = useMemo(() => visibleNavItems(me.data), [me.data]);
+  const libTemplates = useLibraryForms().data?.can_configure === true;
+  const items = useMemo(() => visibleNavItems(me.data).filter((n) => n.key !== 'library.templates' || libTemplates), [me.data, libTemplates]);
   const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
   const base = useMemo(() => resolveLayout(navQ.data?.layout ?? null), [navQ.data?.layout]);
-  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order }), [base, draft.order]);
+  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order, moves: draft.moves, heading_order: draft.heading_order }), [base, draft.order, draft.moves, draft.heading_order]);
   const flatKeys = (l: Layout): string[] => l.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
   const visibleOrder = useMemo(() => flatKeys(grouped).filter((k) => byKey.has(k)), [grouped, byKey]);
   const hiddenSet = new Set(draft.hidden ?? []);
@@ -337,6 +341,21 @@ function SidebarSection({ p }: { p: MyProfile }) {
     const inGroup = new Set(groupKeys);
     const it = gk[Symbol.iterator]();
     setDraft({ ...draft, order: visibleOrder.map((x) => (inGroup.has(x) ? it.next().value! : x)) });
+  };
+  // N6 part 2: a screen under another heading, and the order of the main headings (never the Admin heading, never an admin-only screen)
+  const headChoices = useMemo(() => grouped.headings.filter((h) => h.id !== ADMIN_HEADING && h.id !== 'home'), [grouped]);
+  const moveTo = (k: string, to: string) => {
+    const m = { ...(draft.moves ?? {}) };
+    const orig = base.headings.find((h) => h.children.some((c) => (typeof c === 'string' ? c === k : c.children.includes(k))))?.id;
+    if (!to || to === orig) delete m[k]; else m[k] = to;
+    setDraft({ ...draft, moves: m });
+  };
+  const moveHead = (id: string, d: -1 | 1) => {
+    const ids = headChoices.map((h) => h.id);
+    const i = ids.indexOf(id), j = i + d;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    setDraft({ ...draft, heading_order: ids });
   };
   const toggleHide = (k: string) => {
     const h = new Set(draft.hidden ?? []);
@@ -357,16 +376,16 @@ function SidebarSection({ p }: { p: MyProfile }) {
       <UnsavedGuard scope="inline" dirty={dirty} label={t('nav_side.title')} onSave={() => new Promise<boolean>((res) => { if (!dirty) { res(false); return; } save.mutate({ version: p.version, patch: { ui_prefs: { sidebar: tidy(draft) } } }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-sidebar-form">
         <label className="block text-sm font-semibold">{t('nav_side.mode')}
-          <Select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
+          <select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
             <option value="pinned">{t('nav_side.mode_pinned')}</option>
             <option value="autohide">{t('nav_side.mode_autohide')}</option>
-          </Select>
+          </select>
           <span id="pf-sb-mode-hint" className="mt-1 block text-xs font-normal text-mute">{t('nav_side.mode_hint')}</span>
         </label>
         <label className="block text-sm font-semibold">{t('nav_side.badges')}
-          <Select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
+          <select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
             {BADGE_STYLES.map((b) => <option key={b} value={b}>{t(`nav_side.badge_${b}`)}</option>)}
-          </Select>
+          </select>
         </label>
         <div className="space-y-3">
           {grouped.headings.map((h) => {
@@ -374,13 +393,25 @@ function SidebarSection({ p }: { p: MyProfile }) {
             if (!keys.length) return null;
             return (
               <div key={h.id} data-testid={`pf-sb-group-${h.id}`}>
-                <div className="px-1 text-xs font-semibold text-mute">{groupName(h.id, h.name_en, h.name_ar)}</div>
+                <div className="flex items-center gap-1 px-1 text-xs font-semibold text-mute">
+                  <span className="flex-1">{groupName(h.id, h.name_en, h.name_ar)}</span>
+                  {headChoices.some((x) => x.id === h.id) && (<>
+                    <button type="button" data-testid={`pf-sb-hup-${h.id}`} disabled={headChoices[0]?.id === h.id} aria-label={`${t('nav_side.heading_up')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, -1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
+                    <button type="button" data-testid={`pf-sb-hdown-${h.id}`} disabled={headChoices[headChoices.length - 1]?.id === h.id} aria-label={`${t('nav_side.heading_down')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, 1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
+                  </>)}
+                </div>
                 <ul className="mt-1 divide-y divide-line rounded-md border border-line">
                   {keys.map((k, i) => {
                     const off = hiddenSet.has(k);
                     return (
                       <li key={k} className={`flex items-center gap-1 px-2 py-1.5 text-sm ${off ? 'text-faint' : ''}`} data-testid={`pf-sb-item-${k}`}>
                         <span className={`flex-1 truncate ${off ? 'line-through' : ''}`}>{label(k)}</span>
+                        {isMovable(k) && (
+                          <select className="input h-7 w-32 py-0 text-xs" data-testid={`pf-sb-move-${k}`} aria-label={`${t('nav_side.move_to')}: ${label(k)}`} value={h.id} onChange={(e) => moveTo(k, e.target.value)}>
+                            {headChoices.map((x) => <option key={x.id} value={x.id}>{groupName(x.id, x.name_en, x.name_ar)}</option>)}
+                            {!headChoices.some((x) => x.id === h.id) && <option value={h.id}>{groupName(h.id, h.name_en, h.name_ar)}</option>}
+                          </select>
+                        )}
                         <button type="button" data-testid={`pf-sb-up-${k}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(k)}`} onClick={() => move(keys, k, -1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-down-${k}`} disabled={i === keys.length - 1} aria-label={`${t('nav.move_down')}: ${label(k)}`} onClick={() => move(keys, k, 1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-hide-${k}`} aria-pressed={off} aria-label={`${t(off ? 'nav_side.show' : 'nav_side.hide')}: ${label(k)}`} title={t(off ? 'nav_side.show' : 'nav_side.hide')} disabled={!isHideable(k)} onClick={() => toggleHide(k)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">

@@ -7,7 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { Select } from '@/components/Select';
+import { LoadingSkeleton } from '@/components/States';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
@@ -22,7 +22,7 @@ export function AnnouncementResults() {
   const ar = i18n.language === 'ar';
   if (a.isError) return <p role="alert" data-testid="ann-missing" className="text-lateInk">{t('ann.missing')}</p>;
   const d = a.data;
-  if (!d) return <p>{t('common.loading')}</p>;
+  if (!d) return <LoadingSkeleton rows={3} />;
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const aud = d.audience;
   const chips: { key: string; label: string }[] = [
@@ -50,10 +50,10 @@ export function AnnouncementResults() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">{t('ann.decision')}
-          <Select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>
+          <select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>
             <option value="">{t('ann.all')}</option>
             {(['agree', 'disagree', 'pending'] as const).map((k) => <option key={k} value={k}>{t(`ann.dec_${k}`)}</option>)}
-          </Select></label>
+          </select></label>
         <span className="flex-1" />
         <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
       </div>

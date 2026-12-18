@@ -32,7 +32,6 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
@@ -389,9 +388,9 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
     <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-add-dialog" title={t('dailyPlan.add_site')} busy={busy} error={error} disabled={!code.trim() || !region}
       submitLabel={t('dailyPlan.add')} onSubmit={() => onAdd(region, code.trim())}>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-        <Select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
+        <select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
           {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-        </Select>
+        </select>
       </label>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
         <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />

@@ -11,7 +11,6 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -156,7 +155,7 @@ export function WideTable<R extends WideTableRow>({
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
-      <div dir="ltr" className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} tabIndex={0} aria-label={label}>
+      <div dir="ltr" className="overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} role="region" tabIndex={0} aria-label={label}>
         <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
           <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
             <div role="row" style={{ display: 'contents' }}>
@@ -202,17 +201,17 @@ export function WideTable<R extends WideTableRow>({
                           <span className="flex items-center gap-1">
                             {(() => {
                               const kind = x.edit.input;
-                              const common = { autoFocus: true, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, disabled: editing.pending, 'data-testid': `wide-input-${k}-${c.key}`, 'data-input': kind } as const;
+                              const common = { ref: (el: HTMLElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, disabled: editing.pending, 'data-testid': `wide-input-${k}-${c.key}`, 'data-input': kind } as const;
                               const keys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') void save(r, c, x); if (e.key === 'Escape') setEditing(null); };
                               if (kind === 'list') {
                                 const opts = x.edit.options ?? [];
                                 return (
                                   <>
-                                  <Select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
+                                  <select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
                                     <option value="">{t('sites.wide_none')}</option>
                                     {editing.draft && !opts.some((o) => o.value === editing.draft) && <option value={editing.draft}>{editing.draft}</option>}
                                     {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                  </Select>
+                                  </select>
                                   {x.edit.hint && <span className="text-xs text-mute" data-testid={`wide-parent-hint-${k}-${c.key}`}>{x.edit.hint}</span>}
                                   </>
                                 );

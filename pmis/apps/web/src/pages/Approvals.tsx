@@ -18,12 +18,12 @@ import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } 
 import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByTiming, type TimingSort } from '@/components/TaskTiming';
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { Select } from '@/components/Select';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -65,7 +65,9 @@ export function Approvals() {
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
-  const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
+  // Connect Mobile perf: filter typing is debounced; the superseded request aborts via its signal.
+  const debouncedQ = useDebouncedValue(q, mobileDebounceMs('filter'));
+  const list = useApprovals(tab, debouncedQ, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
@@ -127,9 +129,9 @@ export function Approvals() {
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
-              <Select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
+              <select className="input py-1" data-testid="approvals-sort" value={sort} onChange={(e) => setSort(e.target.value as TimingSort)}>
                 {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
-              </Select>
+              </select>
             </label>
           </div>
           </div>

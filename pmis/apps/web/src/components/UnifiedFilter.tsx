@@ -22,7 +22,18 @@ import {
 import { Check, ChoiceList } from "./ChoiceList";
 import { FormDialog } from "./FormDialog";
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
+
+/** One owner (jscpd wave 3): the remove-value button of every value editor. */
+function RemoveValueButton({ onRemove }: { onRemove: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="pt-2">
+      <button type="button" className="btn min-h-11" data-testid="filter-value-remove" onClick={onRemove}>
+        {t("filters.remove")}
+      </button>
+    </div>
+  );
+}
 
 /**
  * The unified filter (owner request 2026-11-22): ONE "+ Filter" button opens one dropdown (Radix Popover) with a search box and the fields grouped
@@ -281,21 +292,7 @@ function FieldEditor({
             )
           }
         />
-        {cond && (
-          <div className="pt-2">
-            <button
-              type="button"
-              className="btn min-h-11"
-              data-testid="filter-value-remove"
-              onClick={() => {
-                apply(null);
-                done();
-              }}
-            >
-              {t("filters.remove")}
-            </button>
-          </div>
-        )}
+        {cond && <RemoveValueButton onRemove={() => { apply(null); done(); }} />}
       </div>
     );
   }
@@ -320,21 +317,7 @@ function FieldEditor({
             {t(b ? "filterBuilder.yes" : "filterBuilder.no")}
           </Check>
         ))}
-        {cond && (
-          <div className="pt-2">
-            <button
-              type="button"
-              className="btn min-h-11"
-              data-testid="filter-value-remove"
-              onClick={() => {
-                apply(null);
-                done();
-              }}
-            >
-              {t("filters.remove")}
-            </button>
-          </div>
-        )}
+        {cond && <RemoveValueButton onRemove={() => { apply(null); done(); }} />}
       </div>
     );
   }
@@ -427,7 +410,7 @@ function FieldEditor({
         )}
         {mode === "rel" && (
           <div className="flex flex-wrap items-center gap-2">
-            <Select
+            <select
               className="input min-h-11 w-auto"
               aria-label={t("filterBuilder.operator")}
               data-testid="filter-date-relop"
@@ -441,7 +424,7 @@ function FieldEditor({
                     {t(`filterBuilder.op.${o}`)}
                   </option>
                 ))}
-            </Select>
+            </select>
             <span className="text-sm">{t("filterBuilder.today")}</span>
             <input
               type="number"
@@ -870,7 +853,7 @@ export function UnifiedFilter({
             collisionPadding={8}
             aria-label={t("filters.title")}
             data-testid="filter-popover"
-            className="card z-[70] flex max-h-[min(34rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-1rem))] flex-col overflow-hidden p-2 text-sm shadow-lg max-sm:w-[calc(100vw-1rem)]"
+            className="card z-[70] flex max-h-[min(34rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-1rem))] flex-col overflow-hidden p-2 text-sm pop max-sm:w-[calc(100vw-1rem)]"
           >
             {!step ? (
               <>

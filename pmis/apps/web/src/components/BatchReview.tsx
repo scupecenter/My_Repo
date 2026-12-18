@@ -4,16 +4,15 @@ import { useTranslation } from 'react-i18next';
 import type { ImportBatch, ImportRow } from '@/api/types';
 import { Tip } from './Tip';
 import { batchTotals, pct } from './BatchProgress';
-import { Select } from '@/components/Select';
 
 /** P8 (data-entry review 2026-11-27): the building blocks of the redesigned upload review. Presentation only: every number is a server count of the batch, every row action is the existing decision door. */
 
 export type BatchShow = 'all' | 'valid' | 'invalid' | 'duplicate' | 'overridden' | 'held' | 'warnings';
 export type BatchSort = 'row' | 'result' | 'key';
-export const isDuplicate = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'duplicate_in_file');
+const isDuplicate = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'duplicate_in_file');
 
 /** The rows a tab shows. `invalid` leaves the duplicates out: they have a tab of their own. */
-export const isOverridden = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'overridden_by_later_row');
+const isOverridden = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'overridden_by_later_row');
 
 export function filterRows(rows: ImportRow[], show: BatchShow): ImportRow[] {
   switch (show) {
@@ -124,9 +123,9 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
       </div>
       <label className="flex items-center gap-1 text-xs text-mute">
         {t('batchReview.sort')}
-        <Select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>
+        <select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>
           {(['row', 'result', 'key'] as const).map((s) => <option key={s} value={s}>{t(`batchReview.sort_${s}`)}</option>)}
-        </Select>
+        </select>
       </label>
       <Tip text={reportable ? t('batchReview.report_hint') : t('batchReview.report_none')}>
         <button type="button" className="btn" data-testid="batch-error-report" disabled={!reportable || reportBusy} aria-label={t('batchReview.report')} onClick={onReport}><Download size={16} aria-hidden />{t('batchReview.report')}</button>

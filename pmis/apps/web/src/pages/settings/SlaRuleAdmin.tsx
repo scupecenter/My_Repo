@@ -6,7 +6,6 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
-import { Select } from '@/components/Select';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -200,7 +199,7 @@ export function SlaBulkAdmin() {
         </label>
         <label className="text-sm">
           {t("sla_admin.col_unit")}
-          <Select
+          <select
             className="input"
             data-testid="sla-admin-unit"
             value={unitFilter}
@@ -213,11 +212,11 @@ export function SlaBulkAdmin() {
             <option value="calendar">
               {t("wfe.sla_section.unit_calendar")}
             </option>
-          </Select>
+          </select>
         </label>
         <label className="text-sm">
           {t("sla_admin.col_pause")}
-          <Select
+          <select
             className="input"
             data-testid="sla-admin-pause"
             value={pauseFilter}
@@ -228,7 +227,7 @@ export function SlaBulkAdmin() {
             <option value="">{t("sla_admin.all")}</option>
             <option value="yes">{t("common.yes")}</option>
             <option value="no">{t("common.no")}</option>
-          </Select>
+          </select>
         </label>
       </div>
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
@@ -238,7 +237,7 @@ export function SlaBulkAdmin() {
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <div className="overflow-x-auto" tabIndex={0} aria-label={t("sla_admin.title")}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("sla_admin.title")}>
         <table className="w-full text-sm" data-testid="sla-admin-table">
           <thead>
             <tr>
@@ -266,7 +265,7 @@ export function SlaBulkAdmin() {
           </thead>
           <tbody>
             {rules.isLoading && (
-              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" role="status" data-testid="sla-admin-loading">{t("common.loading")}</td></tr>
+              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-loading"><span role="status">{t("common.loading")}</span></td></tr>
             )}
             {rules.isSuccess && !rows.length && (
               <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-empty">{t("sla_admin.none")}</td></tr>
@@ -311,7 +310,7 @@ export function SlaBulkAdmin() {
         <div className="flex flex-wrap items-end gap-2 text-sm">
           <label>
             {t("sla_admin.col_unit")}
-            <Select
+            <select
               className="input"
               data-testid="sla-bulk-unit"
               value={bulkUnit}
@@ -326,7 +325,7 @@ export function SlaBulkAdmin() {
               <option value="calendar">
                 {t("wfe.sla_section.unit_calendar")}
               </option>
-            </Select>
+            </select>
           </label>
           <label>
             {t("sla_admin.col_warning")}
@@ -342,7 +341,7 @@ export function SlaBulkAdmin() {
           </label>
           <label>
             {t("sla_admin.col_pause")}
-            <Select
+            <select
               className="input"
               data-testid="sla-bulk-pause"
               value={bulkPause}
@@ -353,7 +352,7 @@ export function SlaBulkAdmin() {
               <option value="">{t("sla_admin.keep")}</option>
               <option value="yes">{t("common.yes")}</option>
               <option value="no">{t("common.no")}</option>
-            </Select>
+            </select>
           </label>
           <label className="flex-1">
             {t("sla_admin.reason")}

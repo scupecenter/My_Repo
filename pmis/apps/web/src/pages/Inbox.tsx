@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import * as Popover from '@radix-ui/react-popover';
 import { AtSign, BellRing, Check, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -10,6 +11,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { mobileSkeleton } from '@/lib/mobilePerf';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -22,7 +24,6 @@ import { groupInbox, type TriageGroupBy } from '@/lib/inboxTriage';
 import { rowsOf, stepRow } from '@/lib/rowNav';
 import { Tip } from '@/components/Tip';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -69,7 +70,7 @@ export function Inbox() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const filter: InboxFilter = { unread: sp.get('unread') === '1', snoozed: (['only', 'include'] as const).find((x) => x === sp.get('snoozed')) ?? 'hide', kind: sp.get('kind') ?? '' };
-  const setF = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setF = makeSetParams(setSp);
   const q = useInbox(filter);
   const ops = useNotificationOps();
   const { inbox: cfg, triage } = useUiFeatures();
@@ -141,9 +142,9 @@ export function Inbox() {
           <SavedViews<Record<string, unknown>> screen="inbox" value={{ unread: filter.unread ? '1' : '', snoozed: filter.snoozed === 'hide' ? '' : filter.snoozed, kind: filter.kind, tab: tabParam ?? '' }} empty={{ unread: '', snoozed: '', kind: '', tab: '' }}
             onApply={(v) => setF({ unread: String(v.unread ?? ''), snoozed: String(v.snoozed ?? ''), kind: String(v.kind ?? ''), tab: String(v.tab ?? ''), priority: '' })} />
           <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.show')}</span>
-            <Select className="input w-auto" data-testid="inbox-show" value={showValue} onChange={(e) => { const m = SHOW[e.target.value as ShowKey]; setF({ unread: m.unread ? '1' : '', snoozed: m.snoozed === 'hide' ? '' : m.snoozed }); }}>
+            <select className="input w-auto" data-testid="inbox-show" value={showValue} onChange={(e) => { const m = SHOW[e.target.value as ShowKey]; setF({ unread: m.unread ? '1' : '', snoozed: m.snoozed === 'hide' ? '' : m.snoozed }); }}>
               {(Object.keys(SHOW) as ShowKey[]).map((k) => <option key={k} value={k}>{t(`inbox.show_${k}`)}</option>)}
-            </Select>
+            </select>
           </label>
           <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.group_by')}</span>
             <select className="input w-auto" data-testid="inbox-group" value={groupBy} onChange={(e) => setF({ group: e.target.value === tri.group ? '' : e.target.value })}>
@@ -157,7 +158,7 @@ export function Inbox() {
         </>}
         primary={<button type="button" className="btn btn-primary" data-testid="inbox-read-all" disabled={unread === 0 || ops.readAll.isPending} onClick={() => ops.readAll.mutate(undefined, { onSuccess: () => toast(t('inbox.all_read')), onError: fail })}><CheckCheck size={16} aria-hidden />{t('top.mark_all_read')}</button>}
       />
-      {q.isLoading ? <LoadingSkeleton testid="inbox-loading" />
+      {q.isLoading ? <LoadingSkeleton testid="inbox-loading" rows={mobileSkeleton('list').rows} height={mobileSkeleton('list').heightPx} />
         : q.isError ? <ErrorState onRetry={() => void q.refetch()} testid="inbox-error" />
         : !items.length ? <EmptyState testid="inbox-empty" title={t(priorityOnly ? 'inbox.empty_priority' : tab !== 'all' ? 'inbox.empty_tab' : filter.unread ? 'inbox.empty_unread' : 'inbox.empty')} hint={t('inbox.empty_hint')} />
         : (

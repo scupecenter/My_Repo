@@ -5,7 +5,6 @@ import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type LabelColour 
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
-import { Select } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 
 const MAX = 50;
@@ -35,6 +34,9 @@ export function MyLabels() {
   const regs = useLabelLinks('register_record');
   const tasks = useLabelLinks('task');
   const docs = useLabelLinks('document');
+  const snags = useLabelLinks('snag');
+  const issues = useLabelLinks('issue');
+  const whItems = useLabelLinks('warehouse_item');
   const ops = useLabelOps();
   const [only, setOnly] = useState('');
   const [name, setName] = useState('');
@@ -68,10 +70,10 @@ export function MyLabels() {
         <button type="button" className="btn btn-accent px-2 py-1 text-sm" data-testid="labels-manage-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
-        <Select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
+        <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
           <option value="">{t('labels.all')}</option>
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </Select>
+        </select>
       </label>
       {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
       {shown.map((l) => {
@@ -79,7 +81,10 @@ export function MyLabels() {
         const r = (regs.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const k = (tasks.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const d = (docs.data ?? []).filter((x) => x.label_ids.includes(l.id));
-        const total = s.length + r.length + k.length + d.length;
+        const g = (snags.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const iss = (issues.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const w = (whItems.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const total = s.length + r.length + k.length + d.length + g.length + iss.length + w.length;
         const editing = renaming === l.id;
         return (
           <div key={l.id} className="card space-y-2 p-3" data-testid={`labels-group-${l.name}`}>
@@ -102,8 +107,11 @@ export function MyLabels() {
               {r.slice(0, MAX).map((x) => <li key={x.ref_id}>{x.context ? <Link className="text-accentText underline" to={`/registers/${x.context}?record=${x.ref_id}`}>{t('labels.record_in', { register: x.context })}</Link> : x.ref_id}</li>)}
               {k.slice(0, MAX).map((x) => <li key={x.ref_id}><TaskLink id={x.ref_id} /></li>)}
               {d.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-doc-${x.ref_id}`}>{t('labels.document_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {g.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-snag-${x.ref_id}`}>{t('labels.snag_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {iss.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-issue-${x.ref_id}`}>{t('labels.issue_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {w.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-whitem-${x.ref_id}`}>{t('labels.warehouse_item')} {x.ref_id.slice(0, 8)}</li>)}
               {total === 0 && <li className="text-mute">{t('labels.empty_label')}</li>}
-              {(s.length > MAX || r.length > MAX || k.length > MAX || d.length > MAX) && <li className="text-mute">{t('labels.more', { count: MAX })}</li>}
+              {(s.length > MAX || r.length > MAX || k.length > MAX || d.length > MAX || g.length > MAX || iss.length > MAX || w.length > MAX) && <li className="text-mute">{t('labels.more', { count: MAX })}</li>}
             </ul>
           </div>
         );

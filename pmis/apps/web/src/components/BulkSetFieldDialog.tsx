@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
 import { FieldInput, fieldLabel } from './RegisterFields';
-import { Select } from '@/components/Select';
 
 
 /**
@@ -23,10 +22,10 @@ export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { 
           <Dialog.Title className="font-bold">{t('registers.bulk_set_title', { count })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('registers.bulk_set_hint')}</Dialog.Description>
           <label htmlFor="bulk-set-field" className="text-sm font-semibold">{t('registers.bulk_set_field')}</label>
-          <Select id="bulk-set-field" data-testid="bulk-set-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(''); }}>
+          <select id="bulk-set-field" data-testid="bulk-set-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(''); }}>
             <option value="">{t('registers.bulk_set_pick')}</option>
             {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </Select>
+          </select>
           {field && <div data-testid="bulk-set-value"><FieldInput field={field} value={value} onChange={setValue} /></div>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>

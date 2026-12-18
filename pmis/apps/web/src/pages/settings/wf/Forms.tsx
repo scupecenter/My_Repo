@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
@@ -6,7 +7,6 @@ import { FormDialog } from '@/components/FormDialog';
 import { TaskPicker } from './Dialogs';
 import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
-import { Select } from '@/components/Select';
 
 /** A question with a reason and nothing else (deactivate, closing task, move across milestones...). */
 export function ReasonDialog({ title, hint, onClose, onSubmit, busy, error, testid = 'wfe-reason-dialog', children }: { title: string; hint?: string; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null; testid?: string; children?: React.ReactNode }) {
@@ -56,7 +56,7 @@ export function PreviewDialog({ diff, problems, warnings, cycle, loading, canPub
   const blocked = !!cycle || problems.length > 0 || !canPublish;
   return (
     <FormDialog open wide onClose={onClose} testid="wfe-preview-dialog" title={t('wfe.preview_title')} withReason={false} onSubmit={() => onContinue()} submitLabel={t('wfe.continue_publish')} disabled={blocked || loading} busy={false} error={null}>
-      {loading && <p className="text-sm text-mute">{t('wfe.loading')}</p>}
+      {loading && <LoadingSkeleton rows={3} testid="wf-forms-loading" />}
       {diff && <p className="text-sm font-semibold" data-testid="wfe-prev-count">{diffCount(diff) === 0 ? t('wfe.prev.none') : t('wfe.prev.count', { count: diffCount(diff) })}</p>}
       {diff && <ul className="list-disc ps-5 text-sm">
         {line('ms_added', diff.milestones.added)}{line('ms_removed', diff.milestones.removed)}{line('ms_renamed', diff.milestones.renamed)}{diff.milestones.reordered && <li data-testid="wfe-prev-ms_reordered">{t('wfe.prev.ms_reordered')}</li>}
@@ -91,11 +91,11 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
       error={go && q.data && ids.length === 0 ? t('wfe.sitelocks.none') : null} onSubmit={() => setGo(true)}>
       <p className="text-sm text-mute">{t('wfe.sitelocks.hint')}</p>
       <label className="block text-sm font-semibold">{t('wfe.sitelocks.region')}
-        <Select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</Select></label>
+        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
       <label className="block text-sm font-semibold">{t('wfe.sitelocks.stream')}
-        <Select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</Select></label>
+        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></label>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
         <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
         <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>

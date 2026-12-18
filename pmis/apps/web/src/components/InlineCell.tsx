@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 /**
  * A table cell that is edited in place: click (or Enter on the focused cell) turns the value into an input; Enter or leaving the field saves, Esc cancels.
@@ -30,6 +29,15 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const cur = value === null || value === undefined ? '' : String(value);
   useEffect(() => { if (edit) ref.current?.focus(); }, [edit]);
+  // After a save attempt the disabled input has dropped focus to <body>, so
+  // refocus it and Escape still cancels; never steal focus from another
+  // field the user moved to meanwhile, such as the reason input.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && edit && !busy
+      && (document.activeElement === null || document.activeElement === document.body)) ref.current?.focus();
+    wasBusy.current = busy;
+  }, [edit, busy]);
 
   const start = () => { if (disabled || busy) return; setV(cur); setErr(null); setEdit(true); };
   const cancel = () => { setEdit(false); setErr(null); };
@@ -62,9 +70,9 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   return (
     <span className="block">
       {kind === 'select' ? (
-        <Select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
+        <select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
           {(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </Select>
+        </select>
       ) : (
         kind === 'date'
           ? <DateInput autoFocus picker={false} className="input w-full" min={min} max={max} aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()} />

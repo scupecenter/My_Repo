@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -10,7 +11,6 @@ import { useErr } from '../wf/useErr';
 import { impactCounts, pendingChanges, type Change, type Struct } from './studioModel';
 import { StudioCard } from './StudioForms';
 import type { Ctx } from './studioCtx';
-import { Select } from '@/components/Select';
 
 export type OpenSites = 'new_only' | 'migrate_all' | 'later';
 const structOf = (v: WorkflowVersion | undefined): Struct | null => (v ? { milestones: v.milestones as Struct['milestones'], gates: v.gates as Struct['gates'], placements: v.placements as Struct['placements'] } : null);
@@ -84,14 +84,14 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       <StudioCard title={t('studio.lock_mode')} testid="studio-review-lock-mode">
         <p className="text-sm text-mute">{t('studio.lock_mode_hint')}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <Select className="input min-h-11" data-testid="studio-lock-mode" disabled={!c.v.can_publish || frozen} value={(c.v as { lock_mode?: string }).lock_mode ?? 'strict'}
+          <select className="input min-h-11" data-testid="studio-lock-mode" disabled={!c.v.can_publish || frozen} value={(c.v as { lock_mode?: string }).lock_mode ?? 'strict'}
             onChange={(e) => { const lock_mode = e.target.value as 'strict' | 'open'; c.askReason({ title: t('studio.lock_mode'), run: (reason, cb) => c.W.lockMode.mutate({ lock_mode, reason }, cb) }); }}>
             <option value="strict">{t('studio.lock_strict')}</option><option value="open">{t('studio.lock_open')}</option>
-          </Select>
+          </select>
         </div>
       </StudioCard>
       <StudioCard title={t('studio.changes_title', { count: changes.length })} testid="studio-review-changes">
-        {!parentS && <p className="text-sm text-mute">{t('wfe.loading')}</p>}
+        {!parentS && <LoadingSkeleton rows={2} testid="studio-review-loading" />}
         {parentS && changes.length === 0 && <p className="text-sm text-mute" data-testid="studio-review-none">{t('wfe.prev.none')}</p>}
         <ul className="divide-y divide-line">
           {changes.map((x) => (
@@ -103,7 +103,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.impact_title')} testid="studio-review-impact">
-        {preview.isPending && <p className="text-sm text-mute" data-testid="studio-impact-loading">{t('wfe.loading')}</p>}
+        {preview.isPending && <LoadingSkeleton rows={2} testid="studio-impact-loading" />}
         {preview.isError && (
           <div className="space-y-2" data-testid="studio-impact-refused" data-status={refused?.status ?? ''}>
             <p className="text-sm text-waitInk" role="status">{refused?.status === 403 ? t('studioPanel.impact_forbidden') : t('studioPanel.impact_refused', { status: refused?.status ?? '-' })}</p>

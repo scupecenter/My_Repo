@@ -17,7 +17,6 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { csvCell } from './ActivityReport';
 import { DateInput } from '@/components/DateInput';
-import { Select } from '@/components/Select';
 
 /**
  * System Log (owner request 2026-11-09, contract 0.15.2): errors and warnings of the server, the importer, template checks and mail, for a System Admin or
@@ -41,15 +40,15 @@ export function tripoliStamp(iso?: string | null): string {
 }
 
 /** A stored value as plain text: strings as they are, everything else as indented JSON. */
-export const ctxText = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v, null, 2) ?? String(v));
+const ctxText = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v, null, 2) ?? String(v));
 
-export function LevelChip({ level, testid }: { level: string; testid?: string }) {
+function LevelChip({ level, testid }: { level: string; testid?: string }) {
   const { t } = useTranslation();
   return <span className={`chip ${TONE[level] ?? 'bg-card2'}`} data-level={level} data-testid={testid}>{t(`syslog.level_${level}`, { defaultValue: level })}</span>;
 }
 
 /** The context as a key/value list; nested objects and lists as pretty JSON in a preformatted block. Text only (React escapes it). */
-export function ContextList({ ctx }: { ctx?: Record<string, unknown> | null }) {
+function ContextList({ ctx }: { ctx?: Record<string, unknown> | null }) {
   const { t } = useTranslation();
   const keys = ctx && typeof ctx === 'object' && !Array.isArray(ctx) ? Object.keys(ctx) : [];
   if (!keys.length) return <p className="text-mute" data-testid="syslog-ctx-empty">{t('syslog.no_context')}</p>;
@@ -144,7 +143,7 @@ function Filters({ f, set }: { f: SysFilter; set: (f: SysFilter) => void }) {
     <section className="card mb-3 space-y-3 p-3" data-testid="syslog-filters" aria-label={t('logs.filters')}>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1"><L k="syslog.f_search"><input className="input" type="search" data-testid="syslog-q" placeholder={t('syslog.f_search_hint')} value={f.q} onChange={(e) => up({ q: e.target.value })} /></L></div>
-        <L k="syslog.f_level"><Select className="input" data-testid="syslog-level" value={f.level} onChange={(e) => up({ level: e.target.value })}><option value="">{t('common.all')}</option>{SYS_LEVELS.map((l) => <option key={l} value={l}>{t(`syslog.level_${l}`)}</option>)}</Select></L>
+        <L k="syslog.f_level"><select className="input" data-testid="syslog-level" value={f.level} onChange={(e) => up({ level: e.target.value })}><option value="">{t('common.all')}</option>{SYS_LEVELS.map((l) => <option key={l} value={l}>{t(`syslog.level_${l}`)}</option>)}</select></L>
         <L k="syslog.f_source"><input className="input mono" dir="ltr" list="syslog-sources" data-testid="syslog-source" placeholder={t('syslog.f_source_hint')} value={f.source} onChange={(e) => up({ source: e.target.value })} /><datalist id="syslog-sources">{SYS_SOURCES.map((s) => <option key={s} value={s} />)}</datalist></L>
         <L k="syslog.f_from"><DateInput className="input" data-testid="syslog-from" value={f.from} onChange={(e) => up({ from: e.target.value })} /></L>
         <L k="syslog.f_to"><DateInput className="input" data-testid="syslog-to" value={f.to} onChange={(e) => up({ to: e.target.value })} /></L>
@@ -186,7 +185,7 @@ export function SystemLog() {
   };
   return (
     <div data-testid="page-system-log">
-      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} />
+      <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} settings="system_log" />
       <Toolbar
         filters={<SavedViews screen="system-log" value={f} onApply={setF} empty={EMPTY_SYS_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
