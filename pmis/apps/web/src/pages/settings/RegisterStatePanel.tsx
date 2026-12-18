@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/api/registerState';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
-import { QueryFallback } from '@/components/States';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
@@ -50,10 +50,8 @@ export function RegisterStatePanel() {
       <h2 className="font-bold">{t('regstate.title')}</h2>
       <p className="text-sm text-mute">{t('regstate.note')}</p>
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
-      {!!q.data && (
-      <StandardTable<RegisterState> screen="register-states" testid="regstate" cols={cols} rows={q.data.items} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`}
-        empty={t('regstate.empty')} exportName="register-states" noun="items" />
-      )}
+      <StandardTable<RegisterState> screen="register-states" testid="regstate" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`}
+        empty={t('tstd.empty')} emptyState={q.data ? <EmptyState testid="regstate-empty" title={t('regstate.empty')} hint={t('regstate.empty_hint')} /> : undefined} exportName="register-states" noun="items" />
       <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending} onSubmit={(reason) => void submit(reason)}>
         {chg && <p className="text-sm text-mute">{t(chg.enabled === false ? 'regstate.disable_note' : chg.locked ? 'regstate.lock_note' : 'regstate.restore_note')}</p>}
       </FormDialog>
