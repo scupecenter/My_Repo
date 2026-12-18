@@ -12,6 +12,21 @@ import { Site } from './Site';
 const code = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
 describe('personal labels', () => {
+  it('ticking and unticking a label says so with an Undo that reverses it', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    const id = siteIdOf(0);
+    await api.post('/labels', { body: { name: 'Later', colour: 'blue' } });
+    renderApp(<Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>, { route: `/sites/${id}` });
+    await u.click(await screen.findByTestId('labels-open'));
+    await u.click(await screen.findByTestId('label-tick-Later'));
+    await waitFor(() => expect(screen.getByTestId('label-tick-Later')).toBeChecked());
+    await u.click(await screen.findByTestId('toast-action'));
+    await waitFor(() => expect(screen.getByTestId('label-tick-Later')).not.toBeChecked());
+    const links = await api.get<{ items: { ref_id: string; label_ids: string[] }[] }>('/labels/links', { query: { kind: 'site' } });
+    expect(links.items.find((x) => x.ref_id === id)?.label_ids ?? []).toEqual([]);
+  });
+
   it('make one on a site, see it on the site and in My labels; hide it; names are unique; another person sees none of it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -54,5 +69,24 @@ describe('personal labels', () => {
       expect(links.items.map((x) => x.ref_id)).toEqual([ref]);
     }
     expect(await code(api.get('/labels/links', { query: { kind: 'bogus' } }))).toBe('422:validation_failed');
+  });
+
+  it('REP2-F8: My labels manages the labels on the page — make, rename, hide', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<MyLabels />, { route: '/my-labels' });
+    expect(await screen.findByTestId('labels-empty')).toBeInTheDocument();
+    await u.type(screen.getByTestId('labels-manage-new-name'), 'Delta');
+    await u.click(screen.getByTestId('labels-manage-add'));
+    expect(await screen.findByTestId('labels-group-Delta')).toBeInTheDocument();
+    await u.click(screen.getByTestId('labels-rename-Delta'));
+    await u.clear(screen.getByTestId('labels-rename-name'));
+    await u.type(screen.getByTestId('labels-rename-name'), 'Delta2');
+    await u.click(screen.getByTestId('labels-rename-save'));
+    expect(await screen.findByTestId('labels-group-Delta2')).toBeInTheDocument();
+    expect(screen.queryByTestId('labels-group-Delta')).toBeNull();
+    await u.click(screen.getByTestId('labels-manage-hide-Delta2'));
+    await waitFor(() => expect(screen.queryByTestId('labels-group-Delta2')).toBeNull());
+    expect(screen.getByTestId('labels-empty')).toBeInTheDocument();
   });
 });
