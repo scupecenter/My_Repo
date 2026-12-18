@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Dialog, Menu, SearchInput, Table, TBody, Td, Th, THead, Tabs, Tr } from '.';
 import { DEFAULT_UI_DENSITY, resolveUiDensity, uiDensityFromTableDensity } from './density';
 
-describe('adapted Primer foundation primitives', () => {
+describe('adapted Carbon foundation primitives', () => {
   it('density defaults to comfortable, compact is optional, stored values are only mapped', () => {
     expect(DEFAULT_UI_DENSITY).toBe('comfortable');
     expect(resolveUiDensity(undefined)).toBe('comfortable');

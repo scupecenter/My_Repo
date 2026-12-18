@@ -11957,8 +11957,8 @@
     "sahara": "Sahara",
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme.",
-    "primer": "Primer",
-    "primer_desc": "Primer palette over the same foundation: a light sidebar and blue accent, with a true dark theme."
+    "carbon": "Carbon",
+    "carbon_desc": "IBM Carbon for dense enterprise data: tables, menus, fields and IBM Plex type, light and dark."
   },
   "apitokens": {
     "title": "API tokens",
