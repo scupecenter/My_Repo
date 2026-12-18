@@ -36,8 +36,8 @@ export class P4cService {
     return this.registers.get(auth, 'hlc', id);
   }
 
-  /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
-  async dismantleOrderOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+  /** The dismantle options query: dismantle view, a site uuid and the part (cw or te). */
+  private async dismantleQuery(q: Record<string, unknown>): Promise<{ site: string; part: string }> {
     await this.access.requireRegions('dismantle', 'view');
     const site = oneParam(q, 'site_id');
     const part = oneParam(q, 'record_type');
@@ -45,19 +45,19 @@ export class P4cService {
     if (!site || !uuidSchema.safeParse(site).success) errs.push({ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' });
     if (part !== 'cw' && part !== 'te') errs.push({ path: '/record_type', code: 'invalid', message: 'record_type is cw or te.' });
     if (errs.length) throw problems.validation(errs);
+    return { site: site as string, part: part as string };
+  }
+
+  /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
+  async dismantleOrderOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+    const { site, part } = await this.dismantleQuery(q);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT dismantle_order_options(${site}::uuid, ${part}::text) AS r`);
     return { items };
   }
 
   /** GET /registers/dismantle/rn-options?site_id=&record_type= : the received Warehouse RNs of the part (CW / TE) on the site that close a Dismantle part (0321). */
   async dismantleRnOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
-    await this.access.requireRegions('dismantle', 'view');
-    const site = oneParam(q, 'site_id');
-    const part = oneParam(q, 'record_type');
-    const errs: FieldError[] = [];
-    if (!site || !uuidSchema.safeParse(site).success) errs.push({ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' });
-    if (part !== 'cw' && part !== 'te') errs.push({ path: '/record_type', code: 'invalid', message: 'record_type is cw or te.' });
-    if (errs.length) throw problems.validation(errs);
+    const { site, part } = await this.dismantleQuery(q);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT dismantle_rn_options(${site}::uuid, ${part}::text) AS r`);
     return { items };
   }
@@ -104,6 +104,12 @@ export class P4cService {
   /** GET /registers/links/orphans (D60 follow-up, 0660): per declared link, the rows that hold an id that is not a current record of the target. System Admin only (the database checks). */
   async registerLinkOrphans(auth: AuthContext): Promise<{ items: unknown[] }> {
     const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_orphans_report() AS r`);
+    return { items: r.items ?? [] };
+  }
+
+  /** GET /registers/links/health (L3, 8019): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
+  async registerLinkHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
+    const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_health(20) AS r`);
     return { items: r.items ?? [] };
   }
 
@@ -179,6 +185,38 @@ export class P4cService {
     return { items };
   }
 
+  /**
+   * POST /registers/risks/{entity_id}/create-issues (AUD-RG-RSK-CREATE-ISSUE, migration 5139): "Create issue" on a Materialized risk. One Issue draft per affected site that has none
+   * yet, made through the normal register save as the caller (the Issues create right, the Matrix and the required fields apply); the issue names the risk. A second press creates nothing.
+   */
+  async riskCreateIssues(auth: AuthContext, entityId: string): Promise<{ created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { site_id: string; site_code: string; entity_id: string | null }[] }> {
+    await this.access.requireRegions('risks', 'view');
+    await this.access.requireRegions('issues', 'view');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const plan = await this.registers.call<{ risk: { risk_id: string | null; statement: string | null; mitigation_action: string | null; action_owner: string | null }; sites: { site_id: string; site_code: string; exists: boolean; existing_issue_entity_id: string | null }[] }>(
+      auth, Prisma.sql`SELECT risk_issue_plan(${entityId}::uuid) AS r`);
+    const created: { entity_id: string; record_id: string; site_id: string; site_code: string }[] = [];
+    const existing: { site_id: string; site_code: string; entity_id: string | null }[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+    for (const s of plan.sites) {
+      if (s.exists) { existing.push({ site_id: s.site_id, site_code: s.site_code, entity_id: s.existing_issue_entity_id }); continue; }
+      const text = [plan.risk.risk_id, plan.risk.statement].filter((x) => x && x.trim() !== '').join(': ') || 'Materialized risk';
+      const made = await this.registers.create(auth, 'issues', {
+        site_id: s.site_id,
+        data: {
+          pending_issue: text.slice(0, 2000),
+          raised_date: today,
+          issue_status: 'Open',
+          risk_entity_id: entityId,
+          ...(plan.risk.mitigation_action ? { corrective_action: plan.risk.mitigation_action } : {}),
+          ...(plan.risk.action_owner ? { owner_user: plan.risk.action_owner } : {}),
+        },
+      });
+      created.push({ entity_id: made.entity_id as string, record_id: made.id as string, site_id: s.site_id, site_code: s.site_code });
+    }
+    return { created, existing };
+  }
+
   /** GET /registers/procurement/{entity_id}/receipts : the warehouse receipts against an order. */
   async orderReceipts(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('procurement', 'view');
@@ -186,6 +224,20 @@ export class P4cService {
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT proc_order_receipts(${entityId}::uuid) AS r`);
     return { items };
+  }
+
+  /** GET /registers/{key}/link-derive/{field}?entity_id= (L1, 8020): the values to copy from the picked record into empty fields, by the rules of Settings. Same rights as the picker. */
+  async registerLinkDerive(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ fills: { to_field: string; value: string }[] }> {
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'A field code.' }]);
+    const entity = oneParam(q, 'entity_id');
+    if (!entity || !uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    await this.access.requireRegions(key, 'view');
+    const links = await this.registers.call<{ field: string; target_register: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
+    const link = links.find((l) => l.field === field);
+    if (!link) throw problems.notFound('link');
+    await this.access.requireRegions(link.target_register, 'view');
+    return this.registers.call<{ fills: { to_field: string; value: string }[] }>(auth, Prisma.sql`SELECT register_link_derive(${key}::text, ${field}::text, ${entity}::uuid) AS r`);
   }
 
   /**
