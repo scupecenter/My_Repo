@@ -20,7 +20,7 @@ export interface HeaderLogo {
 }
 
 export function escapeHeaderHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 /** The A4 header block: logo at the start, then the header line in both languages (the export prints both). */
