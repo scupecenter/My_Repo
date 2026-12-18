@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../ops/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'wiki'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -222,6 +222,19 @@ export class SearchService {
           AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])
         ORDER BY similarity(search_register_text(r.register_key, r.record_type, r.data), ${norm}) DESC, title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
+    if (type === 'wiki') {
+      // Wiki pages (TEST2-34): the same read rule as the Wiki screen itself - the Library view right,
+      // the Pages switch on, active pages only; row-level security on wiki_pages still applies beneath.
+      // A caller without the right gets no group at all, never a 403 and never a title.
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'library', 'view'))) return null;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT w.id::text AS id, w.title, w.team AS subtitle, NULL::int AS region_id,
+          concat('/wiki/', w.id::text) AS href, (COUNT(*) OVER())::int AS total
+        FROM public.wiki_pages w
+        WHERE w.is_active
+          AND coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'wiki.pages'), true)
+          AND search_norm(w.title || ' ' || w.team || ' ' || w.body_text) LIKE ${pattern}
+        ORDER BY w.team, w.title LIMIT ${limit} OFFSET ${sc.offset}`);
+    }
     if (type === 'documents') {
       const regions = await this.regs(sc, 'sites', 'view');
       if (regions !== null && regions.length === 0) return [];
@@ -327,6 +340,19 @@ export class SearchService {
           AND search_register_text(r.register_key, r.record_type, r.data) NOT LIKE ${pattern}
           AND (${Prisma.join(clauses, ' OR ')}) AND EXISTS (${match})
         ORDER BY title LIMIT ${limit} OFFSET ${sc.offset}`);
+    }
+    if (type === 'wiki') {
+      // Wiki pages (TEST2-34): the same read rule as the Wiki screen itself - the Library view right,
+      // the Pages switch on, active pages only; row-level security on wiki_pages still applies beneath.
+      // A caller without the right gets no group at all, never a 403 and never a title.
+      if (sc.region !== null || !(await this.access.hasGrant(auth, 'library', 'view'))) return null;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT w.id::text AS id, w.title, w.team AS subtitle, NULL::int AS region_id,
+          concat('/wiki/', w.id::text) AS href, (COUNT(*) OVER())::int AS total
+        FROM public.wiki_pages w
+        WHERE w.is_active
+          AND coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'wiki.pages'), true)
+          AND search_norm(w.title || ' ' || w.team || ' ' || w.body_text) LIKE ${pattern}
+        ORDER BY w.team, w.title LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'documents') {
       const regions = await this.regs(sc, 'sites', 'view');

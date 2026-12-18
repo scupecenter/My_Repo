@@ -625,7 +625,7 @@
     "error": "Search failed. Try again.",
     "nav": "Pages",
     "group": {
-      "sites": "Sites",
+      "wiki": "Wiki pages", "sites": "Sites",
       "registers": "Register records",
       "documents": "Documents",
       "meetings": "Meetings",

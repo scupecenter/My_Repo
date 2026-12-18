@@ -266,3 +266,21 @@ describe('GET /search: risks, issues, invoices and linked records', () => {
     }
   });
 });
+
+describe('GET /search wiki pages (TEST2-34)', () => {
+  it('finds an active wiki page for a Library viewer and leaves the group out without the right', async () => {
+    const marker = `WikiSearch${Date.now()}`;
+    await db.query(
+      `INSERT INTO wiki_pages (team, title, slug, body, body_text) VALUES ('ops', $1, $2, '[]'::jsonb, $3)`,
+      [`${marker} procedure`, marker.toLowerCase(), `${marker} body text`],
+    );
+    const viewer = await actor(app, db, { level: 'view', grants: G('library', 'view'), regions: [R], modules: null });
+    const hit = await viewer.api.call('get', `/search?q=${marker}&types=wiki`);
+    expect(hit.status).toBe(200);
+    const group = hit.body.groups.find((g: { type: string }) => g.type === 'wiki');
+    expect(group?.items[0]?.title).toContain(marker);
+    expect(group?.items[0]?.href).toMatch(/^\/wiki\//);
+    const denied = await nothing.api.call('get', `/search?q=${marker}&types=wiki`);
+    expect(denied.body.groups.find((g: { type: string }) => g.type === 'wiki')).toBeUndefined();
+  });
+});
