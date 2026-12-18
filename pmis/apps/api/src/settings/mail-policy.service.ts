@@ -1,18 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
-import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { RulesSettingService, settingReason } from '../platform/rules-setting.service';
 
 const kindCfg = z.object({ enabled: z.boolean(), mode: z.enum(['inherit', 'internal_only', 'internal_external']) }).strict();
 // the shape is checked here; the kinds, the domains and the modes are checked again by the database (admin_save_mail_policy) with field errors
 const putSchema = z.object({
-  reason: z.string().trim().min(3).max(1000),
+  reason: settingReason,
   enabled: z.boolean(),
   mode: z.enum(['internal_only', 'internal_external']),
   internal_domains: z.array(z.string().trim().toLowerCase().max(253)).max(50),
@@ -36,38 +35,19 @@ interface PolicyJson {
  * (admin_save_mail_policy). The check itself runs in mail_enqueue_internal, the one door of every mail.
  */
 @Injectable()
-export class MailPolicyService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
-
-  private async dto(j: PolicyJson) {
-    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
-    return { enabled: j.enabled, mode: j.mode, internal_domains: j.internal_domains, kinds: j.kinds, catalogue: j.catalogue, block_public_sharing: j.block_public_sharing, version: j.version, updated_at: j.updated_at, updated_by };
-  }
-
-  private async requireSystemAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets the mail policy.' });
-  }
-
-  /** GET /settings/mail-policy */
-  async get() {
-    await this.requireSystemAdmin();
-    const r = await this.db.tx.$queryRaw<{ j: PolicyJson }[]>(Prisma.sql`SELECT mail_policy_json() AS j`);
-    return this.dto(r[0]!.j);
-  }
-
-  /** PUT /settings/mail-policy */
-  async put(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.requireSystemAdmin();
-    await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(putSchema, raw);
-    const cfg = { enabled: b.enabled, mode: b.mode, internal_domains: b.internal_domains, kinds: b.kinds };
-    const r = await this.db.tx.$queryRaw<{ j: PolicyJson }[]>(Prisma.sql`
-      SELECT admin_save_mail_policy(${JSON.stringify(cfg)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
-    return this.dto(r[0]!.j);
+export class MailPolicyService extends RulesSettingService<PolicyJson, typeof putSchema> {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+    const requireSystemAdmin = async (): Promise<void> => {
+      if (!(await access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets the mail policy.' });
+    };
+    super(db, access, {
+      schema: putSchema,
+      getSql: Prisma.sql`SELECT mail_policy_json() AS j`,
+      saveSql: (b, version) => Prisma.sql`
+        SELECT admin_save_mail_policy(${JSON.stringify({ enabled: b.enabled, mode: b.mode, internal_domains: b.internal_domains, kinds: b.kinds })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
+      dto: (j, updated_by) => ({ enabled: j.enabled, mode: j.mode, internal_domains: j.internal_domains, kinds: j.kinds, catalogue: j.catalogue, block_public_sharing: j.block_public_sharing, version: j.version, updated_at: j.updated_at, updated_by }),
+      readGuard: requireSystemAdmin,
+      writeGuard: async (auth) => { await requireSystemAdmin(); await stepUp.require(auth as AuthContext); },
+    });
   }
 }

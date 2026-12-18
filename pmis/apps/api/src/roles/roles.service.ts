@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -9,17 +9,17 @@ import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
-import { customModuleKeys } from '../permissions/custom-modules';
+import { MODULES, TOP_LEVEL_KEYS, rightsFromGrants } from '../permissions/catalogue';
+import { customModuleDefs, customModuleKeys } from '../permissions/custom-modules';
 
 const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
-export const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
-const regionId = z.number().int().min(1).max(7);
-const regionScope = z.union([z.literal('all'), z.array(regionId).max(7)]);
+const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
+const regionId = z.number().int().min(1).max(99);
+const regionScope = z.union([z.literal('all'), z.array(regionId).max(99)]);
 const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60)).max(100)]);
 
-export const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
+const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
 
 const inputSchema = z.object({
   code: z.string().regex(/^[A-Z][A-Z0-9_]{1,40}$/),
@@ -56,7 +56,7 @@ const patchSchema = z.object({
   reason,
 }).strict();
 
-export interface RoleRefDto {
+interface RoleRefDto {
   id: string;
   code: string;
   name_en: string;
@@ -76,6 +76,24 @@ export interface RoleDto extends RoleRefDto {
   is_active: boolean;
   active_assignment_count: number;
   version: number;
+}
+
+export interface RoleResponsibilityDto {
+  module_key: string;
+  module_name_en: string;
+  actions: string[];
+  screens: { key: string; name_en: string }[];
+  /** The role that owns this responsibility: the role itself, read from main's roles. */
+  owner_role: { id: string; code: string; name_en: string };
+}
+
+export interface RoleResponsibilitiesDto {
+  role: RoleRefDto;
+  default_profile: { id: string; code: string; name_en: string } | null;
+  responsibilities: RoleResponsibilityDto[];
+  rights: string[];
+  capabilities: string[];
+  dashboard_tabs: string[];
 }
 
 const ROLE_INCLUDE = { default_regions: true, default_modules: true } satisfies Prisma.RoleInclude;
@@ -108,6 +126,45 @@ export class RolesService {
     const r = await this.find(id);
     if (!r) throw problems.notFound();
     return r;
+  }
+
+  /**
+   * K-4 (DAY1-18): GET /roles/{id}/responsibilities — every responsibility of the role, each linked to its record
+   * and screen. The role's default profile carries the grants; each grant is enriched with the catalogue module
+   * (name and screens, custom modules included), so a responsibility is shown where it is used. A role without a
+   * default profile carries no responsibilities. N-052 is not here: it is carried by open #759.
+   */
+  async responsibilities(auth: AuthContext, id: string): Promise<RoleResponsibilitiesDto> {
+    await this.access.requireAnyModuleView(auth, ['admin.roles', 'admin.users']);
+    const role = await this.find(id);
+    if (!role) throw problems.notFound();
+    const owner = { id: role.id, code: role.code, name_en: role.name_en };
+    const empty: RoleResponsibilitiesDto = { role: ref(role), default_profile: null, responsibilities: [], rights: [], capabilities: role.capabilities, dashboard_tabs: role.dashboard_tabs };
+    if (!role.default_profile_id) return empty;
+    const profile = await this.db.tx.permissionProfile.findUnique({ where: { id: role.default_profile_id }, select: { id: true, code: true, name_en: true } });
+    if (!profile) return empty;
+    const grants = await this.db.tx.permissionGrant.findMany({ where: { profile_id: profile.id }, select: { module_key: true, action: true } });
+    const custom = await customModuleDefs(this.db, true);
+    const byModule = new Map<string, Set<string>>();
+    for (const g of grants) {
+      const set = byModule.get(g.module_key) ?? new Set<string>();
+      set.add(g.action as string);
+      byModule.set(g.module_key, set);
+    }
+    const responsibilities = [...byModule.entries()]
+      .map(([key, actions]) => {
+        const mod = MODULES.find((m) => m.key === key) ?? custom.find((m) => m.key === key);
+        return { module_key: key, module_name_en: mod?.name_en ?? key, actions: [...actions].sort(), screens: mod?.screens ?? [], owner_role: owner };
+      })
+      .sort((a, b) => a.module_key.localeCompare(b.module_key));
+    return {
+      role: ref(role),
+      default_profile: { id: profile.id, code: profile.code, name_en: profile.name_en },
+      responsibilities,
+      rights: rightsFromGrants(grants.map((g) => ({ module_key: g.module_key, action: g.action as string }))),
+      capabilities: role.capabilities,
+      dashboard_tabs: role.dashboard_tabs,
+    };
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<RoleDto> {
@@ -185,6 +242,23 @@ export class RolesService {
     return this.get(id);
   }
 
+  /** GET /roles/{id}/impact (12311): what a delete/disable would touch, before the admin confirms. */
+  async impact(auth: AuthContext, id: string) {
+    await this.access.requireAnyModuleView(auth, ['admin.roles', 'admin.users']);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT positions_role_impact(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** DELETE /roles/{id} (12311): safe delete only — the database refuses while assigned or referenced; disable via PATCH is_active=false instead. No silent change to an existing assignment. */
+  async remove(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('roles', 'delete');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason }).strict(), raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_delete(${id}::uuid, ${b.reason}::text)`);
+  }
+
   private async setDefaults(id: string, regions: number[], modules: string[], why: string): Promise<void> {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_set_defaults(${id}::uuid, ${regions}::int[], ${modules}::text[], ${why}::text)`);
   }
@@ -217,10 +291,10 @@ export class RolesService {
     const access = new Map((await this.db.tx.$queryRaw<{ id: string; dashboard_tabs: string[]; hide_messages_inbox: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, dashboard_tabs, hide_messages_inbox FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, c]));
     const caps = new Map((await this.db.tx.$queryRaw<{ id: string; capabilities: string[] }[]>(Prisma.sql`
-      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort()]));
+      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))]));
     return rows.map((r) => {
       const regions = r.default_regions.map((x) => x.region_id).sort((a, b) => a - b);
-      const modules = r.default_modules.map((x) => x.module_key).sort();
+      const modules = r.default_modules.map((x) => x.module_key).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
       return {
         ...ref(r),
         description_en: r.description_en,
@@ -230,7 +304,7 @@ export class RolesService {
         default_module_keys: r.default_all_modules ? 'all' : modules,
         can_hold_matrix_levels: r.can_hold_matrix_levels,
         capabilities: caps.get(r.id) ?? [],
-        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort(),
+        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)),
         hide_messages_inbox: access.get(r.id)?.hide_messages_inbox ?? false,
         is_active: r.is_active,
         active_assignment_count: count.get(r.id) ?? 0,

@@ -1,8 +1,10 @@
 // Synthetic state for phase 3b: calendar, rules, freeze, DLP, notification policy, retention, sessions, security log.
 import type { TableDisplaySetting } from '@/api/display';
+import type { ExpiryRadarSetting } from '@/api/expiryRadar';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import type {
-  ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
+  NotificationsModule,
+  ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogLegalHold, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
   StaffVisibility, TaskDefinition, TeamScopeMatch, TeamScopeMismatchReport, WeightSet, WorkflowGate, WorkflowMilestone,
 } from '@/api/types';
 import { HOLIDAYS } from './holidaysSeed';
@@ -54,12 +56,16 @@ const DEFS: Def[] = [
   ['holiday_tentative_reminder', 'system', 'Tentative holiday reminder', 'تذكير بعطلة مبدئية', false, true], ['structural_freeze_lifted', 'system', 'Structural freeze lifted', 'رفع تجميد التغيير', false, true],
   ['repeated_failed_sign_in', 'security', 'Repeated failed sign-in', 'محاولات دخول فاشلة', false, true], ['audit_integrity_failure', 'security', 'Audit integrity failure', 'فشل سلامة السجل', true, true],
   ['retention_reduced', 'security', 'Retention reduced', 'تقليص مدة الاحتفاظ', true, true],
+  ['due_date', 'sla', 'Due date approaching', 'اقتراب موعد استحقاق', false, false], ['due_date_overdue', 'sla', 'Due date overdue', 'تجاوز موعد الاستحقاق', false, false],
+  ['due_date_escalation', 'sla', 'Due date overdue escalation', 'تصعيد تجاوز موعد الاستحقاق', false, false],
+  ['expiry_radar', 'registers', 'Expiry radar', 'رادار انتهاء الصلاحية', false, false], ['daily_digest', 'system', 'Daily digest', 'الملخص اليومي', false, false],
+  ['weekly_digest', 'system', 'Weekly digest', 'الملخص الأسبوعي', false, false], ['approval_digest', 'approvals', 'Approval digest', 'ملخص الاعتمادات', false, false],
 ];
 export const CATALOGUE: NotificationTypeDef[] = DEFS.map(([code, category, label_en, label_ar, mandatory, admins]) => ({
   code, category, label_en, label_ar, kind: 'system', default_recipients: [admins ? 'system_admins' : 'holder'], eligible_roles: admins ? [] : 'all', system_admins_only: admins, mandatory: mandatory || category === 'security', immediate: mandatory,
-  default_channels: { in_app: true, email: mandatory || category === 'approvals' },
+  default_channels: { in_app: true, email: mandatory || category === 'approvals', sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false },
 }));
-export const COLUMNS = [
+const COLUMNS = [
   { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000001', name: 'Project Manager' }, { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000002', name: 'CW Team Lead' },
   { kind: 'group' as const, id: '92000000-0000-4000-8000-000000000001', name: 'System Admins' },
 ];
@@ -80,7 +86,7 @@ export const MAIL_KIND_CATALOGUE = [
   'email_change_decided', 'email_change_requested', 'followed_change', 'gate_closed_again', 'holiday_tentative', 'import_batch', 'levels_converted', 'mention',
   'no_eligible_holder', 'order_team_mismatch', 'party_type_review', 'permit_transferred', 'phone_change_decided', 'phone_change_requested', 'site_draft_approved',
   'site_draft_assigned', 'site_draft_returned', 'site_region_moved', 'sla_negative_duration', 'snag_closed', 'snag_raised', 'team_safety_cert',
-  'expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision',
+  'expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision', 'due_date', 'due_date_overdue', 'due_date_escalation',
 ].map((kind, i) => ({ kind, recommended: i < 6 }));
 
 export function initCfg() {
@@ -92,6 +98,8 @@ export function initCfg() {
     mailKinds: { kinds: [] as string[], unknown: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.261: mail.policy (today's behaviour: on, internal only, no domain)
     mailPolicy: { enabled: true, mode: 'internal_only' as string, internal_domains: [] as string[], kinds: {} as Record<string, { enabled: boolean; mode: string }>, version: 0, updated_at: null as string | null, updated_by: null as string | null },
+    // 0.15.1420: approvals.limits (empty: nothing is refused)
+    approvalLimits: { rows: [] as { register_key: string; role: string; level: number; max_amount: number; amount_field: string }[], version: 0, updated_at: null as string | null, updated_by: null as string | null },
     // 0.14.6: imports.async_rows, the background threshold of batches (default 50, never changed in the seed)
     imports: { async_rows: 50, upload_policy: 'enforce' as 'enforce' | 'accept_incomplete', policy_version: 1, policy_updated_at: null as string | null, policy_updated_by: null as string | null, version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.1: nav.layout, the shared order of the side menu (null: the default of the code)
@@ -101,6 +109,22 @@ export function initCfg() {
       { version: 2, cw_months: 3, te_months: 12, effective_from: '2026-09-01', reason: 'Contract terms', changed_by: ref('1001'), changed_at: '2026-09-01T08:00:00Z' },
       { version: 1, cw_months: 3, te_months: 12, effective_from: '2026-01-01', reason: 'Seed', changed_by: ref('1001'), changed_at: '2026-01-01T08:00:00Z' }] } as DlpSettings,
     idle: { enabled: true, working_days: 2, version: 1 } as IdleTaskAlertSetting,
+    // 0.15.640 (migration 0760): the expiry radar (the registers it watches, and the date fields that can be chosen)
+    expiryRadar: {
+      enabled: true, version: 1,
+      // 4731: the two reminder sources, off by default
+      contract_payments: { enabled: false, lead_days: [7, 14] },
+      delegation_ends: { enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true },
+      registers: [
+        { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', field: 'valid_to', field_label_en: 'Valid To', field_label_ar: 'ساري حتى', lead_days: [7, 14, 30] },
+        { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', field: 'lease_expiry_date', field_label_en: 'Lease Expiry Date', field_label_ar: null, lead_days: [7, 14, 30] },
+      ],
+      candidates: [
+        { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', fields: [{ code: 'valid_from', label_en: 'Valid From', label_ar: 'ساري من' }, { code: 'valid_to', label_en: 'Valid To', label_ar: 'ساري حتى' }] },
+        { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', fields: [{ code: 'lease_expiry_date', label_en: 'Lease Expiry Date', label_ar: null }] },
+        { register_key: 'tools_equipment', name_en: 'Tools & Equipment', name_ar: 'الأدوات والمعدات', fields: [{ code: 'next_due_date', label_en: 'Next Due Date', label_ar: 'تاريخ الاستحقاق القادم' }] },
+      ],
+    } as ExpiryRadarSetting,
     // 0.15.64 (W8): the defaults of the Display menu of the site-data tables (null until read, then the seed)
     tableDisplay: undefined as TableDisplaySetting | undefined,
     uiFeatures: undefined as UiFeaturesSetting | undefined,
@@ -129,7 +153,10 @@ export function initCfg() {
       matrix: CATALOGUE.map((c) => ({ type_code: c.code, channels: { ...c.default_channels }, cells: c.system_admins_only ? [{ kind: 'group' as const, id: COLUMNS[2].id, on: true }] : COLUMNS.slice(0, 2).map((x) => ({ kind: x.kind, id: x.id, on: true })) })),
       version: 1,
     } as NotificationPolicy,
-    retention: { system_log_days: 365, security_log_days: 730, audit_log_years: 10, version: 1 } as LogRetention,
+    retention: { system_log_days: 365, security_log_days: 730, audit_log_days: 365, version: 1 } as LogRetention,
+    legalHold: { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null } as LogLegalHold,
+    // ENG-24 (0.15.3030): the unified notifications switch, off by default.
+    notificationsModule: { enabled: false, version: 0, updated_at: null, updated_by: null } as NotificationsModule,
     visibility: { fields: { email: { default_visible: true, allow: [], deny: [] }, phone: { default_visible: true, allow: [], deny: [] } }, version: 1 } as StaffVisibility,
     hidden: {} as Record<string, string[]>,
     sessions: [
@@ -146,7 +173,6 @@ export function initCfg() {
     weightSets: initWeights(),
   };
 }
-export type CfgDb = ReturnType<typeof initCfg>;
 
 // ---- workflow catalogue for the SLA start-event picker (milestones, gates, tasks of the version in force)
 const MS: [string, string, string][] = [

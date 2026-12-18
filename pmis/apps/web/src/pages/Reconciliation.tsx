@@ -1,4 +1,6 @@
-import * as Dialog from '@radix-ui/react-dialog';
+import { InfoBanner } from '@/components/InfoBanner';
+import { DataHubTabs } from '@/components/DataHubTabs';
+import { FormDialog } from '@/components/FormDialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +27,7 @@ const KIND_TONE: Record<string, string> = { diff: 'bg-waitBg text-waitInk', miss
 const num = (o: Record<string, unknown> | undefined, k: string): number => Number((o ?? {})[k] ?? 0);
 
 /**
- * Q1 and Q211 (contract 0.12.8): the admin-only legacy import of the real Site Master and the comparison report of the parallel run. The upload is identified
+ * Q1 and Q211 (contract 0.12.8): the admin-only legacy import of the real Site Master and the comparison report. The upload is identified
  * and compared by the server; nothing changes until an admin applies the run (reason and step-up), and then every task goes through the normal batch flow.
  */
 export function ReconciliationPage() {
@@ -55,6 +57,7 @@ export function ReconciliationPage() {
   return (
     <div data-testid="page-reconciliation">
       <PageHeader title={t('mi.title')} subtitle={t('mi.subtitle')} settings="master_import" />
+      <DataHubTabs />
       {forbidden ? <EmptyState testid="mi-forbidden" title={t('mi.forbidden')} /> : (
         <>
           <section className="card mb-4 space-y-2 p-4" aria-labelledby="mi-up">
@@ -269,7 +272,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="mono p-2">{d.master_col ?? '—'}</td>
                 <td className="p-2">{d.header ?? d.field ?? '—'}</td>
                 <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
+                <td className="p-2">{d.sham_value ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
@@ -355,7 +358,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in GSDN Workspace first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham EPM first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');
@@ -381,12 +384,9 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   });
   const toReapply = () => { setReapplyMode(true); setMode('submit'); setHist((h) => ({ ...h, on: true })); setRegisters(true); setErr(null); setAlreadyApplied(false); };
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-apply-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(520px,94vw)] space-y-3 p-5">
-          <Dialog.Title className="text-lg font-bold">{t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('mi.apply_hint', { count: num(run.summary, 'applicable') })}</Dialog.Description>
+    <FormDialog open onClose={onClose} title={t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')} description={t('mi.apply_hint', { count: num(run.summary, 'applicable') })} testid="mi-apply-dialog" withReason={false}
+      submitTestid="mi-apply-confirm" errorTestid="mi-apply-error" error={err} submitLabel={t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
+      disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onSubmit={go}>
           {reapplyMode && <p role="note" className="rounded-md border border-line bg-waitBg p-2 text-xs text-lateInk" data-testid="mi-reapply-note">{t('mi.reapply_note')}</p>}
           <fieldset className="space-y-1 text-sm">
             <legend className="font-semibold">{t('mi.mode')}</legend>
@@ -401,7 +401,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
                 <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
                 <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
               </label>
-              {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
+              {(directChoice || reapplyMode) && <InfoBanner tone="notice" inline testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</InfoBanner>}
               <label className="flex items-start gap-2 pt-1">
                 <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
                 <span>{t('mi.load_registers')}</span>
@@ -430,20 +430,10 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
             <label htmlFor="mi-reason" className="text-sm font-semibold">{t('mi.reason')}</label>
             <textarea id="mi-reason" className="input mt-1 w-full" data-testid="mi-apply-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
-          {err && <p role="alert" className="text-sm text-lateInk" data-testid="mi-apply-error">{err}</p>}
           {alreadyApplied && !reapplyMode && offer && (
-            <button className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
           )}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="mi-apply-confirm"
-              disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onClick={go}>
-              {t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
   );
 }
 
@@ -455,24 +445,13 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
   const [err, setErr] = useState<string | null>(null);
   const needsNote = resolution !== 'open';
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="mi-resolve-dialog" className="card fixed inset-x-0 top-[12vh] z-[70] mx-auto w-[min(480px,94vw)] space-y-3 p-5">
-          <Dialog.Title className="text-lg font-bold">{t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('mi.resolve_hint')}</Dialog.Description>
-          <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
-            {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
-          </select>
-          <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
-          {err && <p role="alert" className="text-sm text-lateInk">{err}</p>}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending}
-              onClick={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>{t('common.save')}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog open onClose={onClose} title={t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })} description={t('mi.resolve_hint')} testid="mi-resolve-dialog" withReason={false}
+      submitTestid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending} error={err}
+      onSubmit={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>
+      <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+        {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
+      </select>
+      <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
+    </FormDialog>
   );
 }

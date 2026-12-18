@@ -9,7 +9,7 @@ import { loadPref, savePref } from './localPref';
 export type RecRef = { kind: 'site'; id: string; code: string; name: string; path: string };
 type Memory = { pins: RecRef[]; recent: RecRef[]; seen: Record<string, string> };
 
-const K = { pins: 'pmis.records.pins', recent: 'pmis.records.recent', seen: 'pmis.records.seen' };
+const K = { pins: 'sham.records.pins', recent: 'sham.records.recent', seen: 'sham.records.seen' };
 export const RECENT_RECORDS_MAX = 6;
 export const PINNED_RECORDS_MAX = 8;
 /** 0.15.849 (B-025): the live cap, the setting ui.features records.recent_max (RECENT_RECORDS_MAX until it loads). */
@@ -50,6 +50,17 @@ export function togglePinRecord(ref: RecRef, signature: string): void {
   const on = mem.pins.some((p) => p.id === ref.id);
   if (on) return commit({ ...mem, pins: mem.pins.filter((p) => p.id !== ref.id) });
   if (mem.pins.length >= PINNED_RECORDS_MAX) return;
+  commit({ ...mem, pins: [...mem.pins, ref], seen: { ...mem.seen, [ref.id]: mem.seen[ref.id] ?? signature } });
+}
+
+/**
+ * ENG pin item 2: the pin itself lives in the profile (pin list, key rec.site.<id>) so it follows the person to every device; this keeps the browser's copy
+ * (name, path and what the person last saw, for the changed dot) in step. Idempotent: pinned or not, whatever it was.
+ */
+export function setRecordPinned(ref: RecRef, signature: string, on: boolean): void {
+  const has = mem.pins.some((p) => p.id === ref.id);
+  if (on === has) return;
+  if (!on) return commit({ ...mem, pins: mem.pins.filter((p) => p.id !== ref.id) });
   commit({ ...mem, pins: [...mem.pins, ref], seen: { ...mem.seen, [ref.id]: mem.seen[ref.id] ?? signature } });
 }
 

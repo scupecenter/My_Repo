@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ interface Sheet { name: string; headers: string[]; rows: Cell[][] }
 /** A synthetic legacy Master: the Master sheet (three header rows, data from row 5) and the given register sheets (header row 1, data from row 3). */
 async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -47,7 +47,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
   masterRows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -60,7 +60,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
     s.rows.forEach((r, k) => r.forEach((v, i) => {
       if (v === null) return;
       const cell = sh.getCell(3 + k, i + 1);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }));
   }
@@ -69,7 +69,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -295,7 +295,7 @@ describe('0124: A3 from the Acquisition sheet of the historical load (Master T)'
     const batch = async (st: string, site: Site, date: string) => {
       const b = (await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
           historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-        VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('d', 64), $2, $3, 'acquisition', 'submit', true, '2026-06-30', $4, $3, now(), true, now()) RETURNING id::text AS id`,
+        VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('d', 64), $2, $3, 'acquisition', 'submit', true, '2026-06-30', $4, $3, now(), true, now()) RETURNING id::text AS id`,
         [tv, st, admin.user.id, REASON]))[0]!.id;
       await db.query(`INSERT INTO import_batch_rows (batch_id, row_no, sheet, site_code, region_id, site_id, target_entity, action, payload, errors, decision, source_ref)
         VALUES ($1, 3, 'Acquisition', $2, $3, $4, 'acquisition', 'error', $5::jsonb, '[{"field":"selection_date","code":"required"}]'::jsonb, 'pending', 'Acquisition!3')`,
@@ -304,7 +304,7 @@ describe('0124: A3 from the Acquisition sheet of the historical load (Master T)'
     };
     // as an earlier load left them (fixture rows, triggers off)
     await db.query('SET session_replication_role = replica');
-    let b1 = '';
+    let b1: string;
     try {
       b1 = await batch('partially_approved', s, '2026-01-19');
       await batch('discarded', d, '2026-01-19');

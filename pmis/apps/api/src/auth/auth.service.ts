@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
 import { ProblemException, problems } from '../common/problem';
@@ -13,19 +13,19 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../ops/ops-limits';
+import { limit, loginLimits } from '../common/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
-import { SecurityLogService } from '../logs/security-log.service';
-import { applyContext, RequestContext, UA_MAX } from '../logs/context';
-import { deviceCodeBody, NewDeviceService, newDeviceMailText } from '../security/new-device.service';
-import { PasskeyService, passkeySignInBody } from '../security/passkeys.service';
+import { SecurityLogService } from './security-log.service';
+import { applyContext, RequestContext, UA_MAX } from '../common/context';
+import { deviceCodeBody, NewDeviceService, newDeviceMailText } from './new-device.service';
+import { PasskeyService, passkeySignInBody } from './passkeys.service';
 
 /** The context of a sign-in request that has no session yet. */
 const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: string, sessionId?: string): RequestContext => ({
   ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: sessionId ?? null, authMethod: 'local', via: 'manual',
 });
 
-export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
+const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
 const codeFields = {
   code: z.string().trim().max(16).optional(),
   recovery_code: z.string().trim().max(32).optional(),
@@ -33,7 +33,7 @@ const codeFields = {
 const eitherCode = (b: { code?: string; recovery_code?: string }): boolean => (b.code === undefined) !== (b.recovery_code === undefined);
 const eitherMsg = { message: 'Send code or recovery_code, not both.', path: ['code'] };
 /** POST /auth/local/2fa: a TOTP code or one recovery code. */
-export const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
+const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
 const stepUpSchema = z.object({ password: z.string().max(128), ...codeFields }).strict();
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 /** The one-time enrolment code an admin handed over (XXXX-XXXX; spaces and a missing dash are fine). A missing one is a 422 and counts for nothing. */
@@ -51,7 +51,7 @@ const employeeIdSchema = z.object({ employee_id: z.string().regex(/^[0-9]{4}$/) 
 const changePasswordSchema =z.object({ current_password: z.string().max(128), new_password: z.string().max(1024) }).strict();
 
 /** Sign-in rate limits (Q168, progressive per address): the numbers are in Settings > Security > Limits (migration 0563); the defaults are 10 failures over 15 minutes, then a wait that doubles from 2 s up to 60 s, and 5 attempts per account. */
-export const PASSWORD_CHANGE_LIMIT = 10;
+const PASSWORD_CHANGE_LIMIT = 10;
 
 interface LookupRow {
   user_id: string;
@@ -85,6 +85,8 @@ export interface SessionBody {
   two_factor: { enabled: boolean; recovery_codes_remaining: number; enforced: boolean };
   stepup_valid_until: Date | null;
   expires_at: Date;
+  /** 8078: the account is an external-channel guest (no assignment; it sees exactly its channel). */
+  external_guest: boolean;
 }
 
 /** Phones are typed in many ways; the database looks up the E.164 form only. */
@@ -131,6 +133,7 @@ export class AuthService {
       two_factor: { enabled: tf.required && tf.enrolled, recovery_codes_remaining: tf.recovery_remaining, enforced: tf.required ? await this.twoFactor.enforced(auth.user.id) : false },
       stepup_valid_until: await this.stepUp.validUntil(auth),
       expires_at: new Date(Math.min(auth.session.expiresAt.getTime(), idleEnd)),
+      external_guest: auth.state.externalGuest,
     };
   }
 
@@ -147,18 +150,29 @@ export class AuthService {
     const ctx = signInCtx(ip, userAgent, requestId);
 
     const ipKey = `login:ip:${ip ?? 'unknown'}`;
-    const ipWait = this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
-    const idWait = ipWait ? 0 : this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
+    // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check below.
+    const release = this.limiter.progressiveBegin(ipKey);
+    let ipWait: number;
+    let idWait: number;
+    try {
+      ipWait = await this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds, 1);
+      idWait = ipWait ? 0 : await this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
+    } catch (e) {
+      release();
+      throw e;
+    }
     if (ipWait || idWait) {
+      release();
       await this.syslog.write('warn', 'local_sign_in_rate_limited', { identifier_hmac: masked, ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', identifier, ctx, detail: { by: ipWait ? 'ip' : 'identifier' } });
       throw problems.rateLimited(Math.max(ipWait, idWait));
     }
-    // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check above.
-    const release = this.limiter.progressiveBegin(ipKey);
-    const failed = (): void => {
-      this.limiter.progressiveFail(ipKey, loginLimits().windowMs);
-      release();
+    const failed = async (): Promise<void> => {
+      try {
+        await this.limiter.progressiveFail(ipKey, loginLimits().windowMs);
+      } finally {
+        release();
+      }
     };
     try {
       return await this.loginChecked(identifier, password, masked, ctx, ip, userAgent, requestId, failed, deviceCookie);
@@ -168,7 +182,7 @@ export class AuthService {
   }
 
   private async loginChecked(identifier: string, password: string, masked: string, ctx: ReturnType<typeof signInCtx>, ip: string | null,
-    userAgent: string | undefined, requestId: string, failed: () => void, deviceCookie?: string): Promise<LoginResult> {
+    userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string): Promise<LoginResult> {
 
     const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status
       FROM auth_local_lookup(${identifier})`);
@@ -182,16 +196,35 @@ export class AuthService {
     else await this.passwords.dummyVerify(password);
 
     if (!row) {
-      failed();
+      await failed();
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'no_match', ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { reason: 'no_match' } });
       throw problems.invalidCredentials();
     }
     if (!eligible) {
-      failed();
+      await failed();
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: locked ? 'locked' : 'status', ip }, row.user_id, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: locked ? 'locked' : 'status' } });
       throw problems.invalidCredentials();
+    }
+
+    // 0904 (N-108, block part): the explicit sign-in block. Checked only after the password passed, so a wrong-password
+    // attempt learns nothing new; a System Admin is never refused. A paused sign-in writes no session and touches no
+    // lockout bookkeeping.
+    if (ok) {
+      const paused = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...ctx, userId: row.user_id });
+        const b = await tx.$queryRaw<{ b: boolean; t: string }[]>`SELECT signin_block_refused() AS b, client_trial_enforcement(${row.user_id}::uuid) AS t`;
+        return b[0]?.b === true ? 'paused' : b[0]?.t === 'block_signin' ? 'trial' : '';
+      });
+      if (paused) {
+        const trial = paused === 'trial';
+        await this.syslog.write('warn', trial ? 'local_sign_in_trial_expired' : 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: trial ? 'trial_expired' : 'sign_in_paused' } });
+        throw trial
+          ? problems.forbidden('trial_expired', 'The trial period has ended. A System Admin can still sign in.')
+          : problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+      }
     }
 
     // One transaction: the lockout bookkeeping and, on success, the session. The signed context (app_begin) names the user so the audit rows know them.
@@ -201,7 +234,7 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is GSDN Workspace's MFA)
+        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is Sham EPM's MFA)
         if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
           await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
           return { mfaRequired: true as const };
@@ -217,7 +250,10 @@ export class AuthService {
             await this.syslog.write('info', 'local_sign_in_device_code_sent', { identifier_hmac: masked, ip }, row.user_id, requestId);
             return { device: true as const, token: gate.token, expiresAt: gate.expiresAt, deviceId };
           }
-          if (gate.via === 'no_mail') await this.syslog.write('warn', 'local_sign_in_device_code_skipped', { identifier_hmac: masked, ip, reason: 'mail_unavailable' }, row.user_id, requestId);
+          if (gate.via === 'no_mail') {
+            await this.syslog.write('warn', 'local_sign_in_device_code_skipped', { identifier_hmac: masked, ip, reason: 'mail_unavailable' }, row.user_id, requestId);
+            await this.newDevice.alertMailFailed(row.user_id);
+          }
           if (gate.via === 'not_required') deviceId = deviceCookie;
         }
         const next = tf?.required ? (tf.enrolled ? ('two_factor' as const) : ('enrol' as const)) : null;
@@ -243,7 +279,7 @@ export class AuthService {
       throw problems.mfaRequired();
     }
     if (!created) {
-      failed();
+      await failed();
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'bad_password' } });
       throw problems.invalidCredentials();
     }
@@ -268,7 +304,7 @@ export class AuthService {
     if (needCode && (!input || (body.code !== undefined && body.recovery_code !== undefined))) {
       throw problems.validation([{ path: '/code', code: 'required', message: 'Send the code from your authenticator app (or one recovery code).' }]);
     }
-    const wait = this.limiter.hit(`stepup:${auth.user.id}`, loginLimits().perIdentifier);
+    const wait = await this.limiter.hit(`stepup:${auth.user.id}`, loginLimits().perIdentifier);
     if (wait) throw problems.rateLimited(wait);
     await this.checkOwnPassword(auth, body.password, 'step_up');
     // 0143 (ADR 0002 items 3 and 6): the same MFA rule as sign-in; an MFA exemption in force skips it
@@ -294,7 +330,7 @@ export class AuthService {
   /** POST /auth/local/password. Needs the current password; ends the user's other sessions. */
   async changePassword(auth: AuthContext, rawBody: unknown): Promise<SessionBody> {
     const body = parse(changePasswordSchema, rawBody);
-    const wait = this.limiter.hit(`pwchange:${auth.user.id}`, PASSWORD_CHANGE_LIMIT);
+    const wait = await this.limiter.hit(`pwchange:${auth.user.id}`, PASSWORD_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const currentHash = await this.checkOwnPassword(auth, body.current_password, 'password_change');
 
@@ -336,16 +372,22 @@ export class AuthService {
     return { userId: p.userId };
   }
 
+  /** The two-factor gate: per-IP then per-user rate limit around the pending sign-in, in that order. */
+  private async twoFactorGate(pendingToken: string | undefined, ip: string | null): Promise<string> {
+  const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+  if (ipWait) throw problems.rateLimited(ipWait);
+  const { userId } = await this.pendingOf(pendingToken, 'two_factor');
+  const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+  if (userWait) throw problems.rateLimited(userWait);
+    return userId;
+  }
+
   /** POST /auth/local/2fa: the code (or one recovery code) after the password. Creates the session; the pending sign-in is single use. */
   async twoFactorSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(twoFactorSchema, rawBody);
     const input = codeInput(body);
     if (!input) throw problems.validation([{ path: '/code', code: 'required' }]);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
 
     const out = await this.asUser(userId, async () => {
       const r = await this.twoFactor.check(userId, input);
@@ -372,11 +414,7 @@ export class AuthService {
 
   /** POST /auth/local/2fa/passkey/options: the passkey challenge for the pending two-factor sign-in (empty when the account has none or the feature is off). */
   async passkeySignInOptions(pendingToken: string | undefined, ip: string | null, requestId: string): Promise<{ available: boolean; options: Record<string, unknown> | null }> {
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
   }
@@ -384,11 +422,7 @@ export class AuthService {
   /** POST /auth/local/2fa/passkey: a passkey instead of the code. Same pending sign-in, same single use, same session as the code path. */
   async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(passkeySignInBody, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
       if (r !== 'ok') {
@@ -419,12 +453,12 @@ export class AuthService {
   async deviceCodeSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = deviceCodeBody.safeParse(rawBody);
     if (!body.success) throw problems.validation([{ path: '/code', code: 'invalid' }]);
-    const ipWait = this.limiter.hit(`devcode:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`devcode:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const found = await this.newDevice.loadChallenge(pendingToken);
     if (!found || !pendingToken) throw problems.unauthenticated('This sign-in has expired. Enter your password again.');
     const userId = found.userId;
-    const userWait = this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`devcode:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.newDevice.verify(userId, pendingToken, body.data.code, ip);
@@ -450,10 +484,10 @@ export class AuthService {
    */
   async enrolStart(pendingToken: string | undefined, rawBody: unknown, ip: string | null, requestId: string): Promise<Record<string, unknown>> {
     const { enrol_code } = parse(enrolStartSchema, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -473,10 +507,10 @@ export class AuthService {
   /** POST /auth/local/2fa/enrol/confirm: the first code. Turns two-factor on for the user, returns the recovery codes once, and signs in. */
   async enrolConfirm(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody; recovery_codes: string[] }> {
     const { code, enrol_code } = parse(enrolConfirmSchema, rawBody);
-    const ipWait = this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -510,7 +544,7 @@ export class AuthService {
     const { code } = parse(confirmSchema, rawBody);
     const tf = await this.twoFactor.state(auth.user.id);
     if (!tf.required || !tf.enrolled) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is not on for your account.' });
-    const wait = this.limiter.hit(`2fa:regen:${auth.user.id}`, loginLimits().perIdentifier);
+    const wait = await this.limiter.hit(`2fa:regen:${auth.user.id}`, loginLimits().perIdentifier);
     if (wait) throw problems.rateLimited(wait);
     const r = await this.twoFactor.check(auth.user.id, { code: code.replace(/\s/g, '') });
     if (!r.ok) {
@@ -522,7 +556,7 @@ export class AuthService {
     return { recovery_codes: codes, recovery_codes_remaining: codes.length };
   }
 
-  /** GSDN Workspace's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
+  /** Sham EPM's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
   private async mfaRequired(userId: string): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT auth_mfa_required(${userId}::uuid) AS r`;
     return rows[0]?.r === true;
@@ -537,8 +571,8 @@ export class AuthService {
    */
   async linkEmployeeId(auth: AuthContext, rawBody: unknown): Promise<never> {
     const { employee_id } = parse(employeeIdSchema, rawBody);
-    const ipWait = this.limiter.hit(`empid:ip:${auth.ip ?? 'unknown'}`, loginLimits().perIp);
-    const userWait = ipWait ? 0 : this.limiter.hit(`empid:user:${auth.user.id}`, loginLimits().perIdentifier);
+    const ipWait = await this.limiter.hit(`empid:ip:${auth.ip ?? 'unknown'}`, loginLimits().perIp);
+    const userWait = ipWait ? 0 : await this.limiter.hit(`empid:user:${auth.user.id}`, loginLimits().perIdentifier);
     if (ipWait || userWait) {
       await this.syslog.write('warn', 'employee_id_link_rate_limited', { ip: auth.ip }, auth.user.id);
       const rl = problems.rateLimited(Math.max(ipWait, userWait));
@@ -548,7 +582,7 @@ export class AuthService {
       employee_id_hmac: this.hmac.mask(employee_id), auth_method: auth.session.authMethod, reason: auth.session.authMethod === 'm365' ? 'registry_unavailable' : 'not_m365',
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
-      detail: 'The employee-ID link is part of the first Microsoft 365 sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      detail: 'The employee-ID link is part of the first company sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
       commit: true, // the System Log row of the refusal stays
     });
   }

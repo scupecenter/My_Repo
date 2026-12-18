@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -54,6 +55,7 @@ describe('settings gear: on screens', () => {
     page(<Sites />, '/sites');
     const gear = await screen.findByTestId('screen-settings-link');
     expect(gear.getAttribute('aria-label')).toBe('Settings for this screen: Columns');
+    expect(gear.getAttribute('aria-label')).not.toContain('\n');
     expect(gear.getAttribute('href')).toBe('/admin/settings/workflow/columns');
     await userEvent.click(gear);
     await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('/admin/settings/workflow/columns'));

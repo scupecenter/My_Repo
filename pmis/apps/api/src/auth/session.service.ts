@@ -1,14 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { limit } from '../ops/ops-limits';
-import { Prisma } from '@prisma/client';
+import { limit } from '../common/ops-limits';
+import { Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
+import { ProblemException } from '../common/problem';
 
-export const COOKIE_NAME = 'pmis_session';
+export const COOKIE_NAME = 'sham_session';
+export const LEGACY_COOKIE_NAME = 'pmis_session';
 
 interface LoadedRow {
   id: string;
@@ -46,7 +48,7 @@ export function parseCookie(header: string | undefined, name: string): string | 
   return undefined;
 }
 
-export function safeEqual(a: string, b: string): boolean {
+function safeEqual(a: string, b: string): boolean {
   const ba = Buffer.from(a);
   const bb = Buffer.from(b);
   return ba.length === bb.length && timingSafeEqual(ba, bb);
@@ -68,6 +70,12 @@ export class SessionService {
     const csrf = randomBytes(32).toString('base64url');
     const ipValue = ip && isIP(ip) ? ip : null;
     const ua = userAgent ? userAgent.slice(0, 400) : null;
+    // 10860: an expired trial set to block sign-in refuses every new session (local, two-factor, passkey,
+    // device code, enrolment, SSO) at this one door; a System Admin is exempt inside the function.
+    const trial = await this.db.tx.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS b`);
+    if (trial[0]?.b === 'block_signin') {
+      throw new ProblemException(403, 'trial_expired', { detail: 'The trial period has ended. A System Admin can still sign in.' });
+    }
     // auth_session_create (migration 0014) checks the account and the recent password check, and sets the 12-hour limit.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
@@ -101,7 +109,18 @@ export class SessionService {
     };
   }
 
-  /** Real user activity slides the idle window. Timer polling (X-PMIS-Live: 1) never calls this. */
+  /** The user row for a request that has no session (a personal API token, migration 0890). */
+  async loadUser(userId: string): Promise<UserRow | null> {
+    const rows = await this.db.client.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
+      locale: string; theme: string; ui_brand: string | null; brand: string }[]>(Prisma.sql`
+      SELECT u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme, u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
+      FROM users u WHERE u.id = ${userId}::uuid AND u.deleted_at IS NULL`);
+    const r = rows[0];
+    if (!r) return null;
+    return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
+  }
+
+  /** Real user activity slides the idle window. Timer polling (X-Sham-Live: 1) never calls this. */
   async touch(id: string, screen?: string | null): Promise<void> {
     if (screen) {
       await this.db.client.$executeRaw`UPDATE user_sessions SET last_activity_at = now(), current_screen = ${screen} WHERE id = ${id}::uuid AND revoked_at IS NULL`;
@@ -148,5 +167,6 @@ export class SessionService {
 
   clearCookie(res: Response): void {
     res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
+    res.clearCookie(LEGACY_COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
   }
 }

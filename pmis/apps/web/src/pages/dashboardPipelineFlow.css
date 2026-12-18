@@ -1,0 +1,15 @@
+/* DB-M shares milestone tokens and the global motion preference. */
+.pipeline-flow-node {
+  border-color: var(--flow-stage);
+  background: var(--card);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--flow-stage) 28%, transparent), inset 0 3px var(--flow-stage);
+}
+.pipeline-flow-node[data-pulse='true'] { animation: flow-late-pulse 2s ease-in-out infinite; }
+.pipeline-flow-link { position: relative; flex: 0 0 22px; height: 2px; background: var(--flow-stage); }
+.pipeline-flow-link i { position: absolute; top: -2px; inset-inline-start: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--flow-stage); box-shadow: 0 0 7px var(--flow-stage); animation: flow-travel 1.8s linear infinite; }
+@keyframes flow-travel { from { inset-inline-start: 0; } to { inset-inline-start: calc(100% - 6px); } }
+@keyframes flow-late-pulse { 50% { box-shadow: 0 0 25px color-mix(in srgb, var(--flow-stage) 60%, transparent), inset 0 3px var(--flow-stage); } }
+@media (prefers-reduced-motion: reduce) {
+  .pipeline-flow-node, .pipeline-flow-link i { animation: none !important; }
+}
+html[data-motion='reduced'] .pipeline-flow-node, html[data-motion='reduced'] .pipeline-flow-link i { animation: none !important; }

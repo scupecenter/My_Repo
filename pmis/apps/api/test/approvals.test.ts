@@ -74,7 +74,7 @@ describe('GET /approvals', () => {
     expect(ids(page2.body)).not.toEqual(ids(page1.body));
     expect([...ids(page1.body), ...ids(page2.body)].sort()).toEqual([rev, app1].sort());
 
-    for (const bad of ['tab=x', 'region_id=8', 'limit=500']) expect((await a.api.call('get', `/approvals?${bad}`)).status, bad).toBe(422);
+    for (const bad of ['tab=x', 'region_id=100', 'limit=500']) expect((await a.api.call('get', `/approvals?${bad}`)).status, bad).toBe(422);
   });
 
   it('refuses a caller without the Approvals module, hides tasks of other regions, and flags group levels and self-skip', async () => {

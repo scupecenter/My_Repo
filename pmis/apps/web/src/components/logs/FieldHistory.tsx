@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { QueryFallback } from '../States';
 import { ArrowRight, History } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,7 @@ const restorable = (v: unknown): v is string | number | boolean => typeof v === 
 function Body({ entityType, entityId, field, onRestore }: { entityType: string; entityId: string; field: string; onRestore?: (value: unknown) => void }) {
   const { t, i18n } = useTranslation();
   const q = useFieldHistory(entityType, entityId, field, true);
-  if (q.isLoading) return <p className="text-sm text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError) return <p role="alert" className="text-sm text-lateInk">{t('errors.generic')}</p>;
   if (!q.data?.length) return <p className="text-sm text-mute" data-testid="fh-empty">{t('logs.fh_empty')}</p>;
   return (

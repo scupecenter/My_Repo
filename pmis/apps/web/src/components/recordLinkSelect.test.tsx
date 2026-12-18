@@ -29,3 +29,30 @@ describe('RecordLinkSelect (D60, generic link picker)', () => {
     expect(await screen.findByTestId('reg-view-x_id')).toHaveTextContent('e1'.slice(0, 2));
   });
 });
+
+describe('RecordLinkSelect suggestions (L2)', () => {
+  it('proposes the closest records while the link is empty and fills the field with one click', async () => {
+    await signIn('pm');
+    server.use(
+      http.get(`${API_BASE}/registers/invoices/link-options/payment_ref_id`, () => HttpResponse.json({ items: [] })),
+      http.get(`${API_BASE}/registers/invoices/link-suggest/payment_ref_id`, ({ request }) => {
+        const u = new URL(request.url);
+        expect(u.searchParams.get('site_id')).toBe('s1');
+        expect(u.searchParams.get('hint')).toBe('PO-7');
+        return HttpResponse.json({ items: [{ entity_id: 'e7', label: 'PO-7', reason: 'exact' }, { entity_id: 'e8', label: 'PO-8', reason: 'same_site' }] });
+      }));
+    let v: string | null = null;
+    renderApp(<RecordLinkSelect registerKey="invoices" field="payment_ref_id" siteId="s1" value="" hint="PO-7" onChange={(n) => { v = n; }} editable />);
+    await userEvent.click(await screen.findByTestId('reg-link-suggest-use-e7'));
+    expect(v).toBe('e7');
+    expect(screen.getByTestId('reg-link-suggest-use-e8')).toHaveTextContent('PO-8');
+  });
+
+  it('proposes nothing once a record is chosen', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/registers/invoices/link-options/payment_ref_id`, () => HttpResponse.json({ items: [{ entity_id: 'e1', label: 'PO-1' }] })));
+    renderApp(<RecordLinkSelect registerKey="invoices" field="payment_ref_id" siteId="s1" value="e1" onChange={() => undefined} editable />);
+    await screen.findByTestId('reg-field-payment_ref_id');
+    expect(screen.queryByTestId('reg-link-suggest-payment_ref_id')).not.toBeInTheDocument();
+  });
+});

@@ -5,6 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0409 (D60, phase 1): the generic link declaration. register_links declares a link field; record_related() reads it, register_link_options() is
@@ -100,9 +101,77 @@ describe('register links (migration 0409)', () => {
     const regs = r.rows[0].j as { register_key: string; count: number }[];
     expect(Array.isArray(regs)).toBe(true);
     expect(regs.find((x) => x.register_key === 'procurement')?.count).toBe(1);
+    const def = await db.query(`SELECT pg_get_functiondef('public.site_linked_records(uuid)'::regprocedure) AS d`);
+    expect(String(def.rows[0].d)).toContain("'state', t.state");
     await db.query('ROLLBACK');
   });
 });
+
+describe('auto-fill rules of the links (migration 8020)', () => {
+  it('saves a rule with a reason, refuses a bad one, and returns the values of the picked record', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const from = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'procurement' AND field_type = 'text' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const to = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'warehouse' AND field_type = 'text' AND code <> 'procurement_order_id' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const rule = { register_key: 'warehouse', field: 'procurement_order_id', from_field: from, to_field: to, enabled: true };
+    await db.query('SAVEPOINT s');
+    let bad: unknown;
+    try { await db.query(`SELECT admin_save_link_derive($1::jsonb, 'x', NULL) AS j`, [JSON.stringify([{ ...rule, from_field: 'no_such_field' }])]); bad = 'ran'; } catch (e) { bad = (e as { message?: string }).message; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(bad).not.toBe('ran');
+    const saved = (await db.query(`SELECT admin_save_link_derive($1::jsonb, 'fill the field from the order', NULL) AS j`, [JSON.stringify([rule])])).rows[0].j as { rules: unknown[] };
+    expect(saved.rules).toHaveLength(1);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}D`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { [from]: `${PREFIX}-DVAL`, order_status: 'Active' });
+    const f = (await db.query(`SELECT register_link_derive('warehouse', 'procurement_order_id', $1::uuid) AS j`, [po.rows[0].entity_id])).rows[0].j as { fills: { to_field: string; value: string }[] };
+    expect(f.fills).toEqual([{ to_field: to, value: `${PREFIX}-DVAL` }]);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('link suggestions (migration 1625)', () => {
+  it('ranks the exact number first, then the same site, and returns at most three', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}S`.toUpperCase() });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO1`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO2`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO3`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO4`, order_status: 'Active' });
+    const j = (await db.query(`SELECT register_link_suggest('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, `${PREFIX}-SPO3`])).rows[0].j as { label: string; reason: string }[];
+    expect(j.length).toBeLessThanOrEqual(3);
+    expect(j[0]).toMatchObject({ reason: 'exact' });
+    expect(j[0]?.label).toContain(`${PREFIX}-SPO3`);
+    expect(j.slice(1).every((x) => x.reason === 'same_site' || x.reason === 'recent')).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('link health (migration 8019)', () => {
+  it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
+    await db.query('BEGIN');
+    let none: unknown;
+    await db.query('SAVEPOINT s');
+    try { await db.query(`SELECT register_link_health(5) AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(none).toBe('42501');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}H`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-HPO1`, order_status: 'Active' });
+    await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    const bad = await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000002' });
+    await insert('issues', site.id, 'approved', {});
+    const j = (await db.query(`SELECT register_link_health(5) AS j`)).rows[0].j as { items: { register_key: string; field_code: string; orphan_rows: number; empty_rows: number; orphans: { record_id: string }[] }[] };
+    const it = j.items.find((x) => x.register_key === 'issues' && x.field_code === 'procurement_order_id')!;
+    expect(it.orphan_rows).toBeGreaterThanOrEqual(1);
+    expect(it.empty_rows).toBeGreaterThanOrEqual(1);
+    expect(it.orphans.length).toBeLessThanOrEqual(5);
+    expect(j.items.every((x) => x.orphans.length <= 5)).toBe(true);
+    expect(bad.rows[0].id).toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
+
 
 describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
@@ -125,7 +194,7 @@ describe('relations map of a site (migration 0859)', () => {
 describe('orphan report of the links (migration 0660)', () => {
   it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
     await db.query('BEGIN');
-    let none: unknown = null;
+    let none: unknown;
     await db.query('SAVEPOINT s');
     try { await db.query(`SELECT register_link_orphans_report() AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
     await db.query('ROLLBACK TO SAVEPOINT s');
@@ -212,12 +281,53 @@ describe('remaining register links (migration 0888, L10)', () => {
       { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: false },
       { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: false },
       { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: false },
-      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: false, enforce: false },
+      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: true, enforce: false }, // 4146 (G-B08) made this link same-site
       { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: false },
     ]);
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) AND required = false AND derived = false`);
     expect(fields.rows[0].c).toBe(5);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('save warnings (migration 1626, L7)', () => {
+  it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}W`.toUpperCase() });
+    await regRow(db, 'permits_hse', site.id, REGION, { permit_type: `${PREFIX}-PT`, status: 'Approved', valid_from: '2020-01-01', valid_to: '2020-12-31', has_expiry: true });
+    const before = (await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c;
+    const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
+    expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
+    const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
+    expect(other.warnings).toEqual([]);
+    expect((await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c).toBe(before);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('site chain links (migration 1081)', () => {
+  it('declares the five links, same site, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
+    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('deliverable acceptance link (migration 1772)', () => {
+  it('declares the reverse link of 1087, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1772_deliverables_acceptance_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, same_site, enforce FROM register_links WHERE register_key = 'deliverables' AND field_code = 'acceptance_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'acceptance_tests', same_site: false, enforce: false }]);
     await db.query('ROLLBACK');
   });
 });
