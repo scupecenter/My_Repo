@@ -4,6 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9981 (2026-12-18, migration 9981, mirror `db/sql/9981_integration_framework.sql`; renumbered from 12410 so it sorts after the external-integrations, roles and audit objects it binds in lexicographic migration order): the generic Connect framework. Additive, off by default, admin-activated. One secret vault with key rotation, one OAuth 2.0 + PKCE engine and one connection test for every external program: `GET`/`PUT /settings/integrations/connections`, `GET .../connections/{key}/events`, `POST .../connections/{key}/test|rotate-secret|oauth/start|oauth/refresh` (System Admin, reason, audited; secrets and tokens vault-encrypted, never returned) and public `POST /integrations/oauth/callback` (single-use hashed state). Tables `intfw_connections`, `intfw_oauth_states`, `intfw_events`; forced RLS, definer doors only.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -3518,6 +3519,311 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/connections:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnections
+      summary: The generic integration connections
+      description: |
+        0.15.9981. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The connections.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveIntegrationConnection
+      summary: Create or save one integration connection (reason, audited)
+      description: |
+        0.15.9981. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - key
+              - provider
+              - display_name
+              - reason
+              properties:
+                key:
+                  type: string
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                provider:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                display_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                enabled:
+                  type: boolean
+                  default: false
+                auth_type:
+                  type: string
+                  enum:
+                  - api_key
+                  - oauth2
+                  - webhook
+                  - none
+                  default: api_key
+                config:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    base_url: &id001
+                      type: string
+                      maxLength: 500
+                      pattern: ^https://[^/\s]+
+                    test_path:
+                      type: string
+                      maxLength: 301
+                      pattern: ^/[A-Za-z0-9/_?=&.-]{0,300}$
+                    auth_header:
+                      type: string
+                      maxLength: 100
+                      pattern: ^[A-Za-z0-9-]+$
+                    client_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 300
+                    authorize_url: *id001
+                    token_url: *id001
+                    redirect_uri: *id001
+                    scopes:
+                      type: array
+                      maxItems: 40
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                    tenant:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    channel:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    team_name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                secret:
+                  type: string
+                  minLength: 8
+                  maxLength: 4000
+                clear_secret:
+                  type: boolean
+                  default: false
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/events:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnectionEvents
+      summary: The event log of one integration connection
+      description: |
+        0.15.9981. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/test:
+    post:
+      tags: [settings]
+      operationId: testIntegrationConnection
+      summary: Test one integration connection now (reason, audited)
+      description: |
+        0.15.9981. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome and the connection.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/rotate-secret:
+    post:
+      tags: [settings]
+      operationId: rotateIntegrationConnectionSecret
+      summary: Rewrap the stored secret and tokens under the active vault key (reason, audited)
+      description: |
+        0.15.9981. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Rotated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startIntegrationConnectionOauth
+      summary: Start OAuth 2.0 + PKCE for one connection (reason, audited)
+      description: |
+        0.15.9981. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/oauth/refresh:
+    post:
+      tags: [settings]
+      operationId: refreshIntegrationConnectionOauth
+      summary: Refresh the stored OAuth access token (reason, audited)
+      description: |
+        0.15.9981. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Refreshed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/oauth/callback:
+    post:
+      tags: [integrations]
+      operationId: integrationOauthCallback
+      summary: OAuth callback for a generic connection (public, single-use state)
+      description: |
+        0.15.9981. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - state
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
     post:
       tags: [integrations]

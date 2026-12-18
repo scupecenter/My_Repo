@@ -6,12 +6,12 @@ import { makeVault } from '../src/integrations/framework/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
 
-/** 12410 generic Connect framework: vault+rotation, OAuth2+PKCE, connection test, admin activation only. */
+/** 9981 generic Connect framework: vault+rotation, OAuth2+PKCE, connection test, admin activation only. */
 const key = (hex: string) => Buffer.from(hex.repeat(32), 'hex');
 const ring = (activeId: string) => ({ activeId, keys: new Map([['k1', key('aa')], ['k2', key('bb')]]) });
 const reason = 'integration framework test';
 
-describe('secret vault with rotation (12410)', () => {
+describe('secret vault with rotation (9981)', () => {
   it('encrypts under the active key, decrypts with the ring, never leaks plaintext', () => {
     const v = makeVault(ring('k2'));
     const enc = v.encrypt('slack-main', 'super-secret-value');
@@ -40,7 +40,7 @@ describe('secret vault with rotation (12410)', () => {
   });
 });
 
-describe('generic OAuth2 + PKCE (12410)', () => {
+describe('generic OAuth2 + PKCE (9981)', () => {
   const cfg = {
     authorizeUrl: 'https://provider.example/oauth/authorize', tokenUrl: 'https://provider.example/oauth/token',
     clientId: 'client-1', scopes: ['chat:write', 'channels:read'], redirectUri: 'https://app.example/integrations/oauth/callback',
@@ -82,7 +82,7 @@ describe('generic OAuth2 + PKCE (12410)', () => {
   });
 });
 
-describe('generic connection test (12410)', () => {
+describe('generic connection test (9981)', () => {
   const base = { baseUrl: 'https://provider.example', testPath: '/me', authType: 'api_key' as const, credential: 'secret-1' };
   const fetchStatus = (status: number) => async () => ({ status });
 
@@ -105,7 +105,7 @@ describe('generic connection test (12410)', () => {
   });
 });
 
-describe('integration framework doors (12410, database)', () => {
+describe('integration framework doors (9981, database)', () => {
   let app: NestExpressApplication;
   let db: Pg;
   beforeAll(async () => { app = await startApp(); db = await superDb(); });

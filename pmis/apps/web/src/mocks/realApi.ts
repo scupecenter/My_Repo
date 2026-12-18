@@ -1879,6 +1879,15 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  // Generic Connect framework (migration 9981).
+  ['get', '/settings/integrations/connections'],
+  ['put', '/settings/integrations/connections'],
+  ['get', '/settings/integrations/connections/:key/events'],
+  ['post', '/settings/integrations/connections/:key/test'],
+  ['post', '/settings/integrations/connections/:key/rotate-secret'],
+  ['post', '/settings/integrations/connections/:key/oauth/start'],
+  ['post', '/settings/integrations/connections/:key/oauth/refresh'],
+  ['post', '/integrations/oauth/callback'],
   ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],

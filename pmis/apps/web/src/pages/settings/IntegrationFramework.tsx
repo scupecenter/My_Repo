@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Generic Connect framework settings (migration 12410): admin data entry +
+ * Generic Connect framework settings (migration 9981): admin data entry +
  * activation only. One card for every external program: secret vault with
  * rotation, OAuth 2.0 + PKCE connect, and a connection test. Secrets are
  * write-only here; the API never returns them.
@@ -54,7 +54,7 @@ export function IntegrationFramework() {
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   const invalidate = () => qc.invalidateQueries({ queryKey: ['integration-connections'] });
   const save = useMutation({
-    mutationFn: () => api.put('/settings/integrations/connections', {
+    mutationFn: () => api.put('/settings/integrations/connections', { body: {
       key: form.key, provider: form.provider, display_name: form.display_name, enabled: form.enabled,
       auth_type: form.auth_type,
       config: {
@@ -68,12 +68,12 @@ export function IntegrationFramework() {
       },
       ...(form.secret ? { secret: form.secret } : {}),
       reason: form.reason,
-    }),
+    } }),
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
   const act = useMutation({
     mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'oauth/start' | 'oauth/refresh' }) => {
-      const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { reason: form.reason || 'settings action' });
+      const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
     },

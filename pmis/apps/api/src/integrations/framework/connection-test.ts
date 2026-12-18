@@ -1,5 +1,5 @@
 /**
- * Generic connection test (migration 12410): one probe for every connector.
+ * Generic connection test (migration 9981): one probe for every connector.
  * The admin configures base URL + test path + auth type in Settings; the test
  * sends the stored credential (API key header, bearer token, or the OAuth
  * access token) to that https endpoint only and classifies the answer:

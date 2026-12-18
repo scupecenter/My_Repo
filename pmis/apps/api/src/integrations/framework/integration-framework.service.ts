@@ -47,7 +47,7 @@ const callbackBody = z.object({
 }).strict();
 
 /**
- * Generic Connect framework (migration 12410): one secret vault with key
+ * Generic Connect framework (migration 9981): one secret vault with key
  * rotation, one OAuth 2.0 + PKCE engine and one connection test for every
  * external program. Admin activation only — the admin enters data in
  * Settings and enables; connections are OFF by default, secrets/tokens are
@@ -95,7 +95,7 @@ export class IntegrationFrameworkService {
     }
     const vault = this.vault();
     const enc = b.secret ? vault.encrypt(b.key, b.secret) : null;
-    const { secret: _secret, clear_secret: _clear, reason: _reason, ...pub } = b;
+    const pub = { key: b.key, provider: b.provider, display_name: b.display_name, enabled: b.enabled, auth_type: b.auth_type, config: b.config };
     return this.door(Prisma.sql`SELECT intfw_connection_save(${JSON.stringify(pub)}::jsonb, ${enc}::text,
       ${enc ? vault.activeKeyId : null}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS j`);
   }
@@ -256,7 +256,7 @@ export class IntegrationFrameworkService {
       // Teams stores the webhook URL inside the secret envelope; probe it without presenting a credential.
       const secret = this.decrypt(key, ext.secret_enc);
       let webhookUrl = '';
-      try { webhookUrl = String((JSON.parse(secret ?? '{}') as Json).webhook_url ?? ''); } catch { webhookUrl = ''; }
+      try { webhookUrl = String((JSON.parse(secret ?? '{}') as Json).webhook_url ?? ''); } catch { /* not a Teams envelope: probe the configured endpoint instead */ }
       if (webhookUrl) {
         const u = new URL(webhookUrl);
         c = { ...c, auth_type: 'none', config: { base_url: u.origin, test_path: u.pathname } };

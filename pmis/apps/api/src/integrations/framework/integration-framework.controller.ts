@@ -3,7 +3,7 @@ import { Public } from '../../auth/decorators';
 import { IntegrationFrameworkService } from './integration-framework.service';
 
 /**
- * Generic Connect framework (migration 12410): Settings > Integrations >
+ * Generic Connect framework (migration 9981): Settings > Integrations >
  * Connections. System Admin data entry + activation only; the database doors
  * enforce admin.settings, forced RLS and audit. The OAuth callback is the
  * one public route: single-use hashed state is its proof.

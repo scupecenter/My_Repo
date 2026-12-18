@@ -2,7 +2,7 @@ import { decryptSecret, encryptSecret } from '../../common/totp';
 import type { MasterKeys } from '../../config/file-crypto';
 
 /**
- * Generic integration secret vault (migration 12410).
+ * Generic integration secret vault (migration 9981).
  *
  * One envelope for every connector secret and OAuth token:
  * `v2:<keyId>:v1:<base64url(iv|tag|ciphertext)>` — AES-256-GCM (the existing
