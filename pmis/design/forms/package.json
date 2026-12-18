@@ -1,5 +1,6 @@
 {
-  "name": "sham-cw-forms",
+  "name": "epm-cw-forms",
+  "version": "1.0.0",
   "private": true,
   "description": "Auto-fill templates and sample renderer for the Sham EPM CW forms",
   "scripts": {

@@ -23,6 +23,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'pmis/**/package.json'
+      - 'pmis/**/package-lock.json'
       - 'ARCHITECTURE.md'
       - 'pmis/packages/**'
       - 'pmis/docs/architecture/c4/**'
@@ -44,6 +46,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'pmis/**/package.json'
+      - 'pmis/**/package-lock.json'
       - 'ARCHITECTURE.md'
       - 'pmis/packages/**'
       - 'pmis/docs/architecture/c4/**'
@@ -117,6 +121,15 @@ jobs:
       # OpenAPI/schema path parity.
       - name: High architecture gate (C4 high items)
         run: node pmis/tools/quality/architecture/check-architecture.mjs
+
+      # Lockfile root-identity gate: every package-lock.json must name
+      # the same package (and version) as the package.json beside it, so
+      # vulnerability scanners never match a stale root name against an
+      # unrelated public package (the forms lockfile false positive).
+      - name: Lockfile identity gate (lockfile root matches package.json)
+        run: |
+          node pmis/tools/quality/check-lockfile-identity.mjs
+          node --test pmis/tools/quality/check-lockfile-identity.test.mjs
 
       - name: Install quality tools and app dependencies
         run: |
