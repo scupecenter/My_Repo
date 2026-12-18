@@ -484,6 +484,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup', 'PUT /settings/client-setup/branding', 'PUT /settings/client-setup/trial', 'GET /settings/client-setup/trial/status', 'GET /ui/public/client-branding', 'GET /settings/client-setup/footer', 'PUT /settings/client-setup/footer', 'GET /ui/public/system-footer',
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms',
       'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature', 'GET /field-forms/:id/photos/:key', 'GET /field-forms/:id/qc', 'POST /field-forms/:id/qc-decision', 'GET /sites/:id/field-forms/qc-report', 'POST /field-forms/:id/qc-ai-draft',
+      'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-card-notes', 'POST /me/dashboard-card-notes/import', 'PUT /me/dashboard-card-notes/:card', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/connect-mobile-features', 'PUT /settings/connect-mobile-features',
       'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-signing-key/generate',
@@ -776,6 +777,7 @@ describe('hybrid mode list', () => {
       'GET /settings/pmo-type', 'PUT /settings/pmo-type', 'GET /settings/rag-thresholds',
       'PUT /settings/rag-thresholds', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting',
       'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
+      'GET /boards/sites', 'GET /boards/tasks',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/github/repos', 'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id',
       'GET /integrations/github/links', 'POST /integrations/github/webhook', 'GET /settings/integrations/outbound/channels',
@@ -1046,6 +1048,7 @@ describe('hybrid mode list', () => {
       'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
       'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
       'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
+      'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts', 'GET /me/day', 'GET /me/tasks.ics',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

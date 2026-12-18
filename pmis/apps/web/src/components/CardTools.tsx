@@ -1,7 +1,8 @@
 import { FileDown, FileSpreadsheet, StickyNote } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getNote, NOTE_MAX, setNote } from '@/lib/cardNotes';
+import { useCardNoteOps, useMyCardNotes } from '@/api/dashboardWidgets';
+import { legacyNotes, NOTE_MAX } from '@/lib/cardNotes';
 import { cardToCsv, saveText } from '@/lib/dashPrint';
 
 const CARD = 'section[data-testid^="dash-"], div.card[data-testid^="dash-"], section.card[data-testid]';
@@ -37,7 +38,7 @@ export function printCard(card: HTMLElement, note: string | null, filterText?: s
 }
 
 /**
- * Per-card tools of the Dashboard (N-088): hover or focus a card and two small buttons appear on the card's top edge (half outside, so they never cover a button inside the card), a note (kept in this browser)
+ * Per-card tools of the Dashboard (N-088): hover or focus a card and two small buttons appear on the card's top edge (half outside, so they never cover a button inside the card), a note (kept on the server, per user)
  * and a one-card PDF. One host serves every card of the page, found by their test id, so a new card gets the tools without code.
  */
 export function CardToolsHost({ userId, filterText, csv = false }: { userId: string; /** DB-P15: the filter, written above a printed card */ filterText?: string; /** DB-P15: offer the one-card CSV */ csv?: boolean }) {
@@ -46,10 +47,21 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
-  const [rev, setRev] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const leave = useRef<number | undefined>(undefined);
   const id = card?.getAttribute('data-testid') ?? '';
+  const notes = useMyCardNotes();
+  const ops = useCardNoteOps();
+  const moved = useRef(false);
+
+  // UX-13 phase 1: move this browser's old notes to the server once per page load (idempotent: a server note is never overwritten).
+  useEffect(() => {
+    if (!notes.isSuccess || moved.current) return;
+    moved.current = true;
+    const old = legacyNotes(userId);
+    if (Object.keys(old).length) ops.importNotes.mutate(old);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes.isSuccess, userId]);
 
   useEffect(() => {
     const over = (e: Event) => {
@@ -69,9 +81,8 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
   }, []);
 
   if (!card || !rect || !id) return null;
-  const note = getNote(userId, id);
-  void rev;
-  const save = () => { setNote(userId, id, text); setEditing(false); setRev((x) => x + 1); };
+  const note = notes.data?.[id] ?? null;
+  const save = () => { ops.save.mutate({ card: id, text: text.trim().slice(0, NOTE_MAX) }); setEditing(false); };
   return (
     <div ref={bar} className="fixed z-30 print:hidden" style={{ top: Math.max(rect.top - 20, 4), insetInlineEnd: Math.max(window.innerWidth - rect.right, 0) + 4 }} data-testid="card-tools" data-card={id}>
       <div className="flex gap-1">

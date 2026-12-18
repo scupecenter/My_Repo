@@ -23,6 +23,22 @@ export class DashboardUserWidgetsController {
     return this.svc.reset(auth, tab);
   }
 
+  @Get("dashboard-card-notes")
+  cardNotes(@Auth() auth: AuthContext) {
+    return this.svc.cardNotes(auth);
+  }
+
+  @Post("dashboard-card-notes/import")
+  @HttpCode(200)
+  importCardNotes(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.importCardNotes(auth, body);
+  }
+
+  @Put("dashboard-card-notes/:card")
+  saveCardNote(@Auth() auth: AuthContext, @Param("card") card: string, @Body() body: unknown) {
+    return this.svc.saveCardNote(auth, card, body);
+  }
+
   @Get("dashboard-templates")
   templates(@Auth() auth: AuthContext) {
     return this.svc.templates(auth);
