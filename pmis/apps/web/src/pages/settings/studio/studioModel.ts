@@ -7,7 +7,7 @@ export type Struct = { milestones: M[]; gates: G[]; placements: P[] };
 
 export type ChangeKey =
   | 'ms_added' | 'ms_removed' | 'ms_renamed' | 'ms_reordered' | 'g_added' | 'g_removed' | 'g_changed'
-  | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 't_pool' | 't_repeatable' | 'sla_changed' | 'weight_changed';
+  | 't_added' | 't_deactivated' | 't_moved' | 't_renamed' | 't_relinked' | 't_closing' | 't_repeatable' | 't_pool' | 'sla_changed' | 'weight_changed';
 /** `detail` is the text of the change ("old -> new"); `from` and `to` are its two ends when it has two, and `ltr` says they are codes or numbers (kept left to right) rather than names. */
 export type Change = { id: string; key: ChangeKey; kind: 'light' | 'structural'; area: 'milestone' | 'gate' | 'task' | 'sla' | 'weight'; code: string; detail: string; from?: string; to?: string; ltr?: boolean };
 
@@ -15,7 +15,7 @@ export type Change = { id: string; key: ChangeKey; kind: 'light' | 'structural';
 const STRUCTURAL: ReadonlySet<ChangeKey> = new Set(['ms_added', 'ms_removed', 'ms_reordered', 'g_added', 'g_removed', 't_added', 't_deactivated', 't_moved', 't_relinked', 't_closing']);
 const AREA: Record<ChangeKey, Change['area']> = {
   ms_added: 'milestone', ms_removed: 'milestone', ms_renamed: 'milestone', ms_reordered: 'milestone', g_added: 'gate', g_removed: 'gate', g_changed: 'gate',
-  t_added: 'task', t_deactivated: 'task', t_moved: 'task', t_renamed: 'task', t_relinked: 'task', t_closing: 'task', t_pool: 'task', t_repeatable: 'task', sla_changed: 'sla', weight_changed: 'weight',
+  t_added: 'task', t_deactivated: 'task', t_moved: 'task', t_renamed: 'task', t_relinked: 'task', t_closing: 'task', t_repeatable: 'task', t_pool: 'task', sla_changed: 'sla', weight_changed: 'weight',
 };
 
 const sla = (x?: SlaWeightItem) => (x?.sla ? `${x.sla.min_working_days}/${x.sla.max_working_days}` : '-');
