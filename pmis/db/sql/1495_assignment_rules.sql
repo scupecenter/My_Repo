@@ -1,5 +1,5 @@
--- 1474_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.1495). Additive. Mirror: db/sql/1474_assignment_rules.sql
--- (kept identical to prisma/migrations/1474_assignment_rules/migration.sql). Builds on the Automation centre (0614).
+-- 1495_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.1495). Additive. Mirror: db/sql/1495_assignment_rules.sql
+-- (kept identical to prisma/migrations/1495_assignment_rules/migration.sql). Builds on the Automation centre (0614).
 --
 -- WHAT. A System Admin keeps a short list of rules such as "region X, this task or register, this level: person Y". When a level opens with the rule
 -- "any one" and nobody was named, the most specific matching rule names its person as the one holding the ball, and that person is told. This is the same
@@ -192,12 +192,16 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
+  -- Doors only (app_grants.sql says the same): the app roles execute the two
+  -- assignment_rule_* doors and hold no direct table privilege at all.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.assignment_rules_json(), public.assignment_rule_save(uuid, integer, jsonb) TO pmis_app;
-    GRANT SELECT ON public.assignment_rules TO pmis_app;
+    REVOKE ALL ON public.assignment_rules FROM pmis_app;
+    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM pmis_app;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM sham_app, pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.assignment_rules FROM sham_app, pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.assignment_rules_json(), public.assignment_rule_save(uuid, integer, jsonb) TO sham_app;
+    REVOKE ALL ON public.assignment_rules FROM sham_app;
+    REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM sham_app;
   END IF;
 END $$;
