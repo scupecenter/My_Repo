@@ -183,8 +183,8 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
 }
 
 /** A password box with a show/hide button and a Caps Lock warning. The input keeps its test id and autocomplete. */
-export function PasswordField({ id, label, value, onChange, testid, autoComplete, autoFocus, describedBy }: {
-  id: string; label: string; value: string; onChange: (v: string) => void; testid: string; autoComplete: string; autoFocus?: boolean; describedBy?: string;
+export function PasswordField({ id, label, value, onChange, testid, autoComplete, autoFocus, describedBy, invalid, required }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; testid: string; autoComplete: string; autoFocus?: boolean; describedBy?: string; invalid?: boolean; required?: boolean;
 }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
@@ -195,7 +195,7 @@ export function PasswordField({ id, label, value, onChange, testid, autoComplete
       <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
       <div className="relative mt-1">
         <input id={id} data-testid={testid} type={shown ? 'text' : 'password'} className="input w-full pe-11" dir="ltr" autoComplete={autoComplete} ref={(el) => { if (autoFocus && el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
-          value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={watch} onKeyUp={watch} onBlur={() => setCaps(false)} aria-describedby={caps ? `${id}-caps` : describedBy} />
+          value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={watch} onKeyUp={watch} onBlur={() => setCaps(false)} required={required} aria-invalid={invalid || undefined} aria-describedby={[describedBy, caps ? `${id}-caps` : undefined].filter(Boolean).join(' ') || undefined} />
         <button type="button" className="absolute inset-y-0 end-0 grid w-10 place-items-center text-mute hover:text-ink" data-testid={`${testid}-toggle`} aria-pressed={shown}
           aria-label={shown ? t('auth.hide_password') : t('auth.show_password')} onClick={() => setShown((s) => !s)}>
           {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}

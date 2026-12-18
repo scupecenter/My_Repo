@@ -4,6 +4,7 @@ import {
   ActionList, Button, ButtonGroup, Checkbox, CheckboxGroup, CounterLabel, Details, FormControl,
   Heading, IconButton, Input, Link, SegmentedControl, Skeleton, Spinner, Text, Token, VisuallyHidden,
 } from '.';
+import { Dialog } from './Dialog';
 
 describe('adapted Primer foundation, completion primitives', () => {
   it('FormControl wires label, caption, required and error validation to its control', () => {
@@ -19,6 +20,46 @@ describe('adapted Primer foundation, completion primitives', () => {
     expect(field).toHaveAccessibleDescription(/As printed on the permit/);
     expect(field).toHaveAccessibleDescription(/Code is required/);
     expect(screen.getByRole('alert')).toHaveTextContent('Code is required');
+  });
+  it('FormControl keeps the control own description and invalid state', () => {
+    render(
+      <>
+        <span id="own-note">Own note</span>
+        <FormControl label="Region" caption="Caption note">
+          <Input defaultValue="" aria-describedby="own-note" aria-invalid />
+        </FormControl>
+      </>,
+    );
+    const field = screen.getByLabelText('Region');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(/Own note/);
+    expect(field).toHaveAccessibleDescription(/Caption note/);
+  });
+  it('Dialog traps Tab inside the panel and restores focus to the opener', () => {
+    const onClose = vi.fn();
+    const view = (open: boolean) => (
+      <>
+        <button type="button">Open</button>
+        <Dialog open={open} title="Confirm" closeLabel="Close" onClose={onClose}>
+          <button type="button">Inside</button>
+        </Dialog>
+      </>
+    );
+    const { rerender } = render(view(false));
+    screen.getByRole('button', { name: 'Open' }).focus();
+    rerender(view(true));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+    const inside = screen.getByRole('button', { name: 'Inside' });
+    inside.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(inside).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(view(false));
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
   });
   it('FormControl success validation confirms without marking the control invalid', () => {
     render(<FormControl label="Region" validation={{ tone: 'success', message: 'Saved' }}><Input defaultValue="North" /></FormControl>);

@@ -334,8 +334,11 @@ export function HeaderRow({
   colMenu,
   hint,
   colTestId,
+  sort,
 }: {
   api: TableApi;
+  /** The column the rows are currently sorted by, where the screen sorts: announced with aria-sort on that column header only. */
+  sort?: { id: string; dir: "asc" | "desc" } | null;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
   label: (id: string) => string;
@@ -389,6 +392,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            aria-sort={sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}

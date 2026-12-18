@@ -191,7 +191,7 @@
   border-color:var(--borderColor-default);
   border-radius:var(--primer-borderRadius-medium);
   background-color:color-mix(in oklab,var(--bgColor-muted) 55%,transparent);
-  border-inline-start:3px solid var(--accent);
+  border:1px solid color-mix(in oklab,var(--accent) 45%,var(--borderColor-default));
 }
 
 /* Map: markers, clusters, legend and zoom controls keep their behaviour; only the floating

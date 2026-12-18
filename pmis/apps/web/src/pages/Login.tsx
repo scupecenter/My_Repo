@@ -85,9 +85,9 @@ export function Login() {
         {notice && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-notice"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{notice}</p>}
         <div>
           <label className="block text-sm font-semibold" htmlFor="identifier">{t('login.label')}</label>
-          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" required aria-invalid={msg ? true : undefined} aria-describedby={msg ? 'login-error' : undefined} placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
         </div>
-        <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" value={pw} onChange={setPw} />
+        <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" required invalid={!!msg} describedBy={msg ? 'login-error' : undefined} value={pw} onChange={setPw} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           {showRemember ? <label className="flex cursor-pointer items-center gap-2" title={t('login.remember_hint')}>
             <input type="checkbox" data-testid="login-remember" checked={remember} onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) clearRememberedId(); }} />
@@ -95,8 +95,8 @@ export function Login() {
           </label> : <span />}
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>
         </div>
-        {msg && <p role="alert" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
-        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending || !id.trim() || !pw}>
+        {msg && <p role="alert" id="login-error" data-testid="login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{msg}</p>}
+        <button className="btn btn-accent w-full gap-2" data-testid="login-submit" type="submit" disabled={login.isPending}>
           <LogIn size={16} aria-hidden />{login.isPending ? t('login.busy') : t('login.button')}
         </button>
         {M365_ENABLED && (
