@@ -107,6 +107,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION one_click_grant_json(), admin_set_one_click_grant(boolean, boolean, text, integer), access_request_grant(uuid, uuid, text) TO pmis_app;
   END IF;
+  -- access_request_grant runs as pmis_definer and merges grants through
+  -- idm_profile_set_grants (owner pmis_identity_owner, EXECUTE for pmis_app only):
+  -- without this grant the nested call is permission denied (403).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT EXECUTE ON FUNCTION idm_profile_set_grants(uuid, jsonb, text) TO pmis_definer;
+  END IF;
 END $$;
 
 -- No new table, so data_reset_plan needs no patch (access_requests stays KEEP from 0873).
