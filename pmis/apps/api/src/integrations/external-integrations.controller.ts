@@ -209,7 +209,7 @@ export class ReleasesController {
 }
 
 /**
- * SharePoint / OneDrive files (migration 12317; System Admin): connection test, files and
+ * SharePoint / OneDrive files (migration 9983; System Admin): connection test, files and
  * folders, copy/move/rename/delete, permissions, sharing links, record links and the
  * decision-document link. Kind is 'sharepoint' or 'onedrive'; off until an admin enables it.
  */

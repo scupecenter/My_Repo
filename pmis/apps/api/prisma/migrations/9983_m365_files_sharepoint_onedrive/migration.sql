@@ -1,6 +1,6 @@
--- 12317_m365_files_sharepoint_onedrive: SharePoint and OneDrive as external integration kinds (off by default).
--- Mirror: db/sql/12317_m365_files_sharepoint_onedrive.sql (kept identical to
--- prisma/migrations/12317_m365_files_sharepoint_onedrive/migration.sql).
+-- 9983_m365_files_sharepoint_onedrive: SharePoint and OneDrive as external integration kinds (off by default).
+-- Mirror: db/sql/9983_m365_files_sharepoint_onedrive.sql (kept identical to
+-- prisma/migrations/9983_m365_files_sharepoint_onedrive/migration.sql).
 --
 -- WHAT THIS CHANGES. SharePoint and OneDrive join the external integrations (migration 4296) as kinds
 -- 'sharepoint' (display order 7) and 'onedrive' (display order 8), beside Teams (9619).
@@ -488,4 +488,4 @@ VALUES ('m365_files_sharepoint_onedrive_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'm365_files_sharepoint_onedrive',
           'tables', jsonb_build_array('m365_file_links', 'm365_file_events',
                                       'm365_connection_tests', 'm365_decision_queue')),
-        'External integration kinds sharepoint and onedrive (migration 12317).');
+        'External integration kinds sharepoint and onedrive (migration 9983).');
