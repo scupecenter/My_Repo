@@ -319,6 +319,7 @@ info:
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.4039 (2026-12-01): send to the recipient (N-063, migration 4039, mirror `db/sql/4039_notification_to_recipient.sql`). Additive. `OutboundChannel.to_recipient` (admin switch, whatsapp and sms only, default false) and `OutboundChannelInput.to_recipient` (optional); `NotificationPrefs.channel_optout` and `recipient_channels`, and `channel_optout` on `PUT /me/notification-prefs`. The number is the phone on the user profile and is never returned. No new endpoint, no permission change.
     - 0.15.4038 (2026-12-01): notification delivery foundation (N-063, migration 4038, mirror `db/sql/4038_notification_channels.sql`). Additive. Four new endpoints under `/settings/integrations/outbound`: `GET channels`, `PUT channels/{key}`, `POST destinations/{id}/test`, `POST deliveries/{id}/requeue`. A destination `kind` also accepts whatsapp, sms, telegram and mock; `OutboundDelivery` gains channel, provider_message_id and held_since. Every channel is off by default and the provider key is write-only (`has_key` only). `admin.settings`, a reason, audited. No permission change.
+    - 0.15.1485 (2026-12-01): item 3, global Scan (migration 1485, mirror `db/sql/1485_global_scan.sql`). Additive. New `GET /scan-settings` and `GET`/`PUT /settings/scan-everywhere`. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -17216,6 +17217,25 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/contractor-merge/log:
+  /scan-settings:
+      tags: [warehouse]
+      operationId: getScanSettings
+      summary: The global Scan switch for the signed-in user (0.15.1485)
+      description: 'Any signed-in user may read it: whether the top bar shows the Scan button. No secret. Off by default.'
+      x-db-path: scan_everywhere_json
+              schema: {$ref: '#/components/schemas/ScanEverywherePublic'}
+  /settings/scan-everywhere:
+      operationId: getScanEverywhereSetting
+      summary: The global Scan setting (0.15.1485)
+      description: 'A System Admin only (403 `action_forbidden` otherwise).'
+              schema: {$ref: '#/components/schemas/ScanEverywhereSetting'}
+      operationId: setScanEverywhereSetting
+      summary: Turn global Scan on or off (reason, step-up, If-Match, audited)
+        A System Admin only (403 `action_forbidden` otherwise). A reason of 3 to 1000 characters, a recent step-up (401
+        `step_up_required`) and `If-Match` (428 / 412) are required. Audited `scan_everywhere_update` with before and after.
+      x-db-path: admin_save_scan_everywhere
+            schema: {$ref: '#/components/schemas/ScanEverywhereInput'}
+  /settings/dashboard-target-policy:
     get:
       tags: [settings]
       operationId: getContractorMergeLog
@@ -81672,6 +81692,14 @@ components:
               label_ar: { type: [string, 'null'] }
               count: { type: integer }
     SiteStageTimes:
+    ScanEverywherePublic:
+        enabled: {type: boolean, description: 'Off by default: no Scan button in the top bar.'}
+    ScanEverywhereSetting:
+      - $ref: '#/components/schemas/ScanEverywherePublic'
+        required: [version, updated_at, updated_by]
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {$ref: '#/components/schemas/UserRef', nullable: true}
+    ScanEverywhereInput:
       type: object
       required: [site_id, site_code, as_of, stages]
       properties:

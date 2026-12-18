@@ -9770,6 +9770,19 @@ export interface paths {
         trace?: never;
     };
     "/sites/{site_id}/tasks": {
+    "/scan-settings": {
+         * The global Scan switch for the signed-in user (0.15.1485)
+         * @description Any signed-in user may read it: whether the top bar shows the Scan button. No secret. Off by default.
+        get: operations["getScanSettings"];
+    "/settings/scan-everywhere": {
+         * The global Scan setting (0.15.1485)
+         * @description A System Admin only (403 `action_forbidden` otherwise).
+        get: operations["getScanEverywhereSetting"];
+         * Turn global Scan on or off (reason, step-up, If-Match, audited)
+         * @description A System Admin only (403 `action_forbidden` otherwise). A reason of 3 to 1000 characters, a recent step-up (401
+         *     `step_up_required`) and `If-Match` (428 / 412) are required. Audited `scan_everywhere_update` with before and after.
+        put: operations["setScanEverywhereSetting"];
+    "/settings/dashboard-target-policy": {
         parameters: {
             query?: never;
             header?: never;
@@ -108810,6 +108823,10 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        ScanEverywherePublic: {
+            /** @description Off by default: no Scan button in the top bar. */
+        ScanEverywhereSetting: components["schemas"]["ScanEverywherePublic"] & {
+        ScanEverywhereInput: {
         };
     };
     exportPerfSettings: {
@@ -130131,6 +130148,12 @@ export interface operations {
         };
     };
     proposePmoReprioritization: {
+    getScanSettings: {
+                    "application/json": components["schemas"]["ScanEverywherePublic"];
+    getScanEverywhereSetting: {
+                    "application/json": components["schemas"]["ScanEverywhereSetting"];
+    setScanEverywhereSetting: {
+                "application/json": components["schemas"]["ScanEverywhereInput"];
         parameters: {
             query?: never;
             header?: never;

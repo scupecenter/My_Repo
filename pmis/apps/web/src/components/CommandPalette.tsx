@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -7,14 +7,18 @@ import { useMe, useSession } from '@/api/hooks';
 import { useRecordClaim, useRegisterRecord } from '@/api/registers';
 import { useToast } from '@/components/Toast';
 import { NAV } from '@/components/navItems';
-import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
-import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
-import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
-import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
+import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey } from '@/lib/shortcuts';
+import { ASK_SURFACES, loadAskPresence, saveAskPresence } from '@/lib/askPresence';
 import { perfSettings, useDebouncedValue } from '@/lib/perf';
 import { useAskGate } from './AskPanel';
+import { useNavigate } from 'react-router-dom';
+import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { useScanEverywhereSwitch } from '@/api/scanEverywhere';
+import { ScanButton } from './ScanButton';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -101,6 +105,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const [shortcutError, setShortcutError] = useState(false);
   const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
   const savePresence = (p: AskPresencePrefs) => setPresence(saveAskPresence(p));
+  const scanOn = !!useScanEverywhereSwitch().data?.enabled;
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
@@ -236,6 +241,12 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
             className="input min-w-0 flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
           <Dialog.Close className="btn shrink-0 px-2" data-testid="palette-close" aria-label={t('common.close')} title={t('common.close')}><X size={16} aria-hidden /></Dialog.Close>
+          <div className="flex items-center gap-1">
+            <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
+              aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
+              className="input flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
+              onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
+            {scanOn && <ScanButton testId="palette-scan" onScan={(v) => { setQ(v); setActive(0); }} />}
           </div>
           {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">

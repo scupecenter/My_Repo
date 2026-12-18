@@ -3901,7 +3901,8 @@
     "section_data_rollout-plan": "Rollout plan",
     "section_screens_pmo-benefits": "Benefits",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "section_screens_scan": "Scan"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -19923,5 +19924,11 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "gscan": {
+    "settings_title": "Scan everywhere",
+    "settings_note": "While this is on, the top bar shows a Scan button. A scanned code opens the matching record (an exact code match only, so ANT-9 never offers ANT-900); a QR label of this application opens its page. The command palette and the warehouse search boxes take a scanned code as their search word.",
+    "enabled": "Scan everywhere",
+    "confirm_note": "Applies to every screen. Off by default."
   }
 }

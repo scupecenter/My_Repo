@@ -3921,7 +3921,8 @@
     "section_data_rollout-plan": "خطة الإطلاق",
     "section_screens_pmo-benefits": "المنافع",
     "section_client-setup_import": "الترحيل / الاستيراد",
-    "section_client-setup_checklist": "قائمة التحقق التجارية"
+    "section_client-setup_checklist": "قائمة التحقق التجارية",
+    "section_screens_scan": "المسح"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -20057,5 +20058,11 @@
     "sod_registers_note": "مفاتيح السجلات وworkflow_tasks وsite_creation. الفراغ يعني كل النطاقات.",
     "sod_apply_admins": "التطبيق على مسؤولي النظام أيضاً",
     "sod_break_glass": "السماح بالاعتماد الذاتي الطارئ (سبب + إعادة مصادقة، ويُدوَّن في السجل)"
+  },
+  "gscan": {
+    "settings_title": "المسح في كل مكان",
+    "settings_note": "عند تفعيله يظهر زر «مسح» في الشريط العلوي. الرمز الممسوح يفتح السجل المطابق (مطابقة تامة فقط، فمسح ANT-9 لا يعرض ANT-900 أبدًا)، ورابط ملصق QR الخاص بهذا التطبيق يفتح صفحته. وتقبل لوحة الأوامر وحقول بحث المخزن الرمز الممسوح كلمةَ بحث.",
+    "enabled": "المسح في كل مكان",
+    "confirm_note": "يسري على كل الشاشات. متوقف افتراضيًا."
   }
 }
