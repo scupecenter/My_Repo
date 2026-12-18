@@ -26,10 +26,10 @@ export class RegistersController {
     return this.registers.newCounts(auth);
   }
 
-  @Post(':key/seen')
+  @Post('new-counts/seen')
   @HttpCode(200)
-  markSeen(@Auth() auth: AuthContext, @Param('key') key: string) {
-    return this.registers.markSeen(auth, key);
+  markSeen(@Auth() auth: AuthContext, @Body() body: { register_key?: unknown }) {
+    return this.registers.markSeen(auth, typeof body?.register_key === 'string' ? body.register_key : '');
   }
 
   @Get('contractor-companies')

@@ -1684,6 +1684,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   if (!("def" in found)) return found.gate;
   const def = found.def;
   return (<>
+    <RegisterSeen k={key} />
     <RegisterList key={key} def={def} />
     {key === "quality" ? (
       <div className="mx-auto max-w-5xl p-4">
@@ -1692,7 +1693,8 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
       </div>
     ) : null}
   </>);
-  return <><RegisterSeen k={key} /><RegisterList key={key} def={def} /></>;
+}
+
 /** ENG-17: opening a register clears its menu counter (nothing while the setting is off). */
 function RegisterSeen({ k }: { k: string }) {
   useMarkRegisterSeen(k);

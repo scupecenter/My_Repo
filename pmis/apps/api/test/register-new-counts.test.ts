@@ -39,7 +39,7 @@ describe('register menu counters', () => {
     const expected = (await db.query(`SELECT count(*)::int AS n FROM register_records r WHERE r.register_key = 'procurement' AND r.state <> 'voided'
       AND NOT EXISTS (SELECT 1 FROM register_records x WHERE x.entity_id = r.entity_id AND x.version_no > r.version_no)`)).rows[0].n as number;
     expect(await count(admin, 'procurement')).toBe(expected);
-    const seen = await admin.api.call('post', '/registers/procurement/seen', {});
+    const seen = await admin.api.call('post', '/registers/new-counts/seen', { register_key: 'procurement' });
     expect(seen.status).toBe(200);
     expect(await count(admin, 'procurement')).toBe(0);
     // the marker is personal: the other user, who never opened it, still counts 0 and has no row
@@ -48,6 +48,6 @@ describe('register menu counters', () => {
     expect(rows).toBe(0);
   });
   it('is 404 for a register that does not exist', async () => {
-    expect((await admin.api.call('post', '/registers/no_such_register/seen', {})).status).toBe(404);
+    expect((await admin.api.call('post', '/registers/new-counts/seen', { register_key: 'no_such_register' })).status).toBe(404);
   });
 });

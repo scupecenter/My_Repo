@@ -244,9 +244,10 @@ export const registerHandlers = [
     const nav = viewer()!.nav;
     return HttpResponse.json({ items: REGISTER_DEFS.filter((d) => nav.includes(d.module_key)).map((d) => ({ register_key: d.register_key, count: SEEN_REGISTERS.has(d.register_key) ? 0 : 2 })) });
   }),
-  http.post(`${B}/registers/:key/seen`, ({ params }) => {
+  http.post(`${B}/registers/new-counts/seen`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const def = REGISTER_DEFS.find((d) => d.register_key === params.key);
+    const body = (await request.json().catch(() => ({}))) as { register_key?: string };
+    const def = REGISTER_DEFS.find((d) => d.register_key === body.register_key);
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     SEEN_REGISTERS.add(def.register_key);
     return HttpResponse.json({ register_key: def.register_key, seen: true });

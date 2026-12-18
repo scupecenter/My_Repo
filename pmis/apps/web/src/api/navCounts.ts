@@ -7,7 +7,7 @@ import { usePollMs, useUiFeatures } from './uiFeatures';
 export interface UiNavCounts { enabled: boolean }
 export const NAV_COUNTS_SEED: UiNavCounts = { enabled: false };
 
-export function useNavCountsSetting(): UiNavCounts {
+function useNavCountsSetting(): UiNavCounts {
   const d = (useUiFeatures() as unknown as { nav_counts?: Partial<UiNavCounts> }).nav_counts;
   return { ...NAV_COUNTS_SEED, ...d };
 }
@@ -28,7 +28,7 @@ export function useMarkRegisterSeen(key: string): void {
   const on = useNavCountsSetting().enabled;
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: (k: string) => api.post<{ seen: boolean }>(`/registers/${k}/seen`, {}),
+    mutationFn: (k: string) => api.post<{ seen: boolean }>('/registers/new-counts/seen', { register_key: k }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['register-new-counts'] }); },
   });
   const { mutate } = m;

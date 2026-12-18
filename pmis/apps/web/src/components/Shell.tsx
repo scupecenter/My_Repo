@@ -14,7 +14,8 @@ import { api } from '@/api/client';
 import { useKbSettings } from '@/api/knowledgeBase';
 import { ScreenHelp } from './ScreenHelp';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
-import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';, '@/api/navCounts'
+import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
+import { useRegisterNewCounts } from '@/api/navCounts';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
@@ -199,7 +200,7 @@ function ShellFrame() {
   const unread = useUnreadTotal(allowed.has('messages')).data ?? 0;
   const waiting = useMenuCounts(allowed.has('approvals'), allowed.has('my_work'));
   const regNew = useRegisterNewCounts();
-  const counts: Record<string, number> = { approvals: waiting.approvals, my_work: waiting.my_work };
+  const counts: Record<string, number> = { ...regNew, approvals: waiting.approvals, my_work: waiting.my_work };
   const alerts = useOpenAlertCount(isAdmin(me.data)).data ?? 0;
   // Users, Online now, Roles, Groups, Delegation and the Matrix are tabs of one screen: one sidebar entry, opening the first allowed tab.
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
@@ -214,7 +215,7 @@ function ShellFrame() {
   // the gate fails closed while any read is pending or in error.
   const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));, '/registers/'
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');

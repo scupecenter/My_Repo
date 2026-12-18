@@ -27174,21 +27174,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/{register_key}/seen": {
+    "/registers/new-counts/seen": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description Register key. */
-                register_key: components["parameters"]["RegisterKeyPath"];
-            };
+            path?: never;
             cookie?: never;
         };
         get?: never;
         put?: never;
         /**
          * The caller opened this register (clears its menu counter)
-         * @description 0.15.1459 (ENG-17). Sets the caller's own marker for the register to now. Needs the view right of the register; 404 for a register the caller cannot see. Writes only the caller's own row of `register_seen` through `reg_mark_seen`.
+         * @description 0.15.1459 (ENG-17). Sets the caller's own marker for the register named by `register_key` in the body to now. Needs the view right of the register; 404 for a register the caller cannot see. Writes only the caller's own row of `register_seen` through `reg_mark_seen`.
          */
         post: operations["markRegisterSeen"];
         delete?: never;
@@ -118373,13 +118370,16 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description Register key. */
-                register_key: components["parameters"]["RegisterKeyPath"];
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                };
+            };
+        };
         responses: {
             /** @description Marked. */
             200: {

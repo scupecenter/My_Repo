@@ -296,7 +296,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
   ['get', '/registers/new-counts'],
-  ['post', '/registers/:key/seen'],
+  ['post', '/registers/new-counts/seen'],
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
