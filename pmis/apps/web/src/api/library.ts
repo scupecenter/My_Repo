@@ -130,7 +130,7 @@ export interface DisposalRow {
   candidate_label: string | null; doc_number: string | null; file_id: string | null; file_name: string | null; file_count: number;
   uploaded_at: string | null; approved_at: string | null; years: number; due_since: string | null; days_overdue: number;
 }
-export interface DisposalPage { items: DisposalRow[]; page: { limit: number; next_cursor: string | null }; counts: { total: number } }
+interface DisposalPage { items: DisposalRow[]; page: { limit: number; next_cursor: string | null }; counts: { total: number } }
 export const useDisposal = (q: { q?: string; doc_code?: string; site_id?: string }) =>
   useInfiniteQuery({
     queryKey: ['library-disposal', { q: q.q?.trim() || undefined, doc_code: q.doc_code || undefined, site_id: q.site_id || undefined }],

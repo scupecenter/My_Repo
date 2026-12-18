@@ -434,8 +434,8 @@ export class LibraryMenuService {
     return out;
   }
 
-  /** The WHERE of the archive rows for a query (list and zip share it). */
-  private async rowsWhere(q: Query, regions: number[] | null): Promise<{ conds: Prisma.Sql[]; superseded: boolean; search: ReturnType<typeof parseSiteSearch> }> {
+  /** The document-type and site conditions of the archive rows (the list and the disposal list share them). */
+  private async docSiteConds(q: Query, regions: number[] | null): Promise<Prisma.Sql[]> {
     const conds = await this.scope(regions);
     const doc = oneParam(q, 'doc_code');
     if (doc !== undefined) conds.push(Prisma.sql`s.doc_code = ${doc}`);
@@ -444,6 +444,12 @@ export class LibraryMenuService {
       if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'Not a uuid.' }]);
       conds.push(Prisma.sql`s.site_id = ${site}::uuid`);
     }
+    return conds;
+  }
+
+  /** The WHERE of the archive rows for a query (list and zip share it). */
+  private async rowsWhere(q: Query, regions: number[] | null): Promise<{ conds: Prisma.Sql[]; superseded: boolean; search: ReturnType<typeof parseSiteSearch> }> {
+    const conds = await this.docSiteConds(q, regions);
     const status = oneParam(q, 'status');
     if (status !== undefined) {
       if (!(STATUSES as readonly string[]).includes(status)) throw problems.validation([{ path: '/status', code: 'invalid', message: `One of ${STATUSES.join(', ')}.` }]);
@@ -523,14 +529,7 @@ export class LibraryMenuService {
     const raw = typeof q.limit === 'string' ? Number(q.limit) : 50;
     const limit = Number.isInteger(raw) && raw >= 1 ? Math.min(raw, MAX_LIMIT) : 50;
     const offset = typeof q.cursor === 'string' && /^[0-9]{1,7}$/.test(q.cursor) ? Number(q.cursor) : 0;
-    const conds = await this.scope(regions);
-    const doc = oneParam(q, 'doc_code');
-    if (doc !== undefined) conds.push(Prisma.sql`s.doc_code = ${doc}`);
-    const site = oneParam(q, 'site_id');
-    if (site !== undefined) {
-      if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'Not a uuid.' }]);
-      conds.push(Prisma.sql`s.site_id = ${site}::uuid`);
-    }
+    const conds = await this.docSiteConds(q, regions);
     const search = parseSiteSearch(oneParam(q, 'q'));
     const sc = siteSearchCond(search, 's', [Prisma.sql`s.doc_number`, Prisma.sql`s.file_name`]);
     if (sc) conds.push(sc);
