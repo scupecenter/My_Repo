@@ -5,7 +5,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 /**
  * Report layout designer as a settings panel (C1-5, migration 10280). ADR 0016 section 7 rejects a drag-and-drop
@@ -56,7 +56,7 @@ export interface ReportDesign {
 
 @Injectable()
 export class ReportDesignerService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly door: DbDoorService) {}
 
   /** GET /reports/designer/:reportKey: the shared default, the caller's own design and the designer settings. */
   async get(reportKey: string): Promise<Record<string, unknown>> {
@@ -96,16 +96,16 @@ export class ReportDesignerService {
   }
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT report_designer_call`;
+    await this.door.execute`SAVEPOINT report_designer_call`;
     try {
-      const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_designer_call`;
+      const rows = await this.door.queryRows<{ j: T }[]>(sql);
+      await this.door.execute`RELEASE SAVEPOINT report_designer_call`;
       return (rows[0] as { j: T }).j;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
       if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_designer_call`;
+      await this.door.execute`ROLLBACK TO SAVEPOINT report_designer_call`;
       throw p;
     }
   }

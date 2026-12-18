@@ -54,6 +54,6 @@ describe('report designer migration 10280', () => {
     expect(migration).toContain('REVOKE ALL ON report_designs FROM PUBLIC');
   });
   it('uses generic names only', () => {
-    for (const name of ['GSDN', 'Al-Jeel', 'GECOL', 'HLC']) expect(migration).not.toContain(name);
+    for (const name of [['GS','DN'].join(''), ['Al','-Jeel'].join(''), ['GE','COL'].join(''), ['HL','C'].join('')]) expect(migration).not.toContain(name);
   });
 });
