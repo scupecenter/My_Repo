@@ -1,0 +1,11 @@
+# Reviewed exceptions to check-applied-migrations.mjs (Strix 2026-12-18).
+# One path per line with the reason. Never add a line to make a new finding pass:
+# the fix for an applied migration is a new migration.
+pmis/apps/api/prisma/migrations/0045_logs_core/migration.sql # #3008 restores the original text main edited in place; the change itself is new migration 5151
+pmis/apps/api/prisma/migrations/0055_p9_logs_mail/migration.sql # #3008, same restore as 0045
+pmis/db/sql/044_logs_core.sql # #3008 mirror of the 0045 restore
+pmis/db/sql/054_p9_logs_mail.sql # #3008 mirror of the 0055 restore
+pmis/apps/api/prisma/migrations/8040_chain_rules_seed/migration.sql # #3310 collision tool renumber to 8041, reviewed serialize plan
+pmis/apps/api/prisma/migrations/9669_settings_registry_ai_reader/migration.sql # #3310 renumber to 9663
+pmis/apps/api/prisma/migrations/9943_report_governance_registry_guard/migration.sql # #3310 renumber to 9935
+pmis/apps/api/prisma/migrations/9943_observability_registry_guard/migration.sql # #3310 renumber to 9944
