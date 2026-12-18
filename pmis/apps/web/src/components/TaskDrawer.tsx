@@ -34,6 +34,42 @@ import { DateInput } from '@/components/DateInput';
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { LabelPicker } from './LabelPicker';
 import { LoadingSkeleton } from './States';
+import { useQueryClient } from '@tanstack/react-query';
+import { fmtHours, useSaveTimeEntry, useTimeTask, useTimeTrackingSettings, weekStartOf } from '@/api/timeTracking';
+/** 0.15.1520 (item 3): the logged hours of the task and a small log-time form, only while time tracking is on. Saves go through the normal door (the week lock and the daily maximum apply). */
+function TimeLogPanel({ taskId }: { taskId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const settings = useTimeTrackingSettings();
+  const q = useTimeTask(taskId, settings.enabled);
+  const today = new Date().toISOString().slice(0, 10);
+  const start = weekStartOf(today, settings.week_start);
+  const save = useSaveTimeEntry(start);
+  const [day, setDay] = useState(today);
+  const [hours, setHours] = useState('');
+  if (!settings.enabled) return null;
+  const mine = q.data?.entries.filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0) ?? 0;
+  const log = () => {
+    const h = Number(hours);
+    if (!Number.isFinite(h) || h < 0 || h > settings.max_hours_per_day) { toast(t('tt.bad_hours'), 'err'); return; }
+    save.mutate({ task_id: taskId, day, minutes: Math.round(h * 60) }, {
+      onSuccess: () => { setHours(''); toast(t('tt.log_saved')); qc.invalidateQueries({ queryKey: ['time-task', taskId] }); },
+      onError: (e) => toast(errText(e, t), 'err'),
+    });
+  };
+  return (
+    <section aria-label={t('tt.log_title')} className="mb-3">
+      <h3 className="mb-1 flex items-center gap-1 font-semibold"><Clock size={14} />{t('tt.log_title')}</h3>
+      <p className="text-sm text-mute">{t('tt.total_task', { hours: fmtHours(q.data?.total_minutes ?? 0) })} · {t('tt.my_hours', { hours: fmtHours(q.data?.my_minutes ?? 0) })}</p>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="text-xs">{t('tt.log_day')}<DateInput className="input" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        <label className="text-xs">{t('tt.log_hours')}<input className="input w-24" inputMode="decimal" data-testid="drawer-time-hours" value={hours} placeholder={fmtHours(mine)} onChange={(e) => setHours(e.target.value)} /></label>
+        <button type="button" className="btn" data-testid="drawer-time-save" disabled={save.isPending || hours === ''} onClick={log}>{t('tt.log_save')}</button>
+      </div>
+    </section>
+  );
+}
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -195,7 +231,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <EntityRelated kind="task" id={task.id} />
         <div {...panelProps('comments', tab)}><Comments task={task} />{tab === 'comments' && <VoiceNotes targetType="task" targetId={task.id} />}</div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
-        <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
+        <div {...panelProps('time', tab)}>{tab === 'time' && <><TimeLogPanel taskId={task.id} /><TimeInStatePanel taskId={task.id} /></>}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
         <div {...panelProps('checklist', tab)}>{tab === 'checklist' && <TaskChecklistPanel taskId={task.id} />}</div>
       </div>

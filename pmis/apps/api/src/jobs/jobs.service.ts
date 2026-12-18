@@ -60,6 +60,8 @@ export interface DailyJobResult {
   aiVisualExpired?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
+  /** 1520 (WH-16, ENG-12 follow-ups): timesheet reminders and approver alerts (in-app only) written by this run */
+  timeNotices?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -207,6 +209,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const timeN = await this.timeWeekNotices();
+        if (timeN > 0) result.timeNotices = timeN;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -497,6 +501,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('weekly digest failed');
       await this.syslog.write('error', 'weekly digest failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1520 (WH-16, ENG-12 follow-ups): the timesheet reminder and the approver alert, in-app only; time_week_notify does nothing while time tracking is off. A failure is logged and leaves the other steps alone. */
+  private async timeWeekNotices(): Promise<number> {
+    if (!(await this.jobEnabled('time_week_notices'))) return 0;
+    const n = await this.runs.run('time_week_notices', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT time_week_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('time week notices failed');
+      await this.syslog.write('error', 'time week notices failed', {});
       return 0;
     }
     return n;
