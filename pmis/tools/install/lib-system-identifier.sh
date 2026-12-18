@@ -80,6 +80,8 @@ SYSTEM_NGINX_API_ZONE="${SYSTEM_SLUG}_api"
 SYSTEM_NGINX_AUTH_ZONE="${SYSTEM_SLUG}_auth"
 SYSTEM_NGINX_CONN_ZONE="${SYSTEM_SLUG}_conn"
 SYSTEM_NGINX_SSL_CACHE="${SYSTEM_ENV_PREFIX}SSL"
+# The derived names above are the interface for the scripts that source this library.
+export SYSTEM_DESCRIPTION SYSTEM_INSTALL_CONF SYSTEM_SITE_FILE SYSTEM_LIMITS_FILE SYSTEM_STORAGE_DIR SYSTEM_MINIO_DIR SYSTEM_ANCHOR_DIR SYSTEM_RELOAD_HOOK SYSTEM_DB_NAME_DEFAULT SYSTEM_STANZA_DEFAULT SYSTEM_LICENSE_PREFIX SYSTEM_NGINX_API_ZONE SYSTEM_NGINX_AUTH_ZONE SYSTEM_NGINX_CONN_ZONE SYSTEM_NGINX_SSL_CACHE
 
 # system_compat_link <current-path> <former-path>: leave a symbolic link at the former path so a
 # script or command line that still uses it keeps working after an upgrade. A real file or folder

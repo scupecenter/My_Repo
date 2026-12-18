@@ -32,6 +32,23 @@ There are two places where SQL lives, and they are kept the same on purpose.
 4. No change to a permission, a role, a grant or a default value unless that is the stated purpose of the pull request.
 5. Test the migration on an empty database (CI does) and, when it rewrites rows, on a copy of real data.
 
+## Index builds on large tables (CONCURRENTLY)
+
+A plain `CREATE INDEX` inside the migration transaction holds a share lock
+for the whole build while writes queue behind it; the installer's bounded
+60s `lock_timeout` caps the queueing damage at the price of a retry. For a
+hot, large table, put the index in its own migration whose first line is
+`-- sham:no-transaction` and which contains only
+`CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS <name> ON ...` statements
+(unqualified names, public schema). The installer and the API test setup
+then run it outside a transaction under the migration advisory lock with
+the same bounded lock wait, drop a same-named INVALID index left by a
+crashed build before retrying, verify every named index is valid, and only
+then record the migration, so a crash before the record heals on re-run.
+Anything else in a marked migration, and CONCURRENTLY without the marker,
+is refused by `tools/checks/check-concurrent-index-migrations.mjs` in CI
+and again by the installer before anything runs.
+
 ## If a migration fails on a server
 
 See `docs/ops/deploy-and-migrations.md`, section 3.

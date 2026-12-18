@@ -20,7 +20,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 MODE=${1:-}
 case $MODE in
   full)    REPOS=$DB_BACKUP_REPOS;        TYPE=full ;;
-  diff)    REPOS=$DB_BACKUP_REPOS;        TYPE=diff ;;
+  diff)    REPOS=$DB_BACKUP_REPOS;        TYPE="diff" ;;
   weekly)  REPOS=$DB_BACKUP_WEEKLY_REPO;  TYPE=full ;;
   monthly) REPOS=$DB_BACKUP_MONTHLY_REPO; TYPE=full ;;
   *) echo "usage: db-backup.sh full | diff | weekly | monthly" >&2; exit 2 ;;

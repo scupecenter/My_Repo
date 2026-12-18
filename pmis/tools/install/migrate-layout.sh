@@ -18,7 +18,7 @@ die() { echo "migrate-layout: $*" >&2; exit 1; }
 [[ -n $R || $EUID -eq 0 ]] || die "Run as root: sudo bash $0"
 
 OLD_DIRS=(/etc/gsdn-pmis /var/lib/gsdn-pmis /var/backups/gsdn-pmis /usr/local/lib/gsdn-pmis /opt/gsdn-pmis /var/www/gsdn-pmis /etc/ssl/gsdn-pmis)
-NEW_DIRS=($SYSTEM_CONF_DIR $SYSTEM_STATE_DIR $SYSTEM_BACKUP_DIR $SYSTEM_LIB_DIR $SYSTEM_OPT_DIR $SYSTEM_WEB_DIR $SYSTEM_TLS_DIR)
+NEW_DIRS=("$SYSTEM_CONF_DIR" "$SYSTEM_STATE_DIR" "$SYSTEM_BACKUP_DIR" "$SYSTEM_LIB_DIR" "$SYSTEM_OPT_DIR" "$SYSTEM_WEB_DIR" "$SYSTEM_TLS_DIR")
 UNIT_DIR=$R/etc/systemd/system
 
 # Units that were running are started again however this script ends (a failed nginx test, a refusal, a crash on the next run). The list is kept in
@@ -88,8 +88,8 @@ for i in "${!OLD_DIRS[@]}"; do
     log "${OLD_DIRS[$i]} -> ${NEW_DIRS[$i]} (link kept)"
   fi
 done
-rename_user gsdn-pmis $SYSTEM_USER $SYSTEM_OPT_DIR
-rename_user gsdn-minio $SYSTEM_MINIO_USER ""
+rename_user gsdn-pmis "$SYSTEM_USER" "$SYSTEM_OPT_DIR"
+rename_user gsdn-minio "$SYSTEM_MINIO_USER" ""
 
 # 4. the settings files: settings file is $SYSTEM_ENV_FILE_NAME; paths and variable names inside them are updated
 CONF=$R$SYSTEM_CONF_DIR
@@ -145,7 +145,7 @@ if [[ -f $NGX/sites-available/gsdn-pmis ]]; then
   [[ ! -e $NGX/sites-available/$SYSTEM_SITE_NAME ]] || die "Both nginx sites gsdn-pmis and $SYSTEM_SITE_NAME exist. Nothing more was changed."
   mv -- "$NGX/sites-available/gsdn-pmis" "$NGX/sites-available/$SYSTEM_SITE_NAME"
   rewrite "$NGX/sites-available/$SYSTEM_SITE_NAME"
-  [[ ! -L $NGX/sites-enabled/gsdn-pmis ]] || { rm -f "$NGX/sites-enabled/gsdn-pmis"; ln -s $SYSTEM_SITE_FILE "$NGX/sites-enabled/$SYSTEM_SITE_NAME"; }
+  [[ ! -L $NGX/sites-enabled/gsdn-pmis ]] || { rm -f "$NGX/sites-enabled/gsdn-pmis"; ln -s "$SYSTEM_SITE_FILE" "$NGX/sites-enabled/$SYSTEM_SITE_NAME"; }
   if [[ -f $NGX/conf.d/gsdn-pmis-limits.conf ]]; then mv -- "$NGX/conf.d/gsdn-pmis-limits.conf" "$NGX/conf.d/$SYSTEM_SLUG-limits.conf"; rewrite "$NGX/conf.d/$SYSTEM_SLUG-limits.conf"; fi
   if command -v "$NGINX" >/dev/null 2>&1; then
     if "$NGINX" -t >/dev/null 2>&1; then "$SYSTEMCTL" reload nginx || true; log "nginx site moved to $SYSTEM_SITE_NAME and reloaded"

@@ -20,7 +20,7 @@ t1=$(date +%s)
 "$(b psql)" -d postgres -Atqc "CREATE DATABASE \"$SCRATCH\""
 "$(b pg_restore)" -d "$SCRATCH" --no-owner --no-privileges --exit-on-error "$DUMP" 2>/tmp/drill-restore.err || {
   # roles that do not exist on a scratch server only matter for GRANT lines; anything else is a failure
-  if grep -v -E "role .* does not exist|^pg_restore: (while|from TOC|warning)" /tmp/drill-restore.err | grep -q .; then cat /tmp/drill-restore.err >&2; echo "drill: restore FAILED" >&2; exit 1; fi
+  if grep -q . <<<"$(grep -v -E "role .* does not exist|^pg_restore: (while|from TOC|warning)" /tmp/drill-restore.err)"; then cat /tmp/drill-restore.err >&2; echo "drill: restore FAILED" >&2; exit 1; fi
 }
 t2=$(date +%s)
 counts() {
