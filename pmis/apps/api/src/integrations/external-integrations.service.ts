@@ -644,7 +644,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
-  // ---- Zoom (migration 12310) ----
+  // ---- Zoom (migration 9982) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
   // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
   // returned), tests the connection, and flips the toggle. After that data entry it is
@@ -723,10 +723,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
     });
-    if (!res.ok) throw new ProblemException(502, 'provider_error', { detail: `Zoom OAuth answered ${res.status}.` });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom OAuth answered ${res.status}.` });
     const data = (await res.json()) as Json;
     const token = typeof data.access_token === 'string' ? data.access_token : '';
-    if (!token) throw new ProblemException(502, 'provider_error', { detail: 'Zoom OAuth returned no access token.' });
+    if (!token) throw new ProblemException(502, 'service_unavailable', { detail: 'Zoom OAuth returned no access token.' });
     const expiresAt = Date.now() + (typeof data.expires_in === 'number' ? data.expires_in : 3600) * 1000;
     this.zoomTokenCache = { token, expiresAt };
     if (cfg.authMode === 'oauth' && typeof data.refresh_token === 'string') {
@@ -756,7 +756,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const res = await this.zoomFetch(`${cfg.apiBase}/v2/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) throw new ProblemException(502, 'provider_error', { detail: `Zoom answered ${res.status}.` });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const me = (await res.json()) as Json;
     return {
       ok: true, auth_mode: cfg.authMode,
@@ -804,10 +804,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         grant_type: 'authorization_code', code: query.code, redirect_uri: query.redirect_uri,
       }).toString(),
     });
-    if (!res.ok) throw new ProblemException(502, 'provider_error', { detail: `Zoom OAuth answered ${res.status}.` });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom OAuth answered ${res.status}.` });
     const data = (await res.json()) as Json;
     if (typeof data.access_token !== 'string') {
-      throw new ProblemException(502, 'provider_error', { detail: 'Zoom OAuth returned no access token.' });
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Zoom OAuth returned no access token.' });
     }
     const enc = encryptSecret(this.encKey(), 'ext:zoom:oauth', Buffer.from(JSON.stringify({
       access_token: data.access_token,
@@ -985,7 +985,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const res = await this.zoomFetch(
       `${cfg.apiBase}/v2/meetings/${encodeURIComponent(meeting.zoom_meeting_id)}/recordings`,
       { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new ProblemException(502, 'provider_error', { detail: `Zoom answered ${res.status}.` });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const data = (await res.json()) as Json;
     const files = Array.isArray(data.recording_files) ? (data.recording_files as Json[]) : [];
     let synced = 0;

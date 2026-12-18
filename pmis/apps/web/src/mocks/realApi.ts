@@ -1879,6 +1879,17 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
+  // Zoom connector (migration 9982).
+  ['post', '/settings/integrations/external/zoom/test'],
+  ['post', '/settings/integrations/external/zoom/oauth/start'],
+  ['get', '/settings/integrations/external/zoom/meetings'],
+  ['post', '/settings/integrations/external/zoom/meetings'],
+  ['post', '/settings/integrations/external/zoom/meetings/:id/invites'],
+  ['post', '/settings/integrations/external/zoom/meetings/:id/cancel'],
+  ['post', '/settings/integrations/external/zoom/meetings/:id/sync-artifacts'],
+  ['post', '/settings/integrations/external/zoom/queue/process'],
+  ['post', '/integrations/zoom/webhook'],
+  ['get', '/integrations/zoom/oauth/callback'],
   ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
