@@ -52,7 +52,7 @@ describe('Connect presentation alignment', () => {
   it('preserves identity: Cairo face, dark theme block and every switchable design stay in tokens', () => {
     expect(tokens).toContain('--font:"Cairo"');
     expect(tokens).toContain('[data-theme=dark]');
-    for (const b of ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer']) {
+    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']) {
       expect(brands).toContain(`'${b}'`);
       if (b !== 'current') expect(tokens).toContain(`[data-brand=${b}]`);
     }

@@ -49,6 +49,9 @@ const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default:
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
+const ReportCenter = lazy(() => import('@/pages/ReportCenter').then((m) => ({ default: m.ReportCenter })));
+const AiDesign48Report22 = lazy(() => import('@/pages/AiDesign48Report22').then((m) => ({ default: m.AiDesign48Report22 })));
+const AiDesign48Automation = lazy(() => import('@/pages/AiDesign48Automation').then((m) => ({ default: m.AiDesign48Automation })));
 const AiDesign48Foundation = lazy(() => import('@/pages/AiDesign48Foundation').then((m) => ({ default: m.AiDesign48Foundation })));
 const AiDesign48Ask29 = lazy(() => import('@/pages/AiDesign48Ask29').then((m) => ({ default: m.AiDesign48Ask29 })));
 const AiDesign48ReportQal = lazy(() => import('@/pages/AiDesign48ReportQal').then((m) => ({ default: m.AiDesign48ReportQal })));
@@ -226,8 +229,9 @@ function staffRoutes() {
           <Route path="ai" element={<AiPage />} />
         <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
+            <Route path="ai/design48/automation" element={<AiDesign48Automation />} />
             <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
-        <Route path="perf/settings" element={<PerfSettings />} />
+            <Route path="perf/settings" element={<PerfSettings />} />
             <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
             <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
@@ -293,6 +297,8 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/center" element={<ReportCenter />} />
+        <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
         <Route path="knowledge-base" element={<KnowledgeBase />} />
