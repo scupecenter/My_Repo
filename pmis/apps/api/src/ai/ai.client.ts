@@ -229,7 +229,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
     if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
     return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
   } catch (e) {
-    if (ac.signal.aborted) throw new Error("timeout");
+    if (ac.signal.aborted) throw new Error("timeout", { cause: e });
     throw e;
   } finally {
     clearTimeout(t);
@@ -257,7 +257,7 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
   } catch (e) {
-    if (ac.signal.aborted) throw new Error("timeout");
+    if (ac.signal.aborted) throw new Error("timeout", { cause: e });
     throw e;
   } finally {
     clearTimeout(t);
