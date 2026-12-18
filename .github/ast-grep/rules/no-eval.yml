@@ -1,0 +1,13 @@
+id: no-eval
+language: TypeScript
+severity: error
+message: eval() executes a string as code; use a typed parser or an explicit dispatch table instead.
+rule:
+  pattern: eval($$$ARGS)
+---
+id: no-eval-tsx
+language: Tsx
+severity: error
+message: eval() executes a string as code; use a typed parser or an explicit dispatch table instead.
+rule:
+  pattern: eval($$$ARGS)
