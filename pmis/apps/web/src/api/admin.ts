@@ -279,8 +279,8 @@ export function useDecideAccessRequest() {
   });
 }
 
-export interface RoleResponsibility { module_key: string; module_name_en: string; actions: string[]; screens: { key: string; name_en: string }[]; owner_role: { id: string; code: string; name_en: string } }
-export interface RoleResponsibilities { role: Role; default_profile: { id: string; code: string; name_en: string } | null; responsibilities: RoleResponsibility[]; rights: string[]; capabilities: string[]; dashboard_tabs: string[] }
+interface RoleResponsibility { module_key: string; module_name_en: string; actions: string[]; screens: { key: string; name_en: string }[]; owner_role: { id: string; code: string; name_en: string } }
+interface RoleResponsibilities { role: Role; default_profile: { id: string; code: string; name_en: string } | null; responsibilities: RoleResponsibility[]; rights: string[]; capabilities: string[]; dashboard_tabs: string[] }
 /** K-4 (DAY1-18): the responsibilities of one role — its default profile's grants, each with its module and screens. */
 export const useRoleResponsibilities = (id: string | null) => useQuery({ queryKey: key('role-responsibilities', id), enabled: !!id, queryFn: () => api.get<RoleResponsibilities>(`/roles/${id}/responsibilities`) });
 /** K-4 (N-045, migration 10600): one call grants View on the request's module to a profile and marks the request granted. Needs the one-click-grant switch on. */
@@ -303,7 +303,7 @@ export function useSaveAccessRequestTexts() {
   });
 }
 
-export interface OneClickGrant { enabled: boolean; notify_requester: boolean; version: number }
+interface OneClickGrant { enabled: boolean; notify_requester: boolean; version: number }
 /** K-4 (N-045, migration 10600): the one-click grant switch, off by default (System Admin only). */
 export const useOneClickGrant = (enabled: boolean) => useQuery({ queryKey: ['one-click-grant'], enabled, queryFn: () => api.get<OneClickGrant>('/settings/one-click-grant') });
 export function useSaveOneClickGrant() {
@@ -314,7 +314,7 @@ export function useSaveOneClickGrant() {
   });
 }
 
-export interface RoleImpact { role: { id: string; code: string; name_en: string; is_active: boolean }; active_assignments: number; open_assignments: number; all_assignments: number; users: number; can_delete: boolean; can_disable: boolean }
+interface RoleImpact { role: { id: string; code: string; name_en: string; is_active: boolean }; active_assignments: number; open_assignments: number; all_assignments: number; users: number; can_delete: boolean; can_disable: boolean }
 /** 12311: impact preview before deleting or disabling a position / permission profile. */
 export const useRoleImpact = (id: string | null) => useQuery({ queryKey: key('role-impact', id), enabled: !!id, queryFn: () => api.get<RoleImpact>(`/roles/${id}/impact`) });
 /** 12311: safe delete — the server refuses while the position/profile is still referenced. */
