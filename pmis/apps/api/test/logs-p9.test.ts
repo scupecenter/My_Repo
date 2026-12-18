@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { IntegrityService } from '../src/logs/integrity.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
 import { LogsService } from '../src/logs/logs.service';
 import { API, Api, PASSWORD, adminApi, assign, beginAs, delegate, grantProfile, loggedIn, makeRole, makeUser, startApp } from './helpers';
 
@@ -20,7 +20,7 @@ import { API, Api, PASSWORD, adminApi, assign, beginAs, delegate, grantProfile, 
  */
 let app: NestExpressApplication;
 let db: PgClient;
-const anchorDir = mkdtempSync(join(tmpdir(), 'pmis-anchor-'));
+const anchorDir = mkdtempSync(join(tmpdir(), 'sham-anchor-'));
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9 as string, anchorDir });
@@ -88,7 +88,7 @@ describe('Q165: role capabilities decide the full readers and the Team Leads', (
     expect((await uapi.call('get', '/audit-log?limit=1')).status).toBe(403);
   });
 
-  it('a delegate holding roles edit cannot set capabilities; the database refuses pmis_app without a System Admin', async () => {
+  it('a delegate holding roles edit cannot set capabilities; the database refuses sham_app without a System Admin', async () => {
     const roleId = await makeRole(db);
     const d = await makeUser(db, { assigned: true });
     await delegate(db, d.id, [['roles', 'edit']]);
@@ -259,8 +259,8 @@ describe('Q169: the monthly activity workbook', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml/);
-    expect(res.headers['content-disposition']).toContain(`GSDN_ActivityReport_${month}.xlsx`);
-    const wb = new ExcelJS.Workbook();
+    expect(res.headers['content-disposition']).toContain(`PMIS_ActivityReport_${month}.xlsx`);
+    const wb = new Xlsx.Workbook();
     await wb.xlsx.load(res.body as never);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Summary', 'User Activity', 'Module Activity', 'Exports', 'Exceptions', 'About']);
     const ua = wb.getWorksheet('User Activity')!;
@@ -274,7 +274,7 @@ describe('Q169: the monthly activity workbook', () => {
     exc.eachRow((row) => row.eachCell((cell) => {
       if (cell.value === '=HYPERLINK("http://evil.test")') {
         found = true;
-        expect(cell.type).toBe(ExcelJS.ValueType.String);
+        expect(cell.type).toBe(Xlsx.ValueType.String);
         expect(cell.formula).toBeUndefined();
       }
     }));
@@ -297,7 +297,7 @@ describe('Q169: the monthly activity workbook', () => {
       r.on('end', () => cb(null, Buffer.concat(chunks)));
     });
     expect(res.status).toBe(200);
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     await wb.xlsx.load(res.body as never);
     const summary = wb.getWorksheet('Summary')!.getSheetValues().map((r) => (Array.isArray(r) ? r.slice(1).join(' | ') : '')).join('\n');
     // the grant covers every module of an all-modules assignment in all regions, but rows without a module stay with the full readers
