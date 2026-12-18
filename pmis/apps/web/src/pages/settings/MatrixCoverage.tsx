@@ -5,6 +5,7 @@ import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
 import { Switch } from '@/components/ui';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -36,7 +37,7 @@ export function MatrixCoverageScreen() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Switch label={t('matrixCoverage.gaps_only')} checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} data-testid="mc-gaps-only" />
         <label className="flex items-center gap-1">{t('matrixCoverage.region')}
-          <select className="input" value={region} onChange={(e) => setRegion(e.target.value)} data-testid="mc-region"><option value="">{t('matrixCoverage.all')}</option>{d.regions.map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}</select>
+          <ChooserSelect testid="mc-region" label={t('matrixCoverage.region')} value={region} onChange={setRegion} placeholder={t('matrixCoverage.all')} noneLabel={t('matrixCoverage.all')} options={d.regions.map((r) => ({ id: String(r.id), label: regionName(r.id) }))} />
         </label>
         <label className="flex items-center gap-1">{t('matrixCoverage.module')}
           <select className="input" value={mod} onChange={(e) => setMod(e.target.value)} data-testid="mc-module"><option value="">{t('matrixCoverage.all')}</option>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</select>
