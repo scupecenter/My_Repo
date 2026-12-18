@@ -1,0 +1,1 @@
+- Positions catalogue (decision 362, migrations 12310-12311): 34 positions, 12 permission profiles, comment/recommend independent of approve, atomic registration bound to a position, impact preview + safe delete, dashboard by position and scope.

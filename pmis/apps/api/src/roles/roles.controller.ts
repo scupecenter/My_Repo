@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -42,4 +42,17 @@ export class RolesController {
     res.setHeader('ETag', etagHeader(role.version));
     return role;
   }
+  /** 12311: impact preview before delete/disable of a position. */
+  @Get(':id/impact')
+  impact(@Param('id') id: string) {
+    return this.roles.impact(id);
+  }
+
+  /** 12311: safe delete of a position (refused while assigned); disable via PATCH instead. */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.roles.remove(auth, id, body);
+  }
+
 }

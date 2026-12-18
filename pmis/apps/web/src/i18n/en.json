@@ -3358,7 +3358,15 @@
     "responsibilities_owner": "Owner role",
     "responsibilities_close": "Close",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "impact": "Impact",
+    "impact_title": "Impact of {{name}}",
+    "impact_counts": "{{active}} active assignment(s), {{open}} open, {{users}} user(s).",
+    "impact_can_delete": "Nothing references this position: it can be deleted safely.",
+    "impact_cannot_delete": "Assignments reference this position: it cannot be deleted. Disable it from Edit instead; existing assignments never change silently.",
+    "delete": "Delete position",
+    "delete_reason": "Reason for deletion",
+    "deleted": "Position deleted."
   },
   "groups": {
     "ends_on": "Ends on",

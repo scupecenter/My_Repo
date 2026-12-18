@@ -261,6 +261,8 @@ enum PermissionAction {
   administer
   manage_users // migration 0045
   view_security_log // migration 0045
+  comment // migration 12310: independent of approve
+  recommend // migration 12310: independent of approve
 }
 
 enum LogLevel {

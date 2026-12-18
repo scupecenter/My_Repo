@@ -14,7 +14,7 @@ import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
 
 /** The contract's PermissionAction. The database enum may hold fewer (manage_users and view_security_log are not in migration 0001). */
-const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log'] as const;
+const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log', 'comment', 'recommend'] as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const grantSchema = z.object({ module_key: z.string().min(1).max(80), action: z.enum(CONTRACT_ACTIONS) }).strict();
@@ -136,19 +136,6 @@ export class PermissionsService extends DoorService {
   }
 
   /**
-   * K-4 (N-045 one-click grant, migration 10600): one click grants View on the request's module to the chosen profile
-   * and marks the request granted. The switch access_request.one_click_grant must be on (off by default); the database
-   * merges View into the profile's current grants through idm_profile_set_grants, so nothing else is lost.
-   */
-  async grantRequest(auth: AuthContext, id: string, raw: unknown): Promise<void> {
-    await this.access.requireAdmin('permission_profiles', 'edit');
-    await this.stepUp.require(auth);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const b = parse(z.object({ profile_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    await this.door<unknown>(Prisma.sql`SELECT access_request_grant(${id}::uuid, ${b.profile_id}::uuid, ${b.reason}::text)`);
-  }
-
-  /**
    * N-045: modules that no active profile gives View to, so nobody but a System Admin can open them. Read-only. The suggestion is an
    * active profile that already carries another right on the module; granting View stays a manual step in the profile editor
    * (step-up, reason, audit), never done here.
@@ -219,6 +206,23 @@ export class PermissionsService extends DoorService {
     for (const field of have.keys()) if (!want.has(field)) await this.setRule(id, field, null, b.reason);
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     return (await this.find(id))!;
+  }
+
+  /** GET /permission-profiles/{id}/impact (12311): what a delete/disable would touch, before the admin confirms. */
+  async impact(auth: AuthContext, id: string) {
+    await this.access.requireAnyModuleView(auth, PROFILE_VIEWERS);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT positions_profile_impact(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** DELETE /permission-profiles/{id} (12311): safe delete only — refused while referenced; disable via PUT is_active=false instead. */
+  async remove(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('permission_profiles', 'delete');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason }).strict(), raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_profile_delete(${id}::uuid, ${b.reason}::text)`);
   }
 
   private async setGrants(id: string, grants: { module_key: string; action: string }[], why: string): Promise<void> {

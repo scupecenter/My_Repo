@@ -3378,7 +3378,15 @@
     "responsibilities_screens": "الشاشات",
     "responsibilities_rights": "الصلاحيات",
     "responsibilities_owner": "الدور المالك",
-    "responsibilities_close": "إغلاق"
+    "responsibilities_close": "إغلاق",
+    "impact": "الأثر",
+    "impact_title": "أثر {{name}}",
+    "impact_counts": "{{active}} تعيين نشط، {{open}} مفتوح، {{users}} مستخدم.",
+    "impact_can_delete": "لا شيء يرتبط بهذا المنصب: يمكن حذفه بأمان.",
+    "impact_cannot_delete": "تعيينات ترتبط بهذا المنصب: لا يمكن حذفه. عطّله من التعديل بدلًا من ذلك؛ لا يتغير تعيين قائم بصمت أبدًا.",
+    "delete": "حذف المنصب",
+    "delete_reason": "سبب الحذف",
+    "deleted": "حُذف المنصب."
   },
   "groups": {
     "ends_on": "ينتهي في",

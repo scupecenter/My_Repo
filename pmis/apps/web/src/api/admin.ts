@@ -313,3 +313,18 @@ export function useSaveOneClickGrant() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['one-click-grant'] }),
   });
 }
+
+export interface RoleImpact { role: { id: string; code: string; name_en: string; is_active: boolean }; active_assignments: number; open_assignments: number; all_assignments: number; users: number; can_delete: boolean; can_disable: boolean }
+export interface ProfileImpact { profile: { id: string; code: string; name_en: string; is_active: boolean }; grants: number; roles_default: number; active_assignments: number; users: number; field_rules: number; can_delete: boolean }
+/** 12311: impact preview before deleting or disabling a position / permission profile. */
+export const useRoleImpact = (id: string | null) => useQuery({ queryKey: key('role-impact', id), enabled: !!id, queryFn: () => api.get<RoleImpact>(`/roles/${id}/impact`) });
+export const useProfileImpact = (id: string | null) => useQuery({ queryKey: key('profile-impact', id), enabled: !!id, queryFn: () => api.get<ProfileImpact>(`/permission-profiles/${id}/impact`) });
+/** 12311: safe delete — the server refuses while the position/profile is still referenced. */
+export function useDeleteRole() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/roles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'roles', 'users', 'assignments') });
+}
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/permission-profiles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'profiles', 'roles') });
+}

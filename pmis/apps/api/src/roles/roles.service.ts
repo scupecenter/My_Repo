@@ -242,6 +242,22 @@ export class RolesService {
     return this.get(id);
   }
 
+  /** GET /roles/{id}/impact (12311): what a delete/disable would touch, before the admin confirms. */
+  async impact(id: string) {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT positions_role_impact(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** DELETE /roles/{id} (12311): safe delete only — the database refuses while assigned or referenced; disable via PATCH is_active=false instead. No silent change to an existing assignment. */
+  async remove(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('roles', 'delete');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason }).strict(), raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_delete(${id}::uuid, ${b.reason}::text)`);
+  }
+
   private async setDefaults(id: string, regions: number[], modules: string[], why: string): Promise<void> {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_role_set_defaults(${id}::uuid, ${regions}::int[], ${modules}::text[], ${why}::text)`);
   }
