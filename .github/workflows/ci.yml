@@ -18,6 +18,7 @@ on:
   # runs the whole workflow, exactly as a push to main does.
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: perf_only is a boolean job selector only; it is read solely in job if: conditions, never interpolated into a shell command, path or build output, and a dispatch without it runs the whole workflow. Removing it would remove the documented quiet performance measurement.
       perf_only:
         description: 'Measure performance only (bundle + Web Vitals/LCP), skip every other job'
         type: boolean

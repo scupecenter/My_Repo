@@ -33,7 +33,10 @@ services:
       DB_NAME: ${DB_NAME:-sham}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?run infra/docker/setup.sh}
       SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY:?run infra/docker/setup.sh}
-      # First start only, from the shell. Never written to a file.
+      # First start only, from the shell. Never written to a file. TEST2-50 (A14): these stay
+      # optional here so later starts need no admin values, but migrate.sh refuses to complete
+      # while no System Admin exists and any of them is empty, and hash-password refuses a weak
+      # password; the api service only starts after migrate completes successfully.
       ADMIN_NAME: ${ADMIN_NAME:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -53,6 +56,9 @@ services:
       DATABASE_URL: postgresql://pmis_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
       LOG_HMAC_KEY: ${LOG_HMAC_KEY:?run infra/docker/setup.sh}
       TOTP_ENC_KEY: ${TOTP_ENC_KEY:?run infra/docker/setup.sh}
+      # TEST2-09: dedicated key for external-integration secrets; empty on an older .env means the
+      # API derives a domain-separated key and still reads pre-fix rows (setup.sh writes a fresh one).
+      INTEGRATION_ENC_KEY: ${INTEGRATION_ENC_KEY:-}
       FILE_ENC_KEY: ${FILE_ENC_KEY:?run infra/docker/setup.sh}
       FILE_ENC_KEY_ID: ${FILE_ENC_KEY_ID:-k1}
       SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY}

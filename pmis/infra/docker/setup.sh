@@ -25,6 +25,7 @@ DB_SUPER_PASSWORD=$(openssl rand -hex 24)
 DB_APP_PASSWORD=$(openssl rand -hex 24)
 LOG_HMAC_KEY=$(openssl rand -hex 32)
 TOTP_ENC_KEY=$(openssl rand -hex 32)
+INTEGRATION_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
 SHAM_CONTEXT_KEY=$(openssl rand -hex 32)

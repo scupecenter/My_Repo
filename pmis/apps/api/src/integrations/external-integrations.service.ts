@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -109,6 +109,23 @@ const notifyBody = z.object({
 const PUBLIC_LIMIT = 120;
 
 /**
+ * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
+ * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
+ * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
+ * exist only so rows written before this fix still read. Null when a configured key is malformed.
+ * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
+ */
+export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
+  const totp = parseEncKey(totpEncKey);
+  if (!totp) return null;
+  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
+  if (!integrationEncKey) return [derived, totp];
+  const dedicated = parseEncKey(integrationEncKey);
+  if (!dedicated) return null;
+  return [dedicated, derived, totp];
+}
+
+/**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
  * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
@@ -126,25 +143,28 @@ export class ExternalIntegrationsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** TEST2-20261218-09 (B09): the key new integration secrets encrypt under — INTEGRATION_ENC_KEY when set,
-   * otherwise the legacy TOTP key (existing installs change nothing until the admin sets the new key). */
-  private encKey(): Buffer {
-    const raw = this.config.integrationEncKey && this.config.integrationEncKey.trim() !== '' ? this.config.integrationEncKey : this.config.totpEncKey;
-    const k = parseEncKey(raw);
-    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return k;
+  private encKeys(): Buffer[] {
+    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
+    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+    return keys;
   }
 
-  /** Decrypt a stored integration secret: the current key first, then the legacy TOTP key, so secrets saved
-   * before INTEGRATION_ENC_KEY existed keep reading until they are re-saved under the new key (B09). */
+  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
+  private encKey(): Buffer {
+    return this.encKeys()[0]!;
+  }
+
+  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
   private decryptStored(kind: ExtKind, enc: string): string {
-    try {
-      return decryptSecret(this.encKey(), `ext:${kind}`, enc).toString('utf8');
-    } catch (e) {
-      const legacy = parseEncKey(this.config.totpEncKey);
-      if (!legacy || !this.config.integrationEncKey) throw e;
-      return decryptSecret(legacy, `ext:${kind}`, enc).toString('utf8');
+    let lastError: unknown = null;
+    for (const key of this.encKeys()) {
+      try {
+        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
+      } catch (e) {
+        lastError = e;
+      }
     }
+    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {

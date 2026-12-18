@@ -16,9 +16,10 @@ const schema = z.object({
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // TEST2-20261218-09 (B09): integration secrets get their own key, separate from the TOTP key, so rotating or
-  // leaking one does not touch the other. Optional for existing installs: while unset, integration secrets keep
-  // using TOTP_ENC_KEY exactly as before; once set, new secrets encrypt under it and old ones still decrypt
-  // under TOTP_ENC_KEY (legacy fallback in ExternalIntegrationsService) until re-saved. Generate: openssl rand -hex 32
+  // leaking one does not touch the other. Optional for existing installs: while unset, a domain-separated key
+  // is derived from TOTP_ENC_KEY (HKDF, never the TOTP key itself); once set, new secrets encrypt under it and
+  // old ones still decrypt through the derived/legacy fallbacks until re-saved. The installer and setup.sh
+  // write a dedicated value. Generate: openssl rand -hex 32
   INTEGRATION_ENC_KEY: z.string().refine((v) => v.trim() === '' || parseEncKey(v) !== null, 'INTEGRATION_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64').optional(),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
 
@@ -139,7 +140,7 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
-  /** Raw text of INTEGRATION_ENC_KEY (validated: 32 bytes) when set; absent/empty keeps the legacy TOTP key for integration secrets (B09). Test literals may omit it. */
+  /** Raw text of INTEGRATION_ENC_KEY (validated: 32 bytes) when set; absent/empty derives a domain-separated key from TOTP_ENC_KEY (B09). Test literals may omit it. */
   integrationEncKey?: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;

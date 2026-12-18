@@ -195,6 +195,8 @@ jobs:
         run: pip install checkov==3.2.300
       - name: Scan Dockerfiles and workflows
         # TEST2-20261218-40 (A04): no --soft-fail — this required check now fails on findings.
+        # Measured zero failed before the flip (dockerfile 176 passed/0 failed, github_actions
+        # 929 passed/0 failed, 3 documented skips, checkov 3.2.300, codeql.yml included).
         # The job name keeps its historical '(checkov, report only)' text until branch protection
         # is renamed with it, so the required context never goes missing.
         run: checkov -d . --framework dockerfile github_actions --compact
@@ -221,7 +223,7 @@ jobs:
   # cannot poison the cache.
   owasp-dependency-check:
     name: OWASP Dependency-Check (CVSS >= 7 gate)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'security-owasp')
+    if: github.event_name == 'schedule' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'security-owasp')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
