@@ -7,7 +7,7 @@ import { CodeField, codeComplete, digitsOnly, codeErrorText } from './TwoFactor'
 import type { Problem } from '@/api/types';
 
 /** Step-up in a popup so the SPA (and the pending request) survives; the popup lands on /step-up-done and posts back. */
-export const STEP_UP_DONE = '/step-up-done';
+const STEP_UP_DONE = '/step-up-done';
 
 /** Step-up of a local session: ask for the password; a wrong one stays here with an inline message. */
 function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => void; onCancel: () => void; withCode?: boolean }) {
@@ -34,7 +34,7 @@ function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => vo
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-3 space-y-3" data-testid="stepup-password-form">
       <label className="block text-sm font-semibold" htmlFor="stepup-password">{t('stepUp.password')}</label>
-      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
+      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
       {withCode && (recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="stepup-recovery">{t('twoFactor.recovery_label')}</label>

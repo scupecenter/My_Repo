@@ -12,6 +12,7 @@ import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 import { RequiredMark } from '@/components/RequiredMark';
+import { FormControl } from '@/components/ui/FormControl';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -90,23 +91,21 @@ export function NewSite() {
   };
   const act = (m: { mutate: (v: never, o: { onSuccess: () => void; onError: (e: unknown) => void }) => void }, v: unknown, done: string) => m.mutate(v as never, { onSuccess: () => toast(done), onError: fail });
   const field = (k: string, label: string, o: { dir?: 'rtl' | 'ltr'; type?: string; required?: boolean } = {}) => (
-    <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
+    <FormControl htmlFor={`ns-${k}`} label={<>{label}{o.required && <RequiredMark />}</>}
+      validation={errors[k] ? { tone: 'error', message: errors[k] } : undefined} validationTestId={`ns-error-${k}`}>
       {o.type === 'date'
-        ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-required={o.required || undefined} />}
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
-    </div>
+        ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined} />
+        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined} />}
+    </FormControl>
   );
   const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
-    <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
-      <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
+    <FormControl htmlFor={`ns-${k}`} label={<>{label}{o.required && <RequiredMark />}</>}
+      validation={errors[k] ? { tone: 'error', message: errors[k] } : undefined} validationTestId={`ns-error-${k}`}>
+      <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-required={o.required || undefined}>
         {o.blank !== undefined && <option value="">{o.blank}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-      {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
-    </div>
+    </FormControl>
   );
   const warnList = (ws: NonNullable<SiteDraft['warnings']>, tid: string) => (
     <ul className="mt-1 space-y-1 text-sm" data-testid={tid}>

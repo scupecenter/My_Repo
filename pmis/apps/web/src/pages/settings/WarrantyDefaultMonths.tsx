@@ -91,7 +91,7 @@ export function WarrantyDefaultMonths() {
             aria-invalid={bad(r, i) || undefined}
             data-testid={`wdm-months-${i}`}
             value={Number.isFinite(r.months) ? r.months : ""}
-            onChange={(e) => patch(i, { months: e.target.value === "" ? NaN : Number(e.target.value) })}
+            onChange={(e) => patch(i, { months: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
           />
           <button
             type="button"

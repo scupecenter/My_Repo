@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 const KINDS = ['photo', 'scanned_document', 'email', 'report', 'excel_template'] as const;
 type Draft = Pick<MediaSettings, 'enabled' | 'snag_photos' | 'document_kinds' | 'register_keys' | 'include_site_documents' | 'exclude_doc_codes' | 'image_only' | 'show_withdrawn' | 'page_size' | 'export_max_mb' | 'notify_new_photo' | 'notify_min_photos' | 'notify_export_ready' | 'min_photos_after_hours' | 'min_photos_repeat_days' | 'thumbnails'>;
@@ -29,8 +30,7 @@ export function MediaSettingsScreen() {
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const th = (p: Partial<Draft['thumbnails']>) => patch({ thumbnails: { ...v.thumbnails, ...p } });
   const bool = (id: string, label: string, note: string, val: boolean, on: (b: boolean) => void) => (
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />
-      <span><span className="font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span></label>);
+    <Switch label={label} description={note} data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />);
   const num = (id: string, label: string, val: number, on: (n: number) => void, min: number, max: number) => (
     <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /></label>);
   return (
@@ -81,7 +81,7 @@ export function MediaSettingsScreen() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="ms-readonly">{t('mediaSet.readonly')}</p>
-        : <button type="button" className="btn btn-accent" data-testid="ms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="ms-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ms-dialog" title={t('mediaSet.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setRegs(null); setExcl(null); } })}>

@@ -9,10 +9,10 @@ import { batchTotals, pct } from './BatchProgress';
 
 export type BatchShow = 'all' | 'valid' | 'invalid' | 'duplicate' | 'overridden' | 'held' | 'warnings';
 export type BatchSort = 'row' | 'result' | 'key';
-export const isDuplicate = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'duplicate_in_file');
+const isDuplicate = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'duplicate_in_file');
 
 /** The rows a tab shows. `invalid` leaves the duplicates out: they have a tab of their own. */
-export const isOverridden = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'overridden_by_later_row');
+const isOverridden = (r: Pick<ImportRow, 'action' | 'errors'>): boolean => r.action === 'error' && !!r.errors?.some((e) => e.code === 'overridden_by_later_row');
 
 export function filterRows(rows: ImportRow[], show: BatchShow): ImportRow[] {
   switch (show) {

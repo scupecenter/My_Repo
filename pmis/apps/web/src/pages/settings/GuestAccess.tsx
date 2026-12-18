@@ -41,7 +41,7 @@ export function GuestAccess() {
   const dirty = v.enabled !== cur.enabled || v.max !== cur.max_days || v.def !== cur.default_days;
   const validCfg = v.max >= 1 && v.max <= 365 && v.def >= 1 && v.def <= v.max;
   const d = days ?? cur.default_days;
-  const canCreate = cur.enabled && /^\S+@\S+\.\S+$/.test(email.trim()) && name.trim().length > 0 && regs.length > 0 && mods.length > 0 && d >= 1 && d <= cur.max_days;
+  const canCreate = cur.enabled && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email.trim()) && name.trim().length > 0 && regs.length > 0 && mods.length > 0 && d >= 1 && d <= cur.max_days;
   const close = () => setPending(null);
   const err = (m: { isError: boolean; error: unknown }) => (m.isError ? errText(m.error as never, t) : null);
   const reset = () => { setEmail(''); setName(''); setNote(''); setRegs([]); setMods([]); setDays(null); };
@@ -55,7 +55,7 @@ export function GuestAccess() {
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('guestaccess.enable')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
           <span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span>
         </label>

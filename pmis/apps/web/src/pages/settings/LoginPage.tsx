@@ -6,6 +6,8 @@ import { useLoginPage, useSetLoginPage } from '@/api/settings';
 import type { SupportLink } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
@@ -73,6 +75,7 @@ export function LoginPageSettings() {
     <section className="card space-y-4 p-4" data-testid="page-login-settings">
       <div>
         <h2 className="font-bold">{t('loginPage.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('loginPage.note')}</p>
       </div>
 
@@ -105,7 +108,7 @@ export function LoginPageSettings() {
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.card')}</legend>
         <p className="text-xs text-mute">{t('loginPage.card_note')}</p>
         {([['show_remember', 'card_remember'], ['show_language_switch', 'card_lang'], ['show_theme_switch', 'card_theme'], ['show_help', 'card_help']] as const).map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />{t(`loginPage.${label}`)}</label>
+          <SwitchRow key={k} label={t(`loginPage.${label}`)} testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(on) => patch({ [k]: on })} />
         ))}
         <div className="grid gap-2 sm:grid-cols-2">
           <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><input id="lp-title-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></div>
@@ -118,10 +121,7 @@ export function LoginPageSettings() {
 
       <LoginScreenFields v={v} patch={patch} ro={ro} cur={cur} />
 
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
-        <span><span className="font-semibold">{t('loginPage.animation')}</span><span className="block text-xs text-mute">{t('loginPage.animation_note')}</span></span>
-      </label>
+      <SwitchRow label={t('loginPage.animation')} hint={t('loginPage.animation_note')} testid="lp-animation" checked={v.animation} disabled={ro} onChange={(on) => patch({ animation: on })} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('loginPage.locale')}</legend>
@@ -169,10 +169,10 @@ export function LoginPageSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="lp-readonly">{t('loginPage.readonly')}</p>
-        : <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-accent" data-testid="lp-save" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-accent" data-testid="lp-save" data-sui-save="" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-preview-open" onClick={() => setPrev(true)}><Eye size={15} aria-hidden />{t('loginPage.preview')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-reset" onClick={() => setResetOpen(true)}><RotateCcw size={15} aria-hidden />{t('loginPage.reset')}</button></div>}
-      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {prev && <LoginPreviewDialog cur={cur} onClose={() => setPrev(false)} draft={{ ...(clean(v) as unknown as import('@/api/types').LoginPagePublic) }} />}
       {resetOpen && (
         <FormDialog open onClose={() => setResetOpen(false)} testid="lp-reset-dialog" title={t('loginPage.reset')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

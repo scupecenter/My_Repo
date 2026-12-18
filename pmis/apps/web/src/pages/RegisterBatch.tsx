@@ -20,17 +20,16 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 
-
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
 const DECISION_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk', pending_previous_approval: 'bg-lockBg text-lockInk', saved: 'bg-openBg text-openInk' };
 const SENT = ['in_approval', 'partially_approved', 'approved', 'rejected', 'in_review'];
 /** One file row of a stream batch gives one batch row per touched task, so a row is identified by its number and its task. */
-export const rowId = (r: Pick<ImportRow, 'row_no' | 'task_code'>): string => (r.task_code ? `${r.row_no}-${r.task_code}` : String(r.row_no));
+const rowId = (r: Pick<ImportRow, 'row_no' | 'task_code'>): string => (r.task_code ? `${r.row_no}-${r.task_code}` : String(r.row_no));
 const totalRowsOf = (c: ReturnType<typeof batchTotals>) => c.rows;
 const humanize = (code: string) => { const s = code.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 /** The per-cell diff of one row: the field (by its label), what it was and what the file makes it. A new row lists the values it brings. */
-export function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: RegisterDefinition; site?: boolean; fmt?: ShowValue }) {
+function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: RegisterDefinition; site?: boolean; fmt?: ShowValue }) {
   const { t, i18n } = useTranslation();
   const entries = Object.entries(row.diff ?? {});
   if (!entries.length) return <span className="text-mute">—</span>;
@@ -61,7 +60,7 @@ export function RowDiff({ row, def, site, fmt }: { row: ImportRow; def?: Registe
 }
 
 /** The reasons per cell of an invalid row: the header of the column, then the plain sentence (the server's own words when the app has none). */
-export function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
+function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
   const { t } = useTranslation();
   return (
     <ul className="space-y-0.5" data-testid={`batch-reason-${rowId(row)}`}>
@@ -75,7 +74,7 @@ export function RowErrors({ row, site }: { row: ImportRow; site?: boolean }) {
 }
 
 /** The warnings of a task row (never blocking): an SLA that is negative or late, a calculated column that was not read, a row that waits for a predecessor. */
-export function RowWarnings({ row }: { row: ImportRow }) {
+function RowWarnings({ row }: { row: ImportRow }) {
   const { t } = useTranslation();
   if (!row.warnings?.length) return null;
   return (
@@ -133,7 +132,7 @@ export function RegisterBatch() {
   const visible = virtual ? shown.slice(v.start, v.end) : shown;
   const totalRows = c.rows;
   const group = useBatches({ status: '', template_id: '', register_key: '', group_id: b?.group_id ?? '' }, !!b?.group_id);
-  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
+  const back = <Link className="btn" data-testid="batch-back" to={siteBatch ? '/sites' : stream ? '/data-hub/templates' : `/registers/${key}`}>{siteBatch ? t('newSite.back') : stream ? t('tpl.back') : t('registers.back')}</Link>;
   const name = siteBatch ? t('batch.site_name') : stream ? t(`tpl.stream_${stream}`, { defaultValue: stream }) : def ? ((i18n.language === 'ar' && def.name_ar) || def.name_en) : key;
   const ok = (r: ImportBatchOutcome | undefined) => { if (r) setOutcome({ ...r, held: r.held ?? [], failed: r.failed ?? [] }); };
   // 0.14.4: a big New sites batch answers 202 `processing`: the page polls and the bar follows the background run
@@ -269,7 +268,7 @@ export function RegisterBatch() {
             <table className="w-full min-w-[820px] text-sm" data-testid="batch-table">
               <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><input type="checkbox" data-testid="batch-select-all" aria-label={t('batchReview.select_all')} checked={allPicked} disabled={!pickable.length} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
               <tbody>
-                {virtual && v.start > 0 && <tr aria-hidden style={{ height: v.start * ROW_H }} />}
+                {virtual && v.start > 0 && <tr role="presentation" style={{ height: v.start * ROW_H }} />}
                 {visible.map((r) => {
                   const canDecide = sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (r.action === 'create' || r.action === 'update');
                   return (
@@ -304,7 +303,7 @@ export function RegisterBatch() {
                     </tr>
                   );
                 })}
-                {virtual && v.end < shown.length && <tr aria-hidden style={{ height: (shown.length - v.end) * ROW_H }} />}
+                {virtual && v.end < shown.length && <tr role="presentation" style={{ height: (shown.length - v.end) * ROW_H }} />}
               </tbody>
             </table>
             {!rows.isSuccess && !rows.isError && <BatchSkeleton />}

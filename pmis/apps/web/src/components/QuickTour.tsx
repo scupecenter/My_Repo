@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { savePref } from '@/lib/localPref';
 
 const STEPS = ['dashboard', 'sites', 'mywork', 'search', 'shortcuts'] as const;
-export const tourKey = (userId: string): string => `tour.done.${userId}`;
+const tourKey = (userId: string): string => `tour.done.${userId}`;
 
 /** A short tour (5 steps), opened from the shortcuts list (`?`). It does not open by itself. No server data. */
 export function QuickTour({ userId }: { userId: string }) {

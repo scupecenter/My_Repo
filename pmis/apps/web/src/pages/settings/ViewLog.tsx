@@ -27,10 +27,10 @@ export function ViewLogSettingsPage() {
   if (!q.data) return <QueryFallback queries={[q]} testid="viewlog-loading" />;
   const cur = q.data;
   const v = draft ?? cur.entity_types;
-  const dirty = JSON.stringify([...v].sort()) !== JSON.stringify([...cur.entity_types].sort());
+  const dirty = JSON.stringify([...v].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) !== JSON.stringify([...cur.entity_types].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   const toggle = (k: string) => setDraft(v.includes(k) ? v.filter((x) => x !== k) : [...v, k]);
   const save = (reason: string, done?: (ok: boolean) => void) => {
-    set.mutate({ version: cur.version, entity_types: [...v].sort(), reason },
+    set.mutate({ version: cur.version, entity_types: [...v].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), reason },
       { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); }, onError: () => done?.(false) });
   };
   const ar = i18n.language === 'ar';
@@ -44,7 +44,7 @@ export function ViewLogSettingsPage() {
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t('viewlog.types')}</legend>
         {TYPE_KEYS.map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm">
+          <label key={k} aria-label={t(`viewlog.type_${k}`)} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid={`viewlog-type-${k}`} checked={v.includes(k)} onChange={() => toggle(k)} />
             <span><span className="font-semibold">{t(`viewlog.type_${k}`)}</span><span className="block text-xs text-mute">{t(`viewlog.type_${k}_note`)}</span></span>
           </label>
@@ -64,9 +64,9 @@ export function ViewLogSettingsPage() {
       <div className="space-y-2 border-t border-line pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{t('viewlog.rows')}</h3>
-          <button type="button" className={`btn ${type === null ? 'btn-accent' : ''}`} data-testid="viewlog-filter-all" onClick={() => setType(null)}>{t('viewlog.all')}</button>
+          <button className={`btn ${type === null ? 'btn-accent' : ''}`} data-testid="viewlog-filter-all" onClick={() => setType(null)}>{t('viewlog.all')}</button>
           {TYPE_KEYS.map((k) => (
-            <button type="button" key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} data-testid={`viewlog-filter-${k}`} onClick={() => setType(k)}>{t(`viewlog.type_${k}`)}</button>
+            <button key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} data-testid={`viewlog-filter-${k}`} onClick={() => setType(k)}>{t(`viewlog.type_${k}`)}</button>
           ))}
         </div>
         {!log.data && <QueryFallback queries={[log]} testid="viewlog-rows-loading" />}
