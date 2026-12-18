@@ -298,3 +298,14 @@ REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_se
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
+
+-- 9998: the context signing key is the migration/installer session's alone. Re-tightened on every deployment so a
+-- later blanket grant cannot hand app_ctx_key_install / app_ctx_key_purge back to the application role.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_ctx_key_install(text,interval)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.app_ctx_key_install(text, interval) FROM PUBLIC, sham_app, pmis_app;
+  END IF;
+  IF to_regprocedure('public.app_ctx_key_purge(interval)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.app_ctx_key_purge(interval) FROM PUBLIC, sham_app, pmis_app;
+  END IF;
+END $$;

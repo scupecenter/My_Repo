@@ -14,3 +14,21 @@ Migration 9487 (tighten only) closes the main-baseline gap of the definer-only a
   by the sha256 token match inside the function.
 
 Bodies are patched in place on their stored text (never rebuilt from an old copy, so later changes to these functions survive); signatures, ownership and grants are unchanged apart from the check and the comment.
+
+Migration 9998 (tighten only) closes the 2026-12-18 Strix triage of the whole open backlog: 217 writing
+SECURITY DEFINER functions whose latest definition (main and open carriers together) had no caller check.
+It is numbered 9998 so it sorts last in lexicographic migration order (9999 defines no function) and patches each body in place on
+its stored text, skipping a function whose carrier has not merged yet; merge it after the carriers that
+define these functions. Doors by tier: `app_ctx_key_install`/`app_ctx_key_purge` are the migration/installer
+session only (`app_ctx_legacy`), with EXECUTE revoked from PUBLIC, `sham_app` and `pmis_app` (re-tightened in
+`db/sql/app_grants.sql` on every deployment); the authentication counters require the signed context to name
+`p_user`; functions taking `p_actor`/`p_user` for the acting person require the signed context to name that
+person (the signed job may deliver for them); user actions take the standard door above; internal, job and
+notification producers and the pre-login or token doors (public form, download link, report embed, stakeholder
+portal, external-channel accept, API-token use, SCIM, self registration) require a signed context
+(`app_ctx()`, which only the API process can sign) or the migration session, because producers run inside
+user, job and public transactions alike. EXECUTE is revoked from PUBLIC on every patched overload and
+`pg_temp` leaves each touched function's `search_path`. The four LANGUAGE sql functions keep their language
+and statement with `definer_door_guard` (an invoker helper, no writes) as their first statement.
+`check-db-grants.mjs` recognises the `-- definer-door-patch:` list; a later redefinition without a check
+flags the function again.
