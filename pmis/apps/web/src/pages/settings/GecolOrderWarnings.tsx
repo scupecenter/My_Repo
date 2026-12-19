@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, GECOL order warnings (contract 0.12.11, Q151). Each chain lists GECOL dates in their expected order; a later step dated before an earlier one
@@ -33,7 +34,7 @@ export function GecolOrderWarnings() {
       <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
       <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
-      <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
+      <Switch label={t('gecolOrder.enabled')} data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>

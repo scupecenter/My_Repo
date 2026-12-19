@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 const MIN = 10;
 const MAX = 500;
@@ -207,7 +208,7 @@ export function TemplateNoticeCard() {
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
       <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
-      <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
+      <Switch label={t('tplNoticeSettings.enabled')} data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
       <div>
         <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
         <div className="mt-1 flex items-center gap-2">

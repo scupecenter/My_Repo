@@ -16,8 +16,8 @@ import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
-import { ConfirmationsCard } from './ConfirmationsCard';
 import { Switch } from '@/components/ui';
+import { ConfirmationsCard } from './ConfirmationsCard';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -62,7 +62,7 @@ export function InterfaceSettings() {
         {radio('style', ['gradient', 'geometric', 'initials', 'none'] as const, v.avatars.style, (x) => set('avatars', { style: x }))}
         {radio('shape', ['circle', 'rounded'] as const, v.avatars.shape, (x) => set('avatars', { shape: x }))}
         {radio('palette', ['varied', 'brand'] as const, v.avatars.palette, (x) => set('avatars', { palette: x }))}
-        <SwitchRow label={t('ui.av_in_lists')} checked={v.avatars.in_lists} disabled={!can} testid="ui-av-in-lists" def={UI_FEATURES_SEED.avatars.in_lists} onChange={(on) => set('avatars', { in_lists: on })} />
+        <Switch label={t('ui.av_in_lists')} disabled={!can} data-testid="ui-av-in-lists" checked={v.avatars.in_lists} onChange={(e) => set('avatars', { in_lists: e.target.checked })} />
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3" data-testid="ui-av-preview" aria-label={t('ui.preview')}>
           {SAMPLE.map((n) => (
             <span key={n} className="inline-flex items-center gap-2 text-sm">
@@ -76,7 +76,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.new_title')}</h2>
           <p className="text-sm text-mute">{t('ui.new_note')}</p>
         </div>
-        <SwitchRow label={t('ui.new_enabled')} checked={v.new_badge.enabled} disabled={!can} testid="ui-new-enabled" def={UI_FEATURES_SEED.new_badge.enabled} onChange={(on) => set('new_badge', { enabled: on })} />
+        <Switch label={t('ui.new_enabled')} disabled={!can} data-testid="ui-new-enabled" checked={v.new_badge.enabled} onChange={(e) => set('new_badge', { enabled: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.new_days')}
           <input type="number" min={1} max={90} disabled={!can || !v.new_badge.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-new-days" value={v.new_badge.days}
             onChange={(e) => set('new_badge', { days: e.target.value === '' ? 0 : Number(e.target.value) })} />
@@ -90,7 +90,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.inbox_title')}</h2>
           <p className="text-sm text-mute">{t('ui.inbox_note')}</p>
         </div>
-        <SwitchRow label={t('ui.inbox_tabs')} checked={v.inbox.tabs_enabled} disabled={!can} testid="ui-inbox-tabs" def={UI_FEATURES_SEED.inbox.tabs_enabled} onChange={(on) => set('inbox', { tabs_enabled: on })} />
+        <Switch label={t('ui.inbox_tabs')} disabled={!can} data-testid="ui-inbox-tabs" checked={v.inbox.tabs_enabled} onChange={(e) => set('inbox', { tabs_enabled: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.inbox_default_tab')}
           <select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })}>
             {INBOX_TABS.map((x) => <option key={x} value={x}>{t(`inbox.tab_${x}`)}</option>)}
@@ -125,17 +125,17 @@ export function InterfaceSettings() {
           </select>
           <FieldErr errs={errs} path="/sections/panel/width" />
         </label>
-        <SwitchRow label={t('ui.panel_tabs')} checked={v.panel.show_tabs} disabled={!can || v.panel.mode !== 'side_panel'} testid="ui-panel-tabs" def={UI_FEATURES_SEED.panel.show_tabs} onChange={(on) => set('panel', { show_tabs: on })} />
+        <Switch label={t('ui.panel_tabs')} disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
           <p className="text-sm text-mute">{t('ui.guard_note')}</p>
         </div>
-        <SwitchRow label={t('ui.guard_enabled')} checked={v.unsaved_guard.enabled} disabled={!can} testid="ui-guard-enabled" def={UI_FEATURES_SEED.unsaved_guard.enabled} onChange={(on) => set('unsaved_guard', { enabled: on })} />
+        <Switch label={t('ui.guard_enabled')} disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />
         <div className="grid gap-1 sm:grid-cols-2">
           {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
-            <SwitchRow key={k} label={t(`ui.guard_${k}`)} hint={t(`ui.guard_${k}_hint`)} checked={v.unsaved_guard[k]} disabled={!can || !v.unsaved_guard.enabled} testid={`ui-guard-${k}`} def={UI_FEATURES_SEED.unsaved_guard[k]} onChange={(on) => set('unsaved_guard', { [k]: on })} />
+            <Switch label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
@@ -296,7 +296,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
           <p className="text-sm text-mute">{t('ui.my_day_note')}</p>
         </div>
-        <SwitchRow label={t('ui.my_day_enabled')} checked={v.my_day?.enabled !== false} disabled={!can} testid="ui-my-day-enabled" onChange={(on) => set('my_day', { ...v.my_day, enabled: on })} />
+        <Switch label={t('ui.my_day_enabled')} disabled={!can} data-testid="ui-my-day-enabled" checked={v.my_day?.enabled !== false} onChange={(e) => set('my_day', { ...v.my_day, enabled: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.my_day_change_days')}
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
