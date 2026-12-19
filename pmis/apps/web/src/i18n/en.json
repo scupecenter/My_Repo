@@ -16547,7 +16547,9 @@
     "in_force": "Changed",
     "export_download_days": "Days a finished export can be downloaded",
     "export_download_days_hint": "After this many days the stored export file is deleted and the row shows expired; start the export again for a new file.",
-    "unit_days": "days"
+    "unit_days": "days",
+    "template_blank_rows": "Validated blank rows in a generated template",
+    "template_blank_rows_hint": "A generated register template formats and validates this many empty rows below the filled ones for typing and drop-downs; more rows can be typed but without the checks."
   },
   "sblock": {
     "title": "Sign-in block",

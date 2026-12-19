@@ -17,6 +17,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'prefill.max_rows': 5000,
   'prefill.max_sites': 5000,
   'export.max_rows': 100_000,
+  // 2774: the blank validated rows below the pre-filled ones of a generated register template
+  'template.blank_rows': 300,
   'idempotency.max_entries': 5000,
   'idempotency.retention_hours': 24,
   'login.ip_attempts': 10,
