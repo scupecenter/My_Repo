@@ -123,15 +123,21 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     expect(draft.body.status).toBe('ready_to_issue');
     expect((await support.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'approve' })).status).toBe(403);
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'approve' })).body.status).toBe('ready_to_issue');
+    const draftRow = await db.query('SELECT status FROM pmo_assignment_drafts WHERE request_id = $1', [asg.id]);
+    expect(draftRow.rows[0].status).toBe('approved');
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'issue' })).body.status).toBe('issued');
     const letter = await pmo.api.call('get', `/pmo-requests/${asg.id}/letter`);
+    // the letter does not leak to an actor with no relation to the request
+    expect((await outsider.api.call('get', `/pmo-requests/${asg.id}/letter`)).status).toBe(404);
+    const outsiderList = await outsider.api.call('get', '/pmo-requests');
+    expect((outsiderList.body as J[]).some((r) => r.site_id === siteId)).toBe(false);
     expect(letter.body.letter_text).toContain('issued by the PMO');
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
     // closing reflected on the plan row and completed the cycle
     const row = await db.query(
       `SELECT r.requests_state, p.cycle_completed_at FROM daily_plan_rows r JOIN daily_plans p ON p.id = r.plan_id
        WHERE p.region_id = $1 AND p.plan_date = $2 AND r.site_id = $3`, [REGION, DATE, siteId]);
-    expect(row.rows[0].requests_state).toBe('closed_pmo');
+    expect(row.rows[0].requests_state).toBe('closed');
     expect(row.rows[0].cycle_completed_at).toBeTruthy();
     const events = await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [asg.id]);
     expect(events.rows[0].n).toBeGreaterThanOrEqual(4);
@@ -145,5 +151,44 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
       { 'if-match': `"${cur.body.version}"` });
     expect(put.status).toBe(200);
     expect(put.body.version).toBe(cur.body.version + 1);
+  });
+
+  it('specialist eligibility combines the role assignment with the request project scope (#1257)', async () => {
+    const scoped = await db.query(
+      `SELECT count(*)::int n FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'user_role_assignments'
+         AND column_name IN ('all_projects', 'project_scope_enforced')`);
+    const covers = async (project: string) => (await db.query(
+      'SELECT public.pmo_cycle_is_specialist_for($1, $2, $3) AS ok', [dispatcher.user.id, 'vehicle', project])).rows[0].ok;
+    expect(await covers(projectId)).toBe(true);
+    if (scoped.rows[0].n !== 2) return; // 12312 not landed yet: the role rule alone applies
+    const code = `PMO${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const other = (await db.query('INSERT INTO projects (code, name_en) VALUES ($1, $2) RETURNING id',
+      [code, `Project ${code} (synthetic)`])).rows[0].id;
+    const asg = await db.query(
+      `SELECT ua.id FROM user_role_assignments ua JOIN roles r ON r.id = ua.role_id
+       WHERE ua.user_id = $1 AND r.code = 'FLEET_DISPATCHER'`, [dispatcher.user.id]);
+    expect(asg.rows.length).toBe(1);
+    await db.query(
+      `BEGIN;
+       INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ('${asg.rows[0].id}', '${other}')
+         ON CONFLICT DO NOTHING;
+       UPDATE user_role_assignments SET project_scope_enforced = true, all_projects = false WHERE id = '${asg.rows[0].id}';
+       COMMIT;`);
+    try {
+      // named for the other project only: not the specialist of this project's request,
+      // neither in the list nor in a transition
+      expect(await covers(projectId)).toBe(false);
+      expect(await covers(other)).toBe(true);
+      const list = await dispatcher.api.call('get', '/pmo-requests');
+      expect((list.body as J[]).some((r) => r.site_id === siteId)).toBe(false);
+      const vehicle = ((await pmo.api.call('get', '/pmo-requests')).body as J[])
+        .find((r) => r.site_id === siteId && r.kind === 'vehicle') as J;
+      expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).toBe(403);
+    } finally {
+      await db.query('UPDATE user_role_assignments SET project_scope_enforced = false WHERE id = $1', [asg.rows[0].id]);
+      await db.query('DELETE FROM user_role_assignment_projects WHERE assignment_id = $1', [asg.rows[0].id]);
+    }
+    expect(await covers(projectId)).toBe(true);
   });
 });

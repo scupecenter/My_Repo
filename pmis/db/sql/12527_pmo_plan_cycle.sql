@@ -107,8 +107,11 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('CREATE POLICY rls_select ON public.%I FOR SELECT USING (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
   END LOOP;
 END $$;
@@ -167,6 +170,52 @@ BEGIN
   RETURN false;
 END $$;
 
+-- Specialist eligibility for one request: the role assignment and the request's own project
+-- scope together, on the same assignment row, consuming the #1257 project dimension
+-- (12312: all_projects / project_scope_enforced / user_role_assignment_projects, the same
+-- semantics as its pmo_financial_advisor_ids door). An assignment named for project A only
+-- is not the specialist of a project B request, in the list or in a transition; assignments
+-- whose project scope was never set through the idm doors keep the role rule (no silent
+-- retroactive loss). Before 12312 lands the columns do not exist and the role rule alone
+-- applies; the branch is planned lazily, so creation never depends on 12312.
+CREATE OR REPLACE FUNCTION public.pmo_cycle_assignment_covers(p_user uuid, p_code text, p_project uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF p_user IS NULL OR p_code IS NULL THEN RETURN false; END IF;
+  IF to_regclass('public.user_role_assignment_projects') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'user_role_assignments'
+                      AND column_name IN ('all_projects', 'project_scope_enforced')
+                    GROUP BY table_name HAVING count(*) = 2) THEN
+    RETURN public.pmo_cycle_has_role(p_user, p_code);
+  END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
+    JOIN public.users u ON u.id = ua.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+    WHERE ua.user_id = p_user AND r.code = p_code
+      AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())
+      AND (p_project IS NULL OR NOT ua.project_scope_enforced OR ua.all_projects
+           OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects ap
+                      WHERE ap.assignment_id = ua.id AND ap.project_id = p_project)));
+END $$;
+
+-- The specialist of a request of this kind in this project: the named assignee of the
+-- settings when one is named, else any holder of the routed role -- either way the same
+-- assignment must cover the request's project (the advance FIN_OFFICER fallback included).
+CREATE OR REPLACE FUNCTION public.pmo_cycle_is_specialist_for(p_user uuid, p_kind text, p_project uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.pmo_cycle_cfg(); named uuid; role_code text;
+BEGIN
+  named := nullif(cfg -> 'assignees' ->> p_kind, '')::uuid;
+  IF named IS NOT NULL AND p_user IS DISTINCT FROM named THEN RETURN false; END IF;
+  role_code := cfg -> 'routing' ->> p_kind;
+  IF public.pmo_cycle_assignment_covers(p_user, role_code, p_project) THEN RETURN true; END IF;
+  IF p_kind = 'advance' AND role_code = 'FIN_ADVISOR' AND NOT public.pmo_cycle_advisor_exists() THEN
+    RETURN public.pmo_cycle_assignment_covers(p_user, 'FIN_OFFICER', p_project);
+  END IF;
+  RETURN false;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.pmo_cycle_is_pmo(p_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.pmo_cycle_has_role(p_user, public.pmo_cycle_cfg() ->> 'pmo_approver_role')
@@ -202,6 +251,14 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The site is not in this plan.')); END IF;
   IF NOT (public.app_user_is_system_admin(actor) OR public.dp_holds(actor, p_region, 'entry')) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need data entry on the plan of this region.'));
+  END IF;
+  IF coalesce((p_body ->> 'advance')::boolean, false)
+     AND coalesce(nullif(p_body ->> 'advance_amount', '')::numeric, 0) <= 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/advance_amount', 'required', 'A custody advance needs its amount.')));
+  END IF;
+  IF (coalesce((p_body ->> 'advance')::boolean, false) OR coalesce((p_body ->> 'assignment')::boolean, false))
+     AND (CASE WHEN jsonb_typeof(p_body -> 'engineer_user_ids') = 'array' THEN jsonb_array_length(p_body -> 'engineer_user_ids') ELSE 0 END) = 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/engineer_user_ids', 'required', 'A custody advance or an assignment names its engineer.')));
   END IF;
   INSERT INTO public.daily_plans (region_id, plan_date, created_by, updated_by)
   VALUES (p_region, p_date, actor, actor)
@@ -366,8 +423,8 @@ BEGIN
   SELECT * INTO req FROM public.pmo_requests WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The PMO request does not exist.')); END IF;
   prev := req.state;
-  is_spec := (req.executor_id IS NOT NULL AND actor = req.executor_id)
-             OR (req.executor_id IS NULL AND public.pmo_cycle_is_specialist(actor, req.kind));
+  is_spec := ((req.executor_id IS NULL OR actor = req.executor_id)
+              AND public.pmo_cycle_is_specialist_for(actor, req.kind, req.project_id));
   is_pmo := public.pmo_cycle_is_pmo(actor) OR public.app_user_is_system_admin(actor);
 
   IF p_action = 'complete' THEN
@@ -386,8 +443,9 @@ BEGIN
      WHERE id = p_id RETURNING * INTO req;
   ELSIF p_action = 'submit_draft' THEN
     IF req.kind <> 'assignment' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an assignment request carries a draft.')); END IF;
-    IF NOT (is_spec OR public.pmo_cycle_has_role(actor, 'PROJ_SUPPORT') OR public.pmo_cycle_has_role(actor, 'PMO_COORDINATOR')
-            OR public.pmo_cycle_has_role(actor, 'PMO_ANALYST')) THEN
+    IF NOT (is_spec OR public.pmo_cycle_assignment_covers(actor, 'PROJ_SUPPORT', req.project_id)
+            OR public.pmo_cycle_assignment_covers(actor, 'PMO_COORDINATOR', req.project_id)
+            OR public.pmo_cycle_assignment_covers(actor, 'PMO_ANALYST', req.project_id)) THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the PMO position chosen for the draft prepares it.'));
     END IF;
     IF p_body IS NULL OR btrim(p_body) = '' THEN
@@ -403,7 +461,7 @@ BEGIN
   ELSIF p_action = 'approve' THEN
     IF NOT is_pmo THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the PMO approves the assignment.')); END IF;
     IF prev <> 'ready_to_issue' OR req.approved_at IS NOT NULL THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'No submitted draft waits for PMO approval.')); END IF;
-    UPDATE public.pmo_assignment_drafts SET state = 'ready_to_issue', approved_by = actor, approved_at = clock_timestamp(), updated_at = clock_timestamp()
+    UPDATE public.pmo_assignment_drafts SET status = 'approved', approved_by = actor, approved_at = clock_timestamp(), updated_at = clock_timestamp()
      WHERE request_id = p_id;
     UPDATE public.pmo_requests SET state = 'ready_to_issue', approved_by = actor, approved_at = clock_timestamp(), updated_at = clock_timestamp()
      WHERE id = p_id RETURNING * INTO req;
@@ -451,7 +509,7 @@ BEGIN
     WHERE (p_status IS NULL OR r.state = p_status) AND (p_kind IS NULL OR r.kind = p_kind)
       AND (public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
            OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
-           OR public.pmo_cycle_is_specialist(actor, r.kind)
+           OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
            OR public.dp_holds(actor, r.region_id, 'entry'))), '[]'::jsonb);
 END $$;
 
@@ -462,7 +520,11 @@ BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.pmo_requests WHERE id = p_id;
   SELECT * INTO d FROM public.pmo_assignment_drafts WHERE request_id = p_id;
-  IF r.id IS NULL OR d.id IS NULL OR d.letter_text IS NULL THEN
+  IF r.id IS NULL OR d.id IS NULL OR d.letter_text IS NULL
+     OR NOT (public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
+             OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
+             OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
+             OR public.dp_holds(actor, r.region_id, 'entry')) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No issued assignment letter for this request.'));
   END IF;
   RETURN jsonb_build_object('request_id', p_id, 'letter_text', d.letter_text, 'issued_by', d.issued_by, 'issued_at', d.issued_at);
@@ -470,16 +532,25 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_requests_dashboard() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid := public.app_actor();
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN jsonb_build_object(
-    'by_status', coalesce((SELECT jsonb_object_agg(state, n) FROM (SELECT state, count(*)::int n FROM public.pmo_requests GROUP BY state) s), '{}'::jsonb),
+  IF actor IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- counts only over the requests visible to the caller (the list predicate):
+  -- the PMO/admin count everything, nobody else counts another project's requests.
+  RETURN (WITH visible AS (
+      SELECT * FROM public.pmo_requests r
+      WHERE public.app_user_is_system_admin(actor) OR public.pmo_cycle_is_pmo(actor)
+         OR r.requester_id = actor OR r.executor_id = actor OR r.engineer_user_id = actor
+         OR public.pmo_cycle_is_specialist_for(actor, r.kind, r.project_id)
+         OR public.dp_holds(actor, r.region_id, 'entry'))
+    SELECT jsonb_build_object(
+    'by_status', coalesce((SELECT jsonb_object_agg(state, n) FROM (SELECT state, count(*)::int n FROM visible GROUP BY state) s), '{}'::jsonb),
     'by_kind_status', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', kind, 'status', state, 'count', n))
-      FROM (SELECT kind, state, count(*)::int n FROM public.pmo_requests GROUP BY kind, state) s), '[]'::jsonb),
-    'at_financial_advisor', (SELECT count(*)::int FROM public.pmo_requests WHERE kind = 'advance' AND state = 'in_preparation'),
-    'at_car_dispatcher', (SELECT count(*)::int FROM public.pmo_requests WHERE kind = 'vehicle' AND state = 'in_preparation'),
-    'drafts_waiting_pmo', (SELECT count(*)::int FROM public.pmo_requests WHERE kind = 'assignment' AND state = 'ready_to_issue' AND approved_at IS NULL),
-    'closed_today', (SELECT count(*)::int FROM public.pmo_requests WHERE state = 'closed_pmo' AND closed_at::date = current_date));
+      FROM (SELECT kind, state, count(*)::int n FROM visible GROUP BY kind, state) s), '[]'::jsonb),
+    'at_financial_advisor', (SELECT count(*)::int FROM visible WHERE kind = 'advance' AND state = 'in_preparation'),
+    'at_car_dispatcher', (SELECT count(*)::int FROM visible WHERE kind = 'vehicle' AND state = 'in_preparation'),
+    'drafts_waiting_pmo', (SELECT count(*)::int FROM visible WHERE kind = 'assignment' AND state = 'ready_to_issue' AND approved_at IS NULL),
+    'closed_today', (SELECT count(*)::int FROM visible WHERE state = 'closed_pmo' AND closed_at::date = current_date)));
 END $$;
 
 -- ------------------------------------------------------------------ 7. routing settings door (item 18 part)
@@ -519,7 +590,8 @@ END $$;
 -- ------------------------------------------------------------------ 8. grants, data reset, audit
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'pmo_cycle_cfg()','pmo_cycle_has_role(uuid,text)','pmo_cycle_advisor_exists()','pmo_cycle_is_specialist(uuid,text)','pmo_cycle_is_pmo(uuid)',
+    'pmo_cycle_cfg()','pmo_cycle_has_role(uuid,text)','pmo_cycle_advisor_exists()','pmo_cycle_is_specialist(uuid,text)','pmo_cycle_assignment_covers(uuid,text,uuid)',
+    'pmo_cycle_is_specialist_for(uuid,text,uuid)','pmo_cycle_is_pmo(uuid)',
     'pmo_cycle_notify(uuid,text,text,text,integer)','pmo_cycle_event(uuid,text,text,text)',
     'dp_set_row_needs(integer,date,uuid,jsonb)','pmo_cycle_generate(uuid)','pmo_cycle_on_lock()',
     'dp_generate_requests(integer,date)','pmo_cycle_reflect(public.pmo_requests)',
@@ -529,14 +601,17 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY[
+  FOREACH f IN ARRAY ARRAY[
       'dp_set_row_needs(integer,date,uuid,jsonb)','dp_generate_requests(integer,date)',
       'pmo_request_transition(uuid,text,text,text)','pmo_requests_json(text,text)','pmo_assignment_letter(uuid)',
       'pmo_requests_dashboard()','pmo_cycle_settings_json()','admin_set_pmo_cycle_settings(jsonb,text,integer)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
-    END LOOP;
-  END IF;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
 END $$;
 
 DO $$ DECLARE def text; BEGIN

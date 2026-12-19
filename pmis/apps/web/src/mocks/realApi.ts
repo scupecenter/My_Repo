@@ -2771,14 +2771,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-requests'],
   ['get', '/pmo-requests/:id/letter'],
   ['get', '/pmo-requests/dashboard'],
-  ['get', '/pmo-requests/status'],
   ['get', '/settings/pmo-cycle'],
   ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
   ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
-  ['post', '/pmo-requests'],
   ['post', '/pmo-requests/:id/transition'],
-  ['post', '/pmo-requests/settings'],
-  ['post', '/pmo-requests/transition'],
   ['put', '/settings/pmo-cycle'],
 ] as const;
 

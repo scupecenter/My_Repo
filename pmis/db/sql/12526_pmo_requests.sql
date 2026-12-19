@@ -55,11 +55,13 @@ BEGIN
     EXECUTE format('CREATE POLICY rls_update ON %I FOR UPDATE USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', t);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO %s', t,
-        CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
-             THEN 'sham_app, pmis_app'
-             WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app' ELSE 'pmis_app' END);
+    -- no direct app-role access: reads/writes go through the checked SECURITY
+    -- DEFINER doors of 12527 only (specialist/PMO guards, project visibility).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON %I FROM sham_app', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t);
     END IF;
   END LOOP;
 END $$;
