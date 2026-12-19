@@ -55,6 +55,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 12620 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
