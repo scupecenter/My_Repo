@@ -106,7 +106,7 @@ def snag_ok(f, c):
     return ('OR(AND(' + V(f) + '="Yes",' + V(c) + '="Yes"),AND(' + V(f) + '="N/A",' + V(c) + '="N/A"))')
 
 
-CWSCOPE = ('cOrd_SiteID,$B{r},cOrd_Scope,"<>GECOL",cOrd_Scope,"<>*Dismantle",cOrd_Scope,"<>TE Installation",'
+CWSCOPE = ('cOrd_SiteID,$B{r},cOrd_Scope,"<>Grid power",cOrd_Scope,"<>*Dismantle",cOrd_Scope,"<>TE Installation",'
            'cOrd_Scope,"<>ST*",cOrd_OrderStatus,"<>Cancelled",cOrd_OrderStatus,"<>Rejected"')
 
 
@@ -126,7 +126,7 @@ def first_order(field, test):
             '*(cOrd_OrderStatus<>"Cancelled")*(cOrd_OrderStatus<>"Rejected"),0),0))&"","")')
 
 
-CW_TEST = '(cOrd_Scope<>"GECOL")*(cOrd_Scope<>"TE Installation")*(cOrd_Scope<>"CW Dismantle")*(cOrd_Scope<>"TE Dismantle")*(cOrd_Scope<>"STA")*(cOrd_Scope<>"ST")'
+CW_TEST = '(cOrd_Scope<>"GRID_POWER")*(cOrd_Scope<>"TE Installation")*(cOrd_Scope<>"CW Dismantle")*(cOrd_Scope<>"TE Dismantle")*(cOrd_Scope<>"STA")*(cOrd_Scope<>"ST")'
 TE_TEST = '(cOrd_Scope="TE Installation")'
 
 BASELINE = {"AV": "PRECWCompletion", "BO": "CWCompletion", "BY": "SiteRFI", "CT": "TECompletion",

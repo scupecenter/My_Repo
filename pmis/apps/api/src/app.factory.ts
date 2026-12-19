@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { json, raw } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { legacyRegisterNames } from './common/legacy-register-names';
 import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -47,6 +48,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   app.use(requestIdMiddleware);
+  app.use(legacyRegisterNames);
   app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());

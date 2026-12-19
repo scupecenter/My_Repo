@@ -15,7 +15,7 @@ Contract 0.15.407, migration 0564 (mirror `db/sql/563_daily_plan_template.sql`).
 - Audit: each row is audited by the door; the file adds `daily_plan.template_import`. Rejections go to the System Log.
 - Settings: no new setting; the template follows the Daily Plan settings (columns and region scope) through the doors. Data reset: no new table, no change.
 - Other registers: Daily Plan is not a register; its columns are auto-filled from sites, tasks, procurement and permits, so only manual overrides are typed in the file.
-- Sub-streams: Permits sub-streams (CW, TE, ACQ, OM) share the one `TPL-PERMITS` (the permit type column carries every active type); Procurement-HLC is covered by `TPL-HLC`. A test checks both are listed, versioned and downloadable and that the permit type column lists every active type.
+- Sub-streams: Permits sub-streams (CW, TE, ACQ, OM) share the one `TPL-PERMITS` (the permit type column carries every active type); Procurement-OPTICAL-FIBER is covered by `TPL-OPTICAL-FIBER`. A test checks both are listed, versioned and downloadable and that the permit type column lists every active type.
 
 ## Not in this PR
 Layer 1 (locks 0103, History, Claim/Triage for Warehouse and Daily Plan) has its own spec PRs: #495, #508, #501.

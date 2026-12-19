@@ -30,7 +30,7 @@ const codesOf = (body: {
 describe("F20 dashboard settings (contract 0.15.24)", () => {
   it("reads the seed with the catalogue defaults, writes admin-only, validates, versions and audits", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
 
     const cur = await admin.api.call("get", "/settings/dashboard");
     expect(cur.status).toBe(200);
@@ -196,7 +196,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("health index bands (contract 0.15.435): reads the default, admin-only write, order and range rules, version, audit, history untouched", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/health-bands");
     expect(cur.status).toBe(200);
     expect(cur.body.green).toBe(85);
@@ -243,7 +243,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("weekly snapshot day (contract 0.15.430): reads the default Thursday, admin-only write, range rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
     expect(cur.status).toBe(200);
     expect(cur.body.weekday).toBe(4);
@@ -284,7 +284,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("tab activities (contract 0.15.1220): reads the defaults, admin-only write, code rules, audit, and the CW tab figure follows the list", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/tab-activities");
     expect(cur.status).toBe(200);
     expect(cur.body.cw).toEqual(["A2", "A4"]);
@@ -318,7 +318,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("progress figure colours (contract 0.15.432): nothing on by default, admin-only write, order and range rules, audit, the 10-KPI catalogue untouched", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/progress-rag");
     expect(cur.status).toBe(200);
     const items = cur.body.items as { code: string; enabled: boolean; green: number; amber: number; default_green: number }[];
@@ -374,7 +374,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("settings change log (contract 0.15.433): read only, scope rule, rights, shows the audited saves", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     expect((await g.entry.api.call("get", "/settings/change-log?scope=dashboard")).status).toBe(403);
     const bad = await admin.api.call("get", "/settings/change-log?scope=sites");
     expect(bad.status).toBe(422);
@@ -402,7 +402,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("forecast window (contract 0.15.431): reads the default 4, admin-only write, range rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/forecast-window");
     expect(cur.status).toBe(200);
     expect(cur.body.weeks).toBe(4);
@@ -443,7 +443,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("forecast method (contract 0.15.474): reads the default mean, admin-only write, value rule, audit, stored snapshots untouched", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/forecast-method");
     expect(cur.status).toBe(200);
     expect(cur.body.method).toBe("mean");
@@ -479,7 +479,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("outbound notifications (contract 0.15.475): off by default, admin-only, https and secret rules, audit without the secret, no delivery while off", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/integrations/outbound");
     expect(cur.status).toBe(200);
     expect(cur.body.enabled).toBe(false);
@@ -534,7 +534,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
 
   it("curve source (contract 0.15.1190): reads the default snapshots, admin-only write, value rule, audit, progress curve from task data", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/curve-source");
     expect(cur.status).toBe(200);
     expect(cur.body.source).toBe("snapshots");

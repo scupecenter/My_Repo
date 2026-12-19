@@ -11,8 +11,8 @@ the owner, 2026-11-29 12:50: both hard-coded lists of the Settings audit become 
   `PUT /settings/party-type-map` (System Admin or `admin.settings` edit for all regions, reason, If-Match) adds or changes rows;
   audited as `party_type_map_update`. A row is never deleted: a mapping that should not apply is pointed at `other`, the same
   fallback an unmapped type gets. The door normalizes the source with `p4b_norm`, like the engine.
-- The seven party types themselves (`cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, `other`) stay code: they
-  drive the GECOL / HLC reads, the order eligibility and the delay attribution. Only labels (through the Company Type list) and
+- The seven party types themselves (`cw_contractor`, `te_vendor`, `grid_power`, `optical_fiber`, `supplier`, `landlord`, `other`) stay code: they
+  drive the Grid power / Optical fiber reads, the order eligibility and the delay attribution. Only labels (through the Company Type list) and
   new mappings are editable. Team types are already the Settings list `TeamType` (register field `contractors.team_type`) and the
   internal team types of Settings > Contractors; the `TeamKind` of a site or an order is engine semantics and stays fixed.
 - Screen: Settings > Contractors > Party type map. EN/AR.

@@ -156,7 +156,7 @@ UPDATE sla_rules SET pending_confirmation = false WHERE pending_confirmation;
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE sla_rule_set_items SET end_ref = 'hlc.in_service_date';
+UPDATE sla_rule_set_items SET end_ref = 'optical_fiber.in_service_date';
 -- @end
 
 -- @case P1-18

@@ -82,7 +82,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON region_aliases, role_aliases, master_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON team_specializations, team_scope_match_groups, external_team_specializations, external_party_contracts, external_party_type_map, contractor_rules FROM sham_app, pmis_app;
 REVOKE ALL ON team_scope_checks, contractor_alerts_sent FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_parties, external_teams FROM sham_app, pmis_app;  -- 0061 (Q110): parties and teams are the projection of approved Contractors records only (the API never wrote them)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON hlc_pr_links, hlc_legacy_migrations FROM sham_app, pmis_app;  -- 0063: the HLC record <-> purchase request links (Q150) only through hlc_set_pr_links (and the new-version copy), the legacy HLC migration links (Q139) only through hlc_legacy_to_drafts
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON optical_fiber_pr_links, optical_fiber_legacy_migrations FROM sham_app, pmis_app;  -- 0063: the Optical fiber record <-> purchase request links (Q150) only through optical_fiber_set_pr_links (and the new-version copy), the legacy Optical fiber migration links (Q139) only through optical_fiber_legacy_to_drafts
 -- 0065 (P10): saved views and drafts only through sv_save, sv_set_active, sv_transfer, sv_import, dr_save and dr_discard (audited); sham_app reads
 -- its own rows only (row security), the shared views of others only through sv_list / sv_get, with hidden columns stripped
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_views, saved_view_targets, saved_view_versions, user_drafts, saved_view_region_targets FROM sham_app, pmis_app;  -- 0115 (F3): the regions of a shared view only through sv_save

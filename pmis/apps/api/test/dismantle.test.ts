@@ -83,7 +83,7 @@ describe("enable and list", () => {
 
     // permission denied: a caller who holds another module only
     const other = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });

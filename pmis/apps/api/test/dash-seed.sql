@@ -21,7 +21,7 @@ BEGIN
     lvl := i % 11;
     code_ := p_prefix || '-' || lpad(i::text, 5, '0');
     lateish := (i % 100) < p_late_pct;
-    INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_gecol_power, scope_hlc_fiber, scope_te_full, updated_at)
+    INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_grid_power, scope_optical_fiber, scope_te_full, updated_at)
     VALUES (code_, 'Site ' || code_, reg, wf, CASE WHEN i % 10 = 0 THEN 'expansion' ELSE 'new_build' END::"DeliveryScenario",
             CASE WHEN i % 37 = 0 THEN 'cancelled' ELSE 'in_progress' END::"OverallStatus", 'yes', 'yes', 'yes', 'yes', 'yes', now()) RETURNING id INTO sid;
     -- stage s is done on day (today - (11 - s) * 7 - 3)

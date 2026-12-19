@@ -14,7 +14,7 @@ describe('B3: prefill a new record from the context', () => {
     await signIn('pm');
     const u = userEvent.setup();
     const m = siteMeta(0);
-    register('gecol', `?record=new&site=${siteIdOf(0)}&site_code=${encodeURIComponent(m.code)}`);
+    register('grid_power', `?record=new&site=${siteIdOf(0)}&site_code=${encodeURIComponent(m.code)}`);
     // the flagged column fills from the site's latest record and is marked prefilled
     await waitFor(() => expect(screen.getByTestId('reg-field-remark')).toHaveValue('Crew Bravo stable'));
     expect(screen.getByTestId('reg-prefilled-remark')).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('B3: prefill a new record from the context', () => {
 
   it('a new record without a site in the URL does not prefill', async () => {
     await signIn('pm');
-    register('gecol', '?record=new');
+    register('grid_power', '?record=new');
     expect(await screen.findByTestId('reg-field-remark')).toHaveValue('');
   });
 });

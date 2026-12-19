@@ -228,24 +228,24 @@ TEAM = [
     Col("Status", dv="TeamStatus", w=8, nm="cTeam_Status"),
 ]
 
-# ------------------------------------------------------------- GECOL (D50) / HLC (D52)
-ORDER_FIRST = ('IFERROR(INDEX(cOrd_{f},MATCH(1,INDEX((cOrd_SiteID=[[Site ID]])*(cOrd_Scope="GECOL")'
+# ------------------------------------------------------------- Grid power (D50) / Optical fiber (D52)
+ORDER_FIRST = ('IFERROR(INDEX(cOrd_{f},MATCH(1,INDEX((cOrd_SiteID=[[Site ID]])*(cOrd_Scope="GRID_POWER")'
                '*(cOrd_OrderStatus<>"Cancelled"),0),0))&"","")')
 PWR = [
     num(),
     Col("Site ID", dv="SiteIDs", w=11),
     Col("Site Name", "calc", T("=" + NAME), w=16),
     Col("Region", "calc", T("=" + REGION), w=12),
-    Col("GECOL PR No.", "calc", T('=IF([[Site ID]]="","",' + ORDER_FIRST.format(f="PRNo") + ')'), w=11),
-    Col("GECOL Contractor", "calc", T('=IF([[Site ID]]="","",' + ORDER_FIRST.format(f="Contractor") + ')'), w=14),
+    Col("Grid power PR No.", "calc", T('=IF([[Site ID]]="","",' + ORDER_FIRST.format(f="PRNo") + ')'), w=11),
+    Col("Grid power Contractor", "calc", T('=IF([[Site ID]]="","",' + ORDER_FIRST.format(f="Contractor") + ')'), w=14),
     dcol("Survey Date"),
     dcol("Layout Received"),
     dcol("Layout Approved"),
-    dcol("GECOL Notice Date"),
+    dcol("Grid power Notice Date"),
     dcol("MOS Date"),
     dcol("Installation Finish Date"),
     dcol("AAT Acceptance Date"),
-    dcol("GECOL Docs Approval Date"),
+    dcol("Grid power Docs Approval Date"),
     Col("Meter No.", w=11),
     dcol("Power-On Date (Meter Charging)"),
     dcol("Billing Conversion Date"),
@@ -261,7 +261,7 @@ FIB = [
     Col("Site ID", dv="SiteIDs", w=11),
     Col("Site Name", "calc", T("=" + NAME), w=16),
     Col("Region", "calc", T("=" + REGION), w=12),
-    Col("HLC Request No.", w=11),
+    Col("Optical fiber Request No.", w=11),
     dcol("Request Date"),
     Col("Fiber Uplink (Exchange / Post)", w=16),
     Col("Fiber Status", dv="FiberStatus", w=12),

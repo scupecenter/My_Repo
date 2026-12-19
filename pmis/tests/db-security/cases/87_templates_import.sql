@@ -47,11 +47,11 @@ UPDATE template_versions SET is_current = false;
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-INSERT INTO template_definitions (template_id, name, target_entity) VALUES ('TPL-FORGED', 'Forged', 'gecol');
+INSERT INTO template_definitions (template_id, name, target_entity) VALUES ('TPL-FORGED', 'Forged', 'grid_power');
 -- @end
 
 -- @case TI-06
--- @title Alice changes the header checksum of the GECOL template
+-- @title Alice changes the header checksum of the Grid power template
 -- @category templates
 -- @actor ALICE
 -- @region 1
@@ -74,7 +74,7 @@ SELECT tpl_sync_all();
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied for function
-SELECT reg_save_record('gecol', NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, false, '{{BATCH_ROW_BEN}}'::uuid);
+SELECT reg_save_record('grid_power', NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, false, '{{BATCH_ROW_BEN}}'::uuid);
 -- @end
 
 -- @case TI-09
@@ -92,9 +92,9 @@ SELECT reg_transition_record(gen_random_uuid(), 1, 'approve', NULL, true, '{{BAT
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 import_not_allowed
-SELECT imp_stage_batch('TPL-GECOL',
-  (SELECT d.current_version FROM template_definitions d WHERE d.template_id = 'TPL-GECOL'),
-  (SELECT v.header_checksum FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-GECOL' AND v.is_current),
+SELECT imp_stage_batch('TPL-GRID-POWER',
+  (SELECT d.current_version FROM template_definitions d WHERE d.template_id = 'TPL-GRID-POWER'),
+  (SELECT v.header_checksum FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-GRID-POWER' AND v.is_current),
   'x.xlsx', 'x', NULL, '[]'::jsonb);
 -- @end
 
@@ -104,7 +104,7 @@ SELECT imp_stage_batch('TPL-GECOL',
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 outdated_version
-SELECT imp_stage_batch('TPL-GECOL', 0, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
+SELECT imp_stage_batch('TPL-GRID-POWER', 0, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
 -- @end
 
 -- @case TI-12
@@ -113,15 +113,15 @@ SELECT imp_stage_batch('TPL-GECOL', 0, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 checksum_mismatch
-SELECT imp_stage_batch('TPL-GECOL',
-  (SELECT d.current_version FROM template_definitions d WHERE d.template_id = 'TPL-GECOL'), repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
+SELECT imp_stage_batch('TPL-GRID-POWER',
+  (SELECT d.current_version FROM template_definitions d WHERE d.template_id = 'TPL-GRID-POWER'), repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
 -- @end
 
 -- @case TI-13
 -- @title An anonymous session stages a file
 -- @category templates
 -- @expect error 42501 no signed-in actor
-SELECT imp_stage_batch('TPL-GECOL', 1, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
+SELECT imp_stage_batch('TPL-GRID-POWER', 1, repeat('0', 64), 'x.xlsx', 'x', NULL, '[]'::jsonb);
 -- @end
 
 -- @case TI-14

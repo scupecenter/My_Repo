@@ -34,7 +34,7 @@ async function seed(n: number, prefix: string): Promise<string[]> {
   const r = await db.query(`
     WITH wf AS (SELECT id FROM workflow_definitions WHERE version = 1),
     s AS (
-      INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_gecol_power, scope_hlc_fiber, scope_te_full, updated_at)
+      INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, scope_site_adaption, scope_grid_power, scope_optical_fiber, scope_te_full, updated_at)
       SELECT $1 || '-' || lpad(i::text, 4, '0'), 'Upload site ' || i, ${R}, (SELECT id FROM wf), 'new_build', 'in_progress', 'yes', 'yes', 'yes', 'yes', 'yes', now()
       FROM generate_series(1, $2::int) i RETURNING id, site_code),
     t AS (

@@ -76,7 +76,7 @@ describe('POST /exports/master with site_pack', () => {
   it('refuses the site pack together with parts, a view or regions, and a part the caller may not export', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
     expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id }, parts: ['sites'] })).status).toBe(422);
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, parts: ['gecol'] } })).status).toBe(403);
+    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, parts: ['grid_power'] } })).status).toBe(403);
   });
 
   it('audits the start with the site id', async () => {

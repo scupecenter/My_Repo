@@ -35,7 +35,7 @@ export interface Team {
   key: string;
 }
 
-/** One entry, one review and one approve holder of the register row in a region, and a site there (GECOL and HLC scope on). */
+/** One entry, one review and one approve holder of the register row in a region, and a site there (Grid power and Optical fiber scope on). */
 export async function team(app: NestExpressApplication, db: PgClient, key: string, module: string, region: number): Promise<Team> {
   const entry = await actor(app, db, { level: 'entry', grants: G(module, 'view', 'create', 'edit'), regions: [region], modules: null });
   const review = await actor(app, db, { level: 'review', grants: G(module, 'view'), regions: [region], modules: null });
@@ -44,7 +44,7 @@ export async function team(app: NestExpressApplication, db: PgClient, key: strin
   await regCell(db, key, region, 'review', { user: [review.user.id] });
   await regCell(db, key, region, 'approve', { user: [approve.user.id] });
   const site = await makeSite(db, region, { prefix: 'REG' });
-  await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1`, [site.id]);
+  await db.query(`UPDATE sites SET scope_grid_power = 'yes', scope_optical_fiber = 'yes' WHERE id = $1`, [site.id]);
   return { entry, review, approve, site, region, key };
 }
 
@@ -65,10 +65,10 @@ export async function withHolders<T extends { status: number; body?: unknown }>(
   return res;
 }
 
-/** The same team on another site of the region (GECOL and HLC have one logical record per site). */
+/** The same team on another site of the region (Grid power and Optical fiber have one logical record per site). */
 export async function otherSite(db: PgClient, t: Team): Promise<Team> {
   const site = await makeSite(db, t.region, { prefix: 'REG' });
-  await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1`, [site.id]);
+  await db.query(`UPDATE sites SET scope_grid_power = 'yes', scope_optical_fiber = 'yes' WHERE id = $1`, [site.id]);
   return { ...t, site };
 }
 
@@ -81,10 +81,10 @@ export const patch = (api: Api, key: string, id: string, version: number, body: 
   api.call('patch', recPath(key, id), body, { 'If-Match': `"${version}"` });
 
 export const PROC = { scope: 'CW', delivery: 'Outsourced', pr_no: 'PR-1001', pr_date: '2026-01-05', order_status: 'Open' };
-export const GECOL = { pr_no: 'GP-1', request_date: '2026-01-05' };
-/** Migration 0042: the HLC register holds execution only (the request is a Procurement record of scope HLC, HLC_PR). */
-export const HLC = { link_received_date: '2026-01-05', fiber_status: 'Exchange' };
-export const HLC_PR = { scope: 'HLC', delivery: 'Outsourced', pr_no: 'HPR-1', pr_date: '2026-01-05', hlc_approval_date: '2026-01-12', order_status: 'Open' };
+export const GRID_POWER = { pr_no: 'GP-1', request_date: '2026-01-05' };
+/** Migration 0042: the Optical fiber register holds execution only (the request is a Procurement record of scope Optical fiber, OPTICAL_FIBER_PR). */
+export const OPTICAL_FIBER = { link_received_date: '2026-01-05', fiber_status: 'Exchange' };
+export const OPTICAL_FIBER_PR = { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'HPR-1', pr_date: '2026-01-05', optical_fiber_approval_date: '2026-01-12', order_status: 'Open' };
 export const PERMIT_CW = { permit_type: 'Access - CW', status: 'Approved', valid_from: '2025-12-01', valid_to: '2034-12-31' };
 
 /** Creates a record as the team's entry holder and returns its body. */

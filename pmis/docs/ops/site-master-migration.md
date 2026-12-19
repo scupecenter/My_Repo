@@ -52,7 +52,7 @@ The load reads lists and settings. In this order, before the first upload:
 
 1. Apply the run with "Create the sites that are not in Workspace from the Master" ticked. The sites are created first (25 per transaction); the
    screen shows the progress. A stopped run keeps the sites created so far and can be applied again.
-2. Choose the historical load option "registers" so the register sheets (RF & Design, Acquisition, Permission Log, As-Built, GECOL, HLC, PR-PO and the
+2. Choose the historical load option "registers" so the register sheets (RF & Design, Acquisition, Permission Log, As-Built, Grid power, Optical fiber, PR-PO and the
    others in the file) are entered too. Historical dates go through the one-time, time-boxed historical-load waiver (System Admin only).
 3. Do not apply a second file over the first before step 7 is signed off.
 4. If the run stops or reports failures, do not retry by hand: read the run's result, fix the cause, apply again. The apply is safe to repeat; an

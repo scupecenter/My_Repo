@@ -28,9 +28,9 @@ describe('party type map (LS-5)', () => {
     const r = await api.call('get', '/settings/party-type-map');
     expect(r.status).toBe(200);
     expect(r.headers['etag']).toBeTruthy();
-    expect((r.body.party_types as string[]).sort()).toEqual(['cw_contractor', 'gecol', 'hlc', 'landlord', 'other', 'supplier', 'te_vendor']);
+    expect((r.body.party_types as string[]).sort()).toEqual(['cw_contractor', 'grid_power', 'landlord', 'optical_fiber', 'other', 'supplier', 'te_vendor']);
     const map = r.body.map as { source: string; party_type: string }[];
-    expect(map.find((m) => m.source === 'gecol')?.party_type).toBe('gecol');
+    expect(map.find((m) => m.source === 'gridpower')?.party_type).toBe('grid_power');
     // every active Company Type of the Settings list has a row
     const cts = r.body.company_types as string[];
     for (const ct of cts) {
@@ -54,7 +54,7 @@ describe('party type map (LS-5)', () => {
     const r = await api.call('get', '/settings/party-type-map');
     const bad = await api.call('put', '/settings/party-type-map', { reason: 'LS-5 test: unknown type', map: [{ source: 'zzbad', party_type: 'not_a_type' }] }, { 'if-match': r.headers['etag'] as string });
     expect(bad.status).toBe(422);
-    const dup = await api.call('put', '/settings/party-type-map', { reason: 'LS-5 test: duplicate', map: [{ source: 'Gecol', party_type: 'gecol' }, { source: 'GECOL', party_type: 'other' }] }, { 'if-match': r.headers['etag'] as string });
+    const dup = await api.call('put', '/settings/party-type-map', { reason: 'LS-5 test: duplicate', map: [{ source: 'Grid power', party_type: 'grid_power' }, { source: 'GRID_POWER', party_type: 'other' }] }, { 'if-match': r.headers['etag'] as string });
     expect(dup.status).toBe(422);
   });
 });

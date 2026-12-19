@@ -55,6 +55,10 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 7500 | generic_register_names | #2836 |
+| 7501 | fiber_power_source | #2836 |
+| 8869 | grid_power_warn_duplicates | #2836 |
+| 9366 | delay_party_generic_names | #2836 |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
@@ -132,6 +136,7 @@ migrations are documented exceptions below, not renames.
 | 9698 | pmo_audit_packages | #3915 |
 | 9699 | pmo_roadmap_lessons_benefits_portal | #3915 |
 | 9732 | connect_mobile | main |
+| 9777 | optical_fiber_ready_notice | #2836 |
 | 9780 | integration_field_ownership | #3862 |
 | 9787 | deliverables_acceptance_document | main |
 | 9788 | integration_health_lag | main |
@@ -375,3 +380,4 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 99990 | grid_power_optical_fiber_forward_fix | #2836 |

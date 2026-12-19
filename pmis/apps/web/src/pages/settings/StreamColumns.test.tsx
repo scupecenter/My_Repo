@@ -20,7 +20,7 @@ describe('Settings > Registers > Columns lists the Site Master streams', () => {
 
   it('keeps the register view for a register key', async () => {
     await signIn('pm');
-    at('gecol');
+    at('grid_power');
     expect(await screen.findByTestId('regcols-table')).toBeInTheDocument();
     expect(screen.queryByTestId('stream-columns-cw')).toBeNull();
   });

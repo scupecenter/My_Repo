@@ -116,13 +116,13 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
     ],
     by_category: [
       { code: 'Fiber', label_en: 'Fiber', label_ar: 'الألياف', count: sc(7, f), sites: sc(6, f) },
-      { code: 'Power', label_en: 'Power / GECOL', label_ar: 'الكهرباء / GECOL', count: sc(5, f), sites: sc(4, f) },
+      { code: 'Power', label_en: 'Power / Grid power', label_ar: 'الكهرباء / الشبكة الكهربائية', count: sc(5, f), sites: sc(4, f) },
       { code: 'Civil', label_en: 'Civil works / Tower', label_ar: 'الأعمال المدنية / البرج', count: sc(3, f), sites: sc(3, f) },
       { code: null, label_en: null, label_ar: null, count: sc(2, f), sites: sc(2, f) },
     ],
     by_reason: [
       { code: 'Uplink Site Not Ready', label_en: 'Uplink Site Not Ready', label_ar: 'موقع الـ Uplink غير جاهز', count: sc(6, f), sites: sc(5, f) },
-      { code: 'Waiting GECOL', label_en: 'Waiting for GECOL (power)', label_ar: 'بانتظار GECOL (الكهرباء)', count: sc(4, f), sites: sc(4, f) },
+      { code: 'Waiting Grid power', label_en: 'Waiting for Grid power (power)', label_ar: 'بانتظار الشبكة الكهربائية (الكهرباء)', count: sc(4, f), sites: sc(4, f) },
       { code: 'Material Not Delivered', label_en: 'Material or equipment not delivered', label_ar: 'مواد أو معدات لم تصل', count: sc(3, f), sites: sc(3, f) },
     ],
     age_buckets: [{ key: '0_7' as const, count: 8 }, { key: '8_15' as const, count: 6 }, { key: '16_30' as const, count: 6 }, { key: 'over_30' as const, count: 3 }],
@@ -205,14 +205,14 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
       draft: true, total_late_working_days: 412, attributed_working_days: 30, unattributed_working_days: 382, attributed_pct: 7.28, unattributed_pct: 92.72, data_gap_working_days: 6,
       proposed_working_days: 9, proposals_count: 1, pending_party_count: 0, overlapping_periods: 0, periods_supported: true, suspended_working_days: 12, period_working_days: 30, periods_count: 3,
       items: [
-        { party: 'gecol', kind: 'period' as const, period_party: 'gecol' as const, external_party_id: null, party_type: null, data_gap: false, suggested_party: null, late_tasks: 3, late_working_days: 30, share_pct: 7.28 },
+        { party: 'grid_power', kind: 'period' as const, period_party: 'grid_power' as const, external_party_id: null, party_type: null, data_gap: false, suggested_party: null, late_tasks: 3, late_working_days: 30, share_pct: 7.28 },
         { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: false, suggested_party: { name: 'A&T Global', kind: 'external' as const, external_party_id: '00000000-0000-4000-8000-0000000000c1', party_type: 'te_vendor' }, late_tasks: 41, late_working_days: 190, share_pct: 46.12 },
         { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: false, suggested_party: { name: 'cw_contractor', kind: 'default_type' as const, external_party_id: null, party_type: 'cw_contractor' }, late_tasks: 22, late_working_days: 98, share_pct: 23.79 },
         { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: false, suggested_party: null, late_tasks: 19, late_working_days: 70, share_pct: 16.99 },
-        { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: false, suggested_party: { name: 'gecol', kind: 'default_type' as const, external_party_id: null, party_type: 'gecol' }, late_tasks: 2, late_working_days: 18, share_pct: 4.37 },
+        { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: false, suggested_party: { name: 'grid_power', kind: 'default_type' as const, external_party_id: null, party_type: 'grid_power' }, late_tasks: 2, late_working_days: 18, share_pct: 4.37 },
         { party: 'unattributed', kind: 'unattributed' as const, period_party: null, data_gap: true, suggested_party: null, late_tasks: 1, late_working_days: 6, share_pct: 1.46 },
       ],
-      scorecard: [{ party: 'gecol', period_party: 'gecol' as const, external_party_id: null, party_type: null, late_tasks: 3, late_working_days: 30 }],
+      scorecard: [{ party: 'grid_power', period_party: 'grid_power' as const, external_party_id: null, party_type: null, late_tasks: 3, late_working_days: 30 }],
     },
     regions: {
       items: rs.map((r) => ({

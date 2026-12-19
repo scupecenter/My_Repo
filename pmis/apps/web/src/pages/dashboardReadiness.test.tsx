@@ -18,23 +18,23 @@ describe('Dashboard ops: power and fiber readiness card (0.15.201, item 4)', () 
     // the first render of the whole Dashboard is slow under CI load (1000 ms default is not enough)
     const card = await screen.findByTestId('dash-ops-readiness', {}, { timeout: 8000 });
     expect(card).toHaveTextContent('Power and fiber readiness');
-    expect(screen.getByTestId('dash-gecol-in-scope')).toHaveTextContent('18');
-    expect(screen.getByTestId('dash-gecol-done')).toHaveTextContent('9');
-    expect(screen.getByTestId('dash-gecol-no-record')).toHaveTextContent('2');
-    expect(screen.getByTestId('dash-gecol-headline')).toHaveTextContent('3');
-    expect(screen.getByTestId('dash-gecol-aging-bucket-over_30')).toHaveTextContent('2');
-    expect(screen.getByTestId('dash-hlc-in-scope')).toHaveTextContent('21');
-    expect(screen.getByTestId('dash-hlc-done')).toHaveTextContent('12');
-    expect(screen.getByTestId('dash-hlc-headline')).toHaveTextContent('2');
-    expect(screen.getByTestId('dash-hlc-aging-bucket-d0_7')).toHaveTextContent('3');
+    expect(screen.getByTestId('dash-grid-power-in-scope')).toHaveTextContent('18');
+    expect(screen.getByTestId('dash-grid-power-done')).toHaveTextContent('9');
+    expect(screen.getByTestId('dash-grid-power-no-record')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-grid-power-headline')).toHaveTextContent('3');
+    expect(screen.getByTestId('dash-grid-power-aging-bucket-over_30')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-optical-fiber-in-scope')).toHaveTextContent('21');
+    expect(screen.getByTestId('dash-optical-fiber-done')).toHaveTextContent('12');
+    expect(screen.getByTestId('dash-optical-fiber-headline')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-optical-fiber-aging-bucket-d0_7')).toHaveTextContent('3');
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/settings/dashboard" element={<DashboardSettings />} /></Routes>, { route: '/settings/dashboard' });
-    expect(await screen.findByTestId('dsettings-row-pmo-ops_gecol_hlc')).toBeInTheDocument();
-    expect(screen.getByTestId('dsettings-row-cw-ops_gecol_hlc')).toBeInTheDocument();
-    expect(screen.getByTestId('dsettings-row-te-ops_gecol_hlc')).toBeInTheDocument();
-    expect(screen.getByTestId('dsettings-shown-pmo-ops_gecol_hlc')).toBeChecked();
+    expect(await screen.findByTestId('dsettings-row-pmo-ops_grid_power_optical_fiber')).toBeInTheDocument();
+    expect(screen.getByTestId('dsettings-row-cw-ops_grid_power_optical_fiber')).toBeInTheDocument();
+    expect(screen.getByTestId('dsettings-row-te-ops_grid_power_optical_fiber')).toBeInTheDocument();
+    expect(screen.getByTestId('dsettings-shown-pmo-ops_grid_power_optical_fiber')).toBeChecked();
   }, 30_000);
 });

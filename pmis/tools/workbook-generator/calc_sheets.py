@@ -110,7 +110,7 @@ def AND(*a):
 
 
 # helper (source date) columns at the end of the SLA sheet
-CWCRIT = ('cOrd_SiteID,Master!$B{m},cOrd_Scope,"<>GECOL",cOrd_Scope,"<>*Dismantle",cOrd_Scope,'
+CWCRIT = ('cOrd_SiteID,Master!$B{m},cOrd_Scope,"<>Grid power",cOrd_Scope,"<>*Dismantle",cOrd_Scope,'
           '"<>TE Installation",cOrd_Scope,"<>ST*",cOrd_OrderStatus,"<>Cancelled",cOrd_OrderStatus,"<>Rejected"')
 
 
@@ -126,11 +126,11 @@ def _lk(name, keyname):
 HELPERS = [
     ("CW PR Date", _blank0("_xlfn.MINIFS(cOrd_PRDate," + CWCRIT + ")")),
     ("CW PO / WO Date", _blank0("_xlfn.MAXIFS(cOrd_POWODate," + CWCRIT + ")")),
-    ("GECOL PR Date", _blank0('_xlfn.MINIFS(cOrd_PRDate,cOrd_SiteID,Master!$B{m},cOrd_Scope,"GECOL",'
+    ("Grid power PR Date", _blank0('_xlfn.MINIFS(cOrd_PRDate,cOrd_SiteID,Master!$B{m},cOrd_Scope,"GRID_POWER",'
                               'cOrd_OrderStatus,"<>Cancelled")')),
-    ("GECOL Installation Finish", _lk("cPwr_InstallationFinishDate", "cPwr_SiteID")),
-    ("HLC Request Date", _lk("cFib_RequestDate", "cFib_SiteID")),
-    ("HLC Installation Date", _lk("cFib_InstallationDate", "cFib_SiteID")),
+    ("Grid power Installation Finish", _lk("cPwr_InstallationFinishDate", "cPwr_SiteID")),
+    ("Optical fiber Request Date", _lk("cFib_RequestDate", "cFib_SiteID")),
+    ("Optical fiber Installation Date", _lk("cFib_InstallationDate", "cFib_SiteID")),
     ("Search Ring Received", _lk("cRF_SearchRingReceivedDate", "cRF_SiteID")),
     ("First SAR", _blank0("_xlfn.MINIFS(cAcq_CandidateSubmittedDateSAR,cAcq_SiteID,Master!$B{m},"
                           "cAcq_CandidateSubmittedDateSAR,\">0\")")),
@@ -172,9 +172,9 @@ STEPS = [
     ("B-11", "Site Adaption", "CW MOS → CW Actual End", "Adaption only", 4, 8, mref("AZ"), mref("BN"), ADAPT),
     ("B-13", "CW PAC", "CW Completion Date → CW PAC Actual", "CW scope", 1, 3, mref("BP"), mref("BV"), CW),
     ("B-15", "FAC", "CW DLP End → CW FAC Actual", "CW scope", 3, 10, mref("FB"), mref("FE"), CW),
-    ("C-2", "GECOL (Power)", "GECOL PR Date → GECOL Installation Finish", "GECOL = Yes", 7, 10, H(2), H(3),
+    ("C-2", "Grid power (Power)", "Grid power PR Date → Grid power Installation Finish", "Grid power = Yes", 7, 10, H(2), H(3),
      'Master!$AC{m}="Yes"'),
-    ("C-4", "HLC (Fiber)", "HLC Request Date → HLC Installation Date", "HLC = Yes", 7, 10, H(4), H(5),
+    ("C-4", "Optical fiber (Fiber)", "Optical fiber Request Date → Optical fiber Installation Date", "Optical fiber = Yes", 7, 10, H(4), H(5),
      'Master!$AD{m}="Yes"'),
     ("RFI", "Site RFI", "RFI Readiness → Site RFI", "RFI applies; not Cold / Hot Swap", 1, 1,
      mref("BQ"), mref("BZ"), AND(RFI, "NOT(" + SWAP + ")")),
@@ -331,8 +331,8 @@ def build_sla(wb, names):
 
 
 # ---------------------------------------------------------------- Baseline
-LINKS = [("B01", "Site Release", "CW PR / WO", 0, 1), ("B02", "CW PR / WO", "GECOL PR", 0, 1),
-         ("B03", "CW PR / WO", "HLC Request", 0, 1), ("B04", "DN Approved", "TE Dispatch Complete", 0, 1),
+LINKS = [("B01", "Site Release", "CW PR / WO", 0, 1), ("B02", "CW PR / WO", "Grid power PR", 0, 1),
+         ("B03", "CW PR / WO", "Optical fiber Request", 0, 1), ("B04", "DN Approved", "TE Dispatch Complete", 0, 1),
          ("B05", "TE PAC", "KPI Acceptance", 1, 5), ("B06", "TE DLP End", "TE FAC", 3, 10),
          ("B07", "Last FAC / HOTO", "Final Closure", 1, 3)]
 MS9 = ["PRE-CW Completion", "CW Completion", "Site RFI", "TE Completion", "On-Air", "TE PAC",
