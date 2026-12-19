@@ -4,6 +4,25 @@
  */
 
 export interface paths {
+    "/import-intake/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a spreadsheet, classify its tables and put the names in the review queue
+         * @description 0.15.1636. One .xlsx as the form field `file`. Each table is classified by the rules of `imports.inbox`; a table that matches no rule, or only below the minimum score, is left out with the reason. `dry=1` returns the plan and stages nothing. Links nothing and accepts nothing: the names wait in the queue for a reviewer. Needs templates edit for all regions (the same as the queue).
+         */
+        post: operations["inboxImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -821,6 +840,29 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
+    "/settings/imports/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules of the file inbox (imports.inbox)
+         * @description 0.15.1636. Every signed-in user may read it.
+         */
+        get: operations["getImportsInbox"];
+        /**
+         * Change the rules of the file inbox (reason, If-Match, audited)
+         * @description 0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/users/{user_id}/org": {
         parameters: {
             query?: never;
@@ -17054,6 +17096,44 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
+        ImportsInbox: {
+            enabled: boolean;
+            min_score: number;
+            rules: components["schemas"]["ImportsInboxRule"][];
+            defaults: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        ImportsInboxInput: {
+            enabled: boolean;
+            min_score: number;
+            rules: components["schemas"]["ImportsInboxRule"][];
+            reason: string;
+        ImportsInboxRule: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            words: string[];
+        IntakeInboxResult: {
+            dry: boolean;
+            batch: string;
+            tables: {
+                sheet: string;
+                header_row: number;
+                /** @enum {string|null} */
+                kind: "site" | "contractor" | "user" | null;
+                column: string | null;
+                score: number;
+                names: number;
+                rows: number;
+                /** @enum {string|null} */
+                skipped_reason: "no_rule_matched" | "below_min_score" | "no_values" | null;
+            }[];
+            staged: components["schemas"]["IntakeStageResult"][];
         LinkFillField: {
             code: string;
             label_en: string;
@@ -32061,6 +32141,27 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getImportsInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -32083,6 +32184,70 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    inboxImportIntake: {
+        parameters: {
+            query?: {
+                dry?: "0" | "1" | "true" | "false";
+                batch?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The plan of each table and, unless `dry`, the counts staged per kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeInboxResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    setImportsInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsInboxInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
     setMyNotificationPrefs: {
         parameters: {
             query?: never;

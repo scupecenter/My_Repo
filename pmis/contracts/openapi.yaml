@@ -645,6 +645,34 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /import-intake/inbox:
+    post:
+      tags: [templates]
+      operationId: inboxImportIntake
+      summary: Read a spreadsheet, classify its tables and put the names in the review queue
+      description: '0.15.1636. One .xlsx as the form field `file`. Each table is classified by the rules of `imports.inbox`; a table that matches no rule, or only below the minimum score, is left out with the reason. `dry=1` returns the plan and stages nothing. Links nothing and accepts nothing: the names wait in the queue for a reviewer. Needs templates edit for all regions (the same as the queue).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: dry, in: query, required: false, schema: {type: string, enum: ['0', '1', 'true', 'false']}}
+      - {name: batch, in: query, required: false, schema: {type: string, maxLength: 80}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '200':
+          description: The plan of each table and, unless `dry`, the counts staged per kind.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeInboxResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -1722,6 +1750,48 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/imports/inbox:
+    get:
+      tags: [settings]
+      operationId: getImportsInbox
+      summary: The rules of the file inbox (imports.inbox)
+      description: '0.15.1636. Every signed-in user may read it.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsInbox
+      summary: Change the rules of the file inbox (reason, If-Match, audited)
+      description: '0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      x-db-path: admin_set_imports_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -26224,6 +26294,56 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
+    ImportsInbox:
+      type: object
+      description: '0.15.1636. The setting `imports.inbox`.'
+      required: [enabled, min_score, rules, defaults, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        rules: { type: array, items: { $ref: '#/components/schemas/ImportsInboxRule' } }
+        defaults: { type: object, additionalProperties: true }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ImportsInboxInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, min_score, rules, reason]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        rules: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/ImportsInboxRule' } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ImportsInboxRule:
+      type: object
+      additionalProperties: false
+      required: [kind, words]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        words: { type: array, minItems: 1, maxItems: 50, items: { type: string, minLength: 1, maxLength: 60 } }
+    IntakeInboxResult:
+      type: object
+      required: [dry, batch, tables, staged]
+      properties:
+        dry: { type: boolean }
+        batch: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [sheet, header_row, kind, column, score, names, rows, skipped_reason]
+            properties:
+              sheet: { type: string }
+              header_row: { type: integer }
+              kind: { type: [string, 'null'], enum: [site, contractor, user, null] }
+              column: { type: [string, 'null'] }
+              score: { type: integer }
+              names: { type: integer }
+              rows: { type: integer }
+              skipped_reason: { type: [string, 'null'], enum: [no_rule_matched, below_min_score, no_values, null] }
+        staged: { type: array, items: { $ref: '#/components/schemas/IntakeStageResult' } }
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
