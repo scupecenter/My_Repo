@@ -57,11 +57,13 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
     -- no direct app-role access: reads/writes go through the checked SECURITY
     -- DEFINER doors of 12527 only (specialist/PMO guards, project visibility).
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON %I FROM sham_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t);
+    -- One dual REVOKE naming sham_app and pmis_app together (app_grants.sql
+    -- grants sham_app directly, so a pmis_app-only REVOKE leaves its grant);
+    -- the role list is built from pg_roles so a missing role cannot fail it.
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE ALL ON %I FROM %s', t,
+        (SELECT string_agg(rolname, ', ' ORDER BY rolname)
+           FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
     END IF;
   END LOOP;
 END $$;
