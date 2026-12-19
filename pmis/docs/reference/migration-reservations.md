@@ -347,3 +347,4 @@ historical exceptions so the gate can run on any tree.
 | 9970 | ai_visual_late_binding | #3811 (late binding for 12234: ai_calls FK, feature check, registry rows, union shared functions) |
 | 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
 | 9799 | rollout_one_plan | #3916 |
+| 12610 | pmo_unification_risks_change | #3032 (PMO register unification decision 397, items 13+15 risks and change control) |
