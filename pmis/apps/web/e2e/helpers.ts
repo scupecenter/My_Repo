@@ -20,6 +20,10 @@ export async function login(page: Page, account: DemoAccount) {
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
   await page.getByTestId('login-submit').click();
+  // Wait until sign-in has settled (the identifier box leaves the page: dashboard,
+  // two-factor step, forced password change or pending screen). Navigating right
+  // after the click can abort the sign-in request and land back on /login.
+  await expect(page.getByTestId('login-identifier')).toBeHidden({ timeout: 30_000 });
 }
 
 /** Answers the step-up dialog of a local session with the account's password. */
