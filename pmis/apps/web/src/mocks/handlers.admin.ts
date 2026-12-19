@@ -26,7 +26,7 @@ const now = () => new Date().toISOString();
 const prof = (u: MockUser) => (u.local ? { name_en: u.local.display_name, name_ar: u.local.display_name, email: u.local.email, phone: u.local.phone } : byId(u.employee_id));
 export const uref = (u: MockUser) => (u.local ? { id: u.local.id, display_name: u.local.display_name, ...(u.employee_id ? { employee_id: u.employee_id } : {}) } : ref(u.employee_id));
 /** Direct manager and department of a user (0.4.0). */
-export const orgOf = (u: MockUser) => {
+const orgOf = (u: MockUser) => {
   const id = uref(u).id, o = O(), mgr = o.managers[id] ? A().users.find((x) => uref(x).id === o.managers[id]) : undefined, d = o.departments.find((x) => x.id === o.deptOf[id]);
   return { manager: mgr ? uref(mgr) : null, department: d ? { id: d.id, code: d.code, name_en: d.name_en, name_ar: d.name_ar } : null };
 };
@@ -57,7 +57,10 @@ const profileBody = (p: MockProfile) => ({
 });
 
 /** Scheduled Master exports (contract 0.15.99): demo rows. */
-type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+type MockSchedule = { id: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec: { parts?: string[]; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }; enabled: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown>; retries?: number; created_at: string; last_started_at: string | null; last_job_id: string | null; last_error: string | null; next_due_at: string; due: boolean };
+/** Calendar settings and delivery subscriptions (11712): demo state, subscriptions off by default. */
+const CAL_SETTINGS = { calendar_enabled: true, subscriptions_enabled: false, max_subscriptions_per_user: 20, conflict_threshold: 3, weekend_days: [5, 6], digest_enabled: true, default_send_time: 8, allowed_formats: ['csv', 'pdf', 'xlsx'], allowed_channels: ['in_app', 'mail', 'both'], holidays: [] as string[], holiday_policy: 'flag', missed_alert_hours: 24, schedule_version_mode: 'follow', version: 1, can_edit: true };
+const SUBS: Record<string, unknown>[] = [];
 /** The switch for unattended scheduled exports (contract 0.15.584), default OFF. */
 const UNATTENDED = { enabled: false, version: 1 };
 const SCHEDULES: MockSchedule[] = [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Weekly Master', cadence: 'weekly', weekday: 1, spec: {}, enabled: true, created_at: '2026-11-20T08:00:00.000Z', last_started_at: null, last_job_id: null, last_error: null, next_due_at: '2026-11-30T22:00:00.000Z', due: true }];
@@ -274,10 +277,11 @@ export const adminHandlers = [
         { key: 'issues', name_en: 'Issue Log', actions: op },
         { key: 'risks', name_en: 'Risk Register', actions: op },
         { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+        { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
         { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
       ],
       actions: [...op, 'administer'],
-      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
+      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
     });
   }),
   http.get(`${B}/permission-profiles`, ({ request }) => {
@@ -627,9 +631,9 @@ export const adminHandlers = [
   http.get(`${B}/exports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SCHEDULES }); }),
   http.put(`${B}/exports/schedules`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean; mail?: boolean; unattended?: boolean };
-    const row = { id: b.id ?? crypto.randomUUID(), name: b.name, cadence: b.cadence, ...(b.weekday !== undefined ? { weekday: b.weekday } : {}), ...(b.day_of_month !== undefined ? { day_of_month: b.day_of_month } : {}),
-      spec: b.spec ?? {}, enabled: b.enabled !== false, mail: b.mail === true, unattended: b.unattended === true, created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: false };
+    const b = (await request.json()) as { id?: string; name: string; cadence: string; weekday?: number; day_of_month?: number; spec?: { parts?: string[] }; enabled?: boolean; mail?: boolean; unattended?: boolean; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; alert?: Record<string, unknown> };
+    const row: MockSchedule = { id: b.id ?? crypto.randomUUID(), name: b.name, cadence: b.cadence, ...(b.weekday !== undefined ? { weekday: b.weekday } : {}), ...(b.day_of_month !== undefined ? { day_of_month: b.day_of_month } : {}),
+      spec: b.spec ?? {}, enabled: b.enabled !== false, mail: b.mail === true, unattended: b.unattended === true, send_time: b.send_time ?? 8, kind: b.kind ?? 'report', recipients: b.recipients ?? [], deleted: b.deleted === true, ...(b.alert ? { alert: b.alert } : {}), created_at: new Date().toISOString(), last_started_at: null, last_job_id: null, last_error: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString(), due: b.deleted !== true };
     const i = SCHEDULES.findIndex((x) => x.id === row.id); if (i >= 0) SCHEDULES[i] = row; else SCHEDULES.push(row);
     return HttpResponse.json({ items: SCHEDULES });
   }),
@@ -643,6 +647,42 @@ export const adminHandlers = [
     return HttpResponse.json({ enabled: UNATTENDED.enabled, updated_at: new Date().toISOString(), updated_by: null, version: UNATTENDED.version, can_edit: true }, { headers: { ETag: `"${UNATTENDED.version}"` } });
   }),
   http.delete(`${B}/exports/schedules/:id`, ({ params }) => { const g = guard(); if (g) return g; const i = SCHEDULES.findIndex((x) => x.id === params.id); if (i >= 0) SCHEDULES.splice(i, 1); return HttpResponse.json({ items: SCHEDULES }); }),
+  http.post(`${B}/exports/schedules/test-send`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ job_id: crypto.randomUUID() }, { status: 202 }); }),
+  http.post(`${B}/exports/schedules/:id/transfer`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { new_owner_id?: string; reason?: string };
+    if (!b.new_owner_id || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A new owner and a reason are required');
+    const i = SCHEDULES.findIndex((x) => x.id === params.id); if (i >= 0) SCHEDULES.splice(i, 1);
+    return HttpResponse.json({ items: SCHEDULES });
+  }),
+  http.get(`${B}/exports/schedules/calendar`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const from = u.searchParams.get('from') ?? ''; const to = u.searchParams.get('to') ?? '';
+    const days: { date: string; weekend: boolean; holiday: boolean; load: number; occurrences: never[] }[] = [];
+    if (from && to) for (let d = Date.parse(`${from}T00:00:00Z`); d <= Date.parse(`${to}T00:00:00Z`); d += 86_400_000) {
+      const date = new Date(d).toISOString().slice(0, 10);
+      days.push({ date, weekend: CAL_SETTINGS.weekend_days.includes(new Date(d).getUTCDay()), holiday: CAL_SETTINGS.holidays.includes(date), load: 0, occurrences: [] });
+    }
+    return HttpResponse.json({ from, to, total: 0, days, conflicts: [], recipient_conflicts: [], missed: [] });
+  }),
+  http.get(`${B}/exports/calendar/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CAL_SETTINGS, { headers: { ETag: `"${CAL_SETTINGS.version}"` } }); }),
+  http.put(`${B}/exports/calendar/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    const { reason: _r, ...rest } = b; void _r;
+    Object.assign(CAL_SETTINGS, rest); CAL_SETTINGS.version += 1;
+    return HttpResponse.json(CAL_SETTINGS, { headers: { ETag: `"${CAL_SETTINGS.version}"` } });
+  }),
+  http.get(`${B}/exports/subscriptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SUBS }); }),
+  http.put(`${B}/exports/subscriptions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const row = { weekday: null, day_of_month: null, send_time: 8, format: 'pdf', channel: 'in_app', digest: false, layout_hash: null, paused: false, next_due: null, definition_version: null, version_mode: 'follow', ...b, id: (b.id as string) ?? crypto.randomUUID() };
+    const i = SUBS.findIndex((x) => x.id === row.id); if (i >= 0) SUBS[i] = row; else SUBS.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.delete(`${B}/exports/subscriptions/:id`, ({ params }) => { const g = guard(); if (g) return g; const i = SUBS.findIndex((x) => x.id === params.id); if (i >= 0) SUBS.splice(i, 1); return new HttpResponse(null, { status: 204 }); }),
   http.get(`${B}/exports/master`, () => {
     const g = guard(); if (g) return g;
     // Each poll moves a running job one step: queued -> running -> done.
@@ -685,7 +725,7 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['sms_connectors', 'SMS Connectors', 'موصلات الرسائل النصية', 'SMS Connectors'], ['calendar_connectors', 'Calendar Connectors', 'موصلات التقويم', 'Calendar Connectors'], ['site_daily_reports', 'Site Daily Report', 'التقرير اليومي للموقع', 'Site Daily Report'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
   ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['acceptance_tests', 'Acceptance Tests & Commissioning', 'اختبارات القبول والتشغيل', 'Acceptance Tests & Commissioning'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
@@ -710,9 +750,9 @@ function lastAdmin(u: MockUser) {
 const blocked = (d: ReturnType<typeof db>['admin']['deleted'][number]) =>
   A().users.some((u) => u.employee_id === d.employee_id) ? { path: '/employee_id', text: 'employee ID' } : A().users.some((u) => prof(u).email === d.email) ? { path: '/email', text: 'email' } : null;
 function deletedBody(d: ReturnType<typeof db>['admin']['deleted'][number]) {
-  const b = blocked(d), s = STAFF.find((x) => x.employee_id === d.employee_id);
+  const b = blocked(d);
   return { id: uid(d.employee_id), display_name: d.name_en, employee_id: d.employee_id, email: d.email, status: d.status, locale: 'en' as const, mfa_exempt: false, created_at: '2026-09-01T08:00:00Z', version: d.version,
-    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null, ...(s ? {} : {}) };
+    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null };
 }
 function delegationBody(d: ReturnType<typeof db>['admin']['delegations'][number]) {
   const t = Date.now(), from = Date.parse(d.valid_from), to = d.valid_to ? Date.parse(d.valid_to) : Infinity;

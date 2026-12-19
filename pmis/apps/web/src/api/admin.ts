@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
 import type {
@@ -45,7 +46,7 @@ export const useEligible = (from: string | undefined, q: string, enabled = true,
 export const usePicker = (q: string) =>
   useQuery({ queryKey: key('picker', q), enabled: q.trim().length >= 2, queryFn: () => api.get<Page<UserPickerItem>>('/users/picker', { query: { q: q.trim() } }).then((r) => r.items) });
 
-export const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
+const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
 export const useBulkAssign = () => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, BulkAssignRequest>({ mutationFn: bulkAssign, onSettled: () => refresh(qc, 'users', 'user', 'roles', 'assignments') });
@@ -148,7 +149,7 @@ export function useReplaceProfile() {
 
 export const useCreateRole = () => {
   const qc = useQueryClient();
-  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles') });
+  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments') });
 };
 export function useRolePatch() {
   const qc = useQueryClient();
@@ -161,7 +162,7 @@ export function useRolePatch() {
       return { rollback: () => qc.setQueryData(['roles'], before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'roles'),
+    onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments'), // a role's name and default profile show on user pages and assignment lists
   });
 }
 
@@ -172,6 +173,13 @@ export const useCreateGroup = () => {
 export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });
+};
+export const useSetMemberEnd = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { userId: string; ends_on: string | null; reason: string }>({
+    mutationFn: ({ userId, ...body }) => api.patch(`/groups/${groupId}/members/${userId}`, { body }),
+    onSettled: () => refresh(qc, 'group'),
+  });
 };
 export function useRemoveMember(groupId: string) {
   const qc = useQueryClient();
@@ -232,10 +240,7 @@ export function useReassign() {
     mutationFn: ({ req }) => api.post('/tasks/reassign', { idempotencyKey: crypto.randomUUID(), body: req }),
     onMutate: async ({ hide, req }) => {
       if (req.dry_run) return { rollback: () => {} };
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => !hide(a))));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
+      return hideAlerts<ReassignmentAlert>(qc, hide);
     },
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
@@ -274,6 +279,19 @@ export function useDecideAccessRequest() {
   });
 }
 
+interface RoleResponsibility { module_key: string; module_name_en: string; actions: string[]; screens: { key: string; name_en: string }[]; owner_role: { id: string; code: string; name_en: string } }
+interface RoleResponsibilities { role: Role; default_profile: { id: string; code: string; name_en: string } | null; responsibilities: RoleResponsibility[]; rights: string[]; capabilities: string[]; dashboard_tabs: string[] }
+/** K-4 (DAY1-18): the responsibilities of one role — its default profile's grants, each with its module and screens. */
+export const useRoleResponsibilities = (id: string | null) => useQuery({ queryKey: key('role-responsibilities', id), enabled: !!id, queryFn: () => api.get<RoleResponsibilities>(`/roles/${id}/responsibilities`) });
+/** K-4 (N-045, migration 10600): one call grants View on the request's module to a profile and marks the request granted. Needs the one-click-grant switch on. */
+export function useGrantAccessRequest() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; profile_id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/access-requests/${id}/grant`, { body }),
+    onSettled: () => refresh(qc, 'access-requests', 'unopenable-modules', 'profiles', 'assignments'),
+  });
+}
+
 export interface AccessRequestTexts { title: string; body: string; granted: string; declined: string; version: number }
 /** Settings texts of the access-request notices (System Admin only). Empty means the built-in default. */
 export const useAccessRequestTexts = (enabled: boolean) => useQuery({ queryKey: ['access-request-texts'], enabled, queryFn: () => api.get<AccessRequestTexts>('/access-requests/texts') });
@@ -283,6 +301,32 @@ export function useSaveAccessRequestTexts() {
     mutationFn: ({ version, body }) => api.put('/access-requests/texts', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['access-request-texts'] }),
   });
+}
+
+interface OneClickGrant { enabled: boolean; notify_requester: boolean; version: number }
+/** K-4 (N-045, migration 10600): the one-click grant switch, off by default (System Admin only). */
+export const useOneClickGrant = (enabled: boolean) => useQuery({ queryKey: ['one-click-grant'], enabled, queryFn: () => api.get<OneClickGrant>('/settings/one-click-grant') });
+export function useSaveOneClickGrant() {
+  const qc = useQueryClient();
+  return useMutation<OneClickGrant, ApiError, { version: number; body: Omit<OneClickGrant, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/one-click-grant', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['one-click-grant'] }),
+  });
+}
+
+interface RoleImpact { role: { id: string; code: string; name_en: string; is_active: boolean }; active_assignments: number; open_assignments: number; all_assignments: number; users: number; can_delete: boolean; can_disable: boolean }
+/** 12311: impact preview before deleting or disabling a position / permission profile. */
+export const useRoleImpact = (id: string | null) => useQuery({ queryKey: key('role-impact', id), enabled: !!id, queryFn: () => api.get<RoleImpact>(`/roles/${id}/impact`) });
+/** 12311: safe delete — the server refuses while the position/profile is still referenced. */
+export function useDeleteRole() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/roles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'roles', 'users', 'assignments') });
+}
+interface ProfileImpact { profile: { id: string; code: string; name_en: string; is_active: boolean }; grants: number; roles_default: number; active_assignments: number; users: number; field_rules: number; can_delete: boolean }
+export const useProfileImpact = (id: string | null) => useQuery({ queryKey: key('profile-impact', id), enabled: !!id, queryFn: () => api.get<ProfileImpact>(`/permission-profiles/${id}/impact`) });
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/permission-profiles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'profiles', 'roles', 'users', 'assignments') });
 }
 
 /** Delegation policy (12431): activation settings enforced on every delegation create. */

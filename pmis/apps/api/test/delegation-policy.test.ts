@@ -57,7 +57,16 @@ describe('delegation policy (12431)', () => {
     }
     expect(screen).toContain('deleg-policy');
     expect(screen).toContain('deleg-policy-test');
-    expect(screen).toContain('سياسة التفويض والإنابة');
-    expect(screen).toContain('اختبار جاف');
+    expect(screen).toContain("t('deleg.policy_title')");
+    const ar = read('apps/web/src/i18n/ar.json');
+    const en = read('apps/web/src/i18n/en.json');
+    for (const key of ['policy_title', 'policy_hint', 'policy_enabled', 'policy_max_days',
+      'policy_allow_full', 'policy_allow_redelegate', 'policy_notify', 'policy_reason',
+      'policy_saved', 'policy_save', 'policy_test_ok', 'policy_test', 'policy_reset_done', 'policy_reset']) {
+      expect(ar).toContain(`"${key}"`);
+      expect(en).toContain(`"${key}"`);
+    }
+    expect(ar).toContain('سياسة التفويض والإنابة');
+    expect(ar).toContain('اختبار جاف');
   });
 });

@@ -13,7 +13,7 @@ import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
 
-export const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
+const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
 const STATES = ['active', 'scheduled', 'expired', 'revoked', 'all'];
 
@@ -122,11 +122,10 @@ export function Delegation() {
   );
 }
 
-/** Delegation policy (12431): activation settings, dry-run test and reset. Text is ar/en inline
- *  through defaultValue so the policy is readable in both languages on this carrier. */
+/** Delegation policy (12431): activation settings, dry-run test and reset. Text is ar/en in the
+ *  i18n files under deleg.policy_* keys. */
 function PolicySection() {
-  const { t, i18n } = useTranslation();
-  const ar = i18n.language === 'ar';
+  const { t } = useTranslation();
   const toast = useToast();
   const q = useDelegationPolicy();
   const save = useSaveDelegationPolicy();
@@ -135,48 +134,45 @@ function PolicySection() {
   const [draft, setDraft] = useState<Partial<DelegationPolicy>>({});
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<string | null>(null);
-  const L = (en: string, arText: string) => (ar ? arText : en);
   if (!q.data) return null;
   const v = { ...q.data, ...draft };
   const set = (patch: Partial<DelegationPolicy>) => setDraft((d) => ({ ...d, ...patch }));
   const err = (e: unknown) => toast(errText(e as never, t), 'err');
   return (
     <div className="card mb-3 space-y-3 p-3" data-testid="deleg-policy">
-      <div><h3 className="font-semibold">{L('Delegation policy', 'سياسة التفويض والإنابة')}</h3>
-      <p className="text-sm text-mute">{L('These settings are enforced on every new delegation. The default keeps today’s behaviour.',
-        'تُفرض هذه الإعدادات على كل تفويض جديد. الافتراضي يبقي سلوك اليوم.')}</p></div>
+      <div><h3 className="font-semibold">{t('deleg.policy_title')}</h3>
+      <p className="text-sm text-mute">{t('deleg.policy_hint')}</p></div>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-enabled" checked={v.enabled}
-          onChange={(e) => set({ enabled: e.target.checked })} />{L('Enabled', 'مفعّلة')}</label>
-        <label>{L('Maximum days (empty = no limit)', 'أقصى مدة بالأيام (فارغ = بلا حد)')}
+          onChange={(e) => set({ enabled: e.target.checked })} />{t('deleg.policy_enabled')}</label>
+        <label>{t('deleg.policy_max_days')}
           <input className="input ms-1 w-24" type="number" min={1} max={3650} data-testid="deleg-policy-max-days"
             value={v.max_days ?? ''} onChange={(e) => set({ max_days: e.target.value === '' ? null : Number(e.target.value) })} /></label>
         <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-full" checked={v.allow_full}
-          onChange={(e) => set({ allow_full: e.target.checked })} />{L('Allow full delegation', 'السماح بالتفويض الكامل')}</label>
+          onChange={(e) => set({ allow_full: e.target.checked })} />{t('deleg.policy_allow_full')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-redelegate" checked={v.allow_redelegate}
-          onChange={(e) => set({ allow_redelegate: e.target.checked })} />{L('Allow re-delegation', 'السماح بإعادة التفويض')}</label>
+          onChange={(e) => set({ allow_redelegate: e.target.checked })} />{t('deleg.policy_allow_redelegate')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-notify" checked={v.notify_parties}
-          onChange={(e) => set({ notify_parties: e.target.checked })} />{L('Notify the delegate', 'إشعار المفوَّض')}</label>
+          onChange={(e) => set({ notify_parties: e.target.checked })} />{t('deleg.policy_notify')}</label>
       </div>
-      <label className="block text-sm">{L('Reason (required to save or reset)', 'السبب (إلزامي للحفظ والاستعادة)')}
+      <label className="block text-sm">{t('deleg.policy_reason')}
         <input className="input mt-1 w-full" data-testid="deleg-policy-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {result && <p className="text-sm" data-testid="deleg-policy-result">{result}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-accent" data-testid="deleg-policy-save" disabled={save.isPending || reason.trim().length < 3}
           onClick={() => save.mutate({ enabled: v.enabled, max_days: v.max_days, allow_full: v.allow_full,
             allow_redelegate: v.allow_redelegate, notify_parties: v.notify_parties, version: q.data.version, reason },
-            { onSuccess: () => { setDraft({}); toast(L('Delegation policy saved.', 'حُفظت سياسة التفويض.')); }, onError: err })}>
-          {L('Save policy', 'حفظ السياسة')}</button>
+            { onSuccess: () => { setDraft({}); toast(t('deleg.policy_saved')); }, onError: err })}>
+          {t('deleg.policy_save')}</button>
         <button type="button" className="btn" data-testid="deleg-policy-test" disabled={test.isPending}
           onClick={() => test.mutate({ scope: 'full', allow_redelegate: true, days: v.max_days },
-            { onSuccess: (r) => setResult(r.ok ? L('Dry run: a full delegation within the limit would pass. Nothing was created.',
-                'اختبار جاف: تفويض كامل ضمن الحد سيمر. لم يُنشأ شيء.')
+            { onSuccess: (r) => setResult(r.ok ? t('deleg.policy_test_ok')
               : r.reasons.join(' ')), onError: err })}>
-          {L('Dry-run test', 'اختبار جاف')}</button>
+          {t('deleg.policy_test')}</button>
         <button type="button" className="btn" data-testid="deleg-policy-reset" disabled={reset.isPending || reason.trim().length < 3}
           onClick={() => reset.mutate({ reason, version: q.data.version },
-            { onSuccess: () => { setDraft({}); toast(L('Delegation policy reset.', 'أُعيدت سياسة التفويض إلى الافتراضي.')); }, onError: err })}>
-          {L('Reset to default', 'استعادة الافتراضي')}</button>
+            { onSuccess: () => { setDraft({}); toast(t('deleg.policy_reset_done')); }, onError: err })}>
+          {t('deleg.policy_reset')}</button>
       </div>
     </div>
   );
