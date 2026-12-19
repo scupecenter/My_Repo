@@ -26579,6 +26579,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/perspectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One register, two perspectives for the procurement group
+         * @description Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on those domains is refused 403, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of.
+         */
+        get: operations["listRegisterPerspectives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields": {
         parameters: {
             query?: never;
@@ -72234,6 +72254,8 @@ export interface components {
         DashboardFilterTree: string;
         /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
         DashboardProjectPhase: string;
+        RegisterPerspective: "pmo" | "pmis";
+        RegisterProject: string;
         Limit: number;
         /** @description Opaque cursor from `page.next_cursor`. */
         Cursor: string;
@@ -117838,6 +117860,76 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listRegisterPerspectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            domain?: string;
+                            name_en?: string;
+                            name_ar?: string;
+                            register_key?: string | null;
+                            /** @enum {string} */
+                            source?: "register" | "bespoke";
+                            module_key?: string;
+                            record_types?: string[];
+                            perspectives?: {
+                                /** @enum {string} */
+                                perspective?: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope?: "portfolio" | "project-site";
+                                writes?: boolean;
+                                route?: string;
+                            }[];
+                        }[];
+                        classification: {
+                            register_key: string;
+                            module_key: string;
+                            name_en: string | null;
+                            name_ar: string | null;
+                            /** @enum {string} */
+                            class: "pmo-central" | "project-site" | "global-master";
+                            class_name_en: string;
+                            class_name_ar: string;
+                            perspectives: {
+                                /** @enum {string} */
+                                perspective: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope: "portfolio" | "project-site";
+                                writes: boolean;
+                                route: string;
+                            }[];
+                            project_filtered: boolean;
+                        }[];
+                        dashboard_report_scope: {
+                            surface: ("dashboard" | "reports")[];
+                            /** @enum {string} */
+                            perspective: "pmo" | "pmis";
+                            /** @enum {string} */
+                            scope: "authorized-projects" | "one-project";
+                            name_en: string;
+                            name_ar: string;
+                            writes: boolean;
+                            project_id: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getRegisterColumns: {
         parameters: {
             query?: never;
@@ -118997,6 +119089,8 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                perspective?: components["parameters"]["RegisterPerspective"];
+                project_id?: components["parameters"]["RegisterProject"];
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
