@@ -6,7 +6,7 @@ import { AccessService } from '../access/access.service';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 const columnSchema = z.object({ code: z.string().min(1).max(80), width: z.number().int().min(40).max(600) }).strict();
 const layoutSchema = z.object({
@@ -26,12 +26,12 @@ export interface ReportLayout { columns: ReportLayoutColumn[]; print_columns: Re
  */
 @Injectable()
 export class ReportLayoutService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   /** GET /exports/layouts/:report_key */
   async get(auth: AuthContext, reportKey: string): Promise<{ layout: ReportLayout | null }> {
     await this.access.requireModuleView(auth, 'reports');
-    const r = await this.db.tx.$queryRaw<{ j: ReportLayout | null }[]>(Prisma.sql`SELECT report_layout_get(${this.key(reportKey)}::text) AS j`);
+    const r = await this.door.queryRows<{ j: ReportLayout | null }[]>(Prisma.sql`SELECT report_layout_get(${this.key(reportKey)}::text) AS j`);
     return { layout: r[0]?.j ?? null };
   }
 
@@ -40,13 +40,13 @@ export class ReportLayoutService {
     await this.access.requireModuleView(auth, 'reports');
     const key = this.key(reportKey);
     const layout = parse(layoutSchema, raw);
-    await this.db.tx.$executeRaw`SAVEPOINT report_layout_save`;
+    await this.door.execute`SAVEPOINT report_layout_save`;
     try {
-      const r = await this.db.tx.$queryRaw<{ j: ReportLayout }[]>(Prisma.sql`SELECT report_layout_save(${key}::text, ${JSON.stringify(layout)}::jsonb) AS j`);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_layout_save`;
+      const r = await this.door.queryRows<{ j: ReportLayout }[]>(Prisma.sql`SELECT report_layout_save(${key}::text, ${JSON.stringify(layout)}::jsonb) AS j`);
+      await this.door.execute`RELEASE SAVEPOINT report_layout_save`;
       return { layout: r[0]!.j };
     } catch (e) {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_layout_save`;
+      await this.door.execute`ROLLBACK TO SAVEPOINT report_layout_save`;
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
       if (!p) throw e;
@@ -57,7 +57,7 @@ export class ReportLayoutService {
   /** DELETE /exports/layouts/:report_key */
   async remove(auth: AuthContext, reportKey: string): Promise<{ layout: null }> {
     await this.access.requireModuleView(auth, 'reports');
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT report_layout_delete(${this.key(reportKey)}::text)`);
+    await this.door.execute(Prisma.sql`SELECT report_layout_delete(${this.key(reportKey)}::text)`);
     return { layout: null };
   }
 

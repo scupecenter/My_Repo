@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 export interface DrillTrailStep { label: string; path: string }
 export interface DrillDownResult { kind: string; id: string; path: string; title: string; summary: string; trail: DrillTrailStep[] }
@@ -16,12 +16,12 @@ export interface DrillDownResult { kind: string; id: string; path: string; title
  */
 @Injectable()
 export class DrillDownService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   /** GET /exports/drill/:kind/:id */
   async drill(auth: AuthContext, kind: string, id: string): Promise<DrillDownResult> {
     await this.access.requireModuleView(auth, 'reports');
-    const r = await this.db.tx.$queryRaw<{ j: DrillDownResult }[]>(Prisma.sql`SELECT report_drill_resolve(${kind}::text, ${id}::text) AS j`);
+    const r = await this.door.queryRows<{ j: DrillDownResult }[]>(Prisma.sql`SELECT report_drill_resolve(${kind}::text, ${id}::text) AS j`);
     return r[0]!.j;
   }
 }
