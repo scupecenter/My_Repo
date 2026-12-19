@@ -6563,7 +6563,8 @@
     "open_running": "هذا الملف قيد الفحص الآن: افتحه",
     "group_master": "الماستر والملفات المشتركة",
     "group_sections": "الأقسام",
-    "group_registers": "السجلات واللوقات"
+    "group_registers": "السجلات واللوقات",
+    "col_group": "المجموعة"
   },
   "follow": {
     "follow": "متابعة",

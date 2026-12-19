@@ -6527,7 +6527,8 @@
     "open_running": "This file is already being checked: open it",
     "group_master": "Master and shared files",
     "group_sections": "Sections",
-    "group_registers": "Registers and logs"
+    "group_registers": "Registers and logs",
+    "col_group": "Group"
   },
   "follow": {
     "follow": "Follow",
