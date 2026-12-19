@@ -5,7 +5,11 @@
 -- (site, state and audit trail already ride the existing tables), enforced all-or-nothing by CHECK on every
 -- write path (unlinked central rows stay valid; partial linkage is refused). Additive only; no grant change
 -- (the blanket app grants cover the new columns; no definer door is added here).
--- Mirror pair: prisma migration 12626_pmo_unification_projects_portfolios and db/sql copy, byte-identical.
+-- Mirror pair: prisma migration 9700_pmo_unification_projects_portfolios and db/sql copy, byte-identical.
+-- Renumbered from 12626 (2026-12-19): migration order is lexicographic, so 12626 ran before
+-- 9643_pmo_projects_portfolio creates pmo_portfolios and the guarded portfolios block silently
+-- skipped on a fresh database, leaving the linkage unapplied with nothing to re-apply it.
+-- 9700 sorts after 9643 (and after projects), before 9701/9702/9890/9979; content otherwise unchanged.
 SELECT set_config('app.region_ids', '*', true);
 
 -- The PMO projects register is the origin and entry of projects; entry is filtered by the person's project assignment, PMO sees all projects and portfolios.
