@@ -68,7 +68,7 @@ describe('project schedule sync integration (9622)', () => {
     expect((await api.call('post', '/settings/integrations/external/schedule/import',
       { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'OTHER', tasks: [], reason })).status).toBe(422);
     const imported = await api.call('post', '/settings/integrations/external/schedule/import',
-      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [{ external_id: 'EXT-1', entity_type: 'task', local_id: UNKNOWN_ID, planned_start: '2026-12-14' }], reason });
+      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', mode: 'apply', confirm: true, tasks: [{ external_id: 'EXT-1', entity_type: 'task', local_id: UNKNOWN_ID, planned_start: '2026-12-14' }], reason });
     expect(imported.status).toBe(200);
     expect(imported.body.run_id).toBeTruthy();
     expect(imported.body.counts.errors).toBe(1);
@@ -88,6 +88,17 @@ describe('project schedule sync integration (9622)', () => {
     expect(preview.body.previewed).toBe(1);
     expect(preview.body.duplicates).toBe(1);
     expect(preview.body.conflicts).toBe(1);
+    expect(preview.body.imported).toBe(0);
+    expect(preview.body.requires_confirmation).toBe(true);
+    const tpl = await api.call('get', '/settings/integrations/external/schedule/import-template');
+    expect(tpl.status).toBe(200);
+    expect(tpl.body.template).toBe('schedule-import');
+    expect(tpl.body.providers).toEqual(['ms_project', 'p6']);
+    expect(tpl.body.field_map.external_id).toBe('link.external_id');
+    // A foreign field in a task row is refused whole (strict structure), nothing written.
+    expect((await api.call('post', '/settings/integrations/external/schedule/import', {
+      template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', mode: 'apply', confirm: true,
+      tasks: [{ external_id: 'EXT-FOREIGN', foreign_field: 'x' }], reason })).status).toBe(422);
     const linksAfterPreview = await api.call('get', '/settings/integrations/external/schedule/links');
     expect((linksAfterPreview.body.items as Record<string, unknown>[])
       .some((l) => l.external_id === 'EXT-PREV')).toBe(false);
@@ -114,7 +125,9 @@ describe('project schedule sync integration (9622)', () => {
       tasks: [{ external_id: 'MSP-1', entity_type: 'task', local_id: UNKNOWN_ID }, { external_id: 'MSP-1', entity_type: 'site', local_id: UNKNOWN_ID }], reason };
     const preview = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'preview' });
     expect(preview.body.provider).toBe('ms_project'); expect(preview.body.conflicts).toBe(1);
-    const applied = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'apply' });
+    const unconfirmed = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'apply' });
+    expect(unconfirmed.body.status).toBe('confirmation_required'); expect(unconfirmed.body.imported).toBe(0);
+    const applied = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'apply', confirm: true });
     expect(applied.body.status).toBe('refused'); expect(applied.body.imported).toBe(0);
     const links = await api.call('get', '/settings/integrations/external/schedule/links');
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === 'MSP-1')).toBe(false);

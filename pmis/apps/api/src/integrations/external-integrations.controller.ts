@@ -261,6 +261,12 @@ export class ScheduleSettingsController {
     return this.svc.listScheduleLinks();
   }
 
+  @Get('import-template')
+  @Header('Cache-Control', 'no-store')
+  importTemplate() {
+    return this.svc.scheduleImportTemplate();
+  }
+
   @Post('import')
   @HttpCode(200)
   import(@Body() body: unknown) {

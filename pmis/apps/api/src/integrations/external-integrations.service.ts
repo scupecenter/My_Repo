@@ -135,6 +135,8 @@ const scheduleImportBody = z.object({
   provider: z.enum(['ms_project', 'p6']),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
   mode: z.enum(['preview', 'apply']).default('apply'),
+  // One explicit confirmation for the writing door: apply without it writes nothing.
+  confirm: z.boolean().default(false),
   tasks: z.array(z.object({
     external_id: z.string().trim().min(1).max(512),
     wbs: z.string().trim().max(100).optional(),
@@ -144,7 +146,7 @@ const scheduleImportBody = z.object({
     predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
     entity_type: z.enum(['task', 'site']).optional(),
     local_id: z.string().trim().min(1).max(200).optional(),
-  }).passthrough()).max(5000),
+  }).strict()).max(5000),
   file_ref: z.string().trim().max(1000).optional(),
   reason,
 }).strict();
@@ -1041,6 +1043,35 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
   }
 
+  /** The system-generated schedule import template for the configured provider (MS Project and
+   *  P6 are separate provider positions): identity, structure and field map the import verifies. */
+  async scheduleImportTemplate(): Promise<Json> {
+    const s = await this.setting('schedule');
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
+    return {
+      template: 'schedule-import',
+      version: 1,
+      provider,
+      providers: ['ms_project', 'p6'],
+      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
+      fields: [
+        { name: 'external_id', required: true, type: 'string', max_length: 512 },
+        { name: 'wbs', required: false, type: 'string', max_length: 100 },
+        { name: 'name', required: false, type: 'string', max_length: 300 },
+        { name: 'planned_start', required: false, type: 'date' },
+        { name: 'planned_finish', required: false, type: 'date' },
+        { name: 'predecessors', required: false, type: 'string[]', default: [] },
+        { name: 'entity_type', required: false, type: 'enum', values: ['task', 'site'] },
+        { name: 'local_id', required: false, type: 'string', max_length: 200 },
+      ],
+      field_map: { external_id: 'link.external_id', local_id: 'link.local_id', wbs: 'link.wbs',
+        planned_start: 'link.planned_start', planned_finish: 'link.planned_finish', predecessors: 'link.predecessors' },
+      modes: ['preview', 'apply'],
+      requires_confirmation_for_apply: true,
+      tasks: [],
+    };
+  }
+
   /** System template only: identity/provider/project must match the stored setting or the whole
    *  file is refused. Preview classifies new/existing/duplicate/conflict writing nothing; apply
    *  refuses whole on any conflict (no partial), SQL pre-validates every row before any write. */
@@ -1070,11 +1101,14 @@ export class ExternalIntegrationsService {
       items.push({ row: i + 1, status: sameExternal ? 'existing' : 'new', external_id: task.external_id });
     }
     const classified = { template: b.template, version: b.version, provider, project_key: projectKey,
+      requires_confirmation: b.mode !== 'apply' || !b.confirm,
       previewed: items.filter((x) => x.status === 'new').length, existing: items.filter((x) => x.status === 'existing').length,
       duplicates, conflicts, items };
-    if (b.mode === 'preview') return { ...classified, mode: 'preview' };
+    if (b.mode === 'preview') return { ...classified, mode: 'preview', imported: 0 };
+    if (!b.confirm) return { ...classified, mode: 'apply', status: 'confirmation_required', imported: 0 };
     if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
-    const payload = { ...b, tasks, provider, project_key: projectKey };
+    const { confirm: _confirm, ...rest } = b;
+    const payload = { ...rest, tasks, provider, project_key: projectKey };
     const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
     return { ...applied, ...classified, mode: 'apply' };
   }

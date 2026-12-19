@@ -492,7 +492,7 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
       <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import')} testid="extint-schedule-import" onSubmit={async (reason) => {
         let tasks: unknown[];
         try { tasks = JSON.parse(tasksJson || '[]') as unknown[]; } catch { throw new Error('Invalid JSON'); }
-        setImportResult(await imp.mutateAsync({ template: 'schedule-import', version: 1, provider: importProvider, project_key: importProject, mode: importMode, tasks, file_ref: fileRef || undefined, reason }));
+        setImportResult(await imp.mutateAsync({ template: 'schedule-import', version: 1, provider: importProvider, project_key: importProject, mode: importMode, confirm: importMode === 'apply', tasks, file_ref: fileRef || undefined, reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
       }}>
