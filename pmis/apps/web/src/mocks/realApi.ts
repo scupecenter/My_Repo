@@ -1253,6 +1253,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integrations/erp/items'],
   ['post', '/integrations/erp/test'],
   ['post', '/integrations/erp/run'],
+  ['delete', '/integrations/erp/connection'],
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:key'],
   ['get', '/bi/odata'],

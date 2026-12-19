@@ -119,6 +119,13 @@ describe('erp sync', () => {
     expect(ext).toContain('An https base URL without embedded credentials is required to enable this integration.');
   });
 
+  it('delete connection removes config and secret through one audited door', () => {
+    expect(mig).toContain('erp_connection_delete');
+    expect(mig).toContain("DELETE FROM public.ext_integration_settings WHERE kind = 'erp'");
+    expect(mig).toContain("'erp_connection_delete', 'ext_integration_setting', 'erp'");
+    expect(mig).toContain("calc_require_admin('admin.settings', true)");
+  });
+
   it('a manual run needs a reason', () => {
     expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(true);
     expect(erpRunSchema.safeParse({}).success).toBe(false);

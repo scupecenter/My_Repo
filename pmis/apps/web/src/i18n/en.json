@@ -17512,7 +17512,9 @@
     "ent_document": "Document",
     "kind_teams": "Team chat",
     "desc_teams": "Post messages and cards to a team channel, and receive channel events.",
-    "team_name": "Team name"
+    "team_name": "Team name",
+    "erp_delete_connection": "Delete ERP connection",
+    "erp_connection_deleted": "ERP connection deleted."
   },
   "projects": {
     "picker_title": "Choose a project",

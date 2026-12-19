@@ -17646,7 +17646,9 @@
     "ent_document": "مستند",
     "kind_teams": "دردشة الفريق",
     "desc_teams": "انشر رسائل وبطاقات في قناة الفريق، واستقبل أحداث القناة.",
-    "team_name": "اسم الفريق"
+    "team_name": "اسم الفريق",
+    "erp_delete_connection": "حذف اتصال ERP",
+    "erp_connection_deleted": "حُذف اتصال ERP."
   },
   "projects": {
     "picker_title": "اختر مشروعا",

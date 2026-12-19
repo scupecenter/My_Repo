@@ -116,6 +116,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.sync();
   }
 
+  /** DELETE /integrations/erp/connection: removes config and sealed secret, audited. The mirror stays. */
+  async deleteConnection(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(erpRunSchema, raw);
+    return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_connection_delete(${b.reason}::text) AS j`);
+  }
+
   /** The interval tick: run only while the `erp` integration is on and the interval has passed. */
   private async tick(): Promise<void> {
     const cfg = await this.ext.erpConnection(true).catch(() => null);

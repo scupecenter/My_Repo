@@ -999,6 +999,13 @@ export const useErpSyncRun = () => {
     onSettled: () => refresh(qc, 'erp-sync-status'),
   });
 };
+export const useDeleteErpConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<{ kind: string; deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/integrations/erp/connection', { body }),
+    onSettled: () => { refresh(qc, 'erp-sync-status'); refresh(qc, 'external-integrations'); },
+  });
+};
 
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });

@@ -220,10 +220,29 @@ BEGIN
     'status', ev.status);
 END $$;
 
+
+/** Delete connection (activation card 05): removes the ERP config and sealed secret in one audited write; the item mirror stays. */
+CREATE OR REPLACE FUNCTION public.erp_connection_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.ext_integration_settings%ROWTYPE; v_deleted boolean;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.ext_integration_settings WHERE kind = 'erp' FOR UPDATE;
+  v_deleted := cur.kind IS NOT NULL;
+  DELETE FROM public.ext_integration_settings WHERE kind = 'erp';
+  PERFORM public.ext_audit('erp_connection_delete', 'ext_integration_setting', 'erp',
+    CASE WHEN v_deleted THEN jsonb_build_object('enabled', cur.enabled, 'config', cur.config,
+      'has_secret', cur.secret_enc IS NOT NULL) ELSE NULL END,
+    jsonb_build_object('deleted', v_deleted), btrim(p_reason));
+  RETURN jsonb_build_object('kind', 'erp', 'deleted', v_deleted, 'enabled', false,
+    'config', '{}'::jsonb, 'has_secret', false);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['erp_items_json()', 'erp_sync_info_json()', 'erp_mirror_upsert(jsonb)', 'erp_mirror_apply(jsonb, text, int)'] LOOP
+  FOREACH f IN ARRAY ARRAY['erp_items_json()', 'erp_sync_info_json()', 'erp_mirror_upsert(jsonb)', 'erp_mirror_apply(jsonb, text, int)', 'erp_connection_delete(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

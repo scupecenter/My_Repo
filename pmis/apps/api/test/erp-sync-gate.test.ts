@@ -65,6 +65,12 @@ describe('erp_mirror_upsert job gate', () => {
     });
   });
 
+  it('refuses delete connection without an admin actor', async () => {
+    await inTx(async () => {
+      await expect(app.query("SELECT erp_connection_delete('delete test'::text) AS j")).rejects.toThrow();
+    });
+  });
+
   it('writes in the erp_sync job context', async () => {
     await inTx(async () => {
       await beginAs(app, null, { via: 'job', jobName: 'erp_sync' });

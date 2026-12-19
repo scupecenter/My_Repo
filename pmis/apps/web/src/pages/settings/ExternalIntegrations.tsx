@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection, useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -186,6 +186,8 @@ function ErpActivity() {
   const status = useErpSyncStatus();
   const test = useErpSyncTest();
   const run = useErpSyncRun();
+  const deleteConnection = useDeleteErpConnection();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const s = status.data;
   return (
@@ -202,6 +204,7 @@ function ErpActivity() {
           onError: () => toast(t('extint.erp_test_fail')),
         })}>{t('extint.erp_test')}</button>
         <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
+        <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
       </div>
       {run.data && (
         <p className="mt-2 text-sm" role="status">
@@ -212,6 +215,11 @@ function ErpActivity() {
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
         await run.mutateAsync({ reason });
         setReasonOpen(false);
+      }} />
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
+        await deleteConnection.mutateAsync({ reason });
+        toast(t('extint.erp_connection_deleted'));
+        setDeleteOpen(false);
       }} />
     </div>
   );
