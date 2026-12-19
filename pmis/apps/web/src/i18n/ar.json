@@ -414,6 +414,10 @@
     "off_site_reason": "السبب (يلزم عند التسجيل من خارج الموقع)",
     "elsewhere": "مكان آخر",
     "elsewhere_note": "تسجيل الحضور من مكان آخر يلزم له سبب وينتظر قرار المشرف.",
+    "register_pmo": "سجل حضور مكتب إدارة المشاريع",
+    "register_project": "سجل حضور المشروع",
+    "register_entries": "{{n}} قيد",
+    "register_linked": "{{n}} مرتبط",
     "off_site_reason_hint": "لماذا تسجّل من خارج الموقع؟"
   },
   "attfl": {
