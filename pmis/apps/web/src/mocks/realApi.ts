@@ -1924,6 +1924,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.9635 (migration 9635): Google Maps as a settings option (tiles and geocoding through the server, the write-only API key).
   ['get', '/maps/google/status'],
   ['get', '/maps/google/geocode'],
+  ['get', '/maps/google/reverse'],
+  ['get', '/maps/google/places/autocomplete'],
+  ['get', '/maps/google/places/:id'],
+  ['get', '/maps/google/route'],
+  ['get', '/maps/google/usage'],
   ['get', '/maps/google/tiles/:layer/:z/:x/:y'],
   ['get', '/settings/map-google-key'],
   ['put', '/settings/map-google-key'],
