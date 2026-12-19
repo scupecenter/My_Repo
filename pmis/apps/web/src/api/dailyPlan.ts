@@ -60,7 +60,7 @@ export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te'
 export const useNeedsAction = (region: number | null, enabled = true) =>
   useQuery({ queryKey: ['daily-plan-needs-action', region], enabled: enabled && region !== null, queryFn: () => api.get<NeedsAction>('/daily-plans/needs-action', { query: { region_id: region ?? undefined } }) });
 /** PMO cycle (12527): plan-row needs, the unified PMO requests, specialist/PMO transitions, the issued letter, dashboard counts, routing settings. */
-export type PmoRequest = { id: string; kind: 'vehicle' | 'advance' | 'assignment'; status: string; project_id: string | null; site_id: string; specialist_role: string; amount: number | null; rejection_reason: string | null; approved_at: string | null };
+type PmoRequest = { id: string; kind: 'vehicle' | 'advance' | 'assignment'; status: string; project_id: string | null; site_id: string; specialist_role: string; amount: number | null; rejection_reason: string | null; approved_at: string | null };
 export const usePmoRequests = () => useQuery({ queryKey: ['pmo-requests'], queryFn: () => api.get<PmoRequest[]>('/pmo-requests') });
 export function usePmoCycleOps() {
   const qc = useQueryClient();
@@ -73,7 +73,6 @@ export function usePmoCycleOps() {
     letter: useMutation<{ letter_text: string }, ApiError, string>({ mutationFn: (id) => api.get(`/pmo-requests/${id}/letter`) }),
   };
 }
-export const usePmoCycleSettings = () => useQuery({ queryKey: ['pmo-cycle-settings'], queryFn: () => api.get<Record<string, unknown>>('/settings/pmo-cycle') });
 
 export const useSetDailyPlanSettings = () => {
   const qc = useQueryClient();

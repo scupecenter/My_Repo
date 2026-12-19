@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export interface PmoLedgerStatus {
+interface PmoLedgerStatus {
   settings: { enabled: boolean; require_request: boolean; allow_over_limit: boolean };
   accounts: { account_id: string; kind: string; code: string; name: string; currency: string | null; active: boolean; balance: string }[];
   project_report: { project_id: string; kind: string; code: string; currency: string | null; limit_amount: string; allocated_out: string; returned: string; remaining: string }[];
