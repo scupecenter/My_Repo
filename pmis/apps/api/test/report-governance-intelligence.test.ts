@@ -85,6 +85,16 @@ describe('report intelligence governance (10122)', () => {
     expect(r.rows[0].value.snapshot_retention_days).toBe(365);
   });
 
+  it('declares the key once in the central settings registry (9990)', async () => {
+    const r = await db.query(
+      `SELECT group_name, kind, owner_door, scopes FROM settings_registry WHERE key = 'reports.intelligence_governance'`);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({
+      group_name: 'reports', kind: 'object',
+      owner_door: 'admin_set_reports_intelligence_governance', scopes: ['global'],
+    });
+  });
+
   it('refuses to compute while the key is off', async () => {
     await begin();
     try {
