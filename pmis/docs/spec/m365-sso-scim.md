@@ -112,12 +112,27 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   provisioned counts and `checked_at`. Every test result (all carriers) is
   recorded in the audit log (`sso_test_connection`).
 - Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/logout`,
-  tenant issuer + sid stored at sign-in) and SAML IdP-initiated SLO
+  issuer + sid stored at sign-in), SAML IdP-initiated SLO
   (`POST /auth/sso/saml/slo`, signed LogoutRequest verified against the IdP
   certificate; the SLO URL is imported from IdP metadata and the SP
-  metadata advertises the SLO endpoint). Both revoke the person's live
-  sessions and audit `sso_single_logout`; unsigned or foreign requests
-  revoke nothing.
+  metadata advertises the SLO endpoint) and SAML SP-initiated logout
+  (`GET /auth/sso/saml/logout`, signed-in: local sessions are revoked first,
+  then the browser is sent to the IdP SLO URL with a deflated LogoutRequest
+  naming the stored NameID). All revoke the person's live sessions and
+  audit `sso_single_logout`; unsigned or foreign requests revoke nothing.
+- Generic OIDC: the OIDC issuer URL setting (`oidc_issuer_url`) accepts any
+  OIDC identity provider (https, public addresses only; private, link-local
+  and localhost issuers are refused). Empty keeps the Entra tenant issuer.
+  Discovery issuer must match the entered issuer exactly, endpoints and
+  JWKS must be https public URLs, PKCE S256 and the authorization-code flow
+  are required, and the id token is verified against that issuer (no Entra
+  tenant claim is required for a generic issuer). Test, enable, disable and
+  clear are the same settings doors; no environment variable or code change.
+- LDAP private CA: the CA certificate setting (`ldap_ca_certificate`) is
+  write-only, sealed at rest, never returned (only `ldap_ca_certificate_set`
+  and its expiry are shown), and is used to verify LDAPS and StartTLS when
+  the directory uses a private CA. Clearing it returns to the system roots.
+  The LDAP test refuses an expired or unreadable stored CA certificate.
 - Deprovisioning: SCIM `active=false` / DELETE disables the account and
   the 8109 trigger revokes its live sessions; group deactivation empties
   membership and never deletes rows.

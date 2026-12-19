@@ -156,7 +156,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
     'enabled', false, 'tenant_id', '', 'issuer_template', 'https://login.microsoftonline.com/{tenant}/v2.0',
     'oidc_enabled', false, 'saml_enabled', false, 'jit_provision', false, 'allowed_domains', '[]'::jsonb,
-    'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email',
+    'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email', 'oidc_issuer_url', '',
     'oidc_group_sync_enabled', false, 'oidc_group_mapping', '[]'::jsonb, 'oidc_client_secret_expires_at', '',
     'saml_entity_id', '', 'saml_idp_sso_url', '', 'saml_idp_entity_id', '', 'saml_idp_cert_enc', NULL,
     'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
@@ -167,7 +167,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'saml_jit_enabled', false, 'saml_jit_require_allowed_domain', true,
     'saml_button_text_en', 'Sign in with SAML', 'saml_button_text_ar', 'تسجيل الدخول عبر SAML',
     'ldap_enabled', false, 'ldap_url', '', 'ldap_start_tls', true, 'ldap_bind_dn', '',
-    'ldap_bind_password_enc', NULL, 'ldap_base_dn', '',
+    'ldap_bind_password_enc', NULL, 'ldap_ca_certificate_enc', NULL, 'ldap_base_dn', '',
     'ldap_user_filter', '(sAMAccountName={username})', 'ldap_username_attribute', 'sAMAccountName',
     'ldap_email_attribute', 'mail', 'ldap_display_name_attribute', 'displayName',
     'ldap_group_base_dn', '', 'ldap_group_filter', '(member={dn})',
@@ -204,6 +204,7 @@ BEGIN
     'jit_provision', (c ->> 'jit_provision')::boolean,
     'allowed_domains', COALESCE(c -> 'allowed_domains', '[]'::jsonb),
     'oidc_client_id', c ->> 'oidc_client_id',
+    'oidc_issuer_url', coalesce(c ->> 'oidc_issuer_url', ''),
     'oidc_scopes', c ->> 'oidc_scopes',
     'oidc_group_sync_enabled', coalesce((c ->> 'oidc_group_sync_enabled')::boolean, false),
     'oidc_group_mapping', coalesce(c -> 'oidc_group_mapping', '[]'::jsonb),
@@ -235,6 +236,7 @@ BEGIN
     'ldap_start_tls', coalesce((c ->> 'ldap_start_tls')::boolean, true),
     'ldap_bind_dn', coalesce(c ->> 'ldap_bind_dn', ''),
     'ldap_bind_password_set', c ->> 'ldap_bind_password_enc' IS NOT NULL,
+    'ldap_ca_certificate_set', c ->> 'ldap_ca_certificate_enc' IS NOT NULL,
     'ldap_base_dn', coalesce(c ->> 'ldap_base_dn', ''),
     'ldap_user_filter', coalesce(c ->> 'ldap_user_filter', '(sAMAccountName={username})'),
     'ldap_username_attribute', coalesce(c ->> 'ldap_username_attribute', 'sAMAccountName'),
@@ -257,7 +259,8 @@ BEGIN
       'scim_groups', '/api/v1/scim/v2/Groups',
       'ldap_login', '/api/v1/auth/sso/ldap/login',
       'oidc_logout', '/api/v1/auth/sso/oidc/logout',
-      'saml_slo', '/api/v1/auth/sso/saml/slo'),
+      'saml_slo', '/api/v1/auth/sso/saml/slo',
+      'saml_logout', '/api/v1/auth/sso/saml/logout'),
     'scim', jsonb_build_object(
       'enabled', public.ext_enabled('scim'),
       'has_token', EXISTS (SELECT 1 FROM public.ext_integration_settings WHERE kind = 'scim' AND secret_enc IS NOT NULL)),
@@ -299,7 +302,7 @@ BEGIN
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
    WHERE key NOT IN ('enabled', 'tenant_id', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'allowed_domains',
-                     'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret',
+                     'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret', 'oidc_issuer_url',
                      'oidc_group_sync_enabled', 'oidc_group_mapping', 'oidc_client_secret_expires_at', 'saml_idp_slo_url',
                      'saml_entity_id', 'saml_idp_sso_url', 'saml_idp_entity_id', 'saml_nameid_format',
                      'saml_idp_cert_enc', 'clear_saml_cert', 'saml_idp_metadata_url', 'saml_idp_metadata_xml',
@@ -308,7 +311,7 @@ BEGIN
                      'saml_group_sync_enabled', 'saml_group_mapping', 'saml_jit_enabled',
                      'saml_jit_require_allowed_domain', 'saml_button_text_en', 'saml_button_text_ar',
                      'ldap_enabled', 'ldap_url', 'ldap_start_tls', 'ldap_bind_dn', 'ldap_bind_password_enc',
-                     'clear_ldap_bind_password', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
+                     'clear_ldap_bind_password', 'ldap_ca_certificate_enc', 'clear_ldap_ca_certificate', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
                      'ldap_email_attribute', 'ldap_display_name_attribute', 'ldap_group_base_dn',
                      'ldap_group_filter', 'ldap_timeout_ms', 'ldap_tls_reject_unauthorized',
                      'ldap_bind_mode', 'ldap_direct_bind_dn', 'ldap_group_sync_enabled',
@@ -318,7 +321,7 @@ BEGIN
   END IF;
   nxt := cur;
   FOR d IN SELECT key FROM jsonb_object_keys(p_body) key LOOP
-    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled', 'saml_require_signed_assertions', 'saml_group_sync_enabled', 'saml_jit_enabled', 'oidc_group_sync_enabled', 'saml_jit_require_allowed_domain') THEN
+    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'clear_ldap_ca_certificate', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled', 'saml_require_signed_assertions', 'saml_group_sync_enabled', 'saml_jit_enabled', 'oidc_group_sync_enabled', 'saml_jit_require_allowed_domain') THEN
       IF jsonb_typeof(p_body -> d) <> 'boolean' THEN PERFORM public.wfe_err1('/' || d, 'invalid', 'Say yes or no.'); END IF;
       nxt := jsonb_set(nxt, ARRAY[d], p_body -> d);
     END IF;
@@ -335,8 +338,8 @@ BEGIN
   IF p_body ? 'oidc_client_id' THEN
     v_client := p_body ->> 'oidc_client_id';
     IF jsonb_typeof(p_body -> 'oidc_client_id') <> 'string'
-       OR (btrim(v_client) <> '' AND btrim(v_client) !~ '^[0-9a-fA-F-]{36}$') THEN
-      PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'The client id is the Entra application id (a GUID).');
+       OR (btrim(v_client) <> '' AND btrim(v_client) !~ '^[A-Za-z0-9][A-Za-z0-9._~-]{0,199}$') THEN
+      PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'The client id is the application id from the identity provider (an Entra GUID, or the generic OIDC client id).');
     END IF;
     nxt := jsonb_set(nxt, '{oidc_client_id}', to_jsonb(btrim(v_client)));
   END IF;
@@ -348,7 +351,7 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{oidc_scopes}', to_jsonb(btrim(v_scopes)));
   END IF;
-  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url'), ('saml_idp_metadata_url'), ('saml_acs_url')) AS t(k) LOOP
+  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url'), ('saml_idp_metadata_url'), ('saml_acs_url'), ('oidc_issuer_url')) AS t(k) LOOP
     IF p_body ? d THEN
       v_url := p_body ->> d;
       IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(v_url)) > 500
@@ -536,11 +539,20 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', p_body -> 'ldap_bind_password_enc');
   END IF;
+  IF p_body ? 'ldap_ca_certificate_enc' THEN
+    v_cert := p_body ->> 'ldap_ca_certificate_enc';
+    IF v_cert IS NOT NULL AND (jsonb_typeof(p_body -> 'ldap_ca_certificate_enc') <> 'string'
+        OR char_length(v_cert) NOT BETWEEN 1 AND 16000) THEN
+      PERFORM public.wfe_err1('/ldap_ca_certificate_enc', 'invalid', 'The LDAP CA certificate envelope is a text of at most 16000 characters.');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_ca_certificate_enc}', p_body -> 'ldap_ca_certificate_enc');
+  END IF;
   -- Secrets: clear removes, a new envelope replaces, an absent key keeps what is stored.
   IF (nxt ->> 'clear_client_secret')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{oidc_client_secret_enc}', 'null'::jsonb); END IF;
   IF (nxt ->> 'clear_saml_cert')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{saml_idp_cert_enc}', 'null'::jsonb); END IF;
   IF (nxt ->> 'clear_ldap_bind_password')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', 'null'::jsonb); END IF;
-  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert' - 'clear_ldap_bind_password';
+  IF (nxt ->> 'clear_ldap_ca_certificate')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{ldap_ca_certificate_enc}', 'null'::jsonb); END IF;
+  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert' - 'clear_ldap_bind_password' - 'clear_ldap_ca_certificate';
   -- Enablement guards on the merged settings.
   IF (nxt ->> 'enabled')::boolean AND NOT ((nxt ->> 'oidc_enabled')::boolean OR (nxt ->> 'saml_enabled')::boolean OR coalesce((nxt ->> 'ldap_enabled')::boolean, false)) THEN
     PERFORM public.wfe_err1('/enabled', 'invalid', 'Turn on OIDC, SAML or LDAP before the master switch.');
@@ -555,8 +567,9 @@ BEGIN
           OR (coalesce(nxt ->> 'ldap_bind_dn', '') <> '' AND nxt ->> 'ldap_bind_password_enc' IS NULL)) THEN
     PERFORM public.wfe_err1('/ldap_enabled', 'invalid', 'LDAP needs a server address first, then either a base DN and a user filter with {username} (search mode) or a direct-bind DN template with {username}; a bind DN also needs its bind password.');
   END IF;
-  IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'tenant_id', '') = '' THEN
-    PERFORM public.wfe_err1('/tenant_id', 'invalid', 'OIDC cannot be turned on yet: the tenant id is missing.');
+  IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'tenant_id', '') = ''
+     AND coalesce(nxt ->> 'oidc_issuer_url', '') = '' THEN
+    PERFORM public.wfe_err1('/tenant_id', 'invalid', 'OIDC cannot be turned on yet: enter the Entra tenant id, or a generic OIDC issuer URL.');
   END IF;
   IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'oidc_client_id', '') = '' THEN
     PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'OIDC cannot be turned on yet: the client id is missing.');
@@ -590,12 +603,12 @@ BEGIN
    WHERE key = 'security.m365_sso';
   res := public.sso_settings_state();
   PERFORM public.log_audit_write('sso_settings_update', 'setting', 'security.m365_sso',
-    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL),
-    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
+                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', cur ->> 'ldap_ca_certificate_enc' IS NOT NULL),
+    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', nxt ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL),
+                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', nxt ->> 'ldap_ca_certificate_enc' IS NOT NULL),
     btrim(p_reason));
   -- Central notifications: the System Admins hear about an SSO configuration change (never blocks the save).
   BEGIN
@@ -1237,3 +1250,26 @@ VALUES ('sso_carriers_applied', 'workflow', NULL,
             'group_sync', 'sso_ldap_groups_sync'),
           'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'audit', jsonb_build_array('sso_settings_update')),
         'Migration 9632: OIDC carrier (Entra ID, PKCE) + SAML 2.0 sign-in (SP-initiated, signed assertions, group mapping, JIT) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors. All carriers off by default.');
+
+
+-- Generic OIDC + LDAP CA + SP-initiated SAML single logout (9632 completion): a generic OIDC
+-- issuer URL (empty keeps the Entra tenant issuer), the LDAP CA certificate entered in Settings
+-- and stored sealed like the bind password, and the identity lookup the SP-initiated SAML
+-- logout needs (the signed-in person's SAML NameID; no secret).
+CREATE OR REPLACE FUNCTION public.sso_saml_identity_for_actor() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_external text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT external_id INTO v_external FROM public.sso_identities
+   WHERE user_id = public.app_actor() AND provider = 'saml';
+  RETURN jsonb_build_object('name_id', coalesce(v_external, ''));
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.sso_saml_identity_for_actor() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.sso_saml_identity_for_actor() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_app';
+END $$;

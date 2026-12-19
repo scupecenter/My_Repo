@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  buildAuthnRedirectUrl, canonicalizeExclusive, mapSamlGroups, parseIdpMetadata, parseXml,
+  buildAuthnRedirectUrl, buildSamlLogoutRedirectUrl, canonicalizeExclusive, mapSamlGroups, parseIdpMetadata, parseXml,
   verifySamlLogoutRequest, verifySamlResponse, withoutSignature, type XmlElement,
 } from '../src/sso/saml';
 
@@ -118,6 +118,21 @@ describe('SAML 2.0 assertion validation (9632)', () => {
     expect(xml).toContain('ID="_req-9"');
     expect(xml).toContain(`AssertionConsumerServiceURL="${SP_ACS}"`);
     expect(new URL(url).searchParams.get('RelayState')).toBe('/');
+  });
+
+  it('builds the SP-initiated HTTP-Redirect LogoutRequest', () => {
+    const url = buildSamlLogoutRedirectUrl({
+      idpSloUrl: 'https://idp.example.invalid/slo', requestId: '_lo-9', spEntityId: SP_ENTITY,
+      nameId: 'saml.user@example.invalid',
+      nameIdFormat: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', relayState: '/login',
+    });
+    const enc = new URL(url).searchParams.get('SAMLRequest') ?? '';
+    const xml = inflateRawSync(Buffer.from(enc, 'base64')).toString('utf8');
+    expect(xml).toContain('LogoutRequest');
+    expect(xml).toContain('ID="_lo-9"');
+    expect(xml).toContain('Destination="https://idp.example.invalid/slo"');
+    expect(xml).toContain('saml.user@example.invalid');
+    expect(new URL(url).searchParams.get('RelayState')).toBe('/login');
   });
 
   it('rejects an unsigned LogoutRequest and parses the SLO URL from metadata (batch D)', () => {

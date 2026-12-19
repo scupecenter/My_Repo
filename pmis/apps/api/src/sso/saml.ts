@@ -615,6 +615,25 @@ export function buildAuthnRedirectUrl(opts: {
   return `${opts.idpSsoUrl}${sep}SAMLRequest=${encodeURIComponent(encoded)}&RelayState=${encodeURIComponent(opts.relayState)}`;
 }
 
+/**
+ * SP-initiated single logout (HTTP-Redirect binding): the LogoutRequest for the signed-in
+ * person's NameID, deflated like the AuthnRequest. Requests are unsigned, matching the SP
+ * metadata (AuthnRequestsSigned="false"); the local sessions are revoked before the redirect,
+ * so a refused IdP logout can never keep a local session alive.
+ */
+export function buildSamlLogoutRedirectUrl(opts: {
+  idpSloUrl: string; requestId: string; spEntityId: string; nameId: string; nameIdFormat: string; relayState: string;
+}): string {
+  const instant = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const xml = `<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"`
+    + ` ID="${escapeAttr(opts.requestId)}" Version="2.0" IssueInstant="${instant}" Destination="${escapeAttr(opts.idpSloUrl)}">`
+    + `<saml:Issuer>${escapeAttr(opts.spEntityId)}</saml:Issuer>`
+    + `<saml:NameID Format="${escapeAttr(opts.nameIdFormat)}">${escapeAttr(opts.nameId)}</saml:NameID></samlp:LogoutRequest>`;
+  const encoded = deflateRawSync(Buffer.from(xml, 'utf8')).toString('base64');
+  const sep = opts.idpSloUrl.includes('?') ? '&' : '?';
+  return `${opts.idpSloUrl}${sep}SAMLRequest=${encodeURIComponent(encoded)}&RelayState=${encodeURIComponent(opts.relayState)}`;
+}
+
 export interface SamlGroupMapping { idp_group: string; local_group: string }
 
 /**

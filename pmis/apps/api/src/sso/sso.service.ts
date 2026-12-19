@@ -13,10 +13,10 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
+import { checkDiscovery, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest } from './ldap';
-import { buildAuthnRedirectUrl, buildLogoutResponse, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
+import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
@@ -82,6 +82,7 @@ const putBody = z.object({
     idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
   }).strict()).max(100).optional(),
   oidc_client_secret_expires_at: z.string().trim().max(10).optional(),
+  oidc_issuer_url: httpsUrl.optional(),
   saml_idp_slo_url: httpsUrl.optional(),
   saml_jit_enabled: z.boolean().optional(),
   saml_jit_require_allowed_domain: z.boolean().optional(),
@@ -93,6 +94,8 @@ const putBody = z.object({
   ldap_start_tls: z.boolean().optional(),
   ldap_bind_dn: z.string().trim().max(500).optional(),
   ldap_bind_password: z.string().min(1).max(500).optional(),
+  ldap_ca_certificate: z.string().min(100).max(12000).optional(),
+  clear_ldap_ca_certificate: z.boolean().optional(),
   clear_ldap_bind_password: z.boolean().optional(),
   ldap_base_dn: z.string().trim().max(500).optional(),
   ldap_user_filter: z.string().trim().max(500).optional(),
@@ -145,6 +148,7 @@ export interface SsoStored {
   oidc_group_sync_enabled: boolean;
   oidc_group_mapping: SamlGroupMapping[];
   oidc_client_secret_expires_at: string;
+  oidc_issuer_url: string;
   saml_idp_slo_url: string;
   saml_jit_enabled: boolean;
   saml_jit_require_allowed_domain: boolean;
@@ -155,6 +159,7 @@ export interface SsoStored {
   ldap_start_tls: boolean;
   ldap_bind_dn: string;
   ldap_bind_password_enc: string | null;
+  ldap_ca_certificate_enc: string | null;
   ldap_base_dn: string;
   ldap_user_filter: string;
   ldap_username_attribute: string;
@@ -244,6 +249,7 @@ export class SsoService {
       scim_groups: `${base}/api/v1/scim/v2/Groups`,
       oidc_logout: `${base}/api/v1/auth/sso/oidc/logout`,
       saml_slo: `${base}/api/v1/auth/sso/saml/slo`,
+      saml_logout: `${base}/api/v1/auth/sso/saml/logout`,
     };
   }
 
@@ -267,7 +273,15 @@ export class SsoService {
         if (pem) samlCertExpiresAt = new X509Certificate(pem).validTo;
       } catch { samlCertExpiresAt = null; }
     }
-    return { ...state, saml_idp_cert_expires_at: samlCertExpiresAt, redirect_uris: this.redirectUris() };
+    let ldapCaExpiresAt: string | null = null;
+    if (state.ldap_ca_certificate_set === true) {
+      try {
+        const cfg = await this.settingsForActor();
+        const pem = this.secret(cfg.ldap_ca_certificate_enc, 'sso:ldap-ca');
+        if (pem) ldapCaExpiresAt = new X509Certificate(pem).validTo;
+      } catch { ldapCaExpiresAt = null; }
+    }
+    return { ...state, saml_idp_cert_expires_at: samlCertExpiresAt, ldap_ca_certificate_expires_at: ldapCaExpiresAt, redirect_uris: this.redirectUris() };
   }
 
   /** PUT /settings/sso: System Admin (or a settings-edit delegate for all regions), a reason, a step-up, If-Match. */
@@ -277,6 +291,7 @@ export class SsoService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ldap_bind_password, clear_ldap_bind_password,
+      ldap_ca_certificate, clear_ldap_ca_certificate,
       saml_idp_metadata_xml, saml_import_from_metadata_url, ...rest } = b;
     const body: Json = { ...rest };
     // IdP metadata import: pasted XML, or fetched from the metadata URL on request. The imported entity id,
@@ -317,6 +332,13 @@ export class SsoService {
     if (clear_saml_cert !== undefined) body.clear_saml_cert = clear_saml_cert;
     if (ldap_bind_password !== undefined) body.ldap_bind_password_enc = encryptSecret(this.encKey(), 'sso:ldap', Buffer.from(ldap_bind_password, 'utf8'));
     if (clear_ldap_bind_password !== undefined) body.clear_ldap_bind_password = clear_ldap_bind_password;
+    if (ldap_ca_certificate !== undefined) {
+      try { new X509Certificate(ldap_ca_certificate); } catch {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The LDAP CA certificate is not a readable X.509 certificate (PEM).' });
+      }
+      body.ldap_ca_certificate_enc = encryptSecret(this.encKey(), 'sso:ldap-ca', Buffer.from(ldap_ca_certificate, 'utf8'));
+    }
+    if (clear_ldap_ca_certificate !== undefined) body.clear_ldap_ca_certificate = clear_ldap_ca_certificate;
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT admin_set_sso_settings(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
   }
@@ -340,6 +362,18 @@ export class SsoService {
     };
   }
 
+  /** The discovery document for the entered issuer: generic issuer URL wins, else the Entra tenant. */
+  private async discovery(cfg: SsoStored): Promise<OidcDiscovery> {
+    return (cfg.oidc_issuer_url ?? '').trim()
+      ? fetchGenericDiscovery(cfg.oidc_issuer_url)
+      : fetchDiscovery(cfg.tenant_id);
+  }
+
+  private oidcConfigured(cfg: SsoStored): boolean {
+    return !!(((cfg.tenant_id ?? '').trim() || (cfg.oidc_issuer_url ?? '').trim())
+      && cfg.oidc_client_id && cfg.oidc_client_secret_enc);
+  }
+
   /** POST /settings/sso/test-connection: a System Admin checks one carrier; the structured result is
    *  recorded in the audit log (provider, ok, detail, checked_at) and never carries a secret. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<Json> {
@@ -360,20 +394,20 @@ export class SsoService {
       if (!cfg.enabled || !cfg.oidc_enabled) {
         return { provider: 'oidc', ok: false, detail: 'OIDC is off. Turn on single sign-on and OIDC in Settings first.' };
       }
-      if (!cfg.tenant_id || !cfg.oidc_client_id || !cfg.oidc_client_secret_enc) {
-        return { provider: 'oidc', ok: false, detail: 'OIDC is not fully configured: a tenant id, a client id and a client secret are all needed.' };
+      if (!this.oidcConfigured(cfg)) {
+        return { provider: 'oidc', ok: false, detail: 'OIDC is not fully configured: an Entra tenant id or a generic issuer URL, a client id and a client secret are all needed.' };
       }
       const expiry = (cfg.oidc_client_secret_expires_at ?? '').trim();
       if (expiry && expiry < new Date().toISOString().slice(0, 10)) {
         return { provider: 'oidc', ok: false, secret_expired: true, detail: `The client secret expired on ${expiry}. Enter a new client secret and its expiry date, then test again.` };
       }
       try {
-        const d = await checkDiscovery(cfg.tenant_id);
+        const d = await checkDiscovery(cfg.tenant_id, cfg.oidc_issuer_url ?? '');
         return d.jwksOk
-          ? { provider: 'oidc', ok: true, issuer: d.issuer, jwks_reachable: true, detail: 'Microsoft Entra ID answered and its signing keys load.' + (expiry ? ` The client secret expires on ${expiry}.` : '') }
-          : { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, detail: 'Microsoft Entra ID answered, but its signing keys do not load.' };
+          ? { provider: 'oidc', ok: true, issuer: d.issuer, jwks_reachable: true, detail: 'The identity provider answered and its signing keys load.' + (expiry ? ` The client secret expires on ${expiry}.` : '') }
+          : { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, detail: 'The identity provider answered, but its signing keys do not load.' };
       } catch (e) {
-        return { provider: 'oidc', ok: false, detail: e instanceof Error ? e.message : 'Microsoft Entra ID cannot be reached.' };
+        return { provider: 'oidc', ok: false, detail: e instanceof Error ? e.message : 'The identity provider cannot be reached.' };
       }
     }
     if (b.provider === 'saml') {
@@ -434,10 +468,22 @@ export class SsoService {
       if (cfg.ldap_bind_dn && !password) {
         return { provider: 'ldap', ok: false, detail: 'LDAP has a bind DN but no stored bind password. Enter the service account password first.' };
       }
+      const caCertificate = this.secret(cfg.ldap_ca_certificate_enc, 'sso:ldap-ca');
+      if (caCertificate) {
+        try {
+          const cert = new X509Certificate(caCertificate);
+          if (new Date(cert.validTo).getTime() <= Date.now()) {
+            return { provider: 'ldap', ok: false, detail: `The LDAP CA certificate expired on ${cert.validTo}. Enter the current CA certificate.` };
+          }
+        } catch {
+          return { provider: 'ldap', ok: false, detail: 'The stored LDAP CA certificate cannot be read. Enter it again.' };
+        }
+      }
       const r = await ldapBindTest({
         url: cfg.ldap_url, start_tls: cfg.ldap_start_tls !== false, bind_dn: cfg.ldap_bind_dn || '',
         bind_password: password, timeout_ms: cfg.ldap_timeout_ms || 5000,
         tls_reject_unauthorized: cfg.ldap_tls_reject_unauthorized !== false,
+        ca_certificate: caCertificate,
       });
       return { provider: 'ldap', ...r };
     }
@@ -493,14 +539,14 @@ export class SsoService {
     if (!cfg.enabled || !cfg.oidc_enabled) {
       throw problems.forbidden('action_forbidden', 'Single sign-on is off. A System Admin turns it on in Settings first.');
     }
-    if (!cfg.tenant_id || !cfg.oidc_client_id || !cfg.oidc_client_secret_enc) {
+    if (!this.oidcConfigured(cfg)) {
       throw new ProblemException(500, 'internal_error', { detail: 'Single sign-on is not configured.' });
     }
     let discovery: OidcDiscovery;
     try {
-      discovery = await fetchDiscovery(cfg.tenant_id);
+      discovery = await this.discovery(cfg);
     } catch {
-      throw new ProblemException(502, 'internal_error', { detail: 'Microsoft Entra ID cannot be reached. Try again later.' });
+      throw new ProblemException(502, 'internal_error', { detail: 'The identity provider cannot be reached. Try again later.' });
     }
     const { verifier, challenge } = newPkce();
     const state = newState();
@@ -547,16 +593,16 @@ export class SsoService {
     const cfg = await this.settingsForJob('sso_callback');
     if (!cfg.enabled || !cfg.oidc_enabled) return fail('sso_off');
     const clientSecret = this.secret(cfg.oidc_client_secret_enc, 'sso:oidc');
-    if (!cfg.tenant_id || !cfg.oidc_client_id || !clientSecret) return fail('token_failed');
+    if (!this.oidcConfigured(cfg) || !clientSecret) return fail('token_failed');
     let discovery: OidcDiscovery;
     try {
-      discovery = await fetchDiscovery(cfg.tenant_id);
+      discovery = await this.discovery(cfg);
     } catch {
       return fail('token_failed');
     }
     let tokenJson: Json;
     try {
-      // strix-ssrf: token_endpoint comes from verified Entra discovery (checkDiscovery), redirect refused below
+      // strix-ssrf: token_endpoint comes from verified discovery (Entra host-pinned or generic https public), redirect refused below
       const res = await fetch(discovery.token_endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -577,7 +623,7 @@ export class SsoService {
     let verified: Awaited<ReturnType<typeof verifyIdToken>>;
     try {
       verified = await verifyIdToken(tokenJson.id_token, {
-        issuer: discovery.issuer, clientId: cfg.oidc_client_id, tenantId: cfg.tenant_id, nonce, jwksUri: discovery.jwks_uri,
+        issuer: discovery.issuer, clientId: cfg.oidc_client_id, tenantId: (cfg.oidc_issuer_url ?? '').trim() ? '' : cfg.tenant_id, nonce, jwksUri: discovery.jwks_uri,
       });
     } catch {
       return fail('token_failed');
@@ -701,6 +747,7 @@ export class SsoService {
         url: cfg.ldap_url, start_tls: cfg.ldap_start_tls !== false, bind_dn: cfg.ldap_bind_dn || '',
         bind_password: servicePassword, timeout_ms: cfg.ldap_timeout_ms || 5000,
         tls_reject_unauthorized: cfg.ldap_tls_reject_unauthorized !== false,
+        ca_certificate: this.secret(cfg.ldap_ca_certificate_enc, 'sso:ldap-ca'),
         bind_mode: direct ? 'direct' : 'search', direct_bind_dn: cfg.ldap_direct_bind_dn || '',
         base_dn: cfg.ldap_base_dn || '', user_filter: cfg.ldap_user_filter || '',
         username_attribute: cfg.ldap_username_attribute || 'sAMAccountName',
@@ -988,12 +1035,41 @@ export class SsoService {
     const cfg = await this.settingsForJob('sso_verify');
     const sid = typeof query.sid === 'string' ? query.sid.slice(0, 512) : '';
     const iss = typeof query.iss === 'string' ? query.iss : '';
-    const expectedIss = cfg.tenant_id ? `https://login.microsoftonline.com/${cfg.tenant_id}/v2.0` : '';
+    const expectedIss = (cfg.oidc_issuer_url ?? '').trim().replace(/\/$/, '')
+      || (cfg.tenant_id ? `https://login.microsoftonline.com/${cfg.tenant_id}/v2.0` : '');
     if (!cfg.enabled || !cfg.oidc_enabled || !sid || iss !== expectedIss) {
       return { ok: false, revoked: 0 };
     }
     return this.doorJob(
       Prisma.sql`SELECT sso_logout_revoke(${'oidc'}::text, ${''}::text, ${sid}::text) AS r`, 'sso_verify');
+  }
+
+
+  /**
+   * GET /auth/sso/saml/logout (signed-in): SP-initiated single logout. The person's local
+   * sessions are revoked first, then the browser is sent to the IdP SLO URL with the
+   * LogoutRequest for their NameID. Without SAML, an IdP SLO URL or a SAML identity, it
+   * answers the plain signed-out redirect and revokes nothing extra.
+   */
+  async samlSpLogout(): Promise<{ url: string }> {
+    // Any signed-in person may single-log-out; the stored settings are read under the signed
+    // verify job (settingsForActor is admin-only), the identity door stays actor-bound.
+    const cfg = await this.settingsForJob('sso_verify');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT sso_saml_identity_for_actor() AS r`);
+    const nameId = typeof rows[0]?.r?.name_id === 'string' ? rows[0].r.name_id : '';
+    if (!cfg.enabled || !cfg.saml_enabled || !cfg.saml_idp_slo_url || !nameId) {
+      return { url: '/login' };
+    }
+    await this.doorJob(
+      Prisma.sql`SELECT sso_logout_revoke(${'saml'}::text, ${nameId}::text, ${''}::text) AS r`, 'sso_verify');
+    return {
+      url: buildSamlLogoutRedirectUrl({
+        idpSloUrl: cfg.saml_idp_slo_url, requestId: newSamlRequestId(),
+        spEntityId: this.samlEntityId(cfg), nameId,
+        nameIdFormat: cfg.saml_nameid_format, relayState: '/login',
+      }),
+    };
   }
 
   /** POST /auth/sso/saml/slo: IdP-initiated SAML single logout (signed LogoutRequest, HTTP-POST).

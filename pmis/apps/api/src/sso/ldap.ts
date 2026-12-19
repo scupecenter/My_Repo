@@ -4,6 +4,8 @@ import { connect as tlsConnect } from 'node:tls';
 export interface LdapTestConfig {
   url: string; start_tls: boolean; bind_dn: string; bind_password: string | null;
   timeout_ms: number; tls_reject_unauthorized: boolean;
+  /** The private CA certificate (PEM) entered in Settings, sealed at rest; null uses the system roots. */
+  ca_certificate?: string | null;
 }
 export interface LdapTestResult { ok: boolean; detail: string; host?: string; port?: number; tls?: boolean }
 
@@ -241,7 +243,7 @@ class LdapConnection {
       let settled = false;
       const fail = (e: Error) => { if (!settled) { settled = true; reject(e); } this.onFailure(e); };
       const socket: Socket = useTls
-        ? tlsConnect({ host, port, servername: host, rejectUnauthorized: this.cfg.tls_reject_unauthorized !== false, timeout })
+        ? tlsConnect({ host, port, servername: host, rejectUnauthorized: this.cfg.tls_reject_unauthorized !== false, timeout, ...(this.cfg.ca_certificate ? { ca: this.cfg.ca_certificate } : {}) })
         : netConnect({ host, port, timeout });
       this.socket = socket;
       socket.on('timeout', () => fail(new Error(`The LDAP server did not answer within ${timeout} ms.`)));
@@ -258,7 +260,7 @@ class LdapConnection {
             const code = msg.children[0] ? [...msg.children[0].value].reduce((a, b) => (a << 8) | b, 0) : -1;
             if (msg.opTag !== 0x78 || code !== 0) throw new Error(`The LDAP server refused StartTLS (result code ${code}). Use ldaps:// or check the server TLS settings.`);
             socket.removeAllListeners('data');
-            const upgraded = tlsConnect({ socket, servername: host, rejectUnauthorized: this.cfg.tls_reject_unauthorized !== false });
+            const upgraded = tlsConnect({ socket, servername: host, rejectUnauthorized: this.cfg.tls_reject_unauthorized !== false, ...(this.cfg.ca_certificate ? { ca: this.cfg.ca_certificate } : {}) });
             this.socket = upgraded;
             upgraded.on('error', (e: Error) => fail(new Error(`StartTLS failed: ${e.message}`)));
             upgraded.on('data', (d: Buffer) => this.onData(d));

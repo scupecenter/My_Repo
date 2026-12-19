@@ -16,6 +16,7 @@ describe('SSO settings', () => {
       saml_entity_id: '', saml_idp_sso_url: '', saml_idp_entity_id: '',
       saml_nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', saml_idp_cert_set: false,
       ldap_enabled: false, ldap_url: '', ldap_start_tls: true, ldap_bind_dn: '', ldap_bind_password_set: false,
+      ldap_ca_certificate_set: false, ldap_ca_certificate_expires_at: null, oidc_issuer_url: '',
       ldap_base_dn: '', ldap_user_filter: '(sAMAccountName={username})', ldap_username_attribute: 'sAMAccountName',
       ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
       ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
@@ -59,6 +60,9 @@ describe('SSO settings', () => {
     expect(screen.getByTestId('sso-oidc-group-sync')).toBeInTheDocument();
     expect(screen.getByTestId('sso-secret-expiry')).toBeInTheDocument();
     expect(screen.getByTestId('sso-test-scim')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-oidc-issuer')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-ldap-ca')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-saml-logout')).toBeInTheDocument();
   });
 
   it('is listed under the Security tab for a System Admin', async () => {

@@ -18,11 +18,12 @@ type Draft = {
   saml_acs_url: string; saml_require_signed_assertions: boolean; saml_clock_skew_seconds: number;
   saml_email_attribute: string; saml_display_name_attribute: string; saml_groups_attribute: string;
   saml_group_sync_enabled: boolean; saml_group_mapping: string; saml_jit_enabled: boolean;
-  oidc_group_sync_enabled: boolean; oidc_group_mapping: string; oidc_client_secret_expires_at: string;
+  oidc_group_sync_enabled: boolean; oidc_group_mapping: string; oidc_client_secret_expires_at: string; oidc_issuer_url: string;
   saml_idp_slo_url: string;
   saml_jit_require_allowed_domain: boolean; saml_button_text_en: string; saml_button_text_ar: string;
   ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string;
-  ldap_bind_password: string; clear_ldap_bind_password: boolean; ldap_base_dn: string; ldap_user_filter: string;
+  ldap_bind_password: string; clear_ldap_bind_password: boolean; ldap_ca_certificate: string; clear_ldap_ca_certificate: boolean;
+  ldap_base_dn: string; ldap_user_filter: string;
   ldap_username_attribute: string; ldap_email_attribute: string; ldap_display_name_attribute: string;
   ldap_group_base_dn: string; ldap_group_filter: string; ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
   ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
@@ -66,10 +67,11 @@ export function SsoSettings() {
     saml_jit_enabled: cur.saml_jit_enabled, saml_jit_require_allowed_domain: cur.saml_jit_require_allowed_domain,
     oidc_group_sync_enabled: cur.oidc_group_sync_enabled,
     oidc_group_mapping: cur.oidc_group_mapping.map((m) => `${m.idp_group} = ${m.local_group}`).join('\n'),
-    oidc_client_secret_expires_at: cur.oidc_client_secret_expires_at, saml_idp_slo_url: cur.saml_idp_slo_url,
+    oidc_client_secret_expires_at: cur.oidc_client_secret_expires_at, oidc_issuer_url: cur.oidc_issuer_url ?? '', saml_idp_slo_url: cur.saml_idp_slo_url,
     saml_button_text_en: cur.saml_button_text_en, saml_button_text_ar: cur.saml_button_text_ar,
     ldap_enabled: cur.ldap_enabled, ldap_url: cur.ldap_url, ldap_start_tls: cur.ldap_start_tls, ldap_bind_dn: cur.ldap_bind_dn,
-    ldap_bind_password: '', clear_ldap_bind_password: false, ldap_base_dn: cur.ldap_base_dn, ldap_user_filter: cur.ldap_user_filter,
+    ldap_bind_password: '', clear_ldap_bind_password: false, ldap_ca_certificate: '', clear_ldap_ca_certificate: false,
+    ldap_base_dn: cur.ldap_base_dn, ldap_user_filter: cur.ldap_user_filter,
     ldap_username_attribute: cur.ldap_username_attribute, ldap_email_attribute: cur.ldap_email_attribute,
     ldap_display_name_attribute: cur.ldap_display_name_attribute, ldap_group_base_dn: cur.ldap_group_base_dn,
     ldap_group_filter: cur.ldap_group_filter, ldap_timeout_ms: cur.ldap_timeout_ms,
@@ -104,6 +106,8 @@ export function SsoSettings() {
     || clean.ldap_enabled !== cur.ldap_enabled || clean.ldap_url.trim() !== cur.ldap_url
     || clean.ldap_start_tls !== cur.ldap_start_tls || clean.ldap_bind_dn.trim() !== cur.ldap_bind_dn
     || clean.ldap_bind_password !== '' || clean.clear_ldap_bind_password
+    || clean.ldap_ca_certificate !== '' || clean.clear_ldap_ca_certificate
+    || clean.oidc_issuer_url.trim() !== (cur.oidc_issuer_url ?? '')
     || clean.ldap_base_dn.trim() !== cur.ldap_base_dn || clean.ldap_user_filter.trim() !== cur.ldap_user_filter
     || clean.ldap_username_attribute.trim() !== cur.ldap_username_attribute
     || clean.ldap_email_attribute.trim() !== cur.ldap_email_attribute
@@ -150,12 +154,15 @@ export function SsoSettings() {
       oidc_group_mapping: c.oidc_group_mapping.split('\n').map((line) => line.split('='))
         .filter((parts) => parts.length >= 2 && parts[0]!.trim() && parts.slice(1).join('=').trim())
         .map((parts) => ({ idp_group: parts[0]!.trim(), local_group: parts.slice(1).join('=').trim() })),
-      oidc_client_secret_expires_at: c.oidc_client_secret_expires_at, saml_idp_slo_url: c.saml_idp_slo_url.trim(),
+      oidc_client_secret_expires_at: c.oidc_client_secret_expires_at, oidc_issuer_url: c.oidc_issuer_url.trim(),
+      saml_idp_slo_url: c.saml_idp_slo_url.trim(),
       saml_button_text_en: c.saml_button_text_en.trim(), saml_button_text_ar: c.saml_button_text_ar.trim(),
       ldap_enabled: c.ldap_enabled, ldap_url: c.ldap_url.trim(), ldap_start_tls: c.ldap_start_tls,
       ldap_bind_dn: c.ldap_bind_dn.trim(),
       ...(c.ldap_bind_password ? { ldap_bind_password: c.ldap_bind_password } : {}),
       ...(c.clear_ldap_bind_password ? { clear_ldap_bind_password: true } : {}),
+      ...(c.ldap_ca_certificate ? { ldap_ca_certificate: c.ldap_ca_certificate } : {}),
+      ...(c.clear_ldap_ca_certificate ? { clear_ldap_ca_certificate: true } : {}),
       ldap_base_dn: c.ldap_base_dn.trim(), ldap_user_filter: c.ldap_user_filter.trim(),
       ldap_username_attribute: c.ldap_username_attribute.trim(), ldap_email_attribute: c.ldap_email_attribute.trim(),
       ldap_display_name_attribute: c.ldap_display_name_attribute.trim(),
@@ -203,6 +210,12 @@ export function SsoSettings() {
             <input id="sso-tenant" dir="ltr" maxLength={253} className="input mt-1 w-full" data-testid="sso-tenant" value={v.tenant_id}
               disabled={ro} placeholder={t('sso.tenant_placeholder')} onChange={(e) => patch({ tenant_id: e.target.value })} />
             <p className="mt-1 text-xs text-mute">{t('sso.tenant_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-oidc-issuer">{t('sso.oidc_issuer_url')}</label>
+            <input id="sso-oidc-issuer" dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid="sso-oidc-issuer" value={v.oidc_issuer_url}
+              disabled={ro} placeholder="https://idp.example.com/realms/main" onChange={(e) => patch({ oidc_issuer_url: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.oidc_issuer_url_note')}</p>
           </div>
           <div>
             <label className="block text-sm font-semibold" htmlFor="sso-client-id">{t('sso.client_id')}</label>
@@ -405,6 +418,7 @@ export function SsoSettings() {
             </label>
           ))}
           {testRow('saml', t('sso.test_saml'))}
+          <p className="text-sm"><a className="btn" data-testid="sso-saml-logout" href="/api/v1/auth/sso/saml/logout">{t('sso.saml_logout')}</a></p>
           {uris && (
             <p className="text-sm"><span className="font-semibold">{t('sso.saml_metadata')}: </span>
               <a dir="ltr" className="break-all text-accentText underline" data-testid="sso-saml-metadata" href={uris.saml_metadata} target="_blank" rel="noreferrer">{uris.saml_metadata}</a>
@@ -450,6 +464,22 @@ export function SsoSettings() {
                   disabled={ro || !!v.ldap_bind_password}
                   onChange={(e) => patch({ clear_ldap_bind_password: e.target.checked })} />
                 {t('sso.ldap_bind_password_clear')}
+              </label>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-ldap-ca">{t('sso.ldap_ca_certificate')}</label>
+            <textarea id="sso-ldap-ca" dir="ltr" rows={4} maxLength={12000} className="input mt-1 w-full"
+              data-testid="sso-ldap-ca" value={v.ldap_ca_certificate} disabled={ro} autoComplete="off" spellCheck={false}
+              placeholder={t(cur.ldap_ca_certificate_set ? 'sso.ldap_ca_certificate_set' : 'sso.ldap_ca_certificate_empty')}
+              onChange={(e) => patch({ ldap_ca_certificate: e.target.value, clear_ldap_ca_certificate: false })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.ldap_ca_certificate_note')}</p>
+            {cur.ldap_ca_certificate_set && (
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" data-testid="sso-ldap-ca-clear" checked={v.clear_ldap_ca_certificate}
+                  disabled={ro || !!v.ldap_ca_certificate}
+                  onChange={(e) => patch({ clear_ldap_ca_certificate: e.target.checked })} />
+                {t('sso.ldap_ca_certificate_clear')}
               </label>
             )}
           </div>

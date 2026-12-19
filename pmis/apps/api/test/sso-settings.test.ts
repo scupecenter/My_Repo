@@ -47,7 +47,8 @@ const writable = (g: Record<string, unknown>) => ({
   saml_jit_enabled: g.saml_jit_enabled, saml_jit_require_allowed_domain: g.saml_jit_require_allowed_domain,
   saml_button_text_en: g.saml_button_text_en, saml_button_text_ar: g.saml_button_text_ar,
   oidc_group_sync_enabled: g.oidc_group_sync_enabled, oidc_group_mapping: g.oidc_group_mapping,
-  oidc_client_secret_expires_at: g.oidc_client_secret_expires_at, saml_idp_slo_url: g.saml_idp_slo_url,
+  oidc_client_secret_expires_at: g.oidc_client_secret_expires_at, oidc_issuer_url: g.oidc_issuer_url ?? '',
+  saml_idp_slo_url: g.saml_idp_slo_url,
 });
 
 describe('SSO settings (9632)', () => {
@@ -68,6 +69,10 @@ describe('SSO settings (9632)', () => {
     expect(got.body.ldap_enabled).toBe(false);
     expect(got.body.ldap_bind_password_set).toBe(false);
     expect(got.body).not.toHaveProperty('ldap_bind_password');
+    expect(got.body.oidc_issuer_url).toBe('');
+    expect(got.body.ldap_ca_certificate_set).toBe(false);
+    expect(got.body).not.toHaveProperty('ldap_ca_certificate');
+    expect(got.body.callback_paths.saml_logout).toBe('/api/v1/auth/sso/saml/logout');
     const ldapTest = await api.call('post', '/settings/sso/test-connection', { provider: 'ldap' });
     expect(ldapTest.status).toBe(200);
     expect(ldapTest.body.ok).toBe(false);
@@ -305,6 +310,42 @@ describe('SSO settings (9632)', () => {
     const unsignedSlo = await request(app.getHttpServer()).post(`${API}/auth/sso/saml/slo`)
       .type('form').send({ SAMLRequest: Buffer.from('<x/>').toString('base64') });
     expect(unsignedSlo.status).toBe(403);
+  });
+
+
+  it('generic OIDC issuer and LDAP CA certificate save sealed, clear, and refuse unsafe issuers', async () => {
+    const { api } = await adminApi(app, db);
+    const dir = mkdtempSync(join(tmpdir(), 'ldap-ca-test-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test-ca.example.invalid', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { stdio: 'ignore' });
+    const ca = readFileSync(join(dir, 'c.pem'), 'utf8').trim();
+    rmSync(dir, { recursive: true, force: true });
+    const got = await api.call('get', '/settings/sso');
+    const unsafe = await api.call('put', '/settings/sso', {
+      ...writable(got.body), oidc_issuer_url: 'https://127.0.0.1/realms/main', reason: 'unsafe issuer test',
+    }, { 'If-Match': `"${got.body.version}"` });
+    expect(unsafe.status).toBe(422);
+    const got2 = await api.call('get', '/settings/sso');
+    const saved = await api.call('put', '/settings/sso', {
+      ...writable(got2.body), enabled: true, oidc_enabled: true, tenant_id: '',
+      oidc_issuer_url: 'https://idp.example.invalid/realms/main', oidc_client_id: 'generic-client',
+      client_secret: 'test-generic-secret-0123456789', ldap_ca_certificate: ca,
+      reason: 'generic oidc and ldap ca test',
+    }, { 'If-Match': `"${got2.body.version}"` });
+    expect(saved.status).toBe(200);
+    expect(saved.body.oidc_issuer_url).toBe('https://idp.example.invalid/realms/main');
+    expect(saved.body.ldap_ca_certificate_set).toBe(true);
+    expect(saved.body).not.toHaveProperty('ldap_ca_certificate');
+    const read = await api.call('get', '/settings/sso');
+    expect(read.body.ldap_ca_certificate_set).toBe(true);
+    expect(read.body.ldap_ca_certificate_expires_at).toBeTruthy();
+    expect(JSON.stringify(read.body)).not.toContain('BEGIN CERTIFICATE');
+    const cleared = await api.call('put', '/settings/sso', {
+      ...writable(read.body), clear_ldap_ca_certificate: true, oidc_issuer_url: '',
+      tenant_id: TENANT, reason: 'clear ldap ca test',
+    }, { 'If-Match': `"${read.body.version}"` });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.ldap_ca_certificate_set).toBe(false);
+    expect(cleared.body.oidc_issuer_url).toBe('');
   });
 
   it('SSO tables are closed by grants and forced RLS (batch D)', async () => {

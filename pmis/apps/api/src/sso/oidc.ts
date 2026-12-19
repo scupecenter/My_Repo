@@ -1,10 +1,12 @@
 import { createHash, createPublicKey, createVerify, randomBytes } from 'node:crypto';
 
 /**
- * OIDC against Microsoft Entra ID (9632): discovery, PKCE and RS256 id_token verification with the standard
- * library only (no OIDC library in the API dependencies). The issuer is always tenant-specific
- * (https://login.microsoftonline.com/{tenant}/v2.0); every URL the discovery document names must stay on that host,
- * so a rogue discovery document cannot redirect the token exchange or the key fetch elsewhere.
+ * OIDC (9632): discovery, PKCE and RS256 id_token verification with the standard library only
+ * (no OIDC library in the API dependencies). Two issuers, both entered in Settings: Microsoft
+ * Entra ID (tenant-specific https://login.microsoftonline.com/{tenant}/v2.0, every discovery URL
+ * pinned to that host) and a generic OIDC issuer URL (https only, private/link-local hosts
+ * refused, discovery issuer must match exactly, endpoints https). A rogue discovery document
+ * cannot redirect the token exchange or the key fetch to a private address.
  */
 
 export const ENTRA_HOST = 'login.microsoftonline.com';
@@ -32,6 +34,28 @@ interface Jwk {
 const jwksCache = new Map<string, { at: number; keys: Jwk[] }>();
 const JWKS_TTL_MS = 10 * 60_000;
 
+function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224;
+  }
+  return h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd');
+}
+
+function isHttpsPublicUrl(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !isPrivateHost(u.hostname) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
 function isEntraUrl(v: unknown): v is string {
   if (typeof v !== 'string') return false;
   try {
@@ -47,11 +71,11 @@ async function fetchJson(url: string): Promise<Record<string, unknown>> {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'error', headers: { Accept: 'application/json' } });
   } catch {
-    throw new Error(`The request to ${ENTRA_HOST} failed.`);
+    throw new Error('The request to the identity provider failed.');
   }
-  if (!res.ok) throw new Error(`The request to ${ENTRA_HOST} answered ${res.status}.`);
+  if (!res.ok) throw new Error(`The identity provider answered ${res.status}.`);
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body !== 'object') throw new Error(`The answer from ${ENTRA_HOST} is not JSON.`);
+  if (!body || typeof body !== 'object') throw new Error('The answer from the identity provider is not JSON.');
   return body;
 }
 
@@ -76,9 +100,34 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
   };
 }
 
+/**
+ * The OpenID discovery document of a generic issuer entered in Settings: https issuer, the
+ * document's issuer must match it exactly, and every endpoint is an https public URL.
+ */
+export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDiscovery> {
+  const issuer = issuerUrl.trim().replace(/\/$/, '');
+  if (!isHttpsPublicUrl(issuer)) throw new Error('The OIDC issuer URL is an https address of the identity provider.');
+  const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`);
+  if (doc.issuer !== issuer) throw new Error('The discovery issuer does not match the entered issuer URL.');
+  if (!isHttpsPublicUrl(doc.authorization_endpoint) || !isHttpsPublicUrl(doc.token_endpoint)
+      || !isHttpsPublicUrl(doc.jwks_uri)) {
+    throw new Error('The discovery document names an endpoint that is not an https public address.');
+  }
+  const challenges = doc.code_challenge_methods_supported;
+  if (!Array.isArray(challenges) || !challenges.includes('S256')) throw new Error('The provider does not support PKCE (S256).');
+  const responses = doc.response_types_supported;
+  if (!Array.isArray(responses) || !responses.includes('code')) throw new Error('The provider does not support the authorization code flow.');
+  return {
+    issuer,
+    authorization_endpoint: doc.authorization_endpoint as string,
+    token_endpoint: doc.token_endpoint as string,
+    jwks_uri: doc.jwks_uri as string,
+  };
+}
+
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
-export async function checkDiscovery(tenant: string): Promise<{ issuer: string; jwksOk: boolean }> {
-  const d = await fetchDiscovery(tenant);
+export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean }> {
+  const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl) : await fetchDiscovery(tenant);
   let jwksOk = false;
   try {
     await fetchJwks(d.jwks_uri);
@@ -129,7 +178,7 @@ export async function verifyIdToken(idToken: string, opts: { issuer: string; cli
     throw new Error('The id token is not JSON.');
   }
   if (header.alg !== 'RS256') throw new Error('The id token is not RS256.');
-  if (!isEntraUrl(opts.jwksUri)) throw new Error('The key set URL is outside login.microsoftonline.com.');
+  if (!isHttpsPublicUrl(opts.jwksUri)) throw new Error('The key set URL is not an https public address.');
   const keys = await fetchJwks(opts.jwksUri);
   const key = (typeof header.kid === 'string' ? keys.find((k) => k.kid === header.kid) : undefined) ?? keys[0];
   if (!key?.n || !key.e) throw new Error('No signing key matches the id token.');
@@ -148,7 +197,7 @@ export async function verifyIdToken(idToken: string, opts: { issuer: string; cli
   if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('The id token is expired.');
   if (typeof claims.iat !== 'number' || claims.iat > now + 300) throw new Error('The id token was issued in the future.');
   if (claims.nonce !== opts.nonce) throw new Error('The id token nonce does not match.');
-  if (claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
+  if (opts.tenantId && claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('The id token has no subject.');
   const email = claims.email ?? claims.preferred_username;
   if (typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('The id token has no email.');
@@ -157,7 +206,7 @@ export async function verifyIdToken(idToken: string, opts: { issuer: string; cli
     sub: claims.sub,
     email: email.toLowerCase(),
     name: typeof claims.name === 'string' ? claims.name : '',
-    tenantId: claims.tid as string,
+    tenantId: typeof claims.tid === 'string' ? claims.tid : '',
     sid: typeof claims.sid === 'string' ? claims.sid : '',
     groups: Array.isArray(claims.groups)
       ? claims.groups.filter((g): g is string => typeof g === 'string').slice(0, 200)

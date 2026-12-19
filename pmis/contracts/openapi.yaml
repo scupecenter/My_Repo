@@ -5561,6 +5561,20 @@ paths:
         '200': {description: The LogoutResponse form., content: {text/html: {schema: {type: string}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/logout:
+    get:
+      tags: [auth]
+      operationId: samlSpLogout
+      summary: SAML single logout, SP-initiated (migration 9632)
+      description: |
+        Signed-in person. Revokes that person's local sessions first, clears the SSO cookie and
+        redirects (302) to the configured IdP single-logout URL with a deflated LogoutRequest
+        (HTTP-Redirect binding) naming the stored SAML NameID. When SAML, the IdP SLO URL or the
+        stored identity is absent, redirects to /login instead. Every attempt is audited.
+      responses:
+        '302': {description: Redirect to the identity provider single-logout URL, or to /login.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/sso/public:
     get:
       tags: [settings]
@@ -60413,6 +60427,7 @@ components:
         oidc_group_sync_enabled: {type: boolean}
         oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
         oidc_client_secret_expires_at: {type: string}
+        oidc_issuer_url: {type: string, description: 'Generic OIDC issuer (https, public); empty uses the Entra tenant.'}
         saml_idp_slo_url: {type: string}
         saml_jit_enabled: {type: boolean}
         saml_jit_require_allowed_domain: {type: boolean}
@@ -60423,6 +60438,8 @@ components:
         ldap_start_tls: {type: boolean}
         ldap_bind_dn: {type: string, description: 'Service account DN; empty means anonymous bind.'}
         ldap_bind_password_set: {type: boolean}
+        ldap_ca_certificate_set: {type: boolean, description: 'A private CA certificate is stored sealed; the certificate itself is never returned.'}
+        ldap_ca_certificate_expires_at: {type: [string, 'null'], description: 'Expiry of the stored CA certificate, when one is stored.'}
         ldap_base_dn: {type: string}
         ldap_user_filter: {type: string, description: 'Contains {username}, for example (sAMAccountName={username}).'}
         ldap_username_attribute: {type: string}
@@ -60472,6 +60489,7 @@ components:
         oidc_group_sync_enabled: {type: boolean}
         oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
         oidc_client_secret_expires_at: {type: string}
+        oidc_issuer_url: {type: string, description: 'Generic OIDC issuer (https, public); empty uses the Entra tenant.'}
         saml_idp_slo_url: {type: string}
         saml_jit_enabled: {type: boolean}
         saml_jit_require_allowed_domain: {type: boolean}
@@ -60483,6 +60501,8 @@ components:
         ldap_bind_dn: {type: string}
         ldap_bind_password: {type: string, writeOnly: true}
         clear_ldap_bind_password: {type: boolean}
+        ldap_ca_certificate: {type: string, writeOnly: true, description: 'Private CA certificate PEM for LDAPS/StartTLS; stored sealed, never returned.'}
+        clear_ldap_ca_certificate: {type: boolean}
         ldap_base_dn: {type: string}
         ldap_user_filter: {type: string}
         ldap_username_attribute: {type: string}

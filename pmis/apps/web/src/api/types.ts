@@ -180,6 +180,7 @@ export interface SsoSettings {
   oidc_group_sync_enabled: boolean;
   oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
   oidc_client_secret_expires_at: string;
+  oidc_issuer_url: string;
   saml_idp_slo_url: string;
   saml_jit_enabled: boolean;
   saml_jit_require_allowed_domain: boolean;
@@ -190,6 +191,8 @@ export interface SsoSettings {
   ldap_start_tls: boolean;
   ldap_bind_dn: string;
   ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean;
+  ldap_ca_certificate_expires_at?: string | null;
   ldap_base_dn: string;
   ldap_user_filter: string;
   ldap_username_attribute: string;
@@ -203,7 +206,7 @@ export interface SsoSettings {
   ldap_direct_bind_dn: string;
   ldap_group_sync_enabled: boolean;
   ldap_group_name_attribute: string;
-  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; saml_login?: string; scim_users: string; scim_groups: string; ldap_login?: string; oidc_logout?: string; saml_slo?: string };
+  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; saml_login?: string; scim_users: string; scim_groups: string; ldap_login?: string; oidc_logout?: string; saml_slo?: string; saml_logout?: string };
   scim: { enabled: boolean; has_token: boolean };
   redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; saml_slo?: string } | null;
   updated_at: string | null;
@@ -242,6 +245,7 @@ export interface SsoSettingsInput {
   oidc_group_sync_enabled: boolean;
   oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
   oidc_client_secret_expires_at: string;
+  oidc_issuer_url?: string;
   saml_idp_slo_url: string;
   saml_jit_enabled: boolean;
   saml_jit_require_allowed_domain: boolean;
@@ -253,6 +257,8 @@ export interface SsoSettingsInput {
   ldap_bind_dn: string;
   ldap_bind_password?: string;
   clear_ldap_bind_password?: boolean;
+  ldap_ca_certificate?: string;
+  clear_ldap_ca_certificate?: boolean;
   ldap_base_dn: string;
   ldap_user_filter: string;
   ldap_username_attribute: string;

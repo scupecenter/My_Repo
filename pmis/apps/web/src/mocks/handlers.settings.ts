@@ -16,9 +16,10 @@ export const sso: {
   saml_display_name_attribute: string; saml_groups_attribute: string; saml_group_sync_enabled: boolean;
   saml_group_mapping: Array<{ idp_group: string; local_group: string }>; saml_jit_enabled: boolean;
   oidc_group_sync_enabled: boolean; oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
-  oidc_client_secret_expires_at: string; saml_idp_slo_url: string;
+  oidc_client_secret_expires_at: string; oidc_issuer_url: string; saml_idp_slo_url: string;
   saml_jit_require_allowed_domain: boolean; saml_button_text_en: string; saml_button_text_ar: string;
   ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string; ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean; ldap_ca_certificate_expires_at: string | null;
   ldap_base_dn: string; ldap_user_filter: string; ldap_username_attribute: string; ldap_email_attribute: string;
   ldap_display_name_attribute: string; ldap_group_base_dn: string; ldap_group_filter: string;
   ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
@@ -35,9 +36,9 @@ export const sso: {
   saml_require_signed_assertions: true, saml_clock_skew_seconds: 300, saml_email_attribute: 'email',
   saml_display_name_attribute: 'displayName', saml_groups_attribute: 'groups', saml_group_sync_enabled: false,
   saml_group_mapping: [], saml_jit_enabled: false, saml_jit_require_allowed_domain: true,
-  oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', saml_idp_slo_url: '',
+  oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', oidc_issuer_url: '', saml_idp_slo_url: '',
   saml_button_text_en: 'Sign in with SAML', saml_button_text_ar: 'تسجيل الدخول عبر SAML',
-  ldap_enabled: false, ldap_url: '', ldap_start_tls: true, ldap_bind_dn: '', ldap_bind_password_set: false,
+  ldap_enabled: false, ldap_url: '', ldap_start_tls: true, ldap_bind_dn: '', ldap_bind_password_set: false, ldap_ca_certificate_set: false, ldap_ca_certificate_expires_at: null,
   ldap_base_dn: '', ldap_user_filter: '(sAMAccountName={username})', ldap_username_attribute: 'sAMAccountName',
   ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
   ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
@@ -630,7 +631,7 @@ const locksView = () => ({ ...locks, can_edit: isAdmin() });
 const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
 /** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
 const ssoView = () => ({ ...sso, saml_available: true,
-  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/login', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/login', oidc_logout: '/api/v1/auth/sso/oidc/logout', saml_slo: '/api/v1/auth/sso/saml/slo' },
+  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/login', saml_logout: '/api/v1/auth/sso/saml/logout', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/login', oidc_logout: '/api/v1/auth/sso/oidc/logout', saml_slo: '/api/v1/auth/sso/saml/slo' },
   scim: { enabled: false, has_token: false }, redirect_uris: null, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -3644,6 +3645,8 @@ export const settingsHandlers = [
       oidc_group_mapping: Array.isArray((b as Record<string, unknown>).oidc_group_mapping) ? (b as Record<string, unknown>).oidc_group_mapping as Array<{ idp_group: string; local_group: string }> : sso.oidc_group_mapping,
       oidc_client_secret_expires_at: ((b as Record<string, unknown>).oidc_client_secret_expires_at as string ?? sso.oidc_client_secret_expires_at).trim(),
       saml_idp_slo_url: ((b as Record<string, unknown>).saml_idp_slo_url as string ?? sso.saml_idp_slo_url).trim(),
+      oidc_issuer_url: ((b as Record<string, unknown>).oidc_issuer_url as string ?? sso.oidc_issuer_url).trim(),
+      ldap_ca_certificate_set: (b as Record<string, unknown>).clear_ldap_ca_certificate ? false : sso.ldap_ca_certificate_set || !!((b as Record<string, unknown>).ldap_ca_certificate as string)?.trim(),
       version: sso.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
     });

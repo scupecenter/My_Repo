@@ -66,6 +66,11 @@ export interface paths {
         post: operations["samlSlo"];
         delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/auth/sso/saml/logout": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["samlSpLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/sso/public": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get: operations["getSsoPublic"];
@@ -42374,6 +42379,8 @@ export interface components {
             ldap_start_tls: boolean;
             ldap_bind_dn: string;
             ldap_bind_password_set: boolean;
+            ldap_ca_certificate_set?: boolean;
+            ldap_ca_certificate_expires_at?: string | null;
             ldap_base_dn: string;
             ldap_user_filter: string;
             ldap_username_attribute: string;
@@ -42400,6 +42407,7 @@ export interface components {
                 local_group: string;
             }[];
             oidc_client_secret_expires_at?: string;
+            oidc_issuer_url?: string;
             saml_idp_slo_url?: string;
             version: number;
             can_edit: boolean;
@@ -42427,6 +42435,8 @@ export interface components {
             ldap_bind_dn?: string;
             ldap_bind_password?: string;
             clear_ldap_bind_password?: boolean;
+            ldap_ca_certificate?: string;
+            clear_ldap_ca_certificate?: boolean;
             ldap_base_dn?: string;
             ldap_user_filter?: string;
             ldap_username_attribute?: string;
@@ -42447,6 +42457,7 @@ export interface components {
                 local_group: string;
             }[];
             oidc_client_secret_expires_at?: string;
+            oidc_issuer_url?: string;
             saml_idp_slo_url?: string;
             reason: string;
         };
@@ -72393,6 +72404,11 @@ export interface operations {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
         responses: { 200: { headers: { [name: string]: unknown }; content: { "text/html": string } }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlSpLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 401: components["responses"]["Unauthorized"]; 429: components["responses"]["TooManyRequests"] };
     };
     getSsoPublic: {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
