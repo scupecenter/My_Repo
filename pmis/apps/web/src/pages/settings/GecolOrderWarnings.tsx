@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, GECOL order warnings (contract 0.12.11, Q151). Each chain lists GECOL dates in their expected order; a later step dated before an earlier one

@@ -8,6 +8,7 @@ import { useSetStructurePolicy, useStructurePolicy, type StructurePolicy } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 type Draft = Partial<Pick<StructurePolicy, 'who_proposes' | 'who_approves' | 'two_person' | 'max_items' | 'notify_approvers' | 'notify_proposer'>>;
 

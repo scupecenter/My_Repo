@@ -31,6 +31,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { Switch } from '@/components/ui';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();

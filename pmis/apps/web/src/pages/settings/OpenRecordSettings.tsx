@@ -6,6 +6,7 @@ import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Records (decision V5): where a register record opens when its row is clicked — in the

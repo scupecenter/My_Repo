@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
+import { Switch } from '@/components/ui';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;

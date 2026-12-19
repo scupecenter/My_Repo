@@ -11,6 +11,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
+import { Switch } from '@/components/ui';
 
 type Draft = ScreenDraft & {
   announcement_en: string;

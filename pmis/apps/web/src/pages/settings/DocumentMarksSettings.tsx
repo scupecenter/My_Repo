@@ -7,6 +7,7 @@ import type { ApiError } from '@/api/client';
 import { useDocMarks, useSaveDocMark } from '@/api/documents';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 

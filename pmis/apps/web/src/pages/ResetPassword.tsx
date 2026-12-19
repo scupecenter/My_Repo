@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useConfirmPasswordReset } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
+import { Button } from '@/components/ui';
 
 /** The token travels in the URL fragment (never sent to a server or a log). It is read once and removed from the address bar. */
 export const tokenFromHash = (hash: string): string => new URLSearchParams(hash.replace(/^#/, '')).get('token') ?? '';
@@ -41,7 +42,7 @@ export function ResetPassword() {
             <CheckCircle2 size={32} className="text-doneInk" aria-hidden />
             <h1 className="text-2xl font-bold">{t('reset.done_title')}</h1>
             <p className="text-mute">{t('reset.done_body')}</p>
-            <button type="button" className="btn btn-accent w-full" data-testid="reset-to-login" onClick={() => nav('/login', { replace: true })}>{t('reset.to_login')}</button>
+            <Button type="button" className="btn-accent w-full" data-testid="reset-to-login" onClick={() => nav('/login', { replace: true })}>{t('reset.to_login')}</Button>
           </div>
         ) : err === 'link' ? (
           <div className="space-y-3" role="alert" data-testid="reset-bad-link">
@@ -61,7 +62,7 @@ export function ResetPassword() {
             {mismatch && <p role="alert" data-testid="reset-mismatch" className="text-lateInk">{t('reset.mismatch')}</p>}
             {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak')}</p>}
             {(err === 'rate' || err === 'other') && <p role="alert" data-testid="reset-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
-            <button className="btn btn-accent w-full" data-testid="reset-submit" type="submit" disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</button>
+            <Button className="btn-accent w-full" data-testid="reset-submit" type="submit" disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</Button>
           </form>
         )}
         {!done && <Link to="/login" className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline"><ArrowLeft size={14} className="rtl:rotate-180" aria-hidden />{t('forgot.back')}</Link>}
