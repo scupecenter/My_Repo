@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/import-batches/{batch_id}/undo-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a batch through the existing flows (0.15.4947, DI-14 step 2)
+         * @description 0.15.4947. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
+         */
+        post: operations["undoImportBatchRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/me/notification-prefs": {
         parameters: {
             query?: never;
