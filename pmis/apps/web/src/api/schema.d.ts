@@ -19920,6 +19920,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/connect-mobile-google-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter or clear google-services.json for Connect Mobile (0.15.12350)
+         * @description 0.15.12350. The Android client file from the Firebase project, entered by an admin in
+         *     Settings > Connect > Mobile, validated (project id + package name), sealed with AES-256-GCM
+         *     before storage and never returned; `google_services_json: null` clears it. Reason and
+         *     step-up required. Audited `connect_mobile_build_secret_update`; the non-secret project and
+         *     package metadata is mirrored into `notifications.googleServices` in the settings contract.
+         */
+        put: operations["setConnectMobileGoogleServices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-mobile-ios-signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter or clear Connect Mobile iOS release signing (0.15.12350)
+         * @description 0.15.12350. The iOS distribution certificate (.p12, base64, with its password) and the
+         *     provisioning profile (.mobileprovision, base64), entered by an admin in
+         *     Settings > Connect > Mobile, validated, sealed with AES-256-GCM before storage and never
+         *     returned; a null item clears it, an absent item is left unchanged. Reason and step-up
+         *     required. Audited `connect_mobile_build_secret_update`; non-secret metadata (fingerprint,
+         *     expiry, profile name) is mirrored into `release.ios` in the settings contract. With nothing
+         *     stored the iOS build stays the unsigned test file.
+         */
+        put: operations["setConnectMobileIosSigning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -59691,6 +59741,9 @@ export interface components {
         ConnectMobilePushKeys: {
             apns_configured: boolean;
             fcm_configured: boolean;
+            google_services_configured?: boolean;
+            ios_certificate_configured?: boolean;
+            ios_profile_configured?: boolean;
             apns_env_configured: boolean;
             fcm_env_configured: boolean;
             /** Format: date-time */
@@ -106501,6 +106554,70 @@ export interface operations {
                     /** @enum {string} */
                     provider: "apns" | "fcm";
                     key: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setConnectMobileGoogleServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    google_services_json: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setConnectMobileIosSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    certificate_base64?: string | null;
+                    certificate_password?: string;
+                    provisioning_profile_base64?: string | null;
                     reason: string;
                 };
             };

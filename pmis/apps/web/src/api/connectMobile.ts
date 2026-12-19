@@ -905,7 +905,7 @@ export async function exportConnectMobileSigningKey(reason: string): Promise<Con
 }
 
 /** Which push provider keys and mobile build files are entered. Booleans and metadata only; never a key. */
-export interface ConnectMobilePushKeysState {
+interface ConnectMobilePushKeysState {
   apns_configured: boolean;
   fcm_configured: boolean;
   google_services_configured?: boolean;
@@ -951,7 +951,7 @@ export function setConnectMobileGoogleServices(
   });
 }
 
-export interface ConnectMobileIosSigningInput {
+interface ConnectMobileIosSigningInput {
   /** Base64 .p12 distribution certificate, '' to clear, absent to leave unchanged. */
   certificateBase64?: string;
   certificatePassword?: string;
