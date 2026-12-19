@@ -33,13 +33,25 @@ describe('Settings, Recycle bin', () => {
   });
 });
 
-describe('Settings, Recycle bin, Recently removed (0.15.1515)', () => {
-  it('shows the read-only Recently removed index', async () => {
+describe('Settings, Recycle bin, Recently removed (0.15.1515, switch 0.15.1603)', () => {
+  it('is off by default, turns on with a reason, lists with hover hints, and turns off again', async () => {
     await signIn('pm');
     page();
+    expect(await screen.findByTestId('rr-off')).toBeInTheDocument();
+    expect(screen.queryByTestId('rr-table')).toBeNull();
+    fireEvent.click(screen.getByTestId('rr-enable'));
+    expect(await screen.findByTestId('rr-switch-dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('rr-switch-dialog-reason'), { target: { value: 'Audit needs the index this week' } });
+    fireEvent.click(screen.getByTestId('rr-switch-dialog-submit'));
     expect(await screen.findByTestId('rr-table')).toBeInTheDocument();
     expect(screen.getByTestId('rr-row-0')).toHaveTextContent('User');
     expect(screen.getByTestId('rr-row-0')).toHaveTextContent('Former Site Engineer');
     expect(screen.getByTestId('rr-row-2')).toHaveTextContent('Alert rule');
+    expect(screen.getByTestId('rr-row-0').querySelector('td')!.title).toBe('A user marked deleted; access removed, history kept');
+    fireEvent.click(screen.getByTestId('rr-disable'));
+    expect(await screen.findByTestId('rr-switch-dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('rr-switch-dialog-reason'), { target: { value: 'No longer needed this month' } });
+    fireEvent.click(screen.getByTestId('rr-switch-dialog-submit'));
+    expect(await screen.findByTestId('rr-off')).toBeInTheDocument();
   });
 });
