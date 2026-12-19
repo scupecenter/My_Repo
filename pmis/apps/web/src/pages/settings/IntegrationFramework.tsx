@@ -20,43 +20,14 @@ interface Connection {
   last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null;
 }
 
-const TEXT = {
-  en: {
-    title: 'Connections (generic framework)', note: 'Enter the provider data and enable. Secrets are stored encrypted, can be rotated, and are never shown again.',
-    key: 'Key', provider: 'Provider', name: 'Display name', auth: 'Auth type', base: 'Base URL (https)', testPath: 'Test path',
-    clientId: 'OAuth client ID', authorize: 'Authorize URL', token: 'Token URL', redirect: 'Redirect URI', scopes: 'Scopes (space separated)',
-    secret: 'Secret / client secret', secretKept: 'Stored — leave empty to keep', enabled: 'Enabled', reason: 'Reason (audited)',
-    save: 'Save', test: 'Test connection', rotate: 'Rotate secret', clearSecret: 'Clear secret', stop: 'Stop', connect: 'Connect OAuth', refresh: 'Refresh token',
-    on: 'On', off: 'Off', hasSecret: 'Secret stored', oauth: 'OAuth connected', lastTest: 'Last test',
-  },
-  ar: {
-    title: 'الاتصالات (الإطار العام)', note: 'أدخل بيانات المزوّد وفعّل. الأسرار تُحفظ مشفرة ويمكن تدويرها ولا تُعرض أبدًا.',
-    key: 'المفتاح', provider: 'المزوّد', name: 'الاسم المعروض', auth: 'نوع المصادقة', base: 'الرابط الأساسي (https)', testPath: 'مسار الاختبار',
-    clientId: 'معرّف عميل OAuth', authorize: 'رابط التفويض', token: 'رابط الرمز', redirect: 'رابط الإرجاع', scopes: 'النطاقات (مفصولة بمسافة)',
-    secret: 'السر / سر العميل', secretKept: 'محفوظ — اتركه فارغًا للإبقاء', enabled: 'مفعّل', reason: 'السبب (مدقق)',
-    save: 'حفظ', test: 'اختبار الاتصال', rotate: 'تدوير السر', clearSecret: 'مسح السر', stop: 'إيقاف', connect: 'ربط OAuth', refresh: 'تجديد الرمز',
-    on: 'مفعّل', off: 'مطفأ', hasSecret: 'السر محفوظ', oauth: 'OAuth مرتبط', lastTest: 'آخر اختبار',
-  },
-} as const;
-
-
 interface InboundSource {
   id: string; code: string; label: string; enabled: boolean;
   connection_key: string | null; allowed_events: string[];
   max_body_bytes: number; replay_window_seconds: number;
   keys: { key_id: string; status: string; scopes?: string[]; expires_at: string | null; last_used_at: string | null }[];
 }
-const INBOUND_TEXT = {
-  en: { title: 'Inbound webhooks & API keys', note: 'Link a source to a webhook/api_key connection, set allowed events and limits, scope keys, send a signed test, delete revoked keys. Secrets are shown once at creation and never again.',
-    conn: 'Connection key (blank = none)', events: 'Allowed events (comma separated, blank = all)', maxBody: 'Max body bytes', replay: 'Replay window seconds',
-    save: 'Save link & limits', test: 'Signed test send', scopes: 'Scopes', del: 'Delete key', reason: 'Reason' },
-  ar: { title: 'الويبهوك الوارد ومفاتيح API', note: 'اربط المصدر باتصال webhook/api_key، وحدد الأحداث والحدود ونطاقات المفاتيح، وأرسل اختبارًا موقّعًا، واحذف المفاتيح الملغاة. السر يظهر مرة واحدة عند الإنشاء ولا يظهر بعدها.',
-    conn: 'مفتاح الاتصال (فارغ = بلا ربط)', events: 'الأحداث المسموحة (مفصولة بفاصلة، فارغ = الكل)', maxBody: 'حد حجم الجسم بالبايت', replay: 'نافذة إعادة التشغيل بالثواني',
-    save: 'حفظ الربط والحدود', test: 'إرسال اختبار موقّع', scopes: 'النطاقات', del: 'حذف المفتاح', reason: 'السبب' },
-} as const;
-
-function InboundPanel({ lang }: { lang: 'ar' | 'en' }) {
-  const L = INBOUND_TEXT[lang];
+function InboundPanel() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Record<string, { conn: string; events: string; maxBody: string; replay: string; reason: string }>>({});
   const q = useQuery({ queryKey: ['inbound-overview'], retry: false,
@@ -82,32 +53,32 @@ function InboundPanel({ lang }: { lang: 'ar' | 'en' }) {
       replay: String(s.replay_window_seconds ?? 300), reason: '', ...(prev[s.id] ?? {}), [k]: v } }));
   return (
     <div className="mt-4 rounded border border-border p-3" data-testid="inbound-framework-panel">
-      <h4 className="font-semibold">{L.title}</h4>
-      <p className="text-sm text-mute">{L.note}</p>
+      <h4 className="font-semibold">{t('intfw.inbound_title')}</h4>
+      <p className="text-sm text-mute">{t('intfw.inbound_note')}</p>
       {q.data.sources.map((s) => {
         const d = draft[s.id] ?? { conn: s.connection_key ?? '', events: (s.allowed_events ?? []).join(','), maxBody: String(s.max_body_bytes ?? 262144), replay: String(s.replay_window_seconds ?? 300), reason: '' };
         return (
           <div key={s.id} className="mt-3 rounded border border-border p-2 text-sm" data-testid={`inbound-src-${s.code}`}>
             <strong>{s.label}</strong> <span className="text-mute">{s.code} · {s.enabled ? 'on' : 'off'}</span>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <label className="block"><span className="mb-1 block font-medium">{L.conn}</span>
+              <label className="block"><span className="mb-1 block font-medium">{t('intfw.inbound_conn')}</span>
                 <input className="input w-full" value={d.conn} onChange={(e) => setD(s, 'conn', e.target.value)} /></label>
-              <label className="block"><span className="mb-1 block font-medium">{L.events}</span>
+              <label className="block"><span className="mb-1 block font-medium">{t('intfw.inbound_events')}</span>
                 <input className="input w-full" value={d.events} onChange={(e) => setD(s, 'events', e.target.value)} /></label>
-              <label className="block"><span className="mb-1 block font-medium">{L.maxBody}</span>
+              <label className="block"><span className="mb-1 block font-medium">{t('intfw.inbound_max_body')}</span>
                 <input className="input w-full" type="number" value={d.maxBody} onChange={(e) => setD(s, 'maxBody', e.target.value)} /></label>
-              <label className="block"><span className="mb-1 block font-medium">{L.replay}</span>
+              <label className="block"><span className="mb-1 block font-medium">{t('intfw.inbound_replay')}</span>
                 <input className="input w-full" type="number" value={d.replay} onChange={(e) => setD(s, 'replay', e.target.value)} /></label>
-              <label className="block"><span className="mb-1 block font-medium">{L.reason}</span>
+              <label className="block"><span className="mb-1 block font-medium">{t('intfw.inbound_reason')}</span>
                 <input className="input w-full" value={d.reason} onChange={(e) => setD(s, 'reason', e.target.value)} /></label>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button className="btn" disabled={save.isPending || d.reason.trim().length < 3} onClick={() => save.mutate(s)}>{L.save}</button>
-              <button className="btn" disabled={test.isPending} onClick={() => test.mutate(s)}>{L.test}</button>
+              <button className="btn" disabled={save.isPending || d.reason.trim().length < 3} onClick={() => save.mutate(s)}>{t('intfw.inbound_save')}</button>
+              <button className="btn" disabled={test.isPending} onClick={() => test.mutate(s)}>{t('intfw.inbound_test')}</button>
             </div>
             {s.keys.map((k) => (
               <div key={k.key_id} className="mt-2 flex flex-wrap items-center gap-2">
-                <span>{k.key_id} · {k.status} · {L.scopes}: {(k.scopes ?? ['inbound:push']).join(', ')}</span>
+                <span>{k.key_id} · {k.status} · {t('intfw.inbound_scopes')}: {(k.scopes ?? ['inbound:push']).join(', ')}</span>
                 {(['inbound:push', 'inbound:files', 'inbound:test'] as const).map((sc) => (
                   <button key={sc} className="btn" disabled={keyAct.isPending || d.reason.trim().length < 3}
                     onClick={() => keyAct.mutate({ keyId: k.key_id, reason: d.reason,
@@ -116,7 +87,7 @@ function InboundPanel({ lang }: { lang: 'ar' | 'en' }) {
                         : [...(k.scopes ?? ['inbound:push']), sc] })}>{sc}</button>
                 ))}
                 <button className="btn" disabled={keyAct.isPending || k.status === 'active' || d.reason.trim().length < 3}
-                  onClick={() => keyAct.mutate({ keyId: k.key_id, reason: d.reason })}>{L.del}</button>
+                  onClick={() => keyAct.mutate({ keyId: k.key_id, reason: d.reason })}>{t('intfw.inbound_delete')}</button>
               </div>
             ))}
           </div>
@@ -127,8 +98,7 @@ function InboundPanel({ lang }: { lang: 'ar' | 'en' }) {
 }
 
 export function IntegrationFramework() {
-  const { t, i18n } = useTranslation();
-  const L = i18n.language === 'ar' ? TEXT.ar : TEXT.en;
+  const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const list = useQuery({
@@ -178,26 +148,26 @@ export function IntegrationFramework() {
   );
   return (
     <div className="rounded border border-border p-3" data-testid="intfw-card">
-      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={L.title} onSave={(reason) => new Promise<boolean>((res) => { set('reason', reason); save.mutate(undefined, { onSuccess: () => res(true), onError: () => res(false) }); })} />
-      <h3 className="font-semibold">{L.title}</h3>
-      <p className="text-sm text-mute">{L.note}</p>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('intfw.title')} onSave={(reason) => new Promise<boolean>((res) => { set('reason', reason); save.mutate(undefined, { onSuccess: () => res(true), onError: () => res(false) }); })} />
+      <h3 className="font-semibold">{t('intfw.title')}</h3>
+      <p className="text-sm text-mute">{t('intfw.note')}</p>
       <div className="mt-3 space-y-2">
         {list.data.items.map((c) => (
           <div key={c.key} className="flex flex-wrap items-center gap-2 rounded border border-border p-2 text-sm" data-testid={`intfw-${c.key}`}>
             <strong>{c.display_name}</strong>
-            <span className="text-mute">{c.provider} · {c.auth_type} · {c.enabled ? L.on : L.off}</span>
-            {c.has_secret && <span className="text-mute">{L.hasSecret}{c.secret_key_id ? ` (${c.secret_key_id})` : ''}</span>}
-            {c.oauth_connected && <span className="text-mute">{L.oauth}</span>}
-            {c.last_test_status && <span className="text-mute">{L.lastTest}: {c.last_test_status}</span>}
+            <span className="text-mute">{c.provider} · {c.auth_type} · {c.enabled ? t('intfw.on') : t('intfw.off')}</span>
+            {c.has_secret && <span className="text-mute">{t('intfw.has_secret')}{c.secret_key_id ? ` (${c.secret_key_id})` : ''}</span>}
+            {c.oauth_connected && <span className="text-mute">{t('intfw.oauth')}</span>}
+            {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}</span>}
             <span className="ms-auto flex gap-2">
-              <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{L.test}</button>
-              <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{L.rotate}</button>
-              <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{L.clearSecret}</button>
-              <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{L.stop}</button>
+              <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
+              <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
+              <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
+              <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
               {c.auth_type === 'oauth2' && (
                 <>
-                  <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/start' })}>{L.connect}</button>
-                  <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/refresh' })}>{L.refresh}</button>
+                  <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/start' })}>{t('intfw.connect')}</button>
+                  <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/refresh' })}>{t('intfw.refresh')}</button>
                 </>
               )}
             </span>
@@ -205,27 +175,27 @@ export function IntegrationFramework() {
         ))}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {field(L.key, 'key')}{field(L.provider, 'provider')}{field(L.name, 'display_name')}
+        {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{L.auth}</span>
+          <span className="mb-1 block font-medium">{t('intfw.auth')}</span>
           <select className="input w-full" value={form.auth_type} onChange={(e) => set('auth_type', e.target.value)}>
             <option value="api_key">api_key</option><option value="oauth2">oauth2</option>
             <option value="webhook">webhook</option><option value="none">none</option>
           </select>
         </label>
-        {field(L.base, 'base_url')}{field(L.testPath, 'test_path')}
-        {form.auth_type === 'oauth2' && <>{field(L.clientId, 'client_id')}{field(L.authorize, 'authorize_url')}{field(L.token, 'token_url')}{field(L.redirect, 'redirect_uri')}{field(L.scopes, 'scopes')}</>}
-        {field(L.secret, 'secret', 'password')}{field(L.reason, 'reason')}
+        {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
+        {form.auth_type === 'oauth2' && <>{field(t('intfw.client_id'), 'client_id')}{field(t('intfw.authorize'), 'authorize_url')}{field(t('intfw.token'), 'token_url')}{field(t('intfw.redirect'), 'redirect_uri')}{field(t('intfw.scopes'), 'scopes')}</>}
+        {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.reason'), 'reason')}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
-          <span>{L.enabled}</span>
+          <span>{t('intfw.enabled')}</span>
         </label>
       </div>
       <div className="mt-3 flex justify-end">
         <button className="btn btn-primary" disabled={save.isPending || !form.key || form.reason.trim().length < 3}
-          onClick={() => save.mutate()}>{L.save}</button>
+          onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
-      <InboundPanel lang={i18n.language === 'ar' ? 'ar' : 'en'} />
+      <InboundPanel />
       {(save.isError || act.isError) && (
         <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error, t)}</p>
       )}
