@@ -6,6 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { ReportCalendarPanel } from './ReportCalendarPanel';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false, send_time: 8, kind: 'report', recipients: [], deleted: false };
@@ -40,10 +41,21 @@ function DeliveryPanel({ scheduleId }: { scheduleId: string }) {
   // a refetch after save/delete re-seeds the form from the server truth.
   const [loaded, setLoaded] = useState<unknown>(null);
   if (q.data && q.data !== loaded) { setLoaded(q.data); setRecipients(q.data.recipients ?? []); setEnabled(q.data.enabled !== false); setFormat(q.data.format ?? 'xlsx'); setPush(q.data.push === true); }
+  // Decision 11: the delivery draft registers with the shared unsaved-changes guard; dirty is measured against the server truth it was seeded from.
+  const deliveryDirty = JSON.stringify({ recipients, enabled, format, push })
+    !== JSON.stringify({ recipients: q.data?.recipients ?? [], enabled: q.data?.enabled !== false, format: q.data?.format ?? 'xlsx', push: q.data?.push === true });
   const addEmail = () => { const a = email.trim().toLowerCase(); if (a && !recipients.some((r) => r.kind === 'email' && r.address === a)) setRecipients([...recipients, { kind: 'email', address: a }]); setEmail(''); };
   const search = () => { void searchDeliveryCandidates(scheduleId, candQ.trim()).then(setCands).catch(() => setCands([])); };
   return (
     <div className="space-y-2 rounded border border-line p-3" data-testid="es-delivery">
+      <UnsavedGuard
+        scope="settings"
+        dirty={deliveryDirty}
+        label={t('exportSchedules.delivery_title')}
+        onSave={async () => {
+          try { await saveD.mutateAsync({ id: scheduleId, recipients, enabled, format, push }); return true; } catch { return false; }
+        }}
+      />
       <div className="font-semibold">{t('exportSchedules.delivery_title')}</div>
       <p className="text-mute">{t('exportSchedules.delivery_note')}</p>
       <Switch label={t('exportSchedules.delivery_enabled')} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} data-testid="es-delivery-enabled" />
@@ -88,11 +100,11 @@ function DeliveryPanel({ scheduleId }: { scheduleId: string }) {
       {testD.data && <p className="text-sm" data-testid="es-delivery-test-results">{testD.data.results.map((r) => `${r.recipient_masked}: ${r.status}`).join(' · ')}</p>}
       <div className="font-semibold">{t('exportSchedules.delivery_log')}</div>
       {(log.data ?? []).length === 0 ? <p className="text-mute">{t('exportSchedules.delivery_log_none')}</p> : (
-        <table className="w-full text-sm" data-testid="es-delivery-log">
-          <tbody>{(log.data ?? []).map((r) => (
-            <tr key={r.id}><td>{new Date(r.started_at).toLocaleString()}</td><td>{r.trigger}</td><td>{r.channel}</td><td>{r.recipient_masked}</td><td>{r.status}{r.reason_code ? ` (${r.reason_code})` : ''}</td></tr>
-          ))}</tbody>
-        </table>
+        <ul className="w-full space-y-1 text-sm" data-testid="es-delivery-log">
+          {(log.data ?? []).map((r) => (
+            <li key={r.id} className="flex flex-wrap gap-x-3"><span>{new Date(r.started_at).toLocaleString()}</span><span>{r.trigger}</span><span>{r.channel}</span><span>{r.recipient_masked}</span><span>{r.status}{r.reason_code ? ` (${r.reason_code})` : ''}</span></li>
+          ))}
+        </ul>
       )}
     </div>
   );
