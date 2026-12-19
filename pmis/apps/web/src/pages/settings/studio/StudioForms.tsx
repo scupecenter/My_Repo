@@ -113,6 +113,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
             <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
               {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
           <div className="flex min-h-11 items-center gap-2 self-end text-sm"><Switch data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} label={t('studio.counts_toward')} /></div>
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />{t('studio.claim_pool')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}

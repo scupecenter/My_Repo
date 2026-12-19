@@ -13,6 +13,10 @@ import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 import { Switch } from '@/components/ui';
+import { InlinePanel } from '@/components/InlinePanel';
+import { registerErrorMessage } from '@/lib/registerErrors';
+import { useMe } from '@/api/hooks';
+import { isAdmin } from '@/lib/perm';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });

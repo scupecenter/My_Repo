@@ -59,7 +59,14 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
             <label key={r} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-right-${r}`} checked={rights.includes(r)} onChange={(e) => setRights(e.target.checked ? [...rights, r] : rights.filter((x) => x !== r))} />{t(`right.${r}`)}</label>))}</div></fieldset>
       )}
       <ScopePicker id="deleg-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
-      <p className="text-xs text-mute" data-testid="deleg-modules-note">{t('deleg.modules_unsupported')}</p>
+      {scope === 'full' && (
+        <fieldset data-testid="deleg-modules"><legend className="text-sm font-semibold">{t('deleg.modules_limit')}</legend>
+          <p className="text-xs text-mute">{t('deleg.modules_hint')}</p>
+          <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">{(catalogue.data?.modules ?? []).map((m) => (
+            <label key={m.key} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-module-${m.key}`} checked={mods.includes(m.key)} onChange={(e) => setMods(e.target.checked ? [...mods, m.key] : mods.filter((x) => x !== m.key))} />{(ar && m.name_ar) || m.name_en}</label>
+          ))}</div>
+        </fieldset>
+      )}
       <div className="flex items-center gap-2 text-sm"><Switch data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} label={t('deleg.allow_redelegate')} /></div>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>

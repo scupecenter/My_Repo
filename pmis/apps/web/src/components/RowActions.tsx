@@ -165,7 +165,7 @@ export function RowActions() {
         </div>
       )}
       {peek && peek.items.length > 0 && (
-        <div role="tooltip" data-testid="row-peek" className="card pointer-events-none fixed z-40 w-72 space-y-1 p-3 text-xs shadow-lg"
+        <div role="tooltip" data-testid="row-peek" className="card pointer-events-none fixed z-40 w-72 space-y-1 p-3 text-xs pop"
           style={{ insetInlineStart: Math.max(8, Math.min(peek.x, window.innerWidth - 296)), top: Math.min(peek.y + 4, window.innerHeight - 200) }}>
           {peek.items.map((i) => <p key={i.label + i.value}><span className="text-mute">{i.label}</span> {i.value}</p>)}
         </div>

@@ -15,7 +15,7 @@ export function ResetResultDialog({ open, summary, onClose }: { open: boolean; s
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50" />
         <Dialog.Content data-testid="dr-done-dialog" aria-describedby="dr-done-desc" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
-          className="card fixed start-1/2 top-1/2 z-[70] max-h-[85vh] w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto p-6 text-center rtl:translate-x-1/2">
+          className="card pop fixed start-1/2 top-1/2 z-[70] max-h-[85vh] w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto p-6 text-center rtl:translate-x-1/2">
           <CheckCircle2 size={72} aria-hidden className="mx-auto text-doneInk" data-testid="dr-done-check" />
           <Dialog.Title className="text-xl font-bold">{t('dr.done_title')}</Dialog.Title>
           <p id="dr-done-desc" className="text-sm text-mute" data-testid="dr-done-total">{t('dr.done_total', { rows: summary.rows, sessions: summary.sessions })}</p>
