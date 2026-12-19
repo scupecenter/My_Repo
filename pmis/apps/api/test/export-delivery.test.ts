@@ -19,7 +19,7 @@ afterAll(async () => {
 
 describe('export schedule delivery', () => {
   it('saves and reads a delivery list, and validates it', async () => {
-    const owner = await actor(app, db, { level: 'entry', regions: [5] });
+    const owner = await actor(app, db, { level: 'entry', regions: [5], grants: [['sites', 'view'], ['sites', 'edit'], ['sites', 'export'], ['reports', 'view']] });
     const other = await makeUser(db, { status: 'active' });
     const saved = await owner.api.call('put', '/exports/schedules', { name: 'FT-16 test', cadence: 'daily', spec: {} });
     expect(saved.status).toBe(200);
@@ -56,7 +56,7 @@ describe('export schedule delivery', () => {
   });
 
   it('DIRECT-ACT-46 (9994): unified recipients, enable/format, test delivery log, delete, isolation', async () => {
-    const owner = await actor(app, db, { level: 'entry', regions: [5] });
+    const owner = await actor(app, db, { level: 'entry', regions: [5], grants: [['sites', 'view'], ['sites', 'edit'], ['sites', 'export'], ['reports', 'view']] });
     const saved = await owner.api.call('put', '/exports/schedules', { name: 'ACT-46 test', cadence: 'daily', spec: {} });
     const id = (saved.body.items as { id: string; name: string }[]).find((x) => x.name === 'ACT-46 test')!.id;
     const set = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
@@ -129,7 +129,7 @@ describe('export schedule delivery', () => {
   });
 
   it('sealed transport: a push subscription alone is never sent while VAPID is not activated', async () => {
-    const owner = await actor(app, db, { level: 'entry', regions: [5] });
+    const owner = await actor(app, db, { level: 'entry', regions: [5], grants: [['sites', 'view'], ['sites', 'edit'], ['sites', 'export'], ['reports', 'view']] });
     const saved = await owner.api.call('put', '/exports/schedules', { name: 'ACT-46 push sealed', cadence: 'daily', spec: {} });
     const id = (saved.body.items as { id: string; name: string }[]).find((x) => x.name === 'ACT-46 push sealed')!.id;
     // A real subscription row for the recipient: existence alone must not read as sent.

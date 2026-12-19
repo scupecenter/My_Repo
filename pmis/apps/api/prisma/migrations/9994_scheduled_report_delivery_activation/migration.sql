@@ -40,6 +40,18 @@ CREATE INDEX IF NOT EXISTS export_schedule_delivery_log_idx
   ON public.export_schedule_delivery_log (schedule_id, started_at DESC);
 REVOKE ALL ON public.export_schedule_delivery_log FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.export_schedule_delivery_log TO pmis_definer;
+GRANT SELECT, UPDATE ON public.export_schedule_delivery_log TO pmis_reset_owner;
+-- The results log is audit history (masked recipients, no secret, no report body):
+-- KEEP in data_reset_plan(), like the delivery list itself (4251).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''export_schedule_delivery_log''' IN def) = 0 THEN
+    IF position('''export_schedule_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''export_schedule_deliveries''', '''export_schedule_deliveries'', ''export_schedule_delivery_log''');
+  END IF;
+END $$;
 ALTER TABLE public.export_schedule_delivery_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.export_schedule_delivery_log FORCE ROW LEVEL SECURITY;
 DO $$

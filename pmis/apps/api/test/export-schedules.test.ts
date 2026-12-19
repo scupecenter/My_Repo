@@ -133,8 +133,19 @@ describe('scheduled Master export', () => {
     const mail = await db.query(`SELECT subject, body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [a.user.id]);
     expect(mail.rows[0].subject).toContain('export ready');
     expect(mail.rows[0].body_text).toContain('/templates?tab=exports');
-    expect((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(1);
+    // Sealed transport (9994): the delivery-list mail is queued only when the sealed SMTP
+    // channel is switched on and complete; otherwise the run records failed/mail_not_activated
+    // and queues nothing for the recipient. The in-app notice stands either way, and the push
+    // outcome is failed/push_not_activated while sealed VAPID is off.
+    const smtpOn = ((await db.query(`SELECT enabled FROM notification_transport_settings WHERE channel = 'smtp'`)).rows[0] as { enabled: boolean } | undefined)?.enabled === true;
+    const vapidOn = ((await db.query(`SELECT enabled FROM notification_transport_settings WHERE channel = 'vapid'`)).rows[0] as { enabled: boolean } | undefined)?.enabled === true;
+    expect((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(smtpOn ? 1 : 0);
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(1);
+    const dlog = await db.query(`SELECT channel, status, reason_code FROM export_schedule_delivery_log WHERE schedule_id = $1 ORDER BY channel`, [id]);
+    expect(dlog.rows).toHaveLength(2);
+    expect(dlog.rows.find((r: { channel: string }) => r.channel === 'email')).toMatchObject(
+      smtpOn ? { status: 'sent', reason_code: null } : { status: 'failed', reason_code: 'mail_not_activated' });
+    if (!vapidOn) expect(dlog.rows.find((r: { channel: string }) => r.channel === 'push')).toMatchObject({ status: 'failed', reason_code: 'push_not_activated' });
     await svc.runUnattended();                                                                    // not due any more: nothing more starts
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);

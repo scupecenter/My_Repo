@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
 import { searchDeliveryCandidates, useDeleteExportSchedule, useDeleteScheduleDelivery, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSaveScheduleDelivery, useScheduleDelivery, useScheduleDeliveryLog, useSetExportUnattended, useTestScheduleDelivery, useTestSendExportSchedule, useTransferExportSchedule, type DeliveryRecipient, type ExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
@@ -36,7 +36,10 @@ function DeliveryPanel({ scheduleId }: { scheduleId: string }) {
   const [email, setEmail] = useState('');
   const [candQ, setCandQ] = useState('');
   const [cands, setCands] = useState<{ user_id: string; display_name: string }[]>([]);
-  useEffect(() => { if (q.data) { setRecipients(q.data.recipients ?? []); setEnabled(q.data.enabled !== false); setFormat(q.data.format ?? 'xlsx'); setPush(q.data.push === true); } }, [q.data]);
+  // Adopt the loaded delivery once per fetched value (render-phase adjustment, no effect):
+  // a refetch after save/delete re-seeds the form from the server truth.
+  const [loaded, setLoaded] = useState<unknown>(null);
+  if (q.data && q.data !== loaded) { setLoaded(q.data); setRecipients(q.data.recipients ?? []); setEnabled(q.data.enabled !== false); setFormat(q.data.format ?? 'xlsx'); setPush(q.data.push === true); }
   const addEmail = () => { const a = email.trim().toLowerCase(); if (a && !recipients.some((r) => r.kind === 'email' && r.address === a)) setRecipients([...recipients, { kind: 'email', address: a }]); setEmail(''); };
   const search = () => { void searchDeliveryCandidates(scheduleId, candQ.trim()).then(setCands).catch(() => setCands([])); };
   return (
