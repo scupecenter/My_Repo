@@ -60171,7 +60171,7 @@ paths:
       tags: [documents]
       operationId: getTrustPolicy
       summary: The effective scoped assurance policy, with its visible source
-      description: '12312. Scope priority document type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.'
+      description: '12312. Scope priority entity (organization), project, document type, role, global by specificity; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.'
       x-db-path: trust_resolve_policy
       parameters:
         - { name: document_type, in: query, required: false, schema: { type: string } }
