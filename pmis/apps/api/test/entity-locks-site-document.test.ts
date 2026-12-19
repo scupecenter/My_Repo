@@ -1,11 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 9434 (ENG-10): locks of sites (record and column) and of document slots, off by default. Region 6 belongs to this suite.
+ * Migration 1470 (ENG-10): locks of sites (record and column) and of document slots, off by default. Region 6 belongs to this suite.
  * Settings: System Admin only, reason and If-Match; while a kind is off no lock is taken and nothing is enforced; locks already taken apply again when it is switched on.
  */
 let app: NestExpressApplication;
@@ -51,6 +51,27 @@ describe('ENG-10: the two switches', () => {
     expect(audit.rows[0]?.action).toBe('entity_lock_setting_update');
     expect((await setKind('site', true)).status).toBe(409);
     expect((await setKind('site', false)).status).toBe(200);
+  });
+});
+
+describe('ENG-10: the switch readers need an actor (1470)', () => {
+  it('ent_lock_enabled and ent_lock_settings_json refuse a call with no actor; ent_lock_check reads the switch itself and answers a no-session writer', async () => {
+    for (const q of [`SELECT ent_lock_enabled('site')`, `SELECT ent_lock_settings_json()`]) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null);
+        await expect(db.query(q)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      await db.query(`SELECT ent_lock_check('site', NULL, NULL)`);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
 

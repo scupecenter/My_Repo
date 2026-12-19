@@ -314,7 +314,7 @@ export interface paths {
         get?: never;
         /**
          * Save the OCR options of scanned documents (System Admin)
-         * @description 0.15.1471 (migration 9435, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.
+         * @description 0.15.1471 (migration 1471, `admin_save_document_ocr_options`): languages, pages per PDF, largest file and files per run of the OCR pass. System Admin only, a reason and If-Match (`ocr_options_version` of the status answer), audited. The switch stays with `ocr-enabled`.
          */
         put: operations["setDocumentSearchOcrOptions"];
         post?: never;
@@ -6282,7 +6282,7 @@ export interface paths {
         };
         /**
          * Whether sites and documents can be locked (0.15.1470)
-         * @description 0.15.1470 (migration 9434): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
+         * @description 0.15.1470 (migration 1470): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
          */
         get: operations["getEntityLockSettings"];
         put?: never;
@@ -6305,7 +6305,7 @@ export interface paths {
         get?: never;
         /**
          * Switch locks of sites or documents on or off (0.15.1470)
-         * @description 0.15.1470 (migration 9434, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
+         * @description 0.15.1470 (migration 1470, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
          */
         put: operations["putEntityLockSetting"];
         post?: never;

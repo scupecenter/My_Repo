@@ -15,6 +15,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Goals + record pages (2026-12-05, migration 4245; I-7):** company OKR layer (`goals`, `goal_key_results` recomputed from a source register, `goal_links`, `goal_health()` on_track/at_risk/off_track, `goal_tree()`) above the settings-based dashboard targets, and a free-form rich page per record (`record_pages`, 200 blocks, versioned). Not the FT-08 wiki, not FT-09 rich docs. Goals web UI is a follow-up slice. Plan: `docs/plans/2026-12-05-goals-record-pages.md`.
+
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
 ## 1. Read in this order
@@ -321,7 +323,6 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-11-29 (S5 part 1, migration 1020, contract): the Finance hub invoice aging bands are a list of 2 to 6 day bounds in Settings > Screens > Finance hub. Source: `finance-hub.service.ts`, spec `docs/plans/2026-11-29-finance-aging-bands.md`.
 
 - 2026-12-01 (N-090, OCR half): the typo-tolerant document-content match also reads OCR text (status `ocr` in `document_texts`, written by the `documents.ocr` job, off by default). No new OCR service, no migration.
-- 2026-12-03 (REG-PROP-7, contract 0.15.4094, no migration): `GET /documents/files/{id}/ocr-suggestion` suggests the document number and date from the indexed or OCR text of a file (labelled matches first, Arabic-Indic digits normalised, dates ISO) plus the `scan` and `date` columns of the slot's register to offer them for. Suggestion only: nothing stored or filled. Web: a "Suggest number and date" button on each current file line (`components/DocMetaSuggest.tsx`) lists the candidates to copy into the column. Spec `docs/plans/specs/document-ocr-suggest.md`.
 
 - 2026-11-28 (dashboard item 7, migration 0861, contract 0.15.861): executive weekly pack (KPIs, S-curve, risks, delays, warehouse stock summary) as Excel or PDF through the existing scheduled export. Source: `exports/weekly-pack.service.ts`, `export_schedule_save` patch, spec `docs/spec/executive-weekly-pack.md`.
 

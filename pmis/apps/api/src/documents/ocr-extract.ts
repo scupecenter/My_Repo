@@ -18,7 +18,7 @@ export const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
 
-/** The language list of the OCR options (migration 9435), for example "ara+eng", as the list the worker takes. Only the languages whose data ships with the package. */
+/** The language list of the OCR options (migration 1471), for example "ara+eng", as the list the worker takes. Only the languages whose data ships with the package. */
 export function ocrLangsFrom(setting: string | null | undefined): string[] {
   const wanted = (setting ?? '').split('+').filter((l) => OCR_LANGS.includes(l));
   return wanted.length > 0 ? [...new Set(wanted)] : OCR_LANGS;
