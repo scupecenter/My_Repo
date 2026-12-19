@@ -54,7 +54,7 @@ describe('W8 site task list', () => {
   });
 
   it('the Timeline choice is remembered', async () => {
-    localStorage.setItem('sham.site.layout', '"timeline"');
+    localStorage.setItem('pmis.site.layout', '"timeline"');
     await signIn('reviewer');
     renderApp(<SiteAt />, { route: `/sites/${SITE}` });
     expect(await screen.findByTestId('task-row')).toBeInTheDocument();
