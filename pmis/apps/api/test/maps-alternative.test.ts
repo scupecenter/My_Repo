@@ -60,5 +60,7 @@ describe('alternative maps provider (0.15.9994)', () => {
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('maps_alternative_usage_add');
     expect(sql).not.toMatch(/secret_enc text NOT NULL DEFAULT '[^']+'/);
+    // a 200-character key seals to a 304-character envelope; the door must accept it
+    expect(sql).toContain("'^v1:[A-Za-z0-9_-]{20,400}$'");
   });
 });

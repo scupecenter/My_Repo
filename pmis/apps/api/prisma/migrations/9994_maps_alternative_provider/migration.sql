@@ -116,7 +116,7 @@ BEGIN
       tile_url_template = '', cap_monthly = 10000, hard_stop = true, secret_enc = '',
       version = EXCLUDED.version, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by;
   ELSE
-    IF p_secret_enc IS NOT NULL AND p_secret_enc !~ '^v1:[A-Za-z0-9_-]{20,200}$' THEN
+    IF p_secret_enc IS NOT NULL AND p_secret_enc !~ '^v1:[A-Za-z0-9_-]{20,400}$' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'A key.')));
     END IF;
     IF coalesce(p_enabled, false)
