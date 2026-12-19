@@ -2,7 +2,7 @@ import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { AlertTriangle, CalendarDays, Check, Clock, Columns3, HandMetal, Inbox, List, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
@@ -25,28 +25,9 @@ import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, Tabl
 import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
+import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
 
 const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
-
-/** The card is a button: Enter or click opens the task drawer straight away (plan E1); the drawer returns focus to the card. */
-export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: string) => void }) {
-  const { t, i18n } = useTranslation();
-  const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
-  const claimed = task.ball_in_court?.claimed_by;
-  return (
-    <li data-kbrow className="cursor-pointer rounded-md border border-line bg-card p-3 hover:bg-hover" data-testid={`task-card-${task.id}`} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen?.(task.id); }}>
-      <div><button type="button" className="sr-only" data-testid={`task-card-open-${task.id}`} onClick={() => onOpen?.(task.id)}>{task.site_code} {task.task_code}</button><b className="mono">{task.site_code}</b> {task.task_code} · {name}</div>
-      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
-        {task.sla?.colour && <span className={`chip ${SLA_CHIP[task.sla.colour]}`}>{t('approvals.sla')} {task.sla.elapsed_wd ?? '–'}/{task.sla.max_wd ?? '–'} {t('approvals.wd')}</span>}
-        <SlaOverrun task={task} />
-        {claimed ? <PersonTag name={claimed.display_name} employeeId={claimed.employee_id} />
-          : <Holders holders={task.ball_in_court?.holders ?? []} />}
-        <ExternalParty task={task} /><BallSince task={task} /><StaleBadge task={task} />
-      </div>
-      {task.last_return_note && <div className="mt-1 text-sm text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
-    </li>
-  );
-}
 
 // W8: My Work as a table like the Site Master lists: #, Site ID, Task, SLA, Ball in court, Since, grouped under the three buckets
 const DEFS: ColDef[] = [ROWNO_COL, { id: 'site', w: 110, min: 80, pinned: true }, { id: 'task', w: 300, min: 140 }, { id: 'sla', w: 220, min: 120 }, { id: 'ball', w: 220, min: 120 }, { id: 'since', w: 200, min: 120 }];
@@ -102,6 +83,22 @@ export function MyWork() {
   // W8: the search (one word, or a pasted list of Site IDs) goes to the server with the + Filter tree; the counts come back from it
   const q = sp.get('q') ?? '';
   const setParams = (kv: Record<string, string>) => setSp((prev) => { const n = new URLSearchParams(prev); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  // Connect Mobile perf: search typing is debounced (longer on a slow connection) so only the
+  // settled term reaches the server; the superseded request aborts via its query signal.
+  const [searchText, setSearchText] = useState(q);
+  const debouncedSearch = useDebouncedValue(searchText, mobileDebounceMs('search'));
+  const committedSearch = useRef(q);
+  useEffect(() => {
+    if (debouncedSearch === committedSearch.current) return;
+    committedSearch.current = debouncedSearch;
+    setParams({ q: debouncedSearch });
+    // setParams is recreated per render; the committed ref is the guard against loops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
+  useEffect(() => {
+    // A search arriving from outside typing (saved view, link, clear) wins over the local text.
+    if (q !== committedSearch.current) { committedSearch.current = q; setSearchText(q); }
+  }, [q]);
   const f = { q, filter: adv || undefined };
   const late = useMyTasks('late', f), doNow = useMyTasks('do_now', f), waiting = useMyTasks('waiting', f), pool = useMyTasks('pool', f);
   const qs = { late, do_now: doNow, waiting, pool } as const;
@@ -112,7 +109,7 @@ export function MyWork() {
   const active = !!(q.trim() || adv);
   const tbl = useTablePrefs('my-work', DEFS);
   const label = (id: string) => t(LABEL[id] ?? id);
-  const clearAll = () => setParams({ q: '', adv: '' });
+  const clearAll = () => { committedSearch.current = ''; setSearchText(''); setParams({ q: '', adv: '' }); };
   const myViews: ViewOption[] = [
     { id: 'list', label: t('board.list'), hint: t('view.mywork_list_hint'), icon: <List size={14} />, testid: 'my-work-layout-list' },
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
@@ -152,7 +149,7 @@ export function MyWork() {
       <TableToolbar testid="my-work-toolbar"
         views={<SavedViews screen="my-work" value={{ q, ...(advTree ? { advanced: advTree } : {}) }} empty={LIST_EMPTY} table={tbl}
           onApply={(v) => setParams({ q: String((v as Record<string, unknown>).q ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) })} />}
-        search={<SearchBox testid="my-work-search" value={q} onChange={(v) => setParams({ q: v })} />}
+        search={<SearchBox testid="my-work-search" value={searchText} onChange={setSearchText} />}
         filter={<UnifiedFilter screen="tasks-board" value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree) })} onClearAll={clearAll} />}
         extra={<PastedChip search={late.data?.search ?? doNow.data?.search ?? waiting.data?.search} />}
         count={<TableCount testid="my-work-count" noun="tasks" total={screenTotal} filtered={filtered} active={active} onClear={clearAll} />}

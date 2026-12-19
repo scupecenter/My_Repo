@@ -7,6 +7,8 @@ import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -42,7 +44,7 @@ export function TaskSourceRules() {
       <select className="input" disabled={!can} aria-label={t('taskSrc.date_field')} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
         {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
       </select>) },
-    { id: 'active', paste: (x) => ({ edit: can ? { input: 'boolean', initial: x.is_active ? 'yes' : 'no' } : null, save: (v) => set(x, { is_active: v === true }) }), label: t('taskSrc.active'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <input type="checkbox" disabled={!can} aria-label={t('taskSrc.active')} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
+    { id: 'active', paste: (x) => ({ edit: can ? { input: 'boolean', initial: x.is_active ? 'yes' : 'no' } : null, save: (v) => set(x, { is_active: v === true }) }), label: t('taskSrc.active'), w: 90, edit: true, card: 'status', text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <Switch aria-label={t('taskSrc.active')} disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
   ];
   const dates = fieldsOf(n.register_key).filter((f) => f.field_type === 'date');
   const condFields = fieldsOf(n.register_key).filter((f) => f.field_type === 'list' || f.field_type === 'yes_no' || f.field_type === 'text');
@@ -95,7 +97,7 @@ export function TaskSourceRules() {
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="tsr-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="tsr-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button className="btn btn-accent" data-testid="tsr-save" data-sui-save="" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="tsr-dialog" title={t('taskSrc.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

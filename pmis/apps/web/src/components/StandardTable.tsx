@@ -180,7 +180,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
-      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'} data-view={cardMode ? 'cards' : 'table'} role="table" tabIndex={0} aria-label={testid} onPaste={stdPaste.onPaste} onKeyDown={stdPaste.onKeyDown} {...displayAttrs(tbl.display)}>
+      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent'} data-view={cardMode ? 'cards' : 'table'} role="grid" tabIndex={0} aria-label={testid} onPaste={stdPaste.onPaste} onKeyDown={stdPaste.onKeyDown} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
@@ -218,7 +218,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi || byId.get(c.id)?.edit ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${(byId.get(c.id)?.multi || byId.get(c.id)?.edit) ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               )}

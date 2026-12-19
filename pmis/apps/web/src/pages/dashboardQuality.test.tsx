@@ -26,6 +26,14 @@ describe('Dashboard ops: quality, snags and NCR card (0.15.203, item 6)', () => 
     expect(screen.getByTestId('dash-quality-ncrs-open')).toHaveTextContent('41');
     expect(screen.getByTestId('dash-quality-ncrs-avg')).toHaveTextContent('14.2');
     expect(screen.getByTestId('dash-quality-first-pass')).toHaveTextContent('92.4%');
+    // ISDP-05: the KCP/Smart QC points on the same card, live figures
+    expect(screen.getByTestId('dash-quality-qc-points')).toHaveTextContent('KCP / Smart QC points');
+    expect(screen.getByTestId('dash-quality-qc-pass-fail')).toHaveTextContent('41');
+    expect(screen.getByTestId('dash-quality-qc-pass-fail')).toHaveTextContent('85.4%');
+    expect(screen.getByTestId('dash-quality-qc-pending')).toHaveTextContent('5');
+    expect(screen.getByTestId('dash-quality-qc-critical')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-quality-qc-created')).toHaveTextContent('7');
+    expect(screen.getByTestId('dash-quality-qc-created')).toHaveTextContent('4');
     expect(card).not.toHaveTextContent('$');
   }, 30_000);
 
