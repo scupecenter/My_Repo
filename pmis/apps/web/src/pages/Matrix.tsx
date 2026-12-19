@@ -11,6 +11,7 @@ import { HolderChip } from '@/components/HolderChip';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
+import { LoadingSkeleton } from '@/components/States';
 
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
@@ -33,7 +34,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
       <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" aria-label={t('matrix.add')} data-testid="matrix-add"><Plus size={12} /></button></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={6} className="card z-50 w-72 p-2" data-testid="matrix-picker">
-          <input autoFocus className="input mb-2" data-testid="matrix-picker-q" placeholder={t('matrix.search')} aria-label={t('matrix.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} className="input mb-2" data-testid="matrix-picker-q" placeholder={t('matrix.search')} aria-label={t('matrix.search')} value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="max-h-60 overflow-y-auto text-sm">
             {opts.map((o) => (
               <li key={o.ref_id} className="flex items-center gap-1">
@@ -252,7 +253,7 @@ export function MatrixPage() {
             ])}
           </tbody>
         </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}

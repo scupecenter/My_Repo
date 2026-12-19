@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/components/ui/Switch';
 import { setExtra, UI_EXTRAS, useExtra, type UiExtra } from '@/lib/uiExtras';
+import { Switch } from '@/components/ui/Switch';
 
 function Row({ k }: { k: UiExtra }) {
   const { t } = useTranslation();

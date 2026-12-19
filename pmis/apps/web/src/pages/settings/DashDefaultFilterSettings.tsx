@@ -9,23 +9,12 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { DASH_DEFAULT_FILTER_SEED } from '@/api/dashDefaultFilter';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P9, migration 1073): a default filter per user on the dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_default_filter). Display only.
  */
 export function DashDefaultFilterSettings() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const me = useMe(true).data;
-  const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const [f, setF] = useState<UiDashDefaultFilter | null>(null);
-  const [open, setOpen] = useState(false);
-  const can = canEditDisplayDefaults(me);
-  const errs = fieldErrors(save.error);
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ddf-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
-  const saved = q.data.sections as unknown as { dash_default_filter?: Partial<UiDashDefaultFilter> };
-  const v: UiDashDefaultFilter = f ?? { ...DASH_DEFAULT_FILTER_SEED, ...saved.dash_default_filter };
   return (
     <section className="card space-y-3 p-4" data-testid="page-ddf">
       <div><h2 className="font-bold">{t('ddf.title')}</h2><p className="text-sm text-mute">{t('ddf.note')}</p></div>

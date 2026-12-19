@@ -13,6 +13,8 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
+import { Switch } from '@/components/ui/Switch';
+import { QueryFallback } from '@/components/States';
 
 const gk = grantKey;
 
@@ -135,6 +137,7 @@ export function Profiles() {
               <td className="p-2 text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></td>
             </tr>
           ))}
+          {!list.data && <tr><td colSpan={6} className="p-2"><QueryFallback queries={[list]} testid="profiles-loading" /></td></tr>}
           {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="profiles-empty">{t('profiles.empty')}</td></tr>}
         </tbody>
       </table></div>

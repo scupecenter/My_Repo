@@ -9,23 +9,12 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { DASH_NUMBER_FORMAT_SEED } from '@/api/dashNumberFormat';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P12, migration 1071): the one number format of the dashboard (thousands separator, digit style). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
  */
 export function DashNumberFormatSettings() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const me = useMe(true).data;
-  const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const [f, setF] = useState<UiDashNumberFormat | null>(null);
-  const [open, setOpen] = useState(false);
-  const can = canEditDisplayDefaults(me);
-  const errs = fieldErrors(save.error);
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dnf-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
-  const saved = q.data.sections as unknown as { dash_number_format?: Partial<UiDashNumberFormat> };
-  const v: UiDashNumberFormat = f ?? { ...DASH_NUMBER_FORMAT_SEED, ...saved.dash_number_format };
   return (
     <section className="card space-y-3 p-4" data-testid="page-dnf">
       <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>

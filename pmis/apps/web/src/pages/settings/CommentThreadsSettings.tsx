@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useCommentThreadSettings, useSetCommentThreadSettings } from '@/api/x';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -32,6 +34,7 @@ export function CommentThreadsSettings() {
     <section className="card space-y-4 p-4" data-testid="page-comment-threads">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><MessagesSquare size={16} aria-hidden />{t('threads.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('threads.note')}</p>
       </div>
       <div className="flex items-start gap-2 text-sm"><Switch data-testid="threads-enabled" disabled={ro} checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} label={<><span><span className="font-semibold">{t('threads.enabled')}</span><span className="block text-xs text-mute">{t('threads.enabled_note')}</span></span></>} /></div>
@@ -41,7 +44,7 @@ export function CommentThreadsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="threads-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="threads-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('threads.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

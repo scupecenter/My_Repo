@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/components/ui/Switch';
 import type { HistoricalWaiver } from '@/api/historicalWaiver';
+import { Switch } from '@/components/ui/Switch';
 
 export interface HistoricalChoice { on: boolean; reason: string }
 export const NO_HISTORICAL: HistoricalChoice = { on: false, reason: '' };

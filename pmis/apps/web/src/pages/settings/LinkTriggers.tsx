@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +36,7 @@ export function LinkTriggers() {
     <section className="space-y-4" data-testid="link-triggers">
       <header>
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
       {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (

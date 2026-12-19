@@ -10,6 +10,7 @@ import { QueryFallback } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui/Switch';
 
 const chip: Record<string, string> = { expired: 'bg-lateBg text-lateInk', expiring: 'bg-waitBg text-waitInk', missing: 'bg-lateBg text-lateInk', valid: 'bg-doneBg text-doneInk', ok: 'bg-doneBg text-doneInk', no_expiry: 'bg-doneBg text-doneInk' };
 
@@ -118,7 +119,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.expiry')}<input type="date" className="input mt-1 font-normal" data-testid="cd-expiry" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })} />
             {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
           <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-          <div className="flex items-end"><button className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
+          <div className="flex items-end"><button type="submit" className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>
       )}
       {save.isError && !Object.keys(errs).length && <p role="alert" className="text-lateInk">{errText(save.error, t)}</p>}

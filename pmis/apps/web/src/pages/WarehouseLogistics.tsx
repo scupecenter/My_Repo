@@ -15,6 +15,7 @@ export function ReorderLimits() {
   const toast = useToast();
   const me = useMe(true).data;
   const admin = isAdmin(me);
+  const canDraft = !!me && (admin || hasGrant(me, 'create'));
   const [below, setBelow] = useState(false);
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);

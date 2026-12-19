@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
@@ -43,6 +45,7 @@ export function NumberSequences() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-number-sequences">
       <h2 className="font-bold">{t('seq.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
