@@ -105,6 +105,29 @@ const linkBody = z.object({
   reason,
 }).strict();
 const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({}), reason }).strict();
+/** Jira direct activation: test the draft (or stored) connection before enabling, and the
+ *  system-generated import template whose identity the import verifies. */
+const jiraTestBody = z.object({
+  config: configSchema.optional(),
+  secret: z.string().min(16).max(2000).optional(),
+  reason,
+}).strict();
+const jiraImportRow = z.object({
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+  local_id: z.string().trim().min(1).max(200),
+  external_id: z.string().trim().min(1).max(512),
+  external_key: z.string().trim().max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+}).strict();
+const jiraImportBody = z.object({
+  template: z.literal('jira-import'),
+  version: z.literal(1),
+  rows: z.array(z.unknown()).min(1).max(500),
+  reason,
+}).strict();
 const releaseBody = z.object({
   name: z.string().trim().min(1).max(200),
   version_label: z.string().trim().min(1).max(80),
@@ -734,6 +757,115 @@ export class ExternalIntegrationsService {
   // registry code jira_sync) and starts a pass only when jira_sync_tick_due(); the manual
   // run-now door bypasses the interval, never the enabled/config checks. One pass already
   // running blocks a second one. A provider failure on one link never aborts the pass. ----
+  /** Tests the Jira connection for real before activation: the draft config/secret from the
+   *  settings screen when given, else the stored ones, against the Jira project endpoint over
+   *  the same pinned-https, public-address-checked path the sync uses. The secret is never
+   *  returned; a provider failure answers ok:false with the reason, never a silent pass. */
+  async jiraTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(jiraTestBody, raw);
+    const s = await this.setting('jira');
+    const config: Json = { ...s.config, ...(b.config ?? {}) };
+    const secret = b.secret ?? s.secret;
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
+    const projectKey = typeof config.project_key === 'string' ? config.project_key : '';
+    if (!baseUrl) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to test this integration.' }]);
+    }
+    if (!projectKey) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to test this integration.' }]);
+    }
+    if (!secret) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to test this integration.' }]);
+    }
+    const testedAt = new Date().toISOString();
+    const url = `${baseUrl.replace(/\/$/, '')}/rest/api/3/project/${encodeURIComponent(projectKey)}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      return { ok: false, project_key: projectKey, error: `provider URL refused: ${resolved.error}`, tested_at: testedAt };
+    }
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        return { ok: false, project_key: projectKey, status: res.status, error: `provider answered ${res.status}`, tested_at: testedAt };
+      }
+      let name: string | undefined;
+      try {
+        const data = JSON.parse(res.body.toString('utf8')) as Json;
+        if (typeof data.name === 'string') name = data.name;
+      } catch { /* a 2xx with a non-JSON body still proves the connection */ }
+      return { ok: true, project_key: projectKey, ...(name ? { project_name: name } : {}), status: res.status, tested_at: testedAt };
+    } catch {
+      return { ok: false, project_key: projectKey, error: 'provider request failed', tested_at: testedAt };
+    }
+  }
+
+  /** Deletes the Jira connection: disabled, config emptied and the sealed secret wiped in one
+   *  audited save through the same settings door. Sync links and run history stay as records;
+   *  nothing can sync, push or answer a webhook until an admin enters new settings. */
+  async jiraDeleteConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, false::boolean,
+      '{}'::jsonb, ${null}::text, true::boolean, ${b.reason}::text) AS r`);
+    return { ...saved, kind: 'jira', enabled: false, config: {}, has_secret: false, deleted: true };
+  }
+
+  /** The system-generated Jira import template: identity, version and the exact row structure
+   *  the import accepts, with required and optional fields named. */
+  async jiraImportTemplate(): Promise<Json> {
+    await this.listSettings();
+    return {
+      template: 'jira-import',
+      version: 1,
+      system: 'jira',
+      fields: [
+        { name: 'entity_type', required: true, type: 'enum', values: ['task', 'record', 'site', 'contractor', 'invoice', 'document'] },
+        { name: 'local_id', required: true, type: 'string', max_length: 200 },
+        { name: 'external_id', required: true, type: 'string', max_length: 512 },
+        { name: 'external_key', required: false, type: 'string', max_length: 200 },
+        { name: 'direction', required: false, type: 'enum', values: ['two_way', 'inbound', 'outbound'], default: 'two_way' },
+        { name: 'local_version', required: false, type: 'string', max_length: 200 },
+        { name: 'external_version', required: false, type: 'string', max_length: 200 },
+        { name: 'payload', required: false, type: 'object', default: {} },
+      ],
+      example_row: { entity_type: 'task', local_id: 'task-id', external_id: '10001', external_key: 'OPS-1', direction: 'two_way' },
+      rows: [],
+    };
+  }
+
+  /** Imports Jira links from the system template only: a wrong template identity or version is
+   *  refused whole; every row is validated, valid rows are imported through the same link door,
+   *  and refused rows come back with their row number and reason — never a silent partial. */
+  async jiraImport(raw: unknown): Promise<Json> {
+    const b = parse(jiraImportBody, raw);
+    const items: Json[] = [];
+    const errors: Json[] = [];
+    for (let i = 0; i < b.rows.length; i += 1) {
+      const parsed = jiraImportRow.safeParse(b.rows[i]);
+      if (!parsed.success) {
+        errors.push({
+          row: i + 1,
+          error: parsed.error.issues.map((x) => `${x.path.join('.') || 'row'}: ${x.message}`).join('; '),
+        });
+        continue;
+      }
+      try {
+        const saved = await this.door(Prisma.sql`SELECT sync_link_save(
+          ${JSON.stringify({ ...parsed.data, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
+        items.push({ row: i + 1, id: saved.id ?? null, external_id: parsed.data.external_id });
+      } catch {
+        errors.push({ row: i + 1, error: 'The row was refused by the database.' });
+      }
+    }
+    return {
+      template: b.template, version: b.version,
+      imported: items.length, rejected: errors.length, items, errors,
+    };
+  }
+
   async jiraSyncRuns(): Promise<Json> {
     return this.door(Prisma.sql`SELECT jira_sync_runs_json() AS r`);
   }

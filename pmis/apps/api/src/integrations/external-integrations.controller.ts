@@ -208,6 +208,29 @@ export class ScheduleSettingsController {
 export class JiraSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
+  @Post('test')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.jiraTestConnection(body);
+  }
+
+  @Delete('connection')
+  @HttpCode(200)
+  deleteConnection(@Query('reason') reason: string | undefined) {
+    return this.svc.jiraDeleteConnection({ reason });
+  }
+
+  @Get('import-template')
+  @Header('Cache-Control', 'no-store')
+  importTemplate() {
+    return this.svc.jiraImportTemplate();
+  }
+
+  @Post('import')
+  import(@Body() body: unknown) {
+    return this.svc.jiraImport(body);
+  }
+
   @Post('sync')
   syncNow(@Body() body: unknown) {
     return this.svc.jiraSyncNow(body);

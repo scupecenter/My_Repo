@@ -17557,7 +17557,17 @@
     "map_key": "Local value",
     "map_value": "Jira value",
     "map_add": "Add mapping",
-    "map_remove": "Remove"
+    "map_remove": "Remove",
+    "test_connection": "Test connection",
+    "test_ok": "Connection test succeeded",
+    "test_failed": "Connection test failed",
+    "delete_connection": "Delete connection",
+    "deleted": "Connection deleted; its secret was wiped.",
+    "import_template": "Download import template",
+    "import_file": "Import from template",
+    "import_bad_template": "That file is not the system Jira import template.",
+    "imported": "Imported",
+    "rejected": "Rejected"
   },
   "projects": {
     "picker_title": "Choose a project",

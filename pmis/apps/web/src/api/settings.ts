@@ -1042,6 +1042,29 @@ export const usePushJiraLink = () => {
   });
 };
 export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync/runs') });
+export type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string };
+export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/jira/test', { body }),
+});
+export const useDeleteJiraConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting & { deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.del('/settings/integrations/external/jira/connection', { query: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+export type JiraImportTemplate = { template: string; version: number; system: string; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
+export const useJiraImportTemplate = () => useMutation<JiraImportTemplate, ApiError, void>({
+  mutationFn: () => api.get('/settings/integrations/external/jira/import-template'),
+});
+export type JiraImportResult = { template: string; version: number; imported: number; rejected: number; items: { row: number; id: string | null; external_id: string }[]; errors: { row: number; error: string }[] };
+export const useImportJiraLinks = () => {
+  const qc = useQueryClient();
+  return useMutation<JiraImportResult, ApiError, { template: string; version: number; rows: unknown[]; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/import', { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
 export const useJiraSyncNow = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({

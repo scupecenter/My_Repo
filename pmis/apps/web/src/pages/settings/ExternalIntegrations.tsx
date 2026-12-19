@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, type JiraImportResult, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -95,6 +95,11 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [secret, setSecret] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const jiraTest = useJiraTestConnection();
+  const jiraDelete = useDeleteJiraConnection();
+  const [testOpen, setTestOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
   const fields = KIND_FIELDS[item.kind] ?? [];
   const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || secret !== '' || clearSecret;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
@@ -156,9 +161,33 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {item.kind === 'jira' && (
+          <>
+            <button className="btn btn-secondary" disabled={jiraTest.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
+            <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
+          </>
+        )}
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
+      {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error)}</p>}
+      {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error)}</p>}
+      <FormDialog open={testOpen} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} reasonRequired onSubmit={async (reason) => {
+        const r = await jiraTest.mutateAsync({ config, secret: secret || undefined, reason });
+        setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
+        setTestOpen(false);
+      }} />
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} reasonRequired onSubmit={async (reason) => {
+        await jiraDelete.mutateAsync({ reason });
+        setEnabled(false);
+        setConfig({});
+        setSecret('');
+        setClearSecret(false);
+        setTestResult(null);
+        toast(t('extint.deleted'));
+        setDeleteOpen(false);
+      }} />
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} reasonRequired onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
@@ -180,6 +209,12 @@ function JiraActivity({ ar }: { ar: boolean }) {
   const saveLink = useSaveJiraLink();
   const push = usePushJiraLink();
   const syncNow = useJiraSyncNow();
+  const importTemplate = useJiraImportTemplate();
+  const importLinks = useImportJiraLinks();
+  const [importFile, setImportFile] = useState<{ template: string; version: number; rows: unknown[] } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importResult, setImportResult] = useState<JiraImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const [entity, setEntity] = useState('task');
   const [localId, setLocalId] = useState('');
   const [extId, setExtId] = useState('');
@@ -248,9 +283,55 @@ function JiraActivity({ ar }: { ar: boolean }) {
         setPushId(null);
       }} />
       {push.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(push.error)}</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button className="btn btn-secondary" onClick={() => setSyncOpen(true)} disabled={syncNow.isPending}>{t('extint.sync_now')}</button>
+        <button className="btn btn-secondary" disabled={importTemplate.isPending} onClick={async () => {
+          const tpl = await importTemplate.mutateAsync();
+          const url = URL.createObjectURL(new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'jira-import-template.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        }}>{t('extint.import_template')}</button>
+        <label className="btn btn-secondary">
+          {t('extint.import_file')}
+          <input type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+              const parsed = JSON.parse(await file.text()) as { template?: unknown; version?: unknown; rows?: unknown };
+              if (typeof parsed.template !== 'string' || typeof parsed.version !== 'number' || !Array.isArray(parsed.rows)) {
+                setImportError(t('extint.import_bad_template'));
+                return;
+              }
+              setImportError(null);
+              setImportFile({ template: parsed.template, version: parsed.version, rows: parsed.rows });
+              setImportOpen(true);
+            } catch {
+              setImportError(t('extint.import_bad_template'));
+            }
+          }} />
+        </label>
       </div>
+      {importError && <p className="mt-2 text-sm text-danger" role="alert">{importError}</p>}
+      {importLinks.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(importLinks.error)}</p>}
+      {importResult && (
+        <div className="mt-2 text-sm" role="status">
+          <p>{t('extint.imported')}: {importResult.imported} · {t('extint.rejected')}: {importResult.rejected}</p>
+          {importResult.errors.length > 0 && (
+            <ul className="mt-1 list-disc ps-5 text-danger">
+              {importResult.errors.map((x) => <li key={x.row}>{x.row}: {x.error}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={t('extint.import_file')} reasonRequired onSubmit={async (reason) => {
+        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, reason }));
+        toast(t('settings.audited'));
+        setImportOpen(false);
+      }} />
       {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error)}</p>}
       <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} reasonRequired onSubmit={async (reason) => {
         await syncNow.mutateAsync({ reason });

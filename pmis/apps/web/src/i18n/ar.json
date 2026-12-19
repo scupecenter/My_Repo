@@ -17691,7 +17691,17 @@
     "map_key": "القيمة المحلية",
     "map_value": "قيمة Jira",
     "map_add": "أضف ربطاً",
-    "map_remove": "إزالة"
+    "map_remove": "إزالة",
+    "test_connection": "اختبار الاتصال",
+    "test_ok": "نجح اختبار الاتصال",
+    "test_failed": "فشل اختبار الاتصال",
+    "delete_connection": "حذف الاتصال",
+    "deleted": "حُذف الاتصال ومُسح سره.",
+    "import_template": "تنزيل قالب الاستيراد",
+    "import_file": "استيراد من القالب",
+    "import_bad_template": "هذا الملف ليس قالب استيراد Jira من النظام.",
+    "imported": "استُورد",
+    "rejected": "رُفض"
   },
   "projects": {
     "picker_title": "اختر مشروعا",

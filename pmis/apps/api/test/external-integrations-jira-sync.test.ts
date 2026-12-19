@@ -165,6 +165,65 @@ describe('jira sync (9625)', () => {
     expect((await linkRow()).status).toBe('conflict');
   });
 
+  it('the import template is system-generated and the import verifies its identity', async () => {
+    const { api } = await adminApi(app, db);
+    await putJira(api, jiraConfig());
+    const tpl = await api.call('get', '/settings/integrations/external/jira/import-template');
+    expect(tpl.status).toBe(200);
+    expect(tpl.body.template).toBe('jira-import');
+    expect(tpl.body.version).toBe(1);
+    const fields = tpl.body.fields as Record<string, unknown>[];
+    expect(fields.find((f) => f.name === 'entity_type')?.required).toBe(true);
+    expect(fields.find((f) => f.name === 'external_key')?.required).toBe(false);
+
+    const wrong = await api.call('post', '/settings/integrations/external/jira/import',
+      { template: 'other-template', version: 1, rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason });
+    expect(wrong.status).toBe(422);
+
+    const imported = await api.call('post', '/settings/integrations/external/jira/import', {
+      template: tpl.body.template, version: tpl.body.version,
+      rows: [
+        { entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' },
+        { entity_type: 'nope', local_id: 'x', external_id: 'y' },
+        { entity_type: 'task', local_id: '', external_id: 'z' },
+      ],
+      reason,
+    });
+    expect(imported.status).toBe(201);
+    expect(imported.body.imported).toBe(1);
+    expect(imported.body.rejected).toBe(2);
+    const errors = imported.body.errors as Record<string, unknown>[];
+    expect(errors.map((e) => e.row)).toEqual([2, 3]);
+    const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
+    expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(true);
+  });
+
+  it('the connection test fails closed and deleting the connection wipes config and secret', async () => {
+    const { api } = await adminApi(app, db);
+    await putJira(api, jiraConfig());
+    const test = await api.call('post', '/settings/integrations/external/jira/test', { reason });
+    expect(test.status).toBe(200);
+    expect(test.body.ok).toBe(false);
+    expect(typeof test.body.error).toBe('string');
+    expect(JSON.stringify(test.body)).not.toContain(SECRET);
+
+    const deleted = await api.call('delete',
+      `/settings/integrations/external/jira/connection?reason=${encodeURIComponent(reason)}`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    expect(deleted.body.enabled).toBe(false);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+
+    const list = await api.call('get', '/settings/integrations/external');
+    const jira = (list.body.items as Record<string, unknown>[]).find((i) => i.kind === 'jira');
+    expect(jira?.enabled).toBe(false);
+    expect(jira?.has_secret).toBe(false);
+    expect(jira?.config).toEqual({});
+    expect((await api.call('post', '/settings/integrations/external/jira/sync', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(422);
+  });
+
   it('a viewer cannot run a sync or read the runs', async () => {
     const u = await makeUser(db, { assigned: false });
     await grantProfile(db, u.id, [['sites', 'view']]);
@@ -172,5 +231,11 @@ describe('jira sync (9625)', () => {
     const v = loggedIn(app, u);
     expect((await v.call('post', '/settings/integrations/external/jira/sync', { reason })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/jira/sync/runs')).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/jira/import-template')).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/jira/import',
+      { template: 'jira-import', version: 1, rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason })).status).toBe(403);
+    expect((await v.call('delete',
+      `/settings/integrations/external/jira/connection?reason=${encodeURIComponent(reason)}`)).status).toBe(403);
   });
 });
