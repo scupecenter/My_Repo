@@ -6,7 +6,6 @@ import { downloadFile, type ApiError } from '@/api/client';
 import { useLibraryForms } from '@/api/library';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
-import { SignoffPanel } from '@/components/SignoffPanel';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
