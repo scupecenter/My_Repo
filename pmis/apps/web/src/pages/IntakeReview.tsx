@@ -144,6 +144,7 @@ export function IntakeReview() {
       </div>
       </DraftRegion>
 <Duplicates />
+      <Duplicates />
     </section>
   );
 }
