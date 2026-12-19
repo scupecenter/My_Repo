@@ -32,6 +32,8 @@
     "CompletionStatus",
     "DeliveryScenario",
     "MemberRole",
-    "StaffStatus"
+    "Regions",
+    "StaffStatus",
+    "StatusUpdateTeam"
   ]
 }
