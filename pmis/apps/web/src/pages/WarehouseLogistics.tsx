@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StandardTable, type StdCol } from '@/components/StandardTable';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -14,6 +14,7 @@ export function ReorderLimits() {
   const toast = useToast();
   const me = useMe(true).data;
   const admin = isAdmin(me);
+  const canDraft = !!me && (admin || hasGrant(me, 'create'));
   const [below, setBelow] = useState(false);
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);
@@ -35,28 +36,6 @@ export function ReorderLimits() {
     });
   };
   const free = (items.data?.items ?? []).filter((i) => !(lim.data?.items ?? []).some((r) => r.item_id === i.id));
-  const rlCols: StdCol<(typeof rows)[number]>[] = [
-    { id: 'code', label: t('wh.code'), w: 260, pinned: true, card: 'title', text: (r) => `${r.item_code} ${r.item_name}`, cell: (r) => (
-<>
-<b className="mono">{r.item_code}</b> {r.item_name}
-</>) },
-    { id: 'level', label: t('wh.rl_level'), w: 120, card: 'line', text: (r) => r.reorder_level.toLocaleString(i18n.language), cell: (r) => (
-<>
-{r.reorder_level.toLocaleString(i18n.language)}
-</>) },
-    { id: 'qty', label: t('wh.rl_qty'), w: 120, card: 'line', text: (r) => r.reorder_qty?.toLocaleString(i18n.language) ?? '-', cell: (r) => (
-<>
-{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}
-</>) },
-    { id: 'available', label: t('wh.rl_available'), w: 200, card: 'status', text: (r) => r.available.toLocaleString(i18n.language), cell: (r) => (
-<>
-{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}
-</>) },
-    { id: 'edit', label: '', w: 110, card: 'line', action: true, text: () => '', cell: (r) => (
-<>
-{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}
-</>) },
-  ];
   return (
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
@@ -70,8 +49,27 @@ export function ReorderLimits() {
         )}
       </div>
       <div className="card overflow-x-auto">
-        <StandardTable<(typeof rows)[number]> screen="warehouse-reorder" testid="wh-rl" cols={rlCols} rows={rows} rowId={(r) => String(r.item_id)} rowTestId={(r) => `wh-rl-${r.item_code}`} noun="items" exportName="warehouse-reorder" empty={t('wh.rl_empty')} />
-
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
+          <tbody data-testid="wh-rl-list">
+            {rows.map((r) => (
+              <tr key={r.item_id} data-testid={`wh-rl-${r.item_code}`} className="border-b border-line">
+                <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
+                <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
+                <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
+                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
+                <td className="px-3 py-2 text-end">{canDraft && r.below_reorder && (
+                  <Link className="btn me-2 text-xs" data-testid={`wh-rl-draft-${r.item_code}`} aria-label={t('wh.rl_draft_pr_for', { item: r.item_code })} title={t('wh.rl_draft_tip')}
+                    to={`/registers/procurement?${new URLSearchParams({ record: 'new', from: 'reorder', remark: t('wh.rl_draft_remark', { item: `${r.item_code} ${r.item_name}`, available: r.available, level: r.reorder_level, qty: r.reorder_qty ?? '-' }) }).toString()}`}>
+                    {t('wh.rl_draft_pr')}
+                  </Link>
+                )}
+                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
         {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
       {dlg && (
@@ -112,36 +110,6 @@ export function SupplierReturns() {
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
   const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
-  const rmaCols: StdCol<NonNullable<typeof list.data>['items'][number]>[] = [
-    { id: 'rma', label: t('wh.rma_no'), w: 130, pinned: true, card: 'title', text: (r) => r.rma_no, cell: (r) => (
-<>
-{r.rma_no}
-</>) },
-    { id: 'code', label: t('wh.code'), w: 260, card: 'line', text: (r) => `${r.item_code} ${r.item_name}`, cell: (r) => (
-<>
-<b className="mono">{r.item_code}</b> {r.item_name}
-</>) },
-    { id: 'qty', label: t('wh.rma_qty'), w: 90, card: 'line', text: (r) => String(r.qty), cell: (r) => (
-<>
-{r.qty}
-</>) },
-    { id: 'supplier', label: t('wh.rma_supplier'), w: 180, card: 'line', text: (r) => r.supplier, cell: (r) => (
-<>
-{r.supplier}
-</>) },
-    { id: 'status', label: t('wh.status'), w: 130, card: 'status', text: (r) => t(`wh.rma_${r.status}`), cell: (r) => (
-<>
-{t(`wh.rma_${r.status}`)}
-</>) },
-    { id: 'sent', label: t('wh.rma_sent_on'), w: 130, card: 'line', text: (r) => r.sent_on ?? '', cell: (r) => (
-<>
-{r.sent_on}
-</>) },
-    { id: 'actions', label: '', w: 260, card: 'line', action: true, text: () => '', cell: (r) => (
-<>
-{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}
-</>) },
-  ];
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
@@ -153,8 +121,19 @@ export function SupplierReturns() {
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
-        <StandardTable<NonNullable<typeof list.data>['items'][number]> screen="warehouse-rma" testid="wh-rma" cols={rmaCols} rows={list.data?.items ?? []} rowId={(r) => String(r.id)} rowTestId={(r) => `wh-rma-${r.rma_no}`} noun="items" exportName="warehouse-rma" empty={t('wh.rma_empty')} />
-
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
+          <tbody data-testid="wh-rma-list">
+            {(list.data?.items ?? []).map((r) => (
+              <tr key={r.id} data-testid={`wh-rma-${r.rma_no}`} className="border-b border-line">
+                <td className="mono px-3 py-2 font-bold">{r.rma_no}</td><td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
+                <td className="px-3 py-2">{r.qty}</td><td className="px-3 py-2">{r.supplier}</td><td className="px-3 py-2">{t(`wh.rma_${r.status}`)}</td><td className="px-3 py-2">{r.sent_on}</td>
+                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
       {add && (

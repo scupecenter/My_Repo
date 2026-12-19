@@ -45,8 +45,8 @@ export class CspReportController {
   @Public()
   @Post()
   @HttpCode(204)
-  report(@Req() req: Request & { body?: unknown }): void {
-    const wait = this.limiter.hit(`csp:${req.ip ?? 'unknown'}`, PER_MINUTE);
+  async report(@Req() req: Request & { body?: unknown }): Promise<void> {
+    const wait = await this.limiter.hit(`csp:${req.ip ?? 'unknown'}`, PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     for (const v of violationsOf(req.body)) {
       const key = `${v.directive}|${v.blocked}`;
