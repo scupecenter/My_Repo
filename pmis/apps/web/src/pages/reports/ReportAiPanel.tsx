@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -52,18 +52,22 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
   const saveSettings = useReportAiSettingsSave();
   const scan = useReportAiAnomalyScan();
   const anomalyAction = useReportAiAnomalyAction();
-  const [killSwitch, setKillSwitch] = useState(false);
-  const [requireConfirmation, setRequireConfirmation] = useState(true);
-  const [summaryMaxChars, setSummaryMaxChars] = useState(4000);
-  const [bandsText, setBandsText] = useState('{}');
   const [settingsError, setSettingsError] = useState('');
-  useEffect(() => {
-    if (!settings.data) return;
-    setKillSwitch(settings.data.kill_switch);
-    setRequireConfirmation(settings.data.require_confirmation);
-    setSummaryMaxChars(settings.data.summary_max_chars);
-    setBandsText(JSON.stringify(settings.data.anomaly_bands ?? {}, null, 2));
-  }, [settings.data]);
+  // The settings form is derived from the loaded settings; an edit is kept as a
+  // draft keyed to that exact settings object, so a refetch (e.g. after save)
+  // re-derives the form from the server values without an effect copying state.
+  const [settingsDraft, setSettingsDraft] = useState<{
+    source: unknown; killSwitch: boolean; requireConfirmation: boolean; summaryMaxChars: number; bandsText: string;
+  } | null>(null);
+  const settingsForm = settingsDraft && settingsDraft.source === settings.data ? settingsDraft : {
+    source: settings.data,
+    killSwitch: settings.data?.kill_switch ?? false,
+    requireConfirmation: settings.data?.require_confirmation ?? true,
+    summaryMaxChars: settings.data?.summary_max_chars ?? 4000,
+    bandsText: JSON.stringify(settings.data?.anomaly_bands ?? {}, null, 2),
+  };
+  const { killSwitch, requireConfirmation, summaryMaxChars, bandsText } = settingsForm;
+  const updateSettingsForm = (patch: Partial<typeof settingsForm>) => setSettingsDraft({ ...settingsForm, ...patch });
   const saveReportAiSettings = () => {
     if (!settings.data) return;
     let bands: Record<string, { low: number; high: number; severity: 'info' | 'warning' | 'high' }>;
@@ -165,17 +169,17 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
             <fieldset data-testid="report-ai-settings-form" className="space-y-2 border border-line p-3">
               <legend>{ar ? 'إعدادات ذكاء التقارير (المدير)' : 'Report AI settings (admin)'}</legend>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" data-testid="report-ai-kill-switch" checked={killSwitch} onChange={(e) => setKillSwitch(e.target.checked)} />
+                <input type="checkbox" data-testid="report-ai-kill-switch" checked={killSwitch} onChange={(e) => updateSettingsForm({ killSwitch: e.target.checked })} />
                 {ar ? 'مفتاح الإيقاف' : 'Kill switch'}</label>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" data-testid="report-ai-require-confirmation" checked={requireConfirmation} onChange={(e) => setRequireConfirmation(e.target.checked)} />
+                <input type="checkbox" data-testid="report-ai-require-confirmation" checked={requireConfirmation} onChange={(e) => updateSettingsForm({ requireConfirmation: e.target.checked })} />
                 {ar ? 'تأكيد بشري قبل الإرسال' : 'Human confirmation before sending'}</label>
               <label className="block text-sm">{ar ? 'الحد الأقصى لحروف الملخص' : 'Summary max characters'}
                 <input type="number" className="input block" min={500} max={20000} value={summaryMaxChars}
-                  onChange={(e) => setSummaryMaxChars(Number(e.target.value))} /></label>
+                  onChange={(e) => updateSettingsForm({ summaryMaxChars: Number(e.target.value) })} /></label>
               <label className="block text-sm">{ar ? 'نطاقات الشذوذ JSON: {"metric_key":{"low":0,"high":100,"severity":"warning"}}' : 'Anomaly bands JSON: {"metric_key":{"low":0,"high":100,"severity":"warning"}}'}
                 <textarea className="input block w-full" data-testid="report-ai-anomaly-bands" rows={4} value={bandsText}
-                  onChange={(e) => setBandsText(e.target.value)} /></label>
+                  onChange={(e) => updateSettingsForm({ bandsText: e.target.value })} /></label>
               {settingsError && <p role="alert">{settingsError}</p>}
               <button type="button" className="btn btn-primary" data-testid="report-ai-settings-save"
                 disabled={!reason.trim() || saveSettings.isPending} onClick={saveReportAiSettings}>

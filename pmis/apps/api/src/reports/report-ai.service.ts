@@ -88,6 +88,7 @@ interface MetricValue {
   formula?: string;
   unit?: string;
   as_of?: string;
+  timezone?: string;
   drill_count?: number;
 }
 
@@ -180,7 +181,7 @@ export class ReportAiService {
       id: `c${i + 1}`, value: v.value as number, unit: v.unit ?? '', metric: v.key,
       label_en: v.key, label_ar: v.key, source, filters: [], period: { as_of: v.as_of ?? null },
       scope: {}, as_of: v.as_of ?? new Date().toISOString(), record_count: v.drill_count ?? 0,
-      formula: v.formula ?? null, definition_version: null, query_id: `metric_${v.key}`,
+      formula: v.formula ?? null, definition_version: null, query_id: `metric_${v.key}`, timezone: v.timezone ?? 'Africa/Tripoli',
       drill: { report_key: source, group_key: null, column: v.key },
     }));
   }
@@ -392,7 +393,7 @@ export class ReportAiService {
           unit: '', metric: String(f.metric_key), label_en: String(f.metric_key), label_ar: String(f.metric_key),
           source: 'pmo_metrics', filters: [], period: {}, scope: {}, as_of: new Date().toISOString(),
           record_count: 0, formula: `expected ${String(f.expected_low)}..${String(f.expected_high)}`,
-          definition_version: null, query_id: `anomaly_${String(f.metric_key)}`,
+          definition_version: null, query_id: `anomaly_${String(f.metric_key)}`, timezone: 'Africa/Tripoli',
           drill: { report_key: 'pmo_metrics', group_key: null, column: String(f.metric_key) } }));
         lines.push('Every observed number must be followed immediately by its citation marker, for example [c1].');
         const r = await this.ai.runFeature('report_anomaly', lines.join('\n'));

@@ -127,9 +127,9 @@ describe("pmo termination release (9972)", () => {
     const byCurrency = detail("funding_release").by_currency as Record<string, unknown>[];
     expect(byCurrency).toHaveLength(1);
     expect(byCurrency[0]).toMatchObject({ currency: "USD", sources: 1 });
-    expect(Number(byCurrency[0].committed)).toBe(10000);
-    expect(Number(byCurrency[0].disbursed)).toBe(3000);
-    expect(Number(byCurrency[0].released)).toBe(7000);
+    expect(Number(byCurrency[0]!.committed)).toBe(10000);
+    expect(Number(byCurrency[0]!.disbursed)).toBe(3000);
+    expect(Number(byCurrency[0]!.released)).toBe(7000);
     expect(detail("allocations_release")).toMatchObject({ released: true, allocations_released: 2 });
     expect(Number(detail("allocations_release").hours_released)).toBe(100);
     expect(detail("demand_close")).toMatchObject({ released: true, demands_closed: 2 });
