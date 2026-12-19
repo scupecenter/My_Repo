@@ -3042,3 +3042,11 @@ DO $$ DECLARE f text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+
+-- 12340: the steering committee is its own side-menu entry above PMO. Register both home screens in the catalogue so a
+-- saved layout holding them validates (the pmo row was missing: PMO-01 was web-only); ord keeps committee before PMO.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
+  ('steering_committee', 'home', 269, '12340'),
+  ('pmo', 'home', 270, '12340')
+ON CONFLICT (key) DO NOTHING;

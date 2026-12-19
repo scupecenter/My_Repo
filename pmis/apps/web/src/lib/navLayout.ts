@@ -94,11 +94,27 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
   addLibrary(out, nav, used);
   for (const n of nav) {
     if (used.has(n.key)) continue;
+    // 12340: a layout saved before the steering committee entry existed holds PMO without it; the committee sits
+    // immediately above PMO there too, not appended below it. A layout that already places the committee is left alone.
+    if (n.key === 'steering_committee' && insertBeforeKey(out, 'pmo', n.key)) continue;
     const target = findHeading({ headings: out }, n.group) ?? findHeading({ headings: out }, OTHER_ID) ?? (out.push(otherHeading()), out[out.length - 1]!);
     target.children.push(n.key);
   }
   moveDismantle(out);
   return { headings: out };
+}
+
+/** Inserts a missing screen immediately before another screen wherever the saved layout holds that screen (main or sub-heading). */
+function insertBeforeKey(out: NavHead[], before: string, key: string): boolean {
+  for (const h of out) {
+    const i = h.children.indexOf(before);
+    if (i >= 0) { h.children.splice(i, 0, key); return true; }
+    for (const c of h.children) if (isSub(c)) {
+      const j = c.children.indexOf(before);
+      if (j >= 0) { c.children.splice(j, 0, key); return true; }
+    }
+  }
+  return false;
 }
 
 /**

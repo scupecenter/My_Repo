@@ -159,6 +159,12 @@ export function LegacyDataHubRedirect({ to }: { to: string }) {
   return <Navigate to={{ pathname: to, search }} replace />;
 }
 
+/** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
+export function SteeringCommitteeAlias() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
+}
+
 export function MappingRedirect() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
@@ -283,7 +289,8 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
-        <Route path="pmo/steering-committee" element={<SteeringCommittee />} />
+        <Route path="steering-committee" element={<SteeringCommittee />} />
+        <Route path="pmo/steering-committee" element={<SteeringCommitteeAlias />} />
         <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />

@@ -66,7 +66,7 @@ minutes, notify members, show on mobile. Scope priority: global < committee
   `POST /steering-committee/submissions`, `.../{id}/review`, `.../{id}/vote`,
   `.../{id}/decide` (step-up), `.../{id}/evidence`, `GET .../{id}/verify`,
   `POST /steering-committee/actions/{id}/close`, `POST /steering-committee/tick`.
-- Web: `/pmo/steering-committee` unified screen (members, inbox, evidence
+- Web: `/steering-committee` unified screen (its own side-menu entry above PMO; the old `/pmo/steering-committee` address redirects here) (members, inbox, evidence
   versions/fingerprints, live quorum, voting, decision, conditions, history).
 - Relations/triggers: submission → inbox + notification to the next level;
   review pass → next level notified; quorum votes → chair decision; decision
