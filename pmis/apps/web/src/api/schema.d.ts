@@ -14387,6 +14387,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setDailyPlanRowNeeds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/daily-plans/{date}/regions/{region_id}/generate-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateDailyPlanRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPmoRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-requests/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pmoRequestsDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-requests/{id}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pmoAssignmentLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-requests/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transitionPmoRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans/import": {
         parameters: {
             query?: never;
@@ -14573,6 +14669,22 @@ export interface paths {
          * @description A System Admin, or a delegate of `overrides.unlock` for the region; reason and step-up; the audit row is flagged admin override. A day reopened this way is never locked again by the automatic lock.
          */
         post: operations["unlockDailyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-cycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPmoCycleSettings"];
+        put: operations["setPmoCycleSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -42356,204 +42468,6 @@ export interface paths {
          */
         put: operations["putOneClickGrant"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Conditional trust slices status
-         * @description 0.15.12524. The key registry by purpose with rotation alerts and the
-         *     key-provider, verifiable-credential and OAuth service settings. Every
-         *     slice is off or inert until its condition is imposed in settings; no
-         *     private key material and no client secret or hash is ever returned.
-         */
-        get: operations["trustStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/keys/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a trust key
-         * @description 0.15.12524. Revokes the active key of a purpose, or marks it
-         *     compromised. A revoked key keeps verifying through the verify-only
-         *     overlap when verify_days is given; a compromised key never verifies.
-         */
-        post: operations["trustRevokeKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/oauth/clients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create an OAuth service client
-         * @description 0.15.12524. Creates a scoped client-credentials service client while
-         *     the OAuth service slice is on. The secret is shown once; only its
-         *     hash is stored, and the hash is never read back through the app role.
-         */
-        post: operations["trustCreateOAuthClient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/oauth/token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * OAuth client-credentials token
-         * @description 0.15.12524. Public door. Exchanges a service client id and secret
-         *     for a scoped, short-lived token while the OAuth service slice is on;
-         *     refused while it is off, for a revoked or unknown client, a bad
-         *     secret, or a scope the client was not granted.
-         */
-        post: operations["trustOAuthToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/devices/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a mobile device
-         * @description 0.15.12524. Revokes a mobile device; its sealed offline queue must
-         *     be wiped on next contact and the wipe reported back.
-         */
-        post: operations["trustRevokeDevice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/devices/wipe-report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report a revoked device queue wipe
-         * @description 0.15.12524. Records how many sealed-queue entries and actions a
-         *     revoked device wiped. A device that is not revoked answers 404.
-         */
-        post: operations["trustDeviceWipeReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/key-provider/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -145698,6 +145612,175 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+
+    setDailyPlanRowNeeds: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    generateDailyPlanRequests: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    listPmoRequests: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    pmoRequestsDashboard: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    pmoAssignmentLetter: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    transitionPmoRequest: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    getPmoCycleSettings: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+        };
+    };
+    setPmoCycleSettings: {
+        parameters: {
+            query?: { [key: string]: unknown };
+            header?: { [key: string]: unknown };
+            path?: { [key: string]: unknown };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
         };
     };
 
