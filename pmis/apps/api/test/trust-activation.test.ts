@@ -59,7 +59,8 @@ describe('trust activation crypto', () => {
   it('verifies the certificate chain to the configured anchor and refuses without one', () => {
     const roots = parsePemCertificates(CA);
     const leaf = parsePemCertificates(LEAF)[0]!;
-    expect(verifyCertificateChain(leaf, [], roots, new Date('2026-12-19T00:00:00Z')).verified).toBe(true);
+    expect(verifyCertificateChain(leaf, [], roots, new Date('2026-12-20T00:00:00Z')).verified).toBe(true);
+    expect(verifyCertificateChain(leaf, [], roots, new Date('2028-01-01T00:00:00Z')).verified).toBe(false);
     expect(verifyCertificateChain(leaf, [], []).verified).toBe(false);
   });
   it('verifies CAdES over the signed data and refuses tampered data', () => {
