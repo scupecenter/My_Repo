@@ -17,3 +17,8 @@ export function useSaveStore() {
 
 /** Contract 0.15.1594 (migration 1594): on hand, reserved and available per item and store. A row with store_id null = movements that name no store. */
 export const useStoreStock = (storeId?: string) => useQuery({ queryKey: ['wh-store-stock', storeId ?? ''], queryFn: () => api.get<{ items: StoreStockRow[] }>('/warehouse/stock/stores', { query: { store_id: storeId || undefined } }) });
+
+export type PickList = { movement_id: string; doc_no: string | null; record_type: string; kind: string; status: string; site_code: string | null; store_id: string | null; store_code: string | null; bins_enabled: boolean;
+  lines: { item_id: string; item_code: string; description: string; uom: string | null; qty: number; bins: { site_code: string; bin_location: string }[] }[] };
+/** Contract 0.15.1595: read-only pick list of a movement (lines in walking order by bin). */
+export const usePickList = (movementId: string | null) => useQuery({ queryKey: ['wh-pick-list', movementId], enabled: !!movementId, queryFn: () => api.get<PickList>(`/warehouse/movements/${movementId}/pick-list`) });

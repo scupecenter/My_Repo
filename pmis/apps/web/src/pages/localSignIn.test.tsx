@@ -546,6 +546,7 @@ describe('hybrid mode list', () => {
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended',
       'GET /settings/dlp', 'POST /settings/dlp/versions', 'GET /settings/table-display',
       'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
+      'GET /settings/warehouse-bins', 'PUT /settings/warehouse-bins', 'GET /warehouse/bins', 'PUT /warehouse/bins/:itemId/:siteId',
       'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account',
       'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync',
       'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read',

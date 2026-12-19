@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
@@ -43,6 +46,29 @@ describe('Warehouse stores', () => {
     await u.click(await screen.findByTestId('wh-rc-open'));
     await screen.findByTestId('wh-rc');
     expect(screen.queryByTestId('wh-rc-store')).toBeNull();
+  });
+  it('opens a read-only pick list of a delivery document with its store, lines in the order the server sends (0.15.1595)', async () => {
+    await signIn('pm');
+    const l = { item_id: '11111111-1111-4111-8111-111111111111', item_code: 'ANT-900', qty: 4 };
+    const dn = { id: 'c1', doc_no: 'DN-2026-0500', record_type: 'te_dn', kind: 'issue', status: 'pending', site_id: '22222222-2222-4222-8222-222222222222', site_code: 'TRP-001', register_record_id: 'e1', lines: [l], version: 1, doc_no_locked: false, reserved: true, created_at: '2026-10-20T08:00:00Z' };
+    let writes = 0;
+    server.use(
+      http.get(`${API_BASE}/warehouse/movements`, () => HttpResponse.json({ items: [dn], next_cursor: null })),
+      http.get(`${API_BASE}/warehouse/movements/c1/pick-list`, () => HttpResponse.json({ movement_id: 'c1', doc_no: 'DN-2026-0500', record_type: 'te_dn', kind: 'issue', status: 'pending', site_code: 'TRP-001', store_id: 's1', store_code: 'TRP-MAIN', bins_enabled: true,
+        lines: [{ item_id: 'i2', item_code: 'CAB-1', description: 'Cable', uom: 'm', qty: 10, bins: [{ site_code: 'TRP-001', bin_location: 'A-01' }] }, { item_id: l.item_id, item_code: 'ANT-900', description: 'Antenna', uom: null, qty: 4, bins: [] }] })),
+      http.post(`${API_BASE}/warehouse/*`, () => { writes += 1; return HttpResponse.json({}); }),
+    );
+    renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-movements'));
+    await u.click(await screen.findByTestId('wh-mv-pick-open-DN-2026-0500'));
+    expect(await screen.findByTestId('wh-pick-store')).toHaveTextContent('TRP-MAIN');
+    const rows = within(screen.getByTestId('wh-pick-table')).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('A-01 (TRP-001)');
+    expect(rows[2]).toHaveTextContent('ANT-900');
+    await u.click(screen.getByTestId('wh-pick-close'));
+    await waitFor(() => expect(screen.queryByTestId('wh-pick')).toBeNull());
+    expect(writes).toBe(0);
   });
 });
 
