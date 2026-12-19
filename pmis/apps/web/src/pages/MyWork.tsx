@@ -1,5 +1,5 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
-import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, PanelRight, Pencil } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, Clock, Columns3, HandMetal, Inbox, List, PanelRight, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -116,6 +116,8 @@ export function MyWork() {
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
   const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : split ? 'split' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' || id === 'split' ? id : '' }) }} table={board || split ? undefined : tbl} grouped />;
+  const everyTask = [late, doNow, waiting, pool].flatMap((x) => x.data?.items ?? []);
+  const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
