@@ -1737,7 +1737,7 @@
     "admin.assignments": "الإسنادات",
     "procurement": "المشتريات",
     "grid_power": "كهرباء الشبكة الكهربائية",
-    "optical_fiber": "الفايبر",
+    "optical_fiber": "الألياف الضوئية",
     "permits_hse": "التصاريح والسلامة",
     "dismantle": "الفك",
     "group_registers": "السجلات والقيود",
@@ -10101,7 +10101,7 @@
     "cols": {
       "scope_tower_erection": "نصب البرج",
       "scope_site_adaption": "تأهيل الموقع",
-      "scope_grid_power": "كهرباء الشركة العامة",
+      "scope_grid_power": "كهرباء الشبكة الكهربائية",
       "scope_optical_fiber": "الألياف الضوئية",
       "scope_te_full": "اتصالات كاملة",
       "scope_te_ip_router_only": "راوتر IP فقط"
@@ -10110,8 +10110,8 @@
       "cw": "نصب البرج أو تأهيل الموقع",
       "tower": "نصب البرج",
       "adaption_only": "تأهيل الموقع دون البرج",
-      "grid_power": "كهرباء الشركة العامة",
-      "optical_fiber": "ألياف الألياف الضوئية",
+      "grid_power": "كهرباء الشبكة الكهربائية",
+      "optical_fiber": "الألياف الضوئية",
       "rfi": "أي عمل بالموقع",
       "te": "اتصالات كاملة أو راوتر IP",
       "hub_terminal": "نوع الموقع HUB أو Terminal"
