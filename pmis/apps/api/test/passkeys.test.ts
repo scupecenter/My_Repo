@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -379,6 +381,28 @@ describe('passkey live connection test (migration 9634)', () => {
     const dev = await probePasskeyBaseUrl('http://localhost:3000', { fetchFn, nodeEnv: 'development' });
     expect(dev).toMatchObject({ ok: true, reason: 'ok', webauthn_discovery: 'found' });
     expect(calls).toBe(1);
+  });
+
+  it('tests a development loopback address through the real loopback transport, no fetch seam', async () => {
+    let origin = '';
+    const server = createServer((req, res) => {
+      if (req.url === '/.well-known/webauthn') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ origins: [origin] }));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      expect(await probePasskeyBaseUrl(origin, { nodeEnv: 'development' }))
+        .toMatchObject({ ok: true, reason: 'ok', webauthn_discovery: 'found', http_status: 200 });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+    }
   });
 
   it('the endpoint needs settings edit (not view), and every result is audited', async () => {

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { z } from 'zod';
 import { RateLimiter } from './rate-limiter';
 import type { AuthContext } from './auth.types';
@@ -137,7 +139,7 @@ export function isPrivateAddress(ip: string): boolean {
 const PROBE_MAX_BODY_BYTES = 64 * 1024;
 
 type ProbeFetch = (url: string, init: { method: string; redirect: 'manual'; signal: AbortSignal; headers: Record<string, string> }) =>
-  Promise<{ status: number; text(): Promise<string>; body?: ReadableStream<Uint8Array> | null }>;
+  Promise<{ status: number; text(): Promise<string>; body?: ReadableStream<Uint8Array> | null; destroy?: () => void }>;
 
 /** A resolution refusal from the pinned fetch: 'host not found' (DNS) or a non-public / non-https address. */
 class ProbeResolveError extends Error {
@@ -191,6 +193,56 @@ async function readCapped(res: { text(): Promise<string>; body?: ReadableStream<
 }
 
 /**
+ * One GET to a development loopback address, without fetch: the hostname is picked from the two
+ * allowed literals (never taken from the typed text), the port is a number, and the path is
+ * restricted to plain URL path characters with no traversal segment, so the request can only ever
+ * reach localhost or 127.0.0.1 on the typed port. Redirects are never followed (a 3xx returns as
+ * the status). The body is read only when text() is called, streamed under the same cap; destroy()
+ * drops an unread body.
+ */
+const loopbackFetch: ProbeFetch = (url, init) => new Promise((resolve, reject) => {
+  let target: URL;
+  try { target = new URL(url); } catch { reject(new Error('not a URL')); return; }
+  if (target.hostname !== 'localhost' && target.hostname !== '127.0.0.1') { reject(new Error('loopback address only')); return; }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') { reject(new Error('http or https only')); return; }
+  if (target.username !== '' || target.password !== '') { reject(new Error('no credentials in the URL')); return; }
+  const path = `${target.pathname}${target.search}`;
+  if (!/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]*$/.test(path) || path.split('/').includes('..') || /(^|\/)(%2e){2}(\/|$)/i.test(path)) { reject(new Error('path not allowed')); return; }
+  const hostname = target.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+  const secure = target.protocol === 'https:';
+  const port = target.port === '' ? (secure ? 443 : 80) : Number(target.port);
+  const req = (secure ? httpsRequest : httpRequest)(
+    { protocol: secure ? 'https:' : 'http:', hostname, port, path, method: init.method, headers: init.headers, signal: init.signal, agent: false },
+    (res) => {
+      let settled = false;
+      resolve({
+        status: res.statusCode ?? 0,
+        destroy: () => { res.destroy(); req.destroy(); },
+        text: async () => {
+          if (settled) throw new Error('response body already read');
+          settled = true;
+          const chunks: Buffer[] = [];
+          let total = 0;
+          for await (const chunk of res) {
+            const buf = chunk as Buffer;
+            total += buf.length;
+            if (total > PROBE_MAX_BODY_BYTES) {
+              res.destroy();
+              req.destroy();
+              throw new Error(`response body larger than ${PROBE_MAX_BODY_BYTES} bytes`);
+            }
+            chunks.push(buf);
+          }
+          return Buffer.concat(chunks, total).toString('utf8');
+        },
+      });
+    },
+  );
+  req.on('error', reject);
+  req.end();
+});
+
+/**
  * Live connection test for the workspace address (migration 9634): a real HTTPS request from the server to the
  * WebAuthn related-origins discovery document (/.well-known/webauthn) of the address an admin typed (or the one
  * in force), falling back to the address itself when no discovery document exists. The result is honest: a
@@ -229,15 +281,19 @@ export async function probePasskeyBaseUrl(
       detail_ar: 'لا يُختبر عنوان المضيف المحلي في الإنتاج حتى لا يُوجَّه الخادم إلى نفسه. أدخل عنوان https العام لمساحة العمل.' });
   }
   const pinned = deps.pinnedFetchFn ?? pinnedFetch;
-  const localFetch: ProbeFetch = deps.fetchFn ?? ((url, init) => fetch(url, init));
-  /** One probe GET: pinned for a public address; plain fetch only for a development localhost. Body read only when capped. */
+  const localFetch: ProbeFetch = deps.fetchFn ?? loopbackFetch;
+  /** One probe GET: pinned for a public address; the loopback transport only for a development localhost. Body read only when capped. */
   const get = async (url: string, capped: boolean): Promise<{ status: number; text: string }> => {
     if (!local) {
       const res = await pinned(url, capped ? PROBE_MAX_BODY_BYTES : null);
       return { status: res.status, text: res.body.toString('utf8') };
     }
     const res = await localFetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), headers: { accept: 'application/json, text/html;q=0.5' } });
-    return { status: res.status, text: capped && res.status === 200 ? await readCapped(res) : '' };
+    try {
+      return { status: res.status, text: capped && res.status === 200 ? await readCapped(res) : '' };
+    } finally {
+      res.destroy?.();
+    }
   };
   try {
     const wellKnown = await get(`${u.origin}/.well-known/webauthn`, true);
