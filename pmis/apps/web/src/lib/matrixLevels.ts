@@ -14,7 +14,7 @@ export type LevelCode = 'L1' | 'L2';
 export const L1_CELL: CellLevel = 1;
 export const L2_CELL: CellLevel = 3;
 /** The cell levels in use: always L1 and L2. */
-export const USED_LEVELS: readonly CellLevel[] = [L1_CELL, L2_CELL];
+const USED_LEVELS: readonly CellLevel[] = [L1_CELL, L2_CELL];
 
 /** Cell levels in use for a row: always [1, 3]. */
 export const usedLevels = (): CellLevel[] => [...USED_LEVELS];
