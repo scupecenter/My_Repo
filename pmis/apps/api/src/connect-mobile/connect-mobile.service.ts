@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createPrivateKey, randomBytes } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, randomBytes, verify as verifySignature } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -342,7 +342,20 @@ const buildDispatchBody = z.object({
 const buildInventoryBody = z.object({
   token: z.string().min(20).max(200),
   platform: z.enum(['android', 'ios']),
+  /** GitHub Actions OIDC token of the runner itself; the one-time token alone proves nothing. */
+  oidc_token: z.string().min(20).max(10000),
 }).strict();
+
+/** Audience the build workflows request their OIDC token for; verified on every exchange. */
+export const BUILD_OIDC_AUDIENCE = 'sham-connect-mobile-build';
+
+export interface BuildOidcClaims {
+  repository: string;
+  workflow_ref: string;
+  ref: string;
+  run_id: string;
+  event_name: string;
+}
 
 @Injectable()
 export class ConnectMobileService {
@@ -731,6 +744,47 @@ export class ConnectMobileService {
 
   /** Replaced in tests; the defaults speak to the real providers and the build service. */
   fetchImpl: typeof fetch = fetch;
+  /** Replaced in tests; the default verifies the runner's GitHub Actions OIDC token. */
+  oidcVerifyImpl: (token: string) => Promise<BuildOidcClaims | null> = (token) => this.verifyBuildOidc(token);
+
+  /**
+   * Verify a GitHub Actions OIDC token: RS256 signature against GitHub's JWKS, issuer,
+   * this system's audience, expiry and a workflow_dispatch event. Repository, workflow
+   * and ref are matched against the entered build configuration inside
+   * mobile_build_inventory, before the one-time token is consumed. Any failure answers
+   * null and the exchange is refused without revealing which check failed.
+   */
+  private async verifyBuildOidc(token: string): Promise<BuildOidcClaims | null> {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return null;
+      const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as { alg?: string; kid?: string };
+      const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<string, unknown>;
+      if (header.alg !== 'RS256' || !header.kid) return null;
+      const now = Math.floor(Date.now() / 1000);
+      if (claims.iss !== 'https://token.actions.githubusercontent.com') return null;
+      if (claims.aud !== BUILD_OIDC_AUDIENCE) return null;
+      if (typeof claims.exp !== 'number' || claims.exp <= now) return null;
+      if (typeof claims.nbf === 'number' && claims.nbf > now + 60) return null;
+      if (claims.event_name !== 'workflow_dispatch') return null;
+      const res = await this.fetchImpl('https://token.actions.githubusercontent.com/.well-known/jwks',
+        { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) return null;
+      const jwks = (await res.json()) as { keys?: Array<Record<string, unknown>> };
+      const jwk = (jwks.keys ?? []).find((k) => k.kid === header.kid && k.kty === 'RSA');
+      if (!jwk) return null;
+      const key = createPublicKey({ key: jwk as never, format: 'jwk' });
+      const ok = verifySignature('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), key,
+        Buffer.from(parts[2], 'base64url'));
+      if (!ok) return null;
+      const str = (v: unknown) => (typeof v === 'string' ? v : '');
+      const out: BuildOidcClaims = {
+        repository: str(claims.repository), workflow_ref: str(claims.workflow_ref),
+        ref: str(claims.ref), run_id: str(claims.run_id), event_name: str(claims.event_name),
+      };
+      return out.repository && out.workflow_ref && out.ref && out.run_id ? out : null;
+    } catch { return null; }
+  }
   apnsProbe: (args: { sandbox: boolean; providerToken: string; bundleId: string }) => Promise<{ status: number; reason: string }> =
     async (args) => {
       const { connect } = await import('node:http2');
@@ -968,37 +1022,51 @@ export class ConnectMobileService {
   }
 
   /**
-   * The runner exchange (public door, one-time token is the proof): the sealed inventory,
-   * unsealed in this process, for exactly one platform build. Never a person-facing read.
+   * The runner exchange (public door): the sealed inventory, unsealed in this process,
+   * for exactly one platform build. Never a person-facing read. Two proofs are required:
+   * the one-time token (visible as a workflow_dispatch input, so never sufficient alone)
+   * and the runner's own GitHub Actions OIDC token, matched in the database against the
+   * entered repository, workflow and ref and bound to the run id before the one-time
+   * token is consumed. Material is platform-scoped and settings-gated: switching FCM or
+   * signing off withholds that material even while it stays sealed.
    */
   async buildInventory(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(buildInventoryBody, raw);
+    const claims = await this.oidcVerifyImpl(b.oidc_token).catch(() => null);
+    if (!claims || claims.event_name !== 'workflow_dispatch') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The build token is not valid.' });
+    }
     const hash = createHash('sha256').update(b.token).digest('hex');
     const inv = await this.call<{
       secrets: Record<string, string>; signing_sealed: string | null;
       features: Record<string, unknown>; build: Record<string, unknown>; platform: string;
-    }>(Prisma.sql`SELECT mobile_build_inventory(${hash}::text, ${b.platform}::text) AS r`);
+    }>(Prisma.sql`SELECT mobile_build_inventory(${hash}::text, ${b.platform}::text,
+      ${claims.repository}::text, ${claims.workflow_ref}::text, ${claims.ref}::text,
+      ${claims.run_id}::text) AS r`);
     const { notifications, release, distribution } = this.featureSettings(inv.features);
     const android = (release.android ?? {}) as Record<string, unknown>;
     const ios = (release.ios ?? {}) as Record<string, unknown>;
+    const fcmOn = notifications.pushEnabled === true && notifications.fcmEnabled === true;
     const out: Record<string, unknown> = {
       platform: b.platform,
       server_url: String(inv.build.server_url ?? ''),
       bundle_id: String(distribution.bundleId ?? 'app.sham.connect'),
-      google_services_json: this.unseal('google_services', inv.secrets.google_services),
+      google_services_json: b.platform === 'android' && fcmOn
+        ? this.unseal('google_services', inv.secrets.google_services) : null,
       android_signing_enabled: android.signingEnabled === true,
       android_signing_cert_sha256: String(android.signingCertSha256 ?? ''),
       ios_signing_enabled: ios.signingEnabled === true,
+      ios_signing_style: ios.signingStyle === 'automatic' ? 'automatic' : 'manual',
       ios_team_id: String(ios.teamId ?? ''),
       fcm_project_id: String(notifications.fcmProjectId ?? ''),
     };
-    if (b.platform === 'android' && inv.signing_sealed) {
+    if (b.platform === 'android' && android.signingEnabled === true && inv.signing_sealed) {
       const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);
       out.android_keystore_base64 = env.buffer.toString('base64');
       out.android_keystore_password = env.password;
       out.android_key_alias = env.alias;
     }
-    if (b.platform === 'ios') {
+    if (b.platform === 'ios' && ios.signingEnabled === true) {
       const certRaw = this.unseal('ios_certificate', inv.secrets.ios_certificate);
       if (certRaw) {
         const cert = JSON.parse(certRaw) as { certificate_base64: string; password: string };

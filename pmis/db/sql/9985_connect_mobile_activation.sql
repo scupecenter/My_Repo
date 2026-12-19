@@ -127,11 +127,16 @@ CREATE TABLE IF NOT EXISTS public.connect_mobile_build_tokens (
   platform text NOT NULL CHECK (platform IN ('android', 'ios')),
   expires_at timestamptz NOT NULL,
   used_at timestamptz,
+  run_id text,
   created_by uuid,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- A database that already ran an earlier 9985 keeps its table: add the column in place.
+ALTER TABLE public.connect_mobile_build_tokens ADD COLUMN IF NOT EXISTS run_id text;
 ALTER TABLE public.connect_mobile_build_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.connect_mobile_build_tokens FORCE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX IF NOT EXISTS connect_mobile_build_tokens_run_id_key
+  ON public.connect_mobile_build_tokens (run_id) WHERE run_id IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.mobile_build_config_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -234,26 +239,55 @@ BEGIN
   RETURN jsonb_build_object('revoked', true);
 END $$;
 
--- The runner exchange: the one-time token hash is the proof. Single use is atomic; a wrong,
--- expired, reused or wrong-platform token answers the same refusal and reveals nothing.
-CREATE OR REPLACE FUNCTION public.mobile_build_inventory(p_token_hash text, p_platform text) RETURNS jsonb
+-- The runner exchange: two proofs, never the one-time token alone (it travels as a
+-- visible workflow_dispatch input). The API first verifies the runner's GitHub Actions
+-- OIDC signature, issuer, audience and expiry; here the verified repository, workflow
+-- and ref must match the entered build configuration and the run id must be unused,
+-- all checked BEFORE the one-time token is consumed, so a stolen token cannot burn or
+-- redeem the exchange. Single use is atomic; every refusal answers the same way.
+-- The old two-argument door (one-time token alone) must not survive as an overload.
+DROP FUNCTION IF EXISTS public.mobile_build_inventory(text, text);
+CREATE OR REPLACE FUNCTION public.mobile_build_inventory(
+  p_token_hash text, p_platform text, p_repository text, p_workflow_ref text,
+  p_ref text, p_run_id text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_platform text;
+DECLARE cfg jsonb; v_platform text; v_workflow text; v_ref text;
 BEGIN
-  -- grant-gate: the one-time build token hash is the caller proof (30 minutes, one platform, single use is
-  -- atomic); a wrong, expired, reused or wrong-platform token answers the same refusal and reveals nothing.
-  UPDATE public.connect_mobile_build_tokens SET used_at = now()
-   WHERE token_hash = p_token_hash AND used_at IS NULL AND expires_at > now()
-  RETURNING platform INTO v_platform;
-  IF v_platform IS NULL OR v_platform <> p_platform THEN
+  -- grant-gate: the one-time build token hash plus the verified runner OIDC identity
+  -- (repository/workflow/ref/run matched here) are the caller proof; a wrong, expired,
+  -- reused or wrong-platform token, or a runner identity that does not match the entered
+  -- build configuration, answers the same refusal and reveals nothing.
+  SELECT s.value INTO cfg FROM public.settings s WHERE s.key = 'mobile.build';
+  IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The build token is not valid.'));
   END IF;
-  IF coalesce(((SELECT value FROM public.settings WHERE key = 'mobile.build') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The release build is switched off.'));
+  v_workflow := CASE WHEN p_platform = 'android'
+    THEN coalesce(nullif(cfg ->> 'android_workflow', ''), 'mobile-android.yml')
+    ELSE coalesce(nullif(cfg ->> 'ios_workflow', ''), 'mobile-ios.yml') END;
+  v_ref := coalesce(nullif(cfg ->> 'ref', ''), 'main');
+  IF p_repository <> coalesce(cfg ->> 'owner', '') || '/' || coalesce(cfg ->> 'repo', '')
+     OR p_ref NOT IN ('refs/heads/' || v_ref, 'refs/tags/' || v_ref)
+     OR p_workflow_ref <> p_repository || '/.github/workflows/' || v_workflow || '@' || p_ref
+     OR coalesce(p_run_id, '') = ''
+     OR EXISTS (SELECT 1 FROM public.connect_mobile_build_tokens WHERE run_id = p_run_id) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The build token is not valid.'));
+  END IF;
+  BEGIN
+    UPDATE public.connect_mobile_build_tokens
+       SET used_at = now(), run_id = p_run_id
+     WHERE token_hash = p_token_hash AND platform = p_platform
+       AND used_at IS NULL AND expires_at > now()
+    RETURNING platform INTO v_platform;
+  EXCEPTION WHEN unique_violation THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The build token is not valid.'));
+  END;
+  IF v_platform IS NULL THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The build token is not valid.'));
   END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
   VALUES ('connect_mobile_build_inventory', 'setting', 'mobile.build.' || p_platform,
-          '{}'::jsonb, jsonb_build_object('platform', p_platform), 'One-time build token exchanged for the sealed inventory.', NULL);
+          '{}'::jsonb, jsonb_build_object('platform', p_platform, 'run_id', p_run_id),
+          'One-time build token and runner identity exchanged for the sealed inventory.', NULL);
   RETURN public.mobile_sealed_inventory() || jsonb_build_object('platform', p_platform);
 END $$;
 
@@ -264,7 +298,7 @@ BEGIN
     'mobile_build_config_state()', 'mobile_build_config_set(jsonb,text,text)',
     'mobile_build_config_for_server()', 'mobile_sealed_inventory()',
     'mobile_sealed_inventory_for_admin()', 'mobile_build_token_create(text,text,text)',
-    'mobile_build_token_revoke(text)', 'mobile_build_inventory(text,text)'] LOOP
+    'mobile_build_token_revoke(text)', 'mobile_build_inventory(text,text,text,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

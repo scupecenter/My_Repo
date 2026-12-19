@@ -301,6 +301,7 @@ describe('connect mobile server (9732)', () => {
 
   it('tests entered items and builds from the sealed inventory with a one-time token (9985)', async () => {
     const svc = app.get(ConnectMobileService);
+    await setMobile({ flat: { push_fcm_enabled: true } });
     const gs = JSON.stringify({
       project_info: { project_id: 'connect-mobile-test' },
       client: [{ client_info: { android_client_info: { package_name: 'app.sham.connect' } } }],
@@ -335,13 +336,73 @@ describe('connect mobile server (9732)', () => {
     const oneTime = dispatched.inputs?.build_token ?? '';
     expect(oneTime.length).toBeGreaterThan(20);
     expect(dispatched.inputs?.server_url).toBe('https://pmis.example.com');
-    // The runner exchanges it once for the sealed inventory; reuse and wrong platform refuse.
-    const inv = await admin.api.call('post', '/connect-mobile/build-inventory', { token: oneTime, platform: 'android' });
+    // The one-time token alone proves nothing (it is a visible dispatch input): the runner
+    // must also prove itself with a GitHub OIDC identity matching the entered build
+    // configuration. Every refusal below leaves the token unconsumed for the real runner.
+    const realOidc = svc.oidcVerifyImpl;
+    const claims = (over: Record<string, string> = {}) => ({
+      repository: 'scupecenter/My_Repo',
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
+      ref: 'refs/heads/main', run_id: '9985-run-1', event_name: 'workflow_dispatch', ...over,
+    });
+    const exchange = (platform: string) => admin.api.call('post', '/connect-mobile/build-inventory',
+      { token: oneTime, platform, oidc_token: 'fake-oidc-token-1234567890' });
+    expect((await admin.api.call('post', '/connect-mobile/build-inventory',
+      { token: oneTime, platform: 'android' })).status).not.toBe(200);
+    svc.oidcVerifyImpl = async () => null;
+    expect((await exchange('android')).status).toBe(403);
+    svc.oidcVerifyImpl = async () => claims({ repository: 'other/Repo',
+      workflow_ref: 'other/Repo/.github/workflows/mobile-android.yml@refs/heads/main' });
+    expect((await exchange('android')).status).toBe(403);
+    svc.oidcVerifyImpl = async () => claims({
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-ios.yml@refs/heads/main' });
+    expect((await exchange('ios')).status).toBe(403);
+    // Wrong platform with the correct iOS runner identity also refuses (the token was
+    // minted for android) and still leaves the token unconsumed.
+    svc.oidcVerifyImpl = async () => claims({ run_id: '9985-run-ios',
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-ios.yml@refs/heads/main' });
+    expect((await exchange('ios')).status).toBe(403);
+    // The real runner exchanges it once for the sealed inventory; reuse refuses, and the
+    // same run identity cannot redeem a second exchange.
+    svc.oidcVerifyImpl = async () => claims();
+    const inv = await exchange('android');
     expect(inv.status).toBe(200);
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
-    expect((await admin.api.call('post', '/connect-mobile/build-inventory',
-      { token: oneTime, platform: 'android' })).status).toBe(403);
+    expect(inv.body.android_keystore_base64).toBeUndefined();
+    expect((await exchange('android')).status).toBe(403);
+    // Expiry, FCM switched off, and the build switched off after dispatch each refuse or
+    // withhold, on fresh one-time tokens from fresh dispatches.
+    const dispatchAgain = async (): Promise<string> => {
+      const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+        { platform: 'android', reason: 'connect mobile build test' });
+      expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
+      return dispatched.inputs?.build_token ?? '';
+    };
+    const exchangeWith = (token: string, runId: string) => {
+      svc.oidcVerifyImpl = async () => claims({ run_id: runId });
+      return admin.api.call('post', '/connect-mobile/build-inventory',
+        { token, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    };
+    const expired = await dispatchAgain();
+    await db.query(`UPDATE connect_mobile_build_tokens SET expires_at = now() - interval '1 minute'
+                     WHERE used_at IS NULL`);
+    expect((await exchangeWith(expired, '9985-run-expired')).status).toBe(403);
+    await setMobile({ flat: { push_fcm_enabled: false } });
+    const fcmOff = await dispatchAgain();
+    const fcmOffInv = await exchangeWith(fcmOff, '9985-run-fcm-off');
+    expect(fcmOffInv.status).toBe(200);
+    expect(fcmOffInv.body.google_services_json).toBeNull();
+    const buildOff = await dispatchAgain();
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+      reason: 'connect mobile build test off after dispatch',
+    })).status).toBe(200);
+    expect((await exchangeWith(buildOff, '9985-run-build-off')).status).toBe(403);
+    svc.oidcVerifyImpl = realOidc;
     svc.fetchImpl = realFetch;
+    await setMobile({ flat: { push_fcm_enabled: false } });
     // Switching the build off and clearing the token stops later builds.
     const off = await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
