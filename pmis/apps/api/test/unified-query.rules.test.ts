@@ -25,6 +25,6 @@ describe('search service paging and region filter (FT2-15)', () => {
     expect(svc.match(/this\.access\.regions\(/g)?.length).toBe(1); // only the narrowing helper reads them
   });
   it('leaves out the groups that have no region when a region is asked for', () => {
-    expect((svc.match(/sc\.region !== null \|\|/g) ?? []).length).toBe(6); // people and contractors (exact and fuzzy path), warehouse items and wiki pages
+    expect((svc.match(/sc\.region !== null/g) ?? []).length).toBe(7); // people and contractors (exact and fuzzy path), warehouse items, knowledge base and wiki pages
   });
 });

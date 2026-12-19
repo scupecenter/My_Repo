@@ -9,15 +9,15 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'wiki'] as const;
+const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge', 'wiki'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
-export interface SearchHit {
+interface SearchHit {
   id: string;
   title: string;
   subtitle: string | null;
@@ -63,15 +63,20 @@ interface Row {
 export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
-  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[]; page_size: number; offset: number; show_snippets: boolean }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
+  /** 0913 (S-3): the per-user search rate limit, shared by search and site-id lookup. */
+  private async rateLimit(auth: AuthContext): Promise<void> {
+  const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
+  if (perMinute > 0) {
+    const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
+    if (wait > 0) {
+    await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
+    throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
     }
+  }
+  }
+
+  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[]; page_size: number; offset: number; show_snippets: boolean }> {
+    await this.rateLimit(auth);
     const text = (oneParam(q, 'q') ?? '').trim();
     if (text.length < 2 || text.length > 100) {
       throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is 2 to 100 characters.' }]);
@@ -135,14 +140,7 @@ export class SearchService {
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
+    await this.rateLimit(auth);
 
     const input = parse(siteIdsSchema, body);
     const tokens: string[] = [];
@@ -244,7 +242,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) % ${norm} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach}
         ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'people') {
@@ -261,7 +259,7 @@ export class SearchService {
         FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) % ${norm}
         ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit} OFFSET ${sc.offset}`);
     }
-    return []; // tasks, warehouse_items, snags, wiki: no trigram index, exact search only
+    return []; // tasks, warehouse_items, snags, knowledge, wiki: no trigram index, exact search only
   }
   /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r', sc: Scope = { offset: 0, region: null }): Promise<Prisma.Sql[] | null> {
@@ -303,6 +301,13 @@ export class SearchService {
         WHERE r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern} AND (${Prisma.join(clauses, ' OR ')})
           ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
         ORDER BY title LIMIT ${limit} OFFSET ${sc.offset}`);
+    }
+    if (type === 'knowledge') {
+      // Knowledge Base pages (2732): what the signed-in user may read is decided in the database (kb_can_read: module on, published, audience; editors also drafts).
+      // No region (kb_search_rows answers region_id NULL), so a region filter leaves the group out, like wiki; paging stays inside the function's 50 cap.
+      if (sc.region !== null) return null;
+      const rows = await tx.$queryRaw<Row[]>(Prisma.sql`SELECT id, title, subtitle, region_id, href, total FROM kb_search_rows(${pattern}, ${Math.min(limit + sc.offset, 50)}::int) LIMIT ${limit} OFFSET ${sc.offset}`);
+      return rows.length === 0 && sc.offset === 0 ? null : rows;
     }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
@@ -366,7 +371,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
         ORDER BY m.meeting_date DESC LIMIT ${limit} OFFSET ${sc.offset}`);
     }
     if (type === 'people') {
