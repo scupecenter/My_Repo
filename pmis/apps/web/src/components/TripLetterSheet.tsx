@@ -10,7 +10,7 @@ import type { TripReason } from '@/api/fleet';
  * assignment lives in the system (PMO chooses the executor, the executor drafts, PMO issues/uploads and closes); this sheet is a
  * print-only copy of that issued record, never a parallel paper path. Every label comes from the i18n tables, English and Arabic.
  */
-export function TripLetterSheet({ siteId, engineers, from, to, reason, draftText, issuedAt }: {
+export function TripLetterSheet({ siteId, engineers, from, to, reason, draftText, issuedAt, stampText }: {
   siteId: string;
   engineers: UserPickerItem[];
   from: string;
@@ -18,6 +18,7 @@ export function TripLetterSheet({ siteId, engineers, from, to, reason, draftText
   reason: TripReason;
   draftText?: string | null;
   issuedAt?: string | null;
+  stampText?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -53,7 +54,9 @@ export function TripLetterSheet({ siteId, engineers, from, to, reason, draftText
         {issuedAt
           ? row(t('tripLetter.issue_date'), issuedAt, 'trip-letter-date')
           : hand(t('tripLetter.issue_date'), 'trip-letter-date')}
-        {hand(t('tripLetter.signature'), 'trip-letter-signature')}
+        {stampText
+          ? row(t('tripLetter.stamp'), stampText, 'trip-letter-stamp')
+          : hand(t('tripLetter.signature'), 'trip-letter-signature')}
       </dl>
       <p className="trip-letter-footer" data-testid="trip-letter-footer">{t('tripLetter.footer')}</p>
     </div>

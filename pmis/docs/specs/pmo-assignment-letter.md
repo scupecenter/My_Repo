@@ -19,3 +19,10 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   `close`); web panel `PmoAssignmentPanel` in the field-trip section; EN/AR `pmoAssignment.*`.
 - Tests: `apps/api/test/pmo-assignment-letter.test.ts` (settings/fields/doors, choose/draft/
   issue/upload/close, refusals for non-issuer, non-agreed executor and non-chosen drafter).
+
+- Ahmed 08:44: PMO issues it, stamps it (stamp text, issuer position, time and fingerprint of
+  the draft, all from the settings) and uploads it in the system; on close it returns to the
+  site plan executed and closed. The three plan requests (vehicle, advance, assignment) are
+  read together (`plan` in the assignment answer, plan-row dots green only when the assignment
+  is closed); when all are complete the plan engineer and requester are notified to continue
+  the plan (Progress Plan automation), through the specialist hub doors above.

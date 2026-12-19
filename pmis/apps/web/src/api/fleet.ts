@@ -115,6 +115,14 @@ export type PmoAssignment = {
   executor_user_id: string | null; executor_position: string | null; draft_text: string | null;
   issued_by_user_id: string | null; issued_at: string | null; uploaded_at: string | null;
   closed_by_user_id: string | null; closed_at: string | null;
+  stamp: { text_en: string; text_ar: string; issuer_user_id: string; issuer_position: string;
+    issued_at: string; fingerprint: string } | null;
+  returned_to_plan_at: string | null;
+  plan: { field_trip_ref: string | null; site_id: string | null;
+    vehicle: { exists: boolean; complete: boolean };
+    advance: { exists: boolean; complete: boolean };
+    assignment: { exists: boolean; state: PmoAssignmentState; complete: boolean; returned_to_plan: boolean };
+    all_complete: boolean };
   settings: { enabled: boolean; executor_position_codes: string[]; issuer_position_codes: string[];
     require_uploaded_copy: boolean; print_only_letter: boolean };
   eligible_executors: { user_id: string; display_name: string; position_code: string }[];

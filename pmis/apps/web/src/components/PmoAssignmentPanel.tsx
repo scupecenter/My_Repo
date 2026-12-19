@@ -93,6 +93,21 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
           </button>
         </div>
       )}
+      {a.stamp && (
+        <p className="mt-2 text-xs font-semibold" data-testid="pmo-assignment-stamp">
+          {t('pmoAssignment.stamp', { text: a.stamp.text_en, position: a.stamp.issuer_position, at: a.stamp.issued_at })}
+          {' · '}<span className="mono">{a.stamp.fingerprint.slice(0, 12)}</span>
+        </p>
+      )}
+      <p className="mt-2 text-xs" data-testid="pmo-assignment-plan">
+        {t('pmoAssignment.plan_three', {
+          vehicle: t(a.plan.vehicle.complete ? 'pmoAssignment.done' : 'pmoAssignment.waiting'),
+          advance: t(a.plan.advance.complete ? 'pmoAssignment.done' : 'pmoAssignment.waiting'),
+          assignment: t(a.plan.assignment.complete ? 'pmoAssignment.done' : 'pmoAssignment.waiting'),
+        })}
+        {a.plan.all_complete ? ` · ${t('pmoAssignment.plan_complete')}` : ''}
+        {a.returned_to_plan_at ? ` · ${t('pmoAssignment.returned_to_plan', { at: a.returned_to_plan_at })}` : ''}
+      </p>
       {a.draft_text && a.state !== 'drafting' && a.state !== 'ready' && (
         <p className="mt-2 whitespace-pre-wrap text-sm" data-testid="pmo-assignment-text">{a.draft_text}</p>
       )}

@@ -11,7 +11,7 @@
 --    positions and switches the requirement for the uploaded signed copy; no code after this.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('pmo.assignment.settings',
-  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true}'::jsonb,
+  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع"}'::jsonb,
   'PMO assignment in the system: PMO chooses the executor from the agreed executor positions, the executor drafts in the system, PMO issues/uploads and closes; the letter is print-only (12431).',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -19,11 +19,11 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('pmo.assignment.settings', 'pmo', 'object',
-   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true}'::jsonb,
+   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع"}'::jsonb,
    'admin_save_setting', '/settings/registry',
    'PMO assignment: agreed executor positions, issuer positions, uploaded-copy requirement; letter print-only (12431).',
    'settings registry PMO assignment (12431)', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","executor_position_codes","issuer_position_codes","require_uploaded_copy","print_only_letter"]}'::jsonb,
+   '{"required_keys":["version","enabled","executor_position_codes","issuer_position_codes","require_uploaded_copy","print_only_letter","return_to_plan","stamp_text_en","stamp_text_ar"]}'::jsonb,
    '{"control":"json","section":"pmo","label_en":"PMO assignment","label_ar":"تكليف مكتب إدارة المشاريع","order":102}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
@@ -39,7 +39,9 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('permits_hse', 'assignment_issued_at', 'Issued at', 'تاريخ الإصدار', 'text', false, false, true, NULL, true, 'Assignment', 450, NULL),
   ('permits_hse', 'assignment_uploaded_at', 'Signed copy uploaded at', 'تاريخ رفع النسخة الموقعة', 'text', false, false, true, NULL, false, 'Assignment', 460, NULL),
   ('permits_hse', 'assignment_closed_by_user_id', 'Closed by (PMO)', 'أغلقه (مكتب إدارة المشاريع)', 'user', false, false, true, NULL, true, 'Assignment', 470, NULL),
-  ('permits_hse', 'assignment_closed_at', 'Closed at', 'تاريخ الإغلاق', 'text', false, false, true, NULL, true, 'Assignment', 480, NULL)
+  ('permits_hse', 'assignment_closed_at', 'Closed at', 'تاريخ الإغلاق', 'text', false, false, true, NULL, true, 'Assignment', 480, NULL),
+  ('permits_hse', 'assignment_stamp', 'PMO stamp', 'ختم مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'Assignment', 490, NULL),
+  ('permits_hse', 'assignment_returned_to_plan_at', 'Returned to site plan at', 'تاريخ العودة إلى خطة الموقع', 'text', false, false, true, NULL, true, 'Assignment', 500, NULL)
 ON CONFLICT (register_key, code) DO UPDATE
 SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar, field_type = EXCLUDED.field_type,
     derived = EXCLUDED.derived, in_list = EXCLUDED.in_list, section = EXCLUDED.section,
@@ -52,7 +54,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'version', 0, 'enabled', true,
     'executor_position_codes', jsonb_build_array('PMO_COORDINATOR','PMO_ANALYST','PROJ_SUPPORT'),
     'issuer_position_codes', jsonb_build_array('PMO_MANAGER'),
-    'require_uploaded_copy', true, 'print_only_letter', true)
+    'require_uploaded_copy', true, 'print_only_letter', true, 'return_to_plan', true,
+    'stamp_text_en', 'PMO issued and stamped', 'stamp_text_ar', 'صدر وخُتم عن مكتب إدارة المشاريع')
     || coalesce((SELECT value FROM public.settings WHERE key = 'pmo.assignment.settings'), '{}'::jsonb)
 $$;
 
@@ -127,6 +130,9 @@ BEGIN
     'uploaded_at', nullif(r.data ->> 'assignment_uploaded_at', ''),
     'closed_by_user_id', nullif(r.data ->> 'assignment_closed_by_user_id', ''),
     'closed_at', nullif(r.data ->> 'assignment_closed_at', ''),
+    'stamp', r.data -> 'assignment_stamp',
+    'returned_to_plan_at', nullif(r.data ->> 'assignment_returned_to_plan_at', ''),
+    'plan', public.pmo_assignment_plan_json(r.id),
     'settings', cfg,
     'eligible_executors', coalesce((
       SELECT jsonb_agg(jsonb_build_object('user_id', u.id, 'display_name', u.display_name, 'position_code', x.code)
@@ -137,6 +143,35 @@ BEGIN
             WHERE r2.code IN (SELECT jsonb_array_elements_text(cfg -> 'executor_position_codes'))
               AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) x
       JOIN public.users u ON u.id = x.user_id AND u.deleted_at IS NULL), '[]'::jsonb));
+END $$;
+
+-- The three plan requests (vehicle, advance, assignment) of one field trip: the plan
+-- engineer sees each one and, when all requested kinds are complete, continues the plan.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_plan_json(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE; trip text; veh jsonb; adv jsonb; asg jsonb;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  trip := r.data ->> 'field_trip_ref';
+  SELECT jsonb_build_object('exists', true, 'record_id', x.id, 'complete', x.state = 'approved')
+    INTO veh FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records
+      WHERE register_key = 'car_dispatcher' AND record_type = 'booking' AND state <> 'voided'
+        AND data ->> 'field_trip_ref' = trip ORDER BY entity_id, version_no DESC) x LIMIT 1;
+  SELECT jsonb_build_object('exists', true, 'record_id', x.id, 'complete', x.state = 'approved')
+    INTO adv FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records
+      WHERE register_key = 'financial_advances' AND record_type = 'advance' AND state <> 'voided'
+        AND data ->> 'field_trip_ref' = trip ORDER BY entity_id, version_no DESC) x LIMIT 1;
+  asg := jsonb_build_object('exists', true, 'record_id', r.id,
+    'state', coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested'),
+    'complete', r.data ->> 'assignment_state' = 'closed',
+    'returned_to_plan', r.data ->> 'assignment_state' = 'closed');
+  RETURN jsonb_build_object('field_trip_ref', trip, 'site_id', r.site_id,
+    'vehicle', coalesce(veh, jsonb_build_object('exists', false, 'complete', true)),
+    'advance', coalesce(adv, jsonb_build_object('exists', false, 'complete', true)),
+    'assignment', asg,
+    'all_complete', coalesce((veh ->> 'complete')::boolean, true)
+      AND coalesce((adv ->> 'complete')::boolean, true)
+      AND (asg ->> 'complete')::boolean);
 END $$;
 
 -- 4. The doors. PMO chooses the executor; the chosen executor drafts; PMO issues/uploads in
@@ -187,17 +222,24 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_assignment_issue(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.pmo_assignment_require('issuer'); r public.register_records%ROWTYPE;
-        out jsonb; eng uuid; req uuid;
+DECLARE actor uuid := public.pmo_assignment_require('issuer'); cfg jsonb := public.pmo_assignment_settings();
+        r public.register_records%ROWTYPE; out jsonb; eng uuid; req uuid; at text; pos text;
 BEGIN
   r := public.pmo_assignment_booking(p_record);
   IF coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested') <> 'ready'
      OR nullif(btrim(coalesce(r.data ->> 'assignment_draft_text', '')), '') IS NULL THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'PMO issues the assignment after the chosen executor drafts it in the system.'));
   END IF;
+  at := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  SELECT c INTO pos FROM unnest(public.pmo_position_codes(actor)) c
+  WHERE cfg -> 'issuer_position_codes' @> to_jsonb(c) LIMIT 1;
   out := public.pmo_assignment_write(r.id, jsonb_build_object(
     'assignment_state', 'issued', 'assignment_issued_by_user_id', actor::text,
-    'assignment_issued_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'assignment_issued_at', at,
+    'assignment_stamp', jsonb_build_object(
+      'text_en', cfg ->> 'stamp_text_en', 'text_ar', cfg ->> 'stamp_text_ar',
+      'issuer_user_id', actor::text, 'issuer_position', pos, 'issued_at', at,
+      'fingerprint', md5(coalesce(r.data ->> 'assignment_draft_text', '') || '|' || r.entity_id::text || '|' || at))),
     'pmo_assignment_issue');
   eng := nullif(r.data ->> 'engineer_user_id', '')::uuid; req := r.created_by;
   IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_letter_issued',
@@ -210,7 +252,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_assignment_close(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.pmo_assignment_require('issuer'); cfg jsonb := public.pmo_assignment_settings();
-        r public.register_records%ROWTYPE; st text;
+        r public.register_records%ROWTYPE; st text; out jsonb; eng uuid; req uuid; at text;
 BEGIN
   r := public.pmo_assignment_booking(p_record);
   st := coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested');
@@ -222,10 +264,26 @@ BEGIN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail',
       'Upload the signed copy into the assignment letter slot in the system before PMO closes the request.'));
   END IF;
-  RETURN public.pmo_assignment_write(r.id, jsonb_build_object(
+  at := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  out := public.pmo_assignment_write(r.id, jsonb_build_object(
     'assignment_state', 'closed', 'assignment_closed_by_user_id', actor::text,
-    'assignment_closed_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'assignment_closed_at', at,
+    'assignment_returned_to_plan_at', CASE WHEN coalesce((cfg ->> 'return_to_plan')::boolean, true) THEN at END),
     'pmo_assignment_close');
+  -- Back to the site plan, executed and closed: the plan engineer and the requester see it,
+  -- and when vehicle + advance + assignment are all complete they continue the plan.
+  eng := nullif(r.data ->> 'engineer_user_id', '')::uuid; req := r.created_by;
+  IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_letter_issued',
+    CASE WHEN (out -> 'plan' ->> 'all_complete')::boolean
+      THEN 'Vehicle, advance and assignment are complete in the system: continue the site plan'
+      ELSE 'PMO assignment returned to the site plan executed and closed' END,
+    public.reg_label(r.id), r.id); END IF;
+  IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_letter_issued',
+    CASE WHEN (out -> 'plan' ->> 'all_complete')::boolean
+      THEN 'Vehicle, advance and assignment are complete in the system: continue the site plan'
+      ELSE 'PMO assignment returned to the site plan executed and closed' END,
+    public.reg_label(r.id), r.id); END IF;
+  RETURN out;
 END $$;
 
 -- 5. The uploaded signed copy lands in the existing slot: stamp it on the assignment so PMO
@@ -266,7 +324,7 @@ BEGIN
   IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
   FOREACH k IN ARRAY ARRAY['assignment_state','assignment_executor_user_id','assignment_executor_position',
     'assignment_draft_text','assignment_issued_by_user_id','assignment_issued_at','assignment_uploaded_at',
-    'assignment_closed_by_user_id','assignment_closed_at'] LOOP
+    'assignment_closed_by_user_id','assignment_closed_at','assignment_stamp','assignment_returned_to_plan_at'] LOOP
     IF (OLD.data -> k) IS DISTINCT FROM (NEW.data -> k) THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
         'The PMO assignment changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
@@ -279,12 +337,33 @@ CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE OF data ON public.register_r
   FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
   EXECUTE FUNCTION public.pmo_assignment_guard();
 
+-- 7. The plan-row dots (0825, patched in place like 1077): the assignment dot is green only
+--    when PMO has issued, stamped, uploaded and closed it - returned to the site plan
+--    executed and closed - so the plan engineer sees the three requests complete.
+DO $$
+DECLARE def text; anchor text; repl text;
+BEGIN
+  def := pg_get_functiondef('public.field_trip_status(uuid)'::regprocedure);
+  IF position('assignment_returned_to_plan_at' IN def) = 0 THEN
+    anchor := $a$'state', CASE WHEN EXISTS (SELECT 1 FROM public.document_slots sl$a$;
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'field_trip_status(): the letter anchor is not where it was'; END IF;
+    repl := $r$'assignment_state', coalesce(nullif(l.data ->> 'assignment_state', ''), 'requested'),
+      'returned_to_plan', l.data ->> 'assignment_state' = 'closed',
+      'state', CASE WHEN l.data ->> 'assignment_state' = 'closed' THEN 'green'
+                    WHEN EXISTS (SELECT 1 FROM public.document_slots sl$r$;
+    def := replace(def, anchor, repl);
+    def := replace(def, $a$WHERE sl.register_entity_id = l.entity_id) THEN 'green'$a$,
+                        $r$WHERE sl.register_entity_id = l.entity_id) THEN 'yellow'$r$);
+    EXECUTE def;
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_assignment_settings()','pmo_assignment_json(uuid)',
     'pmo_assignment_choose_executor(uuid, uuid, text)','pmo_assignment_save_draft(uuid, text)',
-    'pmo_assignment_issue(uuid)','pmo_assignment_close(uuid)'] LOOP
+    'pmo_assignment_issue(uuid)','pmo_assignment_close(uuid)','pmo_assignment_plan_json(uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);

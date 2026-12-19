@@ -1452,7 +1452,8 @@
     "supervisor": "Supervising engineer",
     "issue_date": "Issue date",
     "signature": "Signature and stamp",
-    "footer": "Print-only copy: the issued assignment in the system is the original; PMO uploads the signed copy in the system and closes the request."
+    "footer": "Print-only copy: the issued assignment in the system is the original; PMO uploads the signed copy in the system and closes the request.",
+    "stamp": "PMO stamp"
   },
   "dhs": {
     "change_days": "Recent changes window (days)",
@@ -20307,6 +20308,12 @@
     "state_ready": "Draft ready for PMO to issue",
     "state_issued": "Issued by PMO in the system",
     "state_uploaded": "Signed copy uploaded in the system",
-    "state_closed": "Closed by PMO"
+    "state_closed": "Closed by PMO",
+    "stamp": "{{text}} — {{position}} · {{at}}",
+    "plan_three": "Plan requests — vehicle: {{vehicle}} · advance: {{advance}} · assignment: {{assignment}}",
+    "done": "complete",
+    "waiting": "waiting",
+    "plan_complete": "all complete: continue the site plan",
+    "returned_to_plan": "returned to the site plan executed and closed {{at}}"
   }
 }

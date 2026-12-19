@@ -119,6 +119,10 @@ describe('PMO assignment in the system (12431)', () => {
     const issued = await pmo.api.call('post', `${base}/issue`, {});
     expect(issued.status).toBe(200);
     expect(issued.body).toMatchObject({ state: 'issued', issued_by_user_id: pmo.user.id });
+    expect(issued.body.stamp).toMatchObject({ issuer_position: 'PMO_MANAGER' });
+    expect(issued.body.stamp.fingerprint).toBeTruthy();
+    expect(issued.body.plan.assignment).toMatchObject({ state: 'issued', complete: false });
+    expect(issued.body.plan.all_complete).toBe(false);
     expect((await pmo.api.call('post', `${base}/close`, {})).status).toBe(422);
 
     const slot = await db.query(
@@ -138,5 +142,10 @@ describe('PMO assignment in the system (12431)', () => {
     const closed = await pmo.api.call('post', `${base}/close`, {});
     expect(closed.status).toBe(200);
     expect(closed.body).toMatchObject({ state: 'closed', closed_by_user_id: pmo.user.id });
+    expect(closed.body.returned_to_plan_at).toBeTruthy();
+    expect(closed.body.plan.assignment).toMatchObject({ state: 'closed', complete: true, returned_to_plan: true });
+    expect(closed.body.plan.all_complete).toBe(true);
+    const dots = await pmo.api.call('get', `/field-trips/status?site_id=${site.id}`);
+    expect(dots.body.letter).toMatchObject({ state: 'green', assignment_state: 'closed', returned_to_plan: true });
   });
 });
