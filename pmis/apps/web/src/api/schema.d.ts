@@ -30184,6 +30184,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/packing-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The packs and pallets setting (0.15.3250) */
+        get: operations["getWhPackingSettings"];
+        /** Set the packs and pallets setting (reason, step-up, If-Match, audited) (0.15.3250) */
+        put: operations["setWhPackingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipments, each a parent receipt plus its parts with totals rolled up (0.15.3250)
+         * @description Needs the warehouse module view; row-level security applies. A receipt with no parent and no parts is a shipment of one.
+         */
+        get: operations["listWhShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/shipments/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One shipment (the parent receipt) with its parts (0.15.3250) */
+        get: operations["getWhShipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/packing-problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pallet numbers with a wrong SSCC check digit (0.15.3250) */
+        get: operations["getWhPackingProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/items/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The variants (aliases) of one item (0.15.3250) */
+        get: operations["listWhItemVariants"];
+        /**
+         * Add or change one variant of an item (reason, step-up, audited) (0.15.3250)
+         * @description Needs the item master right (`warehouse_items` edit). One written code means one item, so a code of another item is refused. Hide, never delete (`is_active` false).
+         */
+        put: operations["saveWhItemVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/item-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The item a written code means (0.15.3250)
+         * @description The primary item code first, then an active variant. 404 when unknown. For the import and the receipt form.
+         */
+        get: operations["lookupWhItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/config-gaps": {
         parameters: {
             query?: never;
@@ -42410,6 +42523,92 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default. */
+        /** @description 0.15.3240. Receipts that miss a required shipment field. */
+        WhPackingInput: {
+            enabled: boolean;
+            pallet_types: string[];
+            retro_serials: boolean;
+            reason: string;
+        };
+        /** @description 0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default. */
+        WhPackingState: {
+            enabled: boolean;
+            pallet_types: string[];
+            retro_serials: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhItemVariantInput: {
+            code: string;
+            label?: string | null;
+            is_active?: boolean;
+            reason: string;
+        };
+        WhItemVariant: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_id: string;
+            item_code?: string;
+            code: string;
+            label?: string;
+            is_active: boolean;
+        };
+        WhShipmentTotals: {
+            lines: number;
+            qty: number;
+            packs: number;
+            pallets: number;
+            /** @description Lines with no pack or pallet entered (shown as incomplete, never refused). */
+            lines_no_packing: number;
+        };
+        /** @description 0.15.3250. A parent receipt with its parts. `own` is the receipt alone, `total` adds the parts. */
+        WhShipment: {
+            /** Format: uuid */
+            entity_id: string;
+            /** Format: uuid */
+            record_id: string;
+            record_type: string;
+            state: string;
+            /** Format: uuid */
+            site_id?: string;
+            doc_no?: string;
+            doc_date?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            ship_date?: string;
+            is_retro?: boolean;
+            /** @enum {string} */
+            inbound_status?: "complete" | "incomplete";
+            own: components["schemas"]["WhShipmentTotals"];
+            total: components["schemas"]["WhShipmentTotals"];
+            parts: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                state?: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                invoice_no?: string;
+                bol_awb_no?: string;
+                inbound_status?: string;
+                lines: number;
+                qty: number;
+                packs: number;
+                pallets: number;
+                lines_no_packing: number;
+            }[];
+        };
+        WhShipmentList: {
+            items: components["schemas"]["WhShipment"][];
+        };
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -63346,6 +63545,22 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
+            /** @description 0.15.3250: the written variant code of the item this line arrived as (an alias of the one primary item code). Optional. */
+            variant_code?: string | null;
+            /** @description 0.15.3250: receipts only. One pack of the line (shortcut for a single entry of packs). */
+            pack_no?: string | null;
+            /** @description 0.15.3250: receipts only. A pallet number; an 18-digit SSCC has its check digit tested. */
+            pallet_no?: string | null;
+            /** @description 0.15.3250: receipts only. The pallet type (suggested list in Settings). */
+            pallet_type?: string | null;
+            /** @description 0.15.3250: receipts only. The packs and pallets of the line. The quantities of the packs add up to at most the line quantity. The serials of a pack are serials of the line; the serial box number is written from the pack. */
+            packs?: {
+                pack_no?: string | null;
+                pallet_no?: string | null;
+                pallet_type?: string | null;
+                qty?: number | null;
+                serials?: string[];
+            }[];
             /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
             lots?: components["schemas"]["StockMovementLot"][];
         };
@@ -123840,6 +124055,233 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhPackingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPackingState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhPackingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhPackingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPackingState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listWhShipments: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shipments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhShipmentList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhShipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhPackingProblems: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            entity_id?: string;
+                            doc_no?: string;
+                            item_id?: string;
+                            pallet_no?: string;
+                            problem?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWhItemVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The variants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhItemVariant"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveWhItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhItemVariantInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhItemVariant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    lookupWhItem: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id: string;
+                        item_code: string;
+                        /** @enum {string} */
+                        via: "code" | "variant";
+                        variant_code?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
