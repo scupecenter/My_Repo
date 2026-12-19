@@ -13,9 +13,10 @@ export const DEFAULT_STREAMS: Stream[] = [
 ];
 
 /**
- * Owner decision Q41: Dismantle is a fifth sub-section outside the stage mapping.
- * TODO(tech-lead): the API (migration 0015) has no DISMANTLE stream and no Dismantle tasks yet. The tab is shown, but it
- * lists nothing and calls nothing until `streams[]` carries a DISMANTLE entry. No data is made up for it.
+ * Owner decision Q41: Dismantle is a fifth sub-section outside the stage mapping. The API carries the stream since migration
+ * 4150 (one DISMANTLE entry per workflow version, seeded from the workflow streams); its sites and status come from the Dismantle
+ * register, not from tasks. The placeholder below is only the fallback before the first answer or on an older API. No data is
+ * made up for it.
  */
 export const DISMANTLE_CODE = 'DISMANTLE';
 const DISMANTLE: Stream = { code: DISMANTLE_CODE, name_en: 'Dismantle', name_ar: 'الفك', sort_order: 99 };

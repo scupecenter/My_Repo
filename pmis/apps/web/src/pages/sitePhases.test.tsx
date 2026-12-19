@@ -32,8 +32,8 @@ describe('sitePhases (the phase list of the workflow version)', () => {
     const streams = [{ ...STREAMS[3], sort_order: 1 }, { ...STREAMS[0], sort_order: 2 }, { code: 'DISMANTLE', name_en: 'Dismantle', name_ar: null, sort_order: 3 }];
     const views = [{ code: 'OM', name_en: 'O&M', name_ar: null, sort_order: 1 }, { code: 'QA', name_en: 'Quality', name_ar: null, sort_order: 2 }];
     const p = sitePhases(streams, views);
-    expect(p.map((x) => x.code)).toEqual(['CLOSURE', 'DESIGN_ACQ', 'DISMANTLE', 'OM', 'QA']); // the first view-only phase goes after the streams
-    expect(p.find((x) => x.code === 'DISMANTLE')?.placeholder).toBe(false); // the version has a real Dismantle stream
+    expect(p.map((x) => x.code)).toEqual(['CLOSURE', 'DESIGN_ACQ', 'OM', 'QA', 'DISMANTLE']); // the view-only phases go before Dismantle, which stays last
+    expect(p.find((x) => x.code === 'DISMANTLE')?.placeholder).toBe(true); // Q41: the Dismantle phase is the register section even with a real stream (records, not tasks)
     expect(sitePhases(undefined, undefined).map((x) => x.code)).toEqual([...DEFAULT_STREAMS.map((x) => x.code), 'DISMANTLE']);
   });
 
