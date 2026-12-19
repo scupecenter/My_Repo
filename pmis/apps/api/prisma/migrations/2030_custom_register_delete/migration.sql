@@ -70,6 +70,24 @@ CREATE POLICY register_delete_definer ON public.matrix_cells FOR DELETE TO pmis_
 DROP POLICY IF EXISTS register_delete_definer ON public.register_definitions;
 CREATE POLICY register_delete_definer ON public.register_definitions FOR DELETE TO pmis_definer USING (true);
 
+-- DELETE ... WHERE also reads the rows it deletes, so under FORCE RLS the definer needs a SELECT
+-- policy on the same tables or the WHERE sees nothing and the template row survives (API CI, second
+-- proof: same template_definitions foreign key with only the DELETE policies above).
+DROP POLICY IF EXISTS register_delete_definer_select ON public.register_record_locks;
+CREATE POLICY register_delete_definer_select ON public.register_record_locks FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.register_records;
+CREATE POLICY register_delete_definer_select ON public.register_records FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.template_versions;
+CREATE POLICY register_delete_definer_select ON public.template_versions FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.template_definitions;
+CREATE POLICY register_delete_definer_select ON public.template_definitions FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.matrix_cells;
+CREATE POLICY register_delete_definer_select ON public.matrix_cells FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.register_definitions;
+CREATE POLICY register_delete_definer_select ON public.register_definitions FOR SELECT TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer_select ON public.import_batches;
+CREATE POLICY register_delete_definer_select ON public.import_batches FOR SELECT TO pmis_definer USING (true);
+
 DO $$
 BEGIN
   ALTER FUNCTION admin_register_delete(text, text, integer) OWNER TO pmis_definer;
