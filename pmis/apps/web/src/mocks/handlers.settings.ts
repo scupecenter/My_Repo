@@ -884,6 +884,7 @@ const DASH_CATALOGUE = {
     { code: 'pinned_views', label_en: 'Pinned views', label_ar: 'العروض المثبتة' },
     { code: 'pinned_cards', label_en: 'Pinned cards', label_ar: 'البطاقات المثبتة' },
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
+    { code: 'site_health', label_en: 'Site health: one colour per site', label_ar: 'صحة المواقع: لون لكل موقع' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
@@ -5158,7 +5159,7 @@ export const settingsHandlers = [
     const b = await body<{ key?: string }>(request).catch(() => ({} as { key?: string }));
     if (b.key !== undefined && !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) return fields({ path: '/key', code: 'invalid' });
     if (!b.key && !mapGoogleKey) return HttpResponse.json({ ok: false, detail: 'No key to test: enter a key, or save one first.' });
-    return HttpResponse.json({ ok: true, detail: 'Connected: Google accepted the key (Geocoding API answered).' });
+    return HttpResponse.json({ ok: true, detail: 'Connected: Google accepted the key for every configured service (Geocoding: ok, Places: ok, Routes: ok, Tiles: ok).' });
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),

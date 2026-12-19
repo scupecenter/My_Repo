@@ -44,7 +44,7 @@ export function useSaveMapGoogleKey() {
   });
 }
 
-/** One real test call with the entered key, or the stored sealed key when none is entered.
+/** One real test call to each configured Google service with the entered key, or the stored sealed key when none is entered.
  * System Admin with step-up (the client prompts); returns only ok + detail, never the key. */
 export function useTestMapGoogleKey() {
   return useMutation({
