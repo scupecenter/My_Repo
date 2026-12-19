@@ -103,22 +103,25 @@ describe('settings registry (audit P17)', () => {
     expect(c.body.in_settings_missing).toContain(KEY);
     expect(c.body.in_scoped_missing).toContain(SCOPED_KEY);
     for (const k of ['require_mfa', 'notify_admins.cooldown_minutes', 'imports.master_order_status_derived']) expect(c.body.no_screen).not.toContain(k);
-    const reg = await admin.api.call('post', '/settings/registry', { key: KEY, group: 'registry_test', kind: 'text', default: 'x', reason: 'P17 test: register the flagged key' });
+    const reg = await admin.api.call('post', '/settings/registry', { key: KEY, group: 'registry_test', kind: 'text', default: 'x', owner_door: 'admin_save_setting', screen: '/settings/registry', reason: 'P17 test: register the flagged key' });
     expect(reg.status).toBe(201);
     expect(reg.body.items.some((i: Record<string, unknown>) => i.key === KEY)).toBe(true);
-    const reg2 = await admin.api.call('post', '/settings/registry', { key: SCOPED_KEY, group: 'registry_test', kind: 'text', default: 'y', reason: 'P17 test: register the flagged key' });
+    const reg2 = await admin.api.call('post', '/settings/registry', { key: SCOPED_KEY, group: 'registry_test', kind: 'text', default: 'y', owner_door: 'admin_save_setting', screen: '/settings/registry', reason: 'P17 test: register the flagged key' });
     expect(reg2.status).toBe(201);
     c = await admin.api.call('get', '/settings/registry/completeness');
     expect(c.body.in_settings_missing).not.toContain(KEY);
     expect(c.body.in_scoped_missing).not.toContain(SCOPED_KEY);
-    expect(c.body.rows_missing_owner).toEqual(expect.arrayContaining([KEY, SCOPED_KEY]));
+    expect(c.body.rows_missing_owner).not.toContain(KEY);
+    expect(c.body.rows_missing_owner).not.toContain(SCOPED_KEY);
+    expect(c.body.rows_missing_disable_effect).not.toContain(KEY);
+    expect(c.body.rows_missing_policy_version).not.toContain(KEY);
   });
 
   it('the register and update doors refuse bad input, duplicates and stale preconditions', async () => {
     const reason = 'P17 test: the doors refuse bad input';
-    expect((await admin.api.call('post', '/settings/registry', { key: 'BAD KEY', group: 'registry_test', kind: 'text', default: 'x', reason })).status).toBe(422);
-    expect((await admin.api.call('post', '/settings/registry', { key: 'registry.test.no_reason', group: 'registry_test', kind: 'text', default: 'x' })).status).toBe(422);
-    expect((await admin.api.call('post', '/settings/registry', { key: 'require_mfa', group: 'security', kind: 'bool', default: false, reason })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/registry', { key: 'BAD KEY', group: 'registry_test', kind: 'text', default: 'x', owner_door: 'admin_save_setting', screen: '/settings/registry', reason })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/registry', { key: 'registry.test.no_reason', group: 'registry_test', kind: 'text', default: 'x', owner_door: 'admin_save_setting', screen: '/settings/registry' })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/registry', { key: 'require_mfa', group: 'security', kind: 'bool', default: false, owner_door: 'admin_save_setting', screen: '/settings/registry', reason })).status).toBe(422);
     // The update needs If-Match (428 when missing, 412 when stale) and writes the audit row.
     const noMatch = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/settings/system-values/timing', description: null, reason });
     expect(noMatch.status).toBe(428);

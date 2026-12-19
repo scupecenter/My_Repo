@@ -107,8 +107,8 @@ DECLARE key_ text := btrim(coalesce(p_key, '')); group_ text := btrim(coalesce(p
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF key_ = '' OR length(key_) > 128 OR key_ !~ '^[a-z][a-z0-9._-]*$' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'key is lowercase letters, digits, . - and _, 128 characters at most.')));
+  IF key_ = '' OR length(key_) > 128 OR key_ !~ '^[a-z][A-Za-z0-9._-]*$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'key starts with a lowercase letter, then letters, digits, . - and _, 128 characters at most.')));
   END IF;
   IF group_ = '' OR length(group_) > 30 OR group_ !~ '^[a-z][a-z0-9_]*$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/group', 'invalid', 'group is lowercase letters, digits and _, 30 characters at most.')));

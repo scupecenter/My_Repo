@@ -181,6 +181,7 @@ migrations are documented exceptions below, not renames.
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
+| 9944 | settings_registry_policy_guard | #1676 (plan14 / Master decision 430, items 9639/9640: disable_effect + policy_version, owner_door/screen enforced NOT NULL; sorts after 9639/9640 in lexicographic order) |
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
@@ -376,4 +377,3 @@ historical exceptions so the gate can run on any tree.
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
-| 9944 | settings_registry_policy_guard | #1676 (plan14 / Master decision 430, items 9639/9640: disable_effect + policy_version, owner_door/screen enforced NOT NULL; sorts after 9639/9640 in lexicographic order) |

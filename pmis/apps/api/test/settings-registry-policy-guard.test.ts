@@ -27,6 +27,19 @@ describe('settings registry policy guard (9944)', () => {
 
   it('the migration and its mirror are identical', () => { expect(mig).toBe(mirror); });
 
+  it('the register door keeps the 9654 widening for uppercase key segments', () => {
+    // 9944 copied the pre-9654 door body once; the widened shape must stay, or live keys
+    // such as forms.blank_rows.DN are refused at registration.
+    expect(mig).toContain("'^[a-z][A-Za-z0-9._-]*$'");
+    expect(mig).toContain('key starts with a lowercase letter, then letters, digits, . - and _, 128 characters at most.');
+    expect(mig).not.toContain("'^[a-z][a-z0-9._-]*$'");
+    expect(mig).not.toContain('key is lowercase letters, digits, . - and _, 128 characters at most.');
+    const shape = /^[a-z][A-Za-z0-9._-]*$/;
+    expect(shape.test('forms.blank_rows.DN')).toBe(true);
+    expect(shape.test('forms.blank_rows.PAC')).toBe(true);
+    expect(shape.test('Policy_guard.blank_rows.DN')).toBe(false);
+  });
+
   it('every registered setting declares owner door, screen, disable effect and policy version', async () => {
     const { rows } = await db.query(
       `SELECT count(*)::int AS total,

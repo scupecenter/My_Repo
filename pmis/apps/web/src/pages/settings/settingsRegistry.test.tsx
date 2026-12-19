@@ -43,6 +43,10 @@ describe('Settings registry screen', () => {
     await signIn('engineer');
     page('/admin/settings/data/registry');
     expect(await screen.findByTestId('settings-registry-readonly')).toBeInTheDocument();
+    expect(screen.queryByTestId('settings-registry')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings-registry-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings-registry-row-require_mfa')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings-registry-completeness')).not.toBeInTheDocument();
   });
 });
 
