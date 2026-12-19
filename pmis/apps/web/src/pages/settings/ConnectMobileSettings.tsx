@@ -1404,7 +1404,7 @@ function BuildPanel() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [token, setToken] = useState('');
   const [result, setResult] = useState('');
-  const { reason, setReason, busy, error, setError, guard, run } = useSealedEntryPanel(
+  const { reason, setReason, busy, error, guard, run } = useSealedEntryPanel(
     'cmset.build.success', 'cmset.build.reason_required',
     () => void qc.invalidateQueries({ queryKey: ['connect-mobile-build'] }));
   if (!state.data) return null;

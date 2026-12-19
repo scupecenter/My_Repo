@@ -255,7 +255,7 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
       if (mine.length === 0) return { devices: 0, sent: 0, failed: 0, detail: 'No registered device of yours on this platform. Open the app on your device first.' };
       let sent = 0; let failed = 0;
       for (const x of mine) {
-        let outcome: MobilePushOutcome = 'failed';
+        let outcome: MobilePushOutcome;
         try { outcome = await send(x.push_token); } catch { outcome = 'failed'; }
         if (outcome === 'ok') sent++; else failed++;
       }
