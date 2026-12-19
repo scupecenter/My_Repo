@@ -1444,7 +1444,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /scim/v2/Users:
   /pmo-baseline/plc-governance/decisions:
     post:
       tags: [settings]
@@ -22184,12 +22183,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/inbound/sources/{id}/keys:
-    post:
-      tags: [settings]
-      operationId: addInboundKey
-      summary: Create a signing key (the secret is shown once)
-      description: "0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one."
   /companies/{id}/contacts/{contact_id}:
     patch:
       tags: [registers]
