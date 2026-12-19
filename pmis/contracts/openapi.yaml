@@ -4187,7 +4187,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/InternalServerError'}
+        '502': {$ref: '#/components/responses/BadGateway'}
   /settings/integrations/external/calendar/pull:
     post:
       tags: [settings]
@@ -4216,7 +4216,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/InternalServerError'}
+        '502': {$ref: '#/components/responses/BadGateway'}
   /settings/integrations/external/calendar/freebusy:
     get:
       tags: [settings]
@@ -4235,7 +4235,7 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '502': {$ref: '#/components/responses/InternalServerError'}
+        '502': {$ref: '#/components/responses/BadGateway'}
   /settings/integrations/external/calendar/test-connection:
     post:
       tags: [settings]
@@ -61150,6 +61150,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Unprocessable:
       description: Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadGateway:
+      description: The external provider could not be reached (`internal_error` or `service_unavailable`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

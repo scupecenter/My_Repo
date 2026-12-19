@@ -72669,6 +72669,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The external provider could not be reached (`internal_error` or `service_unavailable`). */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
         ServiceUnavailable: {
             headers: {
@@ -77070,7 +77079,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-            502: components["responses"]["InternalServerError"];
+            502: components["responses"]["BadGateway"];
         };
     };
     pullCalendar: {
@@ -77106,7 +77115,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-            502: components["responses"]["InternalServerError"];
+            502: components["responses"]["BadGateway"];
         };
     };
     calendarFreeBusy: {
@@ -77134,7 +77143,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            502: components["responses"]["InternalServerError"];
+            502: components["responses"]["BadGateway"];
         };
     };
     calendarTestConnection: {

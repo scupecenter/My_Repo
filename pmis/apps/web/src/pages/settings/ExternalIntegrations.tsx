@@ -210,25 +210,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   );
 }
 
-function TeamsActivity({ ar }: { ar: boolean }) {
+type NotifyMessage = { id: string; title: string; direction: string; event_type: string; status: string; created_at: string };
+
+function NotifyForm({ event, setEvent, entity, setEntity, localId, setLocalId, title, setTitle, text, setText, pending, onOpenReason }: {
+  event: string; setEvent: (v: string) => void; entity: string; setEntity: (v: string) => void;
+  localId: string; setLocalId: (v: string) => void; title: string; setTitle: (v: string) => void;
+  text: string; setText: (v: string) => void; pending: boolean; onOpenReason: () => void;
+}) {
   const { t } = useTranslation();
-  const toast = useToast();
-  const list = useTeamsMessages();
-  const notify = useTeamsNotify();
-  const testConnection = useTeamsTestConnection();
-  const dispatch = useTeamsDispatch();
-  const [testResult, setTestResult] = useState<string>('');
-  const [event, setEvent] = useState<string>('task_created');
-  const [entity, setEntity] = useState<string>('task');
-  const [localId, setLocalId] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
   return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
-      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
-      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onOpenReason(); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.event')}</span>
           <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
@@ -254,9 +245,52 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
+          <button className="btn btn-primary" type="submit" disabled={!title || pending}>{t('extint.send')}</button>
         </div>
       </form>
+  );
+}
+
+function NotifyMessages({ items, ar }: { items: NotifyMessage[]; ar: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function TeamsActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useTeamsMessages();
+  const notify = useTeamsNotify();
+  const testConnection = useTeamsTestConnection();
+  const dispatch = useTeamsDispatch();
+  const [testResult, setTestResult] = useState<string>('');
+  const [event, setEvent] = useState<string>('task_created');
+  const [entity, setEntity] = useState<string>('task');
+  const [localId, setLocalId] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
+      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
+      <NotifyForm event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} title={title} setTitle={setTitle} text={text} setText={setText} pending={notify.isPending} onOpenReason={() => setReasonOpen(true)} />
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
@@ -276,19 +310,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           })}>{t('extint.dispatch')}</button>
         {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
       </div>
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <NotifyMessages items={list.data.items} ar={ar} />
     </div>
   );
 }
@@ -311,35 +333,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
       <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
-      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
-      </form>
+      <NotifyForm event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} title={title} setTitle={setTitle} text={text} setText={setText} pending={notify.isPending} onOpenReason={() => setReasonOpen(true)} />
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-slack-notify" onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
@@ -354,19 +348,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
           })}>{t('extint.test_connection')}</button>
         {testResult && <span className="text-sm text-mute" data-testid="extint-slack-test-result">{testResult}</span>}
       </div>
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <NotifyMessages items={list.data.items} ar={ar} />
     </div>
   );
 }
