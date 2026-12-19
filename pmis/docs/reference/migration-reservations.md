@@ -377,3 +377,4 @@ historical exceptions so the gate can run on any tree.
 | 9984 | marketplace_release_compatible_reasons | #3345 (renumbered from 9941, ai_config_union on main is keeper; sorts after 9401/9402 so marketplace_releases exists, before 9998 definer doors) |
 | 12423 | marketplace_packages | #3345 (install from file; setting marketplace.packages, no table) |
 | 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
