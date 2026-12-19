@@ -59372,6 +59372,80 @@ paths:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/reverse:
+    get:
+      tags: [gis]
+      operationId: googleReverse
+      summary: Point to address through the server
+      description: '0.15.8900. Counted as geocoding against the monthly cap; 404 while the feature is off.'
+      parameters: [{ name: lat, in: query, required: true, schema: { type: number } }, { name: lon, in: query, required: true, schema: { type: number } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/places/autocomplete:
+    get:
+      tags: [gis]
+      operationId: googlePlacesAutocomplete
+      summary: Place suggestions through the server
+      description: '0.15.8900. Places API New, one billed session per search; counted as places.'
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }, { name: session, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/places/{id}:
+    get:
+      tags: [gis]
+      operationId: googlePlace
+      summary: One place through the server
+      description: '0.15.8900. Trimmed to name, address and position; counted as places.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: session, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/route:
+    get:
+      tags: [gis]
+      operationId: googleRoute
+      summary: Road route through the server
+      description: '0.15.8900. Routes API, no live traffic; counted as routes.'
+      parameters: [{ name: points, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/usage:
+    get:
+      tags: [gis]
+      operationId: googleMapsUsage
+      summary: Monthly Google Maps use against the caps
+      description: '0.15.9446. admin.settings view. The count is kept in the database (maps_google_usage), so a restart keeps it.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /maps/google/tiles/{layer}/{z}/{x}/{y}:
     get:
       tags: [gis]
@@ -59418,6 +59492,25 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/map-google-key/test:
+    post:
+      tags: [gis]
+      operationId: testMapGoogleKey
+      summary: Test the Google Maps key with one real call to each configured service
+      description: 'Activation test for the sealed Google Maps key: System Admin only with a fresh step-up. Tests the entered key, or the stored key when none is entered, with one real call to each configured Google service (Geocoding, Places, Routes, Map Tiles, by their feature switches and provider choices), each counted against its own monthly counter; when no service is configured yet, Geocoding alone proves the key. A failed service is named in detail and never falls back to another service or provider. Returns only ok and detail; the key is never returned.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]
@@ -71781,6 +71874,29 @@ components:
         gis_notify_on_collection: { type: boolean }
         gis_ai_draft_enabled: { type: boolean }
         gis_route_max_stops: { type: integer, minimum: 1, maximum: 200 }
+        google:
+          type: object
+          description: '0.15.8900/9446. Google Maps feature switches and monthly caps (0 = no cap), alert percent and hard stop. The key itself is the sealed write-only key of 0.15.9635, never here and never in the server environment. Optional in a stored section.'
+          additionalProperties: false
+          required: [enabled, default_provider, geocoding, places, routing, road_tiles, satellite, street_view, click_pin, tier, cap_geocoding, cap_places, cap_routes, cap_tiles, alert_percent, hard_stop, region]
+          properties:
+            enabled: { type: boolean }
+            default_provider: { type: string, enum: [osm, google] }
+            geocoding: { type: boolean }
+            places: { type: boolean }
+            routing: { type: boolean }
+            road_tiles: { type: boolean }
+            satellite: { type: boolean }
+            street_view: { type: boolean }
+            click_pin: { type: boolean }
+            tier: { type: string, enum: [free, paid] }
+            cap_geocoding: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_places: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_routes: { type: integer, minimum: 0, maximum: 999999999 }
+            cap_tiles: { type: integer, minimum: 0, maximum: 999999999 }
+            alert_percent: { type: integer, minimum: 1, maximum: 100 }
+            hard_stop: { type: boolean }
+            region: { type: string, maxLength: 2 }
     UiViewPills:
       type: object
       description: '0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain.'
