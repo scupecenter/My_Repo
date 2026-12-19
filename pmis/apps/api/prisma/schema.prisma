@@ -336,6 +336,7 @@ model Project {
 
   sites             Site[]
   members           ProjectMember[]
+  assignment_scopes UserRoleAssignmentProject[]
   portfolioProjects PmoPortfolioProject[]
   rebalanceItems    PmoRebalanceItem[]
   terminations      PmoTermination[]
@@ -595,6 +596,8 @@ model UserRoleAssignment {
   valid_to         DateTime?       @db.Timestamptz(6) // null = until removed
   all_regions      Boolean         @default(false) // explicit opt-in to every region; false + no region rows = no regions
   all_modules      Boolean         @default(false) // explicit opt-in to every module
+  all_projects     Boolean         @default(false) // explicit opt-in to every project (PMO central positions only, migration 12312); false + no project rows = no projects
+  project_scope_enforced Boolean   @default(false) // project scope was set through idm_assign/idm_update_assignment: deferred check refuses an active row with none
   is_primary       Boolean         @default(false) // at most one per user (partial unique index, migration 0004)
   assigned_by      String?         @db.Uuid
   assigned_at      DateTime        @default(now()) @db.Timestamptz(6)
@@ -604,6 +607,7 @@ model UserRoleAssignment {
   assigner                  User?                       @relation("AssignmentAssignedBy", fields: [assigned_by], references: [id])
   regions                   UserRoleAssignmentRegion[]
   modules                   UserRoleAssignmentModule[]
+  projects                  UserRoleAssignmentProject[]
   UserRoleAssignmentProfile UserRoleAssignmentProfile[]
 
   @@index([user_id, valid_to])
@@ -622,6 +626,19 @@ model UserRoleAssignmentRegion {
   @@id([assignment_id, region_id])
   @@index([region_id])
   @@map("user_role_assignment_regions")
+}
+
+// Rows here, or all_projects = true on the assignment; otherwise no projects (fail closed, migration 12312).
+// One assignment per (position, project set, level): rights are independent per project and never union across rows.
+model UserRoleAssignmentProject {
+  assignment_id String             @db.Uuid
+  project_id    String             @db.Uuid
+  assignment    UserRoleAssignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  project       Project            @relation(fields: [project_id], references: [id], onDelete: Restrict)
+
+  @@id([assignment_id, project_id])
+  @@index([project_id])
+  @@map("user_role_assignment_projects")
 }
 
 // Rows here, or all_modules = true on the assignment; otherwise no modules.

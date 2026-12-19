@@ -165,6 +165,8 @@ export interface AssignmentDto {
   team: string;
   region_ids: 'all' | number[];
   module_keys: 'all' | string[];
+  /** Project scope (12312): 'all' = every project (PMO central), a list = those projects only, [] = none (fail closed). */
+  project_ids: 'all' | string[];
   profile_ids: string[];
   is_primary: boolean;
   valid_from: Date;
@@ -179,6 +181,7 @@ export const ASSIGNMENT_INCLUDE = {
   role: true,
   regions: true,
   modules: true,
+  projects: true,
   UserRoleAssignmentProfile: true,
   assigner: { select: { id: true, display_name: true, employee_id: true } },
   user: { select: { id: true, display_name: true, employee_id: true } },
@@ -193,6 +196,7 @@ export type AssignmentRow = Prisma.UserRoleAssignmentGetPayload<{ include: typeo
 export function assignmentVersion(a: AssignmentRow): number {
   return contentVersion([
     a.permission_level, a.team, a.valid_from.toISOString(), a.valid_to?.toISOString() ?? null, a.all_regions, a.all_modules, a.is_primary,
+    a.all_projects, a.projects.map((x) => x.project_id).sort(),
     a.regions.map((r) => r.region_id).sort((x, y) => x - y), a.modules.map((m) => m.module_key).sort(),
     a.UserRoleAssignmentProfile.map((p) => p.profile_id).sort(),
   ]);
@@ -207,6 +211,7 @@ export function toAssignmentDto(a: AssignmentRow, now: Date): AssignmentDto {
     team: a.team,
     region_ids: a.all_regions ? 'all' : a.regions.map((r) => r.region_id).sort((x, y) => x - y),
     module_keys: a.all_modules ? 'all' : a.modules.map((m) => m.module_key).sort(),
+    project_ids: a.all_projects ? 'all' : a.projects.map((x) => x.project_id).sort(),
     profile_ids: a.UserRoleAssignmentProfile.map((p) => p.profile_id).sort(),
     is_primary: a.is_primary,
     valid_from: a.valid_from,

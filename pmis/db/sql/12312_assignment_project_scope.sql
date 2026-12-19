@@ -1,0 +1,222 @@
+-- 12312_assignment_project_scope: project dimension of a role assignment (one register, two perspectives).
+-- Additive and fail closed: existing assignments keep all_projects = false with no project rows, so they see no
+-- project-scoped record until an admin names their projects in Settings. No silent retroactive grant.
+-- Mirror: db/sql/12312_assignment_project_scope.sql (kept byte-identical).
+
+ALTER TABLE user_role_assignments ADD COLUMN all_projects boolean NOT NULL DEFAULT false;
+-- True only for assignments whose project scope was set through idm_assign/idm_update_assignment after this
+-- migration; the deferred scope check then refuses an active row with no project scope at commit. Pre-existing
+-- rows stay unenforced (but fail closed in every project filter) so ending/editing them is never blocked.
+ALTER TABLE user_role_assignments ADD COLUMN project_scope_enforced boolean NOT NULL DEFAULT false;
+
+CREATE TABLE user_role_assignment_projects (
+  assignment_id uuid NOT NULL REFERENCES user_role_assignments(id) ON DELETE CASCADE,
+  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+  PRIMARY KEY (assignment_id, project_id)
+);
+CREATE INDEX user_role_assignment_projects_project_idx ON user_role_assignment_projects (project_id);
+
+-- Session value, mirroring app_resolve_region_ids: '*' = every project, 'uuid,uuid' = the union of the active
+-- assignments' projects, '' = none (the caller sees no project-scoped record).
+-- Usage by the API, once per transaction: SELECT set_config('app.project_ids', app_resolve_project_ids($1), true);
+CREATE OR REPLACE FUNCTION app_resolve_project_ids(p_user uuid) RETURNS text
+LANGUAGE sql STABLE AS $$
+  WITH act AS (
+    SELECT a.id, a.all_projects
+    FROM user_role_assignments a
+    JOIN users u ON u.id = a.user_id AND u.status = 'active'
+    WHERE a.user_id = p_user AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+  )
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM act WHERE all_projects) THEN '*'
+    ELSE coalesce((SELECT string_agg(DISTINCT p.project_id::text, ',')
+                   FROM user_role_assignment_projects p JOIN act ON act.id = p.assignment_id), '')
+  END
+$$;
+
+-- Deferred scope check, extended with the project dimension (regions/modules rules unchanged from 0004).
+CREATE OR REPLACE FUNCTION assignment_scope_check() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE aid uuid; a user_role_assignments%ROWTYPE;
+BEGIN
+  IF TG_TABLE_NAME = 'user_role_assignments' THEN aid := NEW.id;
+  ELSIF TG_OP = 'DELETE' THEN aid := OLD.assignment_id;
+  ELSE aid := NEW.assignment_id;
+  END IF;
+  SELECT * INTO a FROM user_role_assignments WHERE id = aid;
+  IF NOT FOUND OR (a.valid_to IS NOT NULL AND a.valid_to <= now()) THEN RETURN NULL; END IF;
+  IF NOT a.all_regions AND NOT EXISTS (SELECT 1 FROM user_role_assignment_regions WHERE assignment_id = aid) THEN
+    RAISE EXCEPTION 'assignment % needs all_regions = true or at least one region', aid USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT a.all_modules AND NOT EXISTS (SELECT 1 FROM user_role_assignment_modules WHERE assignment_id = aid) THEN
+    RAISE EXCEPTION 'assignment % needs all_modules = true or at least one module', aid USING ERRCODE = 'check_violation';
+  END IF;
+  IF a.project_scope_enforced AND NOT a.all_projects
+     AND NOT EXISTS (SELECT 1 FROM user_role_assignment_projects WHERE assignment_id = aid) THEN
+    RAISE EXCEPTION 'assignment % needs all_projects = true or at least one project', aid USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE CONSTRAINT TRIGGER user_role_assignment_projects_scope AFTER DELETE OR UPDATE ON user_role_assignment_projects
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assignment_scope_check();
+
+-- Tuple rule (decision B3) extended to projects: an assignment counts only for its own modules, profile grants
+-- and projects together; rights never union across assignments (edit on project A never leaks to project B).
+-- NULL = every project (System Admin, or an assignment granting (module, action) with all_projects);
+-- empty array = none. A delegation carries no project dimension, so it never widens the project filter:
+-- the delegate's own assignment projects are the intersection ceiling.
+CREATE OR REPLACE FUNCTION app_actor_project_filter(p_module text, p_action "PermissionAction") RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); allp boolean; projs uuid[];
+BEGIN
+  IF a IS NULL THEN RETURN ARRAY[]::uuid[]; END IF;
+  IF public.app_user_is_system_admin(a) THEN RETURN NULL; END IF;
+  WITH act AS (
+    SELECT ua.id, ua.all_projects FROM public.user_role_assignments ua
+    WHERE ua.user_id = a AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())
+      AND EXISTS (SELECT 1 FROM public.user_role_assignment_profiles ap
+                  JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
+                  JOIN public.permission_grants g ON g.profile_id = pp.id AND g.action = p_action
+                  WHERE ap.assignment_id = ua.id AND (p_module = g.module_key OR p_module LIKE g.module_key || '.%')
+                    AND (ua.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
+                                                   WHERE m.assignment_id = ua.id AND m.module_key = split_part(g.module_key, '.', 1))))
+  )
+  SELECT EXISTS (SELECT 1 FROM act WHERE act.all_projects),
+         coalesce((SELECT array_agg(DISTINCT p.project_id) FROM public.user_role_assignment_projects p
+                   JOIN act ON act.id = p.assignment_id), ARRAY[]::uuid[])
+  INTO allp, projs;
+  IF allp THEN RETURN NULL; END IF;
+  RETURN projs;
+END $$;
+
+-- The one visibility door every central register uses for list, totals, export, search and direct links:
+-- a record of an excluded project is absent (callers answer 404, never a revealing 403).
+CREATE OR REPLACE FUNCTION app_project_visible(p_project uuid, p_module text, p_action "PermissionAction") RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_project IS NOT NULL
+     AND (public.app_actor_project_filter(p_module, p_action) IS NULL
+          OR p_project = ANY (public.app_actor_project_filter(p_module, p_action)))
+$$;
+
+-- all_projects is a PMO-central privilege: only PMO positions (PMO_* codes, the Financial Advisor and the
+-- Car Dispatcher) may hold it; a project position naming every project is refused in the database.
+CREATE OR REPLACE FUNCTION app_assert_all_projects_role(p_role uuid, p_all_projects boolean) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE c text;
+BEGIN
+  IF NOT coalesce(p_all_projects, false) THEN RETURN; END IF;
+  SELECT code INTO c FROM public.roles WHERE id = p_role;
+  IF c IS NULL OR NOT (c LIKE 'PMO\_%' OR c IN ('FIN_ADVISOR', 'FLEET_DISPATCHER')) THEN
+    RAISE EXCEPTION 'all_projects is only for PMO central positions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+-- Delegate ceiling for projects: a non-System-Admin may grant only projects inside their own filter, and
+-- all_projects only when their own filter is unrestricted.
+CREATE OR REPLACE FUNCTION app_assert_project_grant_within_actor(p_all_projects boolean, p_projects uuid[], p_action "PermissionAction") RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE pf uuid[]; pr uuid;
+BEGIN
+  IF public.app_actor_is_system_admin() THEN RETURN; END IF;
+  pf := public.app_actor_project_filter('assignments', p_action);
+  IF pf IS NULL THEN RETURN; END IF;
+  IF coalesce(p_all_projects, false) THEN
+    RAISE EXCEPTION 'you cannot grant all projects: you do not hold all projects yourself' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  FOREACH pr IN ARRAY coalesce(p_projects, ARRAY[]::uuid[]) LOOP
+    IF NOT (pr = ANY (pf)) THEN RAISE EXCEPTION 'project % is outside your own project scope', pr USING ERRCODE = 'insufficient_privilege'; END IF;
+  END LOOP;
+END $$;
+
+-- idm_assign with the project dimension. The 0009 signature remains in place (project scope unset =
+-- fail closed), so existing callers keep working and grant no project by accident.
+CREATE OR REPLACE FUNCTION idm_assign(p_user uuid, p_role uuid, p_level "PermissionLevel", p_team "TeamKind", p_valid_from timestamptz, p_valid_to timestamptz,
+  p_is_primary boolean, p_all_regions boolean, p_regions int[], p_all_modules boolean, p_modules text[], p_profiles uuid[],
+  p_all_projects boolean, p_projects uuid[], p_reason text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.idm_actor('assignments', 'create'); aid uuid;
+BEGIN
+  PERFORM public.idm_need_reason(p_reason);
+  IF p_user = a THEN RAISE EXCEPTION 'you cannot assign roles to yourself' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.idm_assert_user_change_allowed(p_user);
+  IF NOT EXISTS (SELECT 1 FROM public.roles WHERE id = p_role AND is_active) THEN RAISE EXCEPTION 'role not found or inactive'; END IF;
+  PERFORM public.app_assert_all_projects_role(p_role, p_all_projects);
+  PERFORM public.app_assert_project_grant_within_actor(p_all_projects, p_projects, 'create');
+  INSERT INTO public.user_role_assignments (user_id, role_id, permission_level, team, valid_from, valid_to, is_primary, all_regions, all_modules,
+                                            all_projects, project_scope_enforced, assigned_by)
+  VALUES (p_user, p_role, coalesce(p_level, 'view'), coalesce(p_team, 'none'), coalesce(p_valid_from, now()), p_valid_to, coalesce(p_is_primary, false),
+          coalesce(p_all_regions, false), coalesce(p_all_modules, false),
+          coalesce(p_all_projects, false), p_all_projects IS NOT NULL OR p_projects IS NOT NULL, a) RETURNING id INTO aid;
+  INSERT INTO public.user_role_assignment_regions SELECT aid, r FROM unnest(coalesce(p_regions, ARRAY[]::int[])) r;
+  INSERT INTO public.user_role_assignment_modules SELECT aid, m FROM unnest(coalesce(p_modules, ARRAY[]::text[])) m;
+  INSERT INTO public.user_role_assignment_profiles SELECT aid, pp FROM unnest(coalesce(p_profiles, ARRAY[]::uuid[])) pp;
+  INSERT INTO public.user_role_assignment_projects SELECT aid, pr FROM unnest(coalesce(p_projects, ARRAY[]::uuid[])) pr;
+  PERFORM public.idm_assert_assignment_within_actor(aid, 'create');
+  PERFORM public.idm_audit('assignment_created', 'user_role_assignment', aid::text, NULL,
+    jsonb_build_object('user', p_user, 'role', p_role, 'all_regions', p_all_regions, 'regions', p_regions, 'all_modules', p_all_modules,
+                       'modules', p_modules, 'profiles', p_profiles, 'all_projects', p_all_projects, 'projects', p_projects), p_reason);
+  RETURN aid;
+END $$;
+
+CREATE OR REPLACE FUNCTION idm_update_assignment(p_id uuid, p_level "PermissionLevel", p_team "TeamKind", p_valid_to timestamptz, p_all_regions boolean, p_regions int[],
+  p_all_modules boolean, p_modules text[], p_profiles uuid[], p_all_projects boolean, p_projects uuid[], p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.idm_actor('assignments', 'edit'); o public.user_role_assignments%ROWTYPE;
+BEGIN
+  PERFORM public.idm_need_reason(p_reason);
+  SELECT * INTO o FROM public.user_role_assignments WHERE id = p_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'assignment not found'; END IF;
+  IF o.user_id = a THEN RAISE EXCEPTION 'you cannot change your own assignments' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_actor_is_system_admin() THEN
+    PERFORM public.idm_assert_user_change_allowed(o.user_id);
+    PERFORM public.idm_assignment_in_scope(p_id, 'assignments', 'edit');
+    PERFORM public.idm_assert_assignment_within_actor(p_id, 'edit');
+    IF o.valid_to IS NOT NULL AND o.valid_to <= now() AND p_valid_to IS DISTINCT FROM o.valid_to THEN
+      RAISE EXCEPTION 'an assignment that has already ended cannot be given a new end date' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+  PERFORM public.app_assert_all_projects_role(o.role_id, coalesce(p_all_projects, o.all_projects));
+  PERFORM public.app_assert_project_grant_within_actor(coalesce(p_all_projects, o.all_projects),
+    CASE WHEN p_projects IS NOT NULL THEN p_projects
+         ELSE (SELECT coalesce(array_agg(project_id), ARRAY[]::uuid[]) FROM public.user_role_assignment_projects WHERE assignment_id = p_id) END, 'edit');
+  UPDATE public.user_role_assignments SET permission_level = coalesce(p_level, permission_level), team = coalesce(p_team, team), valid_to = p_valid_to,
+    all_regions = coalesce(p_all_regions, all_regions), all_modules = coalesce(p_all_modules, all_modules),
+    all_projects = coalesce(p_all_projects, all_projects),
+    project_scope_enforced = project_scope_enforced OR p_all_projects IS NOT NULL OR p_projects IS NOT NULL
+  WHERE id = p_id;
+  IF p_regions IS NOT NULL THEN
+    DELETE FROM public.user_role_assignment_regions WHERE assignment_id = p_id;
+    INSERT INTO public.user_role_assignment_regions SELECT p_id, r FROM unnest(p_regions) r;
+  END IF;
+  IF p_modules IS NOT NULL THEN
+    DELETE FROM public.user_role_assignment_modules WHERE assignment_id = p_id;
+    INSERT INTO public.user_role_assignment_modules SELECT p_id, m FROM unnest(p_modules) m;
+  END IF;
+  IF p_profiles IS NOT NULL THEN
+    DELETE FROM public.user_role_assignment_profiles WHERE assignment_id = p_id;
+    INSERT INTO public.user_role_assignment_profiles SELECT p_id, pp FROM unnest(p_profiles) pp;
+  END IF;
+  IF p_projects IS NOT NULL THEN
+    DELETE FROM public.user_role_assignment_projects WHERE assignment_id = p_id;
+    INSERT INTO public.user_role_assignment_projects SELECT p_id, pr FROM unnest(p_projects) pr;
+  END IF;
+  PERFORM public.idm_assert_assignment_within_actor(p_id, 'edit');
+  PERFORM public.idm_audit('assignment_updated', 'user_role_assignment', p_id::text, to_jsonb(o),
+    jsonb_build_object('regions', p_regions, 'modules', p_modules, 'profiles', p_profiles, 'all_regions', p_all_regions,
+                       'all_modules', p_all_modules, 'all_projects', p_all_projects, 'projects', p_projects, 'valid_to', p_valid_to), p_reason);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
+    'app_assert_all_projects_role(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
+    'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
+    'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)'
+  ] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+  END LOOP;
+END $$;
+GRANT SELECT ON user_role_assignment_projects, projects TO pmis_identity_owner;
