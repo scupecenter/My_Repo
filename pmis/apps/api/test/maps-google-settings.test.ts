@@ -348,15 +348,29 @@ describe('Google paid-door guards (unit)', () => {
 });
 
 describe('PLAN14-08 maps settings catalogue', () => {
-  it('every option declares owner, scope, reader and disable effect', () => {
-    expect(MAP_SETTINGS_CATALOGUE.length).toBe(10);
+  it('every actual option declares owner, scope, input, default, priority, policy version, reader, disable effect', () => {
+    expect(MAP_SETTINGS_CATALOGUE.map((e) => e.key)).toEqual([
+      'map.enabled', 'map.tile_source', 'map.geocoding_provider', 'map.google_enabled', 'map.google_key',
+      'map.google_layer', 'map.google_region', 'map.google.enabled', 'map.google.default_provider',
+      'map.google.geocoding', 'map.google.places', 'map.google.routing', 'map.google.road_tiles',
+      'map.google.satellite', 'map.google.street_view', 'map.google.click_pin', 'map.google.tier',
+      'map.google.cap_geocoding', 'map.google.cap_places', 'map.google.cap_routes', 'map.google.cap_tiles',
+      'map.google.alert_percent', 'map.google.hard_stop', 'map.google.region',
+    ]);
     for (const e of MAP_SETTINGS_CATALOGUE) {
-      expect(e.key).toBeTruthy();
       expect(e.owner).toBe('System Admin');
       expect(e.scope).toBe('system');
+      expect(e.input).toContain('Settings > Screens > Map');
+      expect(e.default_value).not.toBeUndefined();
+      expect(e.priority).toBeTruthy();
+      expect(e.policy_version).toBeTruthy();
       expect(e.reader).toBeTruthy();
       expect(e.disable_effect).toBeTruthy();
     }
-    expect(new Set(MAP_SETTINGS_CATALOGUE.map((e) => e.key)).size).toBe(MAP_SETTINGS_CATALOGUE.length);
+    const byKey = new Map(MAP_SETTINGS_CATALOGUE.map((e) => [e.key, e]));
+    expect(byKey.get('map.google_enabled')?.default_value).toBe(false);
+    expect(byKey.get('map.google.enabled')?.default_value).toBe(false);
+    expect(byKey.get('map.google_region')?.priority).toContain('wins over map.google.region');
+    expect(byKey.get('map.google.region')?.priority).toContain('fallback');
   });
 });

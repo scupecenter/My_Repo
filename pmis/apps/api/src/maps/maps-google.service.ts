@@ -165,6 +165,13 @@ export class MapsGoogleService {
     return { ...GOOGLE_BLOCK_DEFAULT, ...(c.google ?? {}) };
   }
 
+  /** PLAN14-08 one region priority for every consumer: the map section google_region
+   * wins, the google block region is the fallback; status, geocoding, places and
+   * tiles all read this same effective region. */
+  private region(c: MapGoogleCfg): string {
+    return c.google_region || this.block(c).region;
+  }
+
   async status(auth: AuthContext): Promise<GoogleStatus> {
     const c = await this.cfg(auth);
     const key = await this.keyConfigured(auth);
@@ -178,7 +185,7 @@ export class MapsGoogleService {
       tile_source: c.tile_source,
       google_layer: c.google_layer,
       geocoding: available && c.geocoding_provider === "google",
-      region: c.google_region || g.region,
+      region: this.region(c),
       features: {
         geocoding: on && g.geocoding && c.geocoding_provider === "google",
         places: on && g.places,
@@ -272,7 +279,7 @@ export class MapsGoogleService {
     }
     const c = await this.cfg(auth);
     const g = this.block(c);
-    const region = (c.google_region || g.region).toLowerCase();
+    const region = this.region(c).toLowerCase();
     const checks: { feature: GoogleFeature; label: string; kind: "geocode" | "tile"; run: () => Promise<boolean> }[] = [];
     const geocodingCheck = {
       feature: "geocoding" as GoogleFeature, label: "Geocoding", kind: "geocode" as const,
@@ -305,7 +312,7 @@ export class MapsGoogleService {
     }
     if (c.tile_source === "google" && (c.google_layer === "roadmap" ? g.road_tiles : g.satellite)) {
       // A fresh session, never the cached one: the test must prove this key now.
-      checks.push({ feature: "tiles", label: "Tiles", kind: "tile", run: async () => (await this.createTileSession(c.google_layer, key, c.google_region || g.region)) !== null });
+      checks.push({ feature: "tiles", label: "Tiles", kind: "tile", run: async () => (await this.createTileSession(c.google_layer, key, this.region(c))) !== null });
     }
     if (checks.length === 0) checks.push(geocodingCheck);
     const parts: string[] = [];
@@ -422,7 +429,7 @@ export class MapsGoogleService {
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     url.searchParams.set("key", key);
-    if (withRegion && c.google_region) url.searchParams.set("region", c.google_region.toLowerCase());
+    const region = this.region(c); if (withRegion && region) url.searchParams.set("region", region.toLowerCase());
     const r = await this.googleGet(url.toString());
     if ("error" in r || r.status !== 200) throw this.googleFail();
     const results = Array.isArray(r.json.results) ? r.json.results : [];
@@ -468,7 +475,7 @@ export class MapsGoogleService {
     await this.spend(auth, "geocode", c, "places");
     const g = this.block(c);
     const body: Record<string, unknown> = { input: q.q, sessionToken: q.session };
-    if (g.region) body.includedRegionCodes = [g.region.toLowerCase()];
+    const region = this.region(c); if (region) body.includedRegionCodes = [region.toLowerCase()];
     if (q.lat !== undefined && q.lon !== undefined) body.locationBias = { circle: { center: { latitude: q.lat, longitude: q.lon }, radius: 50000 } };
     const r = await this.googlePost("https://places.googleapis.com/v1/places:autocomplete", key, "suggestions.placePrediction.placeId,suggestions.placePrediction.text", body);
     if ("error" in r || r.status !== 200) throw this.googleFail();
@@ -596,13 +603,13 @@ export class MapsGoogleService {
         throw this.googleFail();
       }
     };
-    let session = await this.sessionFor(p.layer, key, c.google_region);
+    let session = await this.sessionFor(p.layer, key, this.region(c));
     if (!session) throw this.googleFail();
     let tile = await fetchTile(session);
     if (tile === null) {
       // The session went stale: drop it, make one fresh session, try once more.
-      this.sessions.delete(googleSessionCacheKey(p.layer, c.google_region, key));
-      session = await this.sessionFor(p.layer, key, c.google_region);
+      this.sessions.delete(googleSessionCacheKey(p.layer, this.region(c), key));
+      session = await this.sessionFor(p.layer, key, this.region(c));
       if (!session) throw this.googleFail();
       tile = await fetchTile(session);
       if (tile === null) throw this.googleFail();
