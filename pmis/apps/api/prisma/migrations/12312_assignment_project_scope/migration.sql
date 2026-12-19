@@ -61,6 +61,8 @@ END $$;
 CREATE CONSTRAINT TRIGGER user_role_assignment_projects_scope AFTER DELETE OR UPDATE ON user_role_assignment_projects
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assignment_scope_check();
 
+-- Membership AND scoped assignment (decision 429): authority is the intersection of
+-- project_members with the assignment's named projects, never either alone.
 -- Tuple rule (decision B3) extended to projects: an assignment counts only for its own modules, profile grants
 -- and projects together; rights never union across assignments (edit on project A never leaks to project B).
 -- NULL = every project (System Admin, or an assignment granting (module, action) with all_projects);
@@ -84,7 +86,11 @@ BEGIN
   )
   SELECT EXISTS (SELECT 1 FROM act WHERE act.all_projects),
          coalesce((SELECT array_agg(DISTINCT p.project_id) FROM public.user_role_assignment_projects p
-                   JOIN act ON act.id = p.assignment_id), ARRAY[]::uuid[])
+                   JOIN act ON act.id = p.assignment_id
+                   -- membership AND scoped assignment: naming a project the person is not a
+                   -- member of grants nothing there; membership alone grants no module right.
+                   JOIN public.project_members pm ON pm.project_id = p.project_id AND pm.user_id = a),
+                  ARRAY[]::uuid[])
   INTO allp, projs;
   IF allp THEN RETURN NULL; END IF;
   RETURN projs;

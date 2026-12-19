@@ -34,3 +34,21 @@ export function inProjectScope(projectId: string | null | undefined, filter: rea
 export function filterByProjectScope<T extends { project_id: string | null }>(rows: readonly T[], filter: readonly string[] | null): T[] {
   return rows.filter((r) => inProjectScope(r.project_id, filter));
 }
+
+/**
+ * Membership AND scoped assignment (core path, decision 429): project authority is the
+ * intersection, never the union. A scoped assignment naming project A grants nothing on A
+ * while the person is not a member of A, and membership of B alone grants no module right
+ * on B. Only a PMO-central all-projects assignment (or System Admin, handled in the
+ * database) is unrestricted: filter null. The database door app_actor_project_filter
+ * applies this same intersection, so list, totals, export, search and direct links agree.
+ */
+export function authorityProjects(
+  assignmentProjects: readonly string[],
+  memberProjects: readonly string[],
+  allProjects: boolean,
+): string[] | null {
+  if (allProjects) return null;
+  const member = new Set(memberProjects);
+  return [...new Set(assignmentProjects.filter((p) => member.has(p)))];
+}

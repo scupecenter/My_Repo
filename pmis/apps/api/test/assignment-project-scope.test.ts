@@ -3,7 +3,7 @@ import type { Client as Pg } from "pg";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeUser, startApp, superDb } from "./helpers";
-import { filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
+import { authorityProjects, filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
 
 /**
  * Migration 12312: the project dimension of an assignment. One register, two perspectives:
@@ -49,6 +49,15 @@ describe("project scope rules (pure)", () => {
     expect(inProjectScope(B, [A])).toBe(false); // direct link / search hit on B: absent (404)
     expect(filterByProjectScope(rows, null)).toHaveLength(3); // PMO central: every project
     expect(filterByProjectScope(rows, [])).toHaveLength(0); // no scope: nothing
+  });
+});
+
+  it("authority is membership AND scoped assignment, never either alone", () => {
+    // assignment names A, member of B only: nothing on A (no membership), nothing on B (no assignment)
+    expect(authorityProjects([A], [B], false)).toEqual([]);
+    expect(authorityProjects([A, B], [B], false)).toEqual([B]);
+    expect(authorityProjects([], [A, B], false)).toEqual([]); // membership alone: no module right
+    expect(authorityProjects([A], [], true)).toBeNull(); // PMO central all-projects: unrestricted
   });
 });
 
