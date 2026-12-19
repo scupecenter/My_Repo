@@ -363,6 +363,30 @@ BEGIN
   END IF;
   INSERT INTO public.schedule_runs (provider, project_key, direction, file_ref, status)
   VALUES (v_provider, v_project, 'import', v_file, 'queued') RETURNING * INTO run;
+  -- Pre-validate whole file before any link/date write: one bad row refuses whole, no partial.
+  FOR task IN SELECT * FROM jsonb_array_elements(COALESCE(p_json->'tasks', '[]'::jsonb)) LOOP
+    v_entity := COALESCE(NULLIF(lower(btrim(task->>'entity_type')), ''), 'task');
+    v_local := NULLIF(btrim(COALESCE(task->>'local_id', '')), '');
+    v_ext := btrim(COALESCE(task->>'external_id', ''));
+    IF v_ext = '' OR v_entity NOT IN ('task', 'site')
+       OR (v_local IS NOT NULL AND NOT public.schedule_local_exists(v_entity, v_local))
+       OR (v_local IS NULL AND NOT EXISTS (SELECT 1 FROM public.schedule_links
+             WHERE provider = v_provider AND project_key = v_project AND external_id = v_ext)) THEN
+      n_errors := n_errors + 1;
+      results := results || jsonb_build_object('external_id', v_ext, 'result', 'error',
+        'detail', 'Row refused in pre-validation; the whole file was refused, nothing applied');
+    END IF;
+  END LOOP;
+  IF n_errors > 0 THEN
+    UPDATE public.schedule_runs SET status = 'failed', note = 'Import refused whole in pre-validation.',
+      counts = jsonb_build_object('imported', 0, 'updated', 0, 'skipped', 0, 'conflicts', 0, 'errors', n_errors),
+      payload = jsonb_build_object('results', results), processed_at = now()
+     WHERE id = run.id RETURNING * INTO run;
+    PERFORM public.ext_audit('schedule_import_apply', 'schedule_run', run.id::text, NULL,
+      jsonb_build_object('provider', v_provider, 'project_key', v_project, 'status', run.status, 'counts', run.counts), btrim(p_reason));
+    RETURN jsonb_build_object('run_id', run.id, 'provider', v_provider, 'project_key', v_project,
+      'status', run.status, 'counts', run.counts, 'results', results);
+  END IF;
   FOR task IN SELECT * FROM jsonb_array_elements(COALESCE(p_json->'tasks', '[]'::jsonb)) LOOP
     BEGIN
       v_entity := COALESCE(NULLIF(lower(btrim(task->>'entity_type')), ''), 'task');

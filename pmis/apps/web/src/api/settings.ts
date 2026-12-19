@@ -1049,7 +1049,7 @@ export const useSaveScheduleLink = () => {
 };
 export const useImportSchedule = () => {
   const qc = useQueryClient();
-  return useMutation<{ run_id: string; status: string; counts: Record<string, number> }, ApiError, { tasks: unknown[]; file_ref?: string; reason: string }>({
+  return useMutation<{ run_id?: string; status?: string; mode?: string; provider?: string; project_key?: string; previewed?: number; existing?: number; duplicates?: number; conflicts?: number; imported?: number; counts?: Record<string, number>; items?: { row: number; status: string; external_id: string }[] }, ApiError, { template: 'schedule-import'; version: 1; provider: string; project_key: string; mode?: 'preview' | 'apply'; tasks: unknown[]; file_ref?: string; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/schedule/import', { body }),
     onSettled: () => refresh(qc, 'schedule-links'),
   });

@@ -415,6 +415,10 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [tasksJson, setTasksJson] = useState('');
   const [fileRef, setFileRef] = useState('');
+  const [importProvider, setImportProvider] = useState('ms_project');
+  const [importProject, setImportProject] = useState('');
+  const [importMode, setImportMode] = useState<'preview' | 'apply'>('preview');
+  const [importResult, setImportResult] = useState<Awaited<ReturnType<typeof imp.mutateAsync>> | null>(null);
   const [exportPayload, setExportPayload] = useState<string | null>(null);
   if (!links.data) return <QueryFallback queries={[links]} testid="schedule-links-loading" />;
   return (
@@ -472,18 +476,32 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
         </ul>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>{t('extint.import')}</button>
+        <button className="btn btn-secondary" onClick={() => { setImportMode('preview'); setImportOpen(true); }}>{t('ui.preview')}</button>
+        <button className="btn btn-secondary" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import')}</button>
         <button className="btn btn-secondary" onClick={() => setExportOpen(true)}>{t('extint.export')}</button>
       </div>
       {imp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(imp.error, t)}</p>}
       {exp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(exp.error, t)}</p>}
-      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={t('extint.import')} testid="extint-schedule-import" onSubmit={async (reason) => {
+      {importResult && (
+        <div className="mt-2 text-sm" role="status" data-testid="extint-schedule-import-result">
+          <p>{importResult.provider} · {importResult.project_key} · {importResult.mode} · {importResult.status ?? ''}</p>
+          <p>{t('ui.preview')}: {importResult.previewed ?? 0} · {importResult.existing ?? 0} · {t('registers.duplicate')}: {importResult.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {importResult.conflicts ?? 0}</p>
+          {(importResult.items ?? []).length > 0 && (<ul className="mt-1 list-disc ps-5">{(importResult.items ?? []).map((x) => <li key={x.row}>{x.row}: {x.external_id} · {x.status}</li>)}</ul>)}
+        </div>
+      )}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import')} testid="extint-schedule-import" onSubmit={async (reason) => {
         let tasks: unknown[];
         try { tasks = JSON.parse(tasksJson || '[]') as unknown[]; } catch { throw new Error('Invalid JSON'); }
-        await imp.mutateAsync({ tasks, file_ref: fileRef || undefined, reason });
+        setImportResult(await imp.mutateAsync({ template: 'schedule-import', version: 1, provider: importProvider, project_key: importProject, mode: importMode, tasks, file_ref: fileRef || undefined, reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
       }}>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.schedule_provider')}</span>
+          <select className="input w-full" value={importProvider} onChange={(e) => setImportProvider(e.target.value)}>
+            <option value="ms_project">{t('extint.provider_ms_project')}</option><option value="p6">{t('extint.provider_p6')}</option>
+          </select></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.project_key')}</span>
+          <input className="input w-full" value={importProject} onChange={(e) => setImportProject(e.target.value)} required /></label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.tasks_json')}</span>
           <textarea className="input w-full" rows={6} value={tasksJson} onChange={(e) => setTasksJson(e.target.value)} />

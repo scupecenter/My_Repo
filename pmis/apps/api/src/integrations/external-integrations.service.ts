@@ -130,7 +130,10 @@ const scheduleLinkBody = z.object({
   reason,
 }).strict();
 const scheduleImportBody = z.object({
-  // preview classifies the file (new / duplicate / rejected) and writes nothing; apply writes once.
+  template: z.literal('schedule-import'),
+  version: z.literal(1),
+  provider: z.enum(['ms_project', 'p6']),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
   mode: z.enum(['preview', 'apply']).default('apply'),
   tasks: z.array(z.object({
     external_id: z.string().trim().min(1).max(512),
@@ -166,15 +169,6 @@ const calendarPullBody = z.object({
   reason,
 }).strict();
 
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
-const notifyBody = z.object({
-  event_type: z.enum(NOTIFY_EVENTS),
-  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
-  local_id: z.string().trim().min(1).max(200).optional(),
-  title: z.string().trim().min(1).max(300),
-  text: z.string().trim().max(2000).default(''),
-  reason,
-}).strict();
 
 
 const PUBLIC_LIMIT = 120;
@@ -1047,53 +1041,42 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
   }
 
-  /** Applies a provider schedule: links are upserted and the linked tasks' planned dates are written.
-   *  mode=preview writes nothing: it classifies the file against itself and the stored links
-   *  (new / duplicate / conflict) so an admin sees the result before anything is applied.
-   *  mode=apply drops exact duplicates inside the file, so re-applying the same file is one
-   *  upsert per external task, never two. */
+  /** System template only: identity/provider/project must match the stored setting or the whole
+   *  file is refused. Preview classifies new/existing/duplicate/conflict writing nothing; apply
+   *  refuses whole on any conflict (no partial), SQL pre-validates every row before any write. */
   async importSchedule(raw: unknown): Promise<Json> {
     const b = parse(scheduleImportBody, raw);
     const { provider, projectKey } = await this.scheduleSetting();
-    const seen = new Map<string, string>();
-    const tasks: typeof b.tasks = [];
-    const items: Json[] = [];
-    let duplicates = 0;
-    let conflicts = 0;
+    if (b.provider !== provider || b.project_key !== projectKey) {
+      throw problems.validation([{ path: '/provider', code: 'invalid', message: 'The file belongs to another schedule provider or project; nothing was applied.' }]);
+    }
+    const stored = await this.listScheduleLinks();
+    const storedLinks = ((stored.items as Json[]) ?? []).map((l) => ({
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
+    }));
+    const seen = new Map<string, string>(); const tasks: typeof b.tasks = []; const items: Json[] = [];
+    let duplicates = 0; let conflicts = 0;
     for (let i = 0; i < b.tasks.length; i += 1) {
       const task = b.tasks[i]!;
       const pairing = `${task.entity_type ?? ''}\u0000${task.local_id ?? ''}`;
       const prior = seen.get(task.external_id);
-      if (prior !== undefined && prior === pairing) {
-        duplicates += 1;
-        items.push({ row: i + 1, status: 'duplicate', external_id: task.external_id });
-        continue;
+      const sameExternal = storedLinks.find((l) => l.external_id === task.external_id);
+      const sameLocal = task.local_id ? storedLinks.find((l) => l.entity_type === (task.entity_type ?? 'task') && l.local_id === task.local_id) : undefined;
+      if (prior !== undefined && prior === pairing) { duplicates += 1; items.push({ row: i + 1, status: 'duplicate', external_id: task.external_id }); continue; }
+      if (prior !== undefined || (sameExternal && task.local_id && sameExternal.local_id !== task.local_id) || (sameLocal && sameLocal.external_id !== task.external_id)) {
+        conflicts += 1; items.push({ row: i + 1, status: 'conflict', external_id: task.external_id }); continue;
       }
-      if (prior !== undefined) {
-        conflicts += 1;
-        items.push({ row: i + 1, status: 'conflict', external_id: task.external_id });
-        continue;
-      }
-      seen.set(task.external_id, pairing);
-      tasks.push(task);
-      items.push({ row: i + 1, status: 'new', external_id: task.external_id });
+      seen.set(task.external_id, pairing); tasks.push(task);
+      items.push({ row: i + 1, status: sameExternal ? 'existing' : 'new', external_id: task.external_id });
     }
-    if (b.mode === 'preview') {
-      const stored = await this.listScheduleLinks();
-      const storedIds = new Set(((stored.items as Json[]) ?? []).map((l) => String(l.external_id ?? '')));
-      for (const item of items) {
-        if (item.status === 'new' && storedIds.has(String(item.external_id))) item.status = 'existing';
-      }
-      return {
-        mode: 'preview', provider, project_key: projectKey,
-        previewed: items.filter((x) => x.status === 'new').length,
-        existing: items.filter((x) => x.status === 'existing').length,
-        duplicates, conflicts, items,
-      };
-    }
+    const classified = { template: b.template, version: b.version, provider, project_key: projectKey,
+      previewed: items.filter((x) => x.status === 'new').length, existing: items.filter((x) => x.status === 'existing').length,
+      duplicates, conflicts, items };
+    if (b.mode === 'preview') return { ...classified, mode: 'preview' };
+    if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
     const payload = { ...b, tasks, provider, project_key: projectKey };
     const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
-    return { ...applied, mode: 'apply', duplicates, conflicts, items };
+    return { ...applied, ...classified, mode: 'apply' };
   }
 
   /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */

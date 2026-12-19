@@ -30,7 +30,7 @@ describe('project schedule sync integration (9622)', () => {
   it('off refuses import and export; enabling needs a provider and a project key; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/schedule/import',
-      { tasks: [], reason })).status).toBe(403);
+      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [], reason })).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/external/schedule/export',
       { reason })).status).toBe(403);
 
@@ -61,15 +61,21 @@ describe('project schedule sync integration (9622)', () => {
 
   it('import counts a task with no local record as an error and does not abort; export returns the payload when no provider API is set', async () => {
     const { api } = await adminApi(app, db);
+    expect((await api.call('post', '/settings/integrations/external/schedule/import',
+      { template: 'other', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [], reason })).status).toBe(422);
+    expect((await api.call('post', '/settings/integrations/external/schedule/import',
+      { template: 'schedule-import', version: 1, provider: 'ms_project', project_key: 'SHAM_P6', tasks: [], reason })).status).toBe(422);
+    expect((await api.call('post', '/settings/integrations/external/schedule/import',
+      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'OTHER', tasks: [], reason })).status).toBe(422);
     const imported = await api.call('post', '/settings/integrations/external/schedule/import',
-      { tasks: [{ external_id: 'EXT-1', entity_type: 'task', local_id: UNKNOWN_ID, planned_start: '2026-12-14' }], reason });
+      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [{ external_id: 'EXT-1', entity_type: 'task', local_id: UNKNOWN_ID, planned_start: '2026-12-14' }], reason });
     expect(imported.status).toBe(200);
     expect(imported.body.run_id).toBeTruthy();
     expect(imported.body.counts.errors).toBe(1);
     expect(imported.body.counts.imported).toBe(0);
     // Preview writes nothing and classifies duplicates/conflicts inside the file.
     const preview = await api.call('post', '/settings/integrations/external/schedule/import', {
-      mode: 'preview',
+      template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', mode: 'preview',
       tasks: [
         { external_id: 'EXT-PREV', entity_type: 'task', local_id: UNKNOWN_ID },
         { external_id: 'EXT-PREV', entity_type: 'task', local_id: UNKNOWN_ID },
@@ -98,5 +104,21 @@ describe('project schedule sync integration (9622)', () => {
     expect(exported.body.payload.provider).toBe('p6');
     expect(exported.body.payload.project_key).toBe('SHAM_P6');
     expect(exported.body.payload.tasks).toEqual([]);
+  });
+
+  it('MS Project independently: preview classifies, conflicting apply refused whole, no partial', async () => {
+    const { api } = await adminApi(app, db);
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(200);
+    const file = { template: 'schedule-import', version: 1, provider: 'ms_project', project_key: 'SHAM_MSP',
+      tasks: [{ external_id: 'MSP-1', entity_type: 'task', local_id: UNKNOWN_ID }, { external_id: 'MSP-1', entity_type: 'site', local_id: UNKNOWN_ID }], reason };
+    const preview = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'preview' });
+    expect(preview.body.provider).toBe('ms_project'); expect(preview.body.conflicts).toBe(1);
+    const applied = await api.call('post', '/settings/integrations/external/schedule/import', { ...file, mode: 'apply' });
+    expect(applied.body.status).toBe('refused'); expect(applied.body.imported).toBe(0);
+    const links = await api.call('get', '/settings/integrations/external/schedule/links');
+    expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === 'MSP-1')).toBe(false);
+    expect((await api.call('post', '/settings/integrations/external/schedule/import',
+      { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [], reason })).status).toBe(422);
   });
 });
