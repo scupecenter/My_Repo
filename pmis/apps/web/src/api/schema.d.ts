@@ -4,6 +4,25 @@
  */
 
 export interface paths {
+    "/dashboard/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exceptions and Alerts (0.15.7215)
+         * @description PX-06 and DB-05. Area, Indicator, Base, Count and the percent of the base, exceptions only (a zero count is not listed). Sites On Hold and Cancelled, open and aged issues, permits expiring and expired, contracts expiring (needs the contractors view) and the data quality count (only when the data quality check is switched on). The windows (expiry 30 days, aged 30 days) are returned in `rules`. The caller's own regions apply. Read only.
+         */
+        get: operations["getDashboardExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/me/notification-prefs": {
         parameters: {
             query?: never;

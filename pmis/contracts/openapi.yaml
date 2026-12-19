@@ -683,6 +683,43 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /dashboard/exceptions:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardExceptions
+      summary: Exceptions and Alerts (0.15.7215)
+      description: |
+        PX-06 and DB-05. Area, Indicator, Base, Count and the percent of the base, exceptions only (a zero count is not listed). Sites On Hold and Cancelled, open and aged issues, permits expiring and expired, contracts expiring (needs the contractors view) and the data quality count (only when the data quality check is switched on). The windows (expiry 30 days, aged 30 days) are returned in `rules`. The caller's own regions apply. Read only.
+      responses:
+        '200':
+          description: The exception rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules, items]
+                properties:
+                  rules:
+                    type: object
+                    required: [expiry_days, aged_days]
+                    properties:
+                      expiry_days: {type: integer}
+                      aged_days: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, area, indicator, base, count, pct, link]
+                      properties:
+                        key: {type: string}
+                        area: {type: string}
+                        indicator: {type: string}
+                        base: {type: integer}
+                        count: {type: integer}
+                        pct: {type: [number, 'null']}
+                        link: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /me/notification-prefs:
     get:
       tags: [notifications]
