@@ -29,6 +29,7 @@ export const dashboardSettingsPutSchema = z
     // 0.15.2775 (migration 2775): optional; absent keeps the stored value
     ops_stale_days: z.number().int().min(1).max(365).optional(),
     invoice_due_soon_days: z.number().int().min(0).max(365).optional(),
+    permit_expiring_days: z.number().int().min(0).max(365).optional(),
   })
   .strict();
 
