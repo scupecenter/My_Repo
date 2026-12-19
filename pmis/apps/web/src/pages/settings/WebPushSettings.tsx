@@ -6,11 +6,13 @@ import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
+import { VapidKeyGenerator } from './VapidKeyGenerator';
+
 /**
- * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment. Migrations 9623/12225 add the COMPLETE dormant VAPID settings surface
- * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
- * Nothing is activated here: web push stays dormant until the activation gate is lifted.
+ * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. The VAPID public/private keys and
+ * subject are entered here (private key sealed write-only), or generated in the admin's browser below, which
+ * fills the public/private fields; switching them on and saving activates web push at once (migrations
+ * 12225/12412), with no server file and no restart. OFF by default.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
@@ -26,13 +28,18 @@ export function WebPushSettings() {
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [generated, setGenerated] = useState(false);
+  const [enabledTouched, setEnabledTouched] = useState(false);
   // Seed the form once from the stored values: adjusting state during render is the
   // React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
     setSeeded(true);
-    setPublicKey(String(stored.data.config.public_key ?? ''));
-    setSubject(String(stored.data.config.subject ?? ''));
-    setEnabled(stored.data.enabled);
+    // A pair generated before the stored values arrive must not be split by seeding:
+    // the stored public key never overwrites the generated one, and a subject or
+    // switch the admin already set is kept.
+    if (!generated) setPublicKey(String(stored.data.config.public_key ?? ''));
+    setSubject((s) => s || String(stored.data.config.subject ?? ''));
+    if (!enabledTouched) setEnabled(stored.data.enabled);
   }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
@@ -45,6 +52,9 @@ export function WebPushSettings() {
   return (
     <div className="space-y-4" data-testid="settings-web-push">
       <div><h2 className="font-bold">{t('wps.title')}</h2><p className="text-sm text-mute">{t('wps.note')}</p></div>
+      {/* Disabled until the stored settings arrive: before that, hasExisting is unknown,
+          so generating could replace stored keys without the replacement confirmation. */}
+      <VapidKeyGenerator disabled={!stored.data} hasExisting={Boolean(stored.data?.has_secret || (publicKey && !generated))} onGenerated={(pair) => { setGenerated(true); setPublicKey(pair.publicKey); setPrivateKey(pair.privateKey); setChecked(false); setClearSecret(false); }} />
       <p className={`card max-w-xl p-3 text-sm ${d.enabled ? '' : 'border-warn'}`} data-testid={d.enabled ? 'wps-on' : 'wps-off'}>{d.enabled ? t('wps.on') : t('wps.off')}</p>
       <dl className="grid max-w-xl grid-cols-2 gap-2">
         <div className="card p-3" data-testid="wps-browsers"><dt className="text-sm text-mute">{t('wps.browsers')}</dt><dd className="text-xl font-bold">{d.subscriptions}</dd></div>
@@ -68,7 +78,7 @@ export function WebPushSettings() {
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => { setEnabledTouched(true); setEnabled(e.target.checked); }} />
           {t('wps.enabled')}
         </label>
         {stored.data?.has_secret && (
