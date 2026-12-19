@@ -55,12 +55,23 @@ DECLARE s jsonb;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO s FROM public.settings WHERE key = 'trust.settings';
-  RETURN coalesce(s, '{"version":0,"enabled":false}'::jsonb);
+  -- Projection, never the stored object whole: only the known non-secret
+  -- activation keys are ever returned, so no secret can be displayed here.
+  RETURN jsonb_build_object(
+    'version', coalesce((s ->> 'version')::int, 0),
+    'enabled', coalesce((s ->> 'enabled')::boolean, false),
+    'evidence_retention_days', coalesce((s ->> 'evidence_retention_days')::int, 3650),
+    'anchor_period_days', coalesce((s ->> 'anchor_period_days')::int, 1),
+    'verify_public', coalesce((s ->> 'verify_public')::boolean, false),
+    'exception_max_days', coalesce((s ->> 'exception_max_days')::int, 30),
+    'channels', jsonb_build_object(
+      'in_app', coalesce((s -> 'channels' ->> 'in_app')::boolean, true),
+      'email', coalesce((s -> 'channels' ->> 'email')::boolean, false)));
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_trust_settings(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; v int; nxt jsonb;
+DECLARE cur jsonb; v int; nxt jsonb; kk text;
 BEGIN
   IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'trust settings: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -71,17 +82,35 @@ BEGIN
   IF jsonb_typeof(p_config -> 'enabled') IS DISTINCT FROM 'boolean' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/enabled', 'invalid', 'true or false; activation is explicit, never assumed.'))); END IF;
   IF coalesce((p_config ->> 'anchor_period_days')::int, 0) NOT BETWEEN 1 AND 365 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/anchor_period_days', 'invalid', '1 to 365 days.'))); END IF;
   IF p_config ? 'verify_public' AND jsonb_typeof(p_config -> 'verify_public') IS DISTINCT FROM 'boolean' THEN PERFORM public.wf_err('validation_failed'); END IF;
+  -- Whitelist, like admin_save_signoff_settings: an unknown key (a provider
+  -- secret above all) is refused, never stored in this non-secret setting
+  -- and never echoed by trust_settings_json or the audit copy below.
+  FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
+    IF kk NOT IN ('enabled', 'evidence_retention_days', 'anchor_period_days', 'verify_public', 'exception_max_days', 'channels') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.')));
+    END IF;
+  END LOOP;
   IF p_config ? 'channels' AND (jsonb_typeof(p_config -> 'channels') <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_config -> 'channels') k WHERE k NOT IN ('in_app', 'email'))) THEN PERFORM public.wf_err('validation_failed'); END IF;
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_config -> 'channels') k WHERE k NOT IN ('in_app', 'email'))
+     OR EXISTS (SELECT 1 FROM jsonb_each(p_config -> 'channels') e WHERE jsonb_typeof(e.value) <> 'boolean')) THEN PERFORM public.wf_err('validation_failed'); END IF;
   PERFORM 1 FROM public.settings WHERE key = 'trust.settings' FOR UPDATE;
   SELECT value INTO cur FROM public.settings WHERE key = 'trust.settings';
   v := coalesce((cur ->> 'version')::int, 0);
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  nxt := (p_config - 'version') || jsonb_build_object('version', v + 1);
+  nxt := jsonb_build_object(
+    'version', v + 1,
+    'enabled', p_config -> 'enabled',
+    'evidence_retention_days', (p_config ->> 'evidence_retention_days')::int,
+    'anchor_period_days', (p_config ->> 'anchor_period_days')::int,
+    'verify_public', coalesce((p_config ->> 'verify_public')::boolean, false),
+    'exception_max_days', (p_config ->> 'exception_max_days')::int,
+    'channels', jsonb_build_object(
+      'in_app', coalesce((p_config -> 'channels' ->> 'in_app')::boolean, true),
+      'email', coalesce((p_config -> 'channels' ->> 'email')::boolean, false)));
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('trust.settings', nxt, 'Trust core settings (12312).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
-  PERFORM public.log_audit_write('trust_settings_update', 'setting', 'trust.settings', cur - 'version', nxt - 'version', btrim(p_reason));
+  PERFORM public.log_audit_write('trust_settings_update', 'setting', 'trust.settings', (public.trust_settings_json() - 'version'), nxt - 'version', btrim(p_reason));
   RETURN nxt;
 END $$;
 

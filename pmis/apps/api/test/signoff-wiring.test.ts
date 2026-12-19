@@ -30,4 +30,10 @@ describe("ENG-15 sign-off", () => {
   it('the classes are registered in the app module', () => {
     for (const c of ["SignoffController", "SignoffService"]) expect(appModule, `${c} is not in app.module.ts`).toContain(c);
   });
+
+  it('trust activation settings are whitelisted and projected, never a secret store', () => {
+    expect(sql).toContain("kk NOT IN ('enabled', 'evidence_retention_days', 'anchor_period_days', 'verify_public', 'exception_max_days', 'channels')");
+    expect(sql).not.toContain("nxt := (p_config - 'version')");
+    expect(sql).not.toContain("RETURN coalesce(s, '{\"version\":0,\"enabled\":false}'::jsonb)");
+  });
 });
