@@ -12,7 +12,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -127,6 +127,20 @@ export class ExternalIntegrationsService {
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /**
+   * Release publish transport (9991): pinned https only — the target was
+   * resolved once and every address validated public, redirects are never
+   * followed, so the sealed secret cannot be steered to a private/internal
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   */
+  private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
+    (target, secret, body) => requestPinnedHttps(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body,
+      timeoutMs: 10_000,
+    });
 
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
@@ -571,8 +585,9 @@ export class ExternalIntegrationsService {
    * Release publishing (activation card 11): when the release integration is
    * enabled, marking a release released actually publishes it to the
    * admin-configured endpoint (base_url + push_path, default /releases) with
-   * the sealed secret as bearer, after the same public-address check the
-   * outbound webhooks use. Fail-closed: a provider refusal or failure keeps
+   * the sealed secret as bearer, over the pinned transport the outbound
+   * webhooks use (resolve once, public addresses only, no redirects).
+   * Fail-closed: a provider refusal or failure keeps
    * the release unreleased (nothing is saved), and neither the secret nor the
    * provider body is echoed. Disabled means internal release management
    * only, with no external call, and so does the enabled-by-default card
@@ -600,34 +615,28 @@ export class ExternalIntegrationsService {
       });
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/releases'}`;
-    const bad = await checkWebhookUrl(url);
-    if (bad) {
-      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${bad}` }]);
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${resolved.error}` }]);
     }
-    let res: Response;
+    let status: number;
     try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-        body: JSON.stringify({
-          event_type: 'release_published', id: id ?? null, name: b.name,
-          version_label: b.version_label, status: b.status,
-          target_date: b.target_date ?? null, notes: b.notes,
-          system_name: (s.config.system_name as string) ?? null,
-        }),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
+      status = await this.releaseTransport(resolved.target, s.secret, JSON.stringify({
+        event_type: 'release_published', id: id ?? null, name: b.name,
+        version_label: b.version_label, status: b.status,
+        target_date: b.target_date ?? null, notes: b.notes,
+        system_name: (s.config.system_name as string) ?? null,
+      }));
     } catch {
       throw problems.validation([{
         path: '/status', code: 'invalid',
         message: 'Release provider could not be reached; the release was not marked released.',
       }]);
     }
-    if (!res.ok) {
+    if (status < 200 || status >= 300) {
       throw problems.validation([{
         path: '/status', code: 'invalid',
-        message: `Release provider answered ${res.status}; the release was not marked released.`,
+        message: `Release provider answered ${status}; the release was not marked released.`,
       }]);
     }
   }

@@ -106,7 +106,7 @@ export function IntegrationFramework() {
     queryFn: () => api.get<{ items: Connection[] }>('/settings/integrations/connections'),
   });
   const [form, setForm] = useState({
-    key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/',
+    key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '',
   });
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
@@ -118,6 +118,7 @@ export function IntegrationFramework() {
       config: {
         ...(form.base_url ? { base_url: form.base_url } : {}),
         ...(form.test_path ? { test_path: form.test_path } : {}),
+        ...(form.auth_header.trim() ? { auth_header: form.auth_header.trim() } : {}),
         ...(form.client_id ? { client_id: form.client_id } : {}),
         ...(form.authorize_url ? { authorize_url: form.authorize_url } : {}),
         ...(form.token_url ? { token_url: form.token_url } : {}),
@@ -185,6 +186,7 @@ export function IntegrationFramework() {
           </select>
         </label>
         {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
+        {form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}
         {form.auth_type === 'oauth2' && <>{field(t('intfw.client_id'), 'client_id')}{field(t('intfw.authorize'), 'authorize_url')}{field(t('intfw.token'), 'token_url')}{field(t('intfw.redirect'), 'redirect_uri')}{field(t('intfw.scopes'), 'scopes')}</>}
         {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.reason'), 'reason')}
         <label className="flex items-center gap-2 text-sm">

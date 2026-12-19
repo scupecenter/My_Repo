@@ -17664,6 +17664,7 @@
     "auth": "نوع المصادقة",
     "base": "الرابط الأساسي (https)",
     "test_path": "مسار الاختبار",
+    "auth_header": "ترويسة مفتاح API (فارغ = Authorization Bearer)",
     "client_id": "معرّف عميل OAuth",
     "authorize": "رابط التفويض",
     "token": "رابط الرمز",

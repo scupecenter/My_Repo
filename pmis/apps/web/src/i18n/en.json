@@ -17530,6 +17530,7 @@
     "auth": "Auth type",
     "base": "Base URL (https)",
     "test_path": "Test path",
+    "auth_header": "API key header (blank = Authorization Bearer)",
     "client_id": "OAuth client ID",
     "authorize": "Authorize URL",
     "token": "Token URL",
