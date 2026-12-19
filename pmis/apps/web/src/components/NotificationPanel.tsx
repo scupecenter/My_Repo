@@ -1,4 +1,3 @@
-import { PANEL_W } from '@/lib/popoverWidth';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { useQueryClient } from '@tanstack/react-query';

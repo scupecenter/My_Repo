@@ -2,7 +2,7 @@ import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePutUiLogo, useSetUiIdentity, useSetUiProductName, useUiProductName, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
+import { usePutUiLogo, useSetUiIdentity, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
@@ -100,7 +100,6 @@ export function Identity() {
         <h2 className="font-bold">{t('identity.title')}</h2>
         <p className="text-sm text-mute">{t('identity.note')}</p>
       </div>
-      <ProductNameCard canEdit={!ro} />
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('identity.default')}</legend>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('identity.default')}>
