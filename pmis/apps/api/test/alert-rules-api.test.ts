@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { type Actor, actor, plainAdmin } from './wf-helpers';
+import { type Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * Migration 0342: the HTTP surface of the alert-rules Settings screen (the engine itself is covered in alert-rules.test.ts). The catalogue
@@ -131,5 +131,120 @@ describe('alert-rules routes (0342)', () => {
     expect(deleted.body).toMatchObject({ deleted: true });
     const rows = await q<{ action: string }>(db, `SELECT action FROM audit_log WHERE entity_id = $1 AND action LIKE 'deviation_alert%' ORDER BY id`, [id]);
     expect(rows.map((r) => r.action)).toEqual(['deviation_alert_settings_save', 'deviation_alert_tested', 'deviation_alert_delete']);
+  });
+
+  it('DIRECT-ACT-49 engine scope: project A fires, project B and no project never do (threshold, metric, gates, benefits, pending/cooldown/link)', async () => {
+    const tag = Date.now().toString(36);
+    const projA = (await db.query(`INSERT INTO projects (code, name_en) VALUES ($1, 'deviation A') RETURNING id`, [`D49A${tag}`.toUpperCase()])).rows[0].id as string;
+    const projB = (await db.query(`INSERT INTO projects (code, name_en) VALUES ($1, 'deviation B') RETURNING id`, [`D49B${tag}`.toUpperCase()])).rows[0].id as string;
+    const siteA1 = await makeSite(db, 5, { prefix: 'D49' });
+    const siteA2 = await makeSite(db, 5, { prefix: 'D49' });
+    const siteB = await makeSite(db, 5, { prefix: 'D49' });
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = ANY($2::uuid[])`, [projA, [siteA1.id, siteA2.id]]);
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projB, siteB.id]);
+
+    const mk = async (code: string, kind: string, params: Record<string, unknown>, projectId: string | null) => {
+      const created = await admin.api.call('post', PATH, {
+        code, kind, params, audience: { type: 'system_admin' },
+        title_en: `D49 ${code} {{value}}`, title_ar: `D49 ${code} {{value}}`,
+        body_en: `D49 ${code} fired {{value}}`, body_ar: `D49 ${code} {{value}}`,
+        link: '/reports/library', enabled: true, reason: 'Deviation A/B rule',
+      });
+      expect(created.status).toBe(201);
+      const id = created.body.id as string;
+      if (projectId) {
+        const scoped = await admin.api.call('put', `${PATH}/${id}/deviation-scope`, {
+          project_id: projectId, exception_report_key: 'exception', notification_type: 'alert_rule', reason: 'Scope deviation rule',
+        });
+        expect(scoped.status).toBe(200);
+        expect(String(scoped.body.link)).toContain(`project_id=${projectId}`);
+      }
+      return id;
+    };
+    const hits = async (id: string) =>
+      (await db.query(`SELECT target FROM report_alert_hits WHERE rule = $1 ORDER BY fired_at`, [id])).rows as { target: string }[];
+    const fires = async (id: string) =>
+      Number((await db.query(`SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1`, [id])).rows[0].n);
+
+    // threshold: A has 2 sites (gt 1 fires), B has 1 (never), unscoped never
+    const thr = { source: 'sites', metric: 'count', op: 'gt', value: 1, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' };
+    const thrA = await mk(`dev49-thr-a-${tag}`, 'report_threshold', thr, projA);
+    const thrB = await mk(`dev49-thr-b-${tag}`, 'report_threshold', thr, projB);
+    const thrNone = await mk(`dev49-thr-none-${tag}`, 'report_threshold', thr, null);
+    expect(Number((await db.query(`SELECT report_threshold_measure('sites', 'count', $1::uuid) AS m`, [projA])).rows[0].m)).toBe(2);
+    expect(Number((await db.query(`SELECT report_threshold_measure('sites', 'count', $1::uuid) AS m`, [projB])).rows[0].m)).toBe(1);
+    expect((await db.query(`SELECT report_threshold_measure('sites', 'count') AS m`)).rows[0].m).toBeNull();
+
+    // PMO metric: the value is read for 'project:<id>' only
+    for (const [proj, value] of [[projA, 10], [projB, 0]] as const) {
+      await db.query(
+        `INSERT INTO pmo_metric_values (scope_key, metric_key, ref_date, value, inputs_hash, project_id)
+         VALUES ($1, 'project_count', CURRENT_DATE, $2, 'dev49', $3)
+         ON CONFLICT (scope_key, metric_key, ref_date) DO UPDATE SET value = EXCLUDED.value, project_id = EXCLUDED.project_id`,
+        [`project:${proj}`, value, proj],
+      );
+    }
+    const met = { metric: 'project_count', op: 'gt', value: 5, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' };
+    const metA = await mk(`dev49-met-a-${tag}`, 'pmo_evm_variance', met, projA);
+    const metB = await mk(`dev49-met-b-${tag}`, 'pmo_evm_variance', met, projB);
+    const metNone = await mk(`dev49-met-none-${tag}`, 'pmo_evm_variance', met, null);
+
+    // gates: one due gate for project A only
+    await db.query(
+      `INSERT INTO pmo_gate_due_dates (gate_key, subject_kind, subject_id, due_date, status, created_by)
+       VALUES ('plan', 'project', $1, CURRENT_DATE, 'open', $2)
+       ON CONFLICT (gate_key, subject_kind, subject_id) DO UPDATE SET due_date = EXCLUDED.due_date, status = 'open'`,
+      [projA, admin.user.id],
+    );
+    const gate = { op: 'gte', value: 1, window_days: 7, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' };
+    const gateA = await mk(`dev49-gate-a-${tag}`, 'pmo_gate_due', gate, projA);
+    const gateB = await mk(`dev49-gate-b-${tag}`, 'pmo_gate_due', gate, projB);
+    const gateNone = await mk(`dev49-gate-none-${tag}`, 'pmo_gate_due', gate, null);
+
+    // benefits: one due review on a site of project A only
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'benefit_reviews', NULL, $1, 5, false, true, 'entry', 1, 2, 0, $2, $3::jsonb)`,
+      [siteA1.id, admin.user.id, JSON.stringify({
+        benefit_id: '00000000-0000-4000-8000-000000000049', review_date: new Date().toISOString().slice(0, 10),
+        next_review_date: new Date().toISOString().slice(0, 10), review_outcome: 'OnTrack', realized_value: 1,
+      })],
+    );
+    const benA = await mk(`dev49-ben-a-${tag}`, 'pmo_benefits_review_due', gate, projA);
+    const benB = await mk(`dev49-ben-b-${tag}`, 'pmo_benefits_review_due', gate, projB);
+    const benNone = await mk(`dev49-ben-none-${tag}`, 'pmo_benefits_review_due', gate, null);
+
+    // pending clocks are keyed by project too
+    const pendA = await mk(`dev49-pend-a-${tag}`, 'report_threshold', { ...thr, value: 0, pending_minutes: 1440 }, projA);
+    const pendB = await mk(`dev49-pend-b-${tag}`, 'report_threshold', { ...thr, value: 0, pending_minutes: 1440 }, projB);
+
+    await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+
+    expect((await hits(thrA)).map((h) => h.target)).toEqual([`project:${projA}:sites`]);
+    expect((await hits(metA)).map((h) => h.target)).toEqual([`project:${projA}:project_count`]);
+    expect((await hits(gateA)).map((h) => h.target)).toEqual([`project:${projA}:gates`]);
+    expect((await hits(benA)).map((h) => h.target)).toEqual([`project:${projA}:benefits`]);
+    for (const id of [thrB, thrNone, metB, metNone, gateB, gateNone, benB, benNone]) {
+      expect(await hits(id)).toEqual([]);
+      expect(await fires(id)).toBe(0);
+    }
+    const pend = async (id: string) =>
+      ((await db.query(`SELECT target FROM report_alert_pending WHERE rule = $1`, [id])).rows as { target: string }[]).map((r) => r.target);
+    expect(await pend(pendA)).toEqual([`project:${projA}:sites`]);
+    expect(await pend(pendB)).toEqual([`project:${projB}:sites`]);
+    // the notification link is the exception report of project A, never B
+    const links = (await db.query(
+      `SELECT DISTINCT link FROM notifications WHERE kind = 'alert_rule' AND link LIKE $1`, [`%project_id=${projA}%`],
+    )).rows as { link: string }[];
+    expect(links.length).toBeGreaterThan(0);
+    for (const l of links) expect(l.link).toContain('report=exception');
+    const linksB = (await db.query(
+      `SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND link LIKE $1 AND title LIKE 'D49 %'`, [`%project_id=${projB}%`],
+    )).rows[0].n;
+    expect(Number(linksB)).toBe(0);
+    // cooldown/dedupe by project: a second run the same day adds no A hit
+    await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    expect(await hits(thrA)).toHaveLength(1);
+    expect(await hits(metA)).toHaveLength(1);
   });
 });
