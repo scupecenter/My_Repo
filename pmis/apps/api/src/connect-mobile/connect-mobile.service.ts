@@ -782,11 +782,17 @@ export class ConnectMobileService {
   async testMobile(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(mobileTestBody, raw);
     await this.stepUp.require(auth);
+    // The branch below is chosen from this fixed list, never from the request value itself: the
+    // authorization is the step-up above plus the settings-admin door in sealedInventory(), and
+    // which entered item to test is the only thing the admin picks.
+    const provider = (['apns', 'fcm', 'google_services', 'ios_signing', 'android_signing', 'build'] as const)
+      .find((p) => p === b.provider);
+    if (!provider) return { provider: b.provider, ok: false, detail: 'Unknown item to test.', checked_at: new Date().toISOString() };
     const inv = await this.sealedInventory();
     const { notifications, release, distribution } = this.featureSettings(inv.features);
     const out = (ok: boolean, detail: string, extra: Record<string, unknown> = {}) =>
-      ({ provider: b.provider, ok, detail, checked_at: new Date().toISOString(), ...extra });
-    if (b.provider === 'apns') {
+      ({ provider, ok, detail, checked_at: new Date().toISOString(), ...extra });
+    if (provider === 'apns') {
       const key = this.unseal('apns', inv.secrets.apns) ?? this.config.mobilePush?.apnsPrivateKey?.trim() ?? null;
       const teamId = String(notifications.apnsTeamId ?? '');
       const keyId = String(notifications.apnsKeyId ?? '');
@@ -805,7 +811,7 @@ export class ConnectMobileService {
       if (r.status === 403) return out(false, 'APNs refused the provider token. Check the Team ID, Key ID and .p8 key.');
       return out(false, `APNs did not answer the test (${r.status || 'unreachable'}). Check the server network and try again.`);
     }
-    if (b.provider === 'fcm') {
+    if (provider === 'fcm') {
       const rawKey = this.unseal('fcm', inv.secrets.fcm) ?? this.config.mobilePush?.fcmServiceAccountJson?.trim() ?? null;
       if (!rawKey) return out(false, 'No FCM service account is entered yet. Enter it first.');
       const account = parseFcmServiceAccount(rawKey);
@@ -825,7 +831,7 @@ export class ConnectMobileService {
           : out(false, 'FCM returned no access token for the service account.');
       } catch { return out(false, 'FCM could not be reached from the server. Check the server network and try again.'); }
     }
-    if (b.provider === 'google_services') {
+    if (provider === 'google_services') {
       const rawFile = this.unseal('google_services', inv.secrets.google_services);
       if (!rawFile) return out(false, 'No google-services.json is entered yet. Enter it first.');
       try {
@@ -844,7 +850,7 @@ export class ConnectMobileService {
           { project_id: projectId, package_name: packageName });
       } catch { return out(false, 'The stored google-services.json cannot be read. Re-enter it.'); }
     }
-    if (b.provider === 'ios_signing') {
+    if (provider === 'ios_signing') {
       const certRaw = this.unseal('ios_certificate', inv.secrets.ios_certificate);
       const profile = this.unseal('ios_profile', inv.secrets.ios_profile);
       if (!certRaw && !profile) return out(false, 'No iOS certificate or provisioning profile is entered yet.');
@@ -863,7 +869,7 @@ export class ConnectMobileService {
           { fingerprint: inspected.fingerprint, certificate_expires_at: inspected.validTo, profile_expires_at: expires });
       } catch { return out(false, 'The stored iOS certificate cannot be opened. Re-enter it with its password.'); }
     }
-    if (b.provider === 'android_signing') {
+    if (provider === 'android_signing') {
       if (!inv.signing_sealed) return out(false, 'No Android signing key is entered yet. Generate or import one first.');
       try {
         const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);
