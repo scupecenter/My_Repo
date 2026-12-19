@@ -13,7 +13,7 @@ import { Card } from "./dashboardBits";
  */
 
 /** The pin state of one card code. */
-export function useCardPin(code: string): { pinned: boolean; toggle: () => void } {
+function useCardPin(code: string): { pinned: boolean; toggle: () => void } {
   const key = cardPinKey(code);
   const { pins, setPins } = usePinList();
   const pinned = pins.includes(key);

@@ -8,13 +8,43 @@
  * may not view is reported missing, never silently dropped.
  */
 
-export const BOARD_PACK_SETTINGS = {
+export interface BoardPackSettings {
+  enabled: boolean;
+  max_sections: number;
+  require_decisions_section: boolean;
+  require_exceptions_section: boolean;
+}
+export const BOARD_PACK_SETTINGS: BoardPackSettings & { labels: { en: string; ar: string } } = {
   enabled: false,
   max_sections: 12,
   require_decisions_section: true,
   require_exceptions_section: true,
   labels: { en: "Board pack", ar: "حزمة مجلس الإدارة" },
-} as const;
+};
+
+/** Stored settings (reports.board_pack) over the defaults, clamped to sane bounds. */
+export function boardPackSettings(raw: unknown): BoardPackSettings {
+  const r = (raw ?? {}) as Partial<BoardPackSettings>;
+  const max = typeof r.max_sections === "number" && Number.isFinite(r.max_sections)
+    ? Math.min(50, Math.max(1, Math.trunc(r.max_sections))) : BOARD_PACK_SETTINGS.max_sections;
+  return {
+    enabled: r.enabled === true,
+    max_sections: max,
+    require_decisions_section: r.require_decisions_section !== false,
+    require_exceptions_section: r.require_exceptions_section !== false,
+  };
+}
+
+/** The sections one pack carries under the settings: the decisions/exceptions
+ *  slot is required only when the admin requires it, and the pack never
+ *  carries more than max_sections sections. */
+export function boardPackSections(cfg: BoardPackSettings): BoardPackSectionDef[] {
+  return BOARD_PACK_SECTIONS
+    .map((s) => s.key === "exceptions"
+      ? { ...s, required: cfg.require_decisions_section || cfg.require_exceptions_section }
+      : s)
+    .slice(0, cfg.max_sections);
+}
 
 export interface BoardPackSectionDef {
   key: string;

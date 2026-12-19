@@ -300,6 +300,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| map_google_key | KEEP | The Google Maps API key, encrypted, one row (migration 9635): a service credential with no site data, kept like the other integration secrets so the map keeps working after a reset. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
@@ -372,6 +373,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
+| field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
 | integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
 | integration_identities | KEEP | ERP linkage (9569): machine identities (hashes only, never secrets) are configuration; a reset revokes nothing. |
 | integration_value_maps | KEEP | ERP linkage (9570): value, currency and unit translations are configuration of the link. |
@@ -427,6 +430,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
 | ai_governance_reviews | KEEP | AI write governance (9661): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
+| ai_ask_sessions | DELETE | Ask memory (9734): a short multi-turn ask session; personal working memory, never configuration - wiped with the notifications part (and on every full reset). The daily ai_ask_memory sweep removes the expired (24 hours after the last turn). Door table, no app grant. |
+| ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
+| ai_semantic_chunks | DELETE | Semantic index (9735): the embeddings chunks (derived data; masked fields omitted and redact[] applied at ingest) - wiped on every reset, rebuilt by the ingestion ticks. Door table, no app grant. |
+| ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
+| ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
@@ -474,6 +482,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
+| commercial_checklist_items | KEEP | Commercial checklist steps of Client Setup (migration 10870): client configuration from sale to operation, no project data. |
+| gis_layers | KEEP | GIS layer definitions (migration 12308): seeded layer configuration the admin edits, kept like the other configuration tables so the map layers survive a reset. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
 | pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
@@ -489,6 +499,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_business_cases | DELETE | PMO business cases and PIR records (11624): operational records. |
+| pmo_ai_drafts | DELETE | AI drafts for business cases, plans and documents (11624): operational records. |
 | pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
 | pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
@@ -497,6 +509,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_maturity_assessments | KEEP | PMO maturity assessments (9795): governance records. |
 | pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
 | pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
+| pmo_business_cases | DELETE | PMO business cases (11720): operational records, deleted with the sites part. |
+| pmo_readiness_assessments | DELETE | PMO readiness assessments (11720): operational records, deleted with the sites part. |
+| pmo_reprioritization_proposals | DELETE | PMO reprioritization proposals (11720): operational records, deleted with the sites part. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
 | project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
@@ -642,6 +657,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
+| report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
 
 ### MIXED
 
@@ -681,6 +697,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
+| attendance_field_links | The explicit task/site/Permit-to-Work/team link of a clock-in (ISDP-07, migration 9957); deleted with the sites part, before the entries it cascades from. |
 | voice_notes | Voice notes on a site, a task or a snag, with their stored audio objects (M-voice, migration 2520); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
@@ -693,8 +710,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
+| gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
+| gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
+| gis_ai_drafts | GIS AI draft reviews (migration 12308): project data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_risk_appetite | Deleted with the sites part | The risk appetite levels and limits (9924). |
+| pmo_risk_reserves | Deleted with the sites part | The contingency and management reserves (9924). |
+| plc_risk_links | Deleted with the sites part | PLC risk links (9924). |
+| plc_risk_exceptions | Deleted with the sites part | PLC risk exceptions (9924). |
+| plc_risk_events | Deleted with the sites part | PLC risk events (9924). |
+| pmo_control_tower_exceptions | Deleted with the sites part | Control-tower exceptions (11721). |
+| pmo_risk_reserve_draws | Deleted with the sites part | The reserve draws (9924). |
 | pmo_evm_control_accounts | Deleted with the sites part | The EVM control accounts (9923). |
 | pmo_evm_periods | Deleted with the sites part | The EVM periods per control account (9923). |
 | pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
@@ -713,12 +741,84 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | attachments | Attachment records; deleted with the sites part. |
 | attachment_downloads | Attachment download register; deleted with the sites part. |
 | label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
+| vendor_support_contracts | Deleted with the sites part | The vendor support contracts (9966). |
+| diagnostics_packages | Deleted with the sites part | The diagnostics package manifests (9966). |
+| offline_packages | Deleted with the sites part | The signed offline install/upgrade packages (9966). |
+| protection_events | KEEP | The protection rejection/tamper log (9968). |
+| installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
+| installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
+| installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
+| installation_setup_steps | KEEP | The setup wizard steps. |
+| installation_backups | Deleted with the sites part | The journal of backup runs. |
+| installation_restores | Deleted with the sites part | The journal of restore drills and restore requests. |
+| installation_audit_exports | KEEP | The sealed audit exports. |
+| installation_audit_seals | KEEP | The periodic audit seals. |
+| support_sla_policies | KEEP | The two SLA plans. |
+| support_cases | Deleted with the sites part | The support cases. |
+| support_case_events | Deleted with the sites part | The events of the support cases. |
+| pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
+| pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
+| pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
+| pmo_demand_projects | Deleted with the sites part | The one project created per accepted demand. |
+| pmo_demand_project_queue | Deleted with the sites part | The demands waiting for the project object. |
+| pmo_gate_decision_deliveries | Deleted with the sites part | The delivery rows of the gate decisions. |
+| pmo_gate_execution_queue | Deleted with the sites part | The kill/hold decisions waiting for manual execution. |
+| pmo_allocations | Deleted with the sites part | The allocations. |
+| pmo_contracts | Deleted with the sites part | The contracts. |
+| pmo_risk_exposure_snapshots | LOG | The risk-exposure snapshots. |
+| pmo_ticks | KEEP | The six scheduled ticks (all off). |
+| pmo_tick_runs | LOG | The tick runs. |
+| pmo_settlements | Deleted with the sites part | The settlements linked to allocations. |
+| pmo_reconciliation_runs | LOG | The scheduled reconciliation runs. |
+| pmo_gate_due_dates | Deleted with the sites part | The gate due dates. |
+| pmo_delegation_limits | Deleted with the sites part | The financial delegation limits (9922). |
+| pmo_tolerances | Deleted with the sites part | The management-by-exception tolerances (9922). |
+| pmo_investment_appraisals | Deleted with the sites part | The NPV/IRR investment appraisals (9922). |
+| pmo_status_reports | Deleted with the sites part | The status reports with the red narrative (9922). |
+| pmo_programmes | KEEP | The programmes (configuration). |
+| pmo_programme_projects | Deleted with the sites part | Which projects sit in which programme. |
+| pmo_project_dependencies | Deleted with the sites part | The cross-project dependencies. |
+| pmo_dependency_impacts | Deleted with the sites part | The propagated impacts of dependencies. |
+| pmo_change_control_boards | KEEP | The change control boards (configuration). |
+| pmo_ccb_members | KEEP | The named members of the change control boards. |
+| pmo_change_requests | Deleted with the sites part | The change requests. |
+| pmo_change_decisions | Deleted with the sites part | The decisions on change requests. |
+| pmo_portfolio_change_log | Deleted with the sites part | The portfolio change log. |
+| pmo_monte_carlo_runs | Deleted with the sites part | The portfolio-level Monte Carlo runs. |
+| pmo_monte_carlo_inputs | Deleted with the sites part | The inputs of the Monte Carlo runs. |
+| pmo_monte_carlo_results | Deleted with the sites part | The stored P50/P80/P95 results of the Monte Carlo runs. |
+| pmo_portfolio_scenarios | Deleted with the sites part | The portfolio scenarios. |
+| pmo_scenario_projects | Deleted with the sites part | The funded projects of the portfolio scenarios. |
+| pmo_optimization_runs | Deleted with the sites part | The optimization runs and their chosen funding. |
+| pmo_capacity_heatmaps | Deleted with the sites part | The four-week capacity heatmaps. |
+| pmo_resource_forecasts | Deleted with the sites part | The future resource forecasts. |
+| pmo_ai_forecasts | Deleted with the sites part | The AI delay and cost forecasts. |
+| pmo_ai_next_actions | Deleted with the sites part | The AI next-best actions. |
+| pmo_ai_assist_calls | Deleted with the sites part | The links from the PMO assistant to ask calls. |
+| pmo_stakeholders | Deleted with the sites part | The stakeholder register. |
+| pmo_communication_plans | Deleted with the sites part | The communication plans. |
+| pmo_communication_items | Deleted with the sites part | The communication items. |
+| pmo_audit_packages | KEEP | The scheduled audit/compliance report packages (evidence). |
+| pmo_audit_package_items | KEEP | The evidence items of the audit packages. |
+| pmo_gate_evidence | Deleted with the sites part | The evidence linked to gates. |
+| pmo_roadmap_items | Deleted with the sites part | The portfolio roadmap items. |
+| pmo_roadmap_scenarios | Deleted with the sites part | The roadmap scenarios (draft date moves). |
+| pmo_roadmap_moves | Deleted with the sites part | The date moves inside roadmap scenarios. |
+| pmo_lessons | Deleted with the sites part | The lessons learned. |
+| pmo_lesson_suggestions | Deleted with the sites part | The auto-suggested lessons. |
+| pmo_portal_grants | Deleted with the sites part | The executive/funder portal grants. |
 | baseline_entries | Baseline dates per site. |
+| pmo_wiring_checks | The PMO wiring verification journal (migration 9614): deleted with the sites part. |
+| pmo_connectors | The PMO connector registry (migration 9614): deleted with the sites part; reseeds itself on the next read or write. |
 | report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | pmo_wbs_dependencies | WBS dependencies between work packages. |
 | pmo_wbs_nodes | WBS work packages per site. |
+| rollout_plans | Rollout plan versions per project (9799); deleted with the sites part. |
+| rollout_plan_lines | Staged network-planning lines with generated task/WBS links (9799); deleted with the sites part, before the plans. |
+| rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
+| rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
@@ -729,7 +829,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
-| hlc_records | HLC register. |
+| hlc_records | fiber register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
@@ -753,6 +853,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_site_overrides | Document "not required" per site. |
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
+| client_import_runs | Client Setup migration/import runs (migration 10870); they go with the imports part. |
+| client_import_rows | Staged rows of the Client Setup import runs; they follow their run. |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
@@ -773,6 +875,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | pmo_report_runs | Runs of the scheduled PMO reports (migration 9649): report outputs, deleted with the sites part. |
+| pmo_pack_versions | Recorded versions and archive snapshots of the scheduled PMO packs (migration 10300, classified in 9983): project data, deleted with the sites part. |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
@@ -862,4 +965,13 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_control_tower_exceptions (11721) are records: DELETE with project data; pmo.predictive_control setting KEEP.
+- pmo_business_cases, pmo_readiness_assessments, pmo_workforce_plan and pmo_reprioritization_proposals (11720) are records: DELETE with project data; pmo.governance setting KEEP.
+
+- `plc22_initiation_packages`, `plc22_initiation_assignments`,
+  `plc22_steering_committees`, `plc22_steering_members`,
+  `plc22_steering_meetings`, `plc22_steering_attendance`, `plc22_steering_votes`,
+  `plc22_initiation_decisions` and `plc22_initiation_ai_drafts` (12083) are
+  project records: DELETE with project data, children before parents;
+  initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.

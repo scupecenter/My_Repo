@@ -13,10 +13,12 @@ const EXACT: Record<string, string> = {
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
+  "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
   "Due date": "t_due_date",
   "Overdue": "t_overdue",
   "Overdue escalation": "t_overdue_escalation",
+  "Ethics escalation: ": "t_ethics_escalation",
   "Test notification": "t_test_notification",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
@@ -100,7 +102,12 @@ const EXACT: Record<string, string> = {
   "Allocation released": "t_allocation_released",
   "Allocation cancelled": "t_allocation_cancelled",
   "Allocation resolved": "t_allocation_resolved",
-  "External channel": "t_external_channel"
+  "External channel": "t_external_channel",
+  "Your Permit to Work is": "t_your_permit_to_work_is",
+  "A Permit to Work is": "t_a_permit_to_work_is",
+  "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
+  "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
 };
 
 const PATTERNS: [RegExp, string][] = [
@@ -123,6 +130,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Demand (.+)$/, 'p_demand_assignment'],
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
+  [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
 ];
 

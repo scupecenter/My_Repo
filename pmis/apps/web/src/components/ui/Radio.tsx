@@ -1,30 +1,14 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { ChoiceField, type ChoiceFieldProps } from './ChoiceField';
 
-/** Adapted Primer foundation: the one radio, and a group of them. Native radio semantics
+/** Adapted Carbon foundation: the one radio, and a group of them. Native radio semantics
  *  (one tab stop, arrow keys move within the group); the group is a fieldset with a legend. */
-export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'children'> {
-  label?: ReactNode;
-  description?: ReactNode;
+function Radio(props: ChoiceFieldProps) {
+  return <ChoiceField type="radio" {...props} />;
 }
 
-export function Radio({ label, description, className = '', id, ...rest }: RadioProps) {
-  const auto = useId();
-  const descId = description ? `${id ?? auto}-d` : undefined;
-  return (
-    <label className={['ui-check', rest.disabled ? 'opacity-60' : 'cursor-pointer', className].filter(Boolean).join(' ')}>
-      <input {...rest} id={id} type="radio" aria-describedby={descId} className="ui-check-box" />
-      {(label !== undefined || description) && (
-        <span className="min-w-0">
-          {label !== undefined && <span className="font-semibold">{label}</span>}
-          {description && <span id={descId} className="block text-xs text-mute">{description}</span>}
-        </span>
-      )}
-    </label>
-  );
-}
-
-export interface RadioOption { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean }
-export interface RadioGroupProps {
+interface RadioOption { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean }
+interface RadioGroupProps {
   legend: ReactNode;
   name: string;
   options: RadioOption[];

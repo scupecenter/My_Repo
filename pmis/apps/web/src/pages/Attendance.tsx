@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { useAttendanceToday, type AttendanceEntry } from '@/api/attendance';
 import { AttendanceClockCard } from '@/components/AttendanceClockCard';
+import { AttendanceFieldLinkCard } from '@/components/AttendanceFieldLinkCard';
 import { QueryFallback } from '@/components/States';
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export function AttendanceRow({ e }: { e: AttendanceEntry }) {
+function AttendanceRow({ e }: { e: AttendanceEntry }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-testid={`att-row-${e.id}`}>
@@ -28,6 +29,7 @@ export function Attendance() {
     <div className="mx-auto max-w-md space-y-4" data-testid="page-attendance">
       <header><h1 className="text-xl font-bold">{t('att.title')}</h1><p className="text-sm text-mute">{t('att.note')}</p></header>
       <AttendanceClockCard />
+      <AttendanceFieldLinkCard />
       <section className="card p-4">
         <h2 className="font-bold">{t('att.recent')}</h2>
         {today.data.recent.length === 0 ? <p className="text-sm text-mute" data-testid="att-none">{t('att.none')}</p>

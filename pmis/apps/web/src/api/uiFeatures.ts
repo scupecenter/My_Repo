@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
+import { QUALITY_CAPA_SEED } from '../../../../packages/contracts/src/shared/quality-capa.rules';
 
 /** Contract 0.15.185 (migration 0280): the interface features, a general setting (Administration > Settings > Screens > Interface). */
 export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];
@@ -33,7 +34,9 @@ export const UI_FEATURES_SEED: UiFeatures = {
   pmo_wbs: { enabled: false, levelling_enabled: true, near_days: 5, max_moves: 20, horizon_weeks: 12 },
   acceptance: { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', conflict_enabled: false, conflict_auto_merge: false, conflict_manual_fields: [], conflict_attachment_fields: [], conflict_keep_both: true, conflict_notify_owner: true, conflict_max_retries: 5, conflict_backoff_base_seconds: 30, conflict_backoff_cap_seconds: 1800 },
-  map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
+  // 0.15.9635 + 0.15.12308: the Google Maps settings option and the GIS layer keys, seeded exactly as migrations 9635/12308 seed them (the validator requires the Google keys on every save).
+  map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '', tile_source: 'self_hosted', google_enabled: false, google_layer: 'roadmap', geocoding_provider: 'none', google_region: '', gis_enabled: true, gis_provider: 'osm', gis_layers_visible: ['networks', 'sites', 'tasks', 'geofence', 'field'], gis_cluster_radius_px: 48, gis_geofence_radius_m: 500, gis_field_collection_enabled: true, gis_offline_enabled: true, gis_require_geofence: false, gis_max_accuracy_m: 100, gis_notify_on_collection: true, gis_ai_draft_enabled: false, gis_route_max_stops: 50 },
+  view_pills: { enabled: true },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
@@ -47,7 +50,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
   // 0.15.11990: quality failure -> NCR -> root cause -> CAPA -> retest -> independent verification.
-  quality_capa: { enabled: true, ncr_severities: ['Critical', 'Major'], sla_days: { Critical: 7, Major: 14, Minor: 30 }, critical_blocks_acceptance: true, independent_reviewer: true, effectiveness_days: 30, recheck_required: true, overdue_escalation_days: 7, recurrence_escalation_count: 3, ai_draft_enabled: false, initiation: { enabled: true, plan_required: true, min_acceptance_criteria: 1, min_qc_checkpoints: 1, require_measurable_criteria: true, require_independent_effectiveness_reviewer: true, ai_draft_enabled: false, notify_on_blocked: true } },
+  quality_capa: QUALITY_CAPA_SEED,
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

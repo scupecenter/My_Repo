@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
@@ -24,13 +24,14 @@ import {
   type AiPlatformSettings,
 } from "./ai-platform";
 import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
+import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_ASK_DEFAULTS = {
+const AI_ASK_DEFAULTS = {
   // AI-side model tuning only. The Ask caps, citation requirement and answer language are the Ask
   // module's single settings set (ask.features, 3210/3240); they are not duplicated here.
   max_records: 0, max_answer_chars: 8000,
@@ -41,18 +42,18 @@ export const AI_ASK_DEFAULTS = {
   // one Ask entry, panel and shortcut.
 };
 /** The Ask memory settings defaults (9734): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_MEMORY_DEFAULTS = {
+const AI_MEMORY_DEFAULTS = {
   session_ttl_hours: 24, max_turns: 50, max_sessions: 20,
   context_turns: 10, context_chars: 6000, emergency_stop: false,
   context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
 };
-export type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
-export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
+type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
+export { type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
-  endpoint_url: z.string().max(200).regex(/^(|https?:\/\/\S+)$/),
+  endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/),
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
@@ -179,7 +180,7 @@ const putBody = configBody.extend({
   usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
-  semantic: z.unknown().optional(), write: z.unknown().optional(),
+  semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -256,8 +257,8 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, write: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'write'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -308,6 +309,16 @@ export class AiService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT admin_set_ai_semantic(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** 12234 (ISDP-09): saves the visual-inspection settings through the guarded door (reason, If-Match, step-up, audit). */
+  async setVisual(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const body = parse(visualSettingsBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const { reason, ...settings } = body;
+    await this.access.requireAdmin("ai", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_ai_visual(${JSON.stringify(settings)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
@@ -596,7 +607,7 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; cited_values?: number[] } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
@@ -631,7 +642,10 @@ export class AiService {
           configured: cfg.provider, legacyFallback: cfg.fallback, feature, language, sensitivity,
           models: { local: providerModel(cfg.providers.local), external: providerModel(cfg.providers.external) },
         });
-    const order = decision.order;
+    // ISDP-09: a feature may forbid the external provider outright (visual photos); then the
+    // external provider is removed from the order before any call, fallback included.
+    const order = opts.allowExternal === false ? decision.order.filter((k) => k !== "external") : decision.order;
+    if (!order.length) throw new ProblemException(403, "action_forbidden", { detail: "The external provider is not allowed for this feature and no local provider is in the routing order." });
     // The active system-prompt version (8404) prefixes the call while versioning is on; rollback is
     // activating an approved earlier version in Settings > AI, audited with the configuration.
     const active = gov.versioning.enabled ? activePrompt(gov) : null;
@@ -639,7 +653,7 @@ export class AiService {
     const clean = gate.redact_required ? redactPii(redactText(systemText + prompt, cfg.redact ?? [])) : redactText(systemText + prompt, cfg.redact ?? []);
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
-    const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : providerModel(cfg.providers[beginKind]);
+    const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : opts.model && (beginKind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[beginKind]);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${beginModel}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     const trace = traceFor(gov, clean, callId);
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
@@ -658,7 +672,7 @@ export class AiService {
     let attempted = 0;
     for (const kind of order) {
       const p = cfg.providers[kind];
-      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : providerModel(p);
+      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(p);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }

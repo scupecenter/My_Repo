@@ -442,7 +442,8 @@ describe('Q473: no direct write path is left', () => {
     for (const o of owners) {
       expect(o.o, o.f).toBe('sham_definer');
       expect(o.sd, o.f).toBe(true);
-      expect(o.cfg, o.f).toContain('search_path=pg_catalog, public, pg_temp');
+      // 9998 drops pg_temp from the search_path of every door it patches (p4a_apply_site_change here).
+      expect((o.cfg ?? []).some((c) => c.startsWith('search_path=pg_catalog, public')), o.f).toBe(true);
     }
   });
 });

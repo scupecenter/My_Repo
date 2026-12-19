@@ -4,10 +4,9 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { parse } from '../common/zod';
+import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { RuleSaveService } from '../platform/rule-save.service';
 
 /**
  * Item 13 of the improvement research of 2026-11-27 (migration 0342, contract 0.15.242): the generic if/then alert rules, NOTIFICATIONS ONLY.
@@ -65,6 +64,9 @@ const TEMPLATES = [
   { id: 'invoice-due', kind: 'invoice_due_soon', params: { days: 7 }, audience: { type: 'system_admin' }, link: null,
     title_en: 'Invoice due soon: {{record}}', title_ar: 'فاتورة تستحق قريباً: {{record}}',
     body_en: 'Invoice {{record}} is due on {{due}} ({{days}} days left).', body_ar: 'الفاتورة {{record}} تستحق في {{due}} (متبقي {{days}} أيام).' },
+  { id: 'late-task', kind: 'task_overdue', params: { days_late: 1, repeat_days: 7, holders: true }, audience: { type: 'system_admin' }, link: null,
+    title_en: 'Late task: {{task}}', title_ar: 'مهمة متأخرة: {{task}}',
+    body_en: '{{task}} is {{days}} day(s) past its planned date ({{region}}).', body_ar: '{{task}} متأخرة {{days}} يوما عن تاريخها المخطط ({{region}}).' },
   { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
     body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
@@ -95,11 +97,14 @@ const TEMPLATES = [
 ] as const;
 
 @Injectable()
-export class AlertRulesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
-
-  private async requireAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the alert rules.' });
+export class AlertRulesService extends RuleSaveService<typeof bodySchema> {
+  constructor(db: DbService, access: AccessService) {
+    super(db, access, {
+      schema: bodySchema,
+      adminDetail: 'Only a System Admin manages the alert rules.',
+      saveSql: (rule, r, id, version) => Prisma.sql`
+        SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
+    });
   }
 
   /** GET /settings/alert-rules: the rules plus the closed catalogues the form offers (kinds, audiences, registers, modules). */
@@ -138,6 +143,7 @@ export class AlertRulesService {
           { kind: 'stock_below_reorder', params: ['draft_pr'] },
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
+          { kind: 'task_overdue', params: ['days_late', 'repeat_days', 'holders'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
@@ -186,25 +192,5 @@ export class AlertRulesService {
     return { links: (await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT register_link_orphans_json(20) AS j`))[0]!.j };
   }
 
-  /** POST /settings/alert-rules: create a rule. */
-  async create(raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    const b = parse(bodySchema, raw);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
-    return out[0]!.j;
-  }
-
-  /** PUT /settings/alert-rules/{id} (If-Match): update a rule. */
-  async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(bodySchema, raw);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
-    return out[0]!.j;
-  }
+  /** POST /settings/alert-rules: create a rule. PUT /settings/alert-rules/{id} (If-Match): update a rule. Both in RuleSaveService. */
 }

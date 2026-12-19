@@ -614,7 +614,7 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
       {extFx.data?.enabled === true && (
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('ext.create')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="new-channel-external" checked={external} onChange={(e) => setExternal(e.target.checked)} />
           <span><span className="font-semibold">{t('ext.create')}</span><span className="block text-xs text-mute">{t('ext.create_note')}</span></span>
         </label>)}
@@ -729,7 +729,7 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
   };
   return (
     <aside ref={ref} tabIndex={-1} role="complementary" aria-label={t('cth.panel')} data-testid="cth-panel"
-      className="card space-y-2 border-accent p-3 outline-none focus:ring-2 focus:ring-accent"
+      className="card space-y-2 border-accent p-3 outline-hidden focus:ring-2 focus:ring-accent"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="flex items-center gap-2">
         <h3 className="flex items-center gap-1 text-sm font-bold"><MessagesSquare size={12} aria-hidden />{t('cth.panel')}</h3>
@@ -931,7 +931,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
     // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
-    const askCmd = chatAskOn ? /^\/ask\s+([\s\S]+)$/.exec(text) : null;
+    const askCmd = chatAskOn ? /^\/ask[ \t]+(\S[\s\S]*)$/.exec(text) : null;
     if (askCmd) {
       setBody('');
       window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));
@@ -972,7 +972,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const seenAt = myLast && features?.show_read_state !== false ? myLast.read_by?.find((r) => r.user.id !== author.id)?.read_at : undefined;
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
-      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
+      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { void send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
         <div className="flex items-center gap-2">
@@ -1090,7 +1090,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
 }
 
 /** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
-export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
+function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();

@@ -11,7 +11,7 @@ import { boolParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { runTemplateImport, type ImportProfile } from "../imports/import-runner";
-import type { UploadedFile } from "../templates/upload.interceptor";
+import type { UploadedFile } from "../imports/upload.interceptor";
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const reason = z.string().trim().min(3).max(1000);
@@ -71,6 +71,9 @@ const valueFields = {
     .optional(),
   is_default: z.boolean().optional(),
   parent_code: z.string().min(1).max(80).nullable().optional(),
+  kind: z
+    .enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral'])
+    .optional(),
   reason,
 };
 const valueCreate = z
@@ -114,6 +117,7 @@ interface ValueRow {
   parent_code: string | null;
   deactivate_reason: string | null;
   deactivated_at: Date | null;
+  kind: string;
 }
 
 /**
@@ -140,7 +144,7 @@ export class ListCataloguesService {
     const codes = cats.map((c) => c.code);
     const values = await this.db.tx.$queryRaw<ValueRow[]>(Prisma.sql`
       SELECT v.catalogue_code, v.id::text AS id, v.code, v.label_en, v.label_ar, v.aliases, v.groups, v.sort_order, v.is_active, v.version,
-        v.colour, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at
+        v.colour, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at, v.kind
       FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
       WHERE v.catalogue_code = ANY(${codes}::text[]) ${inactive ? Prisma.empty : Prisma.sql`AND v.is_active`}
       ORDER BY v.catalogue_code, v.sort_order, v.code COLLATE "C"`);
@@ -182,6 +186,7 @@ export class ListCataloguesService {
           parent_code: v.parent_code,
           deactivate_reason: v.deactivate_reason,
           deactivated_at: v.deactivated_at,
+          kind: v.kind,
         })),
       dependent_lists: deps
         .filter((d) => d.parent === c.code)
@@ -375,7 +380,7 @@ export class ListCataloguesService {
         const patch: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(row.body)) {
           if (k === "code") continue;
-          const same = k === "aliases" ? [...(v as string[])].sort().join(";") === [...(old.aliases ?? [])].sort().join(";") : (old as unknown as Record<string, unknown>)[k] === v;
+          const same = k === "aliases" ? [...(v as string[])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") === [...(old.aliases ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") : (old as unknown as Record<string, unknown>)[k] === v;
           if (!same) patch[k] = v;
         }
         if (Object.keys(patch).length === 0) {

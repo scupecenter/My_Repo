@@ -374,6 +374,7 @@ export function SiteMasterGrid({
     return (
       <div
         role="menu"
+        tabIndex={-1}
         data-testid={`${testid}-menu-panel-${letter}`}
         className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal pop"
         onMouseDown={(e) => e.stopPropagation()}
@@ -735,6 +736,8 @@ export function SiteMasterGrid({
       <div
         className="overflow-auto"
         style={{ maxHeight: 560 }}
+        role="region"
+        aria-label={ar ? menu.name_ar : menu.name_en}
         tabIndex={rangeEdit ? 0 : undefined}
         data-range-edit={rangeEdit ? "true" : undefined}
         data-testid={`${testid}-scroll`}
@@ -820,37 +823,27 @@ export function SiteMasterGrid({
                       }}
                     >
                       {isEditing && target ? (
-                        target.field ? (
-                          <DateInput
-                            autoFocus
-                            picker={false}
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
+                        (() => {
+                          const editProps = {
+                            ref: (el: HTMLInputElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } },
+                            "aria-label": col.header,
+                            "data-testid": `${testid}-input-${row.site_code}-${ord}`,
+                            className: "h-6 w-full bg-transparent text-xs outline-hidden",
+                            value: editing.draft,
+                            onChange: (e: { target: { value: string } }) =>
+                              setEditing({ ...editing, draft: e.target.value }),
+                            onBlur: commit,
+                            onKeyDown: (e: { key: string }) => {
                               if (e.key === "Enter") commit();
                               if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        ) : (
-                          <input
-                            autoFocus
-                            type="text"
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") commit();
-                              if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        )
+                            },
+                          };
+                          return target.field ? (
+                            <DateInput picker={false} {...editProps} />
+                          ) : (
+                            <input type="text" {...editProps} />
+                          );
+                        })()
                       ) : (
                         <>
                           {renderCell(ord, value(ord, index, row))}

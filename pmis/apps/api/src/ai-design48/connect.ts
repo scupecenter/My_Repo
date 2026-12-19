@@ -1,11 +1,3 @@
-/**
- * AI design-only completion slice (meetings/mail/voice/notifications):
- * AI-07.01, AI-07.04, AI-07.05, AI-14.06, MOB-13, SURF-10.
- * Untrusted inbound content is data, never instructions.
- */
-export const CONNECT_PERMISSIONS = [
-  'ai.meetings.transcribe', 'ai.inbox.triage', 'ai.voice.use', 'ai.notifications.read',
-] as const;
 
 // AI-07.01 meeting transcription only with participant consent/notice per settings.
 export interface MeetingConsent { meetingId: string; noticeShown: boolean; consentedBy: string[]; participants: string[] }
@@ -60,7 +52,7 @@ export function unreadByKind(items: MobileNotification[]): Record<MobileNotifica
   return out;
 }
 // SURF-10 out-of-scope declaration at every surface point of use.
-export const OUT_OF_SCOPE: Record<string, string[]> = {
+const OUT_OF_SCOPE: Record<string, string[]> = {
   ask: ['does not edit source data without approval', 'does not bypass permissions or RLS'],
   automation: ['does not run unregistered tools', 'does not exceed approved bounds'],
   ops: ['does not approve its own plan', 'does not hide late or blocked tasks'],

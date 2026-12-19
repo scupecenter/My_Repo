@@ -28,7 +28,7 @@ const canAt = (key: string, level: number, n?: number) => { const v = viewer(); 
 /** Migration 0042: a Procurement record of scope HLC is decided by the Matrix row of its scope (the HLC Fiber Team's), every other record by its register's row. */
 const SCOPE_ROWS: Record<string, Record<string, string>> = { procurement: { HLC: 'procurement_hlc' } };
 /** Migration 0054 (Q220, D220b): the stream of a permit type (fixed) or the streams a purpose-based type may be entered on (chosen per permit). */
-export const PERMIT_STREAM: Record<string, string | string[]> = {
+const PERMIT_STREAM: Record<string, string | string[]> = {
   'City Council Permit': 'ACQ', 'Civil Aviation Authority Permit': 'ACQ', 'Security Clearance': ['CW', 'TE', 'ACQ', 'OM'], 'Other Permit': ['CW', 'TE', 'ACQ', 'OM'],
   'Access - Survey': ['ACQ', 'CW'], 'Access - CW': 'CW', 'Access - TE': 'TE', 'Access - Dismantle': ['CW', 'TE'], 'Access - QC / Maintenance': ['CW', 'TE', 'OM'],
   'PTW - CW': 'CW', 'PTW - TE': 'TE', 'PTW - Dismantle': ['CW', 'TE'],
@@ -567,7 +567,6 @@ export const registerHandlers = [
     return HttpResponse.json(toRecord(v), { status: 201, headers: { ETag: `"${v.version}"` } });
   }),
 
-
   // ---- template entry (contract 0.7.0). The upload is staged at once (status `validated`); the uploader sends it into the flow (the rows become records
   // waiting for L2); L2 approves rows, returns them with a note, or approves all; a row whose record has an open version is held.
   // Data hub landing (contract 0.15.311): nothing waits in the demo store until a batch is uploaded; the downloads list stays empty.
@@ -653,16 +652,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham EPM: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham PMIS: it is ignored.' },
-        ...(text.includes('skipgecol') ? [] : []),
+        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham EPM: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham EPM: it is ignored.' },
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
     }
@@ -894,7 +892,7 @@ export const registerHandlers = [
  * Contract 0.14.4: a New sites batch with more rows than imports.async_rows (50) is sent or approved in the background, 25 rows per chunk. Contract 0.14.6: register
  * batches (50 rows per chunk) and stream batches (25) too, for a send and for an approve, review or return.
  */
-export const ASYNC_ROWS = 50;
+const ASYNC_ROWS = 50;
 const CHUNK = 25;
 const CHUNK_OF: Record<string, number> = { site: 25, register: 50, stream: 25 };
 type DecideBody = { action: 'review' | 'approve' | 'reject' | 'discard' | 'admin_approve'; scope: 'all' | 'rows'; rows?: { row_id: string; decision: 'approved' | 'rejected'; note?: string }[]; note?: string };

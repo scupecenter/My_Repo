@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS report_catalogue_entries (
   default_view text NOT NULL DEFAULT 'table' CHECK (default_view IN ('table','grouped','chart','cards')),
   enabled      boolean NOT NULL DEFAULT false,
   sort_order   integer NOT NULL DEFAULT 100 CHECK (sort_order BETWEEN 0 AND 10000),
+  -- The real definition version a run pins to; every admin save is a new version.
+  version      integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at   timestamptz(6) NOT NULL DEFAULT now(),
   updated_at   timestamptz(6) NOT NULL DEFAULT now(),
   removed_at   timestamptz(6)
@@ -35,7 +37,7 @@ CREATE OR REPLACE FUNCTION report_catalogue_entry_json(e public.report_catalogue
 LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', e.id, 'key', e.report_key, 'register', e.register_key, 'group', e.group_key,
     'title_en', e.title_en, 'title_ar', e.title_ar, 'group_by', e.group_by, 'default_view', e.default_view,
-    'enabled', e.enabled, 'sort_order', e.sort_order, 'updated_at', e.updated_at)
+    'enabled', e.enabled, 'sort_order', e.sort_order, 'version', e.version, 'updated_at', e.updated_at)
 $$;
 
 CREATE OR REPLACE FUNCTION report_catalogue_list() RETURNS jsonb
@@ -61,6 +63,7 @@ BEGIN
   ON CONFLICT (report_key) DO UPDATE SET register_key = EXCLUDED.register_key, group_key = EXCLUDED.group_key,
     title_en = EXCLUDED.title_en, title_ar = EXCLUDED.title_ar, group_by = EXCLUDED.group_by,
     default_view = EXCLUDED.default_view, enabled = EXCLUDED.enabled, sort_order = EXCLUDED.sort_order,
+    version = report_catalogue_entries.version + 1,
     removed_at = NULL, updated_at = now()
   RETURNING * INTO rec;
   PERFORM public.log_audit_write('report_catalogue_save', 'report_catalogue', rec.report_key, NULL,

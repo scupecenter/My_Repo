@@ -140,7 +140,7 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
   );
 }
 
-export function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx): string {
+function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx): string {
   if (v === undefined || v === null || v === '') return '—';
   if (c.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (c.type === 'user' && typeof v === 'string') return ctx?.refs?.users?.[v]?.display_name ?? v;

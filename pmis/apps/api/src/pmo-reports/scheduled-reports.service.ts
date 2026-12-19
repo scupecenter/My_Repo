@@ -7,17 +7,14 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { AccessService } from '../access/access.service';
 import { gated } from '../jobs/job-gate';
+import { scheduleItemHead } from '../exports/report-calendar.rules';
 
 const itemSchema = z.object({
-  id: z.string().uuid().optional(),
-  name: z.string().trim().min(1).max(80),
-  cadence: z.enum(['daily', 'weekly', 'monthly']),
-  weekday: z.number().int().min(0).max(6).optional(),
-  day_of_month: z.number().int().min(1).max(28).optional(),
+  ...scheduleItemHead,
   spec: z.object({
     report_key: z.literal('portfolio').optional(),
     metrics: z.array(z.string().max(60)).max(20).optional(),

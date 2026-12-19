@@ -107,6 +107,7 @@ import { PmoExportSettings } from './PmoExportSettings';
 import { PmoReportsSettings } from './PmoReportsSettings';
 import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -116,8 +117,13 @@ import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
+import { PmoPathSettings } from './PmoPathSettings';
+import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
+import { PmoRiskSettings } from './PmoRiskSettings';
 import { EnginesSettings } from './EnginesSettings';
+import { SalesReadinessSettings } from './SalesReadinessSettings';
+import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
@@ -163,6 +169,7 @@ import { PmoFinanceSettings } from './PmoFinanceSettings';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { ContractLifecycleSettings } from './ContractLifecycleSettings';
+import { PmoIntegrationSettings } from './PmoIntegrationSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
@@ -181,12 +188,15 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ApprovalEngineSettings } from './ApprovalEngineSettings';
+import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
+import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 
-export { SETTINGS_TABS, type SettingsSection, type SettingsTab } from './settingsTabs';
+export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsUnsavedBanner } from './SettingsSaveBar';
 import { createRecorder } from '@/lib/controlChanges';
@@ -199,10 +209,11 @@ import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
 import { ReportCatalogueSettings } from './ReportCatalogueSettings';
+import { SystemFooter } from '@/components/SystemFooter';
+import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
-
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -241,13 +252,13 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
-export function useSecurityVisible(): boolean {
+function useSecurityVisible(): boolean {
   const acc = useSecurityPagesAccess();
   return acc.data?.may_view !== false;
 }
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
-export function RequireSecurity({ children }: { children: ReactNode }) {
+function RequireSecurity({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
@@ -255,7 +266,7 @@ export function RequireSecurity({ children }: { children: ReactNode }) {
 }
 
 /** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-export function useSettingsMode() {
+function useSettingsMode() {
   const q = useMyProfile();
   const save = useUpdateMyProfile();
   const toast = useToast();
@@ -313,14 +324,14 @@ function Layout() {
       <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
       <ChangePreviewSwitch />
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
-        <aside className="primer-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
+        <aside className="carbon-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
           <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={changedTabs} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="primer-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+        <div className="carbon-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
@@ -362,6 +373,7 @@ function TabFrame({ tab }: { tab: string }) {
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
+      <div className="mt-8"><SystemFooter surface="settings" /></div>
     </div>
   );
 }
@@ -454,6 +466,14 @@ export function SettingsRoutes() {
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
+          <Route index element={<Navigate to="branding" replace />} />
+          <Route path="branding" element={<ClientBrandingSettings />} />
+          <Route path="trial" element={<ClientTrialSettings />} />
+          <Route path="footer" element={<ClientFooterSettings />} />
+          <Route path="import" element={<ClientSetupMigrationImport />} />
+          <Route path="checklist" element={<ClientSetupChecklist />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
@@ -467,6 +487,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
+          <Route path="pmo-risk" element={<PmoRiskSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
@@ -480,8 +501,10 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
+          <Route path="pmo-integration" element={<PmoIntegrationSettings />} />
           <Route path="wbs" element={<PmoWbsSettings />} />
           <Route path="contract-lifecycle" element={<ContractLifecycleSettings />} />
+          <Route path="pmo-benefits" element={<PmoBenefitsSettings />} />
           <Route path="pmo-allocation" element={<PmoAllocationSettings />} />
         </Route>
         <Route path="pmo" element={<TabFrame tab="pmo" />}>
@@ -514,6 +537,7 @@ export function SettingsRoutes() {
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
+          <Route path="approval-engine" element={<ApprovalEngineSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
@@ -598,11 +622,17 @@ export function SettingsRoutes() {
           <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
+          <Route path="sales" element={<SalesReadinessSettings />} />
+          <Route path="pmo-path" element={<PmoPathSettings />} />
+          <Route path="rollout-plan" element={<RolloutPlanSettings />} />
+          <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
                   <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
+          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

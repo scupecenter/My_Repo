@@ -95,6 +95,7 @@ describe('pmo demand intake', () => {
 describe('pmo demand scoring and decisions', () => {
   it('scores with the weighted total, refuses self-decisions, and enforces the funding ceiling', async () => {
     const ad = await admin();
+    const decider = await admin(); // 9973: whoever scored a demand may not decide it
     const { data: cur } = await settingsOf(ad.api);
     const codes = cur.scoring_criteria.map((c) => c.code);
     const weights = new Map(cur.scoring_criteria.map((c) => [c.code, c.weight]));
@@ -116,30 +117,34 @@ describe('pmo demand scoring and decisions', () => {
     expect(Number(scored.body.total_score)).toBe(expected);
     expect(scored.body.scores).toHaveLength(codes.length);
     // accept needs funding within the requested amount; defer and reject carry none
-    expect((await ad.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
-    expect((await ad.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', funding_amount: 1001, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
-    expect((await ad.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'defer', funding_amount: 10, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
-    const decided = await ad.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', funding_amount: 800, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` });
+    expect((await decider.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
+    expect((await decider.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', funding_amount: 1001, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
+    expect((await decider.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'defer', funding_amount: 10, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
+    expect((await ad.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', funding_amount: 800, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` })).status).toBe(409); // the scorer may not decide (9973)
+    const decided = await decider.api.call('post', `/pmo-demands/${made.body.id}/decide`, { decision: 'accept', funding_amount: 800, reason: REASON }, { 'If-Match': `"${scored.body.row_version}"` });
     expect(decided.status).toBe(200);
     expect(decided.body.status).toBe('accepted');
     expect(Number(decided.body.funding_amount)).toBe(800);
     expect(decided.body.decision_source).toBe('pmo_direct');
     const audit = await db.query(`SELECT count(*)::int AS c FROM audit_log WHERE entity_id = $1`, [made.body.id]);
     expect(audit.rows[0].c).toBeGreaterThan(0);
-    // the ceiling: 800 is already committed, so a second accept of 300 breaks a ceiling of 1000
+    // the ceiling: relative to everything already committed in the shared database,
+    // a second accept of 300 breaks it and 200 fits exactly
+    const committed = Number((await db.query(`SELECT coalesce(sum(funding_amount),0) AS s FROM pmo_demands WHERE status='accepted'`)).rows[0].s);
     const v = (await settingsOf(ad.api)).version;
-    expect((await ad.api.call('put', '/settings/pmo-demand', { ...cur, funding_ceiling: 1000, reason: REASON }, { 'If-Match': `"${v}"` })).status).toBe(200);
+    expect((await ad.api.call('put', '/settings/pmo-demand', { ...cur, funding_ceiling: committed + 200, reason: REASON }, { 'If-Match': `"${v}"` })).status).toBe(200);
     const second = await requester.api.call('post', '/pmo-demands', { title: 'Second build', site_id: s.id, requested_amount: 500 });
     expect(second.status).toBe(201);
     const scored2 = await ad.api.call('post', `/pmo-demands/${second.body.id}/score`, { scores: full, reason: REASON }, { 'If-Match': '"1"' });
     expect(scored2.status).toBe(200);
-    expect((await ad.api.call('post', `/pmo-demands/${second.body.id}/decide`, { decision: 'accept', funding_amount: 300, reason: REASON }, { 'If-Match': `"${scored2.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
-    const ok2 = await ad.api.call('post', `/pmo-demands/${second.body.id}/decide`, { decision: 'accept', funding_amount: 200, reason: REASON }, { 'If-Match': `"${scored2.body.row_version}"` });
+    expect((await decider.api.call('post', `/pmo-demands/${second.body.id}/decide`, { decision: 'accept', funding_amount: 300, reason: REASON }, { 'If-Match': `"${scored2.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
+    const ok2 = await decider.api.call('post', `/pmo-demands/${second.body.id}/decide`, { decision: 'accept', funding_amount: 200, reason: REASON }, { 'If-Match': `"${scored2.body.row_version}"` });
     expect(ok2.status).toBe(200);
     // the requester may not decide an own demand, even as a System Admin
     const own = await ad.api.call('post', '/pmo-demands', { title: 'Own build', site_id: s.id, requested_amount: 10 });
     expect(own.status).toBe(201);
-    const ownScored = await ad.api.call('post', `/pmo-demands/${own.body.id}/score`, { scores: full, reason: REASON }, { 'If-Match': '"1"' });
+    expect((await ad.api.call('post', `/pmo-demands/${own.body.id}/score`, { scores: full, reason: REASON }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400); // the requester may not score an own demand (9973)
+    const ownScored = await decider.api.call('post', `/pmo-demands/${own.body.id}/score`, { scores: full, reason: REASON }, { 'If-Match': '"1"' });
     expect(ownScored.status).toBe(200);
     expect((await ad.api.call('post', `/pmo-demands/${own.body.id}/decide`, { decision: 'reject', reason: REASON }, { 'If-Match': `"${ownScored.body.row_version}"` })).status).toBeGreaterThanOrEqual(400);
     // restore no ceiling so later suites are unaffected

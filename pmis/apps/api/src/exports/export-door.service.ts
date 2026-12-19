@@ -1,7 +1,7 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { exportCursorClause, exportPage, exportPageQuery } from './export-page';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -187,8 +187,7 @@ export class ExportDoorService {
    * `docs/spec/export-owner-checks.md`: own rows only), same purge, expiry and cursor paging as the Master list.
    */
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: DoorJobDto[]; page: { limit: number; next_cursor: string | null } }> {
-    const limit = parseLimit(typeof q.limit === 'string' ? q.limit : undefined);
-    const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 2);
+    const { limit, cursor } = exportPageQuery(q);
     const kindFilter = typeof q.kind === 'string' ? (this.registry.kind(q.kind)?.job_kind ?? null) : null;
     const jobKinds = this.registry.jobKinds();
     const rows = await this.db.tx.$queryRaw<DoorJobRow[]>(Prisma.sql`
@@ -197,11 +196,9 @@ export class ExportDoorService {
       WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ANY (${jobKinds}::text[]) AND purged_at IS NULL
         AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
         ${kindFilter ? Prisma.sql`AND scope ->> 'kind' = ${kindFilter}` : Prisma.empty}
-        ${cursor ? Prisma.sql`AND (created_at, id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty}
+        ${exportCursorClause(cursor)}
       ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: page.map((j) => this.toDto(j)), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at.toISOString(), last.id]) : null } };
+    return exportPage(rows, limit, (j) => this.toDto(j));
   }
 
   /**

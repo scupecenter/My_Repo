@@ -23,7 +23,7 @@ const PROTECTED_PATTERNS: RegExp[] = [
 ];
 
 /** Extract the tokens a translation must preserve exactly, in order. */
-export function extractProtectedTokens(text: string): string[] {
+function extractProtectedTokens(text: string): string[] {
   const found: Array<{ index: number; token: string }> = [];
   const claimed: Array<[number, number]> = [];
   for (const re of PROTECTED_PATTERNS) {

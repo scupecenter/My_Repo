@@ -28,6 +28,9 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'invoices', to: '/registers/invoices', icon: 'handover', group: 'registers' },
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
+  { key: 'permit_to_work', to: '/registers/permit_to_work', icon: 'permit', group: 'registers' },
+  { key: 'ehs_certificates', to: '/registers/ehs_certificates', icon: 'permit', group: 'registers' },
+  { key: 'ppe_issues', to: '/registers/ppe_issues', icon: 'permit', group: 'registers' },
   { key: 'sms_connectors', to: '/registers/sms_connectors', icon: 'handover', group: 'registers' },
   { key: 'calendar_connectors', to: '/registers/calendar_connectors', icon: 'handover', group: 'registers' },
   { key: 'site_daily_reports', to: '/registers/site_daily_reports', icon: 'handover', group: 'registers' },
@@ -35,7 +38,12 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'contract_lifecycle', to: '/contract-lifecycle', icon: 'handover', group: 'registers' }, // PMO-12 (9636): contract lifecycle
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
+  { key: 'hse_indicators', to: '/registers/hse_indicators', icon: 'permit', group: 'registers' },
   { key: 'tenders', to: '/registers/tenders', icon: 'handover', group: 'registers' },
+  { key: 'corrective_work_orders', to: '/registers/corrective_work_orders', icon: 'handover', group: 'registers' },
+  // PMO-11 (9628): Benefits Realization Management (BRM).
+  { key: 'benefits_realization', to: '/registers/benefits_realization', icon: 'handover', group: 'registers' },
+  { key: 'benefit_reviews', to: '/registers/benefit_reviews', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
   { key: 'issues', to: '/registers/issues', icon: 'issue', group: 'registers' },

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { discardDraft, getDraft, saveDraft, type Draft } from '@/api/views';
 
-export { AUTOSAVE_MS } from '@/lib/formDraft';
 import { AUTOSAVE_MS } from '@/lib/formDraft';
 
 /**

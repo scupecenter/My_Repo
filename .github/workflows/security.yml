@@ -8,11 +8,13 @@ name: Security
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   # A weekly scan of the whole git history, the same as the push to main (the pull request scan covers only its own commits).
   schedule:
     - cron: '17 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,12 +26,13 @@ concurrency:
 jobs:
   secrets:
     name: Secrets (gitleaks)
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       # Always fetch the whole history (depth 0): the pull request scan below walks
       # HEAD^1..HEAD, and a shallow fetch can cut that range short on long pull requests.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -56,28 +59,66 @@ jobs:
 
   sast:
     name: SAST (semgrep)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event.action != 'labeled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+      - name: Restore pinned semgrep image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/semgrep.tar
+          key: tool-image-semgrep-30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549-linux-amd64-v1
+      - name: Load or pull the pinned Semgrep image (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure semgrep && rm -rf .tool-images
       - name: Scan (fails on ERROR severity)
         run: |
-          semgrep scan --config p/default --disable-version-check --metrics off \
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # scan never ran. As a job container the pull happens before
+          # any step and cannot retry, so pull explicitly: the
+          # identical digest from the public registry mirror first
+          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
+          # the digest pin still selects exactly the same image
+          # manifest), falling back to Docker Hub itself, with bounded
+          # retries and backoff. The scan command below is unchanged.
+          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          pulled=""
+          for attempt in 1 2 3 4 5 6; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 6 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          test -n "$pulled"
+          image="$pulled"
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config .github/semgrep/p-default.yml --disable-version-check --metrics off \
             --severity ERROR --error \
             --exclude node_modules --exclude dist \
             pmis/apps
 
   dependencies:
     name: Dependencies (grype)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
       - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v6, pinned by commit (S-5)
@@ -86,7 +127,7 @@ jobs:
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
@@ -112,8 +153,8 @@ jobs:
       # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).
       - name: osv-scanner (production SBOMs)
         run: |
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
-          curl -sSfL https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
           (cd /tmp && sha256sum -c /tmp/osv-sums)
           install -m 0755 /tmp/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
           osv-scanner scan --format json --sbom=pmis/sbom/api.spdx.json --sbom=pmis/sbom/web.spdx.json > /tmp/osv.json || true
@@ -123,7 +164,7 @@ jobs:
           test "$hits" -eq 0
       - name: Upload the SBOM
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: sbom
           path: pmis/sbom/
@@ -138,11 +179,11 @@ jobs:
 
   iac:
     name: IaC (checkov, report only)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7, pinned by commit (S-5)
@@ -154,3 +195,104 @@ jobs:
         run: pip install checkov==3.2.300
       - name: Scan Dockerfiles and workflows
         run: checkov -d . --framework dockerfile github_actions --compact --soft-fail
+
+  # OWASP Dependency-Check (wired 2026-12-16; previously not in CI at all):
+  # weekly, manual dispatch, and on pull requests labeled security-owasp.
+  # Gate: any dependency vulnerability at CVSS >= 7 fails, with no
+  # exceptions: exceljs left the tree when #4025 merged, so the exceljs
+  # allowance in pmis/tools/quality/ratchet-baseline.json is 0.
+  #
+  # The first wiring passed empty (dependencies=1, none of the then-present exceljs CVEs): it
+  # scanned the two lockfiles without node_modules, so the Node Package
+  # Analyzer enumerated nothing ("node_modules directory does not exist.
+  # Please run npm install"), and the NVD API update died on 429 without an
+  # API key while `|| true` swallowed the failure. This job therefore
+  # installs both dependency trees first, scans package.json + lockfile
+  # for each app, takes NVD data from Dependency-Check's own datafeed
+  # mirror (no API key, no rate limit; updated every 24 hours best
+  # effort), and never swallows the tool's exit code. The ratchet gate
+  # additionally fails on any analysis exception, a missing NVD data
+  # source, or a near-empty dependency enumeration, so an empty or failed
+  # scan can never pass as clean. The data directory is cached between
+  # runs and only saved back after a successful scan, so a failed update
+  # cannot poison the cache.
+  owasp-dependency-check:
+    name: OWASP Dependency-Check (CVSS >= 7 gate)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'security-owasp')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+      - name: OWASP ratchet gate tests
+        run: node --test pmis/tools/quality/check-ratchet.test.mjs
+      # The Node Package Analyzer enumerates dependencies from the
+      # installed tree; without node_modules it reports near-empty.
+      - name: Install the API and web dependency trees
+        run: |
+          (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+      - name: Restore the cached NVD data directory
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: owasp-data
+          key: owasp-dc-datafeed-v2-${{ github.run_id }}
+          restore-keys: owasp-dc-datafeed-v2-
+      - name: Install OWASP Dependency-Check 13.1.0 (checksum-verified)
+        run: |
+          # Upstream publishes no .sha256 asset (only .asc); the digest below is
+          # the release asset sha256 pinned from the GitHub API (S-5).
+          curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.1.0/dependency-check-13.1.0-release.zip -o /tmp/dependency-check.zip
+          echo "978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d  /tmp/dependency-check.zip" | sha256sum -c -
+          unzip -q /tmp/dependency-check.zip -d /tmp
+          /tmp/dependency-check/bin/dependency-check.sh --version
+      - name: Scan the API and web dependency trees
+        id: owasp-scan
+        run: |
+          mkdir -p owasp-reports owasp-data
+          /tmp/dependency-check/bin/dependency-check.sh \
+            --project pmis \
+            --scan pmis/apps/api/package.json \
+            --scan pmis/apps/api/package-lock.json \
+            --scan pmis/apps/web/package.json \
+            --scan pmis/apps/web/package-lock.json \
+            --data owasp-data \
+            --nvdDatafeed 'https://dependency-check.github.io/DependencyCheck_Builder/nvd_cache/nvdcve-{0}.json.gz' \
+            --nvdValidForHours 24 \
+            --disableOssIndex \
+            --format JSON --format HTML \
+            --out owasp-reports \
+            --failOnCVSS 11 \
+            --prettyPrint
+          test -s owasp-reports/dependency-check-report.json
+      # --failOnCVSS 11 above only stops the tool itself failing before the
+      # report is written; the real gate is the ratchet check below (CVSS
+      # >= 7, exceljs allowance 0, zero analysis exceptions, NVD data
+      # source present, real dependency enumeration). It runs even when the
+      # scan step failed, so the report's own diagnosis is in the log; the
+      # job still fails on the scan step either way.
+      - name: OWASP ratchet gate (CVSS >= 7, exceljs allowance 0, fail-closed)
+        if: always()
+        run: node pmis/tools/quality/check-ratchet.mjs --owasp owasp-reports/dependency-check-report.json
+      - name: Save the NVD data directory cache
+        if: always() && steps.owasp-scan.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: owasp-data
+          key: owasp-dc-datafeed-v2-${{ github.run_id }}
+      - name: Upload the OWASP reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: owasp-dependency-check-reports
+          path: owasp-reports/
+          if-no-files-found: warn
+          retention-days: 30

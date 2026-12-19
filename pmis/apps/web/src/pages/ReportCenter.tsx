@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +9,10 @@ import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesig
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
 import { ReportAskPanel } from '@/components/ReportAskPanel';
 import { ReportAiPanel } from '@/pages/reports/ReportAiPanel';
+import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
+import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -80,6 +83,7 @@ export function ReportCenter() {
   return (
     <div className="space-y-4" data-testid="page-report-center">
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
+      <p><Link className="underline" to={DESIGN48_REPORT22_ROUTE}>AI analysis and customized reports</Link></p>
       <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
       <ReportAiPanel reportKey={key} />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
@@ -113,9 +117,10 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      <PmiReportingPanel />
       {!!allItems.length && (
         <ReportJoinPanel
-          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics'].includes(i.key)).map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
           columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
           join={join} onChange={setJoin} />
       )}

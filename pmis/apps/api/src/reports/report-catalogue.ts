@@ -10,8 +10,12 @@ export type ReportBy = 'state' | 'region' | 'record_type' | 'site_code';
 export interface ReportDef {
   key: string;
   register: string;
-  /** A report that is not a register read: the company ranking reads the scoring engine (K5). */
-  source?: 'company_score' | 'sites' | 'pmo_metrics';
+  /** A report that is not a register read: the company ranking reads the scoring engine (K5),
+   *  the board pack assembles existing ready reports (board-pack.rules). */
+  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack';
+  /** The real definition version a run may pin to (built-ins are version 1;
+   *  an admin catalogue entry carries its own stored version). */
+  definition_version?: number;
   group: ReportGroup;
   title_en: string;
   title_ar: string;
@@ -35,7 +39,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'contractor_ranking', register: 'contractors', source: 'company_score', group: 'projects', title_en: 'Contractor and company ranking', title_ar: 'ترتيب المقاولين والشركات', group_by: 'state', default_view: 'table' },
   { key: 'site_portfolio', register: 'sites', source: 'sites', group: 'projects', title_en: 'Site portfolio (projects and sites)', title_ar: 'محفظة المواقع (المشاريع والمواقع)', group_by: 'state', default_view: 'grouped' },
   { key: 'pmo_metrics', register: 'pmo_metrics', source: 'pmo_metrics', group: 'projects', title_en: 'PMO metrics (metrics dictionary)', title_ar: 'مقاييس PMO (قاموس المقاييس)', group_by: 'state', default_view: 'table' },
-  { key: 'board_pack', register: 'pmo_metrics', source: 'pmo_metrics', group: 'projects', title_en: 'Board pack', title_ar: 'حزمة مجلس الإدارة', group_by: 'state', default_view: 'cards' },
+  { key: 'board_pack', register: 'board_pack', source: 'board_pack', group: 'projects', title_en: 'Board pack', title_ar: 'حزمة مجلس الإدارة', group_by: 'state', default_view: 'cards' },
   { key: 'procurement_status', register: 'procurement', group: 'procurement', title_en: 'Procurement status', title_ar: 'حالة المشتريات', group_by: 'state', default_view: 'grouped' },
   { key: 'issues_overview', register: 'issues', group: 'quality', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', group_by: 'state', default_view: 'chart' },
   { key: 'quality_inspections', register: 'quality', group: 'quality', title_en: 'Quality inspections', title_ar: 'فحوصات الجودة', group_by: 'state', default_view: 'grouped' },
@@ -60,7 +64,5 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  * reads through (a register read, the scoring engine, the sites rollup or
  * the metrics dictionary), never a private query.
  */
-export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics';
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';
-export const REPORT_SOURCE_INDEX: readonly { key: string; definition_kind: 'ready'; source_kind: ReportSourceKind; group: ReportGroup }[] =
-  REPORTS.map((r) => ({ key: r.key, definition_kind: 'ready' as const, source_kind: sourceKindOf(r), group: r.group }));

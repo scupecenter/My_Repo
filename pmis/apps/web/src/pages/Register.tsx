@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import {
   ArrowRightLeft,
   BarChart3,
@@ -25,7 +26,7 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -190,7 +191,7 @@ const UnifiedFilter = lazy(() =>
   import("@/components/UnifiedFilter").then((m) => ({ default: m.UnifiedFilter })),
 );
 
-export function RegisterSoon({ name }: { name: string }) {
+function RegisterSoon({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <div data-testid="page-register-soon">
@@ -225,18 +226,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const advTree = decodeFilter(adv);
   const activeFilters =
     Object.values(f).filter(Boolean).length + (advTree ? 1 : 0);
-  const setParams = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
     setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
@@ -494,59 +484,49 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
-    const rows = real.filter((r) => picked.has(r.id));
-    const eligible = (r: RegisterRecord) =>
-      kind === "void" || kind === "reject"
-        ? !!r.allowed_actions?.includes(kind)
-        : (kind === "lock") !== !!r.locked;
+  /** The one bulk runner: each picked record through its own door; done/refused counted and named the same way. */
+  const runBulkRows = async (act: (r: RegisterRecord) => Promise<boolean>) => {
     let done = 0;
     const notDone: string[] = [];
-    for (const r of rows) {
-      if (!eligible(r)) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
+    for (const r of real.filter((x) => picked.has(x.id))) {
       try {
-        if (kind === "void" || kind === "reject")
-          await voidRec.mutateAsync({ record: r, op: kind, note: reason });
-        else
-          await lockRec.mutateAsync({
-            record: r,
-            locked: kind === "lock",
-            reason,
-          });
-        done += 1;
-      } catch {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-      }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length)
-      toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
-    setBulk(null);
-  };
-  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
-  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
-  const runBulkDecide = async (kind: "submit" | "approve") => {
-    const rows = real.filter((r) => picked.has(r.id));
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of rows) {
-      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
-      if (!op) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
-      try {
-        await voidRec.mutateAsync({ record: r, op });
-        done += 1;
+        if (await act(r)) done += 1;
+        else notDone.push(r.site_code ?? r.id.slice(0, 8));
       } catch {
         notDone.push(r.site_code ?? r.id.slice(0, 8));
       }
     }
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+  };
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
+    const eligible = (r: RegisterRecord) =>
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
+        : (kind === "lock") !== !!r.locked;
+    await runBulkRows(async (r) => {
+      if (!eligible(r)) return false;
+      if (kind === "void" || kind === "reject")
+        await voidRec.mutateAsync({ record: r, op: kind, note: reason });
+      else
+        await lockRec.mutateAsync({
+          record: r,
+          locked: kind === "lock",
+          reason,
+        });
+      return true;
+    });
+    setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    await runBulkRows(async (r) => {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) return false;
+      await voidRec.mutateAsync({ record: r, op });
+      return true;
+    });
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -600,23 +580,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of real.filter((x) => picked.has(x.id))) {
+    await runBulkRows(async (r) => {
       const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
-      if (!ok) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
-      try {
-        await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
-        done += 1;
-      } catch {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-      }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+      if (!ok) return false;
+      await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+      return true;
+    });
     setBulkSet(false);
     setBulkLink(false);
   };
@@ -1417,21 +1386,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     <div
                       key={r.id}
                       role="listitem"
-                      tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
-                      onKeyDown={(e) => {
-                        if (
-                          (e.key === "Enter" || e.key === " ") &&
-                          e.target === e.currentTarget
-                        ) {
-                          e.preventDefault();
-                          // Enter opens the record, Space shows the quick preview
-                          if (!tmp) {
-                            if (e.key === " ") setPreviewId(r.id);
-                            else setRecord(r.id);
-                          }
-                        }
-                      }}
                       data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
@@ -1446,6 +1401,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
+                        {!tmp && (
+                          <button
+                            type="button"
+                            className="btn pointer-events-none absolute inset-0 z-10 px-1 text-xs opacity-0 focus:pointer-events-auto focus:opacity-100"
+                            aria-label={`${t("table.open_selected")} ${r.site_code ?? r.id}`}
+                            data-testid={`reg-open-${r.id}`}
+                            onClick={(e) => { e.stopPropagation(); setRecord(r.id); }}
+                            onKeyDown={(e) => {
+                              // Enter opens the record (native button click),
+                              // Space shows the quick preview
+                              if (e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewId(r.id);
+                              }
+                            }}
+                          >
+                            {t("table.open_selected")}
+                          </button>
+                        )}
                         {!tmp && (
                           <SelectBox
                             checked={on}
@@ -1470,7 +1445,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
                               <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
-                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
                             ) : cell(c.id, r)}
                           </div>
                         );
@@ -1679,23 +1654,34 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
 }
 
-/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
-export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+
+/** The register definition for a key, or the exact gate screen (soon / loading / error / away) both register pages show. */
+function useRegisterDef(key: string): { def: RegisterDefinition } | { gate: ReactNode } {
   const { t } = useTranslation();
-  const params = useParams();
-  const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
+  if (!isLive(key) && !isCustomKey(key)) return { gate: <RegisterSoon name={key} /> };
+  if (defs.isLoading) return { gate: <LoadingSkeleton rows={3} /> };
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
+    return {
+      gate: defs.isError ? (
+        <p role="alert" className="text-lateInk">
+          {t("errors.generic")}
+        </p>
+      ) : (
+        <Navigate to="/my-work" replace />
+      ),
+    };
+  return { def };
+}
+
+/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
+export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+  const params = useParams();
+  const key = registerKey ?? params.key ?? "";
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
   return (<>
     <RegisterList key={key} def={def} />
     {key === "quality" ? (
@@ -1715,20 +1701,10 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
  * context (no dialog is drawn).
  */
 export function RegisterRecordPage() {
-  const { t } = useTranslation();
   const { key = "", id = "" } = useParams();
-  const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
-  const def = defs.data?.find((d) => d.register_key === key);
-  if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
   return <RegisterRecordView key={`${key}:${id}`} def={def} id={id} />;
 }
 

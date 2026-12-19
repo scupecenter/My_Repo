@@ -1,16 +1,16 @@
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react';
 
-/** Adapted Primer foundation: the one form-field wrapper. Label, caption and validation
+/** Adapted Carbon foundation: the one form-field wrapper. Label, caption and validation
  *  message are wired to the single control child (aria-describedby / aria-invalid /
  *  aria-required) so every screen announces fields the same way in Arabic RTL and English.
  *  Presentation and accessibility only: value, saving and validation rules stay with the caller. */
-export interface FormControlProps {
+interface FormControlProps {
   label: ReactNode;
   caption?: ReactNode;
   /** Validation message; `tone: 'error'` marks the control invalid, `'success'` confirms it. */
   validation?: { tone: 'error' | 'success'; message: ReactNode };
   required?: boolean;
-  /** Visually hide the label while keeping it announced (Primer `visuallyHidden`). */
+  /** Visually hide the label while keeping it announced (Carbon `visuallyHidden`). */
   visuallyHiddenLabel?: boolean;
   htmlFor?: string;
   className?: string;

@@ -15,16 +15,48 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
+/** The one settings save bar (jscpd wave 3): save/discard or read-only, and the reason dialog; testids keep the caller's prefix. */
+function SettingsSaveBar({ prefix, can, dirty, bad, titleKey, save, hideError, onSubmit, onDiscard }: {
+  prefix: string;
+  can: boolean;
+  dirty: boolean;
+  bad: boolean;
+  titleKey: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  save: { isPending: boolean; isError: boolean; error: any };
+  hideError?: boolean;
+  onSubmit: (reason: string, onSuccess: () => void) => void;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {can ? (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid={`${prefix}-save`} disabled={!dirty || bad}
+            onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid={`${prefix}-discard`} disabled={!dirty} onClick={onDiscard}>{t('common.cancel')}</button>
+        </div>
+      ) : <p className="text-sm text-mute" data-testid={`${prefix}-read-only`}>{t('tstd.settings_read_only')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid={`${prefix}-dialog`} title={t(titleKey)} busy={save.isPending}
+          error={save.isError && !hideError ? errText(save.error, t) : null}
+          onSubmit={(reason) => onSubmit(reason, () => { toast(t('settings.audited')); setOpen(false); onDiscard(); })} />
+      )}
+    </>
+  );
+}
+
 /**
  * Administration > Settings > Screens > Contract lifecycle. PMO type is owned by #3865 and is not edited here (ui.features section contract_lifecycle, migration 9636).
  */
 export function ContractLifecycleSettings() {
   const { t } = useTranslation();
-  const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
   const [f, setF] = useState<{ lifecycle: ContractLifecycleSettings } | null>(null);
-  const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cl-settings-error">{errText(q.error, t)}</p>;
@@ -83,18 +115,9 @@ export function ContractLifecycleSettings() {
       <ConstructionPackSettingsSection can={can} />
       <SiteEsgAssetSettingsSection can={can} />
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
-      {can ? (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="cls-save"
-            disabled={!f || bad('expiry_warn_days', v.lifecycle.expiry_warn_days) || bad('renewal_warn_days', v.lifecycle.renewal_warn_days) || badCritical || badCurrency}
-            onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="cls-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
-        </div>
-      ) : <p className="text-sm text-mute" data-testid="cls-read-only">{t('tstd.settings_read_only')}</p>}
-      {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="cls-dialog" title={t('cls.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ sections, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
-      )}
+      <SettingsSaveBar prefix="cls" can={can} dirty={!!f} titleKey="cls.title" save={save} hideError={!!Object.keys(errs).length}
+        bad={bad('expiry_warn_days', v.lifecycle.expiry_warn_days) || bad('renewal_warn_days', v.lifecycle.renewal_warn_days) || badCritical || badCurrency}
+        onSubmit={(reason, onSuccess) => save.mutate({ sections, reason, version: q.data.version }, { onSuccess })} onDiscard={() => setF(null)} />
     </div>
   );
 }
@@ -110,10 +133,8 @@ const CONSTRUCTION_DAY_FIELDS = [
  */
 function ConstructionPackSettingsSection({ can }: { can: boolean }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useConstructionPackSettings(), save = useSaveConstructionPackSettings();
   const [f, setF] = useState<ConstructionPackSettings | null>(null);
-  const [open, setOpen] = useState(false);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="construction-pack-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const v = f ?? { ...CONSTRUCTION_PACK_SEED, ...q.data.settings };
@@ -143,18 +164,8 @@ function ConstructionPackSettingsSection({ can }: { can: boolean }) {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" disabled={!can} data-testid="construction-notify_admins" checked={v.notify_admins}
           onChange={(e) => setF({ ...v, notify_admins: e.target.checked })} />{t('cls.construction_notify_admins')}</label>
-      {can ? (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="construction-save" disabled={!f || badDays || badLtifr}
-            onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="construction-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
-        </div>
-      ) : <p className="text-sm text-mute" data-testid="construction-read-only">{t('tstd.settings_read_only')}</p>}
-      {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="construction-dialog" title={t('cls.construction_title')} busy={save.isPending}
-          error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
-      )}
+      <SettingsSaveBar prefix="construction" can={can} dirty={!!f} bad={badDays || badLtifr} titleKey="cls.construction_title" save={save}
+        onSubmit={(reason, onSuccess) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess })} onDiscard={() => setF(null)} />
     </section>
   );
 }
@@ -170,10 +181,8 @@ const SITE_ESG_ASSET_DAY_FIELDS = [
  */
 function SiteEsgAssetSettingsSection({ can }: { can: boolean }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useSiteEsgAssetSettings(), save = useSaveSiteEsgAssetSettings();
   const [f, setF] = useState<SiteEsgAssetSettings | null>(null);
-  const [open, setOpen] = useState(false);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="site-esg-asset-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const v = f ?? { ...SITE_ESG_ASSET_SEED, ...q.data.settings };
@@ -204,18 +213,8 @@ function SiteEsgAssetSettingsSection({ can }: { can: boolean }) {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" disabled={!can} data-testid="esg-notify_admins" checked={v.notify_admins}
           onChange={(e) => setF({ ...v, notify_admins: e.target.checked })} />{t('cls.esg_notify_admins')}</label>
-      {can ? (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="esg-save" disabled={!f || badDays || badFactors}
-            onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="esg-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
-        </div>
-      ) : <p className="text-sm text-mute" data-testid="esg-read-only">{t('tstd.settings_read_only')}</p>}
-      {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="esg-dialog" title={t('cls.esg_title')} busy={save.isPending}
-          error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
-      )}
+      <SettingsSaveBar prefix="esg" can={can} dirty={!!f} bad={badDays || badFactors} titleKey="cls.esg_title" save={save}
+        onSubmit={(reason, onSuccess) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess })} onDiscard={() => setF(null)} />
     </section>
   );
 }

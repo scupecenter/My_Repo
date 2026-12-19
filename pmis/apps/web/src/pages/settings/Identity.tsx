@@ -50,30 +50,30 @@ function ProductNameCard({ canEdit }: { canEdit: boolean }) {
 }
 
 /**
- * Preview colours of the Primer colour/identity profile, in its light form: plain surfaces, clear
+ * Preview colours of the Carbon colour/identity profile, in its light form: plain surfaces, clear
  * borders and a blue accent. The profile itself is added by the design foundation; until a profile
  * carries its own swatch in BRAND_SWATCHES, its preview falls back to these colours, so a profile
  * listed from BRANDS never renders without a preview. Status colours are never part of a profile.
  */
-export const PRIMER_PREVIEW_SWATCH: BrandSwatch = {
-  side: '#F6F8FA', sideInk: '#1F2328', sideMute: '#59636E', sideSel: '#EAEEF2', sideActive: '#1F2328', sideMark: '#FD8C73',
-  accent: '#0969DA', accentInk: '#FFFFFF', accentSoft: '#DDF4FF', accentText: '#0550AE',
-  bg: '#FFFFFF', card: '#FFFFFF', line: '#D1D9E0', ink: '#1F2328', mute: '#59636E',
+export const CARBON_PREVIEW_SWATCH: BrandSwatch = {
+  side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#4589FF',
+  accent: '#0F62FE', accentInk: '#FFFFFF', accentSoft: '#D0E2FF', accentText: '#0043CE',
+  bg: '#F4F4F4', card: '#FFFFFF', line: '#E0E0E0', ink: '#161616', mute: '#525252',
 };
 
-/** The preview swatch of a profile, with the Primer preview as the safe fallback for a profile whose own swatch has not landed yet. */
+/** The preview swatch of a profile, with the Carbon preview as the safe fallback for a profile whose own swatch has not landed yet. */
 export function brandSwatch(brand: Brand): BrandSwatch {
-  return (BRAND_SWATCHES as Partial<Record<Brand, BrandSwatch>>)[brand] ?? PRIMER_PREVIEW_SWATCH;
+  return (BRAND_SWATCHES as Partial<Record<Brand, BrandSwatch>>)[brand] ?? CARBON_PREVIEW_SWATCH;
 }
 
-/** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Primer keeps its own name). */
-export function brandLabel(t: TFunction, brand: Brand): string {
-  return t(`brand.${brand}`, { defaultValue: (brand as string) === 'primer' ? 'Primer' : brand });
+/** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Carbon keeps its own name). */
+function brandLabel(t: TFunction, brand: Brand): string {
+  return t(`brand.${brand}`, { defaultValue: (brand as string) === 'carbon' ? 'Carbon' : brand });
 }
-export function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
-  const fallback = (brand as string) === 'primer'
-    ? (ar ? 'قوائم بسيطة واضحة بأسلوب Primer: أسطح هادئة وحدود واضحة ولون مميز أزرق، وألوان الحالات تبقى كما هي.'
-      : 'Clean Primer-style menus: plain surfaces, clear borders and a blue accent. Status colours stay as they are.')
+function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
+  const fallback = (brand as string) === 'carbon'
+    ? (ar ? 'Carbon للبيانات المؤسسية الكثيفة: جداول وقوائم وحقول واضحة بخط IBM Plex، وألوان الحالات تبقى كما هي.'
+      : 'Carbon for dense enterprise data: clear tables, menus and fields in IBM Plex. Status colours stay as they are.')
     : '';
   return t(`brand.${brand}_desc`, { defaultValue: fallback });
 }

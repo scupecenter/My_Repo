@@ -1,9 +1,3 @@
-/**
- * AI design-only completion slice (report dialogue + quick-access layer):
- * AI-03.17, QAL-08, QAL-19, QAL-22, QAL-24, QAL-25, QAL-28.
- * Pure UI-contract logic shared by web/mobile clients.
- */
-export const QAL_PERMISSIONS = ['ai.ask.use', 'ai.report.edit', 'ai.data.correct', 'ai.qal.analytics.read'] as const;
 
 // AI-03.17 ambiguous "fix the number" must ask: display/format or source data?
 export type ReportIntent = 'edit-report' | 'correct-data' | 'ambiguous';
@@ -28,9 +22,6 @@ export interface ContextReturn { contextType: string; contextId: string; route: 
 export function contextReturnLink(input: ContextReturn): string {
   const base = `/${input.contextType}/${encodeURIComponent(input.contextId)}`;
   return input.approvalId ? `${base}?approval=${encodeURIComponent(input.approvalId)}&from=notification` : `${base}?from=notification`;
-}
-export function approveFromNotification(input: ContextReturn, decision: 'approve' | 'reject', permission: string, permissions: string[]): { allowed: boolean; route: string } {
-  return { allowed: permissions.includes(permission), route: contextReturnLink(input) };
 }
 
 // QAL-19 restricted floating entry: mobile/Connect/field or narrow web, never covering a primary action.

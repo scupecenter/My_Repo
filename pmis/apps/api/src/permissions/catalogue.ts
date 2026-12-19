@@ -14,15 +14,15 @@ export interface ModuleDef {
   actions: string[];
 }
 
-const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'view_audit'];
 const READ_ONLY = ['view', 'export'];
 const CONFIG = ['view', 'create', 'edit', 'delete'];
 
 export const MODULES: ModuleDef[] = [
-  { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }], actions: OPERATIONAL },
+  { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }, { key: 'sites.gis', name_en: 'GIS network layer' }], actions: OPERATIONAL },
   // W5 (0.15.70): Library > Forms. `create` on library.forms is "Documents: generate" (a filled document for a site of the region), besides the L1 holder of the task.
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
-  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'comment', 'recommend', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
   // 0.15.9416 (M4): attendance.read lets a person read the daily report and the payroll figures of the regions of the grant (approved by the owner 2026-12-02). Deciding and adjusting stay admin.settings.
   { key: 'attendance', name_en: 'Attendance', actions: ['view'] },
@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'certify', 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'] }, // 10321 certify + 11720 six separate report permissions
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify', 'share', 'design'] }, // 11720 six report permissions; C1-14 reports.certify, C1-5 (10280) reports.design
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -60,13 +60,21 @@ export const MODULES: ModuleDef[] = [
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
+  { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },
+  { key: 'ehs_certificates', name_en: 'EHS Certificates', actions: OPERATIONAL },
+  { key: 'ppe_issues', name_en: 'PPE Issues', actions: OPERATIONAL },
   { key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', actions: OPERATIONAL },
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
+  { key: 'hse_indicators', name_en: 'HSE Indicators', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
+  { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
+  // PMO-11 (9628): Benefits Realization Management (BRM).
+  { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
+  { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
-  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.governance', name_en: 'AI governance, quality, monitoring and security' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }, { key: 'ai.wbs', name_en: 'WBS, workflow and launch planning' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.pmo', name_en: 'PMO portfolio, benefits, finance and governance' }, { key: 'ai.governance', name_en: 'AI governance, quality, monitoring and security' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }, { key: 'ai.wbs', name_en: 'WBS, workflow and launch planning' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
@@ -144,7 +152,7 @@ const override = (right: string): Grant[] => [[`overrides.${right}`, 'administer
  * create, edit and delete separately. The admin overrides and reassign are stored as "overrides.<right>" with the action
  * `administer`, which the engine (P1-BE-14) will check.
  */
-export const RIGHT_GRANTS: Record<string, Grant[]> = {
+const RIGHT_GRANTS: Record<string, Grant[]> = {
   unlock: override('unlock'),
   skip: override('skip'),
   mark_na: override('mark_na'),

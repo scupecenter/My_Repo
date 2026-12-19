@@ -11,7 +11,7 @@ import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
 
 /** 0145: the columns of TPL-HOLIDAYS, in order (tpl_holidays_columns). */
 const HOLIDAY_KEYS = ['date', 'name_en', 'name_ar', 'kind', 'tentative', 'note'] as const;
@@ -119,7 +119,7 @@ export class CalendarService {
   private year(q: Query): number | undefined {
     const y = oneParam(q, 'year');
     if (y === undefined) return undefined;
-    const n = /^\d{4}$/.test(y) ? Number(y) : NaN;
+    const n = /^\d{4}$/.test(y) ? Number(y) : Number.NaN;
     if (!(n >= 2020 && n <= 2035)) throw problems.validation([{ path: '/year', code: 'invalid', message: 'year is between 2020 and 2035.' }]);
     return n;
   }
@@ -376,7 +376,7 @@ function holidaysProfile(db: DbService, why: string): ImportProfile<Record<strin
     messages: {
       fileRequired: 'Send the filled TPL-HOLIDAYS template as the form field "file".',
       guardFallback: 'The file is not accepted: upload the TPL-HOLIDAYS template (.xlsx).',
-      tplMissing: 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.',
+      tplMissing: 'This file is not an approved Sham EPM template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.',
       wrongTemplate: (id) => `This file is not the holidays template (TPL-HOLIDAYS); it names ${id || 'no template'}.`,
       unknownOrInactive: 'The holidays template is not in use.',
       outdated: (v, cur) => `This file was made from version ${v} of TPL-HOLIDAYS; the current version is ${cur}. Download the template again.`,

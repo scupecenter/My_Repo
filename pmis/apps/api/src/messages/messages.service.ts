@@ -5,26 +5,27 @@ import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { resolveMentions } from '../common/mentions';
+import { resolveMentions } from '../db/mentions';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
+import { FeatureSettingsService, featuresBody } from '../platform/feature-settings.service';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { extractUrls, fetchPreview } from './link-previews';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
 import { PasswordService } from '../auth/password.service';
 import { passwordPolicyErrors } from '../auth/password.policy';
-import type { UserRef } from '../users/users.repo';
+import type { UserRef } from '../me/users.repo';
 
 /** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -87,27 +88,27 @@ const externalReceiveSchema = z.object({
 }).strict();
 
 /** The external-channel mails (8078). The invite carries the link, which is the secret: sensitive, never logged (090). */
-export const EXTERNAL_MAIL = {
+const EXTERNAL_MAIL = {
   invite: (channel: string, token: string) => ({
     kind: 'connect.external_invite',
-    subject: `Sham PMIS: you are invited to the channel "${channel}"`,
+    subject: `Sham EPM: you are invited to the channel "${channel}"`,
     sensitive: true,
     text:
       `Hello,
 
-You are invited as a guest to the external channel "${channel}" in Sham PMIS. Open this link once, choose your display name and password, and you will see exactly that channel:
+You are invited as a guest to the external channel "${channel}" in Sham EPM. Open this link once, choose your display name and password, and you will see exactly that channel:
 ` +
       `{{app_url}}/connect/accept/${token}
 
 The link works once. You can also take part by replying to the channel's emails without signing in. If you did not expect this invitation, ignore this message.
 
 ` +
-      `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Sham PMIS. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
+      `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Sham EPM. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
 `,
   }),
   digest: (name: string, channel: string, messages: { author: string; body: string }[]) => ({
     kind: 'connect.external_digest',
-    subject: `Sham PMIS: new messages in "${channel}"`,
+    subject: `Sham EPM: new messages in "${channel}"`,
     sensitive: false,
     text:
       `Hello ${name},
@@ -156,17 +157,12 @@ interface SearchHitRow {
   has_voice: boolean;
 }
 
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
-}).strict();
-
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean; open: boolean }
 export interface MessageAttachmentDto { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number }
-export interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
-export interface MessageReadDto { user: UserRef; read_at: Date }
-export interface MessageReactionDto { emoji: string; count: number; mine: boolean; users: UserRef[] }
-export interface MessageItemDto {
+interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
+interface MessageReadDto { user: UserRef; read_at: Date }
+interface MessageReactionDto { emoji: string; count: number; mine: boolean; users: UserRef[] }
+interface MessageItemDto {
   id: string;
   author: UserRef;
   body: string;
@@ -187,7 +183,7 @@ export interface MessageItemDto {
 }
 /** One preview card under a message (8074). state ready shows the card; pending shows a skeleton; failed and refused
  * render as a plain link. The sender-hidden cards never reach the payload (the door filters them). */
-export interface LinkPreviewCardDto {
+interface LinkPreviewCardDto {
   url: string;
   url_hash: string;
   state: 'pending' | 'ready' | 'failed' | 'refused';
@@ -203,7 +199,7 @@ export interface LinkPreviewCardDto {
   no_access: boolean;
 }
 /** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
-export interface ChannelThreadMarkDto {
+interface ChannelThreadMarkDto {
   thread_id: string;
   reply_count: number;
   last_reply_at: Date;
@@ -221,9 +217,9 @@ export interface ChannelThreadRootDto {
 }
 /** The caller's own unsent draft of a thread (8077): the composer's autosave, personal and private (the row's only
  * reader is its author). Restored into the composer on open; a send clears it. */
-export interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
+interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
 /** The list-row mark of a draft (8077): the web prefixes the row's preview with "Draft:". */
-export interface MessageDraftMarkDto { body: string; updated_at: Date }
+interface MessageDraftMarkDto { body: string; updated_at: Date }
 export interface MessageThreadDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -291,7 +287,6 @@ interface SummaryRow {
   is_external: boolean;
 }
 
-
 export interface MessageTaskProposalDto {
   id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
   task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
@@ -299,17 +294,22 @@ export interface MessageTaskProposalDto {
 
 @Injectable()
 
-
-export class MessagesService {
+export class MessagesService extends FeatureSettingsService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly storage: StorageService,
-    private readonly stepUp: StepUpService,
+    stepUp: StepUpService,
     private readonly access: AccessService,
     private readonly mail: MailService,
     private readonly passwords: PasswordService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    super(db, stepUp, {
+      stateSql: Prisma.sql`SELECT messaging_features_state() AS r`,
+      saveSql: (value, reason, etag) =>
+        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
+    });
+  }
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -862,8 +862,12 @@ export class MessagesService {
     if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The password does not meet the policy.', errors });
     const hash = createHash('sha256').update(b.token).digest('hex');
     const pwHash = await this.passwords.hash(b.password);
-    const rows = await this.db.client.$queryRaw<{ status: string; user: string | null; channel: string | null }[]>(
-      Prisma.sql`SELECT r_status AS status, r_user::text AS "user", r_channel::text AS channel FROM msg_external_accept(${hash}::text, ${b.display_name}::text, ${pwHash}::text)`);
+    // 9998: msg_external_accept is a signed door; sign an anonymous api context (the link token is the authority inside).
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'api', userId: null });
+      return tx.$queryRaw<{ status: string; user: string | null; channel: string | null }[]>(
+        Prisma.sql`SELECT r_status AS status, r_user::text AS "user", r_channel::text AS channel FROM msg_external_accept(${hash}::text, ${b.display_name}::text, ${pwHash}::text)`);
+    });
     const row = rows[0];
     if (!row || row.status === 'invalid' || row.status === 'off') {
       throw new ProblemException(400, 'validation_failed', { detail: 'This invitation link is invalid or has already been used.' });
@@ -877,8 +881,11 @@ export class MessagesService {
    * be one of its guests; the door decides everything and answers refused/posted without leaking which check failed. */
   async receiveExternal(raw: unknown): Promise<unknown> {
     const b = parse(externalReceiveSchema, raw);
-    const rows = await this.db.client.$queryRaw<{ r: unknown }[]>(
-      Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'api', userId: null });
+      return tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
+    });
     return rows[0]!.r;
   }
 
@@ -968,7 +975,7 @@ export class MessagesService {
     let own: URL;
     try { own = new URL(base); } catch { return; }
     const host = own.hostname.toLowerCase();
-    const basePath = own.pathname.replace(/\/+$/, '');
+    const basePath = own.pathname === '/' ? '' : own.pathname.replace(/([^/])\/+$/, '$1');
     type Slot = { msgId: string; idx: number; url: string; urlHash: string; path: string; kind: 'thread' | 'register-record' | 'dashboard' | 'shared-dashboard' | null; refId: string | null; regKey: string | null };
     const slots: Slot[] = [];
     for (const [msgId, cards] of Object.entries(out)) {
@@ -1496,25 +1503,7 @@ export class MessagesService {
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
-
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
+    return this.featureState();
   }
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */

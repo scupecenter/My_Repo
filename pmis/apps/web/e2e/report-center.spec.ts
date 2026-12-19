@@ -5,11 +5,11 @@ import { login } from './helpers';
 // the chart, and find the download and print actions with their labels.
 for (const c of [{ locale: 'en', theme: 'light', view: 'View', download: 'Download' }, { locale: 'ar', theme: 'dark', view: 'عرض', download: 'تنزيل' }] as const) {
   test(`report center: run a ready report, as-of stamp, display modes (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/reports/center');
     await expect(page.getByTestId('page-report-center')).toBeVisible();
-    await expect(page.getByTestId('rc-view')).toHaveAttribute('aria-label', c.view, { timeout: 15000 });
+    await expect(page.getByTestId('rc-view')).toHaveAttribute('aria-label', c.view);
     await page.getByTestId('rc-view').click();
     await expect(page.getByTestId('rc-asof')).toBeVisible();
     await expect(page.getByTestId('rc-total')).toBeVisible();

@@ -162,7 +162,7 @@ export function coverageResult(input: {
     ok: true,
     errors: [],
     covered_pct: round2((100 * covered) / input.cells.length),
-    gap_cell_ids: input.cells.filter((c) => !c.covered).map((c) => c.id).sort(),
+    gap_cell_ids: input.cells.filter((c) => !c.covered).map((c) => c.id).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)),
     stale,
     computed_by: "deterministic_engine",
   };
@@ -227,5 +227,5 @@ export function evidenceGate(
       stale.push(n.label);
     }
   }
-  return { ok: refused.length === 0, refused_labels: refused.sort(), stale_labels: stale.sort() };
+  return { ok: refused.length === 0, refused_labels: refused.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), stale_labels: stale.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) };
 }

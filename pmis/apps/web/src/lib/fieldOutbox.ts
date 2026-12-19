@@ -18,7 +18,7 @@ export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
 /** FT-01: offline register-record entry + task completion. The senders live in lib/fieldOffline.ts and register through registerFieldSender. */
 export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit', 'task_complete'];
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
-export type FieldActionState = 'waiting' | 'attention' | 'done';
+type FieldActionState = 'waiting' | 'attention' | 'done';
 
 export interface FieldAction {
   /** Client id; also the Idempotency-Key of the request, so a replay after a lost answer returns the first answer. */
@@ -61,6 +61,10 @@ export interface FieldAction {
   recordId?: string;
   baseVersion?: number;
   recordData?: Record<string, unknown>;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
+  /** KCP/Smart QC links (1510): task / work order / acceptance / reworked submission. */
+  links?: { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
   /** MB-02: the stamp of the camera (site, registered point, device point, time, engineer, task); the server stores it and draws it on the photo. */
   stamp?: Record<string, string | number | null>;
 }
@@ -69,9 +73,6 @@ export interface FieldAction {
 export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): string => a.groupId ?? a.snagId ?? a.id;
 /** The text shown for an action. */
 export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
-
-/** Client side reasons of an action that needs attention. */
-export const CLIENT_REASONS = ['earlier_failed', 'already_changed', 'photos_missing', 'retries_exhausted', 'too_large'] as const;
 
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
 export interface FieldSnapshot { at: string; data: unknown }
@@ -528,7 +529,17 @@ export async function wipeFieldDatabases(): Promise<void> {
   })));
 }
 
-export const newActionId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `fa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+let actionIdCounter = 0;
+export const newActionId = (): string => {
+  const webCrypto: Crypto | undefined = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') return webCrypto.randomUUID();
+  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+    const bytes = webCrypto.getRandomValues(new Uint8Array(8));
+    return `fa-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+  actionIdCounter += 1;
+  return `fa-${Date.now().toString(36)}-${actionIdCounter.toString(36)}`;
+};
 
 export type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
 

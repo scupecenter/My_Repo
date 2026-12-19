@@ -47,10 +47,12 @@ const CALLER_SUPPLIED = new Set([
   'btrim(p_subject)', 'subj', 't.subject',
   // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
+  // 12048_ai48_report22_persisted: ai48_notify stores the caller title in ai48_outbox; the drain copies o.title (same caller-supplied class as p_title).
+  // 12079_pmo14_persisted: the ai48 outbox dispatch carries the title the authorised caller wrote (ai48_notify), same caller-supplied class.
+  'o.title',
   // 12085_engines_hub_persisted: the outbox dispatch writes the title the caller stored (p_title), like p_title above.
   // 12060/12072/12074 AI governance/design48 persisted records: the notice carries the record title its creator wrote (caller-supplied, like p_title).
   // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
-  'o.title',
 ]);
 
 describe('every fixed server notification title has a translation', () => {

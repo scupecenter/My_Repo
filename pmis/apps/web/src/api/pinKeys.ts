@@ -9,8 +9,8 @@ const unhex = (h: string) => (/^[0-9a-f]{32}$/.test(h) ? `${h.slice(0, 8)}-${h.s
 
 export const recPinKey = (id: string) => `rec.site.${hex(id)}`;
 export const viewPinKey = (id: string) => `view.${hex(id)}`;
-export const setPinKey = (path: string) => `set.${path.replace(/^\/admin\/settings\/?/, '').replace(/[^a-z0-9]+/gi, '_').toLowerCase().replace(/^_+|_+$/g, '') || 'home'}`.slice(0, 60);
-export const cardPinKey = (id: string) => `card.${id.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '')}`.slice(0, 60);
+export const setPinKey = (path: string) => `set.${path.replace(/^\/admin\/settings\/?/, '').replace(/[^a-z0-9]+/gi, '_').toLowerCase().replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'home'}`.slice(0, 60);
+export const cardPinKey = (id: string) => `card.${id.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1')}`.slice(0, 60);
 
 export const parseRecPin = (key: string): string | null => (key.startsWith('rec.site.') ? unhex(key.slice('rec.site.'.length)) : null);
 export const parseViewPin = (key: string): string | null => (key.startsWith('view.') ? unhex(key.slice('view.'.length)) : null);

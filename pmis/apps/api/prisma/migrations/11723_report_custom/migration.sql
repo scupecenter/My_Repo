@@ -23,7 +23,7 @@ DO $$ DECLARE v text; BEGIN
 END $$;
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('reports.custom',
-  '{"custom_enabled":true,"ask_visible":true,"ask_contextual":true,"max_versions":50,"max_definitions_per_owner":100,"max_rows":5000,"require_maker_checker":true,"bulk_threshold":10,"data_change_enabled":false,"share_enabled":true,"schedule_enabled":true,"export_appendix":true,"snapshot_retention_days":365,"mobile_mini_rows":20,"mobile_mini_columns":4,"citation_required":true,"qc_block_publish":true,"sensitive_fields":[]}'::jsonb,
+  '{"custom_enabled":true,"ask_visible":true,"ask_contextual":true,"ask_position":"auto","ask_size":"standard","ask_shortcut":"ctrl+/","ask_excluded_surfaces":[],"ask_mobile_position":"bottom","max_versions":50,"max_definitions_per_owner":100,"max_rows":5000,"require_maker_checker":true,"bulk_threshold":10,"data_change_enabled":false,"share_enabled":true,"schedule_enabled":true,"export_appendix":true,"snapshot_retention_days":365,"mobile_mini_rows":20,"mobile_mini_columns":4,"citation_required":true,"qc_block_publish":true,"sensitive_fields":[]}'::jsonb,
   'Customized Reports (migration 11720): definitions, citations, Ask visibility, six separate permissions. Data-change execution off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
@@ -138,15 +138,31 @@ END $$;
 CREATE OR REPLACE FUNCTION report_custom_save(p_item jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); rec public.report_custom_definitions%ROWTYPE;
+  cfg jsonb := public.reports_custom_cfg();
+  max_defs int := coalesce((cfg ->> 'max_definitions_per_owner')::int, 100);
+  max_vers int := coalesce((cfg ->> 'max_versions')::int, 50);
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF coalesce((p_item ->> 'shared')::boolean, false)
+     AND NOT coalesce((cfg ->> 'share_enabled')::boolean, true) THEN
+    PERFORM public.wfe_err1('/shared', 'disabled', 'Sharing is off in Settings > Reports.');
+  END IF;
   IF p_item ? 'id' AND (p_item ->> 'id') IS NOT NULL THEN
+    -- max_versions is a hard cap: history is never silently pruned.
+    IF (SELECT count(*) FROM public.report_custom_versions v
+        WHERE v.definition_id = (p_item ->> 'id')::uuid) >= max_vers THEN
+      PERFORM public.wfe_err1('/definition', 'too_many', 'The configured maximum of versions for this definition is reached.');
+    END IF;
     UPDATE public.report_custom_definitions d SET name = coalesce(p_item ->> 'name', d.name),
       kind = coalesce(p_item ->> 'kind', d.kind), definition = coalesce(p_item -> 'definition', d.definition),
       shared = coalesce((p_item ->> 'shared')::boolean, d.shared), version = d.version + 1, updated_at = now()
     WHERE d.id = (p_item ->> 'id')::uuid AND d.owner_id = a AND d.removed_at IS NULL RETURNING * INTO rec;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   ELSE
+    IF (SELECT count(*) FROM public.report_custom_definitions d
+        WHERE d.owner_id = a AND d.removed_at IS NULL) >= max_defs THEN
+      PERFORM public.wfe_err1('/name', 'too_many', 'The configured maximum of definitions per owner is reached.');
+    END IF;
     INSERT INTO public.report_custom_definitions (owner_id, name, kind, definition, shared)
     VALUES (a, p_item ->> 'name', coalesce(p_item ->> 'kind', 'draft'),
       coalesce(p_item -> 'definition', '{}'::jsonb), coalesce((p_item ->> 'shared')::boolean, false)) RETURNING * INTO rec;
@@ -158,16 +174,59 @@ BEGIN
     jsonb_build_object('kind', rec.kind, 'version', rec.version, 'shared', rec.shared), NULL);
   RETURN public.report_custom_json(rec, a);
 END $$;
-CREATE OR REPLACE FUNCTION report_custom_publish(p_id uuid, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+CREATE OR REPLACE FUNCTION report_custom_for_publish(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); rec public.report_custom_definitions%ROWTYPE;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  UPDATE public.report_custom_definitions d SET status = 'published', shared = true, updated_at = now()
-  WHERE d.id = p_id AND d.removed_at IS NULL RETURNING * INTO rec;
+  SELECT * INTO rec FROM public.report_custom_definitions d
+  WHERE d.id = p_id AND d.removed_at IS NULL
+    AND (d.owner_id = a OR public.app_actor_is_system_admin());
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN public.report_custom_json(rec, a);
+END $$;
+CREATE OR REPLACE FUNCTION report_custom_visible_definition(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); rec public.report_custom_definitions%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO rec FROM public.report_custom_definitions d
+  WHERE d.id = p_id AND d.removed_at IS NULL
+    AND (d.owner_id = a OR d.shared OR public.app_actor_is_system_admin());
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN public.report_custom_json(rec, a);
+END $$;
+CREATE OR REPLACE FUNCTION report_custom_version_exists(p_report_key text, p_version integer) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN EXISTS (SELECT 1 FROM public.report_custom_versions v
+    JOIN public.report_custom_definitions d ON d.id = v.definition_id
+    WHERE v.version = p_version AND d.definition ->> 'report_key' = p_report_key
+      AND d.removed_at IS NULL
+      AND (d.owner_id = a OR d.shared OR public.app_actor_is_system_admin()));
+END $$;
+-- Publishing is the owner's (or a System Admin's) act and never shares by
+-- itself: p_shared null keeps the current sharing, true shares only while
+-- share_enabled allows it, false unshares.
+CREATE OR REPLACE FUNCTION report_custom_publish(p_id uuid, p_reason text, p_shared boolean DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); rec public.report_custom_definitions%ROWTYPE;
+  cfg jsonb := public.reports_custom_cfg();
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_shared IS TRUE AND NOT coalesce((cfg ->> 'share_enabled')::boolean, true) THEN
+    PERFORM public.wfe_err1('/shared', 'disabled', 'Sharing is off in Settings > Reports; publishing does not share.');
+  END IF;
+  UPDATE public.report_custom_definitions d
+  SET status = 'published', shared = coalesce(p_shared, d.shared), updated_at = now()
+  WHERE d.id = p_id AND d.removed_at IS NULL
+    AND (d.owner_id = a OR public.app_actor_is_system_admin())
+  RETURNING * INTO rec;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.log_audit_write('report_custom_publish', 'report_custom', rec.id::text, NULL,
-    jsonb_build_object('approval_kind', 'report_publish', 'version', rec.version), p_reason);
+    jsonb_build_object('approval_kind', 'report_publish', 'version', rec.version, 'shared', rec.shared), p_reason);
   RETURN public.report_custom_json(rec, a);
 END $$;
 CREATE OR REPLACE FUNCTION report_custom_versions_json(p_id uuid) RETURNS jsonb
@@ -184,8 +243,12 @@ END $$;
 CREATE OR REPLACE FUNCTION report_custom_rollback(p_id uuid, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); rec public.report_custom_definitions%ROWTYPE; old jsonb;
+  max_vers int := coalesce((public.reports_custom_cfg() ->> 'max_versions')::int, 50);
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF (SELECT count(*) FROM public.report_custom_versions v WHERE v.definition_id = p_id) >= max_vers THEN
+    PERFORM public.wfe_err1('/version', 'too_many', 'The configured maximum of versions for this definition is reached.');
+  END IF;
   SELECT v.definition INTO old FROM public.report_custom_versions v WHERE v.definition_id = p_id AND v.version = p_version;
   IF old IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   UPDATE public.report_custom_definitions d SET definition = old, version = d.version + 1, updated_at = now()
@@ -211,15 +274,21 @@ END $$;
 CREATE OR REPLACE FUNCTION report_custom_snapshot(p_id uuid, p_run jsonb, p_citations jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); d public.report_custom_definitions%ROWTYPE; sid uuid;
+  retention int := coalesce((public.reports_custom_cfg() ->> 'snapshot_retention_days')::int, 365);
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.report_custom_definitions WHERE id = p_id AND (owner_id = a OR shared) AND removed_at IS NULL;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  -- snapshot_retention_days is enforced on every snapshot: expired frozen
+  -- snapshots of this definition are removed, the new one is kept.
+  DELETE FROM public.report_custom_snapshots
+  WHERE definition_id = p_id AND created_at < now() - make_interval(days => retention);
   INSERT INTO public.report_custom_snapshots (definition_id, version, run, citations, created_by)
   VALUES (p_id, d.version, p_run, coalesce(p_citations, '[]'::jsonb), a) RETURNING id INTO sid;
   PERFORM public.log_audit_write('report_custom_snapshot', 'report_custom', p_id::text, NULL,
-    jsonb_build_object('snapshot_id', sid, 'version', d.version), NULL);
-  RETURN jsonb_build_object('id', sid, 'definition_id', p_id, 'version', d.version, 'kind', 'snapshot');
+    jsonb_build_object('snapshot_id', sid, 'version', d.version, 'retention_days', retention), NULL);
+  RETURN jsonb_build_object('id', sid, 'definition_id', p_id, 'version', d.version, 'kind', 'snapshot',
+    'retention_days', retention, 'expires_at', now() + make_interval(days => retention));
 END $$;
 CREATE OR REPLACE FUNCTION report_custom_remove(p_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -254,7 +323,8 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC)
     FROM public.report_data_change_proposals p WHERE p.proposer_id = a OR p.approver_id = a
-       OR public.app_actor_is_system_admin()), '[]'::jsonb));
+       OR public.app_actor_is_system_admin()
+       OR public.app_has_permission(a, 'reports', 'approve_data'::public."PermissionAction")), '[]'::jsonb));
 END $$;
 CREATE OR REPLACE FUNCTION report_data_change_decide(p_id uuid, p_status text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -265,11 +335,24 @@ BEGIN
     PERFORM public.wfe_err1('/status', 'invalid', 'Unknown decision.'); END IF;
   SELECT * INTO rec FROM public.report_data_change_proposals WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  -- The one state machine: proposed -> approved -> executed, proposed ->
+  -- rejected, executed -> rolled_back (only when its compensating proposal
+  -- executes). Every other transition is refused, whoever asks.
+  IF NOT ((rec.status = 'proposed' AND p_status IN ('approved', 'rejected'))
+       OR (rec.status = 'approved' AND p_status = 'executed')
+       OR (rec.status = 'executed' AND p_status = 'rolled_back')) THEN
+    PERFORM public.wf_err('invalid_transition',
+      jsonb_build_object('detail', 'A ' || rec.status || ' data change cannot become ' || p_status || '.'));
+  END IF;
   IF (rec.sensitive OR rec.bulk_count > 10) AND rec.proposer_id = a AND p_status IN ('approved','executed') THEN
     RAISE EXCEPTION 'maker-checker: the approver must differ from the proposer' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.report_data_change_proposals SET status = p_status, approver_id = a,
     decided_at = now(), executed_at = CASE WHEN p_status = 'executed' THEN now() ELSE executed_at END
   WHERE id = p_id RETURNING * INTO rec;
+  IF p_status = 'executed' AND rec.rollback_of IS NOT NULL THEN
+    UPDATE public.report_data_change_proposals SET status = 'rolled_back', decided_at = now()
+    WHERE id = rec.rollback_of AND status = 'executed';
+  END IF;
   PERFORM public.log_audit_write('report_data_change_' || p_status, 'report_data_change', rec.id::text,
     rec.before_value, rec.after_value, p_reason);
   RETURN to_jsonb(rec);
@@ -294,7 +377,8 @@ DO $$ DECLARE t text; f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'reports_custom_cfg()','reports_custom_state()','admin_set_reports_custom(jsonb,text,integer)',
     'report_custom_json(public.report_custom_definitions,uuid)','report_custom_list()','report_custom_save(jsonb)',
-    'report_custom_publish(uuid,text)','report_custom_versions_json(uuid)','report_custom_rollback(uuid,integer)',
+    'report_custom_publish(uuid,text,boolean)','report_custom_for_publish(uuid)','report_custom_visible_definition(uuid)',
+    'report_custom_version_exists(text,integer)','report_custom_versions_json(uuid)','report_custom_rollback(uuid,integer)',
     'report_custom_schedule(uuid,jsonb,timestamptz)','report_custom_snapshot(uuid,jsonb,jsonb)','report_custom_remove(uuid)',
     'report_data_change_propose(jsonb)','report_data_change_list()','report_data_change_decide(uuid,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -303,7 +387,9 @@ DO $$ DECLARE t text; f text; BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION reports_custom_state(), admin_set_reports_custom(jsonb,text,integer),
-      report_custom_list(), report_custom_save(jsonb), report_custom_publish(uuid,text),
+      report_custom_list(), report_custom_save(jsonb), report_custom_publish(uuid,text,boolean),
+      report_custom_for_publish(uuid), report_custom_visible_definition(uuid),
+      report_custom_version_exists(text,integer),
       report_custom_versions_json(uuid), report_custom_rollback(uuid,integer),
       report_custom_schedule(uuid,jsonb,timestamptz), report_custom_snapshot(uuid,jsonb,jsonb),
       report_custom_remove(uuid), report_data_change_propose(jsonb), report_data_change_list(),
@@ -316,9 +402,9 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
-      ('reports.advanced','reports','object','{"calculated_enabled":false,"compare_enabled":true,"packs_enabled":false,"layout_consistency_enabled":true,"performance_enabled":true,"cache_enabled":false,"quality_enabled":true,"consistency_block_publish":true}'::jsonb,'admin_set_reports_advanced','no screen','Report advanced settings (11710).','migration 11720 registry completeness',now()),
-      ('reports.board_pack','reports','object','{"enabled":false,"max_sections":12,"require_decisions_section":true,"require_exceptions_section":true}'::jsonb,NULL,'no screen','Board pack settings (11619).','migration 11720 registry completeness',now()),
-      ('reports.custom','reports','object','{"custom_enabled":true,"ask_visible":true,"ask_contextual":true,"max_versions":50,"max_definitions_per_owner":100,"max_rows":5000,"require_maker_checker":true,"bulk_threshold":10,"data_change_enabled":false,"share_enabled":true,"schedule_enabled":true,"export_appendix":true,"snapshot_retention_days":365,"mobile_mini_rows":20,"mobile_mini_columns":4,"citation_required":true,"qc_block_publish":true,"sensitive_fields":[]}'::jsonb,'admin_set_reports_custom','no screen','Customized Reports and Ask visibility (11720).','migration 11720 registry completeness',now()),
+      ('reports.advanced','reports','object','{"calculated_enabled":false,"compare_enabled":true,"packs_enabled":false,"layout_consistency_enabled":true,"performance_enabled":true,"cache_enabled":false,"quality_enabled":true,"consistency_block_publish":true}'::jsonb,'admin_set_reports_advanced','Report Center advanced panel','Report advanced settings (11710).','migration 11720 registry completeness',now()),
+      ('reports.board_pack','reports','object','{"enabled":false,"max_sections":12,"require_decisions_section":true,"require_exceptions_section":true}'::jsonb,'admin_set_reports_board_pack','Settings > Data > Report catalogue','Board pack settings (11619).','migration 11720 registry completeness',now()),
+      ('reports.custom','reports','object','{"custom_enabled":true,"ask_visible":true,"ask_contextual":true,"ask_position":"auto","ask_size":"standard","ask_shortcut":"ctrl+/","ask_excluded_surfaces":[],"ask_mobile_position":"bottom","max_versions":50,"max_definitions_per_owner":100,"max_rows":5000,"require_maker_checker":true,"bulk_threshold":10,"data_change_enabled":false,"share_enabled":true,"schedule_enabled":true,"export_appendix":true,"snapshot_retention_days":365,"mobile_mini_rows":20,"mobile_mini_columns":4,"citation_required":true,"qc_block_publish":true,"sensitive_fields":[]}'::jsonb,'admin_set_reports_custom','Settings > Data > Report catalogue','Customized Reports and Ask visibility (11720).','migration 11720 registry completeness',now()),
       ('reports.from_saved_view','reports','object','{"enabled":false,"notify_on_create":false,"channels":[]}'::jsonb,NULL,'no screen','Report from saved view (10980).','migration 11720 registry completeness',now())
     ON CONFLICT (key) DO NOTHING;
   END IF;

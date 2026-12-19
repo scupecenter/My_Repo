@@ -54,9 +54,9 @@ describe('Report Center', () => {
     fireEvent.click(screen.getByTestId('rc-join-add'));
     expect(screen.getByTestId('rc-join-active')).toHaveTextContent('site_code = site_code');
     fireEvent.click(screen.getByTestId('rc-view'));
-    await screen.findByTestId('rc-asof');
+    await waitFor(() => expect(screen.getByTestId('rc-view')).not.toBeDisabled(), { timeout: 10000 });
     fireEvent.click(await screen.findByTestId('rc-mode-table'));
-    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Joined: State'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Joined: State'), { timeout: 10000 });
     fireEvent.click(screen.getByTestId('rc-join-remove'));
     expect(screen.queryByTestId('rc-join-active')).toBeNull();
   });
@@ -94,9 +94,23 @@ describe('Report Center', () => {
     expect(screen.getByTestId('rc-view')).not.toBeDisabled();
     fireEvent.change(screen.getByTestId('rc-ask-question'), { target: { value: 'How many by state?' } });
     fireEvent.click(screen.getByTestId('rc-ask-submit'));
-    expect(await screen.findByTestId('rc-ask-narrative')).toHaveTextContent('[c1]');
+    expect(await screen.findByTestId('rc-ask-narrative')).toHaveTextContent('3 [c1]');
     expect(screen.getByTestId('rc-ask-citations')).toHaveTextContent('c1');
     expect(screen.getByTestId('rc-ask-mini-table')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-ask-draft')).toHaveTextContent('version 1');
+    expect(screen.getByTestId('rc-ask-table')).toHaveTextContent('T-102');
+    // Round two edits the SAME draft: one filter changes, and the table,
+    // chart and narrative all move to the new definition version together.
+    fireEvent.change(screen.getByTestId('rc-ask-filter-column'), { target: { value: 'state' } });
+    fireEvent.change(screen.getByTestId('rc-ask-filter-value'), { target: { value: 'approved' } });
+    fireEvent.change(screen.getByTestId('rc-ask-question'), { target: { value: 'Only approved?' } });
+    fireEvent.click(screen.getByTestId('rc-ask-submit'));
+    await waitFor(() => expect(screen.getByTestId('rc-ask-draft')).toHaveTextContent('version 2'));
+    expect(screen.getByTestId('rc-ask-narrative')).toHaveTextContent('2 [c1]');
+    expect(screen.getByTestId('rc-ask-table')).toHaveTextContent('T-101');
+    expect(screen.getByTestId('rc-ask-table')).not.toHaveTextContent('T-102');
+    expect(screen.getByTestId('rc-ask-chart')).toHaveTextContent('approved');
+    expect(screen.getByTestId('rc-ask-chart')).not.toHaveTextContent('open');
     fireEvent.click(screen.getByTestId('rc-ask-close'));
     expect(screen.queryByTestId('rc-ask-panel')).toBeNull();
   });

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, RequestContext, UA_MAX } from '../logs/context';
+import { applyContext, RequestContext, UA_MAX } from '../common/context';
 import { UserMailPort } from '../common/user-mail.port';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
@@ -16,11 +16,11 @@ import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-export const RESET_REQUEST_LIMIT_PER_IP = 10;
-export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-export const RESET_WINDOW_MS = 60 * 60_000;
-export const RESET_CONFIRM_LIMIT_PER_IP = 20;
-export const RESET_MINUTES = 30;
+const RESET_REQUEST_LIMIT_PER_IP = 10;
+const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
+const RESET_WINDOW_MS = 60 * 60_000;
+const RESET_CONFIRM_LIMIT_PER_IP = 20;
+const RESET_MINUTES = 30;
 export const RESET_MIN_MS = 500;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
@@ -101,8 +101,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(row.user_id, {
             kind: 'identity.password_reset',
-            subject: 'Sham PMIS: reset your password',
-            text: `Someone asked to reset the password of your Sham PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+            subject: 'Sham EPM: reset your password',
+            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
               + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
             sensitive: true,
           });
@@ -164,8 +164,8 @@ export class PasswordResetService {
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
-            subject: 'Sham PMIS: your password was changed',
-            text: 'The password of your Sham PMIS account was just changed with a reset link, and every open session ended.\n\n'
+            subject: 'Sham EPM: your password was changed',
+            text: 'The password of your Sham EPM account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
           await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;

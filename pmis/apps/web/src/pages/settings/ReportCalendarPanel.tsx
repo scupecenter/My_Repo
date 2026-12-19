@@ -285,7 +285,7 @@ export function ReportCalendarPanel() {
             {[0, 1, 2, 3, 4, 5, 6].map((n) => (
               <label key={n} className="flex items-center gap-1">
                 <input type="checkbox" checked={draft.weekend_days.includes(n)} data-testid={`es-cal-weekend-${n}`}
-                  onChange={(e) => setDraft({ ...draft, weekend_days: e.target.checked ? [...draft.weekend_days, n].sort() : draft.weekend_days.filter((x) => x !== n) })} />
+                  onChange={(e) => setDraft({ ...draft, weekend_days: e.target.checked ? [...draft.weekend_days, n].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : draft.weekend_days.filter((x) => x !== n) })} />
                 {t(`exportSchedules.weekday_${n}`)}
               </label>
             ))}

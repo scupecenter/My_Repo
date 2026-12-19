@@ -34,6 +34,30 @@ export class ReportsController {
     await this.svc.catalogueRemove(auth, key, body);
   }
 
+  /** Board pack settings (11619): assembled sections over the catalogue, off by default. */
+  @Get('reports/board-pack/settings')
+  boardPackSettings() { return this.svc.boardPackSettingsState(); }
+
+  @Put('reports/board-pack/settings')
+  saveBoardPackSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.saveBoardPackSettings(auth, ifMatch, body);
+  }
+
+  /** PMI/PRINCE2 reporting (12111): official templates, exception/checkpoint, sustainability. Off by default. */
+  @Get('reports/pmi/settings')
+  pmiSettings() { return this.svc.pmiSettingsState(); }
+
+  @Put('reports/pmi/settings')
+  savePmiSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.savePmiSettings(auth, ifMatch, body);
+  }
+
+  @Post('reports/pmi/assemble')
+  @HttpCode(200)
+  assemblePmi(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assemblePmiReport(auth, body);
+  }
+
   @Post('reports/ready/:key/run')
   @HttpCode(200)
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
@@ -118,13 +142,23 @@ export class ReportsController {
   /** Customized Reports (11720): preview with executed plan, citations, QC, narrative. */
   @Post('reports/custom/preview') @HttpCode(200)
   customPreview(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.preview(auth, body); }
+  /** One Ask round over one draft definition by reference+version: the shared
+   * Ask answers, the same draft is patched and re-previewed; no publish. */
+  @Post('reports/custom/ask-draft') @HttpCode(200)
+  customAskDraft(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.askDraft(auth, body); }
+  @Post('reports/custom/plan') @HttpCode(200)
+  customPlan(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.plan(auth, body); }
+  @Post('reports/custom/drill') @HttpCode(200)
+  customDrill(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.drill(auth, body); }
   @Get('reports/custom/settings')
   customSettings() { return this.custom.settings(); }
   @Put('reports/custom/settings')
   saveCustomSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) { return this.custom.saveSettings(ifMatch, body); }
   /** Ask presence in Report Center/tables/reports: visible, scoped, non-blocking. */
   @Get('reports/ask-presence')
-  askPresence(@Auth() auth: AuthContext, @Query('surface') surface?: string) { return this.custom.askPresence(auth, surface ?? 'report_center'); }
+  askPresence(@Auth() auth: AuthContext, @Query('surface') surface?: string, @Query('form_factor') formFactor?: string) {
+    return this.custom.askPresence(auth, surface ?? 'report_center', formFactor);
+  }
   @Get('reports/custom')
   listCustom(@Auth() auth: AuthContext) { return this.custom.list(auth); }
   @Put('reports/custom')

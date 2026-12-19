@@ -28,6 +28,7 @@ import {
   type PmoType,
 } from '@/api/pmo';
 import { PageHeader } from '@/components/PageHeader';
+import { RolloutPlanPanel } from '@/components/RolloutPlanPanel';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { RAG_CLASS } from '@/lib/progressRag';
 import { useDashPrefs } from '@/lib/dashPrefs';
@@ -220,7 +221,7 @@ export function Pmo() {
           {portfolioName && (<> / <Link className="hover:text-ink" to={`/pmo?level=pmo&portfolio=${portfolioCode}`}>{portfolioName}</Link></>)}
           {projectName && (<> / <span className="text-ink">{projectName}</span></>)}
         </nav>
-        <div aria-label={t('pmo.levels')} data-primer="underline-nav" className="mb-3 flex flex-wrap items-end gap-1 border-b border-line">
+        <div aria-label={t('pmo.levels')} data-carbon="underline-nav" className="mb-3 flex flex-wrap items-end gap-1 border-b border-line">
           {LEVELS.map((l) => (
             <button
               key={l}
@@ -237,7 +238,10 @@ export function Pmo() {
               {t(`pmo.level_${l}`)}
             </button>
           ))}
-          <span className="ms-auto pb-1">
+          <span className="ms-auto flex items-center gap-2 pb-1">
+            <Link className="btn" data-testid="pmo-create-project" to="/pmo/plc-creation?from=pmo">
+              {t('pmo.create_project')}
+            </Link>
             <DashboardDensityToggle testid="pmo-density" />
           </span>
         </div>
@@ -295,12 +299,16 @@ export function Pmo() {
           ) : undefined
         }
       />
+      <p><Link to="/pmo/initiation">{t('pmo_initiation.title')}</Link></p>
       {body()}
       {insightOn && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && (
         <PmoInsightSection insight={insight} compact={compact} />
       )}
       {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
         <PmoFoundationSection />
+      )}
+      {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && (
+        <RolloutPlanPanel />
       )}
     </div>
   );
@@ -747,6 +755,18 @@ function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
           </p>
         )}
         <p className="flex flex-wrap gap-2">
+          <Link className="btn" to="/pmo/plc-surfaces" data-testid="pmo-plc-surfaces">
+            {t('plc15.title')}
+          </Link>
+          <Link className="btn" to="/pmo/plc-automation" data-testid="pmo-plc-automation">
+            {t('plc32.title')}
+          </Link>
+          <Link className="btn" to="/pmo/plc-foundation" data-testid="pmo-plc-foundation">
+            {t('plc28.title')}
+          </Link>
+          <Link className="btn" to="/pmo/plc-creation" data-testid="pmo-project-initiation">
+            {lang === 'ar' ? 'تأسيس المشروع واللجنة العليا' : 'Project initiation and Steering Committee'}
+          </Link>
           <Link className="btn" to="/dashboard?tab=pmo" data-testid="pmo-delivery-dashboard">
             {t('pmo.delivery_open_dashboard')}
           </Link>

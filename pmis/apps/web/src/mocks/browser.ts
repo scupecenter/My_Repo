@@ -1,6 +1,7 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupWorker } from 'msw/browser';
-import { handlers } from './handlers';
+import { handlers, reportsHandlers } from './handlers';
+import { reportAiHandlers } from './handlers.reports';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -13,7 +14,7 @@ import { authHandlers, passwordResetHandlers } from './handlers.auth';
 import { profileHandlers } from './handlers.profile';
 import { attendanceHandlers } from './handlers.attendance';
 import { dashboardHandlers } from './handlers.dashboard';
-import { settingsHandlers } from './handlers.settings';
+import { clientSetupHandlers, settingsHandlers, gisHandlers } from './handlers.settings';
 import { siteHandlers } from './handlers.sites';
 import { siteCreationHandlers } from './handlers.siteCreation';
 import { scenarioHandlers } from './handlers.scenario';
@@ -53,7 +54,6 @@ import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
 import { pmoHandlers } from './handlers.pmo';
-import { reportsHandlers } from './handlers.reports';
 import { aiHandlers } from './handlers.ai';
 // the real server first (hybrid), then the routes with no API yet (501 not_available), then the mocks (P0 of the 2026-11-17 audit: invitations used to come first)
-export const worker = setupWorker(...aiHandlers, ...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...voiceHandlers, ...reportsHandlers, ...realApiHandlers(), ...notAvailableHandlers(), ...dailyPlanHandlers, ...knowledgeBaseHandlers, ...mailboxHandlers, ...libraryHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...enginesHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...pmoHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...timeTrackingHandlers, ...intakeHandlers);
+export const worker = setupWorker(...gisHandlers, ...aiHandlers, ...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...voiceHandlers, ...realApiHandlers(), ...notAvailableHandlers(), ...dailyPlanHandlers, ...knowledgeBaseHandlers, ...mailboxHandlers, ...libraryHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...enginesHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...clientSetupHandlers, ...settingsHandlers, ...pmoHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...timeTrackingHandlers, ...intakeHandlers, ...reportsHandlers, ...reportAiHandlers);

@@ -8,7 +8,7 @@ import { problems } from "../common/problem";
 import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { DashboardCacheService } from "./dashboard-cache.service";
+import { DashboardCacheService, decimalFigureOrNull } from "./dashboard-cache.service";
 import { portfolioAssignSchema, portfolioCreateSchema, portfolioPutSchema } from "./portfolio.schema";
 
 interface PortfolioRow {
@@ -21,6 +21,45 @@ interface PortfolioRow {
 }
 
 type Json = Record<string, unknown>;
+
+
+/** The figure fields of a rollup row, declared number|null in the contract. */
+const FIGURE_KEYS = new Set(["progress_pct", "planned_pct", "spi"]);
+
+/** One figure as the contract declares it: a finite number, or null when nothing was measured. The jsonb answer
+ * can carry a figure as a Prisma Decimal, its stripped {d, e, s} shape, or a numeric string depending on the path
+ * it took (direct read, cache); all are the same figure and must reach the caller as a number, never as an object
+ * or a string. A measured figure is never turned into null by its shape. */
+function figureOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const n = Number(value);
+    return value.trim() !== "" && Number.isFinite(n) ? n : null;
+  }
+  const decimal = decimalFigureOrNull(value);
+  if (decimal !== null) return decimal;
+  if (typeof value === "object") {
+    const text = String(value).trim();
+    const n = Number(text);
+    return text !== "" && Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Every figure field of a rollup answer (project, region, best/worst site, portfolio, best/worst project)
+ * normalized over a copy, so the project and portfolio layers can never disagree on a figure's type. */
+function normalizeFigures<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => normalizeFigures(v)) as T;
+  if (value !== null && typeof value === "object") {
+    const out: Json = {};
+    for (const [k, v] of Object.entries(value as Json)) {
+      out[k] = FIGURE_KEYS.has(k) ? figureOrNull(v) : normalizeFigures(v);
+    }
+    return out as T;
+  }
+  return value;
+}
 
 interface SettingJson {
   enabled: boolean;
@@ -78,28 +117,61 @@ export class PortfolioService {
     return this.settingDto(r[0]!.j);
   }
 
+  /**
+   * The explicit aggregation contract (12085): reference date and metric
+   * definition version are resolved once, named in the answer, and passed
+   * to the rollup door as values (never NULL). A caller-supplied version
+   * that is not the version in force is not silently honoured: the answer
+   * declares the difference reason, so board and detail for the same user,
+   * membership, date and version always reconcile.
+   */
+  private async rollupContract(refDate?: string, definitionVersion?: number) {
+    if (refDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
+      throw problems.validation([{ path: "/ref_date", code: "invalid", message: "ref_date is YYYY-MM-DD." }]);
+    }
+    if (definitionVersion !== undefined
+      && (!Number.isInteger(definitionVersion) || definitionVersion < 1)) {
+      throw problems.validation([{ path: "/definition_version", code: "invalid", message: "definition_version is a positive integer." }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ ref_date: string; definition_version: number }[]>(
+      Prisma.sql`SELECT coalesce(${refDate ?? null}::date, public.cal_today())::text AS ref_date,
+                        public.pmo_metric_definition_version() AS definition_version`,
+    );
+    const current = rows[0]!.definition_version;
+    return {
+      refDate: rows[0]!.ref_date,
+      definitionVersion: current,
+      requestedDefinitionVersion: definitionVersion ?? current,
+      differenceReason: definitionVersion !== undefined && definitionVersion !== current
+        ? `definition_version_mismatch: requested ${definitionVersion}, in force ${current}`
+        : null,
+    };
+  }
+
   /** GET /portfolio/rollup */
-  async rollup() {
+  async rollup(refDate?: string, definitionVersion?: number) {
     const regions = await this.access.requireRegions("dashboard", "view");
     await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
+      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (the application role cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolio_rollup_run(NULL::date, ${regions}::int[]) AS r`,
+        Prisma.sql`SELECT portfolio_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
       );
       return rows[0]!.r;
     });
     const rag = await this.ragThresholds();
     const accountability = await this.accountability();
-    const projects = ((value.projects ?? []) as Json[]).map((p) => {
+    const projects = normalizeFigures((value.projects ?? []) as Json[]).map((p) => {
       const id = (p.project as Json | null)?.id;
       const a = typeof id === "string" ? accountability.get(id) : undefined;
       return {
         ...p,
-        rag: this.ragFor(p.spi as number | null, rag),
+        rag: this.ragFor(figureOrNull(p.spi), rag),
         // Accountable owner person, delivery team and go-live date (9647 columns);
         // unset stays null and is never invented.
         owner: a?.owner ?? null,
@@ -107,7 +179,18 @@ export class PortfolioService {
         go_live_date: a?.go_live_date ?? null,
       };
     });
-    return { ...value, projects };
+    return {
+      ...value, projects,
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: value.excluded_projects ?? [],
+      },
+    };
   }
 
   /** Owner/team/go-live per project the caller may see (the projects read policy scopes the rows). Read fresh, outside the rollup cache. */
@@ -152,25 +235,38 @@ export class PortfolioService {
   }
 
   /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
-  async portfoliosRollup() {
+  async portfoliosRollup(refDate?: string, definitionVersion?: number) {
     const regions = await this.access.requireRegions("portfolio", "view");
     await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds()]))
+      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolios_rollup_run(NULL::date, NULL::int[]) AS r`,
+        Prisma.sql`SELECT portfolios_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
       );
       return rows[0]!.r;
     });
     const rag = await this.ragThresholds();
-    const portfolios = ((value.portfolios ?? []) as Json[]).map((p) => ({
+    const portfolios = normalizeFigures((value.portfolios ?? []) as Json[]).map((p) => ({
       ...p,
-      rag: this.ragFor(p.spi as number | null, rag),
+      rag: this.ragFor(figureOrNull(p.spi), rag),
     }));
-    return { ...value, portfolios };
+    return {
+      ...value, portfolios, unassigned: normalizeFigures((value as Json).unassigned ?? null),
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: (value as Json).excluded_projects ?? [],
+      },
+    };
   }
 
   /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */

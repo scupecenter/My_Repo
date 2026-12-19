@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { makeUser, releaseUiFeaturesLock, superDb, uiFeaturesLock } from './helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
 /**
@@ -9,6 +9,7 @@ import { addAssignment, makeSite, newRole } from './wf-helpers';
  * the central notification policy gate still decides delivery.
  */
 let db: PgClient;
+let uiLock: PgClient;
 const saved = new Map<string, { had: boolean; value: unknown }>();
 
 async function setSetting(key: string, value: unknown): Promise<void> {
@@ -21,19 +22,22 @@ const count = async (user: string, kind: string): Promise<number> =>
 const atHour = (hour: number): string => `((SELECT cal_today())::timestamp + interval '${hour} hours') AT TIME ZONE current_setting('TimeZone')`;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   db = await superDb();
   for (const key of ['ui.features', 'due_dates.escalation', 'notifications.policy']) {
     const r = await db.query('SELECT value FROM settings WHERE key = $1', [key]);
     saved.set(key, { had: r.rowCount === 1, value: r.rows[0]?.value });
   }
   await setSetting('notifications.policy', { version: 0, enabled: true });
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   for (const [key, s] of saved) {
     if (s.had) await db.query('UPDATE settings SET value = $2::jsonb WHERE key = $1', [key, JSON.stringify(s.value)]);
     else await db.query('DELETE FROM settings WHERE key = $1', [key]);
   }
   await db.end();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 describe('due date reminders (9885) and overdue escalation (9886)', () => {

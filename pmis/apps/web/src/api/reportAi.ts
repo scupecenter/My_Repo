@@ -75,6 +75,33 @@ export const useReportAiSettings = (enabled = true) =>
     queryFn: () => api.get<ReportAiSettings>('/reports/ai/settings'),
   });
 
+/** Direct activation: the admin saves kill switch, confirmation rule, summary length and anomaly bands from the UI (reason + If-Match version, like the other settings screens); no code or database edit is needed. */
+export const useReportAiSettingsSave = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ version, ...body }: { version: number; kill_switch: boolean; require_confirmation: boolean; summary_max_chars: number; anomaly_bands: ReportAiSettings['anomaly_bands']; reason: string }) =>
+      api.put<ReportAiSettings>('/reports/ai/settings', { body, version }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-ai-settings'] }),
+  });
+};
+
+export const useReportAiAnomalyScan = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ status: string; checked: number }>('/reports/ai/anomaly-scan', { body: {} }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-ai-anomalies'] }),
+  });
+};
+
+export const useReportAiAnomalyAction = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: 'acknowledge' | 'dismiss'; reason: string }) =>
+      api.post(`/reports/ai/anomalies/${id}/${action}`, { body: { reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-ai-anomalies'] }),
+  });
+};
+
 export const useReportAiSummary = () => {
   const qc = useQueryClient();
   return useMutation({

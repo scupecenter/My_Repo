@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { encryptSecret } from "../auth/totp";
+import { encryptSecret } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
@@ -16,10 +16,10 @@ import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
-import { meetingTranscriptionGate } from "./meeting-mail-guard";
-import { APPROVED_TONE_PROFILES } from "./writing-translation-tone";
+import { guardUntrustedMail, meetingTranscriptionGate, proposeInboxTriage, reviewMeetingProposals } from "./meeting-mail-guard";
+import { APPROVED_TONE_PROFILES, checkGlossary, checkTone, checkTranslationIntegrity, flagAmbiguities, impersonationGate, isolateBidiTokens } from "./writing-translation-tone";
 
-export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
+const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
 const scopeBody = z.object({
@@ -307,6 +307,71 @@ export class AiWriteService {
     return { ...result, ...(b.output ? { output_qc: evaluateOutputQc(b.output) } : {}) } as unknown as Record<string, unknown>;
   }
 
+  /**
+   * AI-07 meeting/mail guardrails assess (compute-only): transcription consent gate, cited
+   * decision/task proposal review, propose-only inbox triage and untrusted-mail neutralisation.
+   * Nothing is transcribed, created, deleted or archived here; a human approves first.
+   */
+  async meetingMailAssess(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      transcription: z.object({
+        settings: z.object({ transcriptionEnabled: z.boolean(), mode: z.enum(["notice", "consent"]) }).strict(),
+        participantIds: z.array(z.string().min(1).max(120)).max(500),
+        notifiedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+        consentedParticipantIds: z.array(z.string().min(1).max(120)).max(500),
+      }).strict().optional(),
+      segments: z.array(z.object({ segmentId: z.string().min(1).max(120), speakerId: z.string().min(1).max(120),
+        startSeconds: z.number().min(0), text: z.string().max(8000) }).strict()).max(2000).optional(),
+      proposals: z.array(z.object({ kind: z.enum(["decision", "task"]), text: z.string().min(1).max(2000),
+        citationSegmentId: z.string().max(120), ownerId: z.string().min(1).max(120).optional(),
+        dueDate: z.string().max(40).optional() }).strict()).max(500).optional(),
+      inbox: z.object({ item: z.object({ id: z.string().min(1).max(120), subject: z.string().max(500),
+        body: z.string().max(20000), senderDomain: z.string().max(253) }).strict(),
+        knownProjectCodes: z.array(z.string().min(1).max(60)).max(500) }).strict().optional(),
+      mail_text: z.string().max(50000).optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/transcription", code: "invalid", message: "You do not hold the ai.write right." }]);
+    return {
+      ...(b.transcription ? { transcription: meetingTranscriptionGate(b.transcription) } : {}),
+      ...(b.proposals ? { proposals: reviewMeetingProposals(b.segments ?? [], b.proposals) } : {}),
+      ...(b.inbox ? { triage: proposeInboxTriage(b.inbox.item, b.inbox.knownProjectCodes) } : {}),
+      ...(b.mail_text !== undefined ? { mail: guardUntrustedMail(b.mail_text) } : {}),
+    } as unknown as Record<string, unknown>;
+  }
+
+  /**
+   * AI-13 writing/translation assess (compute-only): protected-token integrity, approved
+   * glossary, ambiguity flags, bidi isolation, approved tone profile and the impersonation
+   * gate. Nothing is sent or signed here.
+   */
+  async writingAssess(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      source: z.string().min(1).max(50000),
+      translated: z.string().min(1).max(50000),
+      glossary: z.array(z.object({ sourceTerm: z.string().min(1).max(200), approvedTarget: z.string().min(1).max(200),
+        forbiddenTargets: z.array(z.string().min(1).max(200)).max(50).optional() }).strict()).max(1000).optional(),
+      ambiguities: z.array(z.object({ span: z.string().min(1).max(500),
+        alternatives: z.array(z.string().min(1).max(500)).min(1).max(20) }).strict()).max(200).optional(),
+      tone_profile: z.enum(["formal", "executive", "friendly", "firm", "concise", "technical"]).optional(),
+      impersonation: z.object({ signAsPersonId: z.string().min(1).max(120).nullable(),
+        authorId: z.string().min(1).max(120),
+        delegation: z.object({ fromPersonId: z.string().min(1).max(120), toAuthorId: z.string().min(1).max(120),
+          documented: z.boolean(), revoked: z.boolean() }).strict().nullable() }).strict().optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/source", code: "invalid", message: "You do not hold the ai.write right." }]);
+    return {
+      integrity: checkTranslationIntegrity(b.source, b.translated),
+      glossary_violations: checkGlossary(b.source, b.translated, b.glossary ?? []),
+      ambiguities: flagAmbiguities(b.ambiguities ?? []),
+      bidi_isolated: isolateBidiTokens(b.translated),
+      tone_profiles: APPROVED_TONE_PROFILES.map((t) => t.id),
+      ...(b.tone_profile ? { tone: checkTone(b.translated, b.tone_profile) } : {}),
+      ...(b.impersonation ? { impersonation: impersonationGate(b.impersonation) } : {}),
+    } as unknown as Record<string, unknown>;
+  }
+
   /** Governed-write preview: diff + QC + rollback plan for a closed proposal, executing and storing nothing. */
   async preview(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({ scope: z.enum(WRITE_SCOPES), proposal: z.unknown() }).strict(), raw);
@@ -396,9 +461,10 @@ export class AiWriteService {
   }
 
   private parseProposal(scope: WriteScope, text: string): Proposal {
-    const m = /\{[\s\S]*\}/.exec(text);
+    const start = text.indexOf('{'), end = text.lastIndexOf('}');
+    const m = start >= 0 && end > start ? text.slice(start, end + 1) : null;
     let json: unknown;
-    try { json = m ? JSON.parse(m[0]) : null; } catch { json = null; }
+    try { json = m ? JSON.parse(m) : null; } catch { json = null; }
     const r = proposals[scope].safeParse(json);
     if (!r.success) throw problems.validation([{ path: "/instruction", code: "invalid", message: "The assistant could not turn this into a request it is allowed to make. Say what to do more exactly." }]);
     return r.data as Proposal;

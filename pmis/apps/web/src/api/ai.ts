@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AiCallRow, AiConfig, AiState } from './types';
+import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
@@ -25,7 +25,7 @@ export const useAiCalls = (enabled: boolean) => useQuery({
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string; href?: string }
+interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 
@@ -55,6 +55,7 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 
+/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller; masked field codes omitted; a hidden record is a 404. */
 /** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
@@ -126,26 +127,123 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
 });
 
 /** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
-/** AI platform (AI-02/SYS-04/05): the citation and visible query plan every deterministic number carries. */
-export interface AiNumberCitation { value: number; unit: string; metric: string; metric_version: string; definition: string; source: string; filters: Record<string, unknown>; as_of: string; record_count: number; formula: string; query_id: string; drilldown: string }
-export interface AiQueryPlan { intent: string; metric: string; metric_version: string; entities: string[]; joins: string[]; grain: string; filters: Record<string, unknown>; aggregations: string[]; order: string; limit: number; estimated_rows: number; estimated_cost: number; requires_confirmation: boolean; explanation: string }
-export interface AiRecordListItem { id: string; display: string }
-export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
-  mutationFn: (body) => api.post('/ai/records/list', { body }),
+/** AI-02/ASK/QAL-03: the structured context envelope; the server validates it and re-reads the selection as the caller. */
+export interface AiAskContext {
+  surface: 'record' | 'register' | 'task' | 'document' | 'company' | 'warehouse' | 'dashboard' | 'report' | 'connect' | 'mobile' | 'global';
+  selection: { kind: AiRecordKind; id: string }[];
+  filters: Record<string, string | number | boolean>;
+  period?: { from: string; to: string };
+  language?: 'ar' | 'en';
+}
+/** INT-02: the one unified result bundle every surface renders without re-computing anything. */
+interface AiAskBundle {
+  version: 1;
+  request_id: string | null;
+  execution_status: 'answered' | 'needs_clarification' | 'no_evidence';
+  answer: string;
+  table: { columns: string[]; rows: { kind: string; display: string; field: string; value: string | number | boolean | null; citation_id: string }[]; truncated: boolean };
+  chart: { type: 'bar'; title_en: string; title_ar: string; series: { label: string; value: number; citation_ids: string[] }[] };
+  citations: (AiSource & { citation_id: string; open: { api: string; web: string | null }; as_of: string })[];
+  plan: { intent: string; entities: string[]; filters: Record<string, unknown>; period: { from: string; to: string } | null; grain: 'record'; limit: number; records_read: number; semantic: boolean; as_of: string };
+  qc_warnings: { code: string; detail_en: string; detail_ar: string }[];
+  clarification: null | { code: string; question_en: string; question_ar: string; options: { id: string; label_en: string; label_ar: string; effect_en: string; effect_ar: string }[] };
+  proposed_actions: { kind: 'task' | 'report' | 'decision'; status: 'proposed'; endpoint: string; requires_session: true }[];
+  state: Record<string, unknown>;
+}
+export interface AiAskAnswer extends Omit<AiAnswer, 'id'> { id: string | null; bundle: AiAskBundle }
+export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean; context?: AiAskContext; clarification_answer?: string }>({
+  mutationFn: (body) => api.post('/ai/ask', { body }),
 });
-export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/records/open', { body }),
+
+/** Contract 0.15.9735 (migration 9735): PUT /settings/ai/semantic - the per-source doors and chunking knobs of the semantic index (reason + If-Match, like the AI configuration). */
+export const useSetAiSemantic = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSemanticState, ApiError, { version: number; settings: AiSemanticSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/semantic', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+
+/** Contract 0.15.12234 (migration 12234, ISDP-09): AI visual inspection - drafts for human review, never auto-accepted. */
+export const useSetAiVisual = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualState, ApiError, { version: number; settings: AiVisualSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/visual', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export interface AiVisualImage { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string }
+export const useAiVisualCreate = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string; quality_ref?: string; kcp_code?: string; region_id?: number; checklist: { code: string; label: string; expected?: string }[]; instruction?: string; images: AiVisualImage[] }>({
+    mutationFn: (body) => api.post('/ai/visual-inspection', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); },
+  });
+};
+export const useAiVisualList = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual'], enabled, queryFn: () => api.get<{ items: AiVisualInspection[] }>('/ai/visual-inspection'),
 });
-export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
-  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
+export const useAiVisualStats = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual-stats'], enabled, queryFn: () => api.get<AiVisualStats>('/ai/visual-inspection/stats'),
 });
+export const useAiVisualDecide = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { id: string; decision: 'approved' | 'rejected'; reason?: string }>({
+    mutationFn: ({ id, decision, reason }) => api.post(`/ai/visual-inspection/${id}/decision`, { body: { decision, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); void qc.invalidateQueries({ queryKey: ['ai-visual-stats'] }); },
+  });
+};
+
+/** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
+ *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
+ *  ask_memory feature switch (default off) next to ask. */
+export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
+export const useAiAskSessions = (enabled: boolean) => useQuery({
+  queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
+});
+export const useAiAskCreateSession = () => {
+  const qc = useQueryClient();
+  return useMutation<AiAskSessionSummary, ApiError, { context?: AiAskContext } | void>({
+    mutationFn: (body) => api.post('/ai/ask/sessions', { body: body ?? {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};
+export const useAiAskRenameSession = () => {
+  const qc = useQueryClient();
+  return useMutation<AiAskSessionSummary, ApiError, { id: string; title: string }>({
+    mutationFn: ({ id, title }) => api.patch(`/ai/ask/sessions/${id}`, { body: { title } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};
+/** ASK-05: convert an answer to a proposed task / report / decision (proposal only; execution stays with its own door). */
+export const useAiAskConvert = () => useMutation<{ proposal: { id: string; kind: string; title: string; status: string }; execution_status: 'proposed' }, ApiError, { session_id: string; kind: 'task' | 'report' | 'decision'; title: string; note?: string }>({
+  mutationFn: (body) => api.post('/ai/ask/convert', { body }),
+});
+export const useAiAskDeleteSession = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: true }, ApiError, string>({
+    mutationFn: (id) => api.del(`/ai/ask/sessions/${id}`), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};
+/** AI-11.01 training on simulation data only: approved catalogue (no correct
+ * options leave the server) and server-side quiz grading for the caller. */
+export interface AiTrainingModule {
+  module_id: string; title_ar: string; title_en: string; content_version: number;
+  data_source: 'simulation'; simulation_badge_ar?: string; simulation_badge_en?: string;
+  pass_score_percent: number;
+  quiz: { question_id: string; prompt_ar: string; prompt_en: string; options: { id: string; labelAr: string; labelEn: string }[] }[];
+}
+export interface AiTrainingGrade {
+  module_id: string; content_version: number; answered: number; correct: number;
+  score_percent: number; passed: boolean; completed_module_ids: string[];
+}
+export const useAiTrainingModules = (enabled: boolean) => useQuery({
+  queryKey: ['ai-training-modules'], enabled,
+  queryFn: () => api.get<{ items: AiTrainingModule[] }>('/ai/training/modules'),
+});
+export const useAiTrainingGrade = () => useMutation<AiTrainingGrade, ApiError, { module_id: string; answers: Record<string, string> }>({
+  mutationFn: (body) => api.post('/ai/training/grade', { body }),
+});
+
 /** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
  * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
  * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);
- * there is no parallel POST /ai/ask answer door. */
+ * POST /ai/ask is the memory carrier door (9734). */
 export const useAiAskAvailability = () => useQuery({
   queryKey: ['ai-ask-availability'], staleTime: 30_000,
   queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),

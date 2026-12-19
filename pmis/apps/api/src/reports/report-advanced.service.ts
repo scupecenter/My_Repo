@@ -6,8 +6,7 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
-import { reportByKey } from './report-catalogue';
+import { DbDoorService } from '../platform/db-door';
 import {
   ADVANCED_DEFAULTS, REPORT_FORMATS, advancedSettingsSchema, calculatedFieldsSchema, consistencyProblem,
   diffCsv, diffRuns, packProblem, packSchema, performanceFlags, renderModel, reportLayoutSchema,
@@ -43,11 +42,11 @@ interface PackRow { id: string; name: string; name_ar: string | null; sections: 
  */
 @Injectable()
 export class ReportAdvancedService {
-  constructor(private readonly db: DbService, private readonly reports: ReportsService) {}
+  constructor(private readonly door: DbDoorService, private readonly reports: ReportsService) {}
 
   async settings(): Promise<AdvancedSettings & { version: number; can_edit: boolean }> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: AdvancedSettings & { version: number; can_edit: boolean } }[]>(
+      const rows = await this.door.queryRows<{ r: AdvancedSettings & { version: number; can_edit: boolean } }[]>(
         Prisma.sql`SELECT reports_advanced_state() AS r`);
       return rows[0]!.r;
     } catch {
@@ -59,7 +58,7 @@ export class ReportAdvancedService {
     const { reason, ...cfg } = parse(settingsBody, raw);
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+      const rows = await this.door.queryRows<{ r: unknown }[]>(
         Prisma.sql`SELECT admin_set_reports_advanced(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
       return rows[0]!.r;
     } catch (e) { throw mapDbError(e) ?? e; }
@@ -69,7 +68,7 @@ export class ReportAdvancedService {
   async compare(auth: AuthContext, key: string, raw: unknown) {
     const cfg = await this.settings();
     if (!cfg.compare_enabled) throw problems.validation([{ path: '/compare_enabled', code: 'disabled', message: 'Report comparison is off in Settings > Reports > Advanced.' }]);
-    if (!reportByKey(key)) throw problems.notFound();
+    if (!(await this.reports.resolveReportDef(key))) throw problems.notFound();
     const b = parse(compareBody, raw ?? {});
     const left = await this.reports.run(auth, key, b.left);
     const right = await this.reports.run(auth, key, b.right);
@@ -94,7 +93,7 @@ export class ReportAdvancedService {
    * when the admin setting is on, blocks publishing (pack save/run).
    */
   async consistencyCheck(auth: AuthContext, key: string, raw: unknown) {
-    if (!reportByKey(key)) throw problems.notFound();
+    if (!(await this.reports.resolveReportDef(key))) throw problems.notFound();
     const run = await this.reports.run(auth, key, raw ?? {});
     const models = REPORT_FORMATS.map((f) => renderModel(run, undefined, f));
     const problem = consistencyProblem(models);
@@ -112,7 +111,7 @@ export class ReportAdvancedService {
       throw problems.validation([{ path: '/days', code: 'invalid', message: 'days is a whole number from 1 to 3650.' }]);
     }
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+      const rows = await this.door.queryRows<{ r: unknown }[]>(
         Prisma.sql`SELECT report_quality_json(${days}::int) AS r`);
       return rows[0]!.r;
     } catch (e) { throw mapDbError(e) ?? e; }
@@ -122,14 +121,14 @@ export class ReportAdvancedService {
   async invalidateCache(raw: unknown) {
     const b = parse(z.object({ report_key: z.string().trim().min(1).max(60).optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+      const rows = await this.door.queryRows<{ r: unknown }[]>(
         Prisma.sql`SELECT report_cache_invalidate(${b.report_key ?? null}::text, ${b.reason}::text) AS r`);
       return rows[0]!.r;
     } catch (e) { throw mapDbError(e) ?? e; }
   }
 
   async listPacks() {
-    const rows = await this.db.tx.$queryRaw<{ r: { items: PackRow[] } }[]>(Prisma.sql`SELECT report_pack_list() AS r`);
+    const rows = await this.door.queryRows<{ r: { items: PackRow[] } }[]>(Prisma.sql`SELECT report_pack_list() AS r`);
     return rows[0]!.r;
   }
 
@@ -139,12 +138,12 @@ export class ReportAdvancedService {
     const problem = packProblem(b.sections, cfg.max_pack_sections);
     if (problem) throw problems.validation([{ path: '/sections', code: 'invalid', message: problem }]);
     for (const s of b.sections) {
-      if (s.report_key && !reportByKey(s.report_key)) {
+      if (s.report_key && !(await this.reports.resolveReportDef(s.report_key))) {
         throw problems.validation([{ path: '/sections', code: 'invalid', message: `Unknown report ${s.report_key} in section ${s.key}.` }]);
       }
     }
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: PackRow }[]>(
+      const rows = await this.door.queryRows<{ r: PackRow }[]>(
         Prisma.sql`SELECT report_pack_save(${JSON.stringify(b)}::jsonb) AS r`);
       return rows[0]!.r;
     } catch (e) { throw mapDbError(e) ?? e; }
@@ -153,7 +152,7 @@ export class ReportAdvancedService {
   async removePack(id: string): Promise<void> {
     if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_pack_remove(${id}::uuid)`);
+      await this.door.execute(Prisma.sql`SELECT report_pack_remove(${id}::uuid)`);
     } catch (e) { throw mapDbError(e) ?? e; }
   }
 
@@ -167,7 +166,7 @@ export class ReportAdvancedService {
     if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
     let pack: PackRow;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: PackRow }[]>(Prisma.sql`SELECT report_pack_get(${id}::uuid) AS r`);
+      const rows = await this.door.queryRows<{ r: PackRow }[]>(Prisma.sql`SELECT report_pack_get(${id}::uuid) AS r`);
       pack = rows[0]!.r;
     } catch (e) { throw mapDbError(e) ?? e; }
     const sections: {
@@ -208,7 +207,7 @@ export class ReportAdvancedService {
       throw problems.validation([{ path: '/days', code: 'invalid', message: 'days is a whole number from 1 to 3650.' }]);
     }
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: { days: number; settings: AdvancedSettings; items: Record<string, unknown>[] } }[]>(
+      const rows = await this.door.queryRows<{ r: { days: number; settings: AdvancedSettings; items: Record<string, unknown>[] } }[]>(
         Prisma.sql`SELECT report_performance_json(${days}::int) AS r`);
       const out = rows[0]!.r;
       const cfg = { ...ADVANCED_DEFAULTS, ...out.settings };

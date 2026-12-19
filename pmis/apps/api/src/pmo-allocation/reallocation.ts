@@ -25,7 +25,7 @@ export interface ReallocationCandidate {
   overWeeks: number;
 }
 
-export type ReallocationAction = 'protect' | 'resolve_first' | 'defer_or_reassign' | 'schedule_after';
+type ReallocationAction = 'protect' | 'resolve_first' | 'defer_or_reassign' | 'schedule_after';
 
 export interface RankedCandidate extends ReallocationCandidate {
   rank: number;
@@ -53,7 +53,7 @@ export interface PlanMetrics {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const clamp100 = (n: number) => Math.max(0, Math.min(100, n));
 
-export function scoreCandidate(c: ReallocationCandidate, w: ReallocationWeights): Omit<RankedCandidate, keyof ReallocationCandidate | 'rank'> {
+function scoreCandidate(c: ReallocationCandidate, w: ReallocationWeights): Omit<RankedCandidate, keyof ReallocationCandidate | 'rank'> {
   const slackWeeks = c.goLiveWeek - (c.startWeek + c.durationWeeks - 1);
   const horizon = Math.max(1, w.horizonWeeks);
   const goLiveScore = slackWeeks < 0 ? 100 : clamp100(100 - (slackWeeks * 100) / horizon);

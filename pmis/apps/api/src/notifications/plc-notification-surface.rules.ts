@@ -9,7 +9,7 @@ export const PLC_NOTIFICATION_EVENTS = ['gate_due', 'gate_decision', 'milestone_
 export type PlcNotificationEvent = (typeof PLC_NOTIFICATION_EVENTS)[number];
 export const PLC_NOTIFICATION_DEFAULTS = { enabled: false, channels: [] as string[], mask_sensitive: true } as const;
 
-export function plcNotificationKey(p: { recipient_id: string; root_event_id: string; channel: string; template: string }): string {
+function plcNotificationKey(p: { recipient_id: string; root_event_id: string; channel: string; template: string }): string {
   return [p.recipient_id, p.root_event_id, p.channel, p.template].map(encodeURIComponent).join(':');
 }
 /** Returns the notifications to create: duplicates (same key already sent) are

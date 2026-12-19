@@ -243,7 +243,7 @@ export const xHandlers = [
     if (!('until' in b) || Object.keys(b).length !== 1) return invalid('/until');
     if (b.until === null) n.snoozed_until = null;
     else {
-      const t = typeof b.until === 'string' ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(b.until) ? `${b.until}T00:00:00+02:00` : b.until) : NaN;
+      const t = typeof b.until === 'string' ? Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(b.until) ? `${b.until}T00:00:00+02:00` : b.until) : Number.NaN;
       if (Number.isNaN(t) || t <= Date.now() || t > Date.now() + 366 * DAY) return invalid('/until');
       n.snoozed_until = new Date(t).toISOString();
     }

@@ -3,17 +3,20 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { parseIfMatch } from '../common/etag';
+import { DbDoorService } from '../platform/db-door';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
-import { joinRuns, joinSchema } from './report-join';
+import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
+import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
+import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
-export const MAX_ROWS = 5000;
+const MAX_ROWS = 5000;
 const PAGE = 200;
 
 const catalogueBody = z.object({
@@ -28,7 +31,7 @@ const catalogueBody = z.object({
   sort_order: z.number().int().min(0).max(10000).default(100),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
-export interface CatalogueEntry { key: string; register: string; group: ReportDef['group']; title_en: string; title_ar: string; group_by: ReportBy; default_view: ReportDef['default_view']; enabled: boolean; sort_order: number }
+export interface CatalogueEntry { key: string; register: string; group: ReportDef['group']; title_en: string; title_ar: string; group_by: ReportBy; default_view: ReportDef['default_view']; enabled: boolean; sort_order: number; version?: number }
 
 const runBody = z.object({
   region_id: z.number().int().min(1).max(99).optional(),
@@ -46,24 +49,14 @@ const runBody = z.object({
   // never serves a snapshot of the old definition.
   definition_version: z.number().int().min(1).max(100000).optional(),
   use_cache: z.boolean().optional(),
+  // Board pack only: the narrative slots (executive summary, exceptions and
+  // decisions asked, outlook) the caller fills for this assembly.
+  narratives: z.record(z.string().max(60), z.string().max(4000)).optional(),
 }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
-export interface ReportRun {
-  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
-  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
-  columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
-  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
-  totals: { count: number; sums: Record<string, number> };
-  chart: { type: 'bar'; series: { label: string; value: number }[] };
-  warnings?: string[];
-  layout: ReturnType<typeof import('./report-advanced.rules').layoutDescriptor>;
-  consistency: { screen: string; print: string; pdf: string; xlsx: string; csv: string; export: string; schedule: string };
-  definition_version?: number | null;
-  cache?: { hit: boolean; key: string; expires_at: string | null; budget_exceeded: boolean };
-  quality?: RunQuality;
-}
+export type { ReportRun } from './report-join';
 
 const BUILT_IN: Col[] = [
   { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
@@ -80,22 +73,26 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
-  async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string })[] }> {
-    const items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string })[] = [];
+  async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] }> {
+    const items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] = [];
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
+    const boardPack = await this.boardPackCfg();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
+      // The board pack is its own assembled report, offered only while the
+      // admin setting enables it; it is never the PMO metrics report again.
+      if (r.source === 'board_pack' && !boardPack.enabled) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
-      items.push({ ...pub, definition_kind: 'ready', source_kind: sourceKindOf(r) });
+      items.push({ ...pub, definition_kind: 'ready', source_kind: sourceKindOf(r), definition_version: r.definition_version ?? 1 });
     }
     for (const e of await this.catalogueEntries()) {
       if (!e.enabled || reportByKey(e.key)) continue;
@@ -103,26 +100,301 @@ export class ReportsService {
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
-      const { register: _r, enabled: _e, sort_order: _s, ...pub } = e;
+      const { register: _r, enabled: _e, sort_order: _s, version: _v, ...pub } = e;
       void _r; void _e; void _s;
-      items.push({ ...pub, definition_kind: 'ready', source_kind: 'register' });
+      items.push({ ...pub, definition_kind: 'ready', source_kind: 'register', definition_version: _v ?? 1 });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
   }
 
+  /**
+   * The one definition resolver: a built-in ready report, or an enabled
+   * admin catalogue entry (11010) carrying its stored definition version.
+   * Designs, comparison, consistency, packs and joins resolve through here,
+   * so a catalogue key works everywhere a built-in key works, and a disabled
+   * or removed entry resolves nowhere.
+   */
+  async resolveReportDef(key: string): Promise<ReportDef | undefined> {
+    const builtIn = reportByKey(key);
+    if (builtIn) return { ...builtIn, definition_version: builtIn.definition_version ?? 1 };
+    const entry = (await this.catalogueEntries()).find((e) => e.key === key && e.enabled);
+    if (!entry) return undefined;
+    return {
+      key: entry.key, register: entry.register, group: entry.group,
+      title_en: entry.title_en, title_ar: entry.title_ar,
+      group_by: entry.group_by, default_view: entry.default_view,
+      definition_version: entry.version ?? 1,
+    };
+  }
+
+  /** Board pack settings (11619): off by default, read on every use. */
+  async boardPackCfg(): Promise<BoardPackSettings> {
+    try {
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
+      return boardPackSettings(rows[0]?.r);
+    } catch { return boardPackSettings(null); }
+  }
+  /** PMI/PRINCE2 reporting settings (12111): off by default, read on every use. */
+  async pmiCfg(): Promise<PmiReportingSettings> {
+    try {
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
+      return pmiReportingSettings(rows[0]?.r);
+    } catch { return pmiReportingSettings(null); }
+  }
+  async pmiSettingsState() {
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
+    const cfg = pmiReportingSettings(rows[0]?.r);
+    return { ...(rows[0]?.r as Record<string, unknown>), templates: OFFICIAL_TEMPLATES.map((t) => ({
+      key: t.key, topic: t.topic, title_en: t.title_en, title_ar: t.title_ar,
+      requires: t.requires, enabled: cfg.enabled && cfg.templates_enabled.includes(t.key),
+      sections: t.sections })) };
+  }
+  async savePmiSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      enabled: z.boolean(),
+      templates_enabled: z.array(z.string().max(60)).max(30),
+      checkpoint_cadence: z.enum(['weekly', 'monthly', 'stage_gate']),
+      exception_requires_decision: z.boolean(),
+      sustainability_requires_factor_ref: z.boolean(),
+      dedupe_window_hours: z.number().int().min(1).max(720),
+      notify_channels: z.array(z.string().max(40)).min(1).max(8),
+      ask_context_enabled: z.boolean(),
+      mobile_enabled: z.boolean(),
+      initiation_requires_quorum: z.boolean(),
+      benefit_deviation_threshold_pct: z.number().min(0).max(1000),
+      acceptance_requires_signoff: z.boolean(),
+      sustainability_requires_business_case: z.boolean().optional(),
+      declaration_min_rate_pct: z.number().min(0).max(100).optional(),
+      supplier_min_coverage_pct: z.number().min(0).max(100).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    for (const k of b.templates_enabled) {
+      if (!officialTemplate(k)) throw problems.validation([{ path: '/templates_enabled', code: 'invalid', message: `Unknown official template: ${k}` }]);
+    }
+    const { reason, ...cfg } = b;
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(
+      Prisma.sql`SELECT admin_set_reports_pmi(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+    return rows[0]!.r;
+  }
+
+  /**
+   * Assemble one official PMI/PRINCE2 report (topics 8/9/10) from live runs
+   * of the existing ready reports under the caller's own grants — the same
+   * run door, never a parallel query. A section report the caller may not
+   * run is named missing. Nothing is stored: the assembly carries its
+   * lineage and dedupe key for the existing schedule/delivery carriers.
+   */
+  async assemblePmiReport(auth: AuthContext, raw: unknown) {
+    const cfg = await this.pmiCfg();
+    const b = parse(z.object({
+      template_key: z.string().trim().min(1).max(60),
+      project_ref: z.string().trim().min(1).max(120),
+      period: z.string().trim().min(1).max(60),
+      stage_ref: z.string().trim().max(120).optional(),
+      tolerance_ref: z.string().trim().max(120).optional(),
+      decision_ref: z.string().trim().max(120).optional(),
+      region_id: z.number().int().min(1).max(99).optional(),
+      narratives: z.record(z.string().max(60), z.string().max(8000)).optional(),
+      metrics: z.array(z.object({
+        code: z.string().trim().min(1).max(60), value: z.number(),
+        unit: z.string().trim().min(1).max(40), source_ref: z.string().trim().min(1).max(200),
+        factor_ref: z.string().trim().max(200).optional(),
+        baseline: z.number().optional(), target: z.number().optional(),
+      }).strict()).max(100).optional(),
+      initiation: z.object({
+        next_gate_ref: z.string().trim().max(200).optional(),
+        next_gate_due: z.string().trim().max(60).optional(),
+        gate_readiness_pct: z.number().min(0).max(100).optional(),
+        committee_decision_refs: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+        quorum_required: z.number().int().min(0).max(1000).optional(),
+        quorum_present: z.number().int().min(0).max(1000).optional(),
+        benefit_planned: z.number().optional(), benefit_actual: z.number().optional(),
+        benefit_unit: z.string().trim().max(40).optional(),
+        benefit_source_ref: z.string().trim().max(200).optional(),
+        next_checkpoint: z.string().trim().max(120).optional(),
+      }).strict().optional(),
+      acceptance: z.object({
+        criteria_total: z.number().int().min(0).max(100000).optional(),
+        criteria_met: z.number().int().min(0).max(100000).optional(),
+        signoff_ref: z.string().trim().max(200).optional(),
+        outstanding_defects: z.number().int().min(0).max(100000).optional(),
+      }).strict().optional(),
+      handover: z.object({
+        receiver: z.string().trim().max(200).optional(),
+        asset_refs: z.array(z.string().trim().min(1).max(300)).max(500).optional(),
+        follow_on: z.string().trim().max(8000).optional(),
+      }).strict().optional(),
+      benefits: z.array(z.object({
+        code: z.string().trim().min(1).max(60),
+        planned: z.number(), actual: z.number(),
+        unit: z.string().trim().min(1).max(40),
+        source_ref: z.string().trim().min(1).max(200),
+      }).strict()).max(200).optional(),
+      ethics: z.object({
+        source_ref: z.string().trim().min(1).max(300),
+        declarations_total: z.number().int().min(0).max(1000000),
+        declarations_complete: z.number().int().min(0).max(1000000),
+        declarations_overdue_refs: z.array(z.string().max(200)).max(1000).optional(),
+        conflicts_undeclared: z.number().int().min(0).max(1000000),
+        conflicts_escalated: z.number().int().min(0).max(1000000),
+        supplier_assessed: z.number().int().min(0).max(1000000),
+        supplier_total: z.number().int().min(0).max(1000000),
+      }).strict().optional(),
+      governance: z.object({
+        board_executive_id: z.string().trim().max(200).nullable().optional(),
+        senior_user_id: z.string().trim().max(200).nullable().optional(),
+        senior_supplier_id: z.string().trim().max(200).nullable().optional(),
+        sponsor_lead_id: z.string().trim().max(200).nullable().optional(),
+        sponsor_deputy_id: z.string().trim().max(200).nullable().optional(),
+        committee_chair_id: z.string().trim().max(200).nullable().optional(),
+        pmo_mode: z.enum(['controlling', 'directive']).optional(),
+        directive_activated_by_admin: z.boolean().optional(),
+        pm_within_stage_tolerance: z.boolean().optional(),
+      }).strict().optional(),
+      business_case_ref: z.string().uuid().optional(),
+      issued_keys: z.array(z.string().max(300)).max(500).optional(),
+    }).strict(), raw);
+    const tpl = officialTemplate(b.template_key);
+    const runs: Record<string, LiveSectionRun> = {};
+    if (tpl && cfg.enabled && cfg.templates_enabled.includes(tpl.key)) {
+      for (const s of tpl.sections) {
+        if (!s.report_key || runs[s.report_key]) continue;
+        try {
+          const run = await this.run(auth, s.report_key, b.region_id !== undefined ? { region_id: b.region_id } : {});
+          runs[s.report_key] = { report_key: s.report_key, as_of: run.as_of,
+            definition_version: run.definition_version ?? 1, totals: run.totals, truncated: run.truncated };
+        } catch { /* unreadable section: named missing by the assembly */ }
+      }
+    }
+    // PMI-08 single source: read the one business case through its door
+    // (ESG metrics + ethics register); aggregates are computed from it,
+    // never taken from the request. Until that carrier is merged the
+    // source is named unavailable instead of inventing figures.
+    let businessCase: BusinessCaseEthicsSource | undefined;
+    let businessCaseUnavailable = false;
+    if (b.template_key === 'sustainability' && b.business_case_ref) {
+      // Same read permission as the owning carrier: admin settings view or
+      // the benefits register view. Without it the source is named
+      // unavailable, never leaked through the definer door.
+      const mayRead = await this.access.hasGrant(auth, 'admin.settings', 'view')
+        || await this.access.hasGrant(auth, 'benefits_realization', 'view');
+      if (!mayRead) businessCaseUnavailable = true;
+      else try {
+        const rows = await this.door.queryRows<{ r: unknown }[]>(
+          Prisma.sql`SELECT pmo_business_case_get(${b.business_case_ref}::uuid) AS r`);
+        if (rows[0]?.r) {
+          businessCase = rows[0].r as BusinessCaseEthicsSource;
+          try {
+            const cfgRows = await this.door.queryRows<{ r: unknown }[]>(
+              Prisma.sql`SELECT pmo_business_case_settings_json() AS r`);
+            if (cfgRows[0]?.r) {
+              businessCase = { ...businessCase,
+                settings: cfgRows[0].r as BusinessCaseEthicsSource['settings'] };
+            }
+          } catch { /* defaults in the rules match the carrier defaults */ }
+        } else businessCaseUnavailable = true;
+      } catch { businessCaseUnavailable = true; }
+    }
+    return assembleOfficialReport(cfg, { ...b, runs,
+      business_case: businessCase, business_case_unavailable: businessCaseUnavailable });
+  }
+
+  async boardPackSettingsState() {
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
+    return rows[0]!.r;
+  }
+  async saveBoardPackSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      enabled: z.boolean(), max_sections: z.number().int().min(1).max(50),
+      require_decisions_section: z.boolean(), require_exceptions_section: z.boolean(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const { reason, ...cfg } = b;
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(
+      Prisma.sql`SELECT admin_set_reports_board_pack(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+    return rows[0]!.r;
+  }
+
+  /**
+   * The caller's current grant and membership regions for one definition,
+   * checked before any cached snapshot is served and again by the read
+   * itself: a revoked grant or a region outside the membership scope never
+   * receives a snapshot taken while the caller still held it. Returns the
+   * effective region for region-scoped engines (PMO metrics, board pack):
+   * the requested region inside the scope, the single membership region, or
+   * null for an all-regions caller; a restricted caller who named no region
+   * and holds several must name one, because an all-regions aggregate would
+   * leak figures from outside the membership scope.
+   */
+  private async authorizeRun(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<number | null> {
+    void auth;
+    if (def.source === 'board_pack') {
+      const cfg = await this.boardPackCfg();
+      if (!cfg.enabled) throw new ProblemException(403, 'action_forbidden', {
+        detail: 'The board pack is off in Settings > Reports > Board pack.' });
+    }
+    const module = def.source === 'company_score' ? 'contractors'
+      : def.source ? 'dashboard'
+      : (await this.moduleOf([def.register])).get(def.register);
+    if (!module) throw problems.notFound();
+    const regions = await this.access.requireRegions(module, 'view');
+    if (p.region_id !== undefined && regions !== null && !regions.includes(p.region_id)) {
+      throw new ProblemException(403, 'module_forbidden', {
+        detail: 'That region is outside your membership scope.' });
+    }
+    if ((def.source === 'pmo_metrics' || def.source === 'board_pack') && regions !== null && p.region_id === undefined) {
+      if (regions.length === 1) return regions[0]!;
+      throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
+    }
+    if (p.join) {
+      const right = await this.resolveReportDef(p.join.source);
+      if (!right || right.source || p.join.source === def.key) {
+        throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another report that reads a register (not the ranking, not this report).' }]);
+      }
+      const rightModule = (await this.moduleOf([right.register])).get(right.register);
+      if (!rightModule) throw problems.notFound();
+      const rightRegions = await this.access.requireRegions(rightModule, 'view');
+      if (p.region_id !== undefined && rightRegions !== null && !rightRegions.includes(p.region_id)) {
+        throw new ProblemException(403, 'module_forbidden', {
+          detail: 'That region is outside your membership scope.' });
+      }
+    }
+    return p.region_id ?? null;
+  }
+
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const started = Date.now();
     const cfg = await this.advancedCfg();
-    const body = (raw ?? {}) as Record<string, unknown>;
-    const version = typeof body.definition_version === 'number' ? body.definition_version : null;
-    // 8426 cache/materialization: off by default; the key holds the
-    // definition version, the parameters and the caller's own scope, so a
-    // snapshot is never served across permissions or definitions.
-    const keyHash = cfg.cache_enabled && body.use_cache !== false
-      ? cacheKey({ reportKey: key, actorId: auth.user.id, definitionVersion: version, params: body })
-      : null;
     try {
+      const p = parse(runBody, raw ?? {});
+      const def = await this.resolveReportDef(key);
+      if (!def) throw problems.notFound();
+      // definition_version is bound to the real definition: a pin to any
+      // other version is refused instead of silently serving this one.
+      const version = def.definition_version ?? 1;
+      if (p.definition_version !== undefined && p.definition_version !== version) {
+        throw problems.validation([{ path: '/definition_version', code: 'invalid',
+          message: `This report definition is version ${version}; version ${p.definition_version} is not the current definition.` }]);
+      }
+      // Current grants, membership regions and the advanced switches are
+      // re-checked before a cached snapshot may be served.
+      await this.authorizeRun(auth, def, p);
+      if ((p.calculated_fields?.length ?? 0) > 0 && !cfg.calculated_enabled) {
+        throw problems.validation([{ path: '/calculated_fields', code: 'disabled', message: 'Calculated fields are off in Settings > Reports > Advanced.' }]);
+      }
+      if (p.layout && !cfg.layout_consistency_enabled) {
+        throw problems.validation([{ path: '/layout', code: 'disabled', message: 'Saved layouts are off in Settings > Reports > Advanced.' }]);
+      }
+      // 8426 cache/materialization: off by default; the key holds the real
+      // definition version, the parameters and the caller's own scope.
+      const keyHash = cfg.cache_enabled && p.use_cache !== false
+        ? cacheKey({ reportKey: key, actorId: auth.user.id, definitionVersion: version, params: p as Record<string, unknown> })
+        : null;
       if (keyHash) {
         const hit = await this.cacheGet(keyHash);
         if (hit) {
@@ -131,7 +403,7 @@ export class ReportsService {
           return hit;
         }
       }
-      const out = await this.runInner(auth, key, raw);
+      const out = await this.runInner(auth, def, p);
       const ms = Date.now() - started;
       const budgetExceeded = ms > cfg.query_budget_ms;
       out.definition_version = version;
@@ -160,7 +432,7 @@ export class ReportsService {
   /** A materialized snapshot for this exact key, or null. Never breaks a run. */
   private async cacheGet(keyHash: string): Promise<ReportRun | null> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
+      const rows = await this.door.queryRows<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
         Prisma.sql`SELECT report_cache_get(${keyHash}::text) AS r`);
       const hit = rows[0]?.r;
       if (!hit) return null;
@@ -175,7 +447,7 @@ export class ReportsService {
   private async cachePut(keyHash: string, key: string, version: number | null, out: ReportRun, ttlSeconds: number): Promise<string | null> {
     try {
       const snapshot = { ...out, cache: undefined, quality: undefined };
-      const rows = await this.db.tx.$queryRaw<{ r: { expires_at: string } }[]>(
+      const rows = await this.door.queryRows<{ r: { expires_at: string } }[]>(
         Prisma.sql`SELECT report_cache_put(${keyHash}::text, ${key}::text, ${version}::int, ${JSON.stringify(snapshot)}::jsonb, ${ttlSeconds}::int) AS r`);
       return rows[0]?.r.expires_at ?? null;
     } catch { return null; }
@@ -184,7 +456,7 @@ export class ReportsService {
   /** Recent average row count of this report: the anomaly baseline (8425). */
   private async qualityBaseline(key: string): Promise<number | null> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: number | null }[]>(
+      const rows = await this.door.queryRows<{ r: number | null }[]>(
         Prisma.sql`SELECT report_quality_baseline(${key}::text) AS r`);
       return rows[0]?.r ?? null;
     } catch { return null; }
@@ -193,7 +465,7 @@ export class ReportsService {
   /** Keep the run quality as history and alert the owner once a day (8425). Never breaks a run. */
   private async recordQuality(key: string, quality: RunQuality): Promise<void> {
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`
+      await this.door.execute(Prisma.sql`
         SELECT report_quality_record(${key}::text, ${quality.score}::int, ${JSON.stringify(quality.alerts)}::jsonb,
           ${quality.row_count}::int, ${quality.baseline_rows}::int, ${JSON.stringify(quality.null_columns)}::jsonb)`);
     } catch { /* quality monitoring never breaks a report run */ }
@@ -202,7 +474,7 @@ export class ReportsService {
   /** Advanced settings (11710); defaults stand until the migration has landed. */
   async advancedCfg(): Promise<AdvancedSettings> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
+      const rows = await this.door.queryRows<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
       return { ...ADVANCED_DEFAULTS, ...rows[0]!.r };
     } catch { return ADVANCED_DEFAULTS; }
   }
@@ -210,25 +482,25 @@ export class ReportsService {
   /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
   private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed', cacheHit = false, budgetExceeded = false): Promise<void> {
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
+      await this.door.execute(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
     } catch { /* analytics never break a report run */ }
   }
 
-  private async runInner(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const entry = reportByKey(key) ? undefined : (await this.catalogueEntries()).find((e) => e.key === key && e.enabled);
-    const def: ReportDef | undefined = reportByKey(key) ?? (entry ? { key: entry.key, register: entry.register, group: entry.group, title_en: entry.title_en, title_ar: entry.title_ar, group_by: entry.group_by, default_view: entry.default_view } : undefined);
-    if (!def) throw problems.notFound();
-    const p = parse(runBody, raw ?? {});
+  private async runInner(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<ReportRun> {
     const by: ReportBy = p.group_by ?? def.group_by;
     let base: ReportRun;
     if (def.source) {
       if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'This report cannot be joined.' }]);
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
+      else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
-      base = await this.runBase(auth, key, p, by);
-      if (p.join) base = await this.joinRun(auth, key, base, p);
+      // The resolved definition travels into the read: an admin catalogue
+      // entry runs exactly like a built-in, never through a second lookup
+      // that only knows the built-in catalogue.
+      base = await this.runBase(auth, def, p, by);
+      if (p.join) base = await this.joinRun(auth, def.key, base, p);
     }
     // 11710: calculated fields and the saved layout are applied once, here, so
     // the screen, the print sheet, the CSV export and a schedule payload all
@@ -252,16 +524,15 @@ export class ReportsService {
   /** Join: the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
   private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
     const j = p.join!;
-    const rd = reportByKey(j.source);
+    const rd = await this.resolveReportDef(j.source);
     if (!rd || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another report that reads a register (not the ranking, not this report).' }]);
-    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) }, rd.group_by);
+    const right = await this.runBase(auth, rd, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) }, rd.group_by);
     const out = joinRuns(left, right, j, MAX_ROWS);
     if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
     return out;
   }
 
-  private async runBase(auth: AuthContext, key: string, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
-    const def = reportByKey(key)!;
+  private async runBase(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const columns = await this.columnsOf(def.register);
     const rows: Item[] = [];
     let truncated = false;
@@ -282,58 +553,38 @@ export class ReportsService {
       cursor = page.page.next_cursor;
       if (!cursor || truncated) break;
     }
-    const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
-    const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
-    const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-    for (const r of rows) {
-      const gk = String(r[by] ?? '');
-      const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-      g.count++;
-      for (const c of numeric) {
-        const v = Number(r[c]);
-        if (Number.isFinite(v) && r[c] !== null && r[c] !== '') { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
-      }
-      groups.set(gk, g);
-    }
-    const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
-      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, groups: list, totals,
-      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
-      layout: undefined as never, consistency: undefined as never,
-    };
+    return this.finish(def, p, by, columns, rows, truncated);
   }
 
 
   /** True once the PMO metrics engine (metrics dictionary, PMO-09) has landed; until then the PMO report is not offered. */
   private async pmoEngineReady(): Promise<boolean> {
-    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>`
+    const r = await this.door.queryRows<{ ok: boolean }[]>`
       SELECT (to_regprocedure('public.pmo_metrics_json()') IS NOT NULL
         AND to_regprocedure('public.pmo_metric_value(text,integer,date)') IS NOT NULL) AS ok`;
     return r[0]?.ok === true;
   }
 
-  private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
-    const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
-    const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
-    const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-    for (const r of rows) {
-      const gk = String(r[by] ?? '');
-      const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-      g.count++;
-      for (const c of numeric) {
-        const v = Number(r[c]);
-        if (Number.isFinite(v) && r[c] !== null && r[c] !== '') { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
-      }
-      groups.set(gk, g);
+
+  /** Membership scope: the requested region intersected with the caller's
+   *  dashboard regions; a restricted caller never gets an all-regions aggregate. */
+  private async dashboardScope(p: z.infer<typeof runBody>): Promise<{ regions: number[] | null; effectiveRegion: number | null }> {
+    const regions = await this.access.requireRegions('dashboard', 'view');
+    if (p.region_id !== undefined && regions !== null && !regions.includes(p.region_id)) {
+      throw new ProblemException(403, 'module_forbidden', { detail: 'That region is outside your membership scope.' });
     }
-    const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    const effectiveRegion = p.region_id ?? (regions !== null && regions.length === 1 ? regions[0]! : null);
+    if (regions !== null && effectiveRegion === null) {
+      throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
+    }
+    return { regions, effectiveRegion };
+  }
+
+  private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, groups: list, totals,
-      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
   }
@@ -354,7 +605,7 @@ export class ReportsService {
       { code: 'delivery_batch', label_en: 'Delivery batch', label_ar: 'دفعة التسليم', kind: 'text' },
       { code: 'created_at', label_en: 'Updated', label_ar: 'آخر تحديث', kind: 'date' },
     ];
-    const rows = await this.db.tx.$queryRaw<Item[]>(Prisma.sql`
+    const rows = await this.door.queryRows<Item[]>(Prisma.sql`
       SELECT s.site_code, s.name, s.region_id::text AS region, s.overall_status::text AS state,
         s.project_phase, s.site_type, s.delivery_batch, s.updated_at::text AS created_at
       FROM sites s
@@ -373,11 +624,15 @@ export class ReportsService {
    * metric is defined or computed in the Report Center. Offered only once the engine has landed.
    */
   private async pmoMetricsRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
-    await this.access.requireRegions('dashboard', 'view');
+    // Membership scope first: the requested region is intersected with the
+    // caller's dashboard regions (the sites report is the model), and a
+    // restricted caller never receives an all-regions aggregate.
+    const { effectiveRegion } = await this.dashboardScope(p);
+    p = { ...p, region_id: effectiveRegion ?? undefined };
     if (!(await this.pmoEngineReady())) {
       throw problems.validation([{ path: '/key', code: 'invalid', message: 'The PMO metrics engine is not installed yet.' }]);
     }
-    const dict = await this.db.tx.$queryRaw<{ r: { items?: Item[] } }[]>`SELECT pmo_metrics_json() AS r`;
+    const dict = await this.door.queryRows<{ r: { items?: Item[] } }[]>`SELECT pmo_metrics_json() AS r`;
     const items = (dict[0]?.r.items ?? []).filter((i) => i.active !== false);
     const columns: Col[] = [
       { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
@@ -391,7 +646,7 @@ export class ReportsService {
     ];
     const rows: Item[] = [];
     for (const i of items.slice(0, MAX_ROWS)) {
-      const v = await this.db.tx.$queryRaw<{ r: Item }[]>(Prisma.sql`
+      const v = await this.door.queryRows<{ r: Item }[]>(Prisma.sql`
         SELECT pmo_metric_value(${String(i.key)}::text, ${p.region_id ?? null}::int, coalesce(${p.to ?? null}::date, current_date)) AS r`);
       const val = (v[0]?.r ?? {}) as Item;
       rows.push({
@@ -401,6 +656,75 @@ export class ReportsService {
       });
     }
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
+  }
+
+
+  /**
+   * The board pack (11619): one assembled pack over the existing ready
+   * reports, never a second engine and never the PMO metrics report under
+   * another name. Off by default; while disabled it is neither offered nor
+   * runnable. Each section report is read under the caller's own grants and
+   * membership regions, narrative slots come from the caller, and a
+   * required section that cannot be read or was not written is named in
+   * missing_required instead of being silently dropped.
+   */
+  private async boardPackRun(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const cfg = await this.boardPackCfg();
+    if (!cfg.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The board pack is off in Settings > Reports > Board pack.' });
+    }
+    const { effectiveRegion } = await this.dashboardScope(p);
+    const sectionDefs = boardPackSections(cfg);
+    const readable = new Set((await this.library()).items.map((i) => i.key));
+    const narratives = p.narratives ?? {};
+    const assembly = assembleBoardPack({
+      readableReportKeys: [...readable], narratives, sections: sectionDefs,
+    });
+    type Section = NonNullable<ReportRun['board_pack']>['sections'][number];
+    const sections: Section[] = [];
+    for (const [i, s] of sectionDefs.entries()) {
+      const assembled = assembly.sections[i]!;
+      const base: Section = {
+        key: s.key, report_key: s.report_key, title_en: s.title_en, title_ar: s.title_ar,
+        required: s.required, present: assembled.present,
+        ...(s.report_key === null ? { narrative: narratives[s.key] ?? '' } : {}),
+      };
+      if (!s.report_key || !assembled.present) { sections.push(base); continue; }
+      try {
+        const sectionDef = await this.resolveReportDef(s.report_key);
+        if (!sectionDef) { sections.push({ ...base, present: false, error: 'not_readable' }); continue; }
+        const run = await this.runInner(auth, sectionDef, {
+          ...(effectiveRegion !== null ? { region_id: effectiveRegion } : {}),
+          ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}),
+        });
+        sections.push({ ...base, run: {
+          key: run.key, title_en: run.title_en, title_ar: run.title_ar,
+          as_of: run.as_of, totals: run.totals, truncated: run.truncated,
+        } });
+      } catch {
+        sections.push({ ...base, present: false, error: 'not_readable' });
+      }
+    }
+    const missing = sections.filter((s) => s.required && !s.present).map((s) => s.key);
+    const columns: Col[] = [
+      { code: 'section', label_en: 'Section', label_ar: 'القسم', kind: 'text' },
+      { code: 'name', label_en: 'Title', label_ar: 'العنوان', kind: 'text' },
+      { code: 'report_key', label_en: 'Report', label_ar: 'التقرير', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'count', label_en: 'Records', label_ar: 'السجلات', kind: 'number' },
+      { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
+      { code: 'created_at', label_en: 'As of', label_ar: 'كما في', kind: 'date' },
+    ];
+    const rows: Item[] = sections.map((s) => ({
+      section: s.key, name: s.title_en, report_key: s.report_key ?? '',
+      state: s.present ? 'present' : 'missing',
+      count: s.run?.totals.count ?? null,
+      region: effectiveRegion === null ? '' : String(effectiveRegion),
+      created_at: s.run?.as_of ?? '',
+    }));
+    const out = this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, false);
+    out.board_pack = { settings: cfg, sections, missing_required: missing, complete: missing.length === 0 };
+    return out;
   }
 
   /**
@@ -413,7 +737,7 @@ export class ReportsService {
    */
   private async rankingRun(auth: AuthContext, def: ReportDef, by: ReportBy): Promise<ReportRun> {
     const r = await this.score.ranking(auth);
-    const rag = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
+    const rag = await this.door.queryRows<{ v: Record<string, unknown> | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
     const ctx = ((rag[0]?.v ?? {}) as Record<string, unknown>).contractor_ranking as { enabled?: boolean; green?: number; amber?: number } | undefined;
     const green = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.green : 80;
     const amber = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.amber : 60;
@@ -449,7 +773,7 @@ export class ReportsService {
 
   /** Built-in columns, then the register's list columns (active, shown in the list), numbers marked so they total. */
   private async columnsOf(register: string): Promise<Col[]> {
-    const rf = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
+    const rf = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
       SELECT code, label_en, label_ar, field_type FROM register_fields
       WHERE register_key = ${register} AND is_active AND in_list AND NOT derived ORDER BY sort_order, code LIMIT 12`);
     const extra = rf.map((f): Col => ({
@@ -476,7 +800,7 @@ export class ReportsService {
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {
-    const rows = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ register_key: string; module_key: string }[]>(Prisma.sql`
       SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
     return new Map(rows.map((r) => [r.register_key, r.module_key]));
   }
@@ -484,7 +808,7 @@ export class ReportsService {
   /** Admin catalogue (11010): entries over the same report_key, off by default. */
   async catalogueEntries(): Promise<CatalogueEntry[]> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: { items: CatalogueEntry[] } }[]>(Prisma.sql`SELECT report_catalogue_list() AS r`);
+      const rows = await this.door.queryRows<{ r: { items: CatalogueEntry[] } }[]>(Prisma.sql`SELECT report_catalogue_list() AS r`);
       return rows[0]?.r.items ?? [];
     } catch { return []; }
   }
@@ -493,12 +817,12 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const { reason, ...item } = parse(catalogueBody, raw);
     if (reportByKey(item.key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'That key is a built-in report.' }]);
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT admin_save_report_catalogue_entry(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT admin_save_report_catalogue_entry(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`);
     return rows[0]!.r;
   }
   async catalogueRemove(auth: AuthContext, key: string, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_remove_report_catalogue_entry(${key}::text, ${b.reason}::text)`);
+    await this.door.execute(Prisma.sql`SELECT admin_remove_report_catalogue_entry(${key}::text, ${b.reason}::text)`);
   }
 }

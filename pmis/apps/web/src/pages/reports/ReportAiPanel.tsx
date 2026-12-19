@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
-  useReportAiAnomalies, useReportAiConfirm, useReportAiOutputs, useReportAiSend,
-  useReportAiSettings, useReportAiSummary, useReportAiVariance,
+  useReportAiAnomalies, useReportAiAnomalyAction, useReportAiAnomalyScan, useReportAiConfirm, useReportAiOutputs, useReportAiSend,
+  useReportAiSettings, useReportAiSettingsSave, useReportAiSummary, useReportAiVariance,
   useReportConversationCreate, useReportConversationSave, useReportConversationTurn,
 } from '@/api/reportAi';
 
@@ -49,6 +49,29 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
   const anomalies = useReportAiAnomalies(open);
   const confirm = useReportAiConfirm();
   const send = useReportAiSend();
+  const saveSettings = useReportAiSettingsSave();
+  const scan = useReportAiAnomalyScan();
+  const anomalyAction = useReportAiAnomalyAction();
+  const [killSwitch, setKillSwitch] = useState(false);
+  const [requireConfirmation, setRequireConfirmation] = useState(true);
+  const [summaryMaxChars, setSummaryMaxChars] = useState(4000);
+  const [bandsText, setBandsText] = useState('{}');
+  const [settingsError, setSettingsError] = useState('');
+  useEffect(() => {
+    if (!settings.data) return;
+    setKillSwitch(settings.data.kill_switch);
+    setRequireConfirmation(settings.data.require_confirmation);
+    setSummaryMaxChars(settings.data.summary_max_chars);
+    setBandsText(JSON.stringify(settings.data.anomaly_bands ?? {}, null, 2));
+  }, [settings.data]);
+  const saveReportAiSettings = () => {
+    if (!settings.data) return;
+    let bands: Record<string, { low: number; high: number; severity: 'info' | 'warning' | 'high' }>;
+    try { bands = JSON.parse(bandsText) as typeof bands; } catch { setSettingsError(ar ? 'نطاقات الشذوذ ليست JSON صالحًا.' : 'Anomaly bands are not valid JSON.'); return; }
+    setSettingsError('');
+    saveSettings.mutate({ version: settings.data.version, kill_switch: killSwitch, require_confirmation: requireConfirmation,
+      summary_max_chars: summaryMaxChars, anomaly_bands: bands, reason: reason.trim() });
+  };
   const data = (turn.data ?? create.data) as ConversationData | undefined;
   const preview = data?.preview ?? undefined;
   const sendTurn = () => {
@@ -128,9 +151,37 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
           </div>
           {variance.data && <p data-testid="ai-variance">{variance.data.text}</p>}
           <h3>{ar ? 'الشذوذ المفتوح' : 'Open anomalies'}</h3>
+          <button type="button" className="btn" data-testid="report-ai-anomaly-scan" disabled={scan.isPending}
+            onClick={() => scan.mutate()}>{ar ? 'مسح الشذوذ الآن' : 'Scan anomalies now'}</button>
+          {scan.data && <p data-testid="report-ai-scan-status" className="text-xs">{scan.data.status} · {scan.data.checked}</p>}
           <ul data-testid="ai-anomalies">{anomalies.data?.map((a) => (
-            <li key={a.id}>{a.metric_key}: {a.observed_value ?? 'unknown'} ({a.severity})</li>))}</ul>
-          <label className="block text-sm">{ar ? 'سبب التأكيد/الإرسال' : 'Reason for confirm / send'}
+            <li key={a.id}>{a.metric_key}: {a.observed_value ?? 'unknown'} ({a.severity})
+              <button type="button" className="btn" disabled={!reason.trim() || anomalyAction.isPending}
+                onClick={() => anomalyAction.mutate({ id: a.id, action: 'acknowledge', reason: reason.trim() })}>{ar ? 'إقرار' : 'Acknowledge'}</button>
+              <button type="button" className="btn" disabled={!reason.trim() || anomalyAction.isPending}
+                onClick={() => anomalyAction.mutate({ id: a.id, action: 'dismiss', reason: reason.trim() })}>{ar ? 'رفض' : 'Dismiss'}</button>
+            </li>))}</ul>
+          {settings.data?.can_edit && (
+            <fieldset data-testid="report-ai-settings-form" className="space-y-2 border border-line p-3">
+              <legend>{ar ? 'إعدادات ذكاء التقارير (المدير)' : 'Report AI settings (admin)'}</legend>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="report-ai-kill-switch" checked={killSwitch} onChange={(e) => setKillSwitch(e.target.checked)} />
+                {ar ? 'مفتاح الإيقاف' : 'Kill switch'}</label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="report-ai-require-confirmation" checked={requireConfirmation} onChange={(e) => setRequireConfirmation(e.target.checked)} />
+                {ar ? 'تأكيد بشري قبل الإرسال' : 'Human confirmation before sending'}</label>
+              <label className="block text-sm">{ar ? 'الحد الأقصى لحروف الملخص' : 'Summary max characters'}
+                <input type="number" className="input block" min={500} max={20000} value={summaryMaxChars}
+                  onChange={(e) => setSummaryMaxChars(Number(e.target.value))} /></label>
+              <label className="block text-sm">{ar ? 'نطاقات الشذوذ JSON: {"metric_key":{"low":0,"high":100,"severity":"warning"}}' : 'Anomaly bands JSON: {"metric_key":{"low":0,"high":100,"severity":"warning"}}'}
+                <textarea className="input block w-full" data-testid="report-ai-anomaly-bands" rows={4} value={bandsText}
+                  onChange={(e) => setBandsText(e.target.value)} /></label>
+              {settingsError && <p role="alert">{settingsError}</p>}
+              <button type="button" className="btn btn-primary" data-testid="report-ai-settings-save"
+                disabled={!reason.trim() || saveSettings.isPending} onClick={saveReportAiSettings}>
+                {ar ? 'حفظ الإعدادات' : 'Save settings'}</button>
+            </fieldset>)}
+          <label className="block text-sm">{ar ? 'السبب (تأكيد/إرسال/إعدادات/شذوذ)' : 'Reason (confirm / send / settings / anomaly)'}
             <input className="input block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <ul data-testid="ai-outputs">{outputs.data?.map((o) => (
             <li key={o.id}>{o.feature} — {o.status}

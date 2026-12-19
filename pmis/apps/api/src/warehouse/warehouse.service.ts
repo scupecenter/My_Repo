@@ -1,3 +1,4 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import { ProblemException, problems } from "../common/problem";
 import { TS_TEXT, boolParam, oneParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { TaskViewService } from "../workflow/task-view.service";
+import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 
 const reason = z.string().trim().min(3).max(1000);
@@ -354,8 +355,7 @@ export class WarehouseService {
     page: { limit: number; next_cursor: string | null };
   }> {
     await this.access.requireModuleView(auth, "warehouse");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const text = oneParam(q, "q");
     if (text)

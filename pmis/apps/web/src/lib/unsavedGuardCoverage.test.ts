@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 // (lib/unsavedGuard or useReportDirty in a drawer), or be listed here with the reason it needs none. A new screen with an unsaved draft fails this test until it
 // is wired or listed, so the guard cannot silently miss a screen.
 const EXCLUDED: Record<string, string> = {
+  'pages/PerfSettings.tsx': 'performance settings draft saved explicitly with a reason and step-up; defaults are one click away and nothing typed is long-lived',
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
@@ -41,7 +42,8 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
-  'components/PmoExportDialog.tsx': 'the draft lives inside a FormDialog, which guards its own typed input; closing discards it',
+  'components/PmoExportDialog.tsx': 'the options draft lives inside a FormDialog, which guards its own typed input; the site-package format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
+  'components/ReportAskPanel.tsx': 'the draft state only holds the server-held Ask draft reference, version and returned definition; rounds are explicit sends and nothing typed is edited locally',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;
