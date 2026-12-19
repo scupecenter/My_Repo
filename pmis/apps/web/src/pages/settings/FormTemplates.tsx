@@ -8,10 +8,10 @@ import { useArchive, useFormTemplates, usePreviewForm, useTemplateOps, type Libr
 import { FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { PacQtySource } from './PacQtySource';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
+import { Field } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -177,7 +177,6 @@ export function FormTemplates() {
           </table>
         </div>
       )}
-      <PacQtySource />
       <ReferencePanel onBind={addBinding} />
       <ChecklistBuilder onBuild={(fl, name) => {
         setFile(fl);

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
 import { Field, OptionRow, Switch } from '@/components/ui';
+import { Field, Switch } from '@/components/ui';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it

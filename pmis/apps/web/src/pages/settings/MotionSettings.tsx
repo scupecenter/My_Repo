@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
-import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
+import { celebrateOn, setCelebrate } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
 import { Switch, OptionRow} from '@/components/ui';
 
@@ -18,7 +18,6 @@ export function MotionSettings() {
   const [replay, setReplay] = useState(0);
   const [swipe, setSw] = useState(swipeOn);
   const [celebrate, setCel] = useState(celebrateOn);
-  const [board, setBoard] = useState(onAirBoardOn);
   const choose = (p: MotionPref) => {
     applyMotion(p);
     setPref(p);
