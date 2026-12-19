@@ -27,13 +27,13 @@ describe('Link triggers (0.15.488)', () => {
     await u.type(screen.getByTestId('lt-reason'), 'keep dates in step');
     await u.click(screen.getByTestId('lt-add'));
     const row = await screen.findByTestId(/^lt-row-/);
-    const box = row.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(box.checked).toBe(false);
+    const box = row.querySelector('[role="switch"]') as HTMLElement;
+    expect(box).toHaveAttribute('aria-checked', 'false');
     await u.click(row.querySelector('[data-testid^="lt-preview-"]') as HTMLElement);
     expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('1');
   }, 30_000);
 
-  it('adds a draft rule that starts switched off, then shows its dry run (Q7, 0.15.3905)', async () => {
+  it('adds a draft rule that starts switched off, then shows its dry run (Q7, 0.15.4922)', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });

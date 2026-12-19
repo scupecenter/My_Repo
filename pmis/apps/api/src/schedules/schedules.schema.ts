@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RUN_NOW_CODES } from './job-hours';
+import { RUN_NOW_CODES } from '../common/job-hours';
 
 const h = z.number().int().min(0).max(23);
 

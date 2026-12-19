@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkRule, useSaveLinkTrigger, type LinkRuleBody, type LinkTriggerPreview } from '@/api/settings';
@@ -10,7 +12,7 @@ import { errText } from '@/components/FormDialog';
  * link differs from the approved record it links to in a date or list field, the daily job PROPOSES a new version (before and after value). It never writes a
  * record: an entry holder of the target row applies the proposal, through the new-version call, the Matrix and the approval chain. Off by default; a dry run
  * shows what a run would propose and writes nothing.
- * Q7 (migration 3905, contract 0.15.3905): the same screen also holds the second kind, a DRAFT rule: when a record of the linked register is approved, one entry
+ * Q7 (migration 4922, contract 0.15.4922): the same screen also holds the second kind, a DRAFT rule: when a record of the linked register is approved, one entry
  * draft opens in this register, with the back link and the mapped fields. Same switch, reason, audit and dry run; the guards are in the database.
  */
 export function LinkTriggers() {
@@ -62,6 +64,7 @@ export function LinkTriggers() {
     <section className="space-y-4" data-testid="link-triggers">
       <header>
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
       {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (
@@ -74,19 +77,15 @@ export function LinkTriggers() {
                   ? <span className="text-mute" dir="ltr" data-testid={`lt-draft-${x.id}`}>{x.event_kind === 'target_state_changed' ? t('linkTriggers.draft_kind_state', { from: x.target_register, to: x.register_key, state: t(`linkTriggers.state_${(x.params as { to_state?: string }).to_state ?? 'in_review'}`) }) : t('linkTriggers.draft_kind', { from: x.target_register, to: x.register_key })}{(x.params as { map?: { from: string; to: string }[] }).map?.map((m) => ` ${m.from}→${m.to}`).join(',') ?? ''} · {t('linkTriggers.draft_count', { today: x.drafts_today ?? 0, total: x.drafts_total ?? 0, cap: Number((x.params as { daily_cap?: number }).daily_cap ?? 50) })}{(x.params as { notice_only?: boolean }).notice_only ? ` · ${t('linkTriggers.rule_notice_tag')}` : ''}{(x.params as { require_upload?: string }).require_upload ? ` · ${t('linkTriggers.rule_upload_tag', { code: (x.params as { require_upload?: string }).require_upload })}` : ''}</span>
                   : <span className="text-mute" dir="ltr">{x.source_field} → {x.target_field}</span>}
                 {x.action_kind !== 'open_draft' && <span className="text-mute">{t('linkTriggers.open', { n: x.open_proposals })}</span>}
-                <label className="ms-auto flex items-center gap-2">
-                  <input type="checkbox" checked={x.enabled} disabled={save.isPending} data-testid={`lt-enabled-${x.id}`} title={t('linkTriggers.enabled_help')}
-                    onChange={(e) => {
+                <SwitchRow label={t('linkTriggers.enabled')} checked={x.enabled} disabled={save.isPending} testid={`lt-enabled-${x.id}`} onChange={(on) => {
                       const r = window.prompt(t('linkTriggers.reason'));
                       if (!r || r.trim().length < 3) return;
                       if (x.action_kind === 'open_draft') {
-                        saveRule.mutate({ id: x.id, body: ruleBody(x, { enabled: e.target.checked, reason: r.trim() }) }, { onError: fail });
+                        saveRule.mutate({ id: x.id, body: ruleBody(x, { enabled: on, reason: r.trim() }) }, { onError: fail });
                       } else {
-                        save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field ?? '', target_field: x.target_field ?? '', enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
+                        save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field ?? '', target_field: x.target_field ?? '', enabled: on, reason: r.trim() } }, { onError: fail });
                       }
                     }} />
-                  {t('linkTriggers.enabled')}
-                </label>
                 {x.action_kind === 'open_draft' && (
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-edit-${x.id}`} aria-label={`${t('linkTriggers.rule_edit')} ${x.register_key}.${x.field_code}`} onClick={() => {
                     const p = x.params as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number; notice_only?: boolean; require_upload?: string };
