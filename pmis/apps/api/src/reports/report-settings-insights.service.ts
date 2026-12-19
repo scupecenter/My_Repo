@@ -43,7 +43,7 @@ export class ReportSettingsInsightsService {
   ) {}
 
   /** Who may read the insight: an admin.settings viewer, or anyone who may view the dashboard. */
-  private async requireInsightReader(auth: AuthContext): Promise<boolean> {
+  private async requireInsightReader(): Promise<boolean> {
     try {
       await this.access.requireAdmin('admin.settings', 'view');
       return true;
@@ -61,7 +61,7 @@ export class ReportSettingsInsightsService {
     return r[0]?.v ?? null;
   }
 
-  private async schedules(auth: AuthContext): Promise<ScheduleItem[]> {
+  private async schedules(): Promise<ScheduleItem[]> {
     try {
       const r = await this.door.queryRows<{ r: { items: ScheduleItem[] } }[]>(Prisma.sql`SELECT export_schedules_json() AS r`);
       return r[0]?.r?.items ?? [];
@@ -94,10 +94,10 @@ export class ReportSettingsInsightsService {
     const cached = this.whereCache.get(`${auth.user.id}:${q.key}`);
     if (cached && Date.now() - cached.at < CACHE_MS) return cached.value;
     // Throws when the caller may neither view admin.settings nor view the dashboard.
-    const isAdmin = await this.requireInsightReader(auth);
+    const isAdmin = await this.requireInsightReader();
     const uses: WhereUsedEntry[] = [];
     let hidden = 0;
-    const all = await this.schedules(auth);
+    const all = await this.schedules();
     const matching = all.filter((s) => def.scheduleKinds.some((k) => this.scheduleKindsOf(s).includes(k)));
     for (const s of matching.slice(0, 20)) {
       uses.push({ kind: 'schedule', label: s.name, href: '/exports/schedules', detail: `Scheduled export (${s.spec?.pack === 'weekly' ? 'weekly pack' : s.spec?.view ? 'saved view' : 'Master'})${s.mail ? ', mails its owner' : ''}.` });
@@ -119,14 +119,14 @@ export class ReportSettingsInsightsService {
 
   /** POST /settings/reports/impact-preview: what a new value would change, before saving. Read-only; audited. */
   async impactPreview(auth: AuthContext, raw: unknown): Promise<{ key: string; current: unknown; proposed: unknown; impacts: ReportSettingImpact[]; requires_confirmation: boolean; audit_note: string }> {
-    await this.requireInsightReader(auth);
+    await this.requireInsightReader();
     const enabled = await this.settingValue('reports.impact_preview_enabled');
     if (enabled === false) throw problems.forbidden('action_forbidden', 'The impact preview is switched off in the report settings.');
     const b = parse(impactPreviewSchema, raw);
     const def = reportSettingDef(b.key);
     if (!def) throw problems.validation([{ path: '/key', code: 'invalid', message: 'Unknown report setting.' }]);
     const current = (await this.settingValue(b.key)) ?? def.defaultValue;
-    const all = await this.schedules(auth);
+    const all = await this.schedules();
     const matching = all.filter((s) => def.scheduleKinds.some((k) => this.scheduleKindsOf(s).includes(k)));
     const subs = await this.subscriptionCount(matching.map((s) => s.id));
     let graded;
@@ -150,7 +150,7 @@ export class ReportSettingsInsightsService {
 
   /** POST /settings/reports/header-preview: the A4 header with the workspace logo, as the export prints it. Read-only. */
   async headerPreview(auth: AuthContext, raw: unknown): Promise<{ html: string; logo: HeaderLogo; format: string }> {
-    await this.requireInsightReader(auth);
+    await this.requireInsightReader();
     const b = parse(headerPreviewSchema, raw);
     let logo: HeaderLogo = { present: false, url: null };
     try {

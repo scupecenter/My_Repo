@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { REPORT_SETTING_KEYS, useReportHeaderPreview, useReportImpactPreview, useReportWhereUsed } from '@/api/reportSettings';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 /**
  * C1-10 (migration 10301): the report settings insight screen. Three read-only tools, all before saving:
@@ -20,6 +21,7 @@ export function ReportSettingsInsightsPage() {
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
   const [err, setErr] = useState<string | null>(null);
 
+  useUnsavedGuard({ scope: 'pages', dirty: proposed.trim() !== '' || headerEn !== '' || headerAr !== '', label: t('reports.insights_title') });
   const whereUsed = useReportWhereUsed(key);
   const impact = useReportImpactPreview();
   const header = useReportHeaderPreview();

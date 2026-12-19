@@ -102,7 +102,7 @@ export const REPORT_SETTINGS: ReportSettingDef[] = [
     scheduleKinds: ['pack'],
     impacts: (current, proposed, counts) => {
       const c = num(current); const p = num(proposed);
-      if (c !== null && p !== null && p < c) return [{ kind: 'setting', label: 'Snapshots purge sooner', href: '/reports/packs', severity: 'medium', detail: `Snapshot retention drops from ${c} to ${p} days; pack versions lose the snapshots their comparisons read.` }];
+      if (c !== null && p !== null && p < c) return [{ kind: 'setting', label: 'Snapshots purge sooner', href: '/reports/packs', severity: 'medium', detail: `Snapshot retention drops from ${c} to ${p} days; pack versions lose the snapshots their comparisons read, and ${counts.schedules} scheduled export(s) run against the shorter retention.` }];
       return [{ kind: 'setting', label: 'Snapshot retention', href: '/reports/packs', severity: 'low', detail: 'Retention does not drop.' }];
     },
   },
