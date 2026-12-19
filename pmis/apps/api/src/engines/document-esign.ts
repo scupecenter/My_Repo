@@ -371,13 +371,26 @@ export function parsePemCertificates(pem: string): X509Certificate[] {
  */
 export function parsePemCertificatesChecked(pem: string):
     { certificates: X509Certificate[]; invalidBlocks: number; strayText: boolean } {
-  const blocks = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+  // Linear indexOf scan, never a regex over uncontrolled bundle text: a
+  // polynomial regex here is a ReDoS door on admin-supplied PEM (CodeQL).
+  const BEGIN = '-----BEGIN CERTIFICATE-----';
+  const END = '-----END CERTIFICATE-----';
+  const blocks: string[] = [];
+  let residue = '';
+  let pos = 0;
+  for (;;) {
+    const b = pem.indexOf(BEGIN, pos);
+    const e = b < 0 ? -1 : pem.indexOf(END, b + BEGIN.length);
+    if (b < 0 || e < 0) { residue += pem.slice(pos); break; }
+    residue += pem.slice(pos, b);
+    blocks.push(pem.slice(b, e + END.length));
+    pos = e + END.length;
+  }
   const certificates: X509Certificate[] = [];
   let invalidBlocks = 0;
   for (const b of blocks) {
     try { certificates.push(new X509Certificate(b)); } catch { invalidBlocks++; }
   }
-  const residue = pem.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g, '');
   return { certificates, invalidBlocks, strayText: residue.trim().length > 0 };
 }
 export interface ChainVerdict { verified: boolean; detail: string; leaf_subject?: string; leaf_issuer?: string; fingerprint256?: string; not_after?: string }

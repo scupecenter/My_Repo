@@ -984,7 +984,7 @@ export const useSaveExternalIntegration = () => {
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
-export type ExtIntegrationDeleted = { kind: string; deleted: boolean; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; adapters_cleared: number };
+type ExtIntegrationDeleted = { kind: string; deleted: boolean; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; adapters_cleared: number };
 export const useDeleteExternalIntegration = () => {
   const qc = useQueryClient();
   return useMutation<ExtIntegrationDeleted, ApiError, { kind: string; reason: string }>({
@@ -1122,7 +1122,7 @@ export const useSetPmiCommunications = () => {
 };
 
 /** E-signature provider auth + test-send (migration 12314): the test-send run and its hooks. */
-export type EsignTrustCheck = { service: string; ok: boolean; detail: string };
+type EsignTrustCheck = { service: string; ok: boolean; detail: string };
 export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string; enabled?: boolean; provider_check?: { ok: boolean | null; detail: string }; trust_checks?: EsignTrustCheck[] };
 export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
 /** E-sign envelope lifecycle (migration 12314): adapters, policies, verify, void/supersede. */
