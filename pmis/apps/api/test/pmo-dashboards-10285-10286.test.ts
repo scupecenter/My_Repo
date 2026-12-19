@@ -8,6 +8,7 @@ const read = (n: string) => readFileSync(join(__dirname, '..', 'prisma', 'migrat
 const mirror = (n: string) => readFileSync(join(root, 'db', 'sql', `${n}.sql`), 'utf8');
 const a = read('10285_pmo_dashboard_templates');
 const b = read('10286_pmo_cross_filter_defaults');
+const hub = read('12413_pmo_hub_dashboard');
 
 describe('PMO dashboard templates 10285', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
@@ -101,5 +102,30 @@ describe('C1-8 shared rules', () => {
   });
   it('uses generic names only', () => {
     for (const m of [a, b]) for (const name of ['GSDN', 'Al-Jeel', 'GECOL', 'HLC']) expect(m).not.toContain(name);
+  });
+});
+
+describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings)', () => {
+  it('the migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror('12413_pmo_hub_dashboard')).toBe(hub);
+  });
+  it('reads finance, cars and requests live from the funding tables and the two registers', () => {
+    expect(hub).toContain('pmo_hub_dashboard_json');
+    expect(hub).toContain('pmo_funding_sources');
+    expect(hub).toContain('pmo_funding_disbursements');
+    expect(hub).toContain(`register_key IN ('car_dispatcher', 'financial_advances')`);
+    expect(hub).toContain('finance_hub_advances(30)');
+    expect(hub).toContain('finance_hub_outstanding()');
+    for (const k of ['committed', 'received', 'remaining_to_receive', 'advances_open', 'advances_overdue',
+      'vehicles_total', 'vehicles_available', 'bookings_reserved', 'bookings_on_trip', 'bookings_overdue_return',
+      'booked_days_month', 'at_financial_advisor', 'at_car_dispatcher', 'letters_awaiting_pmo', 'open_field_trips', 'closed_today',
+      'allocated_total', 'available_balance', 'work_in_progress', 'three_requests']) {
+      expect(hub).toContain(`'${k}'`);
+    }
+  });
+  it('needs a signed-in actor and is closed to PUBLIC', () => {
+    expect(hub).toContain('app_actor() IS NULL');
+    expect(hub).toContain('REVOKE ALL ON FUNCTION pmo_hub_dashboard_json() FROM PUBLIC');
+    expect(hub).toContain('GRANT EXECUTE ON FUNCTION pmo_hub_dashboard_json() TO pmis_app');
   });
 });

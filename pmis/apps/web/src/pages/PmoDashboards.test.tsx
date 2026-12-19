@@ -22,6 +22,10 @@ vi.mock('@/api/pmoDashboards', () => ({
   usePmoCrossFilter: () => ({ data: { enabled: true, boards: ['portfolio', 'intelligence', 'project'], version: 1, updated_at: null, updated_by: null, can_edit: true }, isLoading: false }),
   usePmoPrefs: () => ({ data: { favourite_dashboard: null, pmo_role: 'executive', last_filter: {}, updated_at: null }, isLoading: false }),
   useSavePmoPrefs: () => ({ mutate: (body: unknown, opts: { onSuccess?: () => void }) => { prefed(body); opts.onSuccess?.(); }, isPending: false }),
+  usePmoHubDashboard: () => ({ data: { generated_at: '2026-12-19T08:00:00Z',
+    finance: { committed: 1000, received: 400, remaining_to_receive: 600, allocated_total: 150, available_balance: 250, disbursed_total: 50, advances_open: 3, advances_overdue: 1, advances_open_amount: 50, expenses_total: 20, sources_active: 2, outstanding_by_site: [] },
+    cars: { vehicles_total: 10, vehicles_available: 6, vehicles_maintenance: 1, bookings_reserved: 2, bookings_on_trip: 1, bookings_waiting: 1, bookings_overdue_return: 0, booked_days_month: 12, fleet_expenses: 5, by_region: [] },
+    requests: { at_financial_advisor: 2, at_car_dispatcher: 1, letters_awaiting_pmo: 1, open_field_trips: 3, closed_today: 1, work_in_progress: 4, three_requests: { car: { by_state: { reserved: 2, returned: 5 }, open: 3, closed: 5 }, money: { by_state: { disbursed: 2, settled: 4 }, open: 3, closed: 4 }, letter: { by_state: { reserved: 1 }, open: 1, closed: 0 } } } }, isLoading: false, isError: false }),
 }));
 
 const page = () => renderApp(<Routes><Route path="/pmo/dashboards" element={<PmoDashboardsPage />} /></Routes>, { route: '/pmo/dashboards' });
@@ -37,6 +41,25 @@ describe('PMO dashboard additions', () => {
     fireEvent.change(screen.getByTestId('pmo-dashboards-name'), { target: { value: 'Q3 program' } });
     fireEvent.click(screen.getByTestId('pmo-dashboards-create'));
     expect(created).toHaveBeenCalledWith({ template_key: 'program', key: 'q3-program', name: 'Q3 program', scope: '*' });
+  });
+
+  it('shows one tab per hub with live readings linked to their lists', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('pmo-hub-tab-finance');
+    fireEvent.click(screen.getByTestId('pmo-hub-tab-finance'));
+    expect(await screen.findByTestId('pmo-hub-finance')).toBeTruthy();
+    expect(screen.getByTestId('pmo-hub-committed')).toHaveTextContent('1,000');
+    expect(screen.getByTestId('pmo-hub-advances-open')).toHaveTextContent('3');
+    fireEvent.click(screen.getByTestId('pmo-hub-tab-cars'));
+    expect(await screen.findByTestId('pmo-hub-cars')).toBeTruthy();
+    expect(screen.getByTestId('pmo-hub-vehicles-available')).toHaveTextContent('6');
+    fireEvent.click(screen.getByTestId('pmo-hub-tab-requests'));
+    expect(await screen.findByTestId('pmo-hub-requests')).toBeTruthy();
+    expect(screen.getByTestId('pmo-hub-at-advisor')).toHaveTextContent('2');
+    expect(screen.getByTestId('pmo-hub-letters')).toHaveTextContent('1');
+    expect(screen.getByTestId('pmo-hub-wip')).toHaveTextContent('4');
+    expect(screen.getByTestId('pmo-hub-three-requests')).toHaveTextContent('reserved: 2');
   });
 
   it('applies the shared filter and saves it as the last filter', async () => {

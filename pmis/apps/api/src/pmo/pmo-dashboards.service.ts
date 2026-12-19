@@ -57,6 +57,14 @@ const filterSchema = z.object({
 export class PmoDashboardsService {
   constructor(private readonly db: DbService) {}
 
+  /**
+   * GET /pmo/dashboards/hubs (migration 12413): the one PMO dashboard's hub tabs — Financial Hub, Car
+   * Dispatcher Hub and requests — every card a live reading of the funding tables and the two registers.
+   */
+  async hubs(): Promise<Record<string, unknown>> {
+    return this.one(Prisma.sql`SELECT pmo_hub_dashboard_json() AS j`);
+  }
+
   /** GET /pmo/dashboards/templates: the program, contracts and finance templates. */
   async templates(): Promise<Record<string, unknown>> {
     return this.one(Prisma.sql`SELECT pmo_dashboard_templates_json() AS j`);

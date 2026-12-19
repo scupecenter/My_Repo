@@ -58,3 +58,15 @@ filter as query params), `GET /pmo/dashboards/mine`, `GET/PUT /pmo/dashboards/de
 `/pmo/dashboards`: the default board by role with a role picker and a favourite picker; the shared filter bar
 (project/program/portfolio/from/to) with Apply and Reset, synced to the URL; the three templates with a
 create-from-template form (key, name, scope); the caller's dashboards with an open action.
+
+## Hub tabs (migration 12413, PMO cycle items 19-21)
+
+The same page is the one PMO dashboard with a tab per hub: Boards (templates, cross-filter, defaults),
+Financial Hub, Car Dispatcher Hub and Requests. `GET /pmo/dashboards/hubs` (`pmo_hub_dashboard_json`)
+returns every card as a live reading of `pmo_funding_sources` / `pmo_funding_disbursements` and the latest
+versions of the `car_dispatcher` and `financial_advances` registers — committed, received, remaining,
+disbursed, open/overdue advances and outstanding by site; fleet total/available/maintenance, reserved, on
+trip, waiting, overdue return, booked days this month, fleet expenses, by region and site; requests at the
+Financial Advisor, at the Car Dispatcher, assignment letters awaiting PMO, open field trips and closed
+today. No number is stored or hand-written; the page re-reads every 30 seconds and each card links to its
+filtered list. Advance amounts follow the Finance hub visibility rule.

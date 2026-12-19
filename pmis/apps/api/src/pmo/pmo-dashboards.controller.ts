@@ -11,6 +11,11 @@ import { PmoDashboardsService } from './pmo-dashboards.service';
 export class PmoDashboardsController {
   constructor(private readonly boards: PmoDashboardsService) {}
 
+  @Get('hubs')
+  hubs() {
+    return this.boards.hubs();
+  }
+
   @Get('templates')
   templates() {
     return this.boards.templates();

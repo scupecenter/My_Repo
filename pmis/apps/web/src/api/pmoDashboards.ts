@@ -58,3 +58,13 @@ export const useSavePmoPrefs = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['pmoPrefs'] }); void qc.invalidateQueries({ queryKey: ['myDashboard'] }); },
   });
 };
+
+/** One hub tab's live readings (12413): every number comes from the system tables/registers at read time. */
+export interface PmoHubDashboard {
+  generated_at: string;
+  finance: Record<string, unknown>;
+  cars: Record<string, unknown>;
+  requests: Record<string, unknown>;
+}
+export const usePmoHubDashboard = () =>
+  useQuery({ queryKey: ['pmoHubDashboard'], queryFn: () => api.get<PmoHubDashboard>('/pmo/dashboards/hubs'), refetchInterval: 30_000 });
