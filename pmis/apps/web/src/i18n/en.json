@@ -3890,6 +3890,7 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_registry": "Settings registry",
+    "section_data_registry-readonly": "Settings registry (read only)",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_data_pmo-type": "PMO type",

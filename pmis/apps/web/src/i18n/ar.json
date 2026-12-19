@@ -3910,6 +3910,7 @@
     "section_data_schedules": "الجدولة",
     "section_data_values": "قيم النظام",
     "section_data_registry": "سجل الإعدادات",
+    "section_data_registry-readonly": "سجل الإعدادات (للقراءة فقط)",
     "section_data_file-limits": "حدود الملفات والتصدير",
     "section_data_scoped": "قوائم الإعدادات",
     "section_data_pmo-type": "نوع مكتب إدارة المشاريع",

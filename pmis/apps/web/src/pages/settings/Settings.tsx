@@ -614,7 +614,7 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<SettingsCoverage />} />
           <Route path="client-errors" element={<ClientErrorSettings />} />
           <Route path="api-perf" element={<ApiPerfSettings />} />
-          <Route path="registry" element={<SettingsRegistry />} />
+          <Route path="registry-readonly" element={<SettingsRegistry />} />
           <Route path="training" element={<TrainingModeSettings />} />
           <Route path="schedules" element={<SchedulesSettings />} />
           <Route path="file-limits" element={<FileLimitsSettings />} />
