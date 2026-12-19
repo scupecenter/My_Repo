@@ -1,8 +1,8 @@
 -- The Master import creates the sites of its file that are not in Sham PMIS, then enters their dates (migration 0155, owner request 2026-11-25, Q350;
 -- contract 0.15.73). The option is for a System Admin (never a delegate) or the holder of both L1 and L2 of the Matrix row site_creation; the database
 -- decides it (mcs_offer, mcs_rights) at the request, in the background and on every row. The staging, the creation, the finish and the rights check are
--- internal (owner pmis_definer, PUBLIC revoked, nothing granted to pmis_app); the only doors are mi_apply_run (8 arguments) and mcs_offer. The new columns
--- (import_batches.master_run_id; mi_apply_jobs.create_sites, create_batch_id, create_total, create_done) are not writable by pmis_app. Alice: CW Team Lead
+-- internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the only doors are mi_apply_run (8 arguments) and mcs_offer. The new columns
+-- (import_batches.master_run_id; mi_apply_jobs.create_sites, create_batch_id, create_total, create_done) are not writable by sham_app. Alice: CW Team Lead
 -- in Tripoli, not a System Admin. Carol: no assignment. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case MCS-01
@@ -118,17 +118,17 @@ SELECT (mcs_offer() ->> 'allowed') || '|' || (mcs_offer() ->> 'admin') || '|' ||
 -- @end
 
 -- @case MCS-13
--- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; only mcs_offer granted), the doors (both apply doors and the background step granted), the internal redefined functions not granted, the new columns not writable by pmis_app, and no new table
+-- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only mcs_offer granted), the doors (both apply doors and the background step granted), the internal redefined functions not granted, the new columns not writable by sham_app, and no new table
 -- @category master-create-sites
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('mcs_cell', 'mcs_identity', 'mcs_holds_both', 'mcs_rights', 'mcs_offer', 'mcs_stage', 'mcs_create_rows', 'mcs_result', 'mcs_finish')
 ), d AS (
   SELECT p.oid::regprocedure::text AS sig, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p
   WHERE p.oid IN ('public.mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb,boolean)'::regprocedure, 'public.mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb)'::regprocedure,
                   'public.mi_apply_step(uuid)'::regprocedure, 'public.mi_run_applying_json(uuid)'::regprocedure, 'public.mi_apply_fail(uuid,text,text)'::regprocedure,
@@ -138,16 +138,16 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 9 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app) IS DISTINCT FROM 'mcs_offer' THEN 'granted: ' || coalesce((SELECT string_agg(proname, ',') FROM f WHERE app), 'none')
   WHEN (SELECT count(*) FROM d) <> 7 THEN 'redefined: ' || (SELECT count(*) FROM d)::text
-  WHEN EXISTS (SELECT 1 FROM d WHERE NOT prosecdef OR owner <> 'pmis_definer' OR pub OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'redefined shape'
+  WHEN EXISTS (SELECT 1 FROM d WHERE NOT prosecdef OR owner <> 'sham_definer' OR pub OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'redefined shape'
   WHEN (SELECT string_agg(sig, ',' ORDER BY sig) FROM d WHERE app) IS DISTINCT FROM
        'mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb),mi_apply_run(uuid,integer,text,text,boolean,jsonb,jsonb,boolean),mi_apply_step(uuid),mi_run_applying_json(uuid)'
     THEN 'doors: ' || coalesce((SELECT string_agg(sig, ',' ORDER BY sig) FROM d WHERE app), 'none')
-  WHEN has_column_privilege('pmis_app', 'public.import_batches', 'master_run_id', 'INSERT') OR has_column_privilege('pmis_app', 'public.import_batches', 'master_run_id', 'UPDATE') THEN 'batch column writable'
-  WHEN has_table_privilege('pmis_app', 'public.mi_apply_jobs', 'SELECT') OR has_table_privilege('pmis_app', 'public.mi_apply_jobs', 'UPDATE') THEN 'jobs table granted'
+  WHEN has_column_privilege('sham_app', 'public.import_batches', 'master_run_id', 'INSERT') OR has_column_privilege('sham_app', 'public.import_batches', 'master_run_id', 'UPDATE') THEN 'batch column writable'
+  WHEN has_table_privilege('sham_app', 'public.mi_apply_jobs', 'SELECT') OR has_table_privilege('sham_app', 'public.mi_apply_jobs', 'UPDATE') THEN 'jobs table granted'
   WHEN EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname LIKE 'mcs%') THEN 'new table'
   ELSE 'ok' END;
 -- @end
