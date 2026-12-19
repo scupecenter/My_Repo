@@ -926,6 +926,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding',
       'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'POST /client-errors',
+      'PUT /registers/:key/fields/:code/show-if',
       'GET /settings/coverage', 'GET /settings/client-errors', 'PUT /settings/client-errors',
       'GET /settings/health-checks', 'PUT /settings/health-checks', 'GET /settings/client-errors/alerts',
       'POST /settings/client-errors/alerts/:x/ack', 'GET /settings/api-perf', 'PUT /settings/api-perf',

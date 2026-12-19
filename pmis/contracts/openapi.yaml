@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.1002 (2026-11-29): show-if rule per register column, display only (migration 1002, UX-4). Additive. `PUT /registers/{register_key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears) and `show_if` on `RegisterColumn` and `RegisterField`. The record form hides the column when the rule does not hold (other column values, record state, viewer role). The server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden column is not protected. A required column cannot have a rule.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -59974,6 +59975,44 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/{code}/show-if:
+    put:
+      tags: [registers]
+      operationId: setRegisterFieldShowIf
+      summary: Set or clear the show-if rule of a register column (display only)
+      description: |
+        0.15.1002. System Admin or a delegate of `fields.edit` (403 otherwise). The rule has up to three parts that must all hold for the form to show the column: `when` (up to 10 conditions on other active columns of the register: `{field, op, value}`, op eq, ne, in, filled or empty), `states` (record states: new, entry, in_review, in_approval, approved, voided) and `roles` (role codes of the viewer). It only hides the column in the form: the server never reads it for validation, rights, saving or export, and no value is cleared. A required column cannot have a rule (422). A null rule clears it.
+      parameters:
+        - { name: register_key, in: path, required: true, schema: { type: string } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, version]
+                properties:
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 components:
   securitySchemes:
     cookieAuth:
@@ -64464,6 +64503,24 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    ShowIfRule:
+      type: object
+      additionalProperties: false
+      description: '0.15.1002. Display-only show-if rule of a register column; every part present must hold.'
+      properties:
+        when:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [field, op]
+            additionalProperties: false
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [eq, ne, in, filled, empty] }
+              value: {}
+        states: { type: array, minItems: 1, items: { type: string, enum: [new, entry, in_review, in_approval, approved, voided] } }
+        roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]
