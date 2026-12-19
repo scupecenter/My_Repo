@@ -9,7 +9,7 @@ import {
   platformGate, platformStatus, semanticRefusal, validatePlatform,
   type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
 } from "./ai-platform";
-import { aiCostMeter, aiPlatformCallerContext } from "./ai-platform-context";
+import { aiCostSnapshot, aiCostSpentToday, aiPlatformCallerContext } from "./ai-platform-context";
 
 /**
  * AI record reader (BUILD-AI-01 lane B, contract 0.15.9586, citations spec docs/spec/ai-answer-citations.md).
@@ -106,7 +106,8 @@ export class AiReaderService {
     // AI platform gate (AI-01/SYS-12): hierarchy + multi-level kill switch + tool contract, off by default.
     const platform = await this.platformSettings();
     const ctx = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
-    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: aiCostMeter.spentToday() });
+    const spent = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: spent });
     if (!gate.allowed) throw problems.forbidden("action_forbidden", gate.reason ?? "AI platform gate refused the read.");
   }
 
@@ -121,7 +122,7 @@ export class AiReaderService {
     const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT ai_reader_state() AS r`);
     const state = rows[0]!.r;
     const p = normalizePlatform(state.platform);
-    return { ...state, status: { ...platformStatus(p), cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day) } };
+    return { ...state, status: { ...platformStatus(p), cost: await aiCostSnapshot(this.db, p, p.limits.max_cost_per_day) } };
   }
 
   /** Save platform settings through the audited door (admin, reason, If-Match version). */
@@ -166,10 +167,11 @@ export class AiReaderService {
     const caller = await aiPlatformCallerContext(this.db);
     const ctx = { tenant: b.tenant ?? caller.tenant, project: b.project ?? caller.project,
       user: b.user ?? caller.user, roles: b.roles ?? caller.roles };
+    const spent = p.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
     return {
       context: ctx,
-      cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day),
-      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: aiCostMeter.spentToday() }),
+      cost: await aiCostSnapshot(this.db, p, p.limits.max_cost_per_day),
+      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: spent }),
       plan: b.steps ? planOrchestration(p, b.steps, { ...ctx, capability: b.capability ?? "ask" }) : null,
       semantic_refusal: b.metric ? semanticRefusal(p, b.metric) : null,
       drift: b.baseline && b.current ? driftReport(p, b.baseline, b.current) : null,

@@ -573,11 +573,13 @@ const AI_OWASP_CONTROLS: Record<string, string> = {
 
 /* ---------------- Combined gate + status ---------------- */
 
-/** Live daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes). Limit 0 = unlimited. */
+/** Daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes).
+ * A configured limit (> 0) is a hard cap enforced from the durable ai_calls cost ledger whether or
+ * not the rest of the platform layer is enabled; limit 0 = unlimited. */
 export function costBudget(p: AiPlatformSettings, spentToday: number, limit: number = p.limits.max_cost_per_day):
   { spent_today: number; limit: number; remaining: number | null; alert_at_pct: number; state: "unlimited" | "ok" | "alert" | "soft_stop" } {
   const spent = Math.max(0, spentToday);
-  if (!p.enabled || limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
+  if (limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
   const state = spent >= limit ? "soft_stop" : spent >= (limit * p.limits.alert_at_pct) / 100 ? "alert" : "ok";
   return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
 }
@@ -593,7 +595,14 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const effective = resolveHierarchy(p, input);
   const detected = classifyText(p, input.text ?? "", input.field_codes ?? []);
   const classification = input.classification && AI_CLASSIFICATION_ORDER.indexOf(input.classification) > AI_CLASSIFICATION_ORDER.indexOf(detected) ? input.classification : detected;
-  if (!p.enabled) return { allowed: true, reason: null, classification, effective, redact_required: false };
+  if (!p.enabled) {
+    // The daily cost cap is the one platform limit that binds on its own: an admin who set
+    // max_cost_per_day gets the hard stop even with the rest of the platform layer off.
+    const cap = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
+    if (cap.state === "soft_stop")
+      return { allowed: false, reason: `AI daily cost hard stop: estimated ${cap.spent_today.toFixed(4)} of ${cap.limit} spent today; new calls are refused until tomorrow or an admin raises the limit`, classification, effective, redact_required: false };
+    return { allowed: true, reason: null, classification, effective, redact_required: false };
+  }
   if (!effective.enabled) return { allowed: false, reason: "AI capability is disabled by the settings hierarchy for this scope", classification, effective, redact_required: false };
   const kill = killSwitchRefusal(p, input);
   if (kill) return { allowed: false, reason: kill, classification, effective, redact_required: false };

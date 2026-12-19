@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -18,7 +19,9 @@ import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect
 
 const askBody = z.object({
   thread_id: uuidSchema.nullish(),
-  question: z.string().trim().min(1).max(2000),
+  question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS),
+  /** PMO39: scope this question to one project the caller is a member of. */
+  project_id: uuidSchema.optional(),
 }).strict();
 
 const shareBody = z.object({
@@ -69,8 +72,8 @@ export class ConnectAskService extends FeatureSettingsService {
   /** Call the bridge inside a savepoint: a bridge failure (including a database
    * error that would poison the request transaction) never takes the queued
    * question down with it. */
-  private async answerViaBridge(auth: AuthContext, threadId: string, question: string): Promise<AskBridgeResult> {
-    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question);
+  private async answerViaBridge(auth: AuthContext, threadId: string, question: string, projectId?: string): Promise<AskBridgeResult> {
+    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question, projectId);
     if (!this.db.inRequestTx) return run();
     await this.db.tx.$executeRaw`SAVEPOINT ask_bridge`;
     const answer = await run();
@@ -89,7 +92,7 @@ export class ConnectAskService extends FeatureSettingsService {
   async features(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_ask() AS f`;
-      return rows[0]!.f;
+      return { ...rows[0]!.f, doors: ASK_DOORS };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -100,12 +103,48 @@ export class ConnectAskService extends FeatureSettingsService {
     return this.featureState();
   }
 
+  /** The one Ask contract on this door too (TEST2-36): the same switch, question cap and daily
+   * allowance as POST /ask and POST /ai/ask, checked before queueing. While the Ask module is
+   * absent the surface keeps its fallback behaviour and this check is skipped. */
+  private async assertContract(question: string): Promise<AskCaps | null> {
+    const present = await this.db.tx.$queryRaw<{ present: boolean }[]>(
+      Prisma.sql`SELECT to_regprocedure('public.ask_features()') IS NOT NULL AS present`);
+    if (!present[0]?.present) return null;
+    const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.ask_features() AS f`;
+    const caps = resolveAskCaps(rows[0]?.f);
+    assertAskEnabled(caps);
+    assertQuestionWithinCap(caps, question);
+    if (caps.daily_questions_per_user > 0) {
+      const used = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT public.ask_questions_today() AS used`);
+      assertDailyCap(caps, Number(used[0]?.used ?? 0));
+    }
+    return caps;
+  }
+
+  /** One ask_query audit row per queued question (the shared daily-cap counter), the same row
+   *  POST /ask and POST /ai/ask write, so asking here spends the same allowance. Never breaks
+   *  the queued question. */
+  private async auditAsk(caps: AskCaps, question: string, projectId?: string): Promise<void> {
+    try {
+      // PMO39: a scoped queued question's audit row carries its project_id,
+      // the same scope the answer row carries (kept even audit_all=false).
+      const ctx = askAuditContext(caps, 'connect-ask', 'connect', { question, ...(projectId ? { project_id: projectId } : {}) });
+      await this.db.tx.$executeRaw(
+        Prisma.sql`SELECT log_system_write('info'::text, 'api'::text, 'ask_query'::text, ${JSON.stringify(ctx)}::jsonb, public.app_actor(), ${null}::text)`,
+      );
+    } catch { /* audit failure must not break the queued question */ }
+  }
+
   /** Queue a question (8080): a NULL thread opens a new conversation. The door refuses while off, over the daily cap,
    * or past the asker's View scope with the design's plain sentence. The queued question is then handed to the one
    * AI engine through its bridge, guarded: the answer block reports written:false (with the reason) until the
    * engine carrier merges and an answer with citations is written; the question itself never fails on the bridge. */
   async ask(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(askBody, raw);
+    // PMO39: membership is checked before queueing, with the same refusal
+    // as the other doors; the scope then rides the bridge to the answer.
+    if (b.project_id) await assertAskProjectScope(this.db.tx, b.project_id);
+    const caps = await this.assertContract(b.question);
     let queued: Record<string, unknown>;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
@@ -114,7 +153,8 @@ export class ConnectAskService extends FeatureSettingsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question);
+    if (caps) await this.auditAsk(caps, b.question, b.project_id);
+    const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question, b.project_id);
     return { ...queued, answer };
   }
 

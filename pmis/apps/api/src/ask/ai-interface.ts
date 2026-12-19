@@ -33,7 +33,7 @@ type AiAskFeature = 'ask' | 'writing' | 'summarize';
 
 export interface AiInterface {
   askSettings(): Promise<AiAskSettingsLike>;
-  runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[]): Promise<{ id: string; text: string }>;
+  runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[], sourceKinds?: string[]): Promise<{ id: string; text: string }>;
   readRecords(
     anchors: { kind: string; id: string }[] | undefined,
     question: string,
@@ -51,12 +51,15 @@ export type AiRecordReader = AiInterface['readRecords'];
 /**
  * The AI interface over the merged AI system (9939): AiService.runFeature is
  * the one model door, with its own ai.config switches, caps, redaction and
- * audit. Ask's 'ask' rides the AI 'nl_search' feature ("Ask in words"),
- * writing rides 'draft_text' and summarizing rides 'summarize' — no second
- * provider, key, endpoint or feature switch is created for Ask. Records are
- * read through the caller-scoped reader AskService passes in, so a citation
- * can only name a record the asker may already see. Null while the AI
- * carrier is absent: deterministic Ask keeps answering, plainly.
+ * audit. Ask's 'ask' rides the AI 'ask' feature switch and the ai.config.ask
+ * tuning (temperature, max_records, scope_kinds allowlist, system prompt) read
+ * live through AiService.askSettings() — the settings the admin sees govern
+ * this path, exactly as they govern POST /ai/ask. Writing rides 'draft_text'
+ * and summarizing rides 'summarize' — no second provider, key, endpoint or
+ * feature switch is created for Ask. Records are read through the
+ * caller-scoped reader AskService passes in, so a citation can only name a
+ * record the asker may already see. Null while the AI carrier is absent:
+ * deterministic Ask keeps answering, plainly.
  */
 export async function loadAiInterface(
   moduleRef?: ModuleRefLike | null,
@@ -68,21 +71,31 @@ export async function loadAiInterface(
     const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
-      | { runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[] }) => Promise<{ id: string; text: string }> }
+      | {
+          runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[] }) => Promise<{ id: string; text: string }>;
+          askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
+        }
       | undefined;
     if (!ai?.runFeature) return null;
-    const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'nl_search' : f === 'writing' ? 'draft_text' : 'summarize');
+    const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
     return {
-      // Tuning defaults only; caps, citations and answer language live once in ask.features.
-      askSettings: async () => ({
-        max_records: 20,
-        max_answer_chars: 8000,
-        allow_unanchored: true,
-        scope_kinds: [],
-        temperature: 0,
-        system_prompt_extra: '',
-      }),
-      runFeature: (feature, prompt, citedValues) => ai.runFeature!(featureOf(feature), prompt, [], [], { cited_values: citedValues ?? [] }),
+      // The live ai.config.ask tuning; caps, citations and answer language live once in ask.features.
+      askSettings: async () => {
+        // Fail closed: a settings read failure (or a missing reader) must never widen the gate.
+        // allow_unanchored opens only on an explicit stored true; max_records already defaults to 0.
+        const s = (await ai.askSettings?.().catch(() => null)) ?? {};
+        return {
+          max_records: Number(s.max_records ?? 0),
+          max_answer_chars: Number(s.max_answer_chars ?? 8000),
+          allow_unanchored: s.allow_unanchored === true,
+          scope_kinds: Array.isArray(s.scope_kinds) ? s.scope_kinds.filter((k): k is string => typeof k === 'string') : [],
+          temperature: Number(s.temperature ?? 0.2),
+          system_prompt_extra: typeof s.system_prompt_extra === 'string' ? s.system_prompt_extra : '',
+        };
+      },
+      // Source kinds ride along so the knowledge allowlist/blocklist governs this path too.
+      runFeature: (feature, prompt, citedValues, sourceKinds) =>
+        ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])], { cited_values: citedValues ?? [] }),
       readRecords: reader,
     };
   } catch {

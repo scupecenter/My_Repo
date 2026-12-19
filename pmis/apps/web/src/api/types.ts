@@ -407,7 +407,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
@@ -444,12 +444,12 @@ export const AI_ASK_DEFAULTS: AiAskSettings = {
   allow_unanchored: true, scope_kinds: [],
   temperature: 0.2, system_prompt_extra: '',
 };
-interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
-interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
-interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
-interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
-interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
-interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
+export interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
+export interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
+export interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
+export interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
+export interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
+export interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive' | 'restricted'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
 export interface AiGovernance {
   evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean; gate_on_change: boolean; borderline_margin: number; require_human_review: boolean; golden_sets: AiGoldenSet[] };
   registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[]; entries: AiRegistryEntry[] };
