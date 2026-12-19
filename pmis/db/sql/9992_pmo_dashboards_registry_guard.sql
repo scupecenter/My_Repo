@@ -60,3 +60,92 @@ VALUES ('pmo_dashboards_registry_guard_applied', 'workflow', NULL,
         jsonb_build_object('migration', 9992, 'registered', 4,
           'reset_keep', jsonb_build_array('pmo_dashboards', 'pmo_user_prefs')),
         'The four PMO dashboard settings keys registered in the central registry and the dashboard tables classified KEEP in the data reset plan (migration 9992).');
+
+-- PLAN14-08 last gap: a PMO type / delegation-limit change governs the NEXT
+-- decision only, never a recorded one, and the policy version in force is
+-- recorded on the decision itself. The type (9629) changes governance only
+-- (gates_features/gates_settings stay false in every type) and the limits
+-- document already carries a version that increments on every save, but no
+-- decision stored which type/limits version judged it: pmo_can_approve and
+-- pmo_delegation_check returned neither, and pmo_stage_gate_decisions (9795)
+-- had no policy column, so a later change silently re-described history.
+-- pmo_policy_snapshot() is the one stamp: type, governance, limits version
+-- and the financial delegation bands in force. A BEFORE INSERT trigger
+-- stamps it server-side on every gate decision (any client-supplied value
+-- is overwritten); decisions are append-only (9795 immutable trigger), so
+-- the stamp can never be rewritten and a type/limit change applies only to
+-- decisions recorded after it. Existing rows keep NULL: no policy is
+-- invented for a decision recorded before this stamp existed.
+CREATE OR REPLACE FUNCTION public.pmo_policy_snapshot() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE t text := public.pmo_type_current(); cfg jsonb := public.pmo_governance_limits_cfg();
+BEGIN
+  RETURN jsonb_build_object(
+    'policy_version', 'pmo.type=' || t || ';pmo.governance_limits=v' || coalesce((cfg ->> 'version')::int, 0),
+    'type', t,
+    'governance', public.pmo_governance(t),
+    'governance_limits_version', coalesce((cfg ->> 'version')::int, 0),
+    'financial_delegation', cfg -> 'financial_delegation',
+    'effective', 'next_decisions_only');
+END $$;
+
+ALTER TABLE public.pmo_stage_gate_decisions
+  ADD COLUMN IF NOT EXISTS policy_snapshot jsonb;
+
+CREATE OR REPLACE FUNCTION public.pmo_stage_gate_decision_stamp_policy() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  NEW.policy_snapshot := public.pmo_policy_snapshot();
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS pmo_stage_gate_decisions_stamp_policy ON public.pmo_stage_gate_decisions;
+CREATE TRIGGER pmo_stage_gate_decisions_stamp_policy
+  BEFORE INSERT ON public.pmo_stage_gate_decisions
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_stage_gate_decision_stamp_policy();
+
+-- The recorded stamp is readable with the decision (9795 body plus the one field).
+CREATE OR REPLACE FUNCTION public.pmo_stage_gate_decision_json(p_dec public.pmo_stage_gate_decisions) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('id', p_dec.id, 'gate_key', p_dec.gate_key, 'subject_kind', p_dec.subject_kind,
+    'subject_id', p_dec.subject_id, 'round', p_dec.round, 'decision', p_dec.decision, 'goal_id', p_dec.goal_id,
+    'decided_by', p_dec.decided_by, 'decided_by_name', u.display_name, 'decided_at', p_dec.decided_at,
+    'note', p_dec.note, 'evidence', p_dec.evidence, 'quorum_evaluation', p_dec.quorum_evaluation,
+    'policy_snapshot', p_dec.policy_snapshot,
+    'created_at', p_dec.created_at)
+  FROM (SELECT 1) one LEFT JOIN public.users u ON u.id = p_dec.decided_by;
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_policy_snapshot()', 'pmo_stage_gate_decision_stamp_policy()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.pmo_policy_snapshot() TO pmis_app';
+  END IF;
+END $$;
+
+-- Registry truth for the two keys this stamp reads (declared by 9888 with a
+-- web route as the only consumer): the actual readers are the decision
+-- doors, and each option declares owner/scope/input/default/priority/policy
+-- version/reader/disable effect. Declaration only; no value is touched.
+UPDATE public.settings_registry SET
+  description = 'PMO type (9629): supportive, controlling, directive or strategic. Owner: System Admin. Scope: global. Input: type field on Settings > Data > PMO type, saved only through pmo_type_save_all with reason. Default: controlling. Priority: the type routes approval and sets compliance/direct management only; it never gates a feature or a setting (gates_features/gates_settings false in every type) and never grants outside a project. Policy version: recorded on each decision as pmo.type=<type> inside policy_snapshot. Reader: pmo_type_current()/pmo_can_approve(text,numeric,text)/pmo_gate_can_decide. Disable effect: no off switch; switching changes governance for the next decisions only, recorded decisions keep their stamped policy_snapshot.',
+  consumers = '[{"surface":"db","reader":"pmo_can_approve(text,numeric,text)","en":"Approval routing by live type","ar":"توجيه الاعتماد حسب النوع الحي"},{"surface":"db","reader":"pmo_gate_can_decide(text,text,uuid,uuid)","en":"Gate decision rights by live type","ar":"حقوق قرار البوابة حسب النوع الحي"},{"surface":"db","reader":"pmo_policy_snapshot()","en":"Policy stamp recorded on each decision","ar":"ختم السياسة المسجل عند كل قرار"},{"surface":"web","route":"/admin/settings/data/pmo-type","en":"PMO type screen","ar":"شاشة نوع مكتب إدارة المشاريع"}]'::jsonb,
+  updated_at = now()
+WHERE key = 'pmo.type';
+UPDATE public.settings_registry SET
+  description = 'PMO governance limits (9629): financial delegation bands, tolerances, risk appetite, compliance. Owner: System Admin. Scope: global. Input: delegation band/limit fields on Settings > Data > PMO type, saved only through pmo_type_save_all/admin_save_pmo_governance_limits with reason and If-Match version. Default: enforcement off, all bands 0. Priority: an enforced band above the actor role refuses or escalates the next decision; it never widens project authority. Policy version: the document version increments on every save and is recorded on each decision as pmo.governance_limits=v<version> inside policy_snapshot. Reader: pmo_delegation_check(text,numeric,text)/pmo_can_approve(text,numeric,text)/pmo_policy_snapshot(). Disable effect: enabled=false stops band enforcement for the next decisions only; recorded decisions keep their stamped bands and version.',
+  consumers = '[{"surface":"db","reader":"pmo_delegation_check(text,numeric,text)","en":"Delegation band check","ar":"فحص حد التفويض"},{"surface":"db","reader":"pmo_can_approve(text,numeric,text)","en":"Routing plus delegation band","ar":"التوجيه وحد التفويض"},{"surface":"db","reader":"pmo_policy_snapshot()","en":"Policy stamp recorded on each decision","ar":"ختم السياسة المسجل عند كل قرار"},{"surface":"web","route":"/admin/settings/data/pmo-type","en":"PMO type screen","ar":"شاشة نوع مكتب إدارة المشاريع"}]'::jsonb,
+  updated_at = now()
+WHERE key = 'pmo.governance_limits';
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_policy_snapshot_applied', 'workflow', NULL,
+        jsonb_build_object('migration', 9992, 'stamp', 'pmo_stage_gate_decisions.policy_snapshot',
+          'effective', 'next_decisions_only'),
+        'PMO type/delegation-limit policy version stamped server-side on each gate decision; a change governs the next decisions only (migration 9992, PLAN14-08).');

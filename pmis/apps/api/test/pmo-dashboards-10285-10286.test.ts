@@ -217,8 +217,38 @@ describe('PLAN14-07/08 hub dashboard: one source, one authority, settings catalo
       'pmo_my_dashboard()', 'pmo_dashboard_read(text,jsonb)', 'pmo_hub_dashboard_json()', 'pmo_hub_dashboard_settings_json()']) {
       expect(reg).toContain(`"reader":"${r}"`);
     }
-    expect(reg.split('Disable effect:').length - 1).toBe(4);
-    expect(reg.split('Priority:').length - 1).toBe(4);
-    expect(reg.split('Policy version:').length - 1).toBe(4);
+    expect(reg.split('Disable effect:').length - 1).toBe(6);
+    expect(reg.split('Priority:').length - 1).toBe(6);
+    expect(reg.split('Policy version:').length - 1).toBe(6);
+  });
+});
+
+describe('PLAN14-08 PMO type / delegation limit: next decisions only, policy version recorded', () => {
+  it('the snapshot stamps type, governance, limits version and bands in force', () => {
+    expect(reg).toContain('CREATE OR REPLACE FUNCTION public.pmo_policy_snapshot()');
+    expect(reg).toContain("'policy_version', 'pmo.type=' || t || ';pmo.governance_limits=v'");
+    expect(reg).toContain("'governance', public.pmo_governance(t)");
+    expect(reg).toContain("'financial_delegation', cfg -> 'financial_delegation'");
+    expect(reg).toContain("'effective', 'next_decisions_only'");
+    // governance only, never the feature set
+    expect(reg).toContain('gates_features/gates_settings false in every type');
+  });
+  it('every gate decision is stamped server-side and the stamp is readable, never client-chosen', () => {
+    expect(reg).toContain('ADD COLUMN IF NOT EXISTS policy_snapshot jsonb');
+    expect(reg).toContain('NEW.policy_snapshot := public.pmo_policy_snapshot();');
+    expect(reg).toContain('BEFORE INSERT ON public.pmo_stage_gate_decisions');
+    expect(reg).toContain("'policy_snapshot', p_dec.policy_snapshot");
+    // no backfill: a decision recorded before the stamp keeps NULL, no invented policy
+    expect(reg).not.toContain('UPDATE public.pmo_stage_gate_decisions');
+  });
+  it('pmo.type and pmo.governance_limits declare actual readers, not only a web route', () => {
+    for (const r of ['pmo_can_approve(text,numeric,text)', 'pmo_gate_can_decide(text,text,uuid,uuid)',
+      'pmo_delegation_check(text,numeric,text)', 'pmo_policy_snapshot()']) {
+      expect(reg).toContain(`"reader":"${r}"`);
+    }
+    expect(reg).toContain("WHERE key = 'pmo.type'");
+    expect(reg).toContain("WHERE key = 'pmo.governance_limits'");
+    expect(reg).toContain('recorded decisions keep their stamped policy_snapshot');
+    expect(reg).toContain('recorded decisions keep their stamped bands and version');
   });
 });
