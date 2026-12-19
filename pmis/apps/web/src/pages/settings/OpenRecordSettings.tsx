@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { availabilityOn, setAvailability } from '@/lib/availability';
 import { roleMeaningOn, setRoleMeaning } from '@/lib/roleMeaning';
 import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
+import { SwitchRow } from '@/components/SwitchRow';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
 
 /**
@@ -29,18 +30,9 @@ export function OpenRecordSettings() {
           <button key={x} type="button" role="radio" aria-checked={mode === x} data-testid={`open-record-mode-${x}`} onClick={() => setMode(x)} className={`btn px-2 py-1 text-xs ${mode === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`openrec.${x}`)}</button>
         ))}
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={avail} data-testid="availability-switch" onChange={(e) => { setAvailability(e.target.checked); setAvail(e.target.checked); }} />
-        <span><b>{t('availability.label')}</b><span className="block text-mute">{t('availability.note')}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={meaning} data-testid="role-meaning-switch" onChange={(e) => { setRoleMeaning(e.target.checked); setMeaning(e.target.checked); }} />
-        <span><b>{t('roles.meaning_label')}</b><span className="block text-mute">{t('roles.meaning_note')}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={pprev} data-testid="profile-preview-switch" onChange={(e) => { setProfilePreview(e.target.checked); setPprev(e.target.checked); }} />
-        <span><b>{t('profiles.preview_label')}</b><span className="block text-mute">{t('profiles.preview_note')}</span></span>
-      </label>
+      <SwitchRow label={t('availability.label')} hint={t('availability.note')} checked={avail} def={true} testid="availability-switch" onChange={(on) => { setAvailability(on); setAvail(on); }} />
+      <SwitchRow label={t('roles.meaning_label')} hint={t('roles.meaning_note')} checked={meaning} def={true} testid="role-meaning-switch" onChange={(on) => { setRoleMeaning(on); setMeaning(on); }} />
+      <SwitchRow label={t('profiles.preview_label')} hint={t('profiles.preview_note')} checked={pprev} def={true} testid="profile-preview-switch" onChange={(on) => { setProfilePreview(on); setPprev(on); }} />
     </section>
   );
 }
