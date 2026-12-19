@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sham PMIS: database security suite (P1-QA-02).
+// Sham EPM: database security suite (P1-QA-02).
 //
 // Builds a scratch database, applies the migrations and the grants, loads synthetic fixtures, then runs every negative
 // case as the application role sham_app and checks the outcome. Zero dependencies: it drives the psql client.
@@ -223,11 +223,13 @@ function beginLines(userId, opts = '') {
 
 // A line "\ctx NAME" in a case body switches the transaction to a verified context for that fixture user (the legitimate form of what used to be
 // SET app.user_id = '...' in the middle of a case: a second person acting in the same transaction, signed with the test key).
+// "\\ctx JOB job=name" is a signed context with no person (a job).
 // Options of sign-context.mjs may follow the name (migration 0073: "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for 300 seconds).
 function expandCtx(body, ids, id) {
   return body.replace(/^\\ctx\s+(\w+)((?:\s+[a-z_]+=[\w.:-]+)*)\s*$/gm, (_, name, opts) => {
-    if (!(name in ids)) throw new Error(`case ${id}: unknown user ${name} in \\ctx`);
-    return beginLines(ids[name], (opts || '').trim()).join('\n');
+    // JOB: a signed context with no person (a job: no actor, no region), e.g. "\\ctx JOB job=ext_verify" or "\\ctx JOB job=github_inbound".
+    if (name !== 'JOB' && !(name in ids)) throw new Error(`case ${id}: unknown user ${name} in \\ctx`);
+    return beginLines(name === 'JOB' ? '-' : ids[name], (opts || '').trim()).join('\n');
   });
 }
 
@@ -388,7 +390,7 @@ if (listOnly) {
   process.exit(0);
 }
 
-console.log(`Sham PMIS database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham EPM database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 
