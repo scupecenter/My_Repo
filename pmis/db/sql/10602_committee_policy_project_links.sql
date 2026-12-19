@@ -159,7 +159,15 @@ ON CONFLICT (key) DO NOTHING;
 -- The committee policy link report (m209): the mapping as data, with the summary and the report settings.
 -- Rebuilt after #4050 (migration 12340): the report is a downstream reader of the ONE decision
 -- reference, steering_decisions.decision_ref (decision 429) -- it reads that exact reference and
--- never mints a second number. 10602 sorts before 12340 in lexicographic migration order, so the
+-- never mints a second number. Each listed decision carries the SAME reference and the SAME
+-- evidence version it was decided on (evidence_pack_sha256), the project identity
+-- (steering_submissions.project_id; the code is display only), the recorded quorum snapshot
+-- (votes recorded + quorum_pct/quorum_min from the decision settings snapshot) and read-only
+-- condition/task and closure-evidence counts from steering_actions -- counts only, never a
+-- second committee, quorum, vote or task engine. The list and its count are filtered by the
+-- owner's own visibility door, steering_can_see(submission, app_actor()), so a reports reader
+-- who may not see a steering file receives neither its reference nor its count.
+-- 10602 sorts before 12340 in lexicographic migration order, so the
 -- read is late-bound behind a to_regclass/column guard with dynamic SQL: on a fresh database the
 -- function is created before steering_decisions exists and returns an empty list until 12340 has
 -- applied; at runtime (all migrations applied) it returns the latest decisions by decision_ref.
@@ -176,23 +184,65 @@ BEGIN
   show_link := coalesce((cfg ->> 'show_steering_link')::boolean, true);
   IF show_link
      AND to_regclass('public.steering_decisions') IS NOT NULL
+     AND to_regclass('public.steering_submissions') IS NOT NULL
+     AND to_regclass('public.steering_actions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE proname = 'steering_can_see')
      AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
                   WHERE attrelid = 'public.steering_decisions'::regclass
-                    AND attname = 'decision_ref' AND NOT attisdropped) THEN
+                    AND attname IN ('decision_ref', 'evidence_pack_sha256', 'votes_snapshot',
+                                    'settings_snapshot', 'effect_status', 'binding')
+                    AND NOT attisdropped
+                  GROUP BY attrelid HAVING count(*) = 6)
+     AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+                  WHERE attrelid = 'public.steering_submissions'::regclass
+                    AND attname = 'project_id' AND NOT attisdropped) THEN
     EXECUTE $q$
       SELECT coalesce(jsonb_agg(jsonb_build_object(
                'decision_ref', decision_ref,
                'outcome', outcome,
                'status', status,
+               'effect_status', effect_status,
+               'binding', binding,
                'submission_id', submission_id,
+               'project_id', project_id,
+               'project_display_code', project_display_code,
+               'evidence_pack_sha256', evidence_pack_sha256,
+               'quorum_votes_recorded', quorum_votes_recorded,
+               'quorum_pct', quorum_pct,
+               'quorum_min', quorum_min,
+               'actions_total', actions_total,
+               'actions_closed', actions_closed,
+               'actions_open', actions_open,
+               'closure_evidence_count', closure_evidence_count,
                'decided_at', created_at,
                'route', '/steering-committee?submission=' || submission_id::text
                         || '&decision=' || decision_ref)
              ORDER BY created_at DESC, decision_ref DESC), '[]'::jsonb),
-             (SELECT count(*)::integer FROM public.steering_decisions)
-        FROM (SELECT decision_ref, outcome, status, submission_id, created_at
-                FROM public.steering_decisions
-               ORDER BY created_at DESC, decision_ref DESC
+             (SELECT count(*)::integer
+                FROM public.steering_decisions d2
+                JOIN public.steering_submissions s2 ON s2.id = d2.submission_id
+               WHERE public.steering_can_see(s2, public.app_actor()))
+        FROM (SELECT d.decision_ref, d.outcome, d.status, d.effect_status, d.binding,
+                     d.submission_id, s.project_id, s.project_code AS project_display_code,
+                     d.evidence_pack_sha256, d.created_at,
+                     CASE WHEN jsonb_typeof(d.votes_snapshot) = 'array'
+                          THEN jsonb_array_length(d.votes_snapshot) ELSE 0 END AS quorum_votes_recorded,
+                     nullif(d.settings_snapshot ->> 'quorum_pct', '')::numeric AS quorum_pct,
+                     nullif(d.settings_snapshot ->> 'quorum_min', '')::numeric AS quorum_min,
+                     (SELECT count(*)::integer FROM public.steering_actions ac
+                       WHERE ac.decision_id = d.id) AS actions_total,
+                     (SELECT count(*)::integer FROM public.steering_actions ac
+                       WHERE ac.decision_id = d.id AND ac.status = 'closed') AS actions_closed,
+                     (SELECT count(*)::integer FROM public.steering_actions ac
+                       WHERE ac.decision_id = d.id AND ac.status <> 'closed') AS actions_open,
+                     (SELECT count(*)::integer FROM public.steering_actions ac
+                       WHERE ac.decision_id = d.id AND ac.status = 'closed'
+                         AND nullif(btrim(coalesce(ac.evidence_note, '')), '') IS NOT NULL)
+                       AS closure_evidence_count
+                FROM public.steering_decisions d
+                JOIN public.steering_submissions s ON s.id = d.submission_id
+               WHERE public.steering_can_see(s, public.app_actor())
+               ORDER BY d.created_at DESC, d.decision_ref DESC
                LIMIT 20) latest
     $q$ INTO decisions, decision_count;
   END IF;

@@ -50,9 +50,21 @@ describe('committee policy link report', () => {
     expect(typeof r.body.steering_decision_count).toBe('number');
     expect(Array.isArray(r.body.steering_decisions)).toBe(true);
     expect(r.body.steering_decisions.length).toBeLessThanOrEqual(20);
+    // Visibility is the owner's door (steering_can_see): this fresh
+    // reports-only reader is no committee member, presenter, sponsor or
+    // action owner, so no steering reference or count leaks to them.
+    expect(r.body.steering_decisions).toEqual([]);
+    expect(r.body.steering_decision_count).toBe(0);
     for (const dec of r.body.steering_decisions) {
       expect(dec.decision_ref).toMatch(/^SC-[0-9a-f-]{36}$/);
       expect(dec.route).toContain('/steering-committee?submission=');
+      // Same reference, same evidence version, project identity (code is
+      // display only), recorded quorum and closure-evidence counts.
+      expect(dec.evidence_pack_sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(dec).toHaveProperty('project_id');
+      expect(typeof dec.quorum_votes_recorded).toBe('number');
+      expect(dec.actions_closed).toBeLessThanOrEqual(dec.actions_total);
+      expect(dec.closure_evidence_count).toBeLessThanOrEqual(dec.actions_closed);
     }
     expect(r.body).not.toHaveProperty('quorum');
     expect(r.body).not.toHaveProperty('votes');

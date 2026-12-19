@@ -124,7 +124,16 @@ This report is a downstream reader of the one decision reference
 (decision 429): `committee_policy_links_json()` reads
 `steering_decisions.decision_ref` (migration 12340) and returns the latest
 20 decisions as `steering_decisions` (`decision_ref`, outcome, status,
-submission, decided-at, deep-link route) plus `steering_decision_count`.
+effect status, binding, submission, project identity `project_id` with the
+code as display only, the same evidence version `evidence_pack_sha256` the
+decision was made on, recorded quorum votes and quorum settings snapshot,
+read-only condition/task totals and closure-evidence counts from
+`steering_actions`, decided-at, deep-link route) plus
+`steering_decision_count`. List and count are filtered by the owner's
+visibility door `steering_can_see(submission, app_actor())`, so a reports
+reader who may not see a steering file receives neither its reference nor
+its count; the counts are read-only and create no second committee,
+quorum, vote or task engine.
 Nobody mints a second number or types one by hand. Migration 10602 sorts
 before 12340 in lexicographic order, so the read is late-bound behind a
 `to_regclass`/column guard with dynamic SQL and returns an empty list until

@@ -86,7 +86,14 @@ export function CommitteePolicyReport() {
             {d.steering_decisions.map((dec) => (
               <li key={dec.decision_ref} data-testid={`committee-policy-decision-${dec.decision_ref}`}>
                 <Link to={dec.route} className="text-link">{dec.decision_ref}</Link>
-                <span className="text-mute"> — {dec.outcome} · {dec.status}</span>
+                <span className="text-mute"> — {dec.outcome} · {dec.status} · {dec.effect_status}</span>
+                <span className="block text-xs text-mute">
+                  {ar ? 'نسخة الدليل' : 'Evidence version'} {dec.evidence_pack_sha256.slice(0, 12)}…
+                  {dec.project_display_code ? ` · ${dec.project_display_code}` : ''}
+                  {` · ${ar ? 'أصوات النصاب المسجلة' : 'Recorded quorum votes'} ${dec.quorum_votes_recorded}`}
+                  {` · ${ar ? 'الشروط/المهام المغلقة' : 'Conditions/tasks closed'} ${dec.actions_closed}/${dec.actions_total}`}
+                  {` · ${ar ? 'أدلة الإغلاق' : 'Closure evidence'} ${dec.closure_evidence_count}`}
+                </span>
               </li>
             ))}
           </ul>
