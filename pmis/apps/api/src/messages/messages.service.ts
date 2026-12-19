@@ -862,8 +862,12 @@ export class MessagesService extends FeatureSettingsService {
     if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The password does not meet the policy.', errors });
     const hash = createHash('sha256').update(b.token).digest('hex');
     const pwHash = await this.passwords.hash(b.password);
-    const rows = await this.db.client.$queryRaw<{ status: string; user: string | null; channel: string | null }[]>(
-      Prisma.sql`SELECT r_status AS status, r_user::text AS "user", r_channel::text AS channel FROM msg_external_accept(${hash}::text, ${b.display_name}::text, ${pwHash}::text)`);
+    // 9998: msg_external_accept is a signed door; sign an anonymous api context (the link token is the authority inside).
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'api', userId: null });
+      return tx.$queryRaw<{ status: string; user: string | null; channel: string | null }[]>(
+        Prisma.sql`SELECT r_status AS status, r_user::text AS "user", r_channel::text AS channel FROM msg_external_accept(${hash}::text, ${b.display_name}::text, ${pwHash}::text)`);
+    });
     const row = rows[0];
     if (!row || row.status === 'invalid' || row.status === 'off') {
       throw new ProblemException(400, 'validation_failed', { detail: 'This invitation link is invalid or has already been used.' });
@@ -877,8 +881,11 @@ export class MessagesService extends FeatureSettingsService {
    * be one of its guests; the door decides everything and answers refused/posted without leaking which check failed. */
   async receiveExternal(raw: unknown): Promise<unknown> {
     const b = parse(externalReceiveSchema, raw);
-    const rows = await this.db.client.$queryRaw<{ r: unknown }[]>(
-      Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, { ip: null, userAgent: null, requestId: null, via: 'api', userId: null });
+      return tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
+    });
     return rows[0]!.r;
   }
 

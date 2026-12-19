@@ -4,8 +4,10 @@
 //     db/sql/app_grants.sql grants every table to sham_app (pmis_app is the NOLOGIN alias whose rights flow to it), so an allow-list entry alone leaves the table writable.
 //     Pass: a REVOKE of INSERT/UPDATE/DELETE (or ALL) on the table FROM sham_app, pmis_app (both roles) in app_grants.sql.
 //  2. A SECURITY DEFINER function that writes (INSERT / UPDATE / DELETE) must check its caller in its body
-//     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, or the comment
-//     "-- grant-gate: <reason>" in the body for a reviewed internal function.
+//     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, the comment
+//     "-- grant-gate: <reason>" in the body for a reviewed internal function, or a later door-patch migration
+//     (the 9487/9998 pattern: bodies patched in place on their stored text) listing the name in a
+//     "-- definer-door-patch: name,..." comment. A still later redefinition without a check flags it again.
 //  3. Every SECURITY DEFINER function sets search_path (CWE-426).
 //  5. A table REVOKE from pmis_app must also name sham_app (SWEEP-3490-DUAL-REVOKE). app_grants.sql grants the blanket rights directly
 //     to sham_app, so a REVOKE that names only pmis_app leaves sham_app's own grant in place. Applies to db/sql/app_grants.sql and every
@@ -90,10 +92,11 @@ for (const t of allow) if (!narrowed.has(t)) findings.push(`table:${t}`);
 
 // Rule 2: writing SECURITY DEFINER functions with no caller check (latest definition of each name wins).
 const CALLER_CHECK =
-  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_is_participant|[a-z_]+_actor|[a-z_]+_need_[a-z_]+|[a-z_]+_assert_[a-z_]+|[a-z_]+_check_[a-z_]+)\s*\(/i;
+  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_is_participant|[a-z_]+_actor|[a-z_]+_need_[a-z_]+|[a-z_]+_assert_[a-z_]+|[a-z_]+_check_[a-z_]+)\s*\(/i;
 const WRITES = /\b(INSERT\s+INTO|UPDATE\s+[\w.]+\s+(?:\w+\s+)?SET|DELETE\s+FROM)\b/i;
 const tables = new Set();
 const fns = new Map(); // name -> { definer, writes, checked, searchPath, migration }
+const doorPatched = new Set(); // names a door-patch migration has put a caller check on, until a later redefinition
 const dirs = readdirSync(migDir, { withFileTypes: true })
   .filter((d) => d.isDirectory() && !d.name.endsWith('_squash_rollback'))
   .map((d) => d.name)
@@ -133,6 +136,7 @@ for (const dir of dirs) {
     const tail = strip(raw.slice(bodyEnd + a[1].length, tailEnd < 0 ? undefined : tailEnd));
     const bodyRaw = raw.slice(bodyStart, bodyEnd);
     const body = strip(bodyRaw);
+    doorPatched.delete(m[1].toLowerCase()); // a redefinition after a door patch must carry its own check
     fns.set(m[1].toLowerCase(), {
       // trigger functions run on the writer's statement, not by a direct call
       definer: /SECURITY\s+DEFINER/i.test(header + tail) && !/RETURNS\s+(?:event_)?trigger\b/i.test(header),
@@ -143,9 +147,11 @@ for (const dir of dirs) {
     });
     head.lastIndex = bodyEnd;
   }
+  for (const p of raw.matchAll(/^--\s*definer-door-patch:\s*([a-z0-9_,]+)\s*$/gim))
+    for (const n of p[1].split(',')) doorPatched.add(n.toLowerCase());
 }
 for (const [name, f] of [...fns.entries()].sort()) {
-  if (f.definer && f.writes && !f.checked) findings.push(`function:${name}`);
+  if (f.definer && f.writes && !f.checked && !doorPatched.has(name)) findings.push(`function:${name}`);
   if (f.definer && !f.searchPath) findings.push(`search_path:${name}`);
 }
 
