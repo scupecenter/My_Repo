@@ -7,7 +7,7 @@ import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
 import { sectionInfo } from './SettingsHome';
 import { BRANDS, type Brand } from '@/lib/brands';
-import { BrandPreview, brandSwatch, PRIMER_PREVIEW_SWATCH } from './Identity';
+import { BrandPreview, brandSwatch, CARBON_PREVIEW_SWATCH } from './Identity';
 
 const open = (path = '') => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: `/admin/settings${path}` });
 
@@ -70,13 +70,13 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     expect(screen.getByTestId('settings-search-input')).toHaveFocus();
   });
 
-  it('identity profiles list generically from BRANDS, Primer preview is safe before its swatch lands, and density is a clear menu row', async () => {
-    // A profile listed before its own swatch lands (Primer, from the design foundation) still previews.
-    expect(brandSwatch('primer' as unknown as Brand)).toBeDefined();
-    expect(brandSwatch('__missing__' as unknown as Brand)).toBe(PRIMER_PREVIEW_SWATCH);
+  it('identity profiles list generically from BRANDS, Carbon preview is safe before its swatch lands, and density is a clear menu row', async () => {
+    // A profile listed before its own swatch lands (Carbon, from the design foundation) still previews.
+    expect(brandSwatch('carbon' as unknown as Brand)).toBeDefined();
+    expect(brandSwatch('__missing__' as unknown as Brand)).toBe(CARBON_PREVIEW_SWATCH);
     for (const b of BRANDS) expect(brandSwatch(b).accent).toBeTruthy();
-    const preview = render(<BrandPreview brand={'primer' as unknown as Brand} />);
-    expect(screen.getByTestId('identity-preview-primer')).toBeInTheDocument();
+    const preview = render(<BrandPreview brand={'carbon' as unknown as Brand} />);
+    expect(screen.getByTestId('identity-preview-carbon')).toBeInTheDocument();
     preview.unmount();
     await signIn('pm');
     open('/identity');
