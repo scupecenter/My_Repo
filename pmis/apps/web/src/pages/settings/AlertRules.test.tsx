@@ -95,6 +95,34 @@ describe('Settings, alert rules', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('rule_locked');
   });
 
+  it('creates a late task reminder with its own days, repeat and holder switch (GAP2-02)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.type(screen.getByTestId('ar-code'), 'late-tasks');
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'task_overdue');
+    expect(screen.getByTestId('ar-od-holders')).toBeChecked();
+    await u.clear(screen.getByTestId('ar-od-repeat'));
+    await u.type(screen.getByTestId('ar-od-repeat'), '0');
+    await u.type(screen.getByTestId('ar-title_en'), 'Late: {{task}}');
+    await u.type(screen.getByTestId('ar-title_ar'), 'متأخرة: {{task}}');
+    await u.type(screen.getByTestId('ar-body_en'), '{{days}} days late');
+    await u.type(screen.getByTestId('ar-body_ar'), '{{days}} يوما');
+    expect(screen.getByTestId('ar-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ar-od-repeat'));
+    await u.type(screen.getByTestId('ar-od-repeat'), '3');
+    expect(screen.getByTestId('ar-save')).toBeEnabled();
+    await u.click(screen.getByTestId('ar-od-holders'));
+    await u.click(screen.getByTestId('ar-save'));
+    await u.type(await screen.findByTestId('ar-dialog-reason'), 'Remind late tasks');
+    await u.click(screen.getByTestId('ar-dialog-submit'));
+    expect(await screen.findByTestId('ar-row-late-tasks')).toHaveTextContent('Late task reminder');
+    await u.click(screen.getByTestId('ar-edit-late-tasks'));
+    expect(screen.getByTestId('ar-od-repeat')).toHaveValue(3);
+    expect(screen.getByTestId('ar-od-holders')).not.toBeChecked();
+  });
+
   it('offers the two financial kinds with an optional days value', async () => {
     const u = userEvent.setup();
     await signIn('pm');

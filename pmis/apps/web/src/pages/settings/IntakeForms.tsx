@@ -158,7 +158,7 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
   const cols = useRegisterColumns(reg, !!reg);
   const sites = useSites({ q: siteQ, region_id: '', scenario: '', overall_status: '', stage_code: '' }, !form);
   const askable = (cols.data?.fields ?? []).filter((f) => f.is_active && !f.derived && ASKABLE.has(String(f.type)));
-  const siteRows = (sites.data?.pages ?? []).flatMap((p) => p.items).slice(0, 50);
+  const siteRows = (sites.data?.pages ?? []).flatMap((p) => p.items);
   const toggle = (c: string) => { setCodes((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length < 20 ? [...p, c] : p)); setFixed((p) => { const n = { ...p }; delete n[c]; return n; }); };
   const fixedBody = Object.fromEntries(Object.entries(fixed).filter(([k, v]) => v.trim() !== '' && !codes.includes(k)).map(([k, v]) => [k, v.trim()]));
   const n = Number(perHour);
