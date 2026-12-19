@@ -1,11 +1,15 @@
-# Sham PMIS installer (Ubuntu)
+# Telecom Site Delivery Workspace EPM installer (Ubuntu)
 
-`install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
-runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
-(no secrets).
+`install-ubuntu.sh` installs or upgrades the EPM platform (PMO governance and PMIS project execution) on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
+existing installation from a vendor-signed update package only — there is no plain `git pull` path and no opt-out —
+then runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
+(no secrets); a pre-layout server whose answers are still in `/etc/gsdn-pmis/install.conf` is accepted and brought to
+the current layout by the update, keeping its saved answers.
 
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
-    sudo bash pmis/tools/install/update.sh           # later updates, no questions
+    sudo SHAM_UPDATE_PACKAGE=/path/to/signed-package bash pmis/tools/install/update.sh   # later updates, no questions
+
+Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
 
 ## HTTPS certificate (step 2 of 6)
 
@@ -19,8 +23,8 @@ The first question of the certificate step is the menu. Options 0 to 3 keep thei
 | 3 | Self-signed | `/etc/ssl/sham/` |
 | 4 | A Let's Encrypt certificate already on this server, used in place | `/etc/letsencrypt/live/<name>/` (read where certbot keeps it, not copied) |
 
-Use option 4 when another certificate on the server is renewed by certbot and Sham PMIS must follow its renewals.
-Option 2 copies the files, so a renewal never reaches Sham PMIS.
+Use option 4 when another certificate on the server is renewed by certbot and Sham EPM must follow its renewals.
+Option 2 copies the files, so a renewal never reaches Sham EPM.
 
 ### Option 4
 
@@ -66,6 +70,8 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 - Each run writes job_runs rows (`db_basebackup`, `db_dump`). Restore: `infra/backup/db-restore.sh` (point in time, scratch cluster only).
 
     sudo bash pmis/tools/install/install-db-backup.sh
+
+After the first sign-in, work through `docs/ops/first-run-checklist.md` (what a new installation starts with and where to change it).
 
 ## Migration checksums
 
@@ -145,7 +151,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
-Sham PMIS mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
+Sham EPM mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
 The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
@@ -156,7 +162,7 @@ never the body).
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
-| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham PMIS <pmis@example.invalid>` |
+| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham EPM <pmis@example.invalid>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/sham/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
@@ -231,3 +237,23 @@ nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPD
 - Test of the layout update on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
 - Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
   (dry run), then `health-gate.sh` and a backup and restore drill after the real update.
+
+## Sales readiness (PMO bundle J-5)
+
+The installation is recorded in the database (`installation`: the installed version;
+`installer_runs`: the journal of upgrades and rollbacks), visible in Settings > Data > Sales
+readiness. After an upgrade (`update.sh`) or a rollback (`rollback.sh`, with `--with-db` for the
+database), record the run on that page (kind, from/to version, status, the pre-update backup
+reference, a reason). A successful recorded upgrade moves the installed version forward; a
+successful recorded rollback moves it back. The full operator procedure is
+`docs/ops/install-upgrade-rollback.md`; the customer guides are
+`docs/customer/10-installation-and-setup.md`, `11-backup-restore-and-audit.md` and
+`12-support-sla-and-training.md`. The API never runs an upgrade or a rollback itself.
+
+## Signed update packages
+
+`verify-update-package.sh` verifies a vendor-signed update package (Ed25519 manifest signature, artifact SHA-256, key fingerprint, version guards, and the exact commit the package installs) against `trusted-update-key.pub`, the only trust root. It needs `openssl` and `python3` (one strict manifest parser; duplicate, unknown or non-string manifest fields are refused). The key, manifest and signature are each read once into a private snapshot and every check runs on that snapshot, so swapping a file mid-check cannot change what was verified; `update.sh` installs exactly the commit the verifier hands back after all checks pass and never re-reads the manifest itself.
+
+`update.sh` always requires a verified package (`SHAM_UPDATE_PACKAGE=<dir>`): there is no unsigned or plain-pull path and no opt-out. `SHAM_REQUIRE_SIGNED_UPDATES=0`, `SHAM_TRUSTED_UPDATE_KEY` and `SHAM_VERIFY_TEST_MODE` in the environment are refused outright — nothing in the environment can disable verification or replace the trust root. While `trusted-update-key.pub` is still the release placeholder, every update is refused (fail-closed) until release packaging embeds the real vendor public key. The verifier's explicit test mode (`SHAM_VERIFY_TEST_MODE=1` with `--test-public-key`, used by the tests with throwaway keys) is marked `TEST MODE — NOT FOR INSTALL`, cannot produce a verified commit, and `update.sh` refuses to run while it is set, so a test verification can never reach an install.
+
+Vendor-side key generation and signing live in `pmis/tools/vendor/` and must never run on a client server: `generate-update-key.sh` refuses a `--key-name` containing any path component and never overwrites an existing key; `sign-update-package.sh` refuses to copy private-key material into a package or to overwrite anything in the package directory; `sign-license.mjs` creates `--out` exclusively and refuses to overwrite the private key or any existing file. Tests: `bash pmis/tools/install/test-verify-update-package.sh`.

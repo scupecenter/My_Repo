@@ -1,12 +1,18 @@
 # Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
+An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 
 Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
+
+## Product model
+
+- **Portfolio layer (PMO)** — portfolio and programme governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, and executive reporting.
+- **Execution layer (PMIS)** — projects, sites, registers, workflow approvals, documents, quality, acceptance, and handover.
+- **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
 
@@ -39,8 +45,9 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
-- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens. Settings > Reports sets the header and logo, the formats per role, the row limit, hidden reports and the delivery log retention.
+- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
