@@ -8,7 +8,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { UserStateService } from '../auth/user-state.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ErrorCode, FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -17,8 +17,8 @@ import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
 import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
-import { limit } from '../ops/ops-limits';
+import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../me/users.repo';
+import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
 const MAX_COPY_ROWS = 1000;
@@ -79,7 +79,7 @@ interface Scope { allRegions: boolean; regions: number[]; allModules: boolean; m
 interface Held extends Scope { id: string; userId: string; roleId: string; from: Date; to: Date | null }
 
 /** Two scopes overlap when they share at least one region and at least one module ("all" shares everything). */
-export function scopesOverlap(a: Scope, b: Scope): boolean {
+function scopesOverlap(a: Scope, b: Scope): boolean {
   const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
   const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
   return regions && modules;
@@ -93,7 +93,16 @@ export interface BulkResultDto {
   done: { id: string; created_id?: string }[];
   skipped: Issue[];
   failed: Issue[];
+  /** Explicit outcome counts + partial flag: a caller must never read HTTP 200 alone as full success.
+   * The controller answers 207 Multi-Status whenever partial is true. */
+  counts: { done: number; skipped: number; failed: number; total: number };
+  partial: boolean;
 }
+
+export const bulkCounts = (r: Pick<BulkResultDto, 'done' | 'skipped' | 'failed'>): BulkResultDto['counts'] => ({
+  done: r.done.length, skipped: r.skipped.length, failed: r.failed.length,
+  total: r.done.length + r.skipped.length + r.failed.length,
+});
 
 /** What one idm_assign call needs. */
 interface NewRow {
@@ -253,7 +262,7 @@ export class AssignmentsService {
     const roleById = new Map(roles.map((r) => [r.id, r]));
     const hasPrimary = new Set(primaries.map((p) => p.user_id));
 
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
     for (const roleId of roleIds) {
@@ -326,7 +335,7 @@ export class AssignmentsService {
   private async runUpdate(auth: AuthContext, b: z.infer<typeof bulkUpdateSchema>, requestId: string | undefined): Promise<BulkResultDto> {
     await this.checkScope(b.patch, '/patch');
     const p = b.patch;
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const rows = await this.load(b.items.map((i) => i.id));
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
@@ -387,7 +396,7 @@ export class AssignmentsService {
 
   // --------------------------------------------------------------------------------------------------------------- bulk-end
   private async runEnd(auth: AuthContext, b: z.infer<typeof bulkEndSchema>, requestId: string | undefined): Promise<BulkResultDto> {
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const rows = await this.load(b.items.map((i) => i.id));
     const until = b.valid_to ? new Date(b.valid_to) : null;
     const future = until !== null && until.getTime() > Date.now();
@@ -442,7 +451,7 @@ export class AssignmentsService {
     const targets = [...new Set(b.to_user_ids)];
     const found = await this.db.tx.user.findMany({ where: { id: { in: targets } }, select: { id: true, deleted_at: true } });
     const known = new Map(found.map((u) => [u.id, u]));
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
 
@@ -567,6 +576,8 @@ export class AssignmentsService {
    */
   private async finish(auth: AuthContext, action: string, result: BulkResultDto, why: string, requestId: string | undefined, userIds: string[],
     extra: Record<string, unknown> = {}): Promise<void> {
+    result.counts = bulkCounts(result);
+    result.partial = result.failed.length > 0 || result.skipped.length > 0;
     if (result.dry_run) {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT bulk_all`;
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT bulk_all`;
@@ -583,7 +594,7 @@ export class AssignmentsService {
   }
 
   /**
-   * A person created in Sham PMIS or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
+   * A person created in Sham EPM or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
    * the status becomes `active` through idm_set_user_status (it needs users.edit, which a System Admin holds). Someone who
    * may assign but not edit users leaves the status as it is; the person is then still "pending" and an admin finishes it.
    */

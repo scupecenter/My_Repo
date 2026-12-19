@@ -1,6 +1,6 @@
 # Health score chip (R2-15)
 
-A small chip with the site health score and its colour beside the site name on the Site page. Same number and bands as the Dashboard site health card (0.15.591): it reads `GET /dashboard/site-health/{site_id}`, so it needs no new endpoint and no migration.
+A small chip with the site health score and its colour beside the site name on the Site page. Same number and bands as the Dashboard site health card (0.15.0884): it reads `GET /dashboard/site-health/{site_id}`, so it needs no new endpoint and no migration.
 
 - Hover: the score, the band and the four factors (tasks, documents, snags, delay). Click: opens the Dashboard.
 - Hidden when the person cannot read the dashboard (403), the site is unknown (404), the site is not scored yet, or the switch is off.

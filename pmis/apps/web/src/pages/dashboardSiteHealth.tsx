@@ -3,22 +3,17 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useSiteHealth, useSiteHealthDetail, type SiteHealthBand } from "@/api/siteHealth";
 import { QueryFallback } from "@/components/States";
+import { RAG_TONE } from "@/lib/rag";
 import { Card } from "./dashboardBits";
 
-const TONE: Record<string, string> = {
-  green: "bg-doneBg text-doneInk",
-  amber: "bg-waitBg text-waitInk",
-  red: "bg-lateBg text-lateInk",
-};
 const BANDS: SiteHealthBand[] = ["red", "amber", "green"];
-const FACTORS = ["tasks", "docs", "snags", "delay"] as const;
 
 /**
- * Site health score (contract 0.15.591): one number and colour per site, worst first, from tasks on time, documents, open snags and delay periods.
- * The bands are Settings > Dashboard > health bands, the weights are Settings > Dashboard > site health weights. Read only. Click a site to see the
- * factors behind its score.
+ * Site health card (contract 0.15.9999): one colour per site, worst first. The colour is the shared site health of the thresholds
+ * store (Settings > RAG thresholds, the site_* contexts): the worst colour of the enabled late-tasks, open-snags, missing-documents
+ * and SLA-breach figures, the same health the sites board and the regions card show. Read only. Clicking a site opens its
+ * four-factor score detail (contract 0.15.0884), the named second reading; it never recolours the list.
  */
-/** DB-B2: `regionId` is the dashboard region filter; the server only narrows the caller's own regions. */
 export function SiteHealthCard({ regionId = "" }: { regionId?: string }) {
   const { t } = useTranslation();
   const [band, setBand] = useState<SiteHealthBand | "">("");
@@ -44,7 +39,7 @@ export function SiteHealthCard({ regionId = "" }: { regionId?: string }) {
                 data-testid={`dash-site-health-count-${b}`}
                 onClick={() => setBand(band === b ? "" : b)}
               >
-                <span className={`chip me-1 ${TONE[b]}`}>{t(`dash.health.band.${b}`)}</span>
+                <span className={`chip me-1 ${RAG_TONE[b]}`}>{t(`dash.health.band.${b}`)}</span>
                 <b className="tnum">{list.data.counts[b]}</b>
               </button>
             ))}
@@ -63,44 +58,29 @@ export function SiteHealthCard({ regionId = "" }: { regionId?: string }) {
           {list.data.items.length === 0 ? (
             <p className="text-mute" data-testid="dash-site-health-empty">{t("dash.siteHealth.empty")}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" data-testid="dash-site-health-table">
-                <thead>
-                  <tr className="text-xs text-mute">
-                    <th className="py-1 pe-2 text-start font-medium">{t("dash.siteHealth.col_site")}</th>
-                    <th className="px-2 text-end font-medium">{t("dash.siteHealth.col_score")}</th>
-                    {FACTORS.map((f) => (
-                      <th key={f} className="px-2 text-end font-medium" title={t(`dash.siteHealth.factor_hint.${f}`)}>
-                        {t(`dash.siteHealth.factor.${f}`)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.items.map((r, i) => (
-                    <tr
-                      key={r.site_id}
-                      className={`cursor-pointer border-t border-line ${site === r.site_id ? "bg-soft" : ""}`}
-                      data-testid={`dash-site-health-row-${i}`}
-                      onClick={() => setSite(site === r.site_id ? null : r.site_id)}
-                    >
-                      <td className="py-1 pe-2">
-                        <Link to={`/sites/${r.site_id}`} className="mono text-accent" onClick={(e) => e.stopPropagation()}>
-                          {r.site_code}
-                        </Link>{" "}
-                        <span className="text-mute">{r.site_name}</span>
-                      </td>
-                      <td className="px-2 text-end">
-                        {r.band ? <span className={`chip ${TONE[r.band]}`} data-band={r.band}><b className="tnum">{r.score}</b></span> : <span className="text-mute">-</span>}
-                      </td>
-                      {FACTORS.map((f) => (
-                        <td key={f} className="px-2 text-end tnum">{r[f] ?? "-"}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="text-sm" data-testid="dash-site-health-list" aria-label={t("dash.siteHealth.col_health")}>
+              {list.data.items.map((r, i) => {
+                const tone = r.health === "red" || r.health === "amber" || r.health === "green" ? r.health : null;
+                return (
+                  <li
+                    key={r.site_id}
+                    className={`flex cursor-pointer items-center gap-2 border-t border-line py-1 ${site === r.site_id ? "bg-soft" : ""}`}
+                    data-testid={`dash-site-health-row-${i}`}
+                    onClick={() => setSite(site === r.site_id ? null : r.site_id)}
+                  >
+                    <Link to={`/sites/${r.site_id}`} className="mono text-accent" onClick={(e) => e.stopPropagation()}>
+                      {r.site_code}
+                    </Link>
+                    <span className="min-w-0 flex-1 truncate text-mute">{r.site_name}</span>
+                    {tone ? (
+                      <span className={`chip ${RAG_TONE[tone]}`} data-band={tone}>{t(`dash.health.band.${tone}`)}</span>
+                    ) : (
+                      <span className="text-mute" title={t("dash.siteHealth.unscored_hint")}>{t("dash.siteHealth.none")}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
           <p className="mt-2 text-xs text-mute" data-testid="dash-site-health-total">
             {t("dash.siteHealth.shown", { n: list.data.items.length, total: list.data.total })}

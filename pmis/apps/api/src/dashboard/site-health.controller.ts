@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { SiteHealthService } from "./site-health.service";
 
-/** Site health score (contract tag `dashboard`, 0.15.591). */
+/** Dashboard site health (contract tag `dashboard`): the list colour is the thresholds store (0.15.9999); the detail factors and weights are the score reading (0.15.0884, migration 0884). */
 @Controller()
 export class SiteHealthController {
   constructor(private readonly svc: SiteHealthService) {}

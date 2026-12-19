@@ -6,7 +6,7 @@ import { useExtra } from '@/lib/uiExtras';
 const TONE: Record<SiteHealthBand, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk' };
 
 /**
- * R2-15: the health score of one site as a small chip (score and colour, the same number and bands as the Dashboard site health card, contract 0.15.591).
+ * R2-15: the health score of one site as a small chip (score and colour, the same number and bands as the Dashboard site health card, contract 0.15.0884).
  * Hover shows the four factors behind it; it links to the Dashboard card. Nothing is shown when the person has no dashboard right for the site's region, the
  * site is not scored yet, or the switch "Health score chip" is off (Settings > Screens > Interface > On this device).
  */

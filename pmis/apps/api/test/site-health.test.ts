@@ -1,14 +1,85 @@
+import { describe, expect, it } from 'vitest';
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll } from "vitest";
 import { q } from "./calc-helpers";
 import { startApp, superDb } from "./helpers";
 import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
+import { fetchSiteHealthInputs, siteHealthContexts } from '../src/common/site-health';
+
 /**
- * Site health score (contract 0.15.591, migration 0884): the list and detail need dashboard.view, the weights are an admin.settings setting with a
- * reason, If-Match and an audit row, the colours come from the existing dashboard.health_bands, and the card is in the dashboard catalogue.
+ * The site-health contexts are off by default (migration 4918 seeds no site_* context enabled).
+ * While they are off, the timing and snag queries of fetchSiteHealthInputs would only be discarded,
+ * so they must not run: on 1000 sites that discarded work pushed GET /dashboard over its 2 s budget
+ * (nightly isolated run 2026-12-13: 5215/2586/5605 ms in the full run, 3909/2008 ms isolated).
+ */
+const off = [
+  { code: 'site_tasks_late_pct', enabled: false, green: 5, amber: 10, direction: 'lower' },
+  { code: 'site_open_snags', enabled: false, green: 0, amber: 3, direction: 'lower' },
+  { code: 'site_docs_missing_pct', enabled: false, green: 2, amber: 5, direction: 'lower' },
+  { code: 'site_sla_breach_pct', enabled: false, green: 5, amber: 10, direction: 'lower' },
+];
+const on = off.map((c) => (c.code === 'site_open_snags' ? { ...c, enabled: true } : c));
+const open = [{ id: '00000000-0000-0000-0000-000000000001', col: 'MS1' }];
+
+function fakeTx(resolved: unknown) {
+  let queries = 0;
+  return {
+    get queries() { return queries; },
+    tx: {
+      $queryRaw: async () => {
+        queries++;
+        return queries === 1 && resolved !== undefined ? [{ j: resolved }] : [];
+      },
+    },
+  };
+}
+
+describe('site health inputs (dashboard-perf)', () => {
+  it('every context off is health off; one enabled context is health on', () => {
+    expect(siteHealthContexts(off).healthOn).toBe(false);
+    expect(siteHealthContexts(on).healthOn).toBe(true);
+    expect(siteHealthContexts(undefined).healthOn).toBe(false);
+    expect(siteHealthContexts(null).healthOn).toBe(false);
+  });
+
+  it('while off, the snag query does not run; the timing query still feeds the sites board', async () => {
+    const f = fakeTx(off);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open);
+    expect(f.queries).toBe(2); // contexts + timing, no snags
+    expect(sh.healthOn).toBe(false);
+    expect(sh.snagsOf.size).toBe(0);
+  });
+
+  it('healthOnly while off: only the contexts are read, the timing query does not run', async () => {
+    const f = fakeTx(off);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open, undefined, { healthOnly: true });
+    expect(f.queries).toBe(1);
+    expect(sh.healthOn).toBe(false);
+    expect(sh.tm.size).toBe(0);
+  });
+
+  it('with the resolved contexts already in hand, healthOnly and off, no query runs at all', async () => {
+    const f = fakeTx(undefined);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open, off, { healthOnly: true });
+    expect(f.queries).toBe(0);
+    expect(sh.healthOn).toBe(false);
+  });
+
+  it('while on, the timing and snag queries run as before', async () => {
+    const f = fakeTx(on);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open);
+    expect(f.queries).toBe(3);
+    expect(sh.healthOn).toBe(true);
+    expect(sh.ctxSnags).toEqual({ green: 0, amber: 3, direction: 'lower' });
+  });
+});
+/**
+ * Site health score detail and weights (contract 0.15.0884, migration 0884): the detail needs dashboard.view and 404s outside the
+ * caller's regions, the weights are an admin.settings setting with a reason, If-Match and an audit row, and the card is in the
+ * dashboard catalogue (9999). The list colour itself is covered by dashboard-site-health.test.ts.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -24,35 +95,18 @@ afterAll(async () => {
 
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] => (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("site health score (contract 0.15.591)", () => {
-  it("lists scores with the bands and weights, validates the filters, and 404s an unknown site", async () => {
+describe("site health score detail and weights (contract 0.15.0884)", () => {
+  it("404s an unknown site and answers the four factors of a listed site", async () => {
     const admin = await plainAdmin(app, db);
+    expect((await admin.api.call("get", "/dashboard/site-health/00000000-0000-4000-8000-000000000000")).status).toBe(404);
     const list = await admin.api.call("get", "/dashboard/site-health");
     expect(list.status).toBe(200);
-    expect(list.body.bands).toEqual({ green: 85, amber: 70 });
-    expect(list.body.weights).toMatchObject({ tasks: 40, docs: 20, snags: 25, delay: 15 });
-    expect(list.body.counts).toEqual(expect.objectContaining({ green: expect.any(Number), amber: expect.any(Number), red: expect.any(Number), unscored: expect.any(Number) }));
-    for (const it of list.body.items as { score: number | null; band: string | null; snags: number; delay: number }[]) {
-      if (it.score !== null) {
-        expect(it.score).toBeGreaterThanOrEqual(0);
-        expect(it.score).toBeLessThanOrEqual(100);
-        expect(it.band).toBe(it.score >= 85 ? "green" : it.score >= 70 ? "amber" : "red");
-      }
-      expect(it.snags).toBeLessThanOrEqual(100);
-      expect(it.delay).toBeLessThanOrEqual(100);
-    }
-    const scored = (list.body.items as { score: number | null }[]).map((i) => i.score).filter((s): s is number => s !== null);
-    expect([...scored].sort((a, b) => a - b)).toEqual(scored); // worst first
-    expect((await admin.api.call("get", "/dashboard/site-health?band=purple")).status).toBe(422);
-    expect((await admin.api.call("get", "/dashboard/site-health?limit=0")).status).toBe(422);
-    expect((await admin.api.call("get", "/dashboard/site-health?band=red")).body.items.every((i: { band: string }) => i.band === "red")).toBe(true);
-    expect((await admin.api.call("get", "/dashboard/site-health/00000000-0000-4000-8000-000000000000")).status).toBe(404);
     if (list.body.items.length) {
-      const first = list.body.items[0] as { site_id: string; score: number | null };
+      const first = list.body.items[0] as { site_id: string };
       const d = await admin.api.call("get", `/dashboard/site-health/${first.site_id}`);
       expect(d.status).toBe(200);
-      expect(d.body.score).toBe(first.score);
       expect((d.body.factors as { code: string }[]).map((f) => f.code)).toEqual(["tasks", "docs", "snags", "delay"]);
+      expect(d.body.bands).toEqual({ green: 85, amber: 70 });
     }
   });
 
@@ -80,8 +134,6 @@ describe("site health score (contract 0.15.591)", () => {
       const saved = await put(ok);
       expect(saved.status).toBe(200);
       expect(saved.body).toMatchObject({ tasks: 50, docs: 10, snags: 20, delay: 20, version: 1 });
-      const list = await admin.api.call("get", "/dashboard/site-health");
-      expect(list.body.weights).toMatchObject({ tasks: 50, docs: 10 });
       const au = await q(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'site_health_weights_update'`);
       expect(au[0]!.n).toBeGreaterThanOrEqual(1);
     } finally {

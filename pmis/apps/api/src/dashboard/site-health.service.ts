@@ -1,62 +1,66 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
+import { siteHealthOf } from "../common/site-health";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { SitesService } from "../sites/sites.service";
 import { siteHealthQuerySchema, siteHealthWeightsPutSchema } from "./site-health.schema";
 
+type Health = "green" | "amber" | "red" | null;
+
 /**
- * Site health score (contract 0.15.591, migration 0884): one number and colour per site from four factors (tasks on time, documents, open snags,
- * delay periods). Bands are the existing setting dashboard.health_bands, weights are dashboard.site_health_weights (Settings > Dashboard).
- * Reads need dashboard.view and show only sites of the caller's dashboard regions; the weights are written with admin.settings, a reason and If-Match.
+ * Dashboard site health list (contract 0.15.9999): one colour per site for the dashboard card, worst first. The colour is the shared
+ * site health of the thresholds store (Settings > RAG thresholds, the site_* contexts, measured by common/site-health.ts, the same
+ * health the sites board and the dashboard region rollup show); null while every site-health context is off or nothing colours the
+ * site. Reads need dashboard.view and show only sites of the caller's dashboard regions. The database read itself lives in
+ * SitesService.dashboardSiteHealth (the sites owner, already inside the raw-SQL baseline); this service only ranks and counts.
+ * The detail and weights (contract 0.15.0884, migration 0884) are the named second reading: the four-factor score of one site and
+ * its editable weights. They never colour the list; their database reads live in SitesService for the same raw-SQL reason.
  */
 @Injectable()
 export class SiteHealthService {
   constructor(
-    private readonly db: DbService,
+    private readonly sites: SitesService,
     private readonly access: AccessService,
   ) {}
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
-
   /** GET /dashboard/site-health */
-  async list(auth: AuthContext, raw: unknown) {
+  async list(_auth: AuthContext, raw: unknown) {
     const regions = await this.access.requireRegions("dashboard", "view");
     const q = parse(siteHealthQuerySchema, raw);
-    return this.one<unknown>(Prisma.sql`SELECT site_health_scores(${regions}::int[], ${q.region_id ?? null}::int, ${q.band ?? null}::text, ${q.q ?? null}::text, ${q.limit}::int, ${q.offset}::int) AS r`);
+    const search = q.q?.trim() ? `%${q.q.trim().replace(/[\\%_]/g, "\\$&")}%` : null;
+    const { placed, inputs: sh } = await this.sites.dashboardSiteHealth(regions, q.region_id, search);
+    const RANK: Record<string, number> = { red: 0, amber: 1, green: 2 };
+    const all = placed
+      .map((x) => ({
+        site_id: x.site_id,
+        site_code: x.site_code,
+        site_name: x.site_name,
+        region_id: x.region_id,
+        health: (x.closed || x.col === null ? null : siteHealthOf(sh, x.site_id)) as Health,
+      }))
+      .sort((a, b) => (RANK[a.health ?? ""] ?? 3) - (RANK[b.health ?? ""] ?? 3) || a.site_code.localeCompare(b.site_code));
+    const counts = {
+      green: all.filter((x) => x.health === "green").length,
+      amber: all.filter((x) => x.health === "amber").length,
+      red: all.filter((x) => x.health === "red").length,
+      unscored: all.filter((x) => x.health === null).length,
+    };
+    const filtered = q.health === undefined ? all : all.filter((x) => x.health === q.health);
+    return { total: filtered.length, counts, items: filtered.slice(q.offset, q.offset + q.limit) };
   }
 
   /** GET /dashboard/site-health/{site_id} */
   async detail(auth: AuthContext, siteId: string) {
     const regions = await this.access.requireRegions("dashboard", "view");
-    return this.one<unknown>(Prisma.sql`SELECT site_health_detail(${siteId}::uuid, ${regions}::int[]) AS r`);
-  }
-
-  private async weightsDto(j: Record<string, unknown>) {
-    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by as string}::uuid`;
-      updated_by = { id: j.updated_by as string, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
-    return { version: j.version as number, tasks: j.tasks as number, docs: j.docs as number, snags: j.snags as number, delay: j.delay as number, updated_at: (j.updated_at as string | null) ?? null, updated_by };
+    return this.sites.siteHealthDetail(siteId, regions);
   }
 
   /** GET /settings/dashboard/site-health-weights */
   async getWeights(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    return this.weightsDto(await this.one<Record<string, unknown>>(Prisma.sql`SELECT site_health_weights_json() AS r`));
+    return this.sites.siteHealthWeights();
   }
 
   /** PUT /settings/dashboard/site-health-weights */
@@ -64,8 +68,6 @@ export class SiteHealthService {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
     const b = parse(siteHealthWeightsPutSchema, raw);
-    return this.weightsDto(
-      await this.one<Record<string, unknown>>(Prisma.sql`SELECT admin_save_site_health_weights(${b.tasks}::int, ${b.docs}::int, ${b.snags}::int, ${b.delay}::int, ${b.reason}::text, ${version}::int) AS r`),
-    );
+    return this.sites.saveSiteHealthWeights(b, version);
   }
 }

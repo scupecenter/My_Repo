@@ -1,4 +1,4 @@
--- 0884_site_health_score (contract 0.15.591): one health number and colour per site. Mirror: db/sql/884_site_health_score.sql (kept byte-identical).
+-- 0884_site_health_score (contract 0.15.0884): the site health score detail and weights, the second reading beside the dashboard list colour (9999). Mirrors: db/sql/0884_site_health_score.sql and db/sql/884_site_health_score.sql (kept byte-identical).
 --
 -- Reuses what exists: the colour bands are the setting dashboard.health_bands (green from 85, amber from 70, editable since 0574); the factors are read
 -- from the same tables as the project health index (task_instances with the SLA clock, document_slots, snags, task_delay_periods). No second band
@@ -6,8 +6,8 @@
 --   1. The setting dashboard.site_health_weights {"tasks":40,"docs":20,"snags":25,"delay":15,"version":0}: how much each of the four site factors counts.
 --      A factor with no data for a site is left out and its weight is shared by the others (same rule as the project index).
 --   2. site_health_weights_json() and admin_save_site_health_weights(...): guarded reader and writer (admin.settings, reason, If-Match, one audit row).
---   3. site_health_scores(regions, region, band, search, limit, offset): the list, worst score first, region scope respected.
---      site_health_detail(site, regions): the four factors of one site with their counts, the numbers behind the score.
+--   3. site_health_detail(site, regions): the four factors of one site with their counts, the numbers behind the score. The dashboard
+--      list itself is the thresholds-store colour of 9999; this score is the named second reading, never a second list colour.
 -- Factors (each 0 to 100, higher is better), per site, as of today (cal_today()):
 --   tasks  share of SLA clocks inside the limit: closed on time, plus open tasks not past their due date, over closed and open tasks with a due date.
 --   docs   share of mandatory document slots of approved tasks that are approved.
@@ -122,33 +122,6 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION site_health_scores(p_regions integer[], p_region integer, p_band text, p_search text, p_limit integer, p_offset integer) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE out_ jsonb; lim integer := least(greatest(coalesce(p_limit, 50), 1), 200); off_ integer := greatest(coalesce(p_offset, 0), 0);
-  b jsonb := public.calc_setting('dashboard.health_bands', '{"green":85,"amber":70}'::jsonb);
-BEGIN
-  IF p_band IS NOT NULL AND p_band NOT IN ('green', 'amber', 'red') THEN
-    PERFORM public.sv_fail('validation_failed', 'Unknown band.', '{"errors":[{"path":"/band","code":"invalid"}]}');
-  END IF;
-  WITH r AS (
-    SELECT * FROM public.site_health_rows(p_regions, p_region, NULL)
-    WHERE (p_band IS NULL OR band = p_band)
-      AND (nullif(btrim(coalesce(p_search, '')), '') IS NULL OR site_code ILIKE '%' || btrim(p_search) || '%' OR site_name ILIKE '%' || btrim(p_search) || '%')
-  ), pg AS (SELECT * FROM r ORDER BY score NULLS LAST, site_code LIMIT lim OFFSET off_)
-  SELECT jsonb_build_object(
-    'bands', jsonb_build_object('green', coalesce((b ->> 'green')::int, 85), 'amber', coalesce((b ->> 'amber')::int, 70)),
-    'weights', (public.site_health_weights_json() - 'updated_at' - 'updated_by'),
-    'total', (SELECT count(*) FROM r),
-    'counts', jsonb_build_object('green', (SELECT count(*) FROM r WHERE band = 'green'), 'amber', (SELECT count(*) FROM r WHERE band = 'amber'),
-                                 'red', (SELECT count(*) FROM r WHERE band = 'red'), 'unscored', (SELECT count(*) FROM r WHERE band IS NULL)),
-    'items', coalesce((SELECT jsonb_agg(jsonb_build_object('site_id', pg.site_id, 'site_code', pg.site_code, 'site_name', pg.site_name, 'region_id', pg.region_id,
-        'score', pg.score, 'band', pg.band, 'tasks', pg.f_tasks, 'docs', pg.f_docs, 'snags', pg.f_snags, 'delay', pg.f_delay)
-        ORDER BY pg.score NULLS LAST, pg.site_code) FROM pg), '[]'::jsonb))
-  INTO out_;
-  RETURN out_;
-END
-$$;
-
 CREATE OR REPLACE FUNCTION site_health_detail(p_site uuid, p_regions integer[]) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r record; b jsonb := public.calc_setting('dashboard.health_bands', '{"green":85,"amber":70}'::jsonb); w jsonb := public.site_health_weights_json();
@@ -170,28 +143,15 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['site_health_weights_json()', 'admin_save_site_health_weights(integer,integer,integer,integer,text,integer)',
-    'site_health_rows(integer[],integer,uuid)', 'site_health_scores(integer[],integer,text,text,integer,integer)', 'site_health_detail(uuid,integer[])'] LOOP
+    'site_health_rows(integer[],integer,uuid)', 'site_health_detail(uuid,integer[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['site_health_weights_json()', 'admin_save_site_health_weights(integer,integer,integer,integer,text,integer)',
-      'site_health_scores(integer[],integer,text,text,integer,integer)', 'site_health_detail(uuid,integer[])'] LOOP
+      'site_health_detail(uuid,integer[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
-  END IF;
-END $$;
-
--- The dashboard card "Site health" (code site_health) joins the settings catalogue, so it can be shown, hidden and ordered per tab in Settings > Dashboard
--- and in the personal layouts. Idempotent (the catalogue function accumulates: patched, never redefined). A card no saved list names is shown at the end.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.dashboard_settings_catalogue()'::regprocedure);
-  IF position('"code":"site_health"' IN def) = 0 THEN
-    IF position('{"code":"regions"' IN def) = 0 THEN RAISE EXCEPTION 'dashboard_settings_catalogue: the regions card was not found'; END IF;
-    def := replace(def, '{"code":"regions"', '{"code":"site_health","label_en":"Site health: one score and colour per site","label_ar":"صحة المواقع: درجة ولون لكل موقع"},{"code":"regions"');
-    EXECUTE def;
   END IF;
 END $$;
