@@ -1,4 +1,4 @@
--- 1507: visit checklists with a photo per item (N-075), on offline field forms (1506). Mirror: apps/api/prisma/migrations/1507_visit_checklists/migration.sql (kept byte-identical).
+-- 1507: visit checklists with a photo per item (N-075), on offline field forms (1496). Mirror: apps/api/prisma/migrations/1507_visit_checklists/migration.sql (kept byte-identical).
 --
 -- WHAT. A new field type `check` for the field forms of Settings > Screens > Field forms: a tick-list item with an optional `photo` setting (none | optional | required).
 -- A required photo is demanded only when the item is ticked. The photos of a filled form go in field_form_photos, one JPEG (data URL, 400000 characters at most) per check item.
@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS field_form_photos (
 );
 COMMENT ON TABLE field_form_photos IS 'Visit checklist photos (contract 0.15.1507): one JPEG per check item of a filled field form. Door table: written by field_form_submit(), read by field_form_photo().';
 ALTER TABLE field_form_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE field_form_photos FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'field_form_photos' AND policyname = 'field_form_photos_door') THEN
     CREATE POLICY field_form_photos_door ON field_form_photos FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -68,7 +69,7 @@ BEGIN
     n := n + 1;
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('field.forms', '{"forms": []}'::jsonb, 'Field forms (1506). Changed only through admin_set_field_forms.', now())
+  VALUES ('field.forms', '{"forms": []}'::jsonb, 'Field forms (1496). Changed only through admin_set_field_forms.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'field.forms' FOR UPDATE;
   cur := public.field_forms_cfg();
