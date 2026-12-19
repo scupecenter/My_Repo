@@ -6,8 +6,9 @@
 -- Before: the estimated daily spend lived in one process's memory and re-zeroed on every restart
 -- (and each replica counted alone), so limits.max_cost_per_day was a soft, resettable stop.
 -- Now: every completed model call stamps its estimated cost on its own ai_calls audit row
--- (est_cost, written through ai_call_cost_set by the call's owner), and ai_cost_spent_today()
--- sums today's rows. The API refuses a new call before it starts when the durable spend plus
+-- (est_cost, written through ai_call_cost_set by the call's owner), and ai_cost_today()
+-- sums today's rows and counts them behind the same definer door (the app role holds
+-- nothing on ai_calls itself, so no caller may count the table directly). The API refuses a new call before it starts when the durable spend plus
 -- the call's estimate would pass the cap. No new table; ai_calls stays closed to the app role
 -- and is reached only through these SECURITY DEFINER doors, like ai_call_begin/ai_call_finish.
 
@@ -23,18 +24,19 @@ UPDATE public.ai_calls c
  WHERE c.created_at >= date_trunc('day', now())
    AND c.est_cost = 0;
 
-CREATE OR REPLACE FUNCTION public.ai_cost_spent_today() RETURNS numeric
+CREATE OR REPLACE FUNCTION public.ai_cost_today() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- grant-gate: a signed-in actor reads the installation-wide estimated spend of today (one number,
-  -- no per-user or per-call detail); the rows themselves stay closed.
+  -- grant-gate: a signed-in actor reads the installation-wide estimated spend and call count of
+  -- today (two numbers, no per-user or per-call detail); the rows themselves stay closed.
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN (SELECT coalesce(sum(est_cost), 0) FROM public.ai_calls
+  RETURN (SELECT jsonb_build_object('spent', coalesce(sum(est_cost), 0), 'calls', count(*))
+            FROM public.ai_calls
            WHERE created_at >= date_trunc('day', now()));
 END $$;
-ALTER FUNCTION public.ai_cost_spent_today() OWNER TO pmis_definer;
-REVOKE ALL ON FUNCTION public.ai_cost_spent_today() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ai_cost_spent_today() TO pmis_definer;
+ALTER FUNCTION public.ai_cost_today() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ai_cost_today() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ai_cost_today() TO pmis_definer;
 
 CREATE OR REPLACE FUNCTION public.ai_call_cost_set(p_id uuid, p_cost numeric) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -54,7 +56,7 @@ GRANT EXECUTE ON FUNCTION public.ai_call_cost_set(uuid, numeric) TO pmis_definer
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.ai_cost_spent_today(),
+    GRANT EXECUTE ON FUNCTION public.ai_cost_today(),
       public.ai_call_cost_set(uuid, numeric) TO pmis_app;
   END IF;
 END $$;

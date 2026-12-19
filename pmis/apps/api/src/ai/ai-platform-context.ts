@@ -39,15 +39,25 @@ export async function aiPlatformCallerContext(db: DbService): Promise<AiPlatform
  * call before it starts when the spend plus this call's estimate would pass the daily hard cap.
  */
 export async function aiCostSpentToday(db: DbService): Promise<{ spent: number; calls: number }> {
-  const rows = await db.tx.$queryRaw<{ spent: string | number | null; calls: number }[]>(
-    Prisma.sql`SELECT public.ai_cost_spent_today() AS spent,
-                      (SELECT count(*)::int FROM public.ai_calls WHERE created_at >= date_trunc('day', now())) AS calls`);
-  return { spent: Number(rows[0]?.spent ?? 0), calls: Number(rows[0]?.calls ?? 0) };
+  // Spend and count both come through the ai_cost_today definer door: ai_calls itself is
+  // closed to the app role (REVOKE ALL in app_grants), so counting it directly would fail.
+  const rows = await db.tx.$queryRaw<{ r: { spent?: string | number; calls?: number } | null }[]>(
+    Prisma.sql`SELECT public.ai_cost_today() AS r`);
+  return { spent: Number(rows[0]?.r?.spent ?? 0), calls: Number(rows[0]?.r?.calls ?? 0) };
 }
 
 export async function aiCostSnapshot(db: DbService, p: AiPlatformSettings, limit: number): Promise<Record<string, unknown>> {
   const { spent, calls } = await aiCostSpentToday(db);
   return { day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit) };
+}
+
+/** Worst-case estimate when fallback may try every reachable provider: the request is sent once
+ * per attempt, so it is priced at the dearest reachable provider with the request counted per
+ * attempt. An unpriced provider prices at 0 here; the caller refuses an unpriced external
+ * attempt outright while a cap is set, fallback included. Pure, so it is unit-provable. */
+export function worstCaseCallEstimate(requestBytes: number, responseAllowanceBytes: number, per1kPrices: number[]): number {
+  if (!per1kPrices.length) return 0;
+  return Math.max(...per1kPrices.map((per1k) => estimateCallCost(requestBytes * per1kPrices.length, responseAllowanceBytes, per1k)));
 }
 
 /** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */

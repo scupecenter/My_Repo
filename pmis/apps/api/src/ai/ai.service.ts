@@ -23,7 +23,7 @@ import {
   buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
-import { aiCostSpentToday, aiPlatformCallerContext, estimateCallCost, hardCostRefusal } from "./ai-platform-context";
+import { aiCostSpentToday, aiPlatformCallerContext, estimateCallCost, hardCostRefusal, worstCaseCallEstimate } from "./ai-platform-context";
 import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
@@ -380,12 +380,24 @@ export class AiService {
    */
   private async hardCostGate(platform: AiPlatformSettings, gov: AiGovernance, kind: AiProviderKind, model: string,
     requestBytes: number, responseAllowanceBytes: number): Promise<number> {
+    return this.hardCostGateAll(platform, gov, [{ kind, model }], requestBytes, responseAllowanceBytes);
+  }
+
+  /**
+   * The same hard cap over every provider a call may actually reach, fallback included: an
+   * external fallback with a cap set but no price is refused before the first attempt (never
+   * discovered after the local attempt fails), and the estimate prices the worst case --
+   * the request sent per attempt at the dearest reachable provider.
+   */
+  private async hardCostGateAll(platform: AiPlatformSettings, gov: AiGovernance,
+    attempts: { kind: AiProviderKind; model: string }[],
+    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
     const limit = platform.limits.max_cost_per_day;
-    if (limit <= 0) return 0;
-    const per1k = this.costPer1k(gov, platform, kind, model);
-    if (kind === "external" && per1k <= 0)
+    if (limit <= 0 || !attempts.length) return 0;
+    const prices = attempts.map((a) => this.costPer1k(gov, platform, a.kind, a.model));
+    if (attempts.some((a, i) => a.kind === "external" && prices[i]! <= 0))
       throw new ProblemException(403, "action_forbidden", { detail: "AI daily cost hard cap is set but no cost price is configured for the external model (registry entry or estimated cost per 1k tokens); the call is refused because the cap cannot be enforced." });
-    const estimate = estimateCallCost(requestBytes, responseAllowanceBytes, per1k);
+    const estimate = worstCaseCallEstimate(requestBytes, responseAllowanceBytes, prices);
     const { spent } = await aiCostSpentToday(this.db);
     const refused = hardCostRefusal(spent, estimate, limit);
     if (refused) throw new ProblemException(429, "rate_limited", { detail: refused });
@@ -587,6 +599,14 @@ export class AiService {
     const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
     const clean = redactText(prompt, cfg.redact ?? []);
     const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
+    // The hard daily cost cap binds the write draft too, over every provider it may reach
+    // (fallback included); the proposal row stays its audit, so no ai_calls row is stamped.
+    await this.hardCostGateAll(await this.platformSettings(),
+      normalizeGovernance((cfg as { governance?: unknown }).governance),
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && providerModel(cfg.providers[kind])
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: providerModel(cfg.providers[kind]) })),
+      Buffer.byteLength(clean), 32000);
     let lastCode = "error";
     for (const kind of order) {
       const p = cfg.providers[kind];
@@ -617,14 +637,24 @@ export class AiService {
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
     const platform = await this.platformSettings();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
-    await this.hardCostGate(platform, gov, primary, cfg.providers[primary].embeddings_model || "", Buffer.byteLength(clean), 0);
+    await this.hardCostGateAll(platform, gov,
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model })),
+      Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
+    let attempted = 0;
+    let lastKind: AiProviderKind = primary;
+    let lastModel = cfg.providers[primary].embeddings_model || "";
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      attempted += 1;
+      lastKind = kind;
+      lastModel = model;
       try {
         const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
@@ -635,6 +665,7 @@ export class AiService {
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, lastKind, lastModel)));
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
@@ -696,7 +727,14 @@ export class AiService {
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
     const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : opts.model && (beginKind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[beginKind]);
     const responseAllowance = feature === "ask" ? Number((cfg as { ask?: { max_answer_chars?: number } }).ask?.max_answer_chars ?? 8000) : 32000;
-    await this.hardCostGate(platform, gov, beginKind, beginModel, Buffer.byteLength(clean) + imageBytes, responseAllowance);
+    const modelFor = (kind: AiProviderKind) => opts.forceProvider === kind && opts.forceModel ? opts.forceModel
+      : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[kind]);
+    await this.hardCostGateAll(platform, gov,
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && modelFor(kind)
+        && !registryRefusal(gov, modelFor(kind), kind)
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: modelFor(kind) })),
+      Buffer.byteLength(clean) + imageBytes, responseAllowance);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${beginModel}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     const trace = traceFor(gov, clean, callId);
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
@@ -713,14 +751,18 @@ export class AiService {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    let lastKind: AiProviderKind = beginKind;
+    let lastModel = beginModel;
     for (const kind of order) {
       const p = cfg.providers[kind];
-      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(p);
+      const model = modelFor(kind);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       attempted += 1;
+      lastKind = kind;
+      lastModel = model;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
@@ -734,7 +776,7 @@ export class AiService {
             buildCitation({ metric: "ai.record_count", value, record_count: value, drilldown: "/ai/records/aggregate" })));
           if (!check.ok) {
             await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${reply.responseBytes}::int, ${"uncited_number"}::text, ${null}::text)`);
-            await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
+            await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * attempted, reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
             throw new ProblemException(422, "validation_failed", { detail: `Answer blocked: number(s) ${check.uncited.join(", ")} have no citation.` });
           }
         }
@@ -753,7 +795,7 @@ export class AiService {
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
-    await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, beginKind, beginModel)));
+    await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, lastKind, lastModel)));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

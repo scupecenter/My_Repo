@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knowledgeRefusal, normalizeGovernance, registryRefusal, routingDecision, validateGovernance } from '../src/ai/ai-governance';
 import { costBudget, normalizePlatform, platformGate } from '../src/ai/ai-platform';
-import { estimateCallCost, hardCostRefusal } from '../src/ai/ai-platform-context';
+import { estimateCallCost, hardCostRefusal, worstCaseCallEstimate } from '../src/ai/ai-platform-context';
 import { loadAiInterface } from '../src/ask/ai-interface';
 
 /**
@@ -17,6 +17,15 @@ describe('hard daily cost cap (durable ledger arithmetic)', () => {
     expect(hardCostRefusal(9.6, 0.5, 10)).toContain('hard cap');
     expect(hardCostRefusal(999, 999, 0)).toBeNull();
     expect(estimateCallCost(4000, 4000, 2)).toBe(4);
+  });
+
+  it('fallback prices the worst case: request per attempt at the dearest reachable provider', () => {
+    // local attempt (price 1) then external fallback (price 3): request sent twice
+    expect(worstCaseCallEstimate(4000, 4000, [1, 3])).toBe(estimateCallCost(8000, 4000, 3));
+    expect(worstCaseCallEstimate(4000, 4000, [3])).toBe(estimateCallCost(4000, 4000, 3));
+    expect(worstCaseCallEstimate(4000, 4000, [])).toBe(0);
+    // an unpriced reachable provider never lowers the estimate below the priced attempt
+    expect(worstCaseCallEstimate(4000, 0, [2, 0])).toBe(estimateCallCost(8000, 0, 2));
   });
 
   it('a configured cap binds even while the platform layer is off', () => {
