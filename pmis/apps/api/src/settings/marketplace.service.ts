@@ -525,9 +525,11 @@ export function parsePackage(
   const signatureBytes = Buffer.from(pkg.signature, 'base64');
   let signatureOk = false;
   try {
-    signatureOk = signatureBytes.length === 64
-      && verify(null, Buffer.from(canonicalJson({ ...unsigned, checksum: pkg.checksum }), 'utf8'),
-        createPublicKey(publicKeyPem), signatureBytes);
+    // Ed25519 verification itself is the only gate: a signature of any other
+    // length simply does not verify (or throws, caught below) and is refused
+    // by the same check - no user-controlled condition guards the verify call.
+    signatureOk = verify(null, Buffer.from(canonicalJson({ ...unsigned, checksum: pkg.checksum }), 'utf8'),
+      createPublicKey(publicKeyPem), signatureBytes);
   } catch { signatureOk = false; }
   if (!signatureOk) {
     throw new ProblemException(422, 'validation_failed', {

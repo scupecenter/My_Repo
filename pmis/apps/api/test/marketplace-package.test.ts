@@ -50,6 +50,14 @@ describe('marketplace package file', () => {
     const stranger = generateKeyPairSync('ed25519');
     expect(() => parse(signed({}, stranger.privateKey))).toThrow(/signature does not verify/);
   });
+  it('refuses a truncated or extended signature (verification is the only gate)', () => {
+    const pkg = signed();
+    const bytes = Buffer.from(pkg.signature, 'base64');
+    const truncated = { ...pkg, signature: bytes.subarray(0, 63).toString('base64') };
+    expect(() => parse(truncated)).toThrow(/signature does not verify/);
+    const extended = { ...pkg, signature: Buffer.concat([bytes, Buffer.from([0])]).toString('base64') };
+    expect(() => parse(extended)).toThrow(/signature does not verify/);
+  });
   it('refuses every package while no Settings vendor key is enabled (fail closed)', () => {
     expect(() => parse(signed(), null)).toThrow(/No enabled vendor public key/);
     expect(() => parse(signed(), '-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_VENDOR_KEY\n-----END PUBLIC KEY-----'))
