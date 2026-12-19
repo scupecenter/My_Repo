@@ -59713,6 +59713,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/activation-test:
+    post:
+      tags: [pmo]
+      operationId: steeringActivationTest
+      summary: Committee activation test
+      description: 'Quota 3: internal committee above PMO; external secret stays in outbound settings.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /steering-committee/activation-wipe:
+    post:
+      tags: [pmo]
+      operationId: steeringActivationWipe
+      summary: Wipe external alert configuration and deactivate
+      description: 'Quota 3: internal committee above PMO; external secret stays in outbound settings.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /steering-committee/settings:
     put:
       tags: [pmo]

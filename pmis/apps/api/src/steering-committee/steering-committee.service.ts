@@ -339,6 +339,18 @@ export class SteeringCommitteeService {
     return this.door(Prisma.sql`SELECT steering_effects_retry(${pid}::uuid, ${r}) AS j`);
   }
   /** Run-now only: the scheduled server-side tick lives in JobsService. */
+  /** Activation test (quota 3): enabled committees, active chairs, pending at committee, resolved settings. */
+  async activationTest(auth: AuthContext) {
+    await this.access.requireAdmin("settings", "edit");
+    return this.door(Prisma.sql`SELECT steering_activation_test() AS j`);
+  }
+  /** Wipe the external Connect-bridge alert configuration and deactivate it; history is kept. */
+  async activationWipe(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("settings", "edit");
+    await this.stepUp.require(auth);
+    const { reason: r } = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_activation_wipe(${r}) AS j`);
+  }
   async tick(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     return this.door(Prisma.sql`SELECT steering_automation_run() AS j`);

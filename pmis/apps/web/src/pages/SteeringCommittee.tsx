@@ -77,6 +77,14 @@ export function SteeringCommittee() {
         <span className="chip">{L('Inbox', 'الوارد')}: {d.submissions.filter((s) => s.stage !== 'decided').length}</span>
         <span className="chip">{L('Quorum', 'النصاب')}: {represented}/{needed} ({L('seats', 'مقاعد')} {seats.length})</span>
         <span className="chip">{represented >= needed ? L('Quorum met', 'النصاب مكتمل') : L('Quorum not met', 'النصاب غير مكتمل')}</span>
+        <button type="button" className="btn" data-testid="steering-activation-test"
+          onClick={() => void run(ops.activationTest.mutateAsync(), L('Committee activation test done.', 'تم اختبار تفعيل اللجنة.'))}>
+          {L('Test activation', 'اختبار التفعيل')}
+        </button>
+        <button type="button" className="btn" data-testid="steering-activation-wipe"
+          onClick={() => needReason() && void run(ops.activationWipe.mutateAsync({ reason }), L('External alert configuration wiped and deactivated.', 'مُسح إعداد التنبيه الخارجي وأُوقف.'))}>
+          {L('Wipe external alert', 'مسح التنبيه الخارجي')}
+        </button>
         <button type="button" className="btn" data-testid="steering-tick"
           onClick={() => void run(ops.tick.mutateAsync(), L('Follow-up tick done.', 'تمت متابعة الاستحقاقات.'))}>
           {L('Run reminders / escalation', 'تشغيل التذكير والتصعيد')}

@@ -141,5 +141,7 @@ export function useSteeringOps() {
       mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/effects/retry`, { body }), ...opts }),
     tick: useMutation<Record<string, number>, ApiError, void>({
       mutationFn: () => api.post('/steering-committee/tick', { body: {} }), ...opts }),
+    activationTest: useMutation({ mutationFn: () => api.post('/steering-committee/activation-test', { body: {} }), ...opts }),
+    activationWipe: useMutation({ mutationFn: (body: { reason: string }) => api.post('/steering-committee/activation-wipe', { body }), ...opts }),
   };
 }

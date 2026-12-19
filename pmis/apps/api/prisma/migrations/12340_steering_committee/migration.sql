@@ -2985,3 +2985,60 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('steering_connect_bridge_applied', 'setting', 'steering.committee',
         jsonb_build_object('migration', 12340, 'bridge', 'connect_meeting_and_external_decision_alert'),
         'Migration 12340 Connect bridge: optional formal Connect meeting per quorum round, minutes as evidence only, vote without meeting, decision event exits alert+link to framework channels exactly once per destination, no duplicate decision/task, no read expansion.');
+
+-- Trust activation (quota 3): committee activation test + wipe. The committee
+-- itself is internal (settings + members + enabled switch above PMO); the only
+-- external secret lives in the outbound destination that carries the alert,
+-- so wipe here clears the Connect-bridge external alert configuration and
+-- deactivates it, never the committee history, decisions or evidence.
+CREATE OR REPLACE FUNCTION steering_activation_test() RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); committees int; enabled_committees int; chairs int; pending int;
+BEGIN
+  IF a IS NULL OR NOT public.app_can('settings','edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT count(*), count(*) FILTER (WHERE enabled) INTO committees, enabled_committees FROM public.steering_committees;
+  SELECT count(*) INTO chairs FROM public.steering_committee_members m
+    JOIN public.steering_committees c ON c.id = m.committee_id
+   WHERE c.enabled AND m.role = 'chair' AND m.status = 'active'
+     AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date);
+  SELECT count(*) INTO pending FROM public.steering_submissions WHERE stage = 'committee';
+  RETURN jsonb_build_object(
+    'ok', enabled_committees > 0 AND chairs >= enabled_committees,
+    'committees', committees, 'enabled_committees', enabled_committees,
+    'active_chairs', chairs, 'pending_at_committee', pending,
+    'settings', (public.steering_settings_resolve_full(NULL, NULL, NULL, NULL, NULL, NULL) -> 'values'),
+    'tested_at', now());
+END $$;
+CREATE OR REPLACE FUNCTION steering_activation_wipe(p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); wiped int;
+BEGIN
+  IF a IS NULL OR NOT public.app_can('settings','edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  UPDATE public.steering_committee_settings
+     SET config = (config - 'connect_bridge') || jsonb_build_object('connect_bridge',
+           jsonb_build_object('enabled', false, 'external_alert_enabled', false,
+                              'decision_alert_enabled', false, 'alert_channels', '[]'::jsonb)),
+         version = version + 1, updated_by = a, updated_at = now()
+   WHERE config ? 'connect_bridge';
+  GET DIAGNOSTICS wiped = ROW_COUNT;
+  PERFORM public.steering_event(NULL, NULL, a, 'activation_wiped',
+    jsonb_build_object('settings_rows', wiped, 'external_alert', 'deactivated'));
+  PERFORM public.log_audit_write('steering_activation_wipe','setting','steering.committee',
+    '{}'::jsonb, jsonb_build_object('settings_rows', wiped), btrim(p_reason));
+  RETURN jsonb_build_object('wiped', true, 'deactivated', true, 'settings_rows', wiped,
+    'note', 'External alert configuration cleared; committee, decisions and evidence are kept. The outbound destination secret is wiped in outbound settings.');
+END $$;
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['steering_activation_test()','steering_activation_wipe(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+END $$;

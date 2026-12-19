@@ -42242,6 +42242,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/steering-committee/activation-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
+         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, automation switches and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
+         */
+        put: operations["putSteeringCommitteeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/activation-wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
+         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, automation switches and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
+         */
+        put: operations["putSteeringCommitteeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/steering-committee/submissions": {
         parameters: {
             query?: never;
