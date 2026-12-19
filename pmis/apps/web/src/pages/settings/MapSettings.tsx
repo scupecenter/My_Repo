@@ -4,7 +4,7 @@ import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
-import { googleGeocode, useMapGoogleKey, useSaveMapGoogleKey, type GooglePlace } from '@/api/mapsGoogle';
+import { googleGeocode, useMapGoogleKey, useSaveMapGoogleKey, useTestMapGoogleKey, type GooglePlace } from '@/api/mapsGoogle';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
@@ -33,7 +33,7 @@ export function MapSettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const keyQ = useMapGoogleKey(), saveKey = useSaveMapGoogleKey();
+  const keyQ = useMapGoogleKey(), saveKey = useSaveMapGoogleKey(), testKey = useTestMapGoogleKey();
   const [f, setF] = useState<UiMap | null>(null);
   const [open, setOpen] = useState(false);
   const [keyInput, setKeyInput] = useState('');
@@ -136,6 +136,14 @@ export function MapSettings() {
               {t('maps.google_key_clear')}
             </label>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" data-testid="maps-google-key-test" disabled={!can || clearKey || keyBad || testKey.isPending || (!keyConfigured && keyInput.trim() === '')}
+              onClick={() => testKey.mutate(keyInput.trim() || undefined)}>
+              {t('maps.google_key_test')}
+            </button>
+            {testKey.data && <span role="status" className={`text-xs ${testKey.data.ok ? 'text-okInk' : 'text-lateInk'}`} data-testid="maps-google-key-test-result">{testKey.data.detail}</span>}
+            {testKey.isError && <span role="alert" className="text-xs text-lateInk" data-testid="maps-google-key-test-error">{errText(testKey.error, t)}</span>}
+          </div>
           {googleNeedsKey && <p role="alert" className="text-xs text-lateInk" data-testid="maps-google-needs-key">{t('maps.google_needs_key')}</p>}
           {v.google_enabled && (
             <>

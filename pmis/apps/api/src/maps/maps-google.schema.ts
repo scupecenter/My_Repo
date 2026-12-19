@@ -19,6 +19,13 @@ export const mapGoogleKeyPutSchema = z
     path: ['key'],
   });
 
+/** POST /settings/map-google-key/test body: a key to test before saving, or empty to test the stored key. */
+export const mapGoogleKeyTestSchema = z
+  .object({
+    key: z.string().trim().regex(/^[A-Za-z0-9_-]{20,100}$/).optional(),
+  })
+  .strict();
+
 /** GET /maps/google/geocode query: the address to look up, 1 to 200 characters. */
 export const geocodeQuerySchema = z
   .object({

@@ -44,6 +44,14 @@ export function useSaveMapGoogleKey() {
   });
 }
 
+/** One real test call with the entered key, or the stored sealed key when none is entered.
+ * System Admin with step-up (the client prompts); returns only ok + detail, never the key. */
+export function useTestMapGoogleKey() {
+  return useMutation({
+    mutationFn: (key?: string) => api.post<{ ok: boolean; detail: string }>('/settings/map-google-key/test', { body: key ? { key } : {} }),
+  });
+}
+
 /** Address -> coordinates, through the server (GET /maps/google/geocode). */
 export const googleGeocode = (q: string) => api.get<{ results: GooglePlace[] }>('/maps/google/geocode', { query: { q } });
 

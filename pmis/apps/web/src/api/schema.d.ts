@@ -41900,6 +41900,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/map-google-key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Google Maps key with one real call
+         * @description Activation test for the sealed Google Maps key: System Admin only with a fresh step-up. Tests the entered key, or the stored key when none is entered, with one Geocoding call counted against the monthly geocoding counter. Returns only ok and detail; the key is never returned.
+         */
+        post: operations["testMapGoogleKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/field-forms/{id}/photos/{key}": {
         parameters: {
             query?: never;
@@ -144610,6 +144630,36 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    testMapGoogleKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getFieldFormPhoto: {

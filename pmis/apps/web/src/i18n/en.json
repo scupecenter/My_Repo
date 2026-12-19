@@ -607,6 +607,7 @@
     "google_key_unknown": "Key status unknown.",
     "google_key_clear": "Remove the stored key",
     "google_key_bad": "A Google Maps API key: 20 to 100 letters, digits, dashes or underscores.",
+    "google_key_test": "Test connection",
     "google_needs_key": "Enter the Google Maps API key before turning Google Maps on.",
     "google_layer": "Google tile layer",
     "google_layer_roadmap": "Road map",
