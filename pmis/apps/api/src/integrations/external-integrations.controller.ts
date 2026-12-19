@@ -175,7 +175,7 @@ export class TeamsSettingsController {
 }
 
 
-/** Zoom (migration 9982): webhook + OAuth callback (public, signature/state verified). */
+/** Zoom (migration 12403): webhook + OAuth callback (public, signature/state verified). */
 @Controller('integrations/zoom')
 export class ZoomWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}

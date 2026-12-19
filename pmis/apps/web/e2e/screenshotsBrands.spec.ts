@@ -6,7 +6,7 @@ import { login } from './helpers';
 const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/brands');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
-for (const brand of ['obsidian', 'sahara', 'primer'] as const) {
+for (const brand of ['obsidian', 'sahara', 'carbon'] as const) {
   for (const locale of ['en', 'ar'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       test(`design ${brand} ${locale} ${theme}`, async ({ page }) => {

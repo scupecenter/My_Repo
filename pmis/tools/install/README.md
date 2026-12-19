@@ -9,6 +9,8 @@ the current layout by the update, keeping its saved answers.
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
     sudo SHAM_UPDATE_PACKAGE=/path/to/signed-package bash pmis/tools/install/update.sh   # later updates, no questions
 
+Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
+
 ## HTTPS certificate (step 2 of 6)
 
 The first question of the certificate step is the menu. Options 0 to 3 keep their numbers.

@@ -667,7 +667,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
-  // ---- Zoom (migration 9982) ----
+  // ---- Zoom (migration 12403) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
   // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
   // returned), tests the connection, and flips the toggle. After that data entry it is

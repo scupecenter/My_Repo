@@ -995,7 +995,7 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** Zoom (migration 9982): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+/** Zoom (migration 12403): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
 export const useZoomTest = () => useMutation<{ ok: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
