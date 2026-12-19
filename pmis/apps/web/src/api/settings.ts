@@ -799,6 +799,26 @@ export const useSetReminderDays = () => {
 }; 
 
 
+/** 0.15.1636 (DI-7): the rules of the file inbox (imports.inbox). */
+export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
+export type ImportsInboxRule = import('./schema').components['schemas']['ImportsInboxRule'];
+export const useImportsInbox = () => useQuery({ queryKey: ['imports-inbox'], queryFn: () => api.get<ImportsInbox>('/settings/imports/inbox') });
+export const useSetImportsInbox = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsInbox, ApiError, { version: number; enabled: boolean; min_score: number; rules: ImportsInboxRule[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/inbox', { version, body }), onSettled: () => refresh(qc, 'imports-inbox'),
+  });
+};
+
+/** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
+export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
+export const useSetWarehouseLots = () => {
+  const qc = useQueryClient();
+  return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
+  });
+};
+
 /** 0.15.1635 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
 export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
 export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];

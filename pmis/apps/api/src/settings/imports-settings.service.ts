@@ -141,6 +141,25 @@ export class ImportsSettingsService {
     return r[0]!.j;
   }
 
+  /** GET /settings/imports/inbox (DI-7, migration 1636): the rules of the file inbox. */
+  async getInbox() {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_inbox_json() AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** PUT /settings/imports/inbox */
+  async putInbox(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(inboxSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
+      SELECT admin_set_imports_inbox(${b.enabled}::boolean, ${b.min_score}::int, ${JSON.stringify(b.rules)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    const j = r[0]!.j;
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** GET /settings/imports/merge (DI-5, migration 0935): whether a holder of templates edit may merge duplicate sites. */
   /** GET /settings/imports/merge (DI-5, migration 1635): whether a holder of templates edit may merge duplicate sites. */
   async getMerge() {
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);

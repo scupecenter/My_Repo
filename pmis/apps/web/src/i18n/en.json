@@ -1753,6 +1753,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_registers_ready": "Ready notices",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12217,6 +12218,8 @@
     "lock_days": "Days after approval until the week cannot be reopened"
   },
   "noAccess": {
-    "line": "No access"
+    "line": "No access",
+  "readyNotify": {"title": "Ready notices", "note": "When a record of the first register is approved, the people who enter data in the next register are told that it can start. A rule can be limited to records where one field has a given value. Switched-off rules are proposals.", "enabled": "On", "source": "When a record of this register is approved", "target": "Tell the entry holders of", "when_field": "Only when this field", "when_any": "Any approved record", "when_equals": "equals", "add": "Add a rule", "remove": "Remove"},
+  "contractorMerge": {"title": "Merge duplicate contractors", "note": "Name the contractor that stays and the duplicate. Every register row that points at the duplicate moves to the contractor that stays, its aliases follow, and the duplicate is hidden, never deleted. A reason is required and the counts are audited. The same people may merge as for sites.", "keep": "Contractor that stays", "duplicate": "Duplicate contractor", "preview": "Preview", "moves": "Rows that move", "aliases": "Aliases that follow: {{n}}", "merge": "Merge", "done": "{{dup}} was merged into {{keep}}.", "log": "Merge log", "log_row": "{{dup}} merged into {{keep}} by {{by}} on {{at}}", "log_none": "No merges yet.", "conflict": {"same_contractor": "Both names are the same contractor.", "keep_hidden": "The contractor that stays is hidden.", "duplicate_already_hidden": "The duplicate is already hidden or merged.", "different_type": "The two contractors have different types.", "both_have_row": "Both contractors have a row in a table that holds one row per contractor.", "no_access": "A column that points at contractors cannot be updated by the merge.", "unknown_contractor": "A contractor was not found."}}
   }
 }

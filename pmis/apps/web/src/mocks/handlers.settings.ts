@@ -464,6 +464,8 @@ const importsView = () => {
   return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
+const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
+const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
@@ -1334,6 +1336,24 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     Object.assign(INBOX, { enabled: !!b.enabled, min_score: b.min_score ?? 2, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(inboxView(), tag(INBOX.version));
+  }),
+  http.get(`${B}/settings/contractor-merge/preview`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url);
+    const keep = u.searchParams.get('keep') ?? '', duplicate = u.searchParams.get('duplicate') ?? '';
+    const conflicts = keep.toLowerCase() === duplicate.toLowerCase() ? [{ code: 'same_contractor' }] : [];
+    return HttpResponse.json({ ok: conflicts.length === 0, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: duplicate, type: 'cw_contractor' },
+      moves: [{ table: 'external_teams', column: 'party_id', rows: 2 }, { table: 'task_instances', column: 'party_id', rows: 5 }], aliases: 1, conflicts });
+  }),
+  http.post(`${B}/settings/contractor-merge`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ keep?: string; duplicate?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ ok: true, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: b.keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: b.duplicate, type: 'cw_contractor' }, moved: [], aliases: 1 });
+  }),
+  http.get(`${B}/settings/contractor-merge/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000c3', duplicate_name: 'Acme Telecom Ltd', keep_id: '00000000-0000-4000-8000-0000000000c1', keep_name: 'Acme Telecom', merged_at: '2026-11-20T10:00:00Z', merged_by: 'Admin' }] });
   }),
   http.get(`${B}/settings/site-merge/log`, () => {
     const g = needAdmin(); if (g) return g;
