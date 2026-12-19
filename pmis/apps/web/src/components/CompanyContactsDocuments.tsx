@@ -64,6 +64,8 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.email')}<PlainInput type="text" code="cc-email" value={f.email} onChange={(nv) => setF({ ...f, email: nv })} extra={{ className: "input mt-1 font-normal", testid: "cc-email" }} />
             {errs['/email'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/email']}`, { defaultValue: errs['/email'] })}</span>}</label>
           <div className="flex items-end gap-2">
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="cc-primary" checked={f.is_primary} onChange={(e) => setF({ ...f, is_primary: e.target.checked })} />{t('companyDocs.primary')}</label>
+            <button type="submit" className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
             <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="cc-primary" value={(f.is_primary) ? 'true' : ''} onChange={(nv) => setF({ ...f, is_primary: (nv === 'true') })} extra={{ testid: "cc-primary" }} />{t('companyDocs.primary')}</label>
             <button className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
           </div>
@@ -117,6 +119,8 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.issued')}<PlainInput type="date" code="cd-issued" value={String((f.issued_on) ?? '')} onChange={(nv) => setF({ ...f, issued_on: nv })} extra={{ className: "input mt-1 font-normal", testid: "cd-issued" }} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.expiry')}<PlainInput type="date" code="cd-expiry" value={String((f.expires_on) ?? '')} onChange={(nv) => setF({ ...f, expires_on: nv })} extra={{ className: "input mt-1 font-normal", testid: "cd-expiry" }} />
             {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
+          <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <div className="flex items-end"><button type="submit" className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
           <label className="text-sm font-semibold">{t('companyDocs.file')}<PlainFile onFile={(f) => setFile(f)} extra={{ className: "mt-1 block w-full text-sm font-normal", testid: "cd-file" }} /></label>
           <div className="flex items-end"><button className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>

@@ -7,6 +7,7 @@ import { FormDialog } from './FormDialog';
 import { CellUser } from './RegisterFieldTypes';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { LoadingSkeleton } from '@/components/States';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -49,7 +50,7 @@ export function LegacyConversion({ record, canEdit }: { record: RegisterRecord; 
               },
             },
           }, { onSuccess: () => { toast(t('legacy.done')); setOpen(false); } })}>
-          {!p ? <p>{t('common.loading')}</p> : (
+          {!p ? <LoadingSkeleton rows={3} /> : (
             <div className="space-y-3 text-sm" data-testid="reg-legacy-proposal">
               <p className="text-mute">{t('legacy.review')}</p>
               <fieldset><legend className="font-semibold">{t('legacy.attendees')}</legend>

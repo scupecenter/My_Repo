@@ -6,7 +6,7 @@ import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type 
 import { useToast } from './Toast';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
-export const LABEL_TONE: Record<LabelColour, string> = {
+const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
   blue: 'bg-openBg text-openInk', purple: 'bg-lockBg text-lockInk', pink: 'bg-lateBg text-lateInk', grey: 'bg-card2 text-mute',
 };
@@ -33,6 +33,13 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
   const mine = new Set(links.data?.find((x) => x.ref_id === refId)?.label_ids ?? []);
   const on = labels.data.filter((l) => mine.has(l.id));
   const fail = () => toast(t('common.error'), 'err');
+  // Ticking or unticking a label says what happened and offers Undo, which does the opposite change on the same record.
+  const setOn = (l: { id: string; name: string }, to: boolean, undo = true) => {
+    ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: to }, {
+      onError: fail,
+      onSuccess: () => toast(t(to ? 'labels.added' : 'labels.removed', { name: l.name }), 'ok', undo ? { action: { label: t('sui.undo'), onClick: () => setOn(l, !to, false) } } : undefined),
+    });
+  };
   const add = () => {
     const n = name.trim();
     if (!n) return;
@@ -43,12 +50,14 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
       {on.map((l) => <LabelChip key={l.id} l={l} />)}
       <details className="relative">
         <summary className="btn cursor-pointer list-none px-2 py-1 text-xs" data-testid="labels-open"><Tag size={12} aria-hidden className="me-1 inline" />{t('labels.button')}</summary>
-        <div className="card absolute start-0 z-30 mt-1 w-64 space-y-2 p-2 text-sm shadow-lg">
+        <div className="card absolute start-0 z-30 mt-1 w-64 space-y-2 p-2 text-sm pop">
           <p className="text-xs text-mute">{t('labels.personal')} <Link className="text-accentText underline" to="/my-labels" data-testid="labels-page-link">{t('labels.page_title')}</Link></p>
           <ul className="space-y-1">
             {labels.data.map((l) => (
               <li key={l.id} className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2">
+                  <input type="checkbox" checked={mine.has(l.id)} data-testid={`label-tick-${l.name}`}
+                    onChange={(e) => setOn(l, e.target.checked)} />
                   <PlainInput type="yes_no" code="field" value={(mine.has(l.id)) ? 'true' : ''} onChange={(nv) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: (nv === 'true') }, { onError: fail })} extra={{ testid: `label-tick-${l.name}` }} />
                   <LabelChip l={l} />
                 </label>

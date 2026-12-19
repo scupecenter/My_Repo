@@ -17,6 +17,8 @@ export function HistoricalLoadOption({ waiver, value, onChange, testid = 'hl' }:
   return (
     <fieldset className="space-y-2 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid={`${testid}-option`}>
       <legend className="px-1 font-semibold text-waitInk">{t('hw.option_title')}</legend>
+      <label aria-label={t('hw.option_label')} className="flex items-start gap-2">
+        <input type="checkbox" data-testid={`${testid}-toggle`} checked={value.on} onChange={(e) => onChange({ ...value, on: e.target.checked })} />
       <label className="flex items-start gap-2">
         <PlainInput type="yes_no" code="field" value={(value.on) ? 'true' : ''} onChange={(nv) => onChange({ ...value, on: (nv === 'true') })} extra={{ testid: `${testid}-toggle` }} />
         <span>
