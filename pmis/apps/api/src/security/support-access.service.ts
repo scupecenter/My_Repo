@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
@@ -13,9 +13,9 @@ import { DbService } from '../db/db.service';
 import { grantsFromRights } from '../permissions/catalogue';
 
 /** The delegable rights a support grant may carry (a subset of the catalogue; the database checks the grants again in support_access_check_grant). */
-export const SUPPORT_RIGHTS = ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'] as const;
+const SUPPORT_RIGHTS = ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'] as const;
 /** A support grant is recognised by this reason prefix (the check functions in migration 0291 require it). */
-export const SUPPORT_PREFIX = '[support-access] ';
+const SUPPORT_PREFIX = '[support-access] ';
 const GRANTS_PER_MINUTE = 10;
 
 const reason = z.string().trim().min(3).max(900);
@@ -75,7 +75,7 @@ export class SupportAccessService {
   /** POST /support-access: grant (step-up, reason, rate limited). The expiry is now + hours (default_hours when omitted). */
   async grant(auth: AuthContext, raw: unknown): Promise<DelegationDto> {
     const b = parse(grantBody, raw);
-    const wait = this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
+    const wait = await this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const hours = b.hours ?? (await this.getSetting()).default_hours;

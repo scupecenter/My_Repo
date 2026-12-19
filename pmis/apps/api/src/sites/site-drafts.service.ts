@@ -1,16 +1,17 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
+import { encodeCursor, likePattern } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 
 const DRAFT_STATUSES = ['entry', 'in_approval', 'approved', 'rejected', 'discarded'];
 
@@ -128,10 +129,7 @@ export class SiteDraftsService {
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
     const status = oneParam(q, 'status');
     if (status !== undefined && !DRAFT_STATUSES.includes(status)) throw problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${DRAFT_STATUSES.join(', ')}.` }]);
     const region = oneParam(q, 'region_id');

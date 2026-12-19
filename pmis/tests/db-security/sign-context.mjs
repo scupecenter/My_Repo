@@ -6,7 +6,9 @@
 // Prints one JSON line {"ctx": {...}, "sig": "<hex>"}; psql reads it with \set wire `node ... :txid ...` and calls
 //   SELECT app_begin(:'wire'::jsonb -> 'ctx', decode(:'wire'::jsonb ->> 'sig', 'hex')) AS began \gset
 //
-// The key comes from PMIS_SECSUITE_CONTEXT_KEY (hex), the test key the runner loaded into pmis_context_keys. It is a test-only key and is never printed.
+
+// The key comes from SHAM_SECSUITE_CONTEXT_KEY (hex), the test key the runner loaded into sham_context_keys. It is a test-only key and is never printed.
+
 // Options (all optional): issued=<seconds from now, negative = in the past>, key=wrong (sign with a key the database does not hold), via=, session=,
 // stepup=<seconds from now>, mfa=true|false, ip=, request=, job=, on_behalf=, sigtxid=<another transaction id to sign for>.
 //
@@ -23,9 +25,9 @@ if (!txid) {
 }
 const opt = Object.fromEntries(rest.map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]));
 
-const keyHex = process.env.PMIS_SECSUITE_CONTEXT_KEY;
+const keyHex = process.env.SHAM_SECSUITE_CONTEXT_KEY ?? process.env.PMIS_SECSUITE_CONTEXT_KEY;
 if (!keyHex || !/^[0-9a-f]{64}$/i.test(keyHex)) {
-  console.error('PMIS_SECSUITE_CONTEXT_KEY is not set to 64 hex characters');
+  console.error('SHAM_SECSUITE_CONTEXT_KEY is not set to 64 hex characters');
   process.exit(2);
 }
 let key = Buffer.from(keyHex, 'hex');

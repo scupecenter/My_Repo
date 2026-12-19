@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useSaveTableDisplay, useTableDisplaySetting } from '@/api/display';
+import { SELECT_ALL_SEED, useSaveTableDisplay, useTableDisplaySetting, type DisplayDefaults } from '@/api/display';
 import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
+import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -22,9 +23,9 @@ export function DisplaySettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useTableDisplaySetting(), save = useSaveTableDisplay();
-  const [f, setF] = useState<Display | null>(null);
+  const [f, setF] = useState<DisplayDefaults | null>(null);
   const [open, setOpen] = useState(false);
-  const v: Display = f ?? { ...DISPLAY_SEED, ...q.data?.defaults };
+  const v: DisplayDefaults = f ?? { ...DISPLAY_SEED, select_all_max: SELECT_ALL_SEED, ...q.data?.defaults };
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, set: (x: T) => void, label: (x: T) => string) => (
@@ -42,14 +43,22 @@ export function DisplaySettings() {
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
         <h2 className="font-bold">{t('tstd.settings_title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('tstd.settings_note')}</p>
       </div>
       {radio('size', ['sm', 'md', 'lg'] as const, v.size, (x) => setF({ ...v, size: x }), (x) => t(`tstd.size_${x}`))}
-      {radio('align', ['start', 'center'] as const, v.align, (x) => setF({ ...v, align: x }), (x) => t(`tstd.align_${x}`))}
+      {radio('align', ['start', 'center', 'end'] as const, v.align, (x) => setF({ ...v, align: x }), (x) => t(`tstd.align_${x}`))}
       {radio('density', DENSITIES, v.density, (x) => setF({ ...v, density: x }), (x) => t(`table.${x}`))}
-      <Switch label={t('tstd.display_wrap')} disabled={!can} data-testid="display-default-wrap" checked={v.wrap} onChange={(e) => setF({ ...v, wrap: e.target.checked })} />
-      <Switch label={t('tstd.display_zebra')} disabled={!can} data-testid="display-default-zebra" checked={v.zebra} onChange={(e) => setF({ ...v, zebra: e.target.checked })} />
-      <Switch label={t('tstd.display_groupbar')} disabled={!can} data-testid="display-default-groupbar" checked={v.groupbar} onChange={(e) => setF({ ...v, groupbar: e.target.checked })} />
+      <SwitchRow label={t('tstd.display_wrap')} checked={v.wrap} disabled={!can} testid="display-default-wrap" def={DISPLAY_SEED.wrap} onChange={(on) => setF({ ...v, wrap: on })} />
+      <SwitchRow label={t('tstd.display_zebra')} checked={v.zebra} disabled={!can} testid="display-default-zebra" def={DISPLAY_SEED.zebra} onChange={(on) => setF({ ...v, zebra: on })} />
+      <SwitchRow label={t('tstd.display_groupbar')} checked={v.groupbar} disabled={!can} testid="display-default-groupbar" def={DISPLAY_SEED.groupbar} onChange={(on) => setF({ ...v, groupbar: on })} />
+      <div className="space-y-1">
+        <label className="text-sm font-semibold" htmlFor="display-default-selectall">{t('tstd.display_select_all_max')}</label>
+        <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })} />
+        <p className="text-xs text-mute">{t('tstd.display_select_all_max_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/select_all_max" />
+      </div>
+      <SwitchRow label={t('tstd.display_rangeedit')} checked={v.rangeedit} disabled={!can} testid="display-default-rangeedit" def={DISPLAY_SEED.rangeedit} onChange={(on) => setF({ ...v, rangeedit: on })} />
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
@@ -63,7 +72,7 @@ export function DisplaySettings() {
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="display-save" data-sui-save="" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}

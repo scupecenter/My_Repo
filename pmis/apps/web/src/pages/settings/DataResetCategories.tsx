@@ -1,9 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Switch } from '@/components/ui/Switch';
 import { CheckCircle2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DataResetPart, DataResetRequest } from '@/api/dataReset';
+import { Switch } from '@/components/ui/Switch';
 
 /**
  * The reset categories (owner request relayed 2026-11-28): a friendly layer over the EXISTING reset parts (no new part, no migration, the server still
@@ -11,15 +11,15 @@ import type { DataResetPart, DataResetRequest } from '@/api/dataReset';
  * The Audit log is never a choice: it and the security log are a tamper-evident hash chain that the reset keeps by design (it fails if they change).
  * Users, roles, positions, permissions and settings are never part of these categories.
  */
-export type CategoryId = 'daily_status' | 'media_documents' | 'invoices_payments' | 'alerts_notifications';
-export const CATEGORIES: { id: CategoryId; parts: string[] }[] = [
+type CategoryId = 'daily_status' | 'media_documents' | 'invoices_payments' | 'alerts_notifications';
+const CATEGORIES: { id: CategoryId; parts: string[] }[] = [
   { id: 'daily_status', parts: ['daily_plan', 'kpi'] },
   { id: 'media_documents', parts: ['documents'] },
   { id: 'invoices_payments', parts: ['invoices'] },
   { id: 'alerts_notifications', parts: ['notifications'] },
 ];
 /** The registers dropdown offers every part of the registers group, and Site Master (the `sites` part). */
-export const registerParts = (catalogue: readonly DataResetPart[]) => catalogue.filter((p) => (p.group === 'registers' && p.code !== 'invoices') || p.code === 'sites');
+const registerParts = (catalogue: readonly DataResetPart[]) => catalogue.filter((p) => (p.group === 'registers' && p.code !== 'invoices') || p.code === 'sites');
 const REGISTER_CODES_NOT = new Set(['invoices']);
 const inCategory = (c: { parts: string[] }, catalogue: readonly DataResetPart[]) => c.parts.filter((x) => catalogue.some((p) => p.code === x));
 const partLabel = (p: Pick<DataResetPart, 'label_en' | 'label_ar'> | undefined, code: string, lang: string) => (p ? (lang === 'ar' ? p.label_ar : p.label_en) : code);

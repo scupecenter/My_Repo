@@ -1,4 +1,4 @@
--- Work package P3 (migration 0060): the legacy Master import, the comparison report of the parallel run, the role and region aliases, the template mapping
+-- Work package P3 (migration 0060): the legacy Master import, the comparison report, the role and region aliases, the template mapping
 -- screen, the batch mode and the scenario-aware Master columns. The application role only reads the new tables; every write goes through the definer
 -- functions, which check the actor's own right (templates administer for the legacy path and the report, templates edit for aliases and the mapping).
 -- The staging internals behind the dispatchers are not callable by it, and the readers it may call answer nothing about a site outside the caller's regions.
@@ -131,12 +131,12 @@ UPDATE import_batches SET mode = 'draft' WHERE id = '{{BATCH_STREAM_TRI}}';
 -- @end
 
 -- @case P3-15
--- @title Alice reads what GSDN Workspace holds for a site through the comparison reader
+-- @title Alice reads what Sham PMIS holds for a site through the comparison reader
 -- @category p3-master-import
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied for function
-SELECT mi_pmis_row('{{SITE_BEN}}');
+SELECT mi_sham_row('{{SITE_BEN}}');
 -- @end
 
 -- @case P3-16

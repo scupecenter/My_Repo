@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { FilterCatalogService } from './filter-catalog.service';
 
 /**
@@ -18,7 +18,7 @@ import { FilterCatalogService } from './filter-catalog.service';
  */
 
 /** Site 360 was renamed Site Master (0158): the old screen key `site360-<menu>` is read as `site-master-<menu>` for one release. */
-export const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
+const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
 const SCREEN = z.string().regex(/^[a-z][a-z0-9_-]{1,80}$/).transform(normScreen);
 const colId = z.string().max(100);
 const columnsSchema = z.object({
@@ -29,7 +29,7 @@ const columnsSchema = z.object({
   // W8 item 4 (0.15.68): the Display options of the view
   display: z.object({
     size: z.enum(['sm', 'md', 'lg']).optional(),
-    align: z.enum(['start', 'center']).optional(),
+    align: z.enum(['start', 'center', 'end']).optional(),
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
@@ -39,11 +39,13 @@ const columnsSchema = z.object({
   rules: z.array(z.object({
     id: z.string().min(1).max(40),
     col: colId.min(1),
-    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead']),
+    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag']),
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
+    // 0.15.4918: for 'rag' only, the RAG threshold context that colours the cell
+    ctx: z.string().min(1).max(60).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
     scope: z.enum(['cell', 'row']),
-  }).strict()).max(20).optional(),
+  }).strict().refine((r) => r.op !== 'rag' || !!r.ctx, { message: 'A rag rule names its threshold context.' })).max(20).optional(),
 }).strict();
 const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict()).max(5);
 const filtersSchema = z.record(z.string().max(100), z.unknown()).refine((f) => Object.keys(f).length <= 50, { message: 'At most 50 filters.' });
@@ -125,19 +127,11 @@ function stripTree(tree: { op?: unknown; items: unknown[] }, keys: Set<string>):
 }
 
 @Injectable()
-export class SavedViewsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly catalog: FilterCatalogService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class SavedViewsService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly catalog: FilterCatalogService) {
+    super(db);
   }
+
 
   /**
    * 0.15.49: a view of `site-master-<menu>` may hold a condition on a Master column (`m:<ord>`) that the reader may not use (a register the reader may not view, a
