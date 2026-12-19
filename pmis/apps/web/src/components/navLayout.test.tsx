@@ -306,10 +306,14 @@ describe('the side menu with a shared layout', () => {
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('nav-edit-heading-h14')).toHaveAttribute('data-depth', '2'));
 
-    // move "Mail delivery" (last of Logs) down: through Settings, into Field work, then into its sub-heading Power
+    // move "Mail delivery" (last of Logs) down: through Settings (its 2 screens plus this one), into Field work, then into its sub-heading Power
     key('i:logs.mail', ' ');
     key('i:logs.mail', 'ArrowDown');
-    expect(live()).toMatch(/in Settings/);
+    expect(live()).toMatch(/position 1 of 3 in Settings/);
+    key('i:logs.mail', 'ArrowDown');
+    expect(live()).toMatch(/position 2 of 3 in Settings/);
+    key('i:logs.mail', 'ArrowDown');
+    expect(live()).toMatch(/position 3 of 3 in Settings/);
     key('i:logs.mail', 'ArrowDown');
     expect(live()).toMatch(/in Field work/);
     key('i:logs.mail', 'ArrowDown');
