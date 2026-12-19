@@ -67,7 +67,7 @@ function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Opti
   };
 }
 
-export function CommandPalette({ open, onOpenChange, items, create = [], actions = [], recents = [] }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[]; create?: { key: string; to: string; label: string }[]; actions?: { key: string; label: string; run: () => void }[]; recents?: { key: string; to: string; label: string }[] }) {
+export function CommandPalette({ open, onOpenChange, items, create = [], actions = [], recents = [], views = [] }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[]; create?: { key: string; to: string; label: string }[]; actions?: { key: string; label: string; run: () => void }[]; recents?: { key: string; to: string; label: string }[]; views?: { key: string; to: string; label: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const listId = useId();
@@ -115,6 +115,12 @@ export function CommandPalette({ open, onOpenChange, items, create = [], actions
       .slice(0, 8)
       .map((c): Option => ({ testid: `palette-create-${c.key}`, run: () => go(c.to), content: c.label }));
     if (createOptions.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: createOptions });
+    // Saved views: the caller's pinned views, opened with the view applied (the same list as the sidebar)
+    const viewOptions = views
+      .filter((v) => term === '' || v.label.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 8)
+      .map((v): Option => ({ testid: `palette-view-${v.key}`, run: () => go(v.to), content: v.label }));
+    if (viewOptions.length > 0) sections.push({ key: 'views', heading: t('palette.saved_views'), options: viewOptions });
     // Actions: switch the theme or the language (the same switches as the top bar)
     const actionOptions = actions
       .filter((x) => term === '' || x.label.toLowerCase().includes(term.toLowerCase()))
