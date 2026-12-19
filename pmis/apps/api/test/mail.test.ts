@@ -8,7 +8,7 @@ import { MailService } from '../src/mail/mail.service';
 import { SmtpError, buildMessage, encodeHeader, smtpSend } from '../src/mail/smtp';
 import { FakeSmtp } from './fake-smtp';
 import { TEST_CONTEXT_KEY } from './global-setup';
-import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp } from './helpers';
+import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp, type Api } from './helpers';
 import { makeSite } from './wf-helpers';
 
 /**
@@ -26,16 +26,13 @@ beforeAll(async () => {
     enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
     fromHeader: 'Sham EPM <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, appBaseUrl: 'https://pmis.sham.test' });
+  // mailCfg stays in the app configuration on purpose: runtime SMTP must ignore server-environment
+  // values and send only with the Settings values switched on below (no environment fallback).
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_P9M });
   await db.connect();
-  // SMTP activates only from Settings (12412): no server-environment fallback.
   const { api } = await adminApi(app, db);
-  const saved = await api.call('put', '/admin/mail/transport', {
-    enabled: true, reason: 'activate smtp from settings in mail suite', secret: 'relay-secret-Pass-1',
-    config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'sham-relay', allow_plain_auth: true },
-  });
-  expect(saved.status).toBe(200);
+  await setSmtpEnabled(api, true);
 });
 afterAll(async () => {
   await db.end();
@@ -60,19 +57,47 @@ async function deliveredTo(address: string) {
   await mail().processQueue(200);
   return fake.received.filter((r) => r.to.includes(address));
 }
+/** Switches SMTP in Settings (the only runtime source); the secret is sealed write-only on enable. */
+async function setSmtpEnabled(api: Api, enabled: boolean): Promise<void> {
+  const cur = await api.call('get', '/admin/mail/transport');
+  expect(cur.status).toBe(200);
+  const saved = await api.call('put', '/admin/mail/transport', {
+    enabled, reason: enabled ? 'activate smtp from settings for mail suite' : 'switch smtp off for mail suite',
+    version: cur.body.version, ...(enabled ? { secret: 'relay-secret-Pass-1' } : {}),
+    config: {
+      host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'sham-relay',
+      allow_plain_auth: true, timeout_ms: 5000, helo_name: 'pmis.test',
+    },
+  });
+  expect(saved.status).toBe(200);
+  expect(saved.body).toMatchObject({ enabled, effective_enabled: enabled, activation_gate: 'settings' });
+}
 
 const BASE_ENV = {
   NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
-describe('SMTP settings: Settings only, no server-environment fallback (12412)', () => {
-  it('environment SMTP values are ignored: mail stays off (fail-closed)', () => {
-    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
+describe('SMTP settings from the environment', () => {
+  it('is off when SMTP_HOST is empty', () => {
+    const c = loadConfig({ ...BASE_ENV });
     expect(c.mail?.enabled).toBe(false);
-    expect(c.mail?.host).toBe('');
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: '  ' }).mail?.enabled).toBe(false);
+  });
+
+  it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
+    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
+    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.sham.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
+      fromHeader: 'Sham EPM <pmis@example.test>', rejectUnauthorized: true });
     expect(c.appBaseUrl).toBe('https://pmis.sham.local');
-    expect(loadConfig({ ...BASE_ENV }).mail?.enabled).toBe(false);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465' }).mail?.enabled).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
+  });
+
+  it('refuses a half or unsafe configuration with one readable error', () => {
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <sham@example.test>' })).toThrow(/SMTP_FROM/);
   });
 });
 
@@ -400,9 +425,13 @@ describe('without SMTP the service records what it would have sent', () => {
   let off: NestExpressApplication;
   beforeAll(async () => {
     await mail().processQueue(200);   // nothing of the suites above is left for the second app
-    off = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string });
+    off = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg });
+    const { api } = await adminApi(off, db);
+    await setSmtpEnabled(api, false);   // Settings off must not fall back to the environment mailCfg
   });
   afterAll(async () => {
+    const { api } = await adminApi(app, db);
+    await setSmtpEnabled(api, true);   // later suites send through Settings again
     await off.close();
   });
 

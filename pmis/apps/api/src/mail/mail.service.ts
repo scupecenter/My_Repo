@@ -49,6 +49,12 @@ const templateResetBody = z.object({
 }).strict();
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
+/** SMTP off: the only state besides complete, switched-on Settings values (no environment fallback). */
+const DISABLED_MAIL: MailConfig = {
+  enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
+  rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
+};
+
 /**
  * The outbound mail service (owner answer Q167, migration 0055).
  *
@@ -65,35 +71,33 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private readonly log = new Logger('Mail');
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
-  private readonly cfg: MailConfig;
+  /** Last effective switch read from Settings; false until the first effectiveCfg() read (fail closed). */
+  private lastEnabled = false;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    // Fail-closed: no server-environment SMTP fallback. The only active values
-    // are the ones an admin entered and switched on in Settings (effectiveCfg).
-    this.cfg = { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
-  }
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
-  /** Always false synchronously: mail is on only through the Settings switch (effectiveCfg). */
+  /** The last effective Settings switch; there is no server-environment SMTP switch or fallback. */
   get enabled(): boolean {
-    return false;
+    return this.lastEnabled;
   }
 
   /**
    * The settings mail actually sends with (migration 12412): only the SMTP values the admin entered and
-   * switched on in Settings, with no server file and no restart. Off, incomplete, cleared or unreadable
-   * settings fail closed (mail is only logged) — never a server-environment fallback.
+   * switched on in Settings, with no server file and no restart. Off, cleared, incomplete or unreadable
+   * Settings fail closed: mail is only logged and never falls back to server-environment SMTP values.
    */
   async effectiveCfg(): Promise<MailConfig> {
     const rt = await loadTransportRuntime(this.db, this.config, 'smtp');
-    if (!rt) return this.cfg;
+    if (!rt) { this.lastEnabled = false; return DISABLED_MAIL; }
     const c = rt.config;
     const host = typeof c.host === 'string' ? c.host : '';
     const port = typeof c.port === 'number' ? c.port : 0;
     const tls = c.tls === 'starttls' || c.tls === 'tls' || c.tls === 'none' ? c.tls : null;
     const from = typeof c.from === 'string' ? c.from : '';
-    if (!host || !port || !tls || !from) return this.cfg; // incomplete Settings row: fail closed
+    if (!host || !port || !tls || !from) { this.lastEnabled = false; return DISABLED_MAIL; }
     const user = typeof c.username === 'string' && c.username !== '' ? c.username : undefined;
-    if (user && !rt.secret) return this.cfg;
+    if (user && !rt.secret) { this.lastEnabled = false; return DISABLED_MAIL; }
+    this.lastEnabled = true;
     return {
       enabled: true, host, port, tls, user, pass: user ? (rt.secret ?? undefined) : undefined,
       fromAddress: from, fromHeader: from, rejectUnauthorized: c.verify_certificate !== false,
@@ -103,7 +107,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */
-  fingerprint(cfg: MailConfig = this.cfg): string {
+  fingerprint(cfg: MailConfig = DISABLED_MAIL): string {
     if (!cfg.enabled) return 'disabled';
     return createHash('sha256').update([cfg.host, cfg.port, cfg.tls, cfg.fromAddress, cfg.user ?? '', cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
   }
@@ -186,7 +190,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
+  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = DISABLED_MAIL): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
     if (!cfg.enabled) {
       this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'logged', error: null, messageId: null };
@@ -222,7 +226,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
-  private scrub(s: string, cfg: MailConfig = this.cfg): string {
+  private scrub(s: string, cfg: MailConfig = DISABLED_MAIL): string {
     let out = s.slice(0, 300);
     for (const secret of [cfg.pass, cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;

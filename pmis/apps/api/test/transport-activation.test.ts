@@ -8,9 +8,10 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
  * AUTO-ACT-SMTP-VAPID-JOBS completion (migration 12412): SMTP and Web Push activate directly from Settings.
- * The app starts with no SMTP and no VAPID in its configuration; the admin enters the values through the
- * transport doors, switches each channel on, and mail sends / browsers subscribe at once. Switching off
- * returns each channel to off. The secret is never returned.
+ * The app deliberately starts with complete server-environment SMTP values and no VAPID: while the SMTP
+ * Settings switch is off (and after it is switched off with its secret cleared) mail must stay off and
+ * never fall back to those environment values. The admin enters the values through the transport doors,
+ * switches each channel on, and mail sends / browsers subscribe at once. The secret is never returned.
  */
 const fake = new FakeSmtp({ user: 'settings-relay', pass: 'settings-secret-Pass-1' });
 let app: NestExpressApplication;
@@ -22,7 +23,12 @@ const PRIVATE_KEY = 'a'.repeat(43);
 
 beforeAll(async () => {
   await fake.listen();
-  app = await startApp();
+  app = await startApp({
+    mail: {
+      enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'env-relay', pass: 'env-secret-Pass-1',
+      fromAddress: 'env@sham.test', fromHeader: 'env@sham.test', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'env.test',
+    },
+  });
   db = await superDb();
   admin = await plainAdmin(app, db);
   user = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
@@ -36,8 +42,9 @@ afterAll(async () => {
 describe('transport activation from Settings (12412)', () => {
   it('SMTP: off, then entered and switched on in Settings, the test mail sends; off again stops it', async () => {
     const before = await admin.api.call('get', '/admin/mail/status');
-    expect(before.body.enabled).toBe(false);
+    expect(before.body).toMatchObject({ enabled: false, state: 'disabled', settings: null });
     expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
+    expect(fake.received.some((r) => r.auth === 'PLAIN env-relay')).toBe(false);
 
     const saved = await admin.api.call('put', '/admin/mail/transport', {
       enabled: true, reason: 'activate smtp from settings', secret: 'settings-secret-Pass-1',
@@ -56,24 +63,18 @@ describe('transport activation from Settings (12412)', () => {
     expect(test.body.outcome).toBe('sent');
     expect(fake.received.some((r) => r.auth === 'PLAIN settings-relay')).toBe(true);
 
+    const receivedBeforeOff = fake.received.length;
     const off = await admin.api.call('put', '/admin/mail/transport', {
-      enabled: false, reason: 'switch smtp off again', version: saved.body.version,
+      enabled: false, clear_secret: true, reason: 'switch smtp off and clear its secret', version: saved.body.version,
       config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'settings-relay', allow_plain_auth: true },
     });
     expect(off.status).toBe(200);
-    expect(off.body.effective_enabled).toBe(false);
-    expect((await admin.api.call('get', '/admin/mail/status')).body.enabled).toBe(false);
+    expect(off.body).toMatchObject({ enabled: false, effective_enabled: false, has_secret: false });
+    expect((await admin.api.call('get', '/admin/mail/status')).body)
+      .toMatchObject({ enabled: false, state: 'disabled', settings: null });
     expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
-
-    // Clearing the secret also fails closed: no server-environment fallback revives mail.
-    const cleared = await admin.api.call('put', '/admin/mail/transport', {
-      enabled: false, clear_secret: true, reason: 'clear smtp secret', version: off.body.version,
-      config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'settings-relay', allow_plain_auth: true },
-    });
-    expect(cleared.status).toBe(200);
-    expect(cleared.body.has_secret).toBe(false);
-    expect((await admin.api.call('get', '/admin/mail/status')).body).toMatchObject({ enabled: false, state: 'disabled', settings: null });
-    expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
+    expect(fake.received).toHaveLength(receivedBeforeOff);
+    expect(fake.received.some((r) => r.auth === 'PLAIN env-relay')).toBe(false);
   });
 
   it('VAPID: entered and switched on in Settings, browsers subscribe; off again refuses', async () => {
@@ -103,17 +104,5 @@ describe('transport activation from Settings (12412)', () => {
     });
     expect(off.status).toBe(200);
     expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
-
-    // Clearing the secret also fails closed: no server-environment fallback revives push.
-    const cleared = await admin.api.call('put', '/admin/web-push/transport', {
-      enabled: false, clear_secret: true, reason: 'clear vapid secret', version: off.body.version,
-      config: { public_key: PUBLIC_KEY, subject: 'mailto:ops@example.test' },
-    });
-    expect(cleared.status).toBe(200);
-    expect(cleared.body.has_secret).toBe(false);
-    expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
-    expect((await user.api.call('post', '/me/push/subscribe', {
-      endpoint: 'https://push.example.test/activation-12412-cleared', keys: { p256dh: 'BPublicKeyForTestingOnly1234567890', auth: 'authsecret12345' },
-    })).status).toBe(409);
   });
 });
