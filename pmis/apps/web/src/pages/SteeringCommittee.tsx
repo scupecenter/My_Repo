@@ -216,6 +216,16 @@ export function SteeringCommittee() {
           set({ members: draft.members.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
         const cfgd = cfgDraft ?? cfg;
         const setCfg = (k: string, v: unknown) => setCfgDraft({ ...cfgd, [k]: v });
+        // Stage gates / higher approval (activation card 26): the PMO
+        // delegation limits that decide what must rise to the committee are
+        // entered here, in the settings screen, and saved through the same
+        // settings door the rules and SQL already enforce.
+        const deleg = (cfgd.delegation ?? {}) as Record<string, unknown>;
+        const setDeleg = (k: string, v: unknown) => setCfg('delegation', { ...deleg, [k]: v });
+        const delegKinds = Array.isArray(deleg.kinds_always_committee)
+          ? (deleg.kinds_always_committee as string[]) : [];
+        const toggleDelegKind = (kind: string, on: boolean) => setDeleg('kinds_always_committee',
+          on ? [...delegKinds, kind] : delegKinds.filter((k) => k !== kind));
         const boolField = (k: string, en: string, arText: string) => (
           <label key={k} className="flex items-center gap-1 text-xs">
             <input type="checkbox" checked={Boolean(cfgd[k])} data-testid={`steering-cfg-${k}`}
@@ -340,6 +350,53 @@ export function SteeringCommittee() {
                     {['async', 'virtual', 'hybrid', 'physical'].map((v) => <option key={v} value={v}>{v}</option>)}
                   </select>
                 </label>
+              </div>
+              <div className="space-y-2 border-t border-line pt-2" data-testid="steering-delegation-limits">
+                <h4 className="text-sm font-semibold">
+                  {L('Stage gates and higher approval — PMO delegation limits',
+                    'بوابات المراحل والاعتماد الأعلى — حدود تفويض PMO')}</h4>
+                <p className="text-xs text-mute">
+                  {L('Only what exceeds these limits rises to the committee; within them PMO decides. Empty means no limit on that axis. Incomplete submissions return before voting.',
+                    'ما يتجاوز هذه الحدود فقط يرتفع إلى اللجنة؛ وداخلها يقرر PMO. الفراغ يعني بلا حد على ذلك المحور. والنواقص تعود قبل التصويت.')}</p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="text-xs">{L('PMO max amount', 'أقصى مبلغ لتفويض PMO')}
+                    <input type="number" min="0" className="input ms-1 w-28"
+                      data-testid="steering-cfg-delegation-pmo_max_amount"
+                      value={deleg.pmo_max_amount == null ? '' : Number(deleg.pmo_max_amount)}
+                      onChange={(e) => setDeleg('pmo_max_amount',
+                        e.target.value === '' ? null : Number(e.target.value))} />
+                  </label>
+                  <label className="text-xs">{L('Currency (3 letters)', 'العملة (3 أحرف)')}
+                    <input type="text" maxLength={3} className="input ms-1 w-20 uppercase"
+                      data-testid="steering-cfg-delegation-currency"
+                      value={String(deleg.currency ?? '')}
+                      onChange={(e) => setDeleg('currency',
+                        e.target.value.trim() === '' ? null : e.target.value.trim().toUpperCase())} />
+                  </label>
+                  <label className="text-xs">{L('PMO max schedule days', 'أقصى أيام جدول لتفويض PMO')}
+                    <input type="number" min="0" className="input ms-1 w-24"
+                      data-testid="steering-cfg-delegation-pmo_max_schedule_days"
+                      value={deleg.pmo_max_schedule_days == null ? '' : Number(deleg.pmo_max_schedule_days)}
+                      onChange={(e) => setDeleg('pmo_max_schedule_days',
+                        e.target.value === '' ? null : Number(e.target.value))} />
+                  </label>
+                  <label className="text-xs">{L('Tolerance %', 'نسبة السماح %')}
+                    <input type="number" min="0" max="100" className="input ms-1 w-20"
+                      data-testid="steering-cfg-delegation-tolerance_pct"
+                      value={Number(deleg.tolerance_pct ?? 0)}
+                      onChange={(e) => setDeleg('tolerance_pct', Number(e.target.value))} />
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-3" data-testid="steering-cfg-delegation-kinds">
+                  <span className="text-xs">{L('Always to committee:', 'دائمًا إلى اللجنة:')}</span>
+                  {['business_case', 'charter', 'plan', 'report', 'risk', 'change',
+                    'gate_pmbok', 'gate_prince2', 'document', 'other'].map((kind) => (
+                    <label key={kind} className="flex items-center gap-1 text-xs">
+                      <input type="checkbox" checked={delegKinds.includes(kind)}
+                        data-testid={`steering-cfg-delegation-kind-${kind}`}
+                        onChange={(e) => toggleDelegKind(kind, e.target.checked)} />{kind}
+                    </label>))}
+                </div>
               </div>
               <button type="button" className="btn btn-accent" data-testid="steering-settings-save"
                 onClick={() => needReason() && void run(ops.saveSettings.mutateAsync({
