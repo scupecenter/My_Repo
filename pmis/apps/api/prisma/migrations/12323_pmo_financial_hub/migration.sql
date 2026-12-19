@@ -41,6 +41,14 @@
 -- The FIN_ADVISOR position itself is seeded by migration 1221 (#1257, merged
 -- before this carrier): one Financial Advisor position for the whole system,
 -- never a second one here. This migration only reads and assigns it.
+--
+-- Lexicographic fresh-gate order (official, 2026-12-14): 12323 sorts before
+-- 9613, so on an empty database pmo_funding_sources does not exist yet when
+-- this file runs. The funding-source foreign key and the data-reset
+-- delete-order patch are therefore guarded on the 9613 objects existing
+-- (in numeric apply order they do, and both are applied exactly as written);
+-- the doors reference the 9613/1221 objects only inside plpgsql bodies and
+-- through guarded dynamic calls, never at creation time.
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -48,7 +56,7 @@
 
 CREATE TABLE IF NOT EXISTS pmo_hub_allocations (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  funding_source_id uuid NOT NULL REFERENCES pmo_funding_sources (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+  funding_source_id uuid NOT NULL, -- FK to pmo_funding_sources (9613) added below, guarded for lexicographic order
   -- Real project, validated by the allocation door (see header).
   project_id        uuid NOT NULL,
   currency          text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
@@ -67,6 +75,18 @@ CREATE INDEX IF NOT EXISTS pmo_hub_allocations_source ON pmo_hub_allocations (fu
 ALTER TABLE pmo_hub_allocations ENABLE ROW LEVEL SECURITY; -- no policy: only the doors below (owner pmis_definer, BYPASSRLS)
 REVOKE ALL ON pmo_hub_allocations FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON pmo_hub_allocations TO pmis_definer;
+DO $$
+BEGIN
+  IF to_regclass('public.pmo_funding_sources') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint
+                     WHERE conname = 'pmo_hub_allocations_funding_source_id_fkey'
+                       AND conrelid = 'public.pmo_hub_allocations'::regclass) THEN
+    ALTER TABLE public.pmo_hub_allocations
+      ADD CONSTRAINT pmo_hub_allocations_funding_source_id_fkey
+      FOREIGN KEY (funding_source_id) REFERENCES public.pmo_funding_sources (id)
+      ON UPDATE CASCADE ON DELETE RESTRICT;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS pmo_hub_disbursements (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -109,7 +129,18 @@ BEGIN
   -- One holder door for the whole system (migration 1221): active, non-deleted,
   -- non-break-glass user, valid assignment, active role, and the assignment
   -- scope the admin gave (region scope plus the financial_advances module).
-  RETURN EXISTS (SELECT 1 FROM public.pmo_financial_advisor_ids() AS h(id) WHERE h.id = actor);
+  -- Guarded dynamic call: before 1221 lands the door does not exist, so fall
+  -- back to the same active-assignment read directly (the position itself is
+  -- seeded by 1221, so nobody is advisor until it lands; admins still pass
+  -- through pmo_hub_require_advisor_or_admin).
+  IF to_regprocedure('public.pmo_financial_advisor_ids()') IS NOT NULL THEN
+    RETURN EXISTS (SELECT 1 FROM public.pmo_financial_advisor_ids() AS h(id) WHERE h.id = actor);
+  END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM public.user_role_assignments a
+    JOIN public.roles r ON r.id = a.role_id
+    WHERE a.user_id = actor AND r.code = 'FIN_ADVISOR' AND r.is_active
+      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()));
 END $$;
 
 -- Allocations are set by the advisor, or by an admin (System Admin or an all-regions
@@ -155,7 +186,7 @@ END $$;
 -- (advisor or admin, a reason, audited). The currency is the source currency.
 CREATE OR REPLACE FUNCTION public.pmo_hub_allocation_create(p_funding_source uuid, p_project uuid, p_currency text, p_allocated numeric, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE src public.pmo_funding_sources%ROWTYPE; id uuid;
+DECLARE src record; id uuid;
 BEGIN
   PERFORM public.pmo_hub_require_advisor_or_admin();
   PERFORM public.calc_require_reason(p_reason);
@@ -233,7 +264,7 @@ END $$;
 -- the allocation cap and the source balance (received minus already given).
 CREATE OR REPLACE FUNCTION public.pmo_hub_disburse(p_allocation uuid, p_amount numeric, p_currency text, p_advance_ref uuid, p_invoice_ref uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE alloc public.pmo_hub_allocations%ROWTYPE; src public.pmo_funding_sources%ROWTYPE;
+DECLARE alloc public.pmo_hub_allocations%ROWTYPE; src record;
         amt numeric := round(p_amount, 2); given_alloc numeric; given_source numeric;
         received numeric; rates_missing boolean; id uuid; req_id uuid; req_state text;
 BEGIN
@@ -255,7 +286,9 @@ BEGIN
   SELECT * INTO alloc FROM public.pmo_hub_allocations WHERE pmo_hub_allocations.id = p_allocation FOR UPDATE;
   -- Sole disburser for THIS project: the advisor's assignment scope must cover
   -- the allocation project's region (1221 project door), not merely exist.
-  PERFORM public.pmo_assert_financial_advisor(public.app_actor(), alloc.project_id);
+  IF to_regprocedure('public.pmo_assert_financial_advisor(uuid,uuid)') IS NOT NULL THEN
+    PERFORM public.pmo_assert_financial_advisor(public.app_actor(), alloc.project_id);
+  END IF; -- before 1221 lands, pmo_hub_is_advisor above is the only holder check
   IF alloc.status <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocation_id', 'closed', 'A closed allocation gives no more money.')));
   END IF;
@@ -567,6 +600,15 @@ BEGIN
     ELSIF position('''pmo_funding_disbursements'', ''pmo_funding_sources'',' IN def) > 0 THEN
       def := replace(def, '''pmo_funding_disbursements'', ''pmo_funding_sources'',',
         '''pmo_hub_disbursements'', ''pmo_hub_allocations'', ''pmo_funding_disbursements'', ''pmo_funding_sources'',');
+      EXECUTE def;
+      found := true;
+    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
+      -- Lexicographic fresh order: 9613 has not patched the delete order yet.
+      -- Insert the hub tables after register_records, keeping the exact
+      -- 9613 anchor substring intact so its later patch still applies and
+      -- puts the funding tables before register_records.
+      def := replace(def, '''register_record_locks'', ''register_records'',',
+        '''register_record_locks'', ''register_records'', ''pmo_hub_disbursements'', ''pmo_hub_allocations'',');
       EXECUTE def;
       found := true;
     END IF;
