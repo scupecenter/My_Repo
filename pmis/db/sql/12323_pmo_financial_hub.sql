@@ -33,10 +33,10 @@
 --      every limit and balance above is exact, never a converted estimate.
 -- Both tables have row-level security enabled with no policy: only the SECURITY DEFINER
 -- doors below reach them. Amounts are numeric(19,2) and always positive.
--- project_id is a plain uuid with NO foreign key on purpose: the projects table name is
--- not proven by 9613/12311 or the local tree listing (9643_pmo_projects_portfolio is a
--- migration name, not a table), so no FK is guessed here. Bind it in a follow-up once
--- the real table is confirmed; the doors already treat it as an opaque project id.
+-- project_id names a real row of public.projects: allocation_create refuses an
+-- unknown project, and disburse checks the advisor through the project-scoped
+-- holder door of migration 1221 (pmo_assert_financial_advisor(actor, project)),
+-- so an advisor scoped to one project's region cannot give another project's money.
 
 -- The FIN_ADVISOR position itself is seeded by migration 1221 (#1257, merged
 -- before this carrier): one Financial Advisor position for the whole system,
@@ -49,7 +49,7 @@
 CREATE TABLE IF NOT EXISTS pmo_hub_allocations (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   funding_source_id uuid NOT NULL REFERENCES pmo_funding_sources (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-  -- No FK: the projects table name is unproven from the sources above; see header.
+  -- Real project, validated by the allocation door (see header).
   project_id        uuid NOT NULL,
   currency          text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   allocated_amount  numeric(19,2) NOT NULL CHECK (allocated_amount > 0),
@@ -91,6 +91,9 @@ GRANT SELECT, INSERT ON pmo_hub_disbursements TO pmis_definer;
 
 -- The doors read the position and its assignments as pmis_definer; nothing wider.
 GRANT SELECT ON public.roles, public.user_role_assignments TO pmis_definer;
+-- The allocation/disburse doors read the real project and the advance register record.
+GRANT SELECT (id, region_id) ON public.projects TO pmis_definer;
+GRANT SELECT (register_key, entity_id, version_no, data) ON public.register_records TO pmis_definer;
 GRANT SELECT (id) ON public.users TO pmis_definer;
 
 -- ---------------------------------------------------------------------------
@@ -165,6 +168,9 @@ BEGIN
   IF p_allocated IS NULL OR p_allocated <= 0 OR p_allocated > 1000000000000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocated_amount', 'out_of_range', 'A number above 0 and up to 1e12.')));
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.projects WHERE projects.id = p_project) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_id', 'not_found', 'No project with this id.')));
+  END IF;
   SELECT * INTO src FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_funding_source FOR UPDATE;
   IF src.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This funding source does not exist.')); END IF;
   IF src.status <> 'active' THEN
@@ -229,7 +235,7 @@ CREATE OR REPLACE FUNCTION public.pmo_hub_disburse(p_allocation uuid, p_amount n
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE alloc public.pmo_hub_allocations%ROWTYPE; src public.pmo_funding_sources%ROWTYPE;
         amt numeric := round(p_amount, 2); given_alloc numeric; given_source numeric;
-        received numeric; rates_missing boolean; id uuid;
+        received numeric; rates_missing boolean; id uuid; req_id uuid; req_state text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.pmo_hub_is_advisor() THEN
@@ -247,6 +253,9 @@ BEGIN
   -- Lock order is always source, then allocation (allocation_create locks the source).
   SELECT * INTO src FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = alloc.funding_source_id FOR UPDATE;
   SELECT * INTO alloc FROM public.pmo_hub_allocations WHERE pmo_hub_allocations.id = p_allocation FOR UPDATE;
+  -- Sole disburser for THIS project: the advisor's assignment scope must cover
+  -- the allocation project's region (1221 project door), not merely exist.
+  PERFORM public.pmo_assert_financial_advisor(public.app_actor(), alloc.project_id);
   IF alloc.status <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/allocation_id', 'closed', 'A closed allocation gives no more money.')));
   END IF;
@@ -284,6 +293,24 @@ BEGIN
     jsonb_build_object('id', id, 'allocation_id', p_allocation, 'funding_source_id', src.id,
       'project_id', alloc.project_id, 'amount', amt, 'currency', p_currency,
       'advance_ref', p_advance_ref, 'invoice_ref', p_invoice_ref), btrim(p_reason));
+  -- The specialist's act closes the unified custody request by itself: when the
+  -- advance register record names its PMO request (12527) and that request still
+  -- waits with the specialist, complete it here so the plan reflects at once.
+  -- Guarded: carriers without the request register simply skip this.
+  IF p_advance_ref IS NOT NULL AND to_regclass('public.pmo_requests') IS NOT NULL
+     AND to_regprocedure('public.pmo_request_transition(uuid,text,text,text)') IS NOT NULL THEN
+    SELECT nullif(rr.data ->> 'pmo_request_id', '')::uuid INTO req_id
+    FROM public.register_records rr
+    WHERE rr.register_key = 'financial_advances' AND rr.entity_id = p_advance_ref
+      AND nullif(rr.data ->> 'pmo_request_id', '') IS NOT NULL
+    ORDER BY rr.version_no DESC LIMIT 1;
+    IF req_id IS NOT NULL THEN
+      EXECUTE 'SELECT state FROM public.pmo_requests WHERE id = $1 AND kind = ''advance''' INTO req_state USING req_id;
+      IF req_state = 'in_preparation' THEN
+        EXECUTE 'SELECT public.pmo_request_transition($1, ''complete'', $2, NULL)' USING req_id, btrim(p_reason);
+      END IF;
+    END IF;
+  END IF;
   RETURN jsonb_build_object(
     'id', id, 'allocation_id', p_allocation, 'funding_source_id', src.id,
     'project_id', alloc.project_id, 'amount', amt, 'currency', p_currency,
