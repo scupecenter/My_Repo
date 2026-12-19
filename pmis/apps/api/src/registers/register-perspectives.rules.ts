@@ -129,11 +129,72 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 export function isPmoDomainDoor(path: string): boolean {
   const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
-  const at = segments.findIndex((s) => s === 'registers' || s === 'warehouse' || s === 'companies');
+  const at = segments.findIndex((s) =>
+    s === 'registers' || s === 'warehouse' || s === 'companies' || s === 'dashboard' || s === 'reports' || s === 'pmo-reports');
   if (at < 0) return false;
   if (segments[at] !== 'registers') return true;
   const key = segments[at + 1];
-  return key !== undefined && isPmoDomainRegister(key);
+  // Every register is classified (below), so every register door carries the two
+  // perspectives over its one source; only the perspectives index itself is not a register.
+  return key !== undefined && key !== 'perspectives';
+}
+
+/** One classification per register, derived from its single definition — never a copy. */
+export type RegisterClass = 'pmo-central' | 'project-site' | 'global-master';
+export interface RegisterDefinitionLike {
+  register_key: string;
+  module_key: string;
+  site_scoped: boolean;
+  rules?: { owner_unit?: string } | null;
+}
+export interface RegisterClassification {
+  register_key: string;
+  module_key: string;
+  class: RegisterClass;
+  /** PMO reads the authorized portfolio; PMIS writes inside its project/site. Same door, same source. */
+  perspectives: RegisterPerspective[];
+  project_filtered: boolean;
+}
+
+export function classifyRegister(def: RegisterDefinitionLike): RegisterClassification {
+  const owner = def.rules?.owner_unit;
+  const cls: RegisterClass =
+    owner === 'PMO' || def.module_key === 'pmo' || def.module_key.startsWith('pmo.')
+      ? 'pmo-central'
+      : def.site_scoped
+        ? 'project-site'
+        : 'global-master';
+  return {
+    register_key: def.register_key,
+    module_key: def.module_key,
+    class: cls,
+    perspectives: perspectivesOf(`/registers/${def.register_key}`),
+    project_filtered: def.site_scoped || cls === 'pmo-central',
+  };
+}
+
+/** Classify every definition exactly once (first definition wins; duplicates never duplicate). */
+export function classifyAllRegisters(defs: readonly RegisterDefinitionLike[]): RegisterClassification[] {
+  const seen = new Set<string>();
+  const out: RegisterClassification[] = [];
+  for (const d of defs) {
+    if (seen.has(d.register_key)) continue;
+    seen.add(d.register_key);
+    out.push(classifyRegister(d));
+  }
+  return out;
+}
+
+/**
+ * Dashboard and Report read the SAME scope as the registers they summarise:
+ * PMO perspective = authorized projects only (membership), PMIS = the one
+ * project; neither surface hand-writes numbers or widens the filter, and a
+ * PMO-perspective write on either door is refused by the guard above.
+ */
+export function dashboardReportScope(perspective: Perspective, projectId?: string | null) {
+  return perspective === 'pmo'
+    ? { surface: ['dashboard', 'reports'] as const, perspective, scope: 'authorized-projects' as const, writes: false, project_id: null }
+    : { surface: ['dashboard', 'reports'] as const, perspective, scope: 'one-project' as const, writes: true, project_id: projectId ?? null };
 }
 
 export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {

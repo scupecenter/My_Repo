@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REGISTER_PERSPECTIVE_DOMAINS, isPmoDomainDoor, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
+import { REGISTER_PERSPECTIVE_DOMAINS, classifyAllRegisters, dashboardReportScope, isPmoDomainDoor, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
 
 /** PMO register unification: procurement/warehouse/contracts/companies/contractors/tenders/tools — one register, two perspectives. */
 describe('register perspectives (procurement group)', () => {
@@ -64,7 +64,7 @@ describe('register perspectives (procurement group)', () => {
     expect(pmoWriteRefused('GET', '/registers/procurement/records', 'pmo')).toBe(false);
     expect(pmoWriteRefused('POST', '/registers/procurement/records', 'pmis')).toBe(false);
     expect(pmoWriteRefused('POST', '/registers/procurement/records', undefined)).toBe(false);
-    expect(pmoWriteRefused('POST', '/registers/issues/records', 'pmo')).toBe(false);
+    expect(pmoWriteRefused('POST', '/registers/issues/records', 'pmo')).toBe(true); // the one Issue register is classified too
     expect(pmoWriteRefused('POST', '/registers/perspectives', 'pmo')).toBe(false);
   });
 
@@ -75,7 +75,7 @@ describe('register perspectives (procurement group)', () => {
       '/registers/tools_equipment/records', '/warehouse/movements', '/warehouse/stock',
       '/companies', '/companies/abc', '/api/v1/companies/abc/score',
     ]) expect(isPmoDomainDoor(path), path).toBe(true);
-    for (const path of ['/registers/issues/records', '/registers/perspectives', '/registers', '/projects/abc'])
+    for (const path of ['/registers/perspectives', '/registers', '/projects/abc'])
       expect(isPmoDomainDoor(path), path).toBe(false);
   });
 
@@ -85,5 +85,33 @@ describe('register perspectives (procurement group)', () => {
     expect(perspectiveOf('pmis')).toBe('pmis');
     expect(perspectiveOf('PMO')).toBe('invalid');
     expect(perspectiveOf(['pmo'])).toBe('invalid');
+  });
+
+  it('classifies every register exactly once, from its one definition', () => {
+    const all = classifyAllRegisters([
+      { register_key: 'benefits_realization', module_key: 'benefits', site_scoped: true, rules: { owner_unit: 'PMO' } },
+      { register_key: 'issues', module_key: 'issues', site_scoped: true },
+      { register_key: 'contractors', module_key: 'contractors', site_scoped: false },
+      { register_key: 'issues', module_key: 'issues', site_scoped: true }, // duplicate definition never duplicates
+    ]);
+    expect(all.map((c) => [c.register_key, c.class])).toEqual([
+      ['benefits_realization', 'pmo-central'],
+      ['issues', 'project-site'],
+      ['contractors', 'global-master'],
+    ]);
+    for (const c of all) {
+      expect(c.perspectives.map((x) => x.perspective)).toEqual(['pmo', 'pmis']);
+      expect(c.perspectives[0].writes).toBe(false);
+      expect(c.perspectives[0].route.split('?')[0]).toBe(c.perspectives[1].route.split('?')[0]);
+    }
+  });
+
+  it('dashboard and report read the same scope, PMO read-only', () => {
+    expect(dashboardReportScope('pmo')).toMatchObject({ scope: 'authorized-projects', writes: false });
+    expect(dashboardReportScope('pmis', 'p1')).toMatchObject({ scope: 'one-project', writes: true, project_id: 'p1' });
+    expect(pmoWriteRefused('POST', '/reports/definitions', 'pmo')).toBe(true);
+    expect(pmoWriteRefused('PUT', '/dashboard/widgets', 'pmo')).toBe(true);
+    expect(pmoWriteRefused('GET', '/dashboard', 'pmo')).toBe(false);
+    expect(isPmoDomainDoor('/pmo-reports/scheduled')).toBe(true);
   });
 });

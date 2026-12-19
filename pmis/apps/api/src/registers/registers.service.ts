@@ -22,7 +22,7 @@ import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
-import { REGISTER_PERSPECTIVE_DOMAINS, isPmoDomainRegister, perspectiveOf, registerPerspectives, type Perspective } from './register-perspectives.rules';
+import { REGISTER_PERSPECTIVE_DOMAINS, classifyAllRegisters, dashboardReportScope, perspectiveOf, registerPerspectives, type Perspective } from './register-perspectives.rules';
 import { withSlaDueDate, workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary, type WorkOrderSettings } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
@@ -339,19 +339,34 @@ export class RegistersService {
    * holds `view` on its module. Enforcement lives in PmoReadOnlyGuard
    * (writes) and in the PMO read scope below (authorized projects only).
    */
-  async perspectives(auth: AuthContext): Promise<{ items: unknown[] }> {
+  async perspectives(auth: AuthContext): Promise<{ items: unknown[]; classification: unknown[]; dashboard_report_scope: unknown[] }> {
     const granted = new Set<string>();
-    for (const d of REGISTER_PERSPECTIVE_DOMAINS) {
-      if (!granted.has(d.module_key) && await this.access.hasGrant(auth, d.module_key, 'view')) granted.add(d.module_key);
+    const check = async (moduleKey: string) => {
+      if (!granted.has(moduleKey) && await this.access.hasGrant(auth, moduleKey, 'view')) granted.add(moduleKey);
+      return granted.has(moduleKey);
+    };
+    for (const d of REGISTER_PERSPECTIVE_DOMAINS) await check(d.module_key);
+    // Classify EVERY active register from its one definition (no second register,
+    // no per-project copy); a register is named only when its module may be viewed.
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; site_scoped: boolean; rules: { owner_unit?: string } | null }[]>(Prisma.sql`
+      SELECT register_key, module_key, site_scoped, rules FROM register_definitions
+      WHERE is_active AND enabled ORDER BY sort_order`);
+    const classification = [];
+    for (const c of classifyAllRegisters(defs)) {
+      if (await check(c.module_key)) classification.push(c);
     }
-    return { items: registerPerspectives(granted) };
+    return {
+      items: registerPerspectives(granted),
+      classification,
+      dashboard_report_scope: [dashboardReportScope('pmo'), dashboardReportScope('pmis')],
+    };
   }
 
   /** The perspective of a read on a register of the group; an unknown value is refused, never ignored. */
   private perspectiveParam(key: string, value: unknown): Perspective | null {
     const p = perspectiveOf(value);
     if (p === 'invalid') throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'perspective is pmo or pmis.' }]);
-    return p !== null && isPmoDomainRegister(key) ? p : null;
+    return p; // every register is classified: both perspectives read the one source, project-scoped
   }
 
   /**
