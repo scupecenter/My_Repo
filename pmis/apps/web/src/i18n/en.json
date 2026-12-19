@@ -17475,7 +17475,7 @@
     "secret_kept": "A secret is already stored; leave empty to keep it",
     "clear_secret": "Clear the stored secret",
     "delete_config": "Delete settings",
-    "delete_confirm_slack": "Delete the Slack settings and the stored secret? The integration returns unconfigured and stops sending and receiving.",
+    "delete_confirm_slack": "Delete the channel-chat settings and the stored secret? The integration returns unconfigured and stops sending and receiving.",
     "save": "Save",
     "off": "Off",
     "on": "On",

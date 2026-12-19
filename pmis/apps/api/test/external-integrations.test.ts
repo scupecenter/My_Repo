@@ -39,6 +39,13 @@ function signedPost(path: string, payload: Record<string, unknown>, secret: stri
 describe('external integrations and releases (4296)', () => {
   it('settings are off by default; a viewer cannot read or save them; enabling needs a secret', async () => {
     const { api } = await adminApi(app, db);
+    // Shared test database: sibling suites (team/channel chat) may have run first and left a
+    // kind enabled. Reset every kind to the shipped default before asserting off-by-default.
+    for (const kind of ['scim', 'esign', 'erp', 'jira', 'teams', 'slack']) {
+      const off = await api.call('put', `/settings/integrations/external/${kind}`,
+        { enabled: false, config: {}, clear_secret: true, reason });
+      expect(off.status, kind).toBe(200);
+    }
     const list = await api.call('get', '/settings/integrations/external');
     expect(list.status).toBe(200);
     const items = list.body.items as Record<string, unknown>[];
