@@ -20561,6 +20561,8 @@
     "ldap_ca_certificate_set": "شهادة CA مخزنة.",
     "ldap_ca_certificate_empty": "لا شهادة CA مخزنة؛ تُستخدم جذور النظام.",
     "ldap_ca_certificate_clear": "مسح شهادة CA المخزنة",
-    "saml_logout": "الخروج الأحادي (SAML)"
+    "saml_logout": "الخروج الأحادي (SAML)",
+    "oidc_rp_logout": "الخروج الأحادي (OIDC)",
+    "oidc_post_logout_url": "عنوان إعادة التوجيه بعد خروج OIDC"
   }
 }

@@ -300,6 +300,7 @@ export function SsoSettings() {
             <div className="flex flex-wrap gap-2"><dt className="font-semibold">SAML metadata</dt><dd dir="ltr" data-testid="sso-redirect-saml-metadata" className="break-all text-mute">{uris.saml_metadata}</dd></div>
             <div className="flex flex-wrap gap-2"><dt className="font-semibold">SCIM</dt><dd dir="ltr" data-testid="sso-redirect-scim" className="break-all text-mute">{uris.scim_users}</dd></div>
             {uris.oidc_logout && <div className="flex flex-wrap gap-2"><dt className="font-semibold">{t('sso.oidc_logout_url')}</dt><dd dir="ltr" data-testid="sso-redirect-oidc-logout" className="break-all text-mute">{uris.oidc_logout}</dd></div>}
+            {uris.oidc_post_logout && <div className="flex flex-wrap gap-2"><dt className="font-semibold">{t('sso.oidc_post_logout_url')}</dt><dd dir="ltr" data-testid="sso-redirect-oidc-post-logout" className="break-all text-mute">{uris.oidc_post_logout}</dd></div>}
             {uris.saml_slo && <div className="flex flex-wrap gap-2"><dt className="font-semibold">{t('sso.saml_slo_url')}</dt><dd dir="ltr" data-testid="sso-redirect-saml-slo" className="break-all text-mute">{uris.saml_slo}</dd></div>}
           </dl>
         ) : (
@@ -418,7 +419,7 @@ export function SsoSettings() {
             </label>
           ))}
           {testRow('saml', t('sso.test_saml'))}
-          <p className="text-sm"><a className="btn" data-testid="sso-saml-logout" href="/api/v1/auth/sso/saml/logout">{t('sso.saml_logout')}</a></p>
+          <p className="text-sm"><a className="btn" data-testid="sso-saml-logout" href="/api/v1/auth/sso/saml/logout">{t('sso.saml_logout')}</a>{' '}<a className="btn" data-testid="sso-oidc-rp-logout" href="/api/v1/auth/sso/oidc/rp-logout">{t('sso.oidc_rp_logout')}</a></p>
           {uris && (
             <p className="text-sm"><span className="font-semibold">{t('sso.saml_metadata')}: </span>
               <a dir="ltr" className="break-all text-accentText underline" data-testid="sso-saml-metadata" href={uris.saml_metadata} target="_blank" rel="noreferrer">{uris.saml_metadata}</a>

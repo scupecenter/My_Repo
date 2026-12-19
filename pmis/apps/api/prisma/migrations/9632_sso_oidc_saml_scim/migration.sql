@@ -1273,3 +1273,24 @@ BEGIN
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_definer';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_app';
 END $$;
+
+-- RP-initiated OIDC single logout (9632 completion): the signed-in person's stored OIDC
+-- identity (external id + last provider session id; no secret), the lookup the end-session
+-- redirect needs. Local sessions are revoked through sso_logout_revoke before the redirect.
+CREATE OR REPLACE FUNCTION public.sso_oidc_identity_for_actor() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_external text; v_sid text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT external_id, coalesce(last_sid, '') INTO v_external, v_sid FROM public.sso_identities
+   WHERE user_id = public.app_actor() AND provider = 'oidc';
+  RETURN jsonb_build_object('external_id', coalesce(v_external, ''), 'sid', coalesce(v_sid, ''));
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.sso_oidc_identity_for_actor() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.sso_oidc_identity_for_actor() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_app';
+END $$;

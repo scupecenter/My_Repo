@@ -112,7 +112,11 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   provisioned counts and `checked_at`. Every test result (all carriers) is
   recorded in the audit log (`sso_test_connection`).
 - Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/logout`,
-  issuer + sid stored at sign-in), SAML IdP-initiated SLO
+  issuer + sid stored at sign-in), OIDC RP-initiated logout
+  (`GET /auth/sso/oidc/rp-logout`, signed-in: local sessions are revoked
+  first, then the browser is sent to the provider end-session endpoint from
+  discovery with the client id and the post-logout redirect URI shown in
+  Settings for registration at the provider), SAML IdP-initiated SLO
   (`POST /auth/sso/saml/slo`, signed LogoutRequest verified against the IdP
   certificate; the SLO URL is imported from IdP metadata and the SP
   metadata advertises the SLO endpoint) and SAML SP-initiated logout

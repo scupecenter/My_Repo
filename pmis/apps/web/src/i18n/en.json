@@ -20427,6 +20427,8 @@
     "ldap_ca_certificate_set": "A CA certificate is stored.",
     "ldap_ca_certificate_empty": "No CA certificate is stored; system roots are used.",
     "ldap_ca_certificate_clear": "Clear the stored CA certificate",
-    "saml_logout": "Single logout (SAML)"
+    "saml_logout": "Single logout (SAML)",
+    "oidc_rp_logout": "Single logout (OIDC)",
+    "oidc_post_logout_url": "OIDC post-logout redirect URI"
   }
 }

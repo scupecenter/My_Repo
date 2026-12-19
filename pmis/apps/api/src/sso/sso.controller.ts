@@ -87,6 +87,14 @@ export class SsoAuthController {
     return this.svc.oidcFrontChannelLogout(req.ip ?? null, { iss: query.iss, sid: query.sid });
   }
 
+  /** GET /auth/sso/oidc/rp-logout: RP-initiated OIDC single logout for the signed-in person. */
+  @Get('oidc/rp-logout')
+  async oidcRpLogout(@Res() res: Response): Promise<void> {
+    const r = await this.svc.oidcRpLogout();
+    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
+    res.redirect(r.url);
+  }
+
   /** GET /auth/sso/saml/logout: SP-initiated SAML single logout for the signed-in person. */
   @Get('saml/logout')
   async samlLogout(@Res() res: Response): Promise<void> {

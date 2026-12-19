@@ -66,6 +66,11 @@ export interface paths {
         post: operations["samlSlo"];
         delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/auth/sso/oidc/rp-logout": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["oidcRpLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/auth/sso/saml/logout": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get: operations["samlSpLogout"];
@@ -72647,6 +72652,11 @@ export interface operations {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
         responses: { 200: { headers: { [name: string]: unknown }; content: { "text/html": string } }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcRpLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 401: components["responses"]["Unauthorized"]; 429: components["responses"]["TooManyRequests"] };
     };
     samlSpLogout: {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };

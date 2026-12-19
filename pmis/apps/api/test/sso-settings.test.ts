@@ -307,6 +307,8 @@ describe('SSO settings (9632)', () => {
       .get(`${API}/auth/sso/oidc/logout?iss=${encodeURIComponent('https://login.microsoftonline.com/other/v2.0')}&sid=abc`);
     expect(wrongIss.status).toBe(200);
     expect(wrongIss.body.ok).toBe(false);
+    const rpLogoutAnon = await request(app.getHttpServer()).get(`${API}/auth/sso/oidc/rp-logout`).redirects(0);
+    expect(rpLogoutAnon.status).toBe(401);
     const unsignedSlo = await request(app.getHttpServer()).post(`${API}/auth/sso/saml/slo`)
       .type('form').send({ SAMLRequest: Buffer.from('<x/>').toString('base64') });
     expect(unsignedSlo.status).toBe(403);

@@ -5563,6 +5563,21 @@ paths:
         '200': {description: The LogoutResponse form., content: {text/html: {schema: {type: string}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/rp-logout:
+    get:
+      tags: [auth]
+      operationId: oidcRpLogout
+      summary: OIDC single logout, RP-initiated (migration 9632)
+      description: |
+        Signed-in person. Revokes that person's local sessions first, clears the SSO cookie and
+        redirects (302) to the provider end-session endpoint from discovery with the client id and
+        the post-logout redirect URI registered at the provider (shown in Settings). When OIDC,
+        the stored OIDC identity or the end-session endpoint is absent, redirects to /login
+        instead. Every attempt is audited.
+      responses:
+        '302': {description: Redirect to the identity provider end-session endpoint, or to /login.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/sso/saml/logout:
     get:
       tags: [auth]

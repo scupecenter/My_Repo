@@ -9,6 +9,7 @@ import {
   buildAuthnRedirectUrl, buildSamlLogoutRedirectUrl, canonicalizeExclusive, mapSamlGroups, parseIdpMetadata, parseXml,
   verifySamlLogoutRequest, verifySamlResponse, withoutSignature, type XmlElement,
 } from '../src/sso/saml';
+import { buildOidcLogoutUrl } from '../src/sso/oidc';
 
 /**
  * Migration 9632 SAML 2.0 carrier: the assertion validation the ACS runs, against a TEST-ONLY self-signed IdP
@@ -118,6 +119,15 @@ describe('SAML 2.0 assertion validation (9632)', () => {
     expect(xml).toContain('ID="_req-9"');
     expect(xml).toContain(`AssertionConsumerServiceURL="${SP_ACS}"`);
     expect(new URL(url).searchParams.get('RelayState')).toBe('/');
+  });
+
+  it('builds the RP-initiated OIDC end-session URL (9632)', () => {
+    const url = new URL(buildOidcLogoutUrl(
+      'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout',
+      '22222222-2222-2222-2222-222222222222', 'https://app.example.invalid/login'));
+    expect(url.origin + url.pathname).toBe('https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout');
+    expect(url.searchParams.get('client_id')).toBe('22222222-2222-2222-2222-222222222222');
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe('https://app.example.invalid/login');
   });
 
   it('builds the SP-initiated HTTP-Redirect LogoutRequest', () => {
