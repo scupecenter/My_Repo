@@ -1,7 +1,7 @@
--- 12430: Car Dispatcher is a PMO-central fleet (Ahmed, 2026-12-19).
+-- 12429: Car Dispatcher is a PMO-central fleet (Ahmed, 2026-12-19).
 -- One PMO-owned vehicle inventory, allocated by the PMO Car Dispatcher to projects.
 -- Home region stays operational information only; it never fragments management.
--- Additive and safe to repeat. Mirror: apps/api/prisma/migrations/12430_fleet_pmo_central/migration.sql
+-- Additive and safe to repeat. Mirror: apps/api/prisma/migrations/12429_fleet_pmo_central/migration.sql
 
 -- 1. The position: explicitly a PMO position in the unified catalogue (roles).
 UPDATE public.roles

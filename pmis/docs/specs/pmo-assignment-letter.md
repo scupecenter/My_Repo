@@ -38,7 +38,7 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   system and the request closes by itself, returning to the site plan executed and
   closed; the letter is print-only. `require_uploaded_copy` defaults off (an admin may
   switch it on in the settings, and then the signed-copy upload closes it instead).
-- The PMO fleet report (12430) carries live counters: `available_vehicles`,
+- The PMO fleet report (12429) carries live counters: `available_vehicles`,
   `reserved_vehicles` and trip `expenses` (count and total in the period).
 
 - Assignment Hub (12432, Ahmed 2026-12-19 08:51): a PMO operational unit beside the

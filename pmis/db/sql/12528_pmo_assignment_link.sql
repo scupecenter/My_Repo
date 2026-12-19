@@ -8,7 +8,7 @@
 -- request, reflects on the plan and notifies the plan engineer. The reverse
 -- doors of 12527 (submit_draft/approve/issue/close) mirror onto the same
 -- record, so both paths are one assignment. Idempotent throughout.
--- Guarded like 12430: on a tree without pmo_requests yet (this carrier alone)
+-- Guarded like 12429: on a tree without pmo_requests yet (this carrier alone)
 -- every pmo_requests touch is a no-op; in the merge sequence
 -- (#1257 -> #1399 -> #987/#3039 -> #3977) and on a fresh install (12528 sorts
 -- after 12527) the link is fully live. Additive and safe to repeat.

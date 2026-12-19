@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** 12430: Car Dispatcher is a PMO-central fleet allocated to projects by the PMO Car Dispatcher. */
+/** 12429: Car Dispatcher is a PMO-central fleet allocated to projects by the PMO Car Dispatcher. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -15,7 +15,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('fleet PMO central (12430)', () => {
+describe('fleet PMO central (12429)', () => {
   it('the dispatcher is an explicit PMO position with central scope', async () => {
     const role = await db.query(
       `SELECT name_en, default_all_regions, default_all_modules, can_hold_matrix_levels

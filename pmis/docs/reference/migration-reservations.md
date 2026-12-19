@@ -374,7 +374,7 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
-| 12430 | fleet_pmo_central | #3039 (PMO-central fleet report by project, utilisation and overdue returns) |
+| 12429 | fleet_pmo_central | #3039 (PMO-central fleet report by project, utilisation and overdue returns; renumbered from 12430 on 2026-12-19 because 12430 is archive_retention on #3898 — 12429 sorts before 12431, sequence preserved) |
 | 12431 | pmo_assignment_letter | #3039 (PMO assignment in the system: choose executor, draft, issue, stamp, upload, close; printed letter copy only) |
 | 12432 | pmo_assignment_hub | #3039 (Assignment Hub operational unit beside Financial/Car hubs; own inbox and screen, dashboard display-only) |
 | 9997 | pmo_assignment_registry_guard | #3039 (registry declarations for pmo.assignment.settings and pmo.assignment.hub.settings seeded by 12431/12432, which replay before 9640 creates settings_registry in lexical order) |

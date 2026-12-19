@@ -25,7 +25,7 @@ export class FleetController {
     return this.fleet.availability(auth, q);
   }
 
-  /** PMO-central fleet report: allocation by project, utilisation, overdue returns (12430). */
+  /** PMO-central fleet report: allocation by project, utilisation, overdue returns (12429). */
   @Get('fleet/pmo-report')
   pmoReport(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.fleet.pmoReport(auth, q);

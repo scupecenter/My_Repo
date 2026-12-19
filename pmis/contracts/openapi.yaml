@@ -30079,7 +30079,7 @@ paths:
     get:
       tags: [Fleet]
       operationId: getFleetPmoReport
-      summary: PMO-central fleet report by project (12430)
+      summary: PMO-central fleet report by project (12429)
       description: 'Allocation by project, utilisation and overdue returns of the PMO-owned central fleet. `x-db-path`: `fleet_pmo_report(date,date)`.'
       parameters:
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
