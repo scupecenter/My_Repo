@@ -262,7 +262,7 @@ export class PasskeyService {
       if ((await this.policy()).notify_on_clone) await this.notify(auth.user.id, 'passkey_clone_refused', 'Passkey clone refused', 'A passkey whose counter did not move forward was refused at signing step-up.');
       throw problems.forbidden('action_forbidden', 'That passkey looks cloned and was refused.');
     }
-    await this.db.tx.$executeRaw(Prisma.sql`UPDATE auth_passkey SET sign_count = ${v.newCounter}::bigint, last_used_at = now() WHERE user_id = ${auth.user.id}::uuid AND credential_id = ${c.credential_id} AND revoked_at IS NULL`);
+    await this.db.tx.$queryRaw(Prisma.sql`UPDATE auth_passkey SET sign_count = ${v.newCounter}::bigint, last_used_at = now() WHERE user_id = ${auth.user.id}::uuid AND credential_id = ${c.credential_id} AND revoked_at IS NULL RETURNING credential_id`);
     const secs = (await this.policy()).stepup_signing_seconds;
     const rows = await this.db.tx.$queryRaw<{ id: string; expires_at: Date }[]>(Prisma.sql`
       INSERT INTO passkey_stepup_grants (user_id, purpose, context_hash, credential_id, expires_at)
