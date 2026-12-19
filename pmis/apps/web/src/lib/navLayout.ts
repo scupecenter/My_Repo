@@ -48,8 +48,19 @@ const PINNED_GROUP: Record<string, string> = { steering_committee: 'steering', a
 
 /** Moves a screen key from wherever it sits in the headings to the end of the target heading (created in default order when missing). */
 function moveKeyTo(out: NavHead[], key: string, group: string) {
-  const target = out.find((h) => h.id === group);
-  if (!target) return;
+  let target = out.find((h) => h.id === group);
+  if (!target) {
+    // A pinned screen keeps its hierarchy heading even when a saved layout deleted that heading:
+    // recreate it in default order (after the last present predecessor, else before the first present successor).
+    target = { id: group, name_en: groupName(group, en), name_ar: groupName(group, ar), icon: null, children: [] };
+    const at = DEFAULT_GROUPS.indexOf(group as (typeof DEFAULT_GROUPS)[number]);
+    const after = at < 0 ? -1 : DEFAULT_GROUPS.slice(0, at).reduce((last, id, i) => (out.some((h) => h.id === id) ? i : last), -1);
+    if (after >= 0) out.splice(out.findIndex((h) => h.id === DEFAULT_GROUPS[after]) + 1, 0, target);
+    else {
+      const before = at < 0 ? -1 : out.findIndex((h) => DEFAULT_GROUPS.indexOf(h.id as (typeof DEFAULT_GROUPS)[number]) > at);
+      if (before >= 0) out.splice(before, 0, target); else out.push(target);
+    }
+  }
   for (const h of out) {
     const i = h.children.indexOf(key);
     if (i >= 0) { if (h === target) return; h.children.splice(i, 1); break; }
