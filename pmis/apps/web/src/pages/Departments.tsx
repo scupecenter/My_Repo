@@ -68,7 +68,7 @@ export function Departments() {
               <tr key={d.id} className="border-b border-line hover:bg-hover" data-testid={`dept-row-${d.code}`}>
                 <td className="mono p-2" dir="ltr">{d.code}</td>
                 <td className="p-2">{(i18n.language === 'ar' && d.name_ar) || d.name_en}{i18n.language === 'ar' ? (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="ltr">{d.name_en}</span> : null) : (d.name_ar ? <span className="ms-2 text-xs text-mute" dir="rtl">{d.name_ar}</span> : null)}</td>
-                <td className="p-2 text-end" data-testid={`dept-members-${d.code}`}>{d.member_count ?? 0}</td>
+                <td className="p-2 text-end" data-testid={`dept-members-${d.code}`}>{d.member_count ?? 0}{(d.announcement_count ?? 0) > 0 && <span className="chip ms-2 bg-card2 text-mute" data-testid={`dept-ann-${d.code}`} title={t('dept.announcements_tip')}>{t('dept.announcements', { count: d.announcement_count })}</span>}</td>
                 <td className="p-2"><span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span></td>
                 <td className="p-2 text-end">{canEdit && (
                   <span className="inline-flex gap-1">

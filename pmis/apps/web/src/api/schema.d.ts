@@ -47544,6 +47544,8 @@ export interface components {
             hide_messages_inbox?: boolean;
             is_active: boolean;
             active_assignment_count?: number;
+            /** @description 0.15.4280. Announcements aimed at this role. A role used by one is a protected reference (role_in_use). */
+            announcement_count?: number;
             version?: number;
         };
         RoleInput: {
@@ -47695,6 +47697,8 @@ export interface components {
             is_active?: boolean;
             member_count?: number;
             matrix_cell_count?: number;
+            /** @description 0.15.4280. Announcements aimed at this group. */
+            announcement_count?: number;
             version?: number;
         };
         GroupDetail: components["schemas"]["Group"] & {
@@ -50259,6 +50263,8 @@ export interface components {
             name_ar?: string | null;
             is_active: boolean;
             member_count?: number;
+            /** @description 0.15.4280. Announcements aimed at this department. */
+            announcement_count?: number;
         };
         DepartmentInput: {
             /** @description Stored in upper case. */
