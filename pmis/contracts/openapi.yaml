@@ -162,7 +162,7 @@ info:
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
-    - 0.15.9634 (2026-12-11): the public address of the workspace as a passkey setting (migration 9634, mirror `db/sql/9634_passkeys_base_url.sql`). Additive, off by default. `PasskeySetting` gains `base_url` (the stored address, or null), `effective_base_url` (the stored address first, `APP_BASE_URL` second, or null), `base_url_source` (`setting`, `env` or null) and `env_base_url` (the server address, or null); `PasskeySettingInput` gains optional `base_url` (omitted = keep the stored address, null = clear it back to the server address; an unusable address is 400 `validation_failed`, https or http for localhost only). The relying party reads the stored address first and `APP_BASE_URL` second, so passkeys can be turned on without a server change; the mail links keep reading `APP_BASE_URL` from the environment only. No new path, table, grant or permission key.
+    - 0.15.9634 (2026-12-11): the public address of the workspace as a passkey setting (migration 9634, mirror `db/sql/9634_passkeys_base_url.sql`). Additive, off by default. `PasskeySetting` gains `base_url` (the stored address, or null), `effective_base_url` (the stored address first, `APP_BASE_URL` second, or null), `base_url_source` (`setting`, `env` or null) and `env_base_url` (the server address, or null); `PasskeySettingInput` gains optional `base_url` (omitted = keep the stored address, null = clear it back to the server address; an unusable address is 400 `validation_failed`, https or http for localhost only). The relying party reads the stored address first and `APP_BASE_URL` second, so passkeys can be turned on without a server change; the mail links keep reading `APP_BASE_URL` from the environment only. `POST /settings/passkeys/test-connection` (`testPasskeyConnection`, admin, step-up, rate-limited) live-tests the typed or in-force address with a real HTTPS request to its WebAuthn discovery document (`/.well-known/webauthn`, falling back to the address itself) and answers honestly either way; it saves nothing, follows no redirect and refuses non-public addresses. No new table, grant or permission key.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -27053,6 +27053,28 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/passkeys/test-connection:
+    post:
+      tags: [settings]
+      operationId: testPasskeyConnection
+      summary: Live-test the workspace address for passkeys (admin, step-up, rate-limited) (0.15.9634)
+      description: |
+        A real HTTPS request from the server to the WebAuthn related-origins discovery document (`/.well-known/webauthn`) of the address sent as `base_url`, or of the address in force when omitted; when no discovery document exists the address itself is requested. The answer is honest either way (`ok` false with `reason`: `base_url_missing`, `base_url_not_https`, `private_address`, `unreachable`, `redirect`, `http_error` or `discovery_invalid`): redirects are never followed, a hostname resolving to a non-public address is refused before any request, and nothing is saved. No secret is sent or returned. A step-up (401 `step_up_required`) is required.
+      x-step-up: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasskeyConnectionTestInput'}
+      responses:
+        '200':
+          description: The live test result, success or honest failure.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyConnectionTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/passkeys:
     get:
       tags: [me]
@@ -76863,6 +76885,25 @@ components:
           properties:
             enabled: { type: boolean }
             base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only.' }
+    PasskeyConnectionTestInput:
+      type: object
+      properties:
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address typed in the form to test; omitted tests the address in force. https, or http for localhost only.' }
+    PasskeyConnectionTest:
+      type: object
+      description: '0.15.9634. The honest result of the live HTTPS test of the workspace address; nothing was saved.'
+      required: [ok, base_url, rp_id, origin, http_status, webauthn_discovery, reason, detail_en, detail_ar, checked_at]
+      properties:
+        ok: { type: boolean, description: 'True only when the address answered over HTTPS as the relying party origin.' }
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253 }
+        rp_id: { type: [string, 'null'], description: 'The relying party id (the hostname), or null when there is no usable address.' }
+        origin: { type: [string, 'null'], format: uri }
+        http_status: { type: [integer, 'null'], description: 'The HTTP status the address answered with, or null when it could not be reached.' }
+        webauthn_discovery: { type: string, enum: [found, not_found, invalid, not_checked] }
+        reason: { type: string, enum: [ok, base_url_missing, base_url_not_https, private_address, unreachable, redirect, http_error, discovery_invalid] }
+        detail_en: { type: string }
+        detail_ar: { type: string }
+        checked_at: { type: string, format: date-time }
     PasskeyItem:
       type: object
       required: [id, label, created_at, last_used_at, device_type, backed_up]

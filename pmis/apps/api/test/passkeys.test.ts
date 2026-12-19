@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
-import { parsePasskeyBaseUrl, passkeyRpConfig, resolvePasskeyBaseUrl } from '../src/auth/passkeys.service';
+import { isPrivateAddress, parsePasskeyBaseUrl, passkeyRpConfig, probePasskeyBaseUrl, resolvePasskeyBaseUrl } from '../src/auth/passkeys.service';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import { Api, makeUser, startApp, superDb, TestUser } from './helpers';
@@ -274,5 +274,57 @@ describe('the base URL as a setting (migration 9634)', () => {
     expect(resolvePasskeyBaseUrl('https://stored.example.test', BASE)).toBe('https://stored.example.test');
     expect(resolvePasskeyBaseUrl(null, BASE)).toBe(BASE);
     expect(resolvePasskeyBaseUrl(null, undefined)).toBeNull();
+  });
+});
+
+describe('passkey live connection test (migration 9634)', () => {
+  const pub = async () => [{ address: '203.0.114.10' }];
+  const res = (status: number, body = '') => ({ status, text: async () => body });
+
+  it('reports a missing or non-https address honestly, without any request', async () => {
+    let calls = 0;
+    const fetchFn = async () => { calls += 1; return res(200); };
+    expect((await probePasskeyBaseUrl(null, { fetchFn })).reason).toBe('base_url_missing');
+    expect((await probePasskeyBaseUrl('http://sham.example.test', { fetchFn })).reason).toBe('base_url_not_https');
+    expect(calls).toBe(0);
+  });
+
+  it('refuses a hostname resolving to a private address before contacting it (SSRF guard)', async () => {
+    let calls = 0;
+    const fetchFn = async () => { calls += 1; return res(200); };
+    const r = await probePasskeyBaseUrl('https://internal.example.test', { fetchFn, lookupFn: async () => [{ address: '10.0.0.5' }] });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('private_address');
+    expect(calls).toBe(0);
+    expect(isPrivateAddress('192.168.1.1')).toBe(true);
+    expect(isPrivateAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isPrivateAddress('203.0.114.10')).toBe(false);
+  });
+
+  it('succeeds when the WebAuthn discovery document lists this origin', async () => {
+    const fetchFn = async (url: string) => (url.endsWith('/.well-known/webauthn')
+      ? res(200, JSON.stringify({ origins: ['https://sham.example.test'] })) : res(200));
+    const r = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn, lookupFn: pub });
+    expect(r).toMatchObject({ ok: true, reason: 'ok', rp_id: 'sham.example.test', webauthn_discovery: 'found', http_status: 200 });
+  });
+
+  it('fails honestly when discovery does not list this origin, on redirect, and when unreachable', async () => {
+    const wrong = await probePasskeyBaseUrl('https://sham.example.test', {
+      fetchFn: async () => res(200, JSON.stringify({ origins: ['https://other.example.test'] })), lookupFn: pub,
+    });
+    expect(wrong).toMatchObject({ ok: false, reason: 'discovery_invalid', webauthn_discovery: 'invalid' });
+    const redir = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn: async () => res(301), lookupFn: pub });
+    expect(redir).toMatchObject({ ok: false, reason: 'redirect', http_status: 301 });
+    const down = await probePasskeyBaseUrl('https://sham.example.test', {
+      fetchFn: async () => { throw new Error('connect ECONNREFUSED'); }, lookupFn: pub,
+    });
+    expect(down).toMatchObject({ ok: false, reason: 'unreachable', http_status: null });
+    expect(down.detail_en).not.toContain('ECONNREFUSED');
+  });
+
+  it('falls back to the address itself when there is no discovery document', async () => {
+    const fetchFn = async (url: string) => (url.endsWith('/.well-known/webauthn') ? res(404) : res(200, '<html></html>'));
+    const r = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn, lookupFn: pub });
+    expect(r).toMatchObject({ ok: true, reason: 'ok', webauthn_discovery: 'not_found' });
   });
 });

@@ -2,7 +2,7 @@ import { Fingerprint } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePasskeySetting, useSetPasskeys } from '@/api/settings';
+import { usePasskeySetting, useSetPasskeys, useTestPasskeyConnection } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -38,6 +38,7 @@ export function Passkeys() {
   const ar = i18n.language === 'ar';
   const q = usePasskeySetting();
   const set = useSetPasskeys();
+  const test = useTestPasskeyConnection();
   const [draft, setDraft] = useState<boolean | null>(null);
   const [urlDraft, setUrlDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -71,6 +72,18 @@ export function Passkeys() {
         <p className="text-xs text-mute">{t('passkeys.base_url_hint')}</p>
         {typedInvalid && <p className="text-sm text-lateInk" data-testid="passkeys-base-url-invalid">{t('passkeys.base_url_invalid')}</p>}
         {draftEffective && draftSource && <p className="text-xs text-mute" data-testid="passkeys-effective">{t(draftSource === 'setting' ? 'passkeys.effective_setting' : 'passkeys.effective_env', { url: draftEffective })}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn" data-testid="passkeys-test-connection" disabled={!cur.can_edit || typedInvalid || test.isPending}
+            onClick={() => test.mutate({ base_url: urlDraft === null ? undefined : typed })}>{t('passkeys.test_connection')}</button>
+          <span className="text-xs text-mute">{t('passkeys.test_connection_note')}</span>
+        </div>
+        {test.data && (
+          <p className={`text-sm ${test.data.ok ? '' : 'text-lateInk'}`} data-testid="passkeys-test-result" role="status">
+            <span className="font-semibold">{t(test.data.ok ? 'passkeys.test_ok' : 'passkeys.test_failed')}</span>
+            {' — '}{ar ? test.data.detail_ar : test.data.detail_en}
+          </p>
+        )}
+        {test.isError && <p className="text-sm text-lateInk" data-testid="passkeys-test-error" role="alert">{errText(test.error as never, t)}</p>}
       </div>
       {!draftReady && <p className="text-sm text-lateInk" data-testid="passkeys-not-ready">{t('passkeys.not_ready')}</p>}
       <p className="text-xs text-mute">{t('passkeys.recovery_note')}</p>

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { RateLimiter } from './rate-limiter';
 import type { AuthContext } from './auth.types';
@@ -108,6 +110,136 @@ function withEffectiveBaseUrl(
     not_ready_detail_ar: not_ready_reason ? details[not_ready_reason][1] : null };
 }
 
+
+export interface PasskeyConnectionTestDto {
+  ok: boolean;
+  base_url: string | null;
+  rp_id: string | null;
+  origin: string | null;
+  http_status: number | null;
+  webauthn_discovery: 'found' | 'not_found' | 'invalid' | 'not_checked';
+  reason: 'ok' | 'base_url_missing' | 'base_url_not_https' | 'private_address' | 'unreachable' | 'redirect' | 'http_error' | 'discovery_invalid';
+  detail_en: string;
+  detail_ar: string;
+  checked_at: string;
+}
+
+const testBody = z.object({ base_url: z.string().max(253).nullable().optional() }).strict();
+const PROBE_TIMEOUT_MS = 5000;
+
+/** True for loopback, private, link-local, multicast, documentation and other non-public addresses (SSRF guard for the live probe). */
+export function isPrivateAddress(ip: string): boolean {
+  const v4 = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) {
+    const [a, b, c] = v4.split('.').map(Number) as [number, number, number, number];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 192 && b === 0 && (c === 0 || c === 2))
+      || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100)
+      || (a === 203 && b === 0 && c === 113) || a >= 224;
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === '::1' || v6 === '::' || v6.startsWith('fe8') || v6.startsWith('fe9') || v6.startsWith('fea') || v6.startsWith('feb')
+    || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('ff') || v6.startsWith('2001:db8');
+}
+
+type ProbeFetch = (url: string, init: { method: string; redirect: 'manual'; signal: AbortSignal; headers: Record<string, string> }) => Promise<{ status: number; text(): Promise<string> }>;
+type ProbeLookup = (hostname: string) => Promise<{ address: string }[]>;
+
+const probeResult = (base: Partial<PasskeyConnectionTestDto> & Pick<PasskeyConnectionTestDto, 'ok' | 'reason' | 'detail_en' | 'detail_ar'>): PasskeyConnectionTestDto => ({
+  base_url: null, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked',
+  checked_at: new Date().toISOString(), ...base,
+});
+
+/**
+ * Live connection test for the workspace address (migration 9634): a real HTTPS request from the server to the
+ * WebAuthn related-origins discovery document (/.well-known/webauthn) of the address an admin typed (or the one
+ * in force), falling back to the address itself when no discovery document exists. The result is honest: a
+ * redirect, an HTTP error, a discovery document that does not list this origin, a private address or an
+ * unreachable host all report ok=false with the reason; nothing is saved and no secret is sent or returned.
+ * SSRF guard: https only (http for localhost), no credentials/query/fragment (parsePasskeyBaseUrl), redirects
+ * are never followed, the answer body is read only to check the listed origins, and a hostname resolving to a
+ * non-public address is refused before any request (localhost itself is allowed for development installs).
+ */
+export async function probePasskeyBaseUrl(
+  baseUrl: string | null,
+  deps: { fetchFn?: ProbeFetch; lookupFn?: ProbeLookup } = {},
+): Promise<PasskeyConnectionTestDto> {
+  if (!baseUrl) {
+    return probeResult({ ok: false, reason: 'base_url_missing',
+      detail_en: 'No workspace address is set. Enter the base URL (https) first, then test it.',
+      detail_ar: 'لا يوجد عنوان لمساحة العمل. أدخل العنوان الأساسي (https) أولاً ثم اختبره.' });
+  }
+  const rp = passkeyRpConfig(baseUrl);
+  if (!rp) {
+    return probeResult({ ok: false, reason: 'base_url_not_https', base_url: baseUrl,
+      detail_en: 'The workspace address must be https (http is allowed for localhost only).',
+      detail_ar: 'يجب أن يكون عنوان مساحة العمل https (يُسمح http للمضيف المحلي فقط).' });
+  }
+  const u = new URL(baseUrl);
+  const here = { base_url: baseUrl, rp_id: rp.rpId, origin: u.origin };
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if (!local) {
+    try {
+      const lookupFn = deps.lookupFn ?? (async (h: string) => lookup(h, { all: true }));
+      const addrs = isIP(u.hostname) ? [{ address: u.hostname }] : await lookupFn(u.hostname);
+      if (addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {
+        return probeResult({ ...here, ok: false, reason: 'private_address',
+          detail_en: 'This address resolves to a private or non-public network address, so it was not contacted. Enter the public https address of the workspace.',
+          detail_ar: 'هذا العنوان يشير إلى عنوان شبكة خاص أو غير عام، فلم يتم الاتصال به. أدخل عنوان https العام لمساحة العمل.' });
+      }
+    } catch {
+      return probeResult({ ...here, ok: false, reason: 'unreachable',
+        detail_en: 'The address could not be resolved (DNS). Check the spelling and that the name exists publicly.',
+        detail_ar: 'تعذر حلّ العنوان (DNS). تحقق من كتابته ومن وجود الاسم علناً.' });
+    }
+  }
+  const fetchFn: ProbeFetch = deps.fetchFn ?? ((url, init) => fetch(url, init));
+  const get = (url: string) => fetchFn(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), headers: { accept: 'application/json, text/html;q=0.5' } });
+  try {
+    const wellKnown = await get(`${u.origin}/.well-known/webauthn`);
+    if (wellKnown.status >= 300 && wellKnown.status < 400) {
+      return probeResult({ ...here, ok: false, reason: 'redirect', http_status: wellKnown.status,
+        detail_en: `The address redirects (HTTP ${wellKnown.status}). Passkeys need the final https address itself, without a redirect.`,
+        detail_ar: `العنوان يعيد التوجيه (HTTP ${wellKnown.status}). مفاتيح المرور تحتاج عنوان https النهائي نفسه دون إعادة توجيه.` });
+    }
+    if (wellKnown.status === 200) {
+      let origins: unknown = null;
+      try { origins = (JSON.parse(await wellKnown.text()) as { origins?: unknown }).origins; } catch { origins = null; }
+      if (Array.isArray(origins) && origins.includes(u.origin)) {
+        return probeResult({ ...here, ok: true, reason: 'ok', http_status: 200, webauthn_discovery: 'found',
+          detail_en: `Reachable over HTTPS and the WebAuthn discovery document lists this origin. Relying party: ${rp.rpId}.`,
+          detail_ar: `يمكن الوصول إليه عبر HTTPS ومستند اكتشاف WebAuthn يذكر هذا الأصل. الطرف المعتمد: ${rp.rpId}.` });
+      }
+      return probeResult({ ...here, ok: false, reason: 'discovery_invalid', http_status: 200, webauthn_discovery: 'invalid',
+        detail_en: 'The address answers over HTTPS, but its WebAuthn discovery document does not list this origin, so passkeys would be refused.',
+        detail_ar: 'العنوان يرد عبر HTTPS، لكن مستند اكتشاف WebAuthn عنده لا يذكر هذا الأصل، فستُرفض مفاتيح المرور.' });
+    }
+    if (wellKnown.status !== 404 && wellKnown.status !== 410) {
+      return probeResult({ ...here, ok: false, reason: 'http_error', http_status: wellKnown.status,
+        detail_en: `The address answered HTTP ${wellKnown.status} for the WebAuthn discovery document. Check that the workspace is served at this address.`,
+        detail_ar: `ردّ العنوان بـ HTTP ${wellKnown.status} على مستند اكتشاف WebAuthn. تحقق أن مساحة العمل تُقدَّم على هذا العنوان.` });
+    }
+    const root = await get(baseUrl);
+    if (root.status >= 300 && root.status < 400) {
+      return probeResult({ ...here, ok: false, reason: 'redirect', http_status: root.status, webauthn_discovery: 'not_found',
+        detail_en: `The address redirects (HTTP ${root.status}). Passkeys need the final https address itself, without a redirect.`,
+        detail_ar: `العنوان يعيد التوجيه (HTTP ${root.status}). مفاتيح المرور تحتاج عنوان https النهائي نفسه دون إعادة توجيه.` });
+    }
+    if (root.status >= 200 && root.status < 300) {
+      return probeResult({ ...here, ok: true, reason: 'ok', http_status: root.status, webauthn_discovery: 'not_found',
+        detail_en: `Reachable over HTTPS (HTTP ${root.status}); no WebAuthn discovery document, which is fine for a single address. Relying party: ${rp.rpId}.`,
+        detail_ar: `يمكن الوصول إليه عبر HTTPS (HTTP ${root.status})؛ لا يوجد مستند اكتشاف WebAuthn، وهذا مقبول لعنوان واحد. الطرف المعتمد: ${rp.rpId}.` });
+    }
+    return probeResult({ ...here, ok: false, reason: 'http_error', http_status: root.status, webauthn_discovery: 'not_found',
+      detail_en: `The address answered HTTP ${root.status}. Check that the workspace is served at this address.`,
+      detail_ar: `ردّ العنوان بـ HTTP ${root.status}. تحقق أن مساحة العمل تُقدَّم على هذا العنوان.` });
+  } catch {
+    return probeResult({ ...here, ok: false, reason: 'unreachable',
+      detail_en: 'The address could not be reached over HTTPS (connection or TLS failure, or it timed out). Check the address, its certificate and that it is reachable from the server.',
+      detail_ar: 'تعذر الوصول إلى العنوان عبر HTTPS (فشل اتصال أو شهادة، أو انتهت المهلة). تحقق من العنوان وشهادته ومن إمكان الوصول إليه من الخادم.' });
+  }
+}
+
 /**
  * Passkeys (migration 0294, contract 0.15.194): an optional alternative to the authenticator-app code at the second step. Off until a System Admin turns it on, never
  * forced, never the only way in. The WebAuthn checks run through src/auth/webauthn.ts; the single-use challenge and the sign counter are enforced in the database.
@@ -167,6 +299,23 @@ export class PasskeyService {
     const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(
       Prisma.sql`SELECT admin_set_passkeys(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int, ${toStore}::text) AS r`);
     return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
+  }
+
+  /**
+   * POST /settings/passkeys/test-connection (migration 9634): the live test from the screen. Tests the address
+   * typed in the form when one is sent, otherwise the address in force (stored setting first, APP_BASE_URL
+   * second). Admin only, step-up, rate-limited; saves nothing and returns an honest result either way.
+   */
+  async testConnection(auth: AuthContext, raw: unknown): Promise<PasskeyConnectionTestDto> {
+    const b = parse(testBody, raw ?? {});
+    const wait = await this.limiter.hit(`passkey-test:${auth.user.id}`, SETTING_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.access.requireSecuritySettingsView();
+    await this.stepUp.require(auth);
+    const typed = b.base_url === undefined ? undefined : parsePasskeyBaseUrl(b.base_url);
+    if (typed !== undefined) return probePasskeyBaseUrl(typed);
+    const cur = await this.db.tx.$queryRaw<{ r: { base_url: string | null } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    return probePasskeyBaseUrl(resolvePasskeyBaseUrl(cur[0]!.r.base_url ?? null, this.config.appBaseUrl));
   }
 
   /** POST /users/{id}/passkeys/revoke: every passkey of one account (lost device). The authenticator code keeps working. */

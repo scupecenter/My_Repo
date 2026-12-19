@@ -260,4 +260,21 @@ describe('Admin recovery', () => {
     expect(cred('engineer')!.tf!.on).toBe(true);
     expect(cred('engineer')!.tf!.codes.length).toBeGreaterThan(0);
   });
+  it('live-tests the typed address from the screen and shows the honest result', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-passkeys')).toBeInTheDocument();
+    await u.type(screen.getByTestId('passkeys-base-url'), 'https://passkeys.example.test');
+    await u.click(screen.getByTestId('passkeys-test-connection'));
+    const ok = await screen.findByTestId('passkeys-test-result');
+    expect(ok.textContent).toContain('Connection test passed');
+    expect(ok.textContent).toContain('passkeys.example.test');
+    await u.clear(screen.getByTestId('passkeys-base-url'));
+    await u.type(screen.getByTestId('passkeys-base-url'), 'https://down.example.invalid');
+    await u.click(screen.getByTestId('passkeys-test-connection'));
+    await waitFor(() => expect(screen.getByTestId('passkeys-test-result').textContent).toContain('Connection test failed'));
+  });
+
 });

@@ -3756,6 +3756,19 @@ export const settingsHandlers = [
     const j = passkeyView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.post(`${B}/settings/passkeys/test-connection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ base_url?: unknown }>(request);
+    const typed = b.base_url === undefined ? undefined : (typeof b.base_url === 'string' && b.base_url.trim() !== '' ? b.base_url.trim().replace(/\/+$/, '') : null);
+    const target = typed === undefined ? passkeyState.effective_base_url : typed;
+    const checked_at = new Date().toISOString();
+    if (!target) return HttpResponse.json({ ok: false, base_url: null, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked', reason: 'base_url_missing', detail_en: 'No workspace address is set. Enter the base URL (https) first, then test it.', detail_ar: 'لا يوجد عنوان لمساحة العمل. أدخل العنوان الأساسي (https) أولاً ثم اختبره.', checked_at });
+    if (!usableBaseUrl(target)) return HttpResponse.json({ ok: false, base_url: target, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked', reason: 'base_url_not_https', detail_en: 'The workspace address must be https (http is allowed for localhost only).', detail_ar: 'يجب أن يكون عنوان مساحة العمل https (يُسمح http للمضيف المحلي فقط).', checked_at });
+    const u = new URL(target);
+    if (u.hostname.endsWith('.invalid')) return HttpResponse.json({ ok: false, base_url: target, rp_id: u.hostname, origin: u.origin, http_status: null, webauthn_discovery: 'not_checked', reason: 'unreachable', detail_en: 'The address could not be reached over HTTPS (connection or TLS failure, or it timed out).', detail_ar: 'تعذر الوصول إلى العنوان عبر HTTPS (فشل اتصال أو شهادة، أو انتهت المهلة).', checked_at });
+    return HttpResponse.json({ ok: true, base_url: target, rp_id: u.hostname, origin: u.origin, http_status: 200, webauthn_discovery: 'found', reason: 'ok', detail_en: `Reachable over HTTPS and the WebAuthn discovery document lists this origin. Relying party: ${u.hostname}.`, detail_ar: `يمكن الوصول إليه عبر HTTPS ومستند اكتشاف WebAuthn يذكر هذا الأصل. الطرف المعتمد: ${u.hostname}.`, checked_at });
+  }),
   http.get(`${B}/me/passkeys`, () => {
     const g = guard(); if (g) return g;
     const k = db().session!.account;

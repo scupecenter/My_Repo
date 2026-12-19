@@ -19528,6 +19528,23 @@ export interface paths {
          */
         put: operations["setPasskeys"];
         post?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/passkeys/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testPasskeyConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -59420,6 +59437,26 @@ export interface components {
             enabled: boolean;
             /** @description Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only. */
             base_url?: string | null;
+        };
+        PasskeyConnectionTestInput: {
+            /** @description The address typed in the form to test; omitted tests the address in force. https, or http for localhost only. */
+            base_url?: string | null;
+        };
+        PasskeyConnectionTest: {
+            /** @description True only when the address answered over HTTPS as the relying party origin. */
+            ok: boolean;
+            base_url: string | null;
+            /** @description The relying party id (the hostname), or null when there is no usable address. */
+            rp_id: string | null;
+            origin: string | null;
+            /** @description The HTTP status the address answered with, or null when it could not be reached. */
+            http_status: number | null;
+            webauthn_discovery: "found" | "not_found" | "invalid" | "not_checked";
+            reason: "ok" | "base_url_missing" | "base_url_not_https" | "private_address" | "unreachable" | "redirect" | "http_error" | "discovery_invalid";
+            detail_en: string;
+            detail_ar: string;
+            /** Format: date-time */
+            checked_at: string;
         };
         PasskeyItem: {
             /** Format: uuid */
@@ -105886,6 +105923,33 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testPasskeyConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasskeyConnectionTestInput"];
+            };
+        };
+        responses: {
+            /** @description The live test result, success or honest failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyConnectionTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listMyPasskeys: {

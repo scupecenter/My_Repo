@@ -118,6 +118,7 @@ export type GuestAccessSetting = S['GuestAccessSetting'];
 export type Guest = S['Guest'];
 export type NewDeviceCodeSetting = S['NewDeviceCodeSetting'];
 export type PasskeySetting = S['PasskeySetting'];
+export type PasskeyConnectionTest = S['PasskeyConnectionTest'];
 export type PasskeyItem = S['PasskeyItem'];
 export type MyPasskeys = S['MyPasskeys'];
 export type UiIdentity = S['UiIdentity'];
