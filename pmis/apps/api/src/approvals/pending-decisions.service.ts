@@ -19,7 +19,10 @@ export class PendingDecisionsService {
   async mine(raw: unknown): Promise<{ items: unknown[]; counts: Record<string, number>; unavailable: string[] }> {
     const q = parse(query, raw);
     const kinds = q.kind ? q.kind.split(',') : null;
-    const rows = await this.dbCall.rows<Row>(Prisma.sql`SELECT * FROM pending_decisions(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    const first = await this.dbCall.rows<Row>(Prisma.sql`SELECT * FROM pending_decisions(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    // migration 4530: task approvals, register approvals, data-intake names and steering-committee submissions, read by their own function with the tests of the Approvals inbox, the register inbox, the intake queue and the steering vote door
+    const work = await this.dbCall.rows<Row>(Prisma.sql`SELECT * FROM pending_decisions_work(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    const rows = [...first, ...work];
     const unavailable = rows.filter((r) => r.unavailable).map((r) => r.kind);
     const real = rows.filter((r): r is Row & { ref: string; requested_at: Date; door: string } => !r.unavailable && !!r.ref && !!r.requested_at && !!r.door);
     const items = real

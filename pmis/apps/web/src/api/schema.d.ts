@@ -46666,7 +46666,7 @@ export interface components {
         };
         PendingDecision: {
             /** @enum {string} */
-            kind: "email_change" | "phone_change" | "access_request" | "structure_proposal" | "link_trigger" | "data_reset" | "site_draft" | "library_form_template";
+            kind: "email_change" | "phone_change" | "access_request" | "structure_proposal" | "link_trigger" | "data_reset" | "site_draft" | "library_form_template" | "task_approval" | "register_approval" | "import_intake" | "steering_committee";
             /** Format: uuid */
             ref: string;
             title: string;
