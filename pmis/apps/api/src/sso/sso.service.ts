@@ -776,7 +776,11 @@ export class SsoService {
         || (attr(cfg.ldap_username_attribute || 'sAMAccountName') || username).toLowerCase();
       const email = (attr(cfg.ldap_email_attribute || 'mail') || (username.includes('@') ? username : '')).toLowerCase();
       const displayName = attr(cfg.ldap_display_name_attribute || 'displayName') || username;
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      const emailParts = email.split('@');
+      const emailDomain = emailParts.length === 2 ? emailParts[1]! : '';
+      const emailOk = emailParts.length === 2 && emailParts[0]!.length > 0 && !/\s/.test(email)
+        && emailDomain.includes('.') && !emailDomain.startsWith('.') && !emailDomain.endsWith('.');
+      if (!emailOk) {
         await failed();
         await auditFailure('no_email');
         throw problems.invalidCredentials();
@@ -970,7 +974,11 @@ export class SsoService {
     const email = (attr(cfg.saml_email_attribute || 'email')
       || (assertion.nameId.includes('@') ? assertion.nameId : '')).toLowerCase();
     const displayName = attr(cfg.saml_display_name_attribute || 'displayName') || email.split('@')[0] || assertion.nameId;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    const emailParts = email.split('@');
+      const emailDomain = emailParts.length === 2 ? emailParts[1]! : '';
+      const emailOk = emailParts.length === 2 && emailParts[0]!.length > 0 && !/\s/.test(email)
+        && emailDomain.includes('.') && !emailDomain.startsWith('.') && !emailDomain.endsWith('.');
+      if (!emailOk) {
       await auditFailure('no_email', assertion.nameId);
       return fail('not_linked');
     }

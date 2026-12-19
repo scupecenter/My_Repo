@@ -144,7 +144,7 @@ export function parseXml(input: string): XmlElement {
     if (!NAME_RE.test(rawName)) err(`Bad element name ${rawName}.`);
     const { prefix, local } = splitName(rawName);
     if (prefix === 'xmlns' || local === 'xmlns') err('An element name must not use the xmlns prefix.');
-    const ns: Record<string, string> = { ...parentNs };
+    const ns: Record<string, string> = Object.assign(Object.create(null) as Record<string, string>, parentNs);
     const attrs: XmlAttr[] = [];
     const seen = new Set<string>();
     for (;;) {
@@ -178,7 +178,7 @@ export function parseXml(input: string): XmlElement {
       const isNsDecl = aName === 'xmlns' || a.prefix === 'xmlns';
       if (isNsDecl) {
         const p = aName === 'xmlns' ? '' : a.local;
-        if (p === 'xml' || p === 'xmlns') err('A namespace declaration must not redefine xml or xmlns.');
+        if (p === 'xml' || p === 'xmlns' || p === '__proto__' || p === 'constructor' || p === 'prototype') err('A namespace declaration must not redefine xml or xmlns.');
         ns[p] = value;
       } else if (a.prefix === 'xmlns') {
         err('Bad attribute name.');

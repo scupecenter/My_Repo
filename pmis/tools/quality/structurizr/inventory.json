@@ -118,6 +118,7 @@
     "site-master",
     "sites",
     "sla",
+    "sso",
     "staff-registry",
     "status-updates",
     "template-engine",
@@ -129,8 +130,7 @@
     "warehouse",
     "weather",
     "wiki",
-    "workflow",
-    "sso"
+    "workflow"
   ],
   "apiModuleCount": 129,
   "apiControllers": 269,

@@ -88,7 +88,7 @@ const TENANT_GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
  * issuer, so the GUID is read from the verified issuer, never assumed from the entry.
  */
 export function entraIssuerTenant(issuer: string): string {
-  const m = new RegExp(`^https://${ENTRA_HOST}/([0-9a-fA-F-]{36})/v2\\.0$`).exec(issuer);
+  const m = /^https:\/\/login\.microsoftonline\.com\/([0-9a-fA-F-]{36})\/v2\.0$/.exec(issuer);
   return m && TENANT_GUID_RE.test(m[1]!) ? m[1]!.toLowerCase() : '';
 }
 
@@ -201,8 +201,8 @@ function b64urlDecode(s: string): Buffer {
  * A backslash path (/\host) is refused too: browsers normalise it to a protocol-relative
  * URL, which would turn the sign-in return into an open redirect.
  */
-export function safeRedirectAfter(value: string | undefined): string {
-  if (!value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
+export function safeRedirectAfter(value: unknown): string {
+  if (typeof value !== 'string' || !value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
   return value === '/' || /^\/[^/]/.test(value) ? value : '/';
 }
 
