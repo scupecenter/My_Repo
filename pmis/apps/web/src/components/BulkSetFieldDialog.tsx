@@ -9,7 +9,7 @@ import { FieldInput, fieldLabel } from './RegisterFields';
  * Bulk edit on a register: one field, one value, applied to every selected record through the same edit path as the drawer (If-Match, field rules,
  * locks). The caller runs the loop and reports who was refused, like the bulk lock and void.
  */
-export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { open: boolean; count: number; fields: RegisterField[]; onClose: () => void; onApply: (code: string, value: unknown) => void }) {
+export function BulkSetFieldDialog({ open, count, fields, leftOut = 0, onClose, onApply }: { open: boolean; count: number; fields: RegisterField[]; leftOut?: number; onClose: () => void; onApply: (code: string, value: unknown) => void }) {
   const { t, i18n } = useTranslation();
   const [code, setCode] = useState('');
   const [value, setValue] = useState<unknown>('');
@@ -21,6 +21,7 @@ export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { 
         <Dialog.Content data-testid="bulk-set-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
           <Dialog.Title className="font-bold">{t('registers.bulk_set_title', { count })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('registers.bulk_set_hint')}</Dialog.Description>
+          {leftOut > 0 && <p className="text-xs text-mute" data-testid="bulk-set-left-out">{t('registers.bulk_set_left_out', { count: leftOut })}</p>}
           <label htmlFor="bulk-set-field" className="text-sm font-semibold">{t('registers.bulk_set_field')}</label>
           <select id="bulk-set-field" data-testid="bulk-set-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(''); }}>
             <option value="">{t('registers.bulk_set_pick')}</option>
