@@ -8,6 +8,7 @@ import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
 import { ReportAskPanel } from '@/components/ReportAskPanel';
+import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
 import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
@@ -86,6 +87,7 @@ export function ReportCenter() {
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
       <p><Link className="underline" to={DESIGN48_REPORT22_ROUTE}>AI analysis and customized reports</Link></p>
       <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
+      <ReportSchedulePanel reportKey={key} metrics={(result?.columns ?? []).filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
         {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {lib.data && !allItems.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}

@@ -61274,6 +61274,15 @@ components:
         left: {type: string, description: 'Column of this report to match on.'}
         right: {type: string, description: 'Column of the second source to match on.'}
         type: {type: string, enum: [inner, left], default: left}
+    ReportAlert:
+      type: [object, 'null']
+      description: '0.15.607. Send the scheduled report only when the total of `metric` (`count` or a number column code of the report) meets the condition. Absent or null: always send.'
+      required: [metric, op, value]
+      additionalProperties: false
+      properties:
+        metric: {type: string, minLength: 1, maxLength: 40}
+        op: {type: string, enum: [gt, gte, lt, lte]}
+        value: {type: number}
     ReportRun:
       type: object
       required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
