@@ -1,12 +1,16 @@
 import { createHash, createPublicKey, createVerify, randomBytes } from 'node:crypto';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 
 /**
  * OIDC (9632): discovery, PKCE and RS256 id_token verification with the standard library only
  * (no OIDC library in the API dependencies). Two issuers, both entered in Settings: Microsoft
  * Entra ID (tenant-specific https://login.microsoftonline.com/{tenant}/v2.0, every discovery URL
  * pinned to that host) and a generic OIDC issuer URL (https only, private/link-local hosts
- * refused, discovery issuer must match exactly, endpoints https). A rogue discovery document
- * cannot redirect the token exchange or the key fetch to a private address.
+ * refused, discovery issuer must match exactly, endpoints https). Every outbound OIDC request
+ * (discovery, JWKS, token exchange, secret probe) goes through the pinned-HTTPS engine: the
+ * host is resolved once, every address must be public, and the socket connects only to those
+ * checked addresses, so DNS rebinding cannot steer it to a private address. A rogue discovery
+ * document cannot redirect the token exchange or the key fetch to a private address either.
  */
 
 const ENTRA_HOST = 'login.microsoftonline.com';
@@ -67,17 +71,57 @@ function isEntraUrl(v: unknown): v is string {
   }
 }
 
-async function fetchJson(url: string): Promise<Record<string, unknown>> {
-  let res: Response;
+const MAX_JSON_BYTES = 512_000;
+
+/**
+ * One pinned-HTTPS request to the identity provider: resolve once, refuse any non-public
+ * address, connect only to the checked addresses (no DNS-rebinding window), never follow a
+ * redirect (a 3xx comes back as its status), 10 seconds, body capped. Throws on a refused
+ * address or a connection/TLS/timeout failure; the caller maps that to its own failure.
+ */
+async function pinnedOidcRequest(
+  url: string, opts: { method: string; headers: Record<string, string>; body?: string },
+): Promise<{ status: number; body: Record<string, unknown> | null }> {
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error('The request to the identity provider failed.');
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: opts.method, headers: opts.headers, body: opts.body,
+    timeoutMs: FETCH_TIMEOUT_MS, maxResponseBytes: MAX_JSON_BYTES,
+  });
+  let body: Record<string, unknown> | null = null;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'error', headers: { Accept: 'application/json' } });
+    const parsed = JSON.parse(res.body.toString('utf8')) as unknown;
+    if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
+  } catch { body = null; }
+  return { status: res.status, body };
+}
+
+async function fetchJson(url: string): Promise<Record<string, unknown>> {
+  let res: { status: number; body: Record<string, unknown> | null };
+  try {
+    res = await pinnedOidcRequest(url, { method: 'GET', headers: { Accept: 'application/json' } });
   } catch {
     throw new Error('The request to the identity provider failed.');
   }
-  if (!res.ok) throw new Error(`The identity provider answered ${res.status}.`);
-  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body !== 'object') throw new Error('The answer from the identity provider is not JSON.');
-  return body;
+  if (res.status < 200 || res.status >= 300) throw new Error(`The identity provider answered ${res.status}.`);
+  if (!res.body) throw new Error('The answer from the identity provider is not JSON.');
+  return res.body;
+}
+
+/**
+ * The token-endpoint form post (authorization-code exchange and the secret probe) over the
+ * same pinned-HTTPS engine; the endpoint must already be an https public URL from verified
+ * discovery. Throws on a refused address or a failed request.
+ */
+export async function postOidcTokenForm(
+  tokenEndpoint: string, params: URLSearchParams,
+): Promise<{ status: number; body: Record<string, unknown> | null }> {
+  if (!isHttpsPublicUrl(tokenEndpoint)) throw new Error('The request to the identity provider failed.');
+  return pinnedOidcRequest(tokenEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: params.toString(),
+  });
 }
 
 const TENANT_GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -216,24 +260,16 @@ export async function probeOidcClientSecret(
   tokenEndpoint: string, clientId: string, clientSecret: string, redirectUri: string,
 ): Promise<ClientSecretProbe> {
   if (!isHttpsPublicUrl(tokenEndpoint)) return { ok: false, code: 'probe_unreachable' };
-  let res: Response;
   try {
-    res = await fetch(tokenEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code: `settings-test-${randomBytes(24).toString('base64url')}`,
-        redirect_uri: redirectUri, client_id: clientId, client_secret: clientSecret,
-      }),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      redirect: 'error',
-    });
+    const res = await postOidcTokenForm(tokenEndpoint, new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: `settings-test-${randomBytes(24).toString('base64url')}`,
+      redirect_uri: redirectUri, client_id: clientId, client_secret: clientSecret,
+    }));
+    return classifyClientSecretProbe(res.status, res.body);
   } catch {
     return { ok: false, code: 'probe_unreachable' };
   }
-  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  return classifyClientSecretProbe(res.status, body);
 }
 
 async function fetchJwks(uri: string, force = false): Promise<Jwk[]> {

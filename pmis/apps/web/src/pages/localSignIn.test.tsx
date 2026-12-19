@@ -248,7 +248,7 @@ describe('hybrid mode list', () => {
       'POST /auth/local/step-up', 'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options',
       'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
       'GET /auth/session', 'POST /auth/logout', 'GET /auth/sso/oidc/login', 'GET /auth/sso/oidc/callback',
-      'GET /auth/sso/oidc/logout', 'GET /auth/sso/saml/login', 'POST /auth/sso/saml/slo', 'GET /auth/sso/saml/metadata',
+      'GET /auth/sso/oidc/logout', 'GET /auth/sso/oidc/rp-logout', 'GET /auth/sso/saml/logout', 'GET /auth/sso/saml/login', 'POST /auth/sso/saml/slo', 'GET /auth/sso/saml/metadata',
       'POST /auth/sso/saml/acs', 'POST /auth/sso/ldap/login', 'GET /me', 'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
       'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset',
       'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id',

@@ -13,7 +13,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, probeOidcClientSecret, verifyIdToken } from './oidc';
+import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, postOidcTokenForm, probeOidcClientSecret, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
@@ -681,19 +681,15 @@ export class SsoService {
     }
     let tokenJson: Json;
     try {
-      // strix-ssrf: token_endpoint comes from verified discovery (Entra host-pinned or generic https public), redirect refused below
-      const res = await fetch(discovery.token_endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code', code, redirect_uri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
-          client_id: cfg.oidc_client_id, client_secret: clientSecret, code_verifier: codeVerifier,
-        }),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      if (!res.ok) return fail('token_failed');
-      tokenJson = (await res.json().catch(() => null)) as Json | null;
+      // strix-ssrf: token_endpoint comes from verified discovery (Entra host-pinned or generic https
+      // public) and the exchange itself is pinned HTTPS (resolved once, public addresses only, no
+      // redirect followed), so DNS rebinding cannot steer the client secret to a private address.
+      const res = await postOidcTokenForm(discovery.token_endpoint, new URLSearchParams({
+        grant_type: 'authorization_code', code, redirect_uri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
+        client_id: cfg.oidc_client_id, client_secret: clientSecret, code_verifier: codeVerifier,
+      }));
+      if (res.status < 200 || res.status >= 300) return fail('token_failed');
+      tokenJson = res.body as Json | null;
       if (!tokenJson || typeof tokenJson !== 'object') return fail('token_failed');
     } catch {
       return fail('token_failed');
