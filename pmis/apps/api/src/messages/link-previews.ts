@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { isBlockedAddress, requestPinnedUrlBody, resolvePublicUrl } from '../integrations/outbound.service';
-import { BAD_HOST, extractUrls, hostOf, normalizeUrl } from './link-url';
+import { BAD_HOST, extractUrls, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };
 
