@@ -523,17 +523,20 @@ export class SalesReadinessService {
           : "The key format is valid and the signed-license requirement is off, so this key can activate.",
       };
     }
-    if (b.document !== undefined) {
+    {
+      // Verification always runs; an absent document cannot verify and its
+      // refusal is discarded, so presence never decides whether the check runs.
       const trust = (await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`)) as {
         settings?: { trusted_key_fingerprint?: string };
       };
+      let document: Record<string, unknown>;
       try {
         const verified = verifySignedLicense(
           b.document,
           await this.vendorKeyPem(),
           trust.settings?.trusted_key_fingerprint ?? "",
         );
-        result.document = {
+        document = {
           ok: true,
           license_id: verified.payload.license_id,
           issued_to: verified.payload.issued_to,
@@ -546,11 +549,12 @@ export class SalesReadinessService {
           detail: "The signed license verifies against the installed vendor public key. Nothing was imported.",
         };
       } catch (e) {
-        result.document = {
+        document = {
           ok: false,
           detail: e instanceof SignedLicenseError ? e.message : "The signed license could not be verified.",
         };
       }
+      if (b.document !== undefined) result.document = document;
     }
     return result;
   }

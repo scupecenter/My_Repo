@@ -6,7 +6,7 @@ export type PaymentSettings = {
   enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
   has_secret: boolean; currency: string; test_path: string; checkout_path: string; version: number;
 };
-export type PaymentSave = Omit<PaymentSettings, 'has_secret'> & { secret?: string; clear_secret?: boolean; reason: string };
+type PaymentSave = Omit<PaymentSettings, 'has_secret'> & { secret?: string; clear_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
   useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings>('/settings/payment') });
 export const useSavePayment = () => {

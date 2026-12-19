@@ -163,7 +163,7 @@ export function verifySignedLicense(
   const message = Buffer.from(canonicalJson(doc.payload), "utf8");
   let ok: boolean;
   try {
-    ok = signatureBytes.length === 64 && verify(null, message, createPublicKey(publicKeyPem), signatureBytes);
+    ok = verify(null, message, createPublicKey(publicKeyPem), signatureBytes);
   } catch {
     ok = false;
   }

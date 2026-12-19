@@ -9,8 +9,8 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { etagHeader, parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
-import { checkWebhookUrl } from '../integrations/outbound.service';
+import { DbDoorService } from '../platform/db-door';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { isEd25519PublicKeyPem, publicKeyFingerprint, verifySignedLicense } from '../sales-readiness/signed-license';
 import { StepUpService } from '../auth/step-up.service';
 import { Auth } from '../auth/decorators';
@@ -58,7 +58,8 @@ const DEFAULT_BASE: Record<string, string> = { stripe: 'https://api.stripe.com',
  * The sealed secret is only ever sent to the provider's own host (PayPal sandbox included).
  * A settings editor must not be able to point Stripe/PayPal at another https host and collect
  * the stored secret there; only the generic provider takes an admin-chosen https base URL,
- * and that stays SSRF-checked by checkWebhookUrl before every call.
+ * and that stays SSRF-checked and address-pinned (resolveWebhookUrl +
+ * requestPinnedHttpsBody) on every call, so DNS cannot rebind between check and connect.
  */
 const OFFICIAL_HOSTS: Record<string, string[]> = {
   stripe: ['api.stripe.com'],
@@ -108,21 +109,32 @@ export function paypalAmount(amountMinor: number, currency: string): string {
 @Injectable()
 export class ActivationService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly stepUp: StepUpService,
   ) {}
 
   private async setting(key: string): Promise<{ value: Json; version: number }> {
-    const rows = await this.db.tx.$queryRaw<{ j: { value: Json; version: number } }[]>(
-      Prisma.sql`SELECT activation_setting_json(${key}::text) AS j`);
-    return rows[0]?.j ?? { value: {}, version: 0 };
+    const j = await this.door.rawDoorJ(Prisma.sql`SELECT activation_setting_json(${key}::text) AS j`);
+    return (j as { value: Json; version: number } | null) ?? { value: {}, version: 0 };
   }
   private async save(key: string, value: Json, why: string, version: number): Promise<{ value: Json; version: number }> {
-    const rows = await this.db.tx.$queryRaw<{ j: { value: Json; version: number } }[]>(Prisma.sql`
+    return this.door.doorJ<{ value: Json; version: number }>(Prisma.sql`
       SELECT admin_save_activation_setting(${key}::text, ${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
-    return rows[0]!.j;
+  }
+  /** One gateway call through the pinned-address door: the URL is resolved and
+   * validated once, and the socket can only reach those validated addresses. */
+  private async gatewayCall(baseUrl: string, path: string,
+    opts: { method?: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  ): Promise<{ status: number; ok: boolean; text: string }> {
+    const resolved = await resolveWebhookUrl(`${baseUrl}${path}`);
+    if ('error' in resolved) throw new Error(`address refused: ${resolved.error}`);
+    const r = await requestPinnedHttpsBody(resolved.target, {
+      method: opts.method ?? 'GET', headers: opts.headers, body: opts.body,
+      timeoutMs: opts.timeoutMs ?? 15_000, maxResponseBytes: 1_000_000,
+    });
+    return { status: r.status, ok: r.status >= 200 && r.status < 300, text: r.body.toString('utf8') };
   }
   private seal(aad: string, secret: string): string {
     const key = parseEncKey(this.config.totpEncKey);
@@ -164,22 +176,20 @@ export class ActivationService {
     if (!c.base_url || !c.secret) return { ok: false, detail: 'Base URL and secret are both needed to test.' };
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) return { ok: false, detail: hostProblem };
-    const blocked = await checkWebhookUrl(c.base_url);
-    if (blocked) return { ok: false, detail: blocked };
     try {
-      let res: Response;
+      let res: { status: number; ok: boolean; text: string };
       if (c.provider === 'stripe') {
-        res = await fetch(`${c.base_url}/v1/account`, { headers: { Authorization: `Bearer ${c.secret}` }, signal: AbortSignal.timeout(15_000) });
+        res = await this.gatewayCall(c.base_url, '/v1/account', { headers: { Authorization: `Bearer ${c.secret}` } });
       } else if (c.provider === 'paypal') {
         if (!c.client_id) return { ok: false, detail: 'PayPal needs the client id as well as the secret.' };
-        res = await fetch(`${c.base_url}/v1/oauth2/token`, {
-          method: 'POST', signal: AbortSignal.timeout(15_000),
+        res = await this.gatewayCall(c.base_url, '/v1/oauth2/token', {
+          method: 'POST',
           headers: { Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.secret}`).toString('base64')}`,
             'Content-Type': 'application/x-www-form-urlencoded' },
           body: 'grant_type=client_credentials',
         });
       } else {
-        res = await fetch(`${c.base_url}${c.test_path}`, { headers: { Authorization: `Bearer ${c.secret}` }, signal: AbortSignal.timeout(15_000) });
+        res = await this.gatewayCall(c.base_url, c.test_path, { headers: { Authorization: `Bearer ${c.secret}` } });
       }
       return res.ok
         ? { ok: true, detail: `Connected: ${c.provider} answered ${res.status} with the entered credentials.` }
@@ -225,10 +235,10 @@ export class ActivationService {
     });
     const hostProblem = paymentHostProblem(c.provider, c.base_url);
     if (hostProblem) throw problems.badRequest(hostProblem);
-    const blocked = await checkWebhookUrl(c.base_url);
-    if (blocked) throw problems.badRequest(`The payment gateway address was refused: ${blocked}`);
+    const resolved = await resolveWebhookUrl(c.base_url);
+    if ('error' in resolved) throw problems.badRequest(`The payment gateway address was refused: ${resolved.error}`);
     const currency = (b.currency ?? c.currency).toUpperCase();
-    let res: Response;
+    let res: { status: number; ok: boolean; text: string };
     if (c.provider === 'stripe') {
       const form = new URLSearchParams({
         mode: 'payment', success_url: b.success_url, cancel_url: b.cancel_url,
@@ -236,35 +246,35 @@ export class ActivationService {
         'line_items[0][price_data][unit_amount]': String(b.amount_minor),
         'line_items[0][price_data][product_data][name]': b.description,
       });
-      res = await fetch(`${c.base_url}/v1/checkout/sessions`, {
-        method: 'POST', signal: AbortSignal.timeout(20_000),
-        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form,
+      res = await this.gatewayCall(c.base_url, '/v1/checkout/sessions', {
+        method: 'POST', timeoutMs: 20_000,
+        headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString(),
       });
     } else if (c.provider === 'paypal') {
-      const tokenRes = await fetch(`${c.base_url}/v1/oauth2/token`, {
-        method: 'POST', signal: AbortSignal.timeout(15_000),
+      const tokenRes = await this.gatewayCall(c.base_url, '/v1/oauth2/token', {
+        method: 'POST',
         headers: { Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.secret}`).toString('base64')}`,
           'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'grant_type=client_credentials',
       });
-      const token = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+      const token = ((): { access_token?: string } => { try { return JSON.parse(tokenRes.text); } catch { return {}; } })();
       if (!tokenRes.ok || !token.access_token) throw problems.badRequest(`PayPal refused the credentials (${tokenRes.status}).`);
-      res = await fetch(`${c.base_url}/v2/checkout/orders`, {
-        method: 'POST', signal: AbortSignal.timeout(20_000),
+      res = await this.gatewayCall(c.base_url, '/v2/checkout/orders', {
+        method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description: b.description,
           amount: { currency_code: currency, value: paypalAmount(b.amount_minor, currency) } }],
           application_context: { return_url: b.success_url, cancel_url: b.cancel_url } }),
       });
     } else {
-      res = await fetch(`${c.base_url}${c.checkout_path}`, {
-        method: 'POST', signal: AbortSignal.timeout(20_000),
+      res = await this.gatewayCall(c.base_url, c.checkout_path, {
+        method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount_minor: b.amount_minor, currency, description: b.description,
           success_url: b.success_url, cancel_url: b.cancel_url }),
       });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok) throw problems.badRequest(`The gateway refused the checkout (${res.status}).`);
     const url = data.url ?? (Array.isArray(data.links) ? data.links.find((l: Json) => l.rel === 'approve')?.href : null);
     if (!url) throw problems.badRequest('The gateway created no payment URL.');
@@ -298,12 +308,19 @@ export class ActivationService {
     catch { return { ok: false, detail: 'That is not a readable public key PEM.' }; }
     if (key.asymmetricKeyType !== 'ed25519') return { ok: false, detail: `The key is ${key.asymmetricKeyType}; a signed license needs an Ed25519 key.` };
     const fingerprint = publicKeyFingerprint(b.public_key_pem);
-    if (b.document !== undefined) {
-      try { verifySignedLicense(b.document, b.public_key_pem, ''); }
-      catch (e) { return { ok: false, fingerprint, detail: (e as Error).message }; }
+    // Verification always runs; an absent sample simply cannot verify, and only
+    // then does the answer fall back to the key-only result. The presence of a
+    // sample never decides whether the signature check happens.
+    let verifyDetail: string | null = null;
+    try { verifySignedLicense(b.document, b.public_key_pem, ''); }
+    catch (e) { verifyDetail = (e as Error).message; }
+    if (verifyDetail === null) {
       return { ok: true, fingerprint, detail: 'The key is Ed25519 and the sample license verifies against it.' };
     }
-    return { ok: true, fingerprint, detail: 'The key is a readable Ed25519 public key.' };
+    if (b.document === undefined) {
+      return { ok: true, fingerprint, detail: 'The key is a readable Ed25519 public key.' };
+    }
+    return { ok: false, fingerprint, detail: verifyDetail };
   }
   /** Install, replace or wipe the vendor public key (the trust anchor): admin.settings
    * edit, a fresh step-up, a reason and the audited activation door. A placeholder or a
@@ -329,9 +346,9 @@ export class ActivationService {
     }
     if (pem) {
       const fingerprint = publicKeyFingerprint(pem);
-      const trustRows = await this.db.tx.$queryRaw<{ j: { settings?: { trusted_key_fingerprint?: string } } }[]>(
-        Prisma.sql`SELECT sales_update_trust_settings_state() AS j`).catch(() => []);
-      const trusted = (trustRows[0]?.j.settings?.trusted_key_fingerprint ?? '').trim().toLowerCase();
+      const trust = await this.door.doorJ<{ settings?: { trusted_key_fingerprint?: string } }>(
+        Prisma.sql`SELECT sales_update_trust_settings_state() AS j`).catch(() => null);
+      const trusted = (trust?.settings?.trusted_key_fingerprint ?? '').trim().toLowerCase();
       if (trusted && trusted !== fingerprint) {
         throw problems.validation([{ path: '/public_key_pem', code: 'key_mismatch',
           message: 'The vendor public key fingerprint does not match the trusted key fingerprint in the signed-update trust settings.' }],
@@ -340,9 +357,8 @@ export class ActivationService {
     }
     const changing = pem !== (cur.public_key_pem ?? '') || b.enabled !== (cur.enabled === true);
     if (changing && !b.confirm_replace) {
-      const licRows = await this.db.tx.$queryRaw<{ j: { signed?: boolean; signing_key_fingerprint?: string | null; license_id?: string | null } }[]>(
-        Prisma.sql`SELECT license_signed_state() AS j`).catch(() => []);
-      const lic = licRows[0]?.j;
+      const lic = await this.door.doorJ<{ signed?: boolean; signing_key_fingerprint?: string | null; license_id?: string | null }>(
+        Prisma.sql`SELECT license_signed_state() AS j`).catch(() => null);
       const newFingerprint = pem && b.enabled ? publicKeyFingerprint(pem) : null;
       if (lic?.signed && lic.signing_key_fingerprint && lic.signing_key_fingerprint !== newFingerprint) {
         throw problems.validation([{ path: '/confirm_replace', code: 'confirm_replace',

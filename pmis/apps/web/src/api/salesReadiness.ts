@@ -212,10 +212,10 @@ export function useImportSignedLicense() {
 
 /** License completion (9981): verify before activate/import (no write), and the
  * license-expiry notice switch inside the license section. */
-export type SalesLicenseVerifyInput = S["SalesLicenseVerifyInput"];
-export type SalesLicenseVerifyResult = S["SalesLicenseVerifyResult"];
-export type SalesLicenseExpiryJob = S["SalesLicenseExpiryJob"];
-export type SalesLicenseExpiryJobInput = S["SalesLicenseExpiryJobInput"];
+type SalesLicenseVerifyInput = S["SalesLicenseVerifyInput"];
+type SalesLicenseVerifyResult = S["SalesLicenseVerifyResult"];
+type SalesLicenseExpiryJob = S["SalesLicenseExpiryJob"];
+type SalesLicenseExpiryJobInput = S["SalesLicenseExpiryJobInput"];
 export function useVerifySalesLicense() {
   return useMutation<SalesLicenseVerifyResult, ApiError, SalesLicenseVerifyInput>({
     mutationFn: (body) => api.post("/sales-readiness/license/verify", { body }),
