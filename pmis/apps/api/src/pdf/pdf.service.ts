@@ -38,7 +38,7 @@ export interface PdfEngineConfig {
   noSandbox?: boolean;
 }
 
-/** The binary a config resolves to, or null: an admin-entered path wins and must exist; otherwise the usual paths. */
+/** The binary a config resolves to, or null: an admin-entered standard location must exist; otherwise the usual paths. */
 export const pdfChromiumBinary = (config: PdfEngineConfig = {}, exists: (p: string) => boolean = existsSync): string | null => {
   const own = config.path?.trim();
   if (own) {

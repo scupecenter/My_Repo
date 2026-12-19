@@ -102,11 +102,15 @@ describe('PUT /settings/pmo-exports', () => {
     expect(get.body.pdf_chromium_path).toBeNull();
     expect(get.body.pdf_no_sandbox).toBe(false);
     const put = (body: unknown, headers: Record<string, string> = {}) => a.api.call('put', '/settings/pmo-exports', body, headers);
-    // a relative or traversing path is refused; the engine fields never come from the environment
+    // a relative, traversing or non-standard path is refused at save and test time (only the
+    // standard Chromium locations the engine honours may be entered); never from the environment
     expect((await put({ ...settingsBody(), pdf_chromium_path: 'chromium' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
     expect((await put({ ...settingsBody(), pdf_chromium_path: '/usr/../etc/chromium' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), pdf_chromium_path: '/home/chrome/chrome' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), pdf_chromium_path: '/usr/bin/evil' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await a.api.call('post', '/settings/pmo-exports/pdf-test', { pdf_chromium_path: '/tmp/chrome' })).status).toBe(422);
     // test before saving: a missing entered path answers ok false and saves nothing
-    const test = await a.api.call('post', '/settings/pmo-exports/pdf-test', { pdf_chromium_path: '/opt/chrome/missing-99975' });
+    const test = await a.api.call('post', '/settings/pmo-exports/pdf-test', { pdf_chromium_path: '/snap/bin/chrome-headless-shell' });
     expect(test.status).toBe(200);
     expect(test.body.ok).toBe(false);
     // deactivate + enter a path + sandbox switch, audited through the same door
@@ -138,12 +142,12 @@ describe('PUT /settings/pmo-exports', () => {
     expect(cleared.body.site_row_cap).toBe(1400);
     // an enabled engine with a missing admin-entered path answers missing in health and refuses
     // the weekly pack pdf: the entered path never falls back to the usual server paths
-    const missing = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '/opt/chrome/missing-99975', pdf_no_sandbox: false }, { 'If-Match': `"${cleared.body.version}"` });
+    const missing = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '/snap/bin/chrome-headless-shell', pdf_no_sandbox: false }, { 'If-Match': `"${cleared.body.version}"` });
     expect(missing.status).toBe(200);
     const healthMissing = await request(app.getHttpServer()).get(`${API}/health`);
     expect(healthMissing.status).toBe(200);
     expect(healthMissing.body.checks.pdf).toBe('missing');
-    expect(JSON.stringify(healthMissing.body)).not.toContain('/opt/chrome');
+    expect(JSON.stringify(healthMissing.body)).not.toContain('/snap/bin');
     const packMissing = await a.api.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
     expect(packMissing.status).toBe(422);
     expect(JSON.stringify(packMissing.body)).toContain('pdf_unavailable');

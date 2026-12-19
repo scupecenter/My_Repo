@@ -9,7 +9,7 @@ the remaining gap: it read the server environment (`PDF_CHROMIUM_PATH`,
 Now the admin activates, deactivates, tests and clears the PDF engine from
 Settings > PMO export: `pdf_engine_enabled` (on by default, so nothing
 changes until an admin acts), `pdf_chromium_path` (empty auto-detects the
-usual server paths; an admin-entered absolute path wins) and
+usual server paths; an admin-entered standard Chromium location wins, any other path is refused at save and test time) and
 `pdf_no_sandbox` (off by default). `POST /settings/pmo-exports/pdf-test`
 renders one small test page through the same engine and config without
 saving; `DELETE /settings/pmo-exports/pdf-engine` clears the activation

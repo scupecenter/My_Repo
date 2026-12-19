@@ -37,6 +37,14 @@ const bulkSchema = z.object({
   format: formatSchema.optional(),
   parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional(),
 }).strict();
+// DIRECT-ACT-48: the entered path only chooses among the standard Chromium locations the PDF
+// engine honours (pdf.service BINARY_DIRS/BINARY_NAMES); anything else is refused at save and
+// test time with this message, never saved as a silently dead activation.
+const pdfChromiumPathSchema = z.string().trim().max(300)
+  .regex(/^$|^\/(usr\/bin|usr\/local\/bin|snap\/bin|opt\/google\/chrome|opt\/chrome|opt\/chromium)\/(chromium|chromium-browser|google-chrome|google-chrome-stable|chrome|chrome-headless-shell|headless_shell)$/,
+    'A standard Chromium location on the server (for example /opt/google/chrome/chrome), or empty to auto-detect.')
+  .nullable().optional();
+
 const putSettingsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   default_format: formatSchema,
@@ -48,13 +56,13 @@ const putSettingsSchema = z.object({
   // DIRECT-ACT-48 (migration 99975): the PDF engine activation from the screen. Optional on save:
   // an omitted field keeps its current value; an empty path clears the admin-entered path.
   pdf_engine_enabled: z.boolean().optional(),
-  pdf_chromium_path: z.string().trim().max(300).regex(/^$|^\/[A-Za-z0-9._/-]+$/, 'An absolute path on the server, or empty to auto-detect.').refine((v) => !v.includes('..'), 'An absolute path on the server, or empty to auto-detect.').nullable().optional(),
+  pdf_chromium_path: pdfChromiumPathSchema,
   pdf_no_sandbox: z.boolean().optional(),
 }).strict();
 
 const pdfTestSchema = z.object({
   pdf_engine_enabled: z.boolean().optional(),
-  pdf_chromium_path: z.string().trim().max(300).regex(/^$|^\/[A-Za-z0-9._/-]+$/, 'An absolute path on the server, or empty to auto-detect.').refine((v) => !v.includes('..'), 'An absolute path on the server, or empty to auto-detect.').nullable().optional(),
+  pdf_chromium_path: pdfChromiumPathSchema,
   pdf_no_sandbox: z.boolean().optional(),
 }).strict();
 

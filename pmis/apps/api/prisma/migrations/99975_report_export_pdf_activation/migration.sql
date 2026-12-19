@@ -10,7 +10,7 @@
 -- by hand. Now the admin activates, deactivates, tests and clears the engine from
 -- Settings > PMO export: pdf_engine_enabled (default on, so nothing changes until an admin acts),
 -- pdf_chromium_path (default null = the usual server paths are auto-detected; an admin-entered
--- absolute path wins, an empty value clears it) and pdf_no_sandbox (default off; only an explicit
+-- standard Chromium location wins, any other path is refused, an empty value clears it) and pdf_no_sandbox (default off; only an explicit
 -- admin switch turns the Chromium sandbox off). No server environment and no code after entry.
 -- DOORS. pmo_export_settings_json() returns the effective values to a signed-in caller;
 -- pdf_engine_cfg() is the no-session reader of the three engine fields only, so every PDF
@@ -40,7 +40,7 @@ BEGIN
     'include_cover', CASE WHEN jsonb_typeof(s.value -> 'include_cover') = 'boolean' THEN (s.value ->> 'include_cover')::boolean ELSE true END,
     'notify_on_done', CASE WHEN jsonb_typeof(s.value -> 'notify_on_done') = 'boolean' THEN (s.value ->> 'notify_on_done')::boolean ELSE false END,
     'pdf_engine_enabled', CASE WHEN jsonb_typeof(s.value -> 'pdf_engine_enabled') = 'boolean' THEN (s.value ->> 'pdf_engine_enabled')::boolean ELSE true END,
-    'pdf_chromium_path', CASE WHEN (s.value ->> 'pdf_chromium_path') ~ '^/[A-Za-z0-9._/-]+$' AND (s.value ->> 'pdf_chromium_path') NOT LIKE '%..%' THEN s.value ->> 'pdf_chromium_path' ELSE NULL END,
+    'pdf_chromium_path', CASE WHEN (s.value ->> 'pdf_chromium_path') ~ '^/(usr/bin|usr/local/bin|snap/bin|opt/google/chrome|opt/chrome|opt/chromium)/(chromium|chromium-browser|google-chrome|google-chrome-stable|chrome|chrome-headless-shell|headless_shell)$' AND (s.value ->> 'pdf_chromium_path') NOT LIKE '%..%' THEN s.value ->> 'pdf_chromium_path' ELSE NULL END,
     'pdf_no_sandbox', CASE WHEN jsonb_typeof(s.value -> 'pdf_no_sandbox') = 'boolean' THEN (s.value ->> 'pdf_no_sandbox')::boolean ELSE false END,
     'updated_at', s.updated_at, 'updated_by', s.updated_by, 'version', public.settings_etag('pmo_exports'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
@@ -53,7 +53,7 @@ BEGIN
   SELECT * INTO s FROM public.settings WHERE key = 'pmo_exports';
   RETURN jsonb_build_object(
     'pdf_engine_enabled', CASE WHEN jsonb_typeof(s.value -> 'pdf_engine_enabled') = 'boolean' THEN (s.value ->> 'pdf_engine_enabled')::boolean ELSE true END,
-    'pdf_chromium_path', CASE WHEN (s.value ->> 'pdf_chromium_path') ~ '^/[A-Za-z0-9._/-]+$' AND (s.value ->> 'pdf_chromium_path') NOT LIKE '%..%' THEN s.value ->> 'pdf_chromium_path' ELSE NULL END,
+    'pdf_chromium_path', CASE WHEN (s.value ->> 'pdf_chromium_path') ~ '^/(usr/bin|usr/local/bin|snap/bin|opt/google/chrome|opt/chrome|opt/chromium)/(chromium|chromium-browser|google-chrome|google-chrome-stable|chrome|chrome-headless-shell|headless_shell)$' AND (s.value ->> 'pdf_chromium_path') NOT LIKE '%..%' THEN s.value ->> 'pdf_chromium_path' ELSE NULL END,
     'pdf_no_sandbox', CASE WHEN jsonb_typeof(s.value -> 'pdf_no_sandbox') = 'boolean' THEN (s.value ->> 'pdf_no_sandbox')::boolean ELSE false END);
 END $$;
 
@@ -80,8 +80,8 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/include_cover', 'invalid', 'true or false.')));
   END IF;
   IF p_pdf_chromium_path IS NOT NULL AND btrim(p_pdf_chromium_path) <> ''
-     AND (length(btrim(p_pdf_chromium_path)) > 300 OR btrim(p_pdf_chromium_path) !~ '^/[A-Za-z0-9._/-]+$' OR btrim(p_pdf_chromium_path) LIKE '%..%') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/pdf_chromium_path', 'invalid', 'An absolute path on the server, or empty to auto-detect.')));
+     AND (length(btrim(p_pdf_chromium_path)) > 300 OR btrim(p_pdf_chromium_path) !~ '^/(usr/bin|usr/local/bin|snap/bin|opt/google/chrome|opt/chrome|opt/chromium)/(chromium|chromium-browser|google-chrome|google-chrome-stable|chrome|chrome-headless-shell|headless_shell)$' OR btrim(p_pdf_chromium_path) LIKE '%..%') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/pdf_chromium_path', 'invalid', 'A standard Chromium location on the server (for example /opt/google/chrome/chrome), or empty to auto-detect.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo_exports', '{"default_format": "pdf", "pdf_orientation": "portrait", "site_row_cap": 1500, "bulk_max_sites": 50, "include_cover": true, "notify_on_done": false, "pdf_engine_enabled": true, "pdf_chromium_path": null, "pdf_no_sandbox": false}'::jsonb, '9630/99975: the PMO export settings.', now())
