@@ -272,8 +272,8 @@ DO $$
 DECLARE def text; a text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('report_layouts' IN def) = 0 THEN
-    a := '''saved_views'', ''saved_view_versions'',';
+  IF position('''report_layouts''' IN def) = 0 THEN
+    a := '''saved_views'',';
     IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
       RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found';
     END IF;
