@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { authorizeExcelSurface, loadExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -17,6 +17,7 @@ export interface PackResult { buffer: Buffer; rows: number; sheets: string[]; co
 
 export const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** The former constants; the settings exports.weekly_pack_scurve_weeks and exports.weekly_pack_top_risks (System values, 2793) replace them when saved. */
+const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SCURVE_WEEKS = 26;
 const TOP_RISKS = 10;
 
@@ -53,7 +54,7 @@ export class WeeklyPackService {
   /** The request checks this before the job is created: the dashboard export right, and the PDF engine for the PDF form. */
   async precheck(auth: AuthContext, format: PackFormat): Promise<void> {
     await this.access.requireRegions('dashboard', 'view');
-    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
+    await authorizeExcelSurface(this.access, auth, 'weekly-pack');
     if (format === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use xlsx.' }]);
   }
 
@@ -106,12 +107,11 @@ export class WeeklyPackService {
     const tables = this.tables(p);
     const rows = tables.reduce((n, x) => n + x.rows.length, 0) + exportRows(p.d).length - 1;
     if (format === 'pdf') {
-      const buffer = await this.pdf.renderHtml(this.html(p, tables), { orientation: 'portrait', title: `GSDN weekly pack ${p.asOf}` });
+      const buffer = await this.pdf.renderHtml(this.html(p, tables), { orientation: 'portrait', title: `PMIS weekly pack ${p.asOf}` });
       return { buffer, rows, sheets: ['KPIs', ...tables.map((x) => x.name)], contentType: 'application/pdf' };
     }
     const base = await exportWorkbook(p.d, [], {});
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(base as unknown as ArrayBuffer);
+    const wb = await loadExcelWorkbook('weekly-pack', base, { uploaded: false });
     for (const x of tables) {
       const ws = wb.addWorksheet(x.name);
       ws.addRow(x.head).font = { bold: true };
@@ -123,7 +123,7 @@ export class WeeklyPackService {
       ws.columns = x.head.map((h, i) => ({ width: i === 1 && x.name === 'Risks' ? 60 : Math.max(14, h.length + 2) }));
       ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
     }
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('weekly-pack', wb);
     return { buffer, rows, sheets: ['Project Overview', ...tables.map((x) => x.name)], contentType: PACK_XLSX_TYPE };
   }
 
@@ -137,6 +137,6 @@ export class WeeklyPackService {
       `<h2>Delay attribution</h2>${table(['party', 'late tasks', 'late working days', 'share %'], delay.map((i) => [i.party as string, i.late_tasks as number, i.late_working_days as number, (i.share_pct ?? null) as number | null]))}`,
       ...tables.map((x) => `<h2>${escapeHtml(x.name)}</h2>${x.note ? `<p class="n">${escapeHtml(x.note)}</p>` : ''}${x.rows.length ? table(x.head, x.rows) : ''}`),
     ];
-    return `<style>body{font-family:sans-serif;font-size:10pt}h1{font-size:15pt}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:2px 5px;text-align:start}th{background:#eee}.n{margin:2px 0 4px;color:#555}</style><h1>GSDN Workspace, executive weekly pack, ${escapeHtml(p.asOf)}</h1>${sections.join('')}`;
+    return `<style>body{font-family:sans-serif;font-size:10pt}h1{font-size:15pt}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:2px 5px;text-align:start}th{background:#eee}.n{margin:2px 0 4px;color:#555}</style><h1>Sham EPM, executive weekly pack, ${escapeHtml(p.asOf)}</h1>${sections.join('')}`;
   }
 }
