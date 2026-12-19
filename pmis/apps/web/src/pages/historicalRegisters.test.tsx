@@ -47,7 +47,7 @@ describe('the Master import apply dialog: the register sheets (0.15.11)', () => 
     await u.type(screen.getByTestId('hl-reason'), 'Historical data is final');
     const box = await screen.findByTestId('mi-load-registers');
     expect(box).not.toBeChecked();
-    expect(screen.getByTestId('mi-direct-option')).toHaveTextContent('Also load the register sheets (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register)');
+    expect(screen.getByTestId('mi-direct-option')).toHaveTextContent('Also load the register sheets (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register)');
     await u.click(box);
     expect(screen.getByTestId('mi-load-registers-note')).toHaveTextContent('never read');
     await u.click(screen.getByTestId('mi-approve-directly'));

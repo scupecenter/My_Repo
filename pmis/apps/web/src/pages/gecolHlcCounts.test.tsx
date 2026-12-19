@@ -14,7 +14,7 @@ describe('Settings, GECOL / HLC counts', () => {
     await signIn('pm');
     page();
     expect(await screen.findByTestId('page-gecol-hlc-counts')).toBeInTheDocument();
-    expect(await screen.findByTestId('settings-section-data-counts')).toHaveTextContent('GECOL / HLC counts');
+    expect(await screen.findByTestId('settings-section-data-counts')).toHaveTextContent('Grid power / Optical fiber counts');
     expect(await screen.findByTestId('ghc-gecol-total')).toHaveTextContent('5');
     expect(screen.getByTestId('ghc-gecol-pr')).toHaveTextContent('3');
     expect(screen.getByTestId('ghc-hlc-linked')).toHaveTextContent('2');

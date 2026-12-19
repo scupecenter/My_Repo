@@ -17,7 +17,7 @@ describe('Dashboard ops: power and fiber readiness card (0.15.201, item 4)', () 
     dashPage();
     // the first render of the whole Dashboard is slow under CI load (1000 ms default is not enough)
     const card = await screen.findByTestId('dash-ops-readiness', {}, { timeout: 8000 });
-    expect(card).toHaveTextContent('Power and fiber readiness');
+    expect(card).toHaveTextContent('Grid power and Optical fiber readiness');
     expect(screen.getByTestId('dash-gecol-in-scope')).toHaveTextContent('18');
     expect(screen.getByTestId('dash-gecol-done')).toHaveTextContent('9');
     expect(screen.getByTestId('dash-gecol-no-record')).toHaveTextContent('2');
