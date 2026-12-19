@@ -15,17 +15,19 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
   **When** it is uploaded
   **Then** these fields are stored as metadata and drawn visibly on the image: site ID, name, address, registered coordinates, device GPS, date and time, engineer, and task.
 - The v1 API accepts and stores these fields on upload.
+- **Built (migration 7221):** the in-app camera sends the form field `stamp` (JSON: site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task; checked by `media/photo-stamp.ts`, a bad stamp is a 422). It is stored with the photo (`snag_photos.stamp_meta`, new `document_files.stamp_meta`, plus `burned_in`) and drawn on a band at the bottom of JPEG and PNG images (EXIF kept; the capture date is read from the original bytes first). The stored and hashed file is the stamped one. Snag photos and document photo slots. If the image cannot be drawn on (other format, too large after drawing) the metadata is stored with `burned_in: false`. Field screen: the camera builds the stamp; the field outbox keeps it until sent.
 
 ## MB-03 Geofence flag
 - **Given** a photo whose device GPS is more than 300 m from the site's registered coordinates (the distance is configurable)
   **When** it is uploaded
   **Then** it is accepted with the flag "outside geofence" for the reviewer.
+- **Built (migration 7220), snag fix photos:** the upload writes `snag_photos.distance_m`, `geofence_result` (inside, outside, no_gps) and `geofence_radius_m`. The photo point is the device point of the in-app camera, else the GPS point inside the file. The radius is the setting `qc.geofence_radius_m` (default 300 m, 50 to 5000; Settings > Documents > Media > Photo proof; `geofence_radius_m` in `/settings/documents-qc`; a change needs a reason and is audited). A photo without a point, or a site without coordinates, is `no_gps`. The photo is never refused for distance; the snag list shows the chip "Outside geofence".
 
 ## MB-04 Proof tasks need the in-app camera
 - **Given** a proof slot (MOS proof on B8, B9 and D5, and QC fix photos)
-  **When** a file without the in-app camera signature is uploaded once the mobile app is live
+  **When** a file without the in-app camera signature is uploaded while the admin switch `qc.require_in_app_camera` is on (default false, meant to stay off until the mobile app is live)
   **Then** it is refused.
-  **And** before the mobile app is live, the web upload is allowed. The switch is an admin setting.
+  **And** while the switch is off, the web upload is allowed.
   - ASSUMPTION: this admin setting and the web upload until go-live.
 
 ## MB-05 Offline capture
