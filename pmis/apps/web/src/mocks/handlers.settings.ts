@@ -734,6 +734,8 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
 type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
 const MPA_SYSTEM_CONTRACT = 5072;
+let mpPackages: { key: string; kind: string; name_en: string; name_ar: string | null; version: string; enabled: boolean; register_key: string | null; installed_at: string }[] = [];
+let mpPackagesVersion = 0;
 let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
 let mpaReqs: MpaReq[] = [];
 let mpaRels: MpaRel[] = [];
@@ -2572,6 +2574,23 @@ export const settingsHandlers = [
     return HttpResponse.json(TD(), tag(TD().version));
   }),
   // 0.15.5073 (FT-32 PART 2, migrations 9401 and 9402): the approval workflow and the release records of the App Marketplace.
+  http.get(`${B}/settings/marketplace/packages`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: mpPackages, version: mpPackagesVersion }); }),
+  http.post(`${B}/settings/marketplace/packages/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Valid package; ready to install.' }); }),
+  http.post(`${B}/settings/marketplace/packages/install`, () => { const g = needAdmin(); if (g) return g;
+    mpPackages = [{ key: 'demo-pack', kind: 'language_pack', name_en: 'Demo pack', name_ar: null, version: '1.0.0',
+      enabled: true, register_key: null, installed_at: new Date().toISOString() }];
+    mpPackagesVersion += 1;
+    return HttpResponse.json({ installed: mpPackages[0], version: mpPackagesVersion }); }),
+  http.put(`${B}/settings/marketplace/packages/:key/enabled`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: boolean };
+    mpPackages = mpPackages.map((x) => x.key === params.key ? { ...x, enabled: b.enabled === true } : x);
+    mpPackagesVersion += 1;
+    return HttpResponse.json({ key: String(params.key), enabled: b.enabled === true, version: mpPackagesVersion }); }),
+  http.delete(`${B}/settings/marketplace/packages/:key`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    mpPackages = mpPackages.filter((x) => x.key !== params.key); mpPackagesVersion += 1;
+    return HttpResponse.json({ key: String(params.key), wiped: true, version: mpPackagesVersion }); }),
   http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
   http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -3422,3 +3441,4 @@ function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: s
   return SEC_LOG.filter((e) => (!ev.length || ev.includes(e.event)) && (!out || e.outcome === out) && (!from || e.at >= from) && (!to || e.at <= to)
     && (!q || `${e.user?.display_name ?? ''} ${e.user?.employee_id ?? ''} ${e.identifier_masked ?? ''} ${e.request_id ?? ''}`.toLowerCase().includes(q)));
 }
+

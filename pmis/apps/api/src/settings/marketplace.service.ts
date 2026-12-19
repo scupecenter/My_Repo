@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
@@ -8,7 +9,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { MODULES } from '../permissions/catalogue';
 
-type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch';
+type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';
 /** on: live for everyone; restricted: live but grants limit who may use it; off: not live. */
 type CardState = 'on' | 'off' | 'restricted';
 /** The right the owning route checks, as a code the web names in words: a permission grid cell, or the System Admin bar. */
@@ -246,6 +247,21 @@ export class MarketplaceService {
       version: killVersion, ...BUILT_IN, last_change: null, actions: null, ...extras('system_admin', null, false, [], false),
     });
 
+    // 6. Installed packages (install from file): the registry setting is their owner; a custom-register
+    // package also appears above as its register card once created.
+    for (const pkg of (await this.packages()).items) {
+      cards.push({
+        key: `package:${pkg.key}`, kind: 'package', name_en: pkg.name_en, name_ar: pkg.name_ar,
+        summary_en: `Installed from file, version ${pkg.version} (${pkg.kind}).`,
+        summary_ar: `مثبت من ملف، الإصدار ${pkg.version} (${pkg.kind}).`,
+        state: pkg.enabled ? 'on' : 'off', gated: false, switchable: true,
+        settings_link: '/admin/settings/screens/marketplace', can_edit: sysAdmin, owner_right: 'system_admin',
+        audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', version: null,
+        compat_en: 'Installed package; no code runs from the file.', compat_ar: 'حزمة مثبتة؛ لا كود يعمل من الملف.',
+        last_change: null, actions: null, ...extras('system_admin', null, false, [], false),
+      });
+    }
+
     // The last change of every card with an owner that writes audit: one query over the audit log (the owning routes already write the rows).
     const registerKeys = custom.map((r) => r.register_key);
     if (registerKeys.length || SETTING_AUDIT_KEYS.length) {
@@ -298,4 +314,147 @@ export class MarketplaceService {
       SELECT admin_save_external_suspended(${b.suspended}::boolean, ${b.reason}::text, ${version}::int) AS j`);
     return { ...rows[0]!.j, can_edit: true };
   }
+  // ---- Install from file (activation): a signed-by-checksum JSON package, no code runs from it ----
+  private async packages(): Promise<{ items: PackageRecord[]; version: number }> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>`SELECT marketplace_packages_json() AS j`;
+      return rows[0]?.j ?? { items: [], version: 0 };
+    } catch { return { items: [], version: 0 }; }
+  }
+  private async savePackages(items: PackageRecord[], reason: string, version: number): Promise<{ items: PackageRecord[]; version: number }> {
+    const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>(Prisma.sql`
+      SELECT admin_save_marketplace_packages(${JSON.stringify(items)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** POST /settings/marketplace/packages/test - verify a package file without installing it. */
+  async testPackage(file: { buffer: Buffer; size: number } | undefined) {
+    await this.requireSystemAdmin();
+    const pkg = parsePackage(file);
+    const existing = (await this.packages()).items.find((x) => x.key === pkg.key);
+    return { ok: true, key: pkg.key, kind: pkg.kind, name_en: pkg.name_en, name_ar: pkg.name_ar, version: pkg.version,
+      already_installed: Boolean(existing), detail: existing ? 'Valid package; it is already installed and installing replaces it.' : 'Valid package; ready to install.' };
+  }
+
+  /** POST /settings/marketplace/packages/install - install from file, actually creating its part. */
+  async installPackage(file: { buffer: Buffer; size: number } | undefined, raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const pkg = parsePackage(file);
+    const reg = await this.packages();
+    let registerKey: string | null = reg.items.find((x) => x.key === pkg.key)?.register_key ?? null;
+    if (pkg.kind === 'custom_register' && !registerKey) {
+      const made = await this.db.tx.$queryRaw<{ r: { register_key?: string } }[]>(Prisma.sql`
+        SELECT admin_register_create(${pkg.payload.name_en}::text, ${pkg.payload.name_ar ?? null}::text,
+          ${pkg.payload.site_scoped}::boolean, ${pkg.payload.multiple_per_site}::boolean, ${b.reason}::text) AS r`);
+      registerKey = made[0]?.r.register_key ?? null;
+      if (!registerKey) throw new ProblemException(500, 'internal_error', { detail: 'The package register was not created.' });
+    }
+    const record: PackageRecord = { key: pkg.key, kind: pkg.kind, name_en: pkg.name_en, name_ar: pkg.name_ar,
+      version: pkg.version, enabled: true, register_key: registerKey, payload: pkg.payload,
+      installed_at: new Date().toISOString() };
+    const items = [...reg.items.filter((x) => x.key !== pkg.key), record];
+    const saved = await this.savePackages(items, b.reason, reg.version);
+    return { installed: record, version: saved.version };
+  }
+
+  /** GET /settings/marketplace/packages */
+  async listPackages() {
+    await this.requireSystemAdmin();
+    const reg = await this.packages();
+    return { items: reg.items.map(({ payload, ...rest }) => rest), version: reg.version };
+  }
+
+  /** PUT /settings/marketplace/packages/:key/enabled - enable or disable an installed package. */
+  async setPackageEnabled(key: string, raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const reg = await this.packages();
+    const pkg = reg.items.find((x) => x.key === key);
+    if (!pkg) throw new ProblemException(404, 'not_found', { detail: 'This package is not installed.' });
+    if (pkg.kind === 'custom_register' && pkg.register_key) {
+      await this.db.tx.$queryRaw(Prisma.sql`
+        SELECT admin_register_update(${pkg.register_key}::text, ${JSON.stringify({ is_active: b.enabled })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
+    }
+    const items = reg.items.map((x) => x.key === key ? { ...x, enabled: b.enabled } : x);
+    const saved = await this.savePackages(items, b.reason, reg.version);
+    return { key, enabled: b.enabled, version: saved.version };
+  }
+
+  /** DELETE /settings/marketplace/packages/:key - wipe the package; register data is kept, hidden. */
+  async wipePackage(key: string, raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const reg = await this.packages();
+    const pkg = reg.items.find((x) => x.key === key);
+    if (!pkg) throw new ProblemException(404, 'not_found', { detail: 'This package is not installed.' });
+    if (pkg.kind === 'custom_register' && pkg.register_key) {
+      await this.db.tx.$queryRaw(Prisma.sql`
+        SELECT admin_register_update(${pkg.register_key}::text, ${JSON.stringify({ is_active: false })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
+    }
+    const saved = await this.savePackages(reg.items.filter((x) => x.key !== key), b.reason, reg.version);
+    return { key, wiped: true, version: saved.version };
+  }
+
+  /** GET /settings/marketplace/packages/:key/translations - the live language pack, while enabled. */
+  async packageTranslations(key: string) {
+    const reg = await this.packages();
+    const pkg = reg.items.find((x) => x.key === key && x.kind === 'language_pack' && x.enabled);
+    if (!pkg) throw new ProblemException(404, 'not_found', { detail: 'This language pack is not installed or is off.' });
+    return { code: pkg.payload.code, name: pkg.payload.name, dir: pkg.payload.dir, translations: pkg.payload.translations };
+  }
 }
+
+interface PackageRecord {
+  key: string; kind: 'custom_register' | 'language_pack'; name_en: string; name_ar: string | null;
+  version: string; enabled: boolean; register_key: string | null;
+  payload: Record<string, any>; installed_at: string;
+}
+
+const packageSchema = z.object({
+  format: z.literal('sham-package/1'),
+  key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/),
+  kind: z.enum(['custom_register', 'language_pack']),
+  name_en: z.string().trim().min(2).max(120),
+  name_ar: z.string().trim().min(2).max(120).nullable().optional(),
+  version: z.string().trim().regex(/^\d+\.\d+\.\d+$/),
+  payload: z.record(z.string(), z.unknown()),
+  checksum: z.string().trim().regex(/^[0-9a-f]{64}$/),
+}).strict();
+
+/** Canonical JSON (sorted keys) so the checksum in the file matches the payload bytes. */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+}
+
+/** Parse and verify an uploaded package file. No code in a package is ever executed. */
+export function parsePackage(file: { buffer: Buffer; size: number } | undefined) {
+  if (!file?.buffer?.length) throw new ProblemException(422, 'validation_failed', { detail: 'Choose a package file (.json).' });
+  if (file.size > 5 * 1024 * 1024) throw new ProblemException(413, 'validation_failed', { detail: 'The package file is larger than 5 MB.' });
+  let raw: unknown;
+  try { raw = JSON.parse(file.buffer.toString('utf8')); }
+  catch { throw new ProblemException(422, 'validation_failed', { detail: 'The package file is not valid JSON.' }); }
+  const pkg = parse(packageSchema, raw);
+  const actual = createHash('sha256').update(canonicalJson(pkg.payload), 'utf8').digest('hex');
+  if (actual !== pkg.checksum) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The package checksum does not match its payload; the file was refused.' });
+  }
+  if (pkg.kind === 'custom_register') {
+    const p = parse(z.object({
+      name_en: z.string().trim().min(2).max(80), name_ar: z.string().trim().min(2).max(80).nullable().optional(),
+      site_scoped: z.boolean().default(true), multiple_per_site: z.boolean().default(true),
+    }).strict(), pkg.payload);
+    return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
+  }
+  const p = parse(z.object({
+    code: z.string().trim().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/),
+    name: z.string().trim().min(2).max(80), dir: z.enum(['ltr', 'rtl']).default('ltr'),
+    translations: z.record(z.string().max(200), z.string().max(2000)),
+  }).strict(), pkg.payload);
+  const count = Object.keys(p.translations).length;
+  if (count === 0 || count > 20000) throw new ProblemException(422, 'validation_failed', { detail: 'A language pack needs from 1 to 20000 translations.' });
+  return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
+

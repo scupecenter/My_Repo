@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { MarketplaceService } from './marketplace.service';
@@ -25,6 +27,30 @@ export class MarketplaceController {
     return r;
   }
 
+  @Post('marketplace/packages/test')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, parts: 8 } }))
+  testPackage(@UploadedFile() file: { buffer: Buffer; size: number } | undefined) { return this.svc.testPackage(file); }
+
+  @Post('marketplace/packages/install')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, parts: 8 } }))
+  installPackage(@UploadedFile() file: { buffer: Buffer; size: number } | undefined, @Body() body: unknown) {
+    return this.svc.installPackage(file, body);
+  }
+
+  @Get('marketplace/packages')
+  listPackages() { return this.svc.listPackages(); }
+
+  @Put('marketplace/packages/:key/enabled')
+  setPackageEnabled(@Param('key') key: string, @Body() body: unknown) { return this.svc.setPackageEnabled(key, body); }
+
+  @Delete('marketplace/packages/:key')
+  wipePackage(@Param('key') key: string, @Body() body: unknown) { return this.svc.wipePackage(key, body); }
+
+  @Get('marketplace/packages/:key/translations')
+  packageTranslations(@Param('key') key: string) { return this.svc.packageTranslations(key); }
+
   @Put('marketplace/external-suspended')
   async setExternalSuspended(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.setExternalSuspended(ifMatch, body);
@@ -32,3 +58,4 @@ export class MarketplaceController {
     return r;
   }
 }
+

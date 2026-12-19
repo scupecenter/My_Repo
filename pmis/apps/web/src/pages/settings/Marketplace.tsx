@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister } from '@/api/customRegisters';
 import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
-import { useMarketplace, useSetExternalSuspended, type MarketplaceCard } from '@/api/marketplace';
+import { useInstallPackage, useMarketplace, usePackages, useSetExternalSuspended, useSetPackageEnabled, useTestPackage, useWipePackage, type MarketplaceCard } from '@/api/marketplace';
 import { useOutbound, useSetOutboundEnabled } from '@/api/outbound';
 import { useSaveUiFeatures, useUiFeaturesSetting, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
@@ -13,7 +13,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch'] as const;
+const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch', 'package'] as const;
 const STATES = ['on', 'off', 'restricted'] as const;
 
 /**
@@ -197,6 +197,7 @@ export function Marketplace() {
             <button key={s} type="button" className={`btn px-2 py-1 text-xs ${state === s ? 'btn-accent' : ''}`} data-testid={`mp-state-${s}`} onClick={() => setState(s)}>{t(`marketplace.state_${s}`)}</button>
           ))}
         </div>
+        <InstallFromFile />
         <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, restricted: q.data.counts.restricted, total: q.data.counts.total })}</p>
         <KillSwitch suspended={q.data.external_suspended.suspended} version={q.data.external_suspended.version} canEdit={q.data.external_suspended.can_edit} />
       </section>
@@ -249,6 +250,59 @@ export function Marketplace() {
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+
+/** Install from file: choose a package file, test it, install it, then enable, disable or wipe it. */
+function InstallFromFile() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = usePackages();
+  const test = useTestPackage();
+  const install = useInstallPackage();
+  const toggle = useSetPackageEnabled();
+  const wipe = useWipePackage();
+  const [file, setFile] = useState<File | null>(null);
+  const [reason, setReason] = useState('');
+  const [result, setResult] = useState<string | null>(null);
+  const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="mp-install-file">
+      <div><h3 className="font-semibold">{t('marketplace.pkg_title')}</h3>
+      <p className="text-sm text-mute">{t('marketplace.pkg_note')}</p></div>
+      <label className="block text-sm">{t('marketplace.pkg_file')}
+        <input className="input mt-1 w-full" type="file" accept=".json,application/json" data-testid="mp-pkg-file"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      </label>
+      <label className="block text-sm">{t('marketplace.pkg_reason')}
+        <input className="input mt-1 w-full" data-testid="mp-pkg-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {result && <p className="text-sm" data-testid="mp-pkg-result">{result}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="mp-pkg-test" disabled={!file || test.isPending}
+          onClick={() => file && test.mutate(file, { onSuccess: (r) => setResult(r.detail), onError: err })}>{t('marketplace.pkg_test')}</button>
+        <button type="button" className="btn btn-accent" data-testid="mp-pkg-install"
+          disabled={!file || install.isPending || reason.trim().length < 3}
+          onClick={() => file && install.mutate({ file, reason },
+            { onSuccess: () => { setResult(t('marketplace.pkg_installed')); toast(t('settings.audited')); }, onError: err })}>
+          {t('marketplace.pkg_install')}</button>
+      </div>
+      {(q.data?.items ?? []).map((pkg) => (
+        <div key={pkg.key} className="flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-sm" data-testid={`mp-pkg-${pkg.key}`}>
+          <span className="font-semibold">{pkg.name_en}</span>
+          <span className="font-mono text-xs">{pkg.key} {pkg.version} {pkg.kind}</span>
+          <span className="chip bg-card2 text-mute">{t(pkg.enabled ? 'marketplace.on' : 'marketplace.off')}</span>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-pkg-toggle-${pkg.key}`}
+            disabled={toggle.isPending || reason.trim().length < 3}
+            onClick={() => toggle.mutate({ key: pkg.key, enabled: !pkg.enabled, reason }, { onError: err })}>
+            {t(pkg.enabled ? 'marketplace.turn_off' : 'marketplace.turn_on')}</button>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-pkg-wipe-${pkg.key}`}
+            disabled={wipe.isPending || reason.trim().length < 3}
+            onClick={() => wipe.mutate({ key: pkg.key, reason }, { onError: err })}>{t('marketplace.pkg_wipe')}</button>
+        </div>
+      ))}
     </div>
   );
 }

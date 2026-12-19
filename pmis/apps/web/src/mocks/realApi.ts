@@ -589,6 +589,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/marketplace/external-suspended'],
   ['put', '/settings/marketplace/external-suspended'],
   // Contract 0.15.5073 (migrations 9401 and 9402; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
+  ['post', '/settings/marketplace/packages/test'],
+  ['post', '/settings/marketplace/packages/install'],
+  ['get', '/settings/marketplace/packages'],
+  ['put', '/settings/marketplace/packages/:key/enabled'],
+  ['delete', '/settings/marketplace/packages/:key'],
+  ['get', '/settings/marketplace/packages/:key/translations'],
   ['get', '/settings/marketplace/approvals'],
   ['put', '/settings/marketplace/approvals'],
   ['get', '/settings/marketplace/requests'],
@@ -1225,3 +1231,4 @@ export function notAvailableHandlers(on = HYBRID, routes: typeof NOT_AVAILABLE =
     ),
   );
 }
+
