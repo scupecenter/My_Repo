@@ -117,28 +117,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 964, "mirrors": 963, "models": 236, "enums": 35, "paths": 1930, "operations": 2426, "apiDirs": 128, "webPages": 443, "apiTests": 799, "webTests": 683} -->
-| Fact | Value on 2026-12-17 | Recount |
+<!-- architecture-snapshot: {"migrations": 978, "mirrors": 977, "models": 237, "enums": 35, "paths": 1937, "operations": 2439, "apiDirs": 128, "webPages": 446, "apiTests": 807, "webTests": 689} -->
+| Fact | Value on 2026-12-19 | Recount |
 |---|---|---|
-| Prisma migrations | 964 folders, highest `12309` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 963 files, highest `12309` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 236 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1930 and 2426 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 443 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 799 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 683 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
-<!-- architecture-snapshot: {"migrations": 977, "mirrors": 976, "models": 237, "enums": 35, "paths": 1930, "operations": 2431, "apiDirs": 128, "webPages": 446, "apiTests": 805, "webTests": 688} -->
-| Fact | Value on 2026-12-17 | Recount |
-|---|---|---|
-| Prisma migrations | 977 folders, highest `12311` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 976 files, highest `12311` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 978 folders, highest `12311` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 977 files, highest `12311` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1930 and 2431 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 1937 and 2439 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 446 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 805 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 688 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 807 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 689 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
