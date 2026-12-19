@@ -53,7 +53,7 @@ export const useSetSignoffSetting = () => {
   });
 };
 
-/** Trust core (12310): lifecycle without erasure, independent verification, scoped policy, evidence, key purposes. */
+/** Trust core (12312): lifecycle without erasure, independent verification, scoped policy, evidence, key purposes. */
 interface TrustPolicyView {
   policy: Record<string, unknown>;
   activation?: Record<string, unknown> | null;

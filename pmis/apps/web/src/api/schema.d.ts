@@ -42362,316 +42362,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/trust/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Conditional trust slices status
-         * @description 0.15.12524. The key registry by purpose with rotation alerts and the
-         *     key-provider, verifiable-credential and OAuth service settings. Every
-         *     slice is off or inert until its condition is imposed in settings; no
-         *     private key material and no client secret or hash is ever returned.
-         */
-        get: operations["trustStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/keys/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a trust key
-         * @description 0.15.12524. Revokes the active key of a purpose, or marks it
-         *     compromised. A revoked key keeps verifying through the verify-only
-         *     overlap when verify_days is given; a compromised key never verifies.
-         */
-        post: operations["trustRevokeKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/oauth/clients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create an OAuth service client
-         * @description 0.15.12524. Creates a scoped client-credentials service client while
-         *     the OAuth service slice is on. The secret is shown once; only its
-         *     hash is stored, and the hash is never read back through the app role.
-         */
-        post: operations["trustCreateOAuthClient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/oauth/token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * OAuth client-credentials token
-         * @description 0.15.12524. Public door. Exchanges a service client id and secret
-         *     for a scoped, short-lived token while the OAuth service slice is on;
-         *     refused while it is off, for a revoked or unknown client, a bad
-         *     secret, or a scope the client was not granted.
-         */
-        post: operations["trustOAuthToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/devices/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a mobile device
-         * @description 0.15.12524. Revokes a mobile device; its sealed offline queue must
-         *     be wiped on next contact and the wipe reported back.
-         */
-        post: operations["trustRevokeDevice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/devices/wipe-report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report a revoked device queue wipe
-         * @description 0.15.12524. Records how many sealed-queue entries and actions a
-         *     revoked device wiped. A device that is not revoked answers 404.
-         */
-        post: operations["trustDeviceWipeReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/trust/key-provider/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/pmo-ledger/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-ledger/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-ledger/accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-ledger/allocations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-ledger/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
-        post: operations["trustRegisterKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
     "/documents/signoffs": {
         parameters: {
             query?: never;
@@ -42707,7 +42397,7 @@ export interface paths {
         put?: never;
         /**
          * Void, supersede or expire a sign-off (a new row, never erasure)
-         * @description 12310. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.
+         * @description 12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.
          */
         post: operations["lifecycleSignoff"];
         delete?: never;
@@ -42736,8 +42426,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents/signoffs/{signoff_id}/
-    "/documents/signoffs/{signoff_id}/
+    "/documents/signoffs/{signoff_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the signed copy (a PDF)
+         * @description 0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
+         */
+        get: operations["downloadSignoffCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/{signoff_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Independently verify a frozen signed copy (SHA-256, state, assurance floor)
+         * @description 12312. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).
+         */
+        get: operations["verifySignoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/trust/evidence": {
         parameters: {
             query?: never;
@@ -42805,12 +42533,12 @@ export interface paths {
         };
         /**
          * The effective scoped assurance policy, with its visible source
-         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         * @description 12312. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
          */
         get: operations["getTrustPolicy"];
         /**
          * Append a scoped assurance policy row (System Admin, step-up, reason)
-         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
+         * @description 12312. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
          */
         put: operations["putTrustPolicy"];
         post?: never;
@@ -42827,16 +42555,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
         /**
-         * The effective scoped assurance policy, with its visible source
-         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         * Save trust activation settings (System Admin, step-up, reason)
+         * @description 12312 trust activation over trust.settings; evidence and policy history are never erased.
          */
-        get: operations["getTrustPolicy"];
-        /**
-         * Append a scoped assurance policy row (System Admin, step-up, reason)
-         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
-         */
-        put: operations["putTrustPolicy"];
+        put: operations["putTrustActivation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -42851,17 +42575,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * The effective scoped assurance policy, with its visible source
-         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         * Live trust chain and policy test
+         * @description 12312 live server-side test of the trust evidence chain, the effective policy and the activation state.
          */
-        get: operations["getTrustPolicy"];
-        /**
-         * Append a scoped assurance policy row (System Admin, step-up, reason)
-         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
-         */
-        put: operations["putTrustPolicy"];
-        post?: never;
+        post: operations["testTrustActivation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42875,17 +42595,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * The effective scoped assurance policy, with its visible source
-         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         * Wipe trust activation to inert defaults and deactivate
+         * @description 12312 wipe of trust activation to the inert defaults through the audited door; evidence and policy history are never erased.
          */
-        get: operations["getTrustPolicy"];
-        /**
-         * Append a scoped assurance policy row (System Admin, step-up, reason)
-         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
-         */
-        put: operations["putTrustPolicy"];
-        post?: never;
+        post: operations["wipeTrustActivation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42903,7 +42619,7 @@ export interface paths {
         put?: never;
         /**
          * Grant a visible, second-approved, expiring trust exception
-         * @description 12310. An expired exception never passes; an exception waives a level, never repairs invalid evidence.
+         * @description 12312. An expired exception never passes; an exception waives a level, never repairs invalid evidence.
          */
         post: operations["postTrustException"];
         delete?: never;
@@ -42939,17 +42655,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The separated key-purpose register (purposes and status only, no key material) */
-        get: operations["listTrustKeyPurposes"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Set one separated key purpose status (System Admin, step-up, reason)
+         * @description 12312. Changes only the purpose status in the separated register; no key material, private or public, is entered or returned.
+         */
+        post: operations["setTrustKeyPurposeStatus"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -46837,7 +46555,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "feature_off" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -47307,7 +47025,7 @@ export interface components {
          * @description `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
          * @enum {string}
          */
-        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log";
+        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "comment" | "recommend" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log" | "sign_documents";
         /**
          * @description Ordered; each includes the lower ones. Decides matrix eligibility (ADR 0003 §2). Since 0.6.1 `entry` = L1 (Data Entry) and `approve` = L2
          *     (Data Reviewer & Approver); `review` (the old middle level) is folded into `approve`: it is still accepted on input and is stored and returned
@@ -59745,6 +59463,89 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        SignoffView: {
+            enabled: boolean;
+            /** @enum {integer} */
+            steps: 1 | 2;
+        };
+        SignoffSetting: {
+            enabled: boolean;
+            /** @enum {integer} */
+            steps: 1 | 2;
+            /** @enum {string} */
+            corner: "bottom_right" | "bottom_left";
+            /** @enum {string} */
+            page: "first" | "last";
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
+        };
+        SignoffSettingPut: {
+            reason: string;
+            enabled: boolean;
+            /** @enum {integer} */
+            steps: 1 | 2;
+            /** @enum {string} */
+            corner: "bottom_right" | "bottom_left";
+            /** @enum {string} */
+            page: "first" | "last";
+        };
+        SignoffSignInput: {
+            /** @enum {string} */
+            doc_kind: "file" | "generated";
+            /** Format: uuid */
+            doc_ref: string;
+            /** @enum {integer} */
+            level: 1 | 2;
+            /** Format: date-time */
+            expires_at?: string;
+        };
+        SignoffRevokeInput: {
+            /** Format: uuid */
+            signoff_id: string;
+            reason: string;
+        };
+        Signoff: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            event: "sign" | "revoke" | "void" | "supersede" | "expire";
+            /** @enum {integer} */
+            level: 1 | 2;
+            /** Format: uuid */
+            revokes_id: string | null;
+            signer_name: string;
+            signer_employee_id: string | null;
+            reason: string | null;
+            /** @enum {string|null} */
+            copy_kind: "stamped" | "certificate" | null;
+            /** Format: date-time */
+            created_at: string;
+            assurance: number;
+            frozen_sha256: string | null;
+            /** Format: uuid */
+            target_id: string | null;
+            policy_source: Record<string, never>;
+            state: string;
+        };
+        SignoffList: {
+            enabled: boolean;
+            /** @enum {integer} */
+            steps?: 1 | 2;
+            can_sign?: boolean;
+            current?: boolean;
+            /** @enum {integer|null} */
+            next_level?: 1 | 2 | null;
+            signoffs?: (components["schemas"]["Signoff"] & {
+                revoked: boolean;
+                may_revoke: boolean;
+            })[];
         };
         SigninBlock: {
             /** @description True while new local sign-ins are paused for everyone except a System Admin. */
@@ -145793,192 +145594,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    trustCreateOAuthClient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustOAuthClientInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustOAuthClientCreated"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustDeviceWipeReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustDeviceWipeReportInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustDeviceWipeReported"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustOAuthToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustOAuthTokenInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustOAuthToken"];
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustRegisterKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustKeyRegisterInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustKeyRecord"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustRevokeDevice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustDeviceRevokeInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustDeviceRevoked"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustRevokeKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrustKeyRevokeInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustKeyRevoked"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    trustStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrustStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-
     getDocumentSignoffSetting: {
         parameters: {
             query?: never;
@@ -146155,11 +145770,14 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
-                    scope_key: string;
-                    waived_to_assurance: number;
+                    kind: "exception" | "override";
+                    /** @enum {string} */
+                    doc_kind?: "file" | "generated";
                     /** Format: uuid */
-                    second_approver: string;
+                    doc_ref?: string;
+                    scope?: Record<string, never>;
+                    /** Format: uuid */
+                    second_approver_id: string;
                     /** Format: date-time */
                     expires_at: string;
                     reason: string;
@@ -146187,14 +145805,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
-                    scope_key: string;
+                    entity_key?: string | null;
+                    project_key?: string | null;
+                    doc_type_code?: string | null;
+                    role_code?: string | null;
                     assurance: number;
                     /** @enum {string} */
-                    requirement: "mandatory" | "optional" | "conditional" | "off";
+                    requirement: "mandatory" | "optional" | "conditional";
                     enabled: boolean;
-                    channels: string[];
+                    allow_exception: boolean;
+                    allow_override: boolean;
+                    exception_max_days: number;
+                    second_approver_required: boolean;
                     settings: Record<string, never>;
                     reason: string;
                 };
@@ -146324,6 +145946,172 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+
+    downloadSignoffCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signoff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    verifySignoff: {
+        parameters: {
+            query?: {
+                presented_sha256?: string;
+                /** @enum {string} */
+                esign_valid?: "true" | "false";
+                floor?: number;
+            };
+            header?: never;
+            path: {
+                signoff_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putTrustActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    version?: number;
+                    enabled?: boolean;
+                    evidence_retention_days?: number;
+                    anchor_period_days?: number;
+                    verify_public?: boolean;
+                    exception_max_days?: number;
+                    channels?: {
+                        in_app?: boolean;
+                        email?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The saved activation state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain, policy and activation verdicts with the server test time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    wipeTrustActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The inert activation state, wiped and deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setTrustKeyPurposeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: string;
+                    /** @enum {string} */
+                    status: "active" | "verify_only" | "revoked" | "compromised" | "disabled";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated key purpose. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

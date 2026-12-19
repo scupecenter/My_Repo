@@ -5,7 +5,7 @@ import {
 } from '../src/signoff/trust';
 
 /**
- * Trust core acceptance (migration 12310, items 1,2,3,5,9,18,23 + steering 10). Every recorded negative:
+ * Trust core acceptance (migration 12312, items 1,2,3,5,9,18,23 + steering 10). Every recorded negative:
  * expired exception never passes, override never flips invalid/terminal evidence, assurance-0 mark opens no
  * mandatory gate, one changed character fails frozen-copy verification, tampered evidence export breaks the
  * chain, rotating one key purpose touches no other, trust events are catalogued once with mandatory kinds.

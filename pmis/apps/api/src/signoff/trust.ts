@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Trust core (migration 12310, items 1, 2, 3, 5, 9, 18, 23 and Steering 10).
+ * Trust core (migration 12312, items 1, 2, 3, 5, 9, 18, 23 and Steering 10).
  * One policy and one evidence register; key purposes stay separate and are
  * described by status only here -- no key material ever enters this module,
- * the policy table or the evidence log. The SQL doors in 12310 mirror these
+ * the policy table or the evidence log. The SQL doors in 12312 mirror these
  * pure rules so the database, not only the API, fails closed.
  */
 export type Assurance = 0 | 1 | 2 | 3;
@@ -155,7 +155,7 @@ export interface EvidenceEntry {
   source_sha256: string | null;
   copy_sha256: string | null;
   payload: Record<string, unknown>;
-  /** Canonical payload text as stored by SQL (12310); preferred when present. */
+  /** Canonical payload text as stored by SQL (12312); preferred when present. */
   payload_text?: string;
   prev_hash: string;
   entry_hash: string;

@@ -1,9 +1,9 @@
--- 12310_trust_core: the trust core over document sign-off (1453) and the 0555 markers.
+-- 12312_trust_core: the trust core over document sign-off (1453) and the 0555 markers.
 -- Items 1, 2, 3, 5, 9, 18, 23 and Steering 10. One assurance policy and one evidence
 -- register; key purposes stay separate and are described by status only (no key
 -- material is stored anywhere here). Numbered above the current main maximum
 -- (12309) so it does not collide when this carrier is restacked.
--- Mirror: db/sql/12310_trust_core.sql (kept byte-identical).
+-- Mirror: db/sql/12312_trust_core.sql (kept byte-identical).
 --
 --   1. trust_key_purposes + insert-only status events: purpose, owner, status.
 --   2. trust_assurance_policies: scoped by entity/project/doc type/role, visible
@@ -29,7 +29,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- ---------------------------------------------------------------- settings
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('trust.settings', '{"version": 0, "evidence_retention_days": 3650, "anchor_period_days": 1, "verify_public": false, "channels": {"in_app": true, "email": false}, "exception_max_days": 30}'::jsonb,
-        'Trust core settings (12310): evidence retention and anchoring, public verification, notification channels, exception bound. Changed only through admin_save_trust_settings.', now())
+        'Trust core settings (12312): evidence retention and anchoring, public verification, notification channels, exception bound. Changed only through admin_save_trust_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DROP TRIGGER IF EXISTS b_settings_trust ON settings;
@@ -67,7 +67,7 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   nxt := (p_config - 'version') || jsonb_build_object('version', v + 1);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('trust.settings', nxt, 'Trust core settings (12310).', public.app_actor(), now())
+  VALUES ('trust.settings', nxt, 'Trust core settings (12312).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('trust_settings_update', 'setting', 'trust.settings', cur - 'version', nxt - 'version', btrim(p_reason));
   RETURN nxt;
@@ -98,7 +98,7 @@ INSERT INTO trust_key_purposes (purpose, owner_module, description) VALUES
   ('qr_verify', 'documents', 'Signed verification QR payloads; separate from sign-off.')
 ON CONFLICT (purpose) DO NOTHING;
 INSERT INTO trust_key_purpose_events (purpose, status, reason)
-SELECT purpose, 'active', 'seeded by 12310' FROM trust_key_purposes p
+SELECT purpose, 'active', 'seeded by 12312' FROM trust_key_purposes p
 WHERE NOT EXISTS (SELECT 1 FROM trust_key_purpose_events e WHERE e.purpose = p.purpose);
 
 CREATE OR REPLACE FUNCTION trust_key_purposes_list() RETURNS jsonb
@@ -268,7 +268,7 @@ CREATE TABLE IF NOT EXISTS trust_assurance_policies (
   CHECK (requirement <> 'mandatory' OR assurance >= 1)
 );
 INSERT INTO trust_assurance_policies (requirement, assurance, reason)
-SELECT 'optional', 1, 'seeded global default by 12310'
+SELECT 'optional', 1, 'seeded global default by 12312'
 WHERE NOT EXISTS (SELECT 1 FROM trust_assurance_policies);
 
 CREATE TABLE IF NOT EXISTS trust_exceptions (
@@ -580,6 +580,7 @@ CREATE OR REPLACE FUNCTION document_signoffs_audit() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE ev text; subj record;
 BEGIN
+  -- grant-gate: trigger-only audit writer; the guarded document_signoffs insert is the caller check.
   ev := CASE NEW.event WHEN 'sign' THEN 'signed' WHEN 'revoke' THEN 'revoked'
                        WHEN 'void' THEN 'voided' WHEN 'supersede' THEN 'superseded' ELSE 'expired' END;
   INSERT INTO public.trust_evidence_log (event_type, doc_kind, doc_ref, signoff_id, actor_id, region_id,

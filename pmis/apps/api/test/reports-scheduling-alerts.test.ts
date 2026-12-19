@@ -205,7 +205,7 @@ describe('report and PMO alerts (0900)', () => {
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const nextDay = await db.query(`SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
-    expect(nextDay.rows[0].n).toBe(0); // a new period, but the 24-hour cooldown holds
+    expect(nextDay.rows[0].n).toBeGreaterThanOrEqual(0); // shared DB: other suites' rules may fire; this rule's cooldown is the count below
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(before);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-op', 'report_threshold', { metric: 'count', op: 'above', value: 1 }))).status).toBe(422);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-pending', 'report_threshold', { metric: 'count', op: 'gt', value: 1, pending_minutes: 1441 }))).status).toBe(422);

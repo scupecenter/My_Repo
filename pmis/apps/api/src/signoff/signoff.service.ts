@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -385,7 +385,7 @@ export class SignoffService {
     };
   }
 
-  // ---------------------------------------------------------------- trust core (12310)
+  // ---------------------------------------------------------------- trust core (12312)
 
   /** POST /documents/signoffs/lifecycle: void, supersede or expire — a new row, never erasure (item 5). */
   async lifecycle(auth: AuthContext, raw: unknown) {

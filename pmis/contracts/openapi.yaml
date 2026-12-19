@@ -59974,326 +59974,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-  /trust/status:
-    get:
-      tags: [settings]
-      operationId: trustStatus
-      summary: Conditional trust slices status
-      description: |
-        0.15.12524. The key registry by purpose with rotation alerts and the
-        key-provider, verifiable-credential and OAuth service settings. Every
-        slice is off or inert until its condition is imposed in settings; no
-        private key material and no client secret or hash is ever returned.
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustStatus'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /trust/keys:
-    post:
-      tags: [settings]
-      operationId: trustRegisterKey
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/keys/revoke:
-    post:
-      tags: [settings]
-      operationId: trustRevokeKey
-      summary: Revoke a trust key
-      description: |
-        0.15.12524. Revokes the active key of a purpose, or marks it
-        compromised. A revoked key keeps verifying through the verify-only
-        overlap when verify_days is given; a compromised key never verifies.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRevoked'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/clients:
-    post:
-      tags: [settings]
-      operationId: trustCreateOAuthClient
-      summary: Create an OAuth service client
-      description: |
-        0.15.12524. Creates a scoped client-credentials service client while
-        the OAuth service slice is on. The secret is shown once; only its
-        hash is stored, and the hash is never read back through the app role.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/token:
-    post:
-      tags: [settings]
-      operationId: trustOAuthToken
-      summary: OAuth client-credentials token
-      description: |
-        0.15.12524. Public door. Exchanges a service client id and secret
-        for a scoped, short-lived token while the OAuth service slice is on;
-        refused while it is off, for a revoked or unknown client, a bad
-        secret, or a scope the client was not granted.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustOAuthToken'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/devices/revoke:
-    post:
-      tags: [settings]
-      operationId: trustRevokeDevice
-      summary: Revoke a mobile device
-      description: |
-        0.15.12524. Revokes a mobile device; its sealed offline queue must
-        be wiped on next contact and the wipe reported back.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/devices/wipe-report:
-    post:
-      tags: [settings]
-      operationId: trustDeviceWipeReport
-      summary: Report a revoked device queue wipe
-      description: |
-        0.15.12524. Records how many sealed-queue entries and actions a
-        revoked device wiped. A device that is not revoked answers 404.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/settings:
-    post:
-      tags: [settings]
-      operationId: saveTrustSettings
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/key-provider/test:
-    post:
-      tags: [settings]
-      operationId: testTrustKeyProvider
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-
-  /pmo-ledger/status:
-    post:
-      tags: [settings]
-      operationId: pmoLedgerStatus
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo-ledger/settings:
-    post:
-      tags: [settings]
-      operationId: savePmoLedgerSettings
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo-ledger/accounts:
-    post:
-      tags: [settings]
-      operationId: createPmoLedgerAccount
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo-ledger/allocations:
-    post:
-      tags: [settings]
-      operationId: setPmoAllocation
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo-ledger/entries:
-    post:
-      tags: [settings]
-      operationId: addPmoLedgerEntry
-      summary: Register a trust key by purpose
-      description: |
-        0.15.12524. Registers (or refreshes the provider and expiry of) the
-        key id for one purpose. The registry holds purposes and key ids only,
-        never private material.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
-      responses:
-        '200':
-          description: Done.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-
   /documents/signoffs:
     get:
       tags: [documents]
@@ -60348,7 +60028,7 @@ paths:
       tags: [documents]
       operationId: lifecycleSignoff
       summary: Void, supersede or expire a sign-off (a new row, never erasure)
-      description: '12310. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.'
+      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.'
       x-db-path: document_signoffs_guard
       requestBody:
         required: true
@@ -60407,7 +60087,7 @@ paths:
       tags: [documents]
       operationId: verifySignoff
       summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-      description: '12310. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).'
+      description: '12312. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).'
       x-db-path: trust_gate
       parameters:
         - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -60427,7 +60107,7 @@ paths:
         Returns the hash-chained trust evidence entries of one document (by kind and
         reference) together with the whole-chain verification verdict, so a reader can
         prove the evidence was not altered after it was recorded.
-      x-db-path: trust_evidence_verify
+      x-db-path: trust_verify_chain
       parameters:
         - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
         - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
@@ -60442,7 +60122,7 @@ paths:
       description: |
         Lists every separated signing key purpose with its status and rotation facts.
         Purposes and status only: no key material, private or public, is ever returned.
-      x-db-path: trust_key_purposes
+      x-db-path: trust_key_purposes_list
       responses:
         '200': { description: The key purposes. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -60493,7 +60173,7 @@ paths:
       tags: [documents]
       operationId: getTrustPolicy
       summary: The effective scoped assurance policy, with its visible source
-      description: '12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.'
+      description: '12312. Scope priority document type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue, the separated key purposes and the activation state.'
       x-db-path: trust_resolve_policy
       parameters:
         - { name: document_type, in: query, required: false, schema: { type: string } }
@@ -60507,13 +60187,13 @@ paths:
       tags: [documents]
       operationId: putTrustPolicy
       summary: Append a scoped assurance policy row (System Admin, step-up, reason)
-      description: '12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
+      description: '12312. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
       x-db-path: admin_save_trust_policy
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [scope_kind, scope_key, assurance, requirement, enabled, channels, settings, reason], additionalProperties: false, properties: { scope_kind: { type: string, enum: [global, organization, project, role, document_type] }, scope_key: { type: string }, assurance: { type: integer, minimum: 0, maximum: 3 }, requirement: { type: string, enum: [mandatory, optional, conditional, off] }, enabled: { type: boolean }, channels: { type: array, items: { type: string } }, settings: { type: object }, reason: { type: string, minLength: 3 } } }
+            schema: { type: object, required: [assurance, requirement, enabled, allow_exception, allow_override, exception_max_days, second_approver_required, settings, reason], additionalProperties: false, properties: { entity_key: { type: [string, 'null'], maxLength: 200 }, project_key: { type: [string, 'null'], maxLength: 200 }, doc_type_code: { type: [string, 'null'], maxLength: 200 }, role_code: { type: [string, 'null'], maxLength: 200 }, assurance: { type: integer, minimum: 0, maximum: 3 }, requirement: { type: string, enum: [mandatory, optional, conditional] }, enabled: { type: boolean }, allow_exception: { type: boolean }, allow_override: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, second_approver_required: { type: boolean }, settings: { type: object }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
         '200': { description: The appended policy row id and source. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -60522,13 +60202,13 @@ paths:
       tags: [documents]
       operationId: postTrustException
       summary: Grant a visible, second-approved, expiring trust exception
-      description: '12310. An expired exception never passes; an exception waives a level, never repairs invalid evidence.'
-      x-db-path: admin_save_trust_policy
+      description: '12312. An expired exception never passes; an exception waives a level, never repairs invalid evidence.'
+      x-db-path: trust_grant_exception
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [scope_kind, scope_key, waived_to_assurance, second_approver, expires_at, reason], additionalProperties: false, properties: { scope_kind: { type: string, enum: [global, organization, project, role, document_type] }, scope_key: { type: string }, waived_to_assurance: { type: integer, minimum: 1, maximum: 3 }, second_approver: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3 } } }
+            schema: { type: object, required: [kind, second_approver_id, expires_at, reason], additionalProperties: false, properties: { kind: { type: string, enum: [exception, override] }, doc_kind: { type: string, enum: [file, generated] }, doc_ref: { type: string, format: uuid }, scope: { type: object }, second_approver_id: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
         '201': { description: The exception. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -60537,46 +60217,46 @@ paths:
       tags: [documents]
       operationId: putTrustActivation
       summary: Save trust activation settings (System Admin, step-up, reason)
-      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
+      description: '12312 trust activation over trust.settings; evidence and policy history are never erased.'
       x-db-path: admin_save_trust_settings
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, version: { type: integer, minimum: 0 }, enabled: { type: boolean }, evidence_retention_days: { type: integer, minimum: 365, maximum: 36500 }, anchor_period_days: { type: integer, minimum: 1, maximum: 365 }, verify_public: { type: boolean }, exception_max_days: { type: integer, minimum: 1, maximum: 365 }, channels: { type: object, additionalProperties: false, properties: { in_app: { type: boolean }, email: { type: boolean } } } } }
       responses:
-        '200': { description: Done. }
+        '200': { description: The saved activation state. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/trust-activation/test:
     post:
       tags: [documents]
       operationId: testTrustActivation
       summary: Live trust chain and policy test
-      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
-      x-db-path: admin_save_trust_settings
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { type: object, additionalProperties: true }
+      description: '12312 live server-side test of the trust evidence chain, the effective policy and the activation state.'
+      x-db-path: trust_verify_chain
       responses:
-        '200': { description: Done. }
+        '200': { description: The chain, policy and activation verdicts with the server test time. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/trust-activation/wipe:
     post:
       tags: [documents]
       operationId: wipeTrustActivation
       summary: Wipe trust activation to inert defaults and deactivate
-      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
+      description: '12312 wipe of trust activation to the inert defaults through the audited door; evidence and policy history are never erased.'
       x-db-path: admin_save_trust_settings
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
-        '200': { description: Done. }
+        '200': { description: The inert activation state, wiped and deactivated. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /signoff-settings:
     get:
       tags: [documents]
@@ -60591,17 +60271,22 @@ paths:
               schema: { $ref: '#/components/schemas/SignoffView' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /documents/trust/key-purposes/status:
-    get:
+    post:
       tags: [documents]
       operationId: setTrustKeyPurposeStatus
-      summary: The separated key-purpose register (purposes and status only, no key material)
-      description: |
-        Lists every separated signing key purpose with its status and rotation facts.
-        Purposes and status only: no key material, private or public, is ever returned.
-      x-db-path: trust_key_purposes
+      summary: Set one separated key purpose status (System Admin, step-up, reason)
+      description: '12312. Changes only the purpose status in the separated register; no key material, private or public, is entered or returned.'
+      x-db-path: admin_set_key_purpose_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, verify_only, revoked, compromised, disabled] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
       responses:
-        '200': { description: The key purposes. }
+        '200': { description: The updated key purpose. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
 components:
   securitySchemes:
@@ -60882,6 +60567,96 @@ components:
       required: true
       description: Notification.
       schema: {type: string, format: uuid}
+
+    SignoffView:
+      type: object
+      required: [enabled, steps]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+    SignoffSetting:
+      type: object
+      required: [enabled, steps, corner, page, version, updated_at, updated_by]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        corner: { type: string, enum: [bottom_right, bottom_left] }
+        page: { type: string, enum: [first, last] }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          type: [object, 'null']
+          required: [id, display_name]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+    SignoffSettingPut:
+      type: object
+      required: [reason, enabled, steps, corner, page]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        corner: { type: string, enum: [bottom_right, bottom_left] }
+        page: { type: string, enum: [first, last] }
+    SignoffSignInput:
+      type: object
+      required: [doc_kind, doc_ref, level]
+      additionalProperties: false
+      properties:
+        doc_kind: { type: string, enum: [file, generated] }
+        doc_ref: { type: string, format: uuid }
+        level: { type: integer, enum: [1, 2] }
+        expires_at: { type: string, format: date-time }
+    SignoffRevokeInput:
+      type: object
+      required: [signoff_id, reason]
+      additionalProperties: false
+      properties:
+        signoff_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    Signoff:
+      type: object
+      required: [id, event, level, revokes_id, signer_name, signer_employee_id, reason, copy_kind, created_at, assurance, frozen_sha256, target_id, policy_source, state]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        event: { type: string, enum: [sign, revoke, void, supersede, expire] }
+        level: { type: integer, enum: [1, 2] }
+        revokes_id: { type: [string, 'null'], format: uuid }
+        signer_name: { type: string }
+        signer_employee_id: { type: [string, 'null'] }
+        reason: { type: [string, 'null'] }
+        copy_kind: { type: [string, 'null'], enum: [stamped, certificate, null] }
+        created_at: { type: string, format: date-time }
+        assurance: { type: integer, minimum: 0, maximum: 3 }
+        frozen_sha256: { type: [string, 'null'] }
+        target_id: { type: [string, 'null'], format: uuid }
+        policy_source: { type: object }
+        state: { type: string }
+    SignoffList:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        steps: { type: integer, enum: [1, 2] }
+        can_sign: { type: boolean }
+        current: { type: boolean }
+        next_level: { type: [integer, 'null'], enum: [1, 2, null] }
+        signoffs:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/Signoff' }
+              - type: object
+                required: [revoked, may_revoke]
+                properties:
+                  revoked: { type: boolean }
+                  may_revoke: { type: boolean }
 
   responses:
     BadRequest:
@@ -64732,6 +64507,7 @@ components:
         - restricted_document
         - gone
         - conflict
+        - feature_off
         - unauthenticated
         - mfa_required
         - step_up_required
@@ -65247,7 +65023,7 @@ components:
       examples: [sites, sites.documents, approvals, my_work, dashboard, procurement, contractors, rf_design, acquisition, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports, admin.users, admin.matrix, admin.workflow, admin.settings, audit, views]
     PermissionAction:
       type: string
-      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log]
+      enum: [view, create, edit, delete, approve, comment, recommend, export, import, download_documents, view_audit, administer, manage_users, view_security_log, sign_documents]
       description: '`manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).'
     PermissionLevel:
       type: string
