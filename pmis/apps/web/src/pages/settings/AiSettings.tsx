@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDiscoverAiModels } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDiscoverAiModels } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -89,6 +89,7 @@ export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection(), discover = useDiscoverAiModels();
+  const setEmbKey = useSetAiEmbeddingsKey(), clearEmbKey = useClearAiEmbeddingsKey(), testEmb = useTestAiEmbeddings();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
   const [platformText, setPlatformText] = useState<string | null>(null);
@@ -100,6 +101,8 @@ export function AiSettings() {
   const [open, setOpen] = useState(false);
   const [killOpen, setKillOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
+  const [embKeyOpen, setEmbKeyOpen] = useState(false);
+  const [embKeyClearOpen, setEmbKeyClearOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="aiset-loading" />;
   const cur = q.data;
   if (!cur.can_edit) return <p className="card p-4 text-mute" data-testid="aiset-blocked">{t('aiset.blocked')}</p>;
@@ -142,6 +145,8 @@ export function AiSettings() {
   const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const saveEmbKey = (reason: string) => setEmbKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setEmbKeyOpen(false); setKeyText(''); } });
+  const clearEmb = (reason: string) => clearEmbKey.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setEmbKeyClearOpen(false); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
@@ -175,6 +180,16 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm"><span>{t('aiset.embeddings_endpoint')}</span>
           <input className="input" dir="ltr" maxLength={200} placeholder="https://api.voyageai.com/v1" data-testid={`aiset-embeddings-endpoint-${kind}`} value={p.embeddings_endpoint_url ?? ''} onChange={(e) => setP(kind, { embeddings_endpoint_url: e.target.value })} />
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid={`aiset-embeddings-fallback-${kind}`} checked={p.embeddings_key_fallback !== false} onChange={(e) => setP(kind, { embeddings_key_fallback: e.target.checked })} />{t('aiset.embeddings_key_fallback')}
+        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+          <button type="button" className="btn" data-testid={`aiset-embeddings-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setEmbKeyOpen(true); }}>{cur.has_embeddings_key?.[kind] ? t('aiset.embeddings_key_replace') : t('aiset.embeddings_key_set')}</button>
+          {cur.has_embeddings_key?.[kind] && <span data-testid={`aiset-embeddings-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
+          {cur.has_embeddings_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-embeddings-key-clear-${kind}`} onClick={() => { setKeyProvider(kind); setEmbKeyClearOpen(true); }}>{t('aiset.embeddings_key_clear')}</button>}
+          <button type="button" className="btn" data-testid={`aiset-embeddings-test-${kind}`} disabled={testEmb.isPending} onClick={() => testEmb.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.embeddings_test_ok', { model: r.model, dimensions: r.dimensions, source: t(`aiset.embeddings_source_${r.source}`) })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.embeddings_test')}</button>
+          <span data-testid={`aiset-embeddings-source-${kind}`}>{t('aiset.embeddings_source')}: {t(`aiset.embeddings_source_${cur.embeddings_key_source?.[kind] ?? 'none'}`)}</span>
+        </div>
         {(p.style === 'bedrock' || hostOf(p.endpoint_url).startsWith('bedrock-runtime.')) && (
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span>{t('aiset.aws_region')}</span>
@@ -457,6 +472,15 @@ export function AiSettings() {
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={8192} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
+      </FormDialog>
+            <FormDialog open={embKeyOpen} onClose={() => { setEmbKeyOpen(false); setKeyText(''); }} title={t('aiset.embeddings_key_title')} testid="aiset-embeddings-key-dialog" onSubmit={saveEmbKey} busy={setEmbKey.isPending} error={setEmbKey.isError ? errText(setEmbKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
+        <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={8192} placeholder={t('aiset.embeddings_key_ph')} aria-label={t('aiset.embeddings_key_ph')} data-testid="aiset-embeddings-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
+        <p className="text-sm text-mute">{t('aiset.embeddings_key_note')}</p>
+      </FormDialog>
+      <FormDialog open={embKeyClearOpen} onClose={() => setEmbKeyClearOpen(false)} title={t('aiset.embeddings_key_clear_title')} testid="aiset-embeddings-key-clear-dialog" onSubmit={clearEmb} busy={clearEmbKey.isPending} error={clearEmbKey.isError ? errText(clearEmbKey.error, t) : null} submitLabel={t('aiset.embeddings_key_clear')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
+        <p className="text-sm text-mute">{t('aiset.embeddings_key_clear_note')}</p>
       </FormDialog>
       <AiWriteSettings />
       {calls.data && (

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callEmbeddings, callModel, discoverProviderModels, type AiProviderCfg } from '../src/ai/ai.client';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
-  discoveryRequest, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
+  discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
 } from '../src/ai/ai-providers';
 
 /**
@@ -237,6 +237,38 @@ describe('embeddings shapes', () => {
     const cohere = embeddingsRequest(bedrock, 'cohere.embed-english-v3', 'secret', 't');
     expect(JSON.parse(cohere.body).texts).toEqual(['t']);
     expect(cohere.headers.authorization).toContain('AWS4-HMAC-SHA256');
+  });
+  it('the dedicated embeddings key goes only to the embeddings endpoint; fallback is explicit and same-origin only', async () => {
+    const separate = cfg({ style: 'anthropic', endpoint_url: 'https://api.anthropic.com/v1', embeddings_endpoint_url: 'https://api.voyageai.com/v1' });
+    // Dedicated slot filled: its key, and only its key, reaches the embeddings host.
+    const dedicated = embeddingsRequest(separate, 'voyage-3', 'anthropic-key', 'text', new Date(), 'voyage-key');
+    expect(dedicated.headers.authorization).toBe('Bearer voyage-key');
+    expect(embeddingsKeySource(separate, true, true)).toBe('dedicated');
+    // No dedicated key, cross-origin: the provider key never travels, fallback on or off.
+    expect(embeddingsRequest(separate, 'voyage-3', 'anthropic-key', 'text').headers.authorization).toBeUndefined();
+    expect(embeddingsKeySource(separate, true, false)).toBe('none');
+    // Same-origin separate endpoint: explicit fallback on (default) sends the provider key...
+    const sameOrigin = cfg({ style: 'anthropic', embeddings_endpoint_url: `http://127.0.0.1:${port}/emb/v1` });
+    expect(embeddingsKeySource(sameOrigin, true, false)).toBe('provider_fallback');
+    expect(embeddingsRequest(sameOrigin, 'voyage-3', 'chat-key', 'text').headers.authorization).toBe('Bearer chat-key');
+    // ...and the dedicated key wins over the fallback when both exist.
+    expect(embeddingsRequest(sameOrigin, 'voyage-3', 'chat-key', 'text', new Date(), 'emb-key').headers.authorization).toBe('Bearer emb-key');
+    // Fallback explicitly off: no key is sent until the dedicated slot is filled.
+    const noFallback = { ...sameOrigin, embeddings_key_fallback: false };
+    expect(embeddingsKeySource(noFallback, true, false)).toBe('none');
+    expect(embeddingsRequest(noFallback, 'voyage-3', 'chat-key', 'text').headers.authorization).toBeUndefined();
+    // No separate endpoint: the provider shape and key; the dedicated key is never sent there.
+    const plain = cfg({ style: 'openai_compatible' });
+    expect(embeddingsKeySource(plain, true, true)).toBe('provider');
+    expect(embeddingsRequest(plain, 'emb', 'chat-key', 'text', new Date(), 'emb-key').headers.authorization).toBe('Bearer chat-key');
+    expect(embeddingsKeySource(cfg({ style: 'anthropic' }), true, true)).toBe('none');
+    expect(embeddingsKeySource(plain, false, false)).toBe('none');
+    // End to end through the client: the dedicated key reaches the loopback embeddings host.
+    const seen = await fakeProvider(() => jsonRes({ data: [{ embedding: [3, 2, 1] }] }));
+    const p = cfg({ style: 'anthropic', embeddings_endpoint_url: `http://127.0.0.1:${port}/emb/v1` });
+    const r = await callEmbeddings('local', p, 'voyage-3', 'chat-key', 'text', 'emb-key');
+    expect(r.vector).toEqual([3, 2, 1]);
+    expect(seen[0]!.init.headers.authorization).toBe('Bearer emb-key');
   });
   it('an empty or malformed embeddings reply is an error', async () => {
     await fakeProvider(() => jsonRes({ data: [{ embedding: [] }] }));

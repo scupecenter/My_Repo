@@ -5,7 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
-    - 0.15.12411 (2026-12-18, migration 12411, mirror `db/sql/12411_ai_provider_adapters.sql`; renumbered from 12310, which stays with the Zoom connector): AI provider adapters (OpenRouter and the other compatible providers, native Gemini, Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth). Additive. Provider settings gain plain non-secret adapter fields (style, region, access_key_id, vertex_project, vertex_location, embeddings_endpoint_url); secrets stay in the encrypted write-only key slot. New `POST /settings/ai/discover-models` (admin of `ai` edit, step-up; names only, the external lock applies).
+    - 0.15.12411 (2026-12-18, migration 12411, mirror `db/sql/12411_ai_provider_adapters.sql`; renumbered from 12310, which stays with the Zoom connector): AI provider adapters (OpenRouter and the other compatible providers, native Gemini, Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth). Additive. Provider settings gain plain non-secret adapter fields (style, region, access_key_id, vertex_project, vertex_location, embeddings_endpoint_url); secrets stay in the encrypted write-only key slot. New `POST /settings/ai/discover-models` (admin of `ai` edit, step-up; names only, the external lock applies). A separate embeddings endpoint gets an independent sealed key slot (`PUT /settings/ai/embeddings-key`, `POST /settings/ai/embeddings-key/clear`, `POST /settings/ai/embeddings/test`; admin of `ai` edit, step-up, reason where it writes, audited without the value): the embeddings key is sent only to the embeddings endpoint, the provider key only to the provider endpoint or, with the explicit `embeddings_key_fallback` setting on (default), to a same-origin embeddings endpoint; `AiState` carries `has_embeddings_key` and `embeddings_key_source` (dedicated / provider_fallback / provider / none).
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -24385,6 +24385,43 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ai/embeddings-key:
+    put:
+      operationId: putAiEmbeddingsKey
+      summary: Set or replace the independent embeddings key (write-only, encrypted at rest) (0.15.12411)
+      description: One sealed embeddings key per provider (local or external) for the separate embeddings endpoint. Encrypted before it is stored, never returned, sent only to the embeddings endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings-key/clear:
+    post:
+      operationId: clearAiEmbeddingsKey
+      summary: Clear the independent embeddings key (0.15.12411)
+      description: Deletes the sealed embeddings key of one provider; the provider key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings/test:
+    post:
+      operationId: testAiEmbeddings
+      summary: Test one saved provider embeddings connection (0.15.12411)
+      description: Admin and step-up. One fixed short input with no workspace data, through the same endpoint rules, external lock and key-source rule as a real embeddings call. Reports the key source actually used and the vector dimensions; writes no ai_calls row.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '200': { description: Embeddings OK., content: { application/json: { schema: { type: object, required: [ok, provider, model, source, dimensions, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, source: { type: string, enum: [dedicated, provider_fallback, provider, none] }, dimensions: { type: integer }, ms: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/analytics:
     get:
       operationId: getAiAnalytics
@@ -64999,6 +65036,8 @@ components:
         models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
         default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+        embeddings_endpoint_url: { type: string, maxLength: 200, description: 'Separate embeddings endpoint (0.15.12411), e.g. Voyage AI beside Anthropic; empty = embeddings go to the provider endpoint.' }
+        embeddings_key_fallback: { type: boolean, description: 'Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin.' }
     AiConfig:
       type: object
       required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
@@ -65197,6 +65236,8 @@ components:
             version: { type: integer }
             can_edit: { type: boolean }
             has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
+            has_embeddings_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } }, description: 'A dedicated embeddings key is sealed per provider (0.15.12411).' }
+            embeddings_key_source: { type: object, properties: { local: { type: string, enum: [dedicated, provider_fallback, provider, none] }, external: { type: string, enum: [dedicated, provider_fallback, provider, none] } }, description: 'Where each provider embeddings key comes from (0.15.12411).' }
             usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
       description: '0.15.9892. Setting `ai.config` (migration 1661).'
     AiCallRow:

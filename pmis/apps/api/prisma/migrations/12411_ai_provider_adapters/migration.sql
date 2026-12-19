@@ -3,8 +3,13 @@
 -- The provider settings gain plain, non-secret adapter fields: style (empty = detect from the
 -- endpoint host), region + access_key_id (Bedrock), vertex_project + vertex_location (Vertex) and
 -- embeddings_endpoint_url (a separate embeddings endpoint, e.g. Voyage AI for Anthropic, which has
--- no embeddings API of its own). Secrets never enter the settings document: the Bedrock secret and
--- the Vertex service-account JSON stay in the one encrypted, write-only key slot per provider kind.
+-- no embeddings API of its own) and embeddings_key_fallback (the explicit, admin-controlled fallback
+-- to the provider key for a same-origin embeddings endpoint; default on, never across origins).
+-- Secrets never enter the settings document: the Bedrock secret and the Vertex service-account JSON
+-- stay in the one encrypted, write-only key slot per provider kind, and a separate embeddings host
+-- gets its own independent sealed slot (ai_embeddings_key below): the embeddings key is sent only to
+-- the embeddings endpoint, the provider key only to the provider endpoint (or, with the fallback on,
+-- to a same-origin embeddings endpoint).
 -- Activation, the external lock, the daily limits and the audit are unchanged: the adapters are
 -- reached only through the existing AI doors.
 -- Mirror: db/sql/12411_ai_provider_adapters.sql (kept byte-identical).
@@ -24,7 +29,7 @@ BEGIN
   IF position('"vertex_project"' in def) = 0 THEN
     patched := replace(def,
       '"timeout_ms": 30000, "embeddings_model": ""}',
-      '"timeout_ms": 30000, "embeddings_model": "", "style": "", "region": "", "access_key_id": "", "vertex_project": "", "vertex_location": "", "embeddings_endpoint_url": ""}');
+      '"timeout_ms": 30000, "embeddings_model": "", "style": "", "region": "", "access_key_id": "", "vertex_project": "", "vertex_location": "", "embeddings_endpoint_url": "", "embeddings_key_fallback": true}');
     IF patched = def THEN
       RAISE EXCEPTION '12411: ai_cfg provider-defaults anchor not found';
     END IF;
@@ -35,7 +40,7 @@ BEGIN
   IF position('embeddings_endpoint_url' in def) = 0 THEN
     patched := replace(def,
       'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model''))',
-      'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model'', ''style'', ''region'', ''access_key_id'', ''vertex_project'', ''vertex_location'', ''embeddings_endpoint_url''))');
+      'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model'', ''style'', ''region'', ''access_key_id'', ''vertex_project'', ''vertex_location'', ''embeddings_endpoint_url'', ''embeddings_key_fallback''))');
     IF patched = def THEN
       RAISE EXCEPTION '12411: admin_set_ai_config provider-keys anchor not found';
     END IF;
@@ -50,10 +55,123 @@ BEGIN
       || ' OR (p ? ''vertex_location'' AND (jsonb_typeof(p -> ''vertex_location'') <> ''string'' OR char_length(p ->> ''vertex_location'') > 40 OR (p ->> ''vertex_location'') !~ ''^[a-z0-9-]*$''))'
       || ' OR (p ? ''embeddings_endpoint_url'' AND (jsonb_typeof(p -> ''embeddings_endpoint_url'') <> ''string'' OR char_length(p ->> ''embeddings_endpoint_url'') > 200'
       || ' OR ((p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') !~ ''^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._~/-]*)?$'')'
-      || ' OR (prov = ''external'' AND (p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') NOT LIKE ''https://%'')))');
+      || ' OR (prov = ''external'' AND (p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') NOT LIKE ''https://%''))'
+      || ' OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')');
     IF patched = def THEN
       RAISE EXCEPTION '12411: admin_set_ai_config embeddings_model anchor not found';
     END IF;
     EXECUTE patched;
   END IF;
 END $$;
+
+-- The independent embeddings key slot (12411): one sealed key per provider kind for the separate
+-- embeddings endpoint (e.g. Voyage AI beside an Anthropic chat provider). The API encrypts with its
+-- own AAD (ai_embeddings_key); the database only holds ciphertext, no door returns the value, and
+-- clearing the provider key (9981) never touches this slot, nor the reverse. Door table like
+-- ai_provider: RLS enabled + forced, definer-only policy, app role holds nothing (dual REVOKE
+-- guards in app_grants.sql), data-reset KEEP like ai_provider (configuration, not working data).
+CREATE TABLE IF NOT EXISTS public.ai_embeddings_key (
+  provider    text PRIMARY KEY CHECK (provider IN ('local', 'external')),
+  key_enc     text NOT NULL CHECK (key_enc LIKE 'v1:%' AND char_length(key_enc) <= 4000),
+  updated_by  uuid,
+  updated_at  timestamptz(6) NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE public.ai_embeddings_key IS 'AI provider adapters (12411): one embeddings key per provider as AES-256-GCM ciphertext (API-side encryption, AAD ai_embeddings_key), sent only to the separate embeddings endpoint. The plaintext never reaches the database.';
+ALTER TABLE public.ai_embeddings_key ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_embeddings_key FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_embeddings_key' AND policyname = 'ai_embeddings_key_door') THEN
+    CREATE POLICY ai_embeddings_key_door ON public.ai_embeddings_key FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+
+-- Set or replace the embeddings key of one provider (admin of ai edit, reason, audit without the value).
+CREATE OR REPLACE FUNCTION admin_set_ai_embeddings_key(p_provider text, p_enc text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
+  END IF;
+  IF p_enc IS NULL OR p_enc NOT LIKE 'v1:%' OR char_length(p_enc) > 4000 THEN
+    PERFORM public.wfe_err1('/key', 'invalid', 'The key is missing or too long.');
+  END IF;
+  INSERT INTO public.ai_embeddings_key (provider, key_enc, updated_by, updated_at) VALUES (p_provider, p_enc, public.app_actor(), clock_timestamp())
+  ON CONFLICT (provider) DO UPDATE SET key_enc = EXCLUDED.key_enc, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  PERFORM public.log_audit_write('ai_embeddings_key_update', 'setting', 'ai.config', NULL, jsonb_build_object('provider', p_provider, 'has_embeddings_key', true), btrim(p_reason));
+  RETURN public.ai_state();
+END $$;
+
+-- Clear the embeddings key of one provider (admin of ai edit, reason, audit without the value).
+-- The sealed row is deleted; the next embeddings call follows the explicit fallback rule only.
+CREATE OR REPLACE FUNCTION admin_clear_ai_embeddings_key(p_provider text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
+  END IF;
+  DELETE FROM public.ai_embeddings_key WHERE provider = p_provider;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This provider has no embeddings key to clear.'));
+  END IF;
+  PERFORM public.log_audit_write('ai_embeddings_key_clear', 'setting', 'ai.config', NULL, jsonb_build_object('provider', p_provider, 'has_embeddings_key', false), btrim(p_reason));
+  RETURN public.ai_state();
+END $$;
+
+-- The ciphertext of one embeddings key for one call (the API decrypts with the configured key,
+-- like ai_key_enc()). Presence is read from the same door; the value never leaves the API.
+CREATE OR REPLACE FUNCTION ai_embeddings_key_enc(p_provider text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN RETURN NULL; END IF;
+  SELECT key_enc INTO e FROM public.ai_embeddings_key WHERE provider = p_provider;
+  RETURN e;
+END $$;
+
+-- Data reset: configuration and secrets (KEEP), patched in place (0361 pattern, like ai_provider).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''ai_embeddings_key''' IN def) = 0 THEN
+    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION '12411: data_reset_plan keep-list anchor not found'; END IF;
+    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''ai_embeddings_key''');
+  END IF;
+END $$;
+
+ALTER TABLE public.ai_embeddings_key OWNER TO pmis_definer;
+REVOKE ALL ON public.ai_embeddings_key FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_embeddings_key TO pmis_definer;
+GRANT SELECT, UPDATE ON public.ai_embeddings_key TO pmis_reset_owner;
+DO $$
+DECLARE f text; app_roles text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['admin_set_ai_embeddings_key(text,text,text)', 'admin_clear_ai_embeddings_key(text,text)', 'ai_embeddings_key_enc(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION admin_set_ai_embeddings_key(text, text, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION admin_clear_ai_embeddings_key(text, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION ai_embeddings_key_enc(text) TO pmis_app;
+  END IF;
+  SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  IF app_roles IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL ON public.ai_embeddings_key FROM %s', app_roles);
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('ai_embeddings_key_applied', 'workflow', NULL,
+        jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_embeddings_key'),
+                           'doors', jsonb_build_array('admin_set_ai_embeddings_key', 'admin_clear_ai_embeddings_key', 'ai_embeddings_key_enc')),
+        'Independent sealed embeddings key slot with explicit same-origin fallback (migration 12411).');

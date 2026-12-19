@@ -43,6 +43,27 @@ export class AiController {
     return this.svc.setKey(auth, body);
   }
 
+  /** 12411: PUT /settings/ai/embeddings-key (the independent sealed embeddings key slot, write-only). */
+  @Put("settings/ai/embeddings-key")
+  async setEmbeddingsKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.setEmbeddingsKey(auth, body);
+  }
+
+  /** 12411: POST /settings/ai/embeddings-key/clear (delete the sealed embeddings key, audited). */
+  @Post("settings/ai/embeddings-key/clear")
+  @HttpCode(200)
+  async clearEmbeddingsKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.clearEmbeddingsKey(auth, body);
+  }
+
+  /** 12411: POST /settings/ai/embeddings/test (one fixed embeddings ping, admin + step-up,
+   * external lock applies; reports the key source actually used). */
+  @Post("settings/ai/embeddings/test")
+  @HttpCode(200)
+  async testEmbeddings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testEmbeddings(auth, body);
+  }
+
   @Post("settings/ai/test")
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);

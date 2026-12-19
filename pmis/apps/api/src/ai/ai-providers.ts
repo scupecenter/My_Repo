@@ -42,6 +42,33 @@ export interface AiProviderAdapterCfg {
   /** Separate embeddings endpoint (e.g. Voyage AI for an Anthropic chat provider, which has no
    * embeddings API of its own); empty = embeddings go to the chat endpoint in its own shape. */
   embeddings_endpoint_url?: string;
+  /** Explicit fallback for a separate embeddings endpoint with no dedicated embeddings key: on
+   * (the default) the provider key is sent only when the embeddings endpoint is the same origin as
+   * the chat endpoint; off, no key is sent until a dedicated embeddings key is set. The provider
+   * key never travels to another origin, and the dedicated embeddings key never travels anywhere
+   * except the embeddings endpoint. */
+  embeddings_key_fallback?: boolean;
+}
+
+/** Where an embeddings call's key comes from, for the settings state the admin reads:
+ * dedicated (the independent embeddings slot), provider_fallback (the explicit same-origin
+ * fallback to the provider key), provider (no separate endpoint: the provider's own shape and
+ * key), or none (no key will be sent; set a dedicated embeddings key). */
+export type AiEmbeddingsKeySource = "dedicated" | "provider_fallback" | "provider" | "none";
+
+const sameOrigin = (a: string, b: string): boolean => {
+  try { return new URL(a).origin === new URL(b).origin; } catch { return false; }
+};
+
+export function embeddingsKeySource(p: AiProviderAdapterCfg, hasProviderKey: boolean, hasEmbeddingsKey: boolean): AiEmbeddingsKeySource {
+  const separate = trimBase((p.embeddings_endpoint_url ?? "").trim());
+  if (separate) {
+    if (hasEmbeddingsKey) return "dedicated";
+    if (p.embeddings_key_fallback !== false && hasProviderKey && sameOrigin(separate, trimBase(p.endpoint_url))) return "provider_fallback";
+    return "none";
+  }
+  if (aiProviderStyleOf(p) === "anthropic") return "none";
+  return hasProviderKey ? "provider" : "none";
 }
 
 export interface AiImage { mime: string; data_base64: string }
@@ -343,18 +370,20 @@ export function streamPiece(json: unknown): string {
  * its api-key + api-version and swaps the deployment segment for the embeddings deployment.
  */
 export function embeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey: string | null, input: string,
-  now: Date = new Date()): AiWireRequest {
+  now: Date = new Date(), embeddingsKey: string | null = null): AiWireRequest {
   const style = aiProviderStyleOf(p);
   const base = trimBase(p.endpoint_url);
   const separate = trimBase((p.embeddings_endpoint_url ?? "").trim());
   if (separate) {
-    // The key slot holds the chat provider's secret: it travels only to the same origin.
-    // A separate embeddings host (e.g. Voyage for Anthropic) never receives the chat key;
-    // it is called without a bearer token until it has a key slot of its own.
-    const sameOrigin = (() => { try { return new URL(separate).origin === new URL(base).origin; } catch { return false; } })();
+    // The dedicated embeddings key (its own sealed slot) is sent only here, to the embeddings
+    // endpoint. Without one, the explicit fallback (embeddings_key_fallback, default on) sends
+    // the provider key only to a same-origin embeddings endpoint; a separate host on another
+    // origin (e.g. Voyage for Anthropic) never receives the chat key.
+    const source = embeddingsKeySource(p, !!apiKey, !!embeddingsKey);
+    const bearer = source === "dedicated" ? embeddingsKey : source === "provider_fallback" ? apiKey : null;
     return {
       style, method: "POST", stream: false, url: `${separate}/embeddings`,
-      headers: { "content-type": "application/json", ...(apiKey && sameOrigin ? { authorization: `Bearer ${apiKey}` } : {}) },
+      headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
       body: JSON.stringify({ model, input }),
     };
   }
@@ -408,10 +437,11 @@ export function embeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey
 
 /** embeddingsRequest with the Vertex OAuth exchange done first when needed. */
 export async function resolveEmbeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey: string | null,
-  input: string, timeoutMs: number, fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<AiWireRequest> {
+  input: string, timeoutMs: number, fetchImpl: typeof fetch = fetch, now: Date = new Date(),
+  embeddingsKey: string | null = null): Promise<AiWireRequest> {
   if (aiProviderStyleOf(p) === "vertex" && !(p.embeddings_endpoint_url ?? "").trim())
     return embeddingsRequest(p, model, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), input, now);
-  return embeddingsRequest(p, model, apiKey, input, now);
+  return embeddingsRequest(p, model, apiKey, input, now, embeddingsKey);
 }
 
 /** The vector of an embeddings reply, across the compatible/Azure, Gemini, Vertex and Bedrock shapes. */

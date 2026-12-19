@@ -30,7 +30,7 @@ export interface AiProviderCfg {
    * key id, Vertex project + location, and a separate embeddings endpoint (e.g. Voyage for Anthropic).
    * Secrets never live here: they stay in the encrypted write-only key slot. */
   style?: string; region?: string; access_key_id?: string;
-  vertex_project?: string; vertex_location?: string; embeddings_endpoint_url?: string;
+  vertex_project?: string; vertex_location?: string; embeddings_endpoint_url?: string; embeddings_key_fallback?: boolean;
 }
 export interface AiConfig {
   access: "off" | "read" | "read_write";
@@ -227,14 +227,14 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
  * Anthropic has no embeddings API and needs the separate embeddings endpoint). The reply is one
  * vector; no streaming. Throws Error with a short code on any failure.
  */
-export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
+export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string, embeddingsKey: string | null = null): Promise<AiEmbedReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "embeddings");
   if (bad) throw new Error(`endpoint: ${bad}`);
   if (p.embeddings_endpoint_url) {
     const badEmb = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
     if (badEmb) throw new Error(`embeddings endpoint: ${badEmb}`);
   }
-  const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms);
+  const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms, fetch, new Date(), embeddingsKey);
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {

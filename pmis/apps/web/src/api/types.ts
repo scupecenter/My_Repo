@@ -408,6 +408,9 @@ interface AiProviderCfg {
   vertex_project?: string;
   vertex_location?: string;
   embeddings_endpoint_url?: string;
+  /** 12411: explicit same-origin fallback to the provider key when no dedicated embeddings key
+   * is sealed (default on; the provider key never travels to another origin). */
+  embeddings_key_fallback?: boolean;
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
@@ -489,6 +492,9 @@ export interface AiState extends AiConfig {
   version: number;
   can_edit: boolean;
   has_key: { local: boolean; external: boolean };
+  /** 12411: the independent embeddings key slot and the source an embeddings call would use. */
+  has_embeddings_key?: { local: boolean; external: boolean };
+  embeddings_key_source?: { local: 'dedicated' | 'provider_fallback' | 'provider' | 'none'; external: 'dedicated' | 'provider_fallback' | 'provider' | 'none' };
   usage: { today: number; mine_today: number };
   semantic?: AiSemanticState | null;
   visual?: AiVisualState | null;

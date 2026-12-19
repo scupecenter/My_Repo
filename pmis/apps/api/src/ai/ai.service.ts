@@ -12,7 +12,7 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
-import { aiProviderStyleOf, bedrockCredentials, bedrockRegion, vertexTarget } from "./ai-providers";
+import { aiProviderStyleOf, bedrockCredentials, bedrockRegion, embeddingsKeySource, vertexTarget, type AiEmbeddingsKeySource } from "./ai-providers";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -72,6 +72,9 @@ const providerBody = z.object({
   vertex_project: z.string().max(120).regex(/^[a-z0-9-]*$/).optional(),
   vertex_location: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
   embeddings_endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/).optional(),
+  // 12411 embeddings key slot: the explicit same-origin fallback to the provider key when no
+  // dedicated embeddings key is set (default on; off = no key until the dedicated slot is filled).
+  embeddings_key_fallback: z.boolean().optional(),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -189,6 +192,7 @@ const configBody = z.object({
 const putBody = configBody.extend({
   reason: z.string().trim().min(3).max(1000),
   usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
+  has_embeddings_key: z.unknown().optional(), embeddings_key_source: z.unknown().optional(),
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
   semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
@@ -217,6 +221,10 @@ const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.strin
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
   version?: number; has_key?: { local: boolean; external: boolean };
+  /** 12411: the independent embeddings key slot state and where each provider's embeddings key
+   * comes from (dedicated / provider_fallback / provider / none). Admin part only, like has_key. */
+  has_embeddings_key?: { local: boolean; external: boolean };
+  embeddings_key_source?: { local: AiEmbeddingsKeySource; external: AiEmbeddingsKeySource };
 }
 
 /**
@@ -248,8 +256,28 @@ export class AiService {
     return { ...AI_ASK_DEFAULTS, ...ask };
   }
 
-  state(): Promise<AiState> {
-    return this.one(Prisma.sql`SELECT ai_state() AS r`);
+  async state(): Promise<AiState> {
+    return this.withEmbeddingsKeyState(await this.one<AiState>(Prisma.sql`SELECT ai_state() AS r`));
+  }
+
+  /** 12411: the admin part of the state also carries the embeddings key slot: whether a dedicated
+   * key is sealed per provider and the source an embeddings call would use. Computed here, not in
+   * ai_state(), so a later ai_state redefinition can never drop it; presence is read through the
+   * ciphertext door and the value never leaves the API. */
+  private async withEmbeddingsKeyState(state: AiState): Promise<AiState> {
+    if (!state.has_key || !state.providers) return state;
+    const providers = state.providers as AiConfig["providers"];
+    const has = { local: false, external: false };
+    for (const kind of ["local", "external"] as const) {
+      const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
+      has[kind] = !!enc[0]?.r;
+    }
+    state.has_embeddings_key = has;
+    state.embeddings_key_source = {
+      local: embeddingsKeySource(providers.local, !!state.has_key.local, has.local),
+      external: embeddingsKeySource(providers.external, !!state.has_key.external, has.external),
+    };
+    return state;
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
@@ -270,8 +298,8 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'has_embeddings_key', 'embeddings_key_source', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -322,6 +350,7 @@ export class AiService {
         vertex_project: next.vertex_project ?? prev?.vertex_project ?? "",
         vertex_location: next.vertex_location ?? prev?.vertex_location ?? "",
         embeddings_endpoint_url: next.embeddings_endpoint_url ?? prev?.embeddings_endpoint_url ?? "",
+        embeddings_key_fallback: next.embeddings_key_fallback ?? prev?.embeddings_key_fallback ?? true,
       };
     };
     const providers = { local: keepAdapter("local"), external: keepAdapter("external") };
@@ -332,7 +361,7 @@ export class AiService {
       governance,
       memory: body.memory ?? { ...AI_MEMORY_DEFAULTS, ...(cur.memory ?? {}) },
     };
-    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    return this.withEmbeddingsKeyState(await this.one<AiState>(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`));
   }
 
   /** 9735: saves the semantic settings (the per-source doors and chunking knobs) through the guarded door. */
@@ -360,7 +389,44 @@ export class AiService {
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     const key = this.encKey();
-    return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+    return this.withEmbeddingsKeyState(await this.one<AiState>(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`));
+  }
+
+  /** 12411: set or replace the independent embeddings key of one provider (admin + step-up, reason,
+   * audited without the value). Sealed under its own AAD; sent only to the embeddings endpoint. */
+  async setEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(keyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const key = this.encKey();
+    return this.withEmbeddingsKeyState(await this.one<AiState>(Prisma.sql`SELECT admin_set_ai_embeddings_key(${b.provider}::text, ${encryptSecret(key, "ai_embeddings_key", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`));
+  }
+
+  /** 12411: clear the embeddings key of one provider (admin + step-up, reason, audited without the
+   * value). Clearing with no key sealed is a 409; the provider key slot is untouched. */
+  async clearEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.withEmbeddingsKeyState(await this.one<AiState>(Prisma.sql`SELECT admin_clear_ai_embeddings_key(${b.provider}::text, ${b.reason}::text) AS r`));
+  }
+
+  /** 12411: embeddings connection test for one saved provider (admin + step-up): one fixed short
+   * input, no workspace data, through the same endpoint rules, external lock and key-source rule
+   * as a real embeddings call. Reports the source actually used; writes no ai_calls row. */
+  async testEmbeddings(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; model: string; source: AiEmbeddingsKeySource; dimensions: number; ms: number }> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys, embeddingsKeys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    const model = p?.embeddings_model ?? "";
+    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}/embeddings_model`, code: "invalid", message: "Save an endpoint and an embeddings model first." }]);
+    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    const source = embeddingsKeySource(p, !!keys[b.provider], !!embeddingsKeys[b.provider]);
+    const started = Date.now();
+    const reply = await callEmbeddings(b.provider, p, model, keys[b.provider], "OK", embeddingsKeys[b.provider]);
+    return { ok: true, provider: b.provider, model, source, dimensions: reply.vector.length, ms: Date.now() - started };
   }
 
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
@@ -581,14 +647,17 @@ export class AiService {
   }
 
   /** The current configuration and the decrypted provider keys, for a call. Never exposed over HTTP. */
-  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null> }> {
+  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null>; embeddingsKeys: Record<AiProviderKind, string | null> }> {
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
     const keys = { local: null as string | null, external: null as string | null };
+    const embeddingsKeys = { local: null as string | null, external: null as string | null };
     for (const kind of ["local", "external"] as const) {
       const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_key_enc(${kind}::text) AS r`);
       keys[kind] = enc[0]?.r ? decryptSecret(this.encKey(), "ai_provider", enc[0].r).toString("utf8") : null;
+      const embEnc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
+      embeddingsKeys[kind] = embEnc[0]?.r ? decryptSecret(this.encKey(), "ai_embeddings_key", embEnc[0].r).toString("utf8") : null;
     }
-    return { cfg, keys };
+    return { cfg, keys, embeddingsKeys };
   }
 
   /**
@@ -627,7 +696,7 @@ export class AiService {
    * reply is one vector. Throws a 502 like runFeature when no provider answers.
    */
   async runEmbeddings(text: string): Promise<number[]> {
-    const { cfg, keys } = await this.connection();
+    const { cfg, keys, embeddingsKeys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
@@ -639,7 +708,7 @@ export class AiService {
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const reply = await callEmbeddings(kind, p, model, keys[kind], clean, embeddingsKeys[kind]);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         return reply.vector;
       } catch (e) {

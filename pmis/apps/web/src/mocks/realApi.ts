@@ -1310,6 +1310,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
   ['post', '/settings/ai/discover-models'], // 0.15.12411: the saved provider's model list (admin + step-up)
+  ['put', '/settings/ai/embeddings-key'], ['post', '/settings/ai/embeddings-key/clear'], ['post', '/settings/ai/embeddings/test'], // 0.15.12411: independent embeddings key slot
   ['get', '/settings/ai/analytics'],
   ['post', '/settings/ai/eval'],
   ['get', '/settings/ai/eval/reviews'],
