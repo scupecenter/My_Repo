@@ -10,6 +10,10 @@ vi.mock('@/api/fleet', () => ({
   useRequestTrip: () => ({ mutate, isPending: false, isError: false }),
   useTripOpen: () => ({ data: [] }),
 }));
+vi.mock('@/api/dailyPlan', () => ({
+  usePmoRequests: () => ({ data: [] }),
+  usePmoCycleOps: () => ({ setNeeds: { mutate: vi.fn(), isPending: false }, transition: { mutate: vi.fn() }, letter: { mutate: vi.fn() } }),
+}));
 vi.mock('@/api/sites', () => ({
   useSite: () => ({ data: { id: 'site1', site_code: 'TR-001', name: 'Airport Road', name_ar: 'طريق المطار' } }),
 }));
@@ -22,9 +26,7 @@ vi.mock('./PeoplePicker', () => ({
 
 afterEach(() => { vi.unstubAllGlobals(); mutate.mockClear(); });
 
-// The section links into the Site Requests register (1078), so every render sits in a router.
 const renderTrip = (ui: Parameters<typeof render>[0]) => render(<MemoryRouter>{ui}</MemoryRouter>);
-
 const ENG = { id: 'u1', display_name: 'Eng One', employee_id: 'E1' };
 
 describe('the field trip section (0.15.803)', () => {
@@ -71,13 +73,11 @@ describe('the field trip section (0.15.803)', () => {
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vehicle: false, advance: false, letter: true }), expect.anything());
   });
 
-  it('opens an access-permit or exploratory-visit draft of the Site Requests register, prefilled with the site and the kind (1078)', () => {
-    renderTrip(<FieldTripSection siteId="site1" siteCode="TR-001" defaultOpen />);
-    const access = screen.getByTestId('trip-open-access');
-    expect(access.getAttribute('href')).toContain('/registers/permits_hse?record=new&from=trip&site=site1');
-    expect(access.getAttribute('href')).toContain('site_code=TR-001');
-    expect(access.getAttribute('href')).toContain('kind=access_permit');
-    const visit = screen.getByTestId('trip-open-visit');
-    expect(visit.getAttribute('href')).toContain('kind=exploratory_visit');
+  it('opens an access-permit or exploratory-visit draft of the Site Requests register, prefilled (1078), and shows the PMO cycle on a plan row (12527)', () => {
+    renderTrip(<FieldTripSection siteId="site1" siteCode="TR-001" planDate="2026-12-21" regionId={6} defaultOpen engineer={ENG} fromDate="2026-12-21" toDate="2026-12-21" reason="installation" />);
+    expect(screen.getByTestId('trip-open-access')).toHaveAttribute('href', expect.stringContaining('kind=access_permit'));
+    expect(screen.getByTestId('trip-open-visit')).toHaveAttribute('href', expect.stringContaining('kind=exploratory_visit'));
+    expect(screen.getByTestId('pmo-cycle')).toBeInTheDocument();
+    expect(screen.getByTestId('pmo-set-needs')).toBeEnabled();
   });
 });

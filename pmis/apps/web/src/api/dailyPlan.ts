@@ -55,10 +55,26 @@ export const useImportDailyPlan = () => {
 export const useDailyPlanSettings = () => useQuery({ queryKey: ['daily-plan-settings'], queryFn: () => api.get<DailyPlanSettings>('/settings/daily-plan') });
 
 /** 0826: the Create-plan candidates of a region (every site that needs action) and the caller's discipline default view. */
-export type NeedsActionSite = { site_id: string; site_code: string; site_name: string | null; overall_status: string; why: ('open_work' | 'open_problem')[]; open_problems: number; blockers?: { procurement: boolean; access: boolean }; cw: boolean; te: boolean };
+export type NeedsActionSite = { site_id: string; site_code: string; site_name: string | null; overall_status: string; why: ('open_work' | 'open_problem' | 'open_trip')[]; open_problems: number; blockers?: { procurement: boolean; access: boolean }; cw: boolean; te: boolean };
 export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[] };
 export const useNeedsAction = (region: number | null, enabled = true) =>
   useQuery({ queryKey: ['daily-plan-needs-action', region], enabled: enabled && region !== null, queryFn: () => api.get<NeedsAction>('/daily-plans/needs-action', { query: { region_id: region ?? undefined } }) });
+/** PMO cycle (12527): plan-row needs, the unified PMO requests, specialist/PMO transitions, the issued letter, dashboard counts, routing settings. */
+export type PmoRequest = { id: string; kind: 'vehicle' | 'advance' | 'assignment'; status: string; project_id: string | null; site_id: string; specialist_role: string; amount: number | null; rejection_reason: string | null; approved_at: string | null };
+export const usePmoRequests = () => useQuery({ queryKey: ['pmo-requests'], queryFn: () => api.get<PmoRequest[]>('/pmo-requests') });
+export function usePmoCycleOps() {
+  const qc = useQueryClient();
+  const done = () => { void qc.invalidateQueries({ queryKey: ['pmo-requests'] }); void refresh(qc); };
+  return {
+    setNeeds: useMutation<unknown, ApiError, { date: string; region: number; site: string; body: Record<string, unknown> }>({
+      mutationFn: ({ date, region, site, body }) => api.post(`${base(date, region)}/sites/${site}/needs`, { body }), onSettled: done }),
+    transition: useMutation<PmoRequest, ApiError, { id: string; action: string; reason?: string; body?: string }>({
+      mutationFn: ({ id, ...rest }) => api.post(`/pmo-requests/${id}/transition`, { body: rest }), onSettled: done }),
+    letter: useMutation<{ letter_text: string }, ApiError, string>({ mutationFn: (id) => api.get(`/pmo-requests/${id}/letter`) }),
+  };
+}
+export const usePmoCycleSettings = () => useQuery({ queryKey: ['pmo-cycle-settings'], queryFn: () => api.get<Record<string, unknown>>('/settings/pmo-cycle') });
+
 export const useSetDailyPlanSettings = () => {
   const qc = useQueryClient();
   return useMutation<DailyPlanSettings, ApiError, DailyPlanSettingsInput & { version: number; reason: string }>({
