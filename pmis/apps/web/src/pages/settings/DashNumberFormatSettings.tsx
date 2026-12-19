@@ -1,16 +1,36 @@
+import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
+import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
+import { DASH_NUMBER_FORMAT_SEED, type UiDashNumberFormat } from '@/api/dashNumberFormat';
+import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { useToast } from '@/components/Toast';
+import { fieldErrors } from '@/lib/fields';
+import { FieldErr } from './Calendar';
 import { DASH_NUMBER_FORMAT_SEED } from '@/api/dashNumberFormat';
-import { DashSwitchSettings } from './DashSwitchSettings';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P12, migration 1071): the one number format of the dashboard (thousands separator, digit style). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
  */
 export function DashNumberFormatSettings() {
   return (
-    <DashSwitchSettings
-      prefix="dnf"
-      section="dash_number_format"
-      seed={DASH_NUMBER_FORMAT_SEED}
-      fields={[{ key: 'grouping', testidSuffix: 'grouping' }, { key: 'arabic_digits', testidSuffix: 'arabic-digits' }]}
-    />
+    <section className="card space-y-3 p-4" data-testid="page-dnf">
+      <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dnf-grouping" checked={v.grouping} onChange={(e) => setF({ ...v, grouping: e.target.checked })} label={t('dnf.grouping')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dnf-arabic-digits" checked={v.arabic_digits} onChange={(e) => setF({ ...v, arabic_digits: e.target.checked })} label={t('dnf.arabic_digits')} /></div>
+      <FieldErr errs={errs} path="/sections/dash_number_format/grouping" />
+      {can ? (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="dnf-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="dnf-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+        </div>
+      ) : <p className="text-sm text-mute" data-testid="dnf-read-only">{t('tstd.settings_read_only')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="dnf-dialog" title={t('dnf.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...q.data.sections, dash_number_format: v } as never, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+      )}
+    </section>
   );
 }

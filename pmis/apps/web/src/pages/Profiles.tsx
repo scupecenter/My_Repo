@@ -1,5 +1,5 @@
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
-import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui/Switch';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
@@ -14,6 +14,7 @@ import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
 import { Switch } from '@/components/ui/Switch';
+import { QueryFallback } from '@/components/States';
 
 const gk = grantKey;
 

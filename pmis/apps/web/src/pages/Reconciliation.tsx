@@ -1,6 +1,7 @@
 import { InfoBanner } from '@/components/InfoBanner';
 import { DataHubTabs } from '@/components/DataHubTabs';
 import { FormDialog } from '@/components/FormDialog';
+import { Switch } from '@/components/ui/Switch';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { Switch } from '@/components/ui/Switch';
+import { Button } from '@/components/ui';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -74,7 +75,7 @@ export function ReconciliationPage() {
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
                 <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
               </div>
-              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+              <Button priority="primary"  data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</Button>
             </div>
             {error && (
               <div role="alert" data-testid="mi-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
@@ -224,11 +225,11 @@ function RunDetail({ id }: { id: string }) {
         <h2 id="mi-run-title" className="text-lg font-bold">{r.file_name}</h2>
         <span className="mono text-xs text-mute" data-testid="mi-run-sha">{r.file_sha256}</span>
         <span className="ms-auto flex flex-wrap gap-1">
-          <button className="btn px-2 py-1 text-xs" data-testid="mi-export" onClick={() => void down(exportDiffs(r.id, f))}><FileSpreadsheet size={14} />{t('mi.export')}</button>
-          {r.has_file && <button className="btn px-2 py-1 text-xs" data-testid="mi-original" onClick={() => void down(downloadOriginal(r.id))}><FileDown size={14} />{t('mi.original')}</button>}
-          {r.status === 'previewed' && <button className="btn btn-primary px-2 py-1 text-xs" data-testid="mi-apply" onClick={() => setApplying('apply')}><Play size={14} />{t('mi.apply')}</button>}
+          <Button className="px-2 py-1 text-xs" data-testid="mi-export" onClick={() => void down(exportDiffs(r.id, f))}><FileSpreadsheet size={14} />{t('mi.export')}</Button>
+          {r.has_file && <Button className="px-2 py-1 text-xs" data-testid="mi-original" onClick={() => void down(downloadOriginal(r.id))}><FileDown size={14} />{t('mi.original')}</Button>}
+          {r.status === 'previewed' && <Button priority="primary" className="px-2 py-1 text-xs" data-testid="mi-apply" onClick={() => setApplying('apply')}><Play size={14} />{t('mi.apply')}</Button>}
           {r.status === 'previewed' && r.applied_before && reapplyOffer && (
-            <button className="btn px-2 py-1 text-xs" data-testid="mi-reapply" onClick={() => setApplying('reapply')}><RotateCcw size={14} />{t('mi.reapply')}</button>
+            <Button className="px-2 py-1 text-xs" data-testid="mi-reapply" onClick={() => setApplying('reapply')}><RotateCcw size={14} />{t('mi.reapply')}</Button>
           )}
         </span>
       </div>
@@ -278,7 +279,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
                 <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>
-                <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
+                <td className="p-2"><Button className="px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</Button></td>
               </tr>
             ))}
           </tbody>
@@ -399,7 +400,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           {offer && hist.on && (
             <div className="space-y-1 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid="mi-direct-option">
               <div className="flex items-start gap-2"><Switch data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} label={<><span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span></>} /></div>
-              {(directChoice || reapplyMode) && <InfoBanner tone="notice" inline testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</InfoBanner>}
+              {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
               <div className="flex items-start gap-2 pt-1"><Switch data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} label={<><span>{t('mi.load_registers')}</span></>} /></div>
               {registersChoice && <p role="note" className="text-xs text-mute" data-testid="mi-load-registers-note">{t('mi.load_registers_note')}</p>}
             </div>
@@ -423,7 +424,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
             <textarea id="mi-reason" className="input mt-1 w-full" data-testid="mi-apply-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           {alreadyApplied && !reapplyMode && offer && (
-            <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</button>
+            <Button type="button" className="px-2 py-1 text-xs" data-testid="mi-reapply-offer" onClick={toReapply}><RotateCcw size={14} />{t('mi.reapply_offer')}</Button>
           )}
     </FormDialog>
   );

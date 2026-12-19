@@ -5,6 +5,7 @@ import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { Switch } from '@/components/ui/Switch';
 import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
@@ -34,10 +35,7 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   yes_no: (p: InputProps) => {
     const { value, onChange, common, t } = p;
     return (
-      <label className="flex items-center gap-2">
-        <input type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} />
-        <span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span>
-      </label>
+      <div className="flex items-center gap-2"><Switch checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} label={<><span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span></>} /></div>
     );
   },
   list: (p: InputProps) => {

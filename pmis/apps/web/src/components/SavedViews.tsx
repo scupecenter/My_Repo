@@ -1,4 +1,5 @@
-import { Bookmark, ChevronLeft, ChevronRight, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
+import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -16,6 +17,7 @@ import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { Switch } from '@/components/ui/Switch';
+import { Bookmark, ChevronLeft, ChevronRight, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };

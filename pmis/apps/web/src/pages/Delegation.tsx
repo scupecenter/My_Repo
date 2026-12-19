@@ -68,7 +68,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
           ))}</div>
         </fieldset>
       )}
-      <Switch label={t('deleg.allow_redelegate')} data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} label={t('deleg.allow_redelegate')} /></div>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('deleg.until')}<DateInput className="input mt-1 font-normal" data-testid="deleg-until" value={until} onChange={(e) => setUntil(e.target.value)} /><span className="text-xs font-normal text-mute">{t('deleg.until_hint')}</span></label>

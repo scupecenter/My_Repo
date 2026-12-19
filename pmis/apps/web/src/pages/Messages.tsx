@@ -1,4 +1,5 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { ArrowLeft, Send, SquarePen } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,7 @@ import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 import { Switch } from '@/components/ui/Switch';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 

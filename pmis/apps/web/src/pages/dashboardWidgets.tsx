@@ -1,5 +1,5 @@
-import { CardRowControls } from "./dashboardCardRowControls";
-import { ArrowDown, ArrowUp, BookmarkPlus, LayoutGrid, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, Columns2, LayoutGrid, RotateCcw, Square, Trash2 } from "lucide-react";
+import { Switch } from '@/components/ui/Switch';
 import { useState } from "react";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,8 @@ import {
 } from "@/api/dashboardWidgets";
 import {
 import { Switch } from '@/components/ui/Switch';
+import { CardRowControls } from "./dashboardCardRowControls";
+import { ArrowDown, ArrowUp, BookmarkPlus, LayoutGrid, RotateCcw, Trash2 } from "lucide-react";
   effectiveLayout,
   moveRow,
   tabRows,

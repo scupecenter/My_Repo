@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -7,7 +7,7 @@ import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRm
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
-import { Switch } from '@/components/ui/Switch';
+import { Button } from '@/components/ui';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -59,13 +59,7 @@ export function ReorderLimits() {
                 <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
                 <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
-                <td className="px-3 py-2 text-end">{canDraft && r.below_reorder && (
-                  <Link className="btn me-2 text-xs" data-testid={`wh-rl-draft-${r.item_code}`} aria-label={t('wh.rl_draft_pr_for', { item: r.item_code })} title={t('wh.rl_draft_tip')}
-                    to={`/registers/procurement?${new URLSearchParams({ record: 'new', from: 'reorder', remark: t('wh.rl_draft_remark', { item: `${r.item_code} ${r.item_name}`, available: r.available, level: r.reorder_level, qty: r.reorder_qty ?? '-' }) }).toString()}`}>
-                    {t('wh.rl_draft_pr')}
-                  </Link>
-                )}
-                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{admin && <Button  data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</Button>}</td>
               </tr>
             ))}
           </tbody>
@@ -79,7 +73,7 @@ export function ReorderLimits() {
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-level" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('wh.rl_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-qty" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-          {dlg.version !== undefined && <button type="button" className="btn" data-testid="wh-rl-clear" onClick={() => submit(t('wh.rl_clear_reason'), true)}>{t('wh.rl_clear')}</button>}
+          {dlg.version !== undefined && <Button type="button"  data-testid="wh-rl-clear" onClick={() => submit(t('wh.rl_clear_reason'), true)}>{t('wh.rl_clear')}</Button>}
         </FormDialog>
       )}
     </div>
@@ -119,7 +113,7 @@ export function SupplierReturns() {
           <option value="">{t('wh.rma_all')}</option>
           {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
         </select>
-        {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
+        {can && <Button priority="primary" className="ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</Button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -129,7 +123,7 @@ export function SupplierReturns() {
               <tr key={r.id} data-testid={`wh-rma-${r.rma_no}`} className="border-b border-line">
                 <td className="mono px-3 py-2 font-bold">{r.rma_no}</td><td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
                 <td className="px-3 py-2">{r.qty}</td><td className="px-3 py-2">{r.supplier}</td><td className="px-3 py-2">{t(`wh.rma_${r.status}`)}</td><td className="px-3 py-2">{r.sent_on}</td>
-                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
+                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <Button key={to} className="ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</Button>)}</td>
               </tr>
             ))}
           </tbody>

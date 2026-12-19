@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { Download, EyeOff, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -65,7 +66,7 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
             {errs['/email'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/email']}`, { defaultValue: errs['/email'] })}</span>}</label>
           <div className="flex items-end gap-2">
             <div className="flex items-center gap-1 text-sm"><Switch data-testid="cc-primary" checked={f.is_primary} onChange={(e) => setF({ ...f, is_primary: e.target.checked })} label={t('companyDocs.primary')} /></div>
-            <button type="submit" className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
+            <button className="btn btn-accent" data-testid="cc-add" disabled={!f.name.trim() || save.isPending}>{t('companyDocs.add')}</button>
           </div>
         </form>
       )}
