@@ -122,11 +122,11 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('CREATE POLICY rls_select ON public.%I FOR SELECT USING (true)', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
-       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
   END LOOP;
 END $$;
