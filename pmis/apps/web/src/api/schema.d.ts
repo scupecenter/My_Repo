@@ -12100,6 +12100,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/mail/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * the email templates, one per mail kind (migration 12413)
+         * @description 0.15.12413. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.
+         */
+        get: operations["listMailTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/templates/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one email template (admin.settings, reason, audited)
+         * @description 0.15.12413. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).
+         */
+        put: operations["saveMailTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/mail/templates/{kind}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore one email template to its seeded default (admin.settings, reason, audited)
+         * @description 0.15.12413. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).
+         */
+        post: operations["resetMailTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/mail/test": {
         parameters: {
             query?: never;
@@ -64333,6 +64393,39 @@ export interface components {
             reason: string;
             version?: number;
         };
+        MailTemplate: {
+            /**
+             * @example identity.password_reset
+             * @example mail.test
+             * @example notification
+             */
+            kind: string;
+            /** @description A disabled template never suppresses mail: the mail goes as composed. */
+            enabled: boolean;
+            subject_template: string;
+            /** @description Must keep the body placeholder, so the composed mail and any secret link in it are never lost. */
+            body_template: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        MailTemplates: {
+            items: components["schemas"]["MailTemplate"][];
+            placeholders: ("subject" | "body" | "kind" | "app_url")[];
+        };
+        MailTemplateInput: {
+            enabled: boolean;
+            subject_template: string;
+            body_template: string;
+            reason: string;
+            version?: number;
+        };
+        MailTemplateResetInput: {
+            reason: string;
+            version?: number;
+        };
         MailStatus: {
             /** @description SMTP_HOST is set. */
             enabled: boolean;
@@ -92502,6 +92595,90 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The stored template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetMailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailTemplateResetInput"];
+            };
+        };
+        responses: {
+            /** @description The stored template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };

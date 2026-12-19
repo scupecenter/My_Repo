@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12413 (2026-12-19): editable email templates, one per mail kind (migration 12413, mirror `db/sql/12413_mail_templates.sql`). Additive. `GET /admin/mail/templates` lists every seeded kind with the placeholders; `PUT /admin/mail/templates/{kind}` saves a wrapper template and `POST /admin/mail/templates/{kind}/reset` restores the seeded default (admin.settings, a reason, the version last read, audited). A template wraps the composed subject and body with the one template engine; the body template must keep the body placeholder, so a secret link is never edited away, and an unknown placeholder answers 422 before anything is saved. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits a template in Settings; a disabled template never suppresses mail. Every kind the code and the database send is seeded, and a notification mail falls back to the one notification template. No new permission key or role.
     - 0.15.12412 (2026-12-19, AUTO-ACT-SMTP-VAPID-JOBS completion): SMTP and Web Push activate directly from Settings. The sealed transport settings of 12225 are now the runtime source when switched on (migration 12412, mirror `db/sql/12412_notification_transport_activation.sql`): the admin enters host/port/TLS/from/username/password or the VAPID public/private/subject in Settings, switches the channel on and saves, and mail/push work at once with no server environment file and no restart (the environment stays a fallback for installs that keep credentials there). `effective_enabled` is the stored switch, `activation_gate` is `settings`, the secret stays write-only and is read only inside the server through the signed `notification_transport` job door. The test mail and browser subscription use the active settings. Google Maps paid features were already settings-only (9635) and are unchanged.
     - 0.15.9496 (2026-12-09, AUTO-ACT-SMTP-VAPID-JOBS): (1) a failed test mail is one-shot: `mail_mark` sends a `mail.test` that failed straight to `dead` with its error instead of the retry ladder (`mail.retry_minutes`), so a test never keeps retrying when the request that sent it died between claim and mark (migration 9496, mirror `db/sql/9496_auto_act_smtp_vapid_jobs.sql`). Every other kind keeps the back-off ladder. (2) New `GET /admin/push-providers` (`PushProvidersStatus`, System Admin): the registration status of what Web Push delivery needs - the VAPID keys (as today), the Firebase project (`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`) and the Supabase project (`SUPABASE_URL` / `SUPABASE_ANON_KEY`). Each is registered only when its own environment set is complete; the answer carries booleans and the project/url identities, never the keys. Local build only: the values are entered on the server later; nothing here asks for them.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
@@ -16792,6 +16793,68 @@ paths:
               schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/mail/templates:
+    get:
+      tags: [notifications]
+      operationId: listMailTemplates
+      summary: the email templates, one per mail kind (migration 12413)
+      description: '0.15.12413. admin.settings. Every seeded kind with its wrapper template, plus the placeholder names. The seeded default is exactly the composed subject and body, so mail is unchanged until an admin edits one in Settings.'
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/mail/templates/{kind}:
+    put:
+      tags: [notifications]
+      operationId: saveMailTemplate
+      summary: Save one email template (admin.settings, reason, audited)
+      description: '0.15.12413. The template wraps the composed subject and body at send time. The body template must keep the body placeholder, so a secret link inside the composed body is never edited away; an unknown placeholder answers 422 and nothing is saved. A disabled template never suppresses mail: the mail goes as composed. The body carries the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/mail/templates/{kind}/reset:
+    post:
+      tags: [notifications]
+      operationId: resetMailTemplate
+      summary: Restore one email template to its seeded default (admin.settings, reason, audited)
+      description: '0.15.12413. Reset re-enables the template and restores the seeded wrapper, which is exactly the composed subject and body. The body carries a reason and the version last read (412 precondition_failed when it moved).'
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_.]{1,59}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTemplateResetInput'}
+      responses:
+        '200':
+          description: The stored template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/mail/test:
     post:
@@ -82067,6 +82130,38 @@ components:
         clear_secret: { type: boolean }
         reason: { type: string }
         version: { type: integer }
+    MailTemplate:
+      type: object
+      required: [kind, enabled, subject_template, body_template, version, updated_at, updated_by]
+      properties:
+        kind: { type: string, examples: [identity.password_reset, mail.test, notification] }
+        enabled: { type: boolean, description: 'A disabled template never suppresses mail: the mail goes as composed.' }
+        subject_template: { type: string, maxLength: 300 }
+        body_template: { type: string, maxLength: 4000, description: 'Must keep the body placeholder, so the composed mail and any secret link in it are never lost.' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    MailTemplates:
+      type: object
+      required: [items, placeholders]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MailTemplate' } }
+        placeholders: { type: array, items: { type: string, enum: [subject, body, kind, app_url] } }
+    MailTemplateInput:
+      type: object
+      required: [enabled, subject_template, body_template, reason]
+      properties:
+        enabled: { type: boolean }
+        subject_template: { type: string, minLength: 1, maxLength: 300 }
+        body_template: { type: string, minLength: 1, maxLength: 4000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer, minimum: 1 }
+    MailTemplateResetInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer, minimum: 1 }
     MailStatus:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
