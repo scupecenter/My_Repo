@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError } from "./client";
+import { api, setRequestScope, type ApiError } from "./client";
 
 /** Multi Project (contract 0.15.7226): picker directory, switcher default and full settings. */
-export interface MultiProjectSettings {
+interface MultiProjectSettings {
   enabled: boolean;
   picker_after_login: boolean;
   switcher_visible: boolean;
@@ -14,7 +14,7 @@ export interface MultiProjectSettings {
   version: number;
   updated_at: string | null;
 }
-export interface ProjectDirectoryItem {
+interface ProjectDirectoryItem {
   id: string;
   code: string;
   name_en: string;
@@ -24,29 +24,34 @@ export interface ProjectDirectoryItem {
   is_default: boolean;
   site_count: number;
 }
-export interface ProjectDirectory {
+interface ProjectDirectory {
   settings: MultiProjectSettings;
   current_project_code: string;
   projects: ProjectDirectoryItem[];
 }
 
-export const useProjectDirectory = (enabled = true) =>
-  useQuery({
+export const useProjectDirectory = (enabled = true) => {
+  const q = useQuery({
     queryKey: ["projectDirectory"],
-    queryFn: () => api.get<ProjectDirectory>("/projects"),
+    queryFn: ({ signal }) => api.get<ProjectDirectory>("/projects", { signal }),
     enabled,
   });
+  // The current project is part of the shared-GET key: reads of one project never share a response with another's.
+  const current = q.data?.current_project_code;
+  useEffect(() => { if (current) setRequestScope({ project: current }); }, [current]);
+  return q;
+};
 
 export const useSetDefaultProject = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (code: string) => api.put<ProjectDirectory>("/projects/default", { body: { code } }),
-    onSuccess: (data) => qc.setQueryData(["projectDirectory"], data),
+    onSuccess: (data) => { setRequestScope({ project: data.current_project_code }); qc.setQueryData(["projectDirectory"], data); },
   });
 };
 
 /** Settings, Multi Project: the full switch set (GET and PUT /settings/multi-project, admin.settings, reason, If-Match, audited). */
-export type MultiProjectSettingsFull = MultiProjectSettings & { updated_by: { id: string; display_name: string; employee_id: string | null } | null };
+type MultiProjectSettingsFull = MultiProjectSettings & { updated_by: { id: string; display_name: string; employee_id: string | null } | null };
 export type MultiProjectSettingsInput = Omit<MultiProjectSettings, "version" | "updated_at"> & { reason: string };
 
 export const useMultiProjectSettings = () =>
@@ -67,7 +72,7 @@ export function useSetMultiProjectSettings() {
 }
 
 /** Session flag: the person has already chosen a project in this browser session, so the post-login picker does not ask again. */
-export const PROJECT_CHOSEN_KEY = "pmis.projectChosen";
+const PROJECT_CHOSEN_KEY = "pmis.projectChosen";
 
 /** Post-login picker: once per session, only when Multi Project and "ask after sign-in" are on and the person has more than one project. */
 export function useProjectPickerRedirect(signedIn: boolean, pathname: string, navigate: (to: string, o?: { replace?: boolean }) => void) {

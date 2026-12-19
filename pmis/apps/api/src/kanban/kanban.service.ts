@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-view.service';
 
 /**
  * F5 (contract 0.15.32, migration 0118): the two boards of the features build plan of 2026-11-14. Both are read only: nothing here writes,
@@ -33,11 +33,11 @@ import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-vi
  * GET /tasks/{id}); the board itself only reads.
  */
 
-export const SITE_SWIMLANES = ['none', 'region', 'contractor'] as const;
-export type SiteSwimlane = (typeof SITE_SWIMLANES)[number];
-export const CLOSED_COLUMN = 'closed';
-export const TASK_COLUMNS = ['entry', 'review', 'rejected', 'approved'] as const;
-export type TaskColumn = (typeof TASK_COLUMNS)[number];
+const SITE_SWIMLANES = ['none', 'region', 'contractor'] as const;
+type SiteSwimlane = (typeof SITE_SWIMLANES)[number];
+const CLOSED_COLUMN = 'closed';
+const TASK_COLUMNS = ['entry', 'review', 'rejected', 'approved'] as const;
+type TaskColumn = (typeof TASK_COLUMNS)[number];
 
 const wipSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
@@ -71,7 +71,7 @@ export interface SiteCardDto {
   at_l1: number;
   at_l2: number;
   late_count: number;
-  /** ENG-19 (0.15.2860): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
+  /** ENG-19 (0.15.4918): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
   health: 'green' | 'amber' | 'red' | null;
 }
 
@@ -84,7 +84,7 @@ interface PlacedRow {
 function intParam(q: Record<string, unknown>, key: string, min: number, max: number, def: number): number {
   const v = oneParam(q, key);
   if (v === undefined || v === '') return def;
-  const n = /^[0-9]{1,6}$/.test(v) ? Number(v) : NaN;
+  const n = /^[0-9]{1,6}$/.test(v) ? Number(v) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is an integer from ${min} to ${max}.` }]);
   return n;
 }
@@ -282,7 +282,7 @@ export class KanbanService {
       SELECT x.d::text AS d, cal_workdays_between(x.d, cal_today()) AS n FROM unnest(${days}::date[]) AS x(d)`);
     const ageOf = new Map(age.map((a) => [a.d, Math.max(0, Number(a.n ?? 0))]));
     const open = rows.filter((r) => !r.closed);
-    // ENG-19 (0.15.2860): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
+    // ENG-19 (0.15.4918): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
     const sh = await fetchSiteHealthInputs(this.db.tx, open.map((r) => ({ id: r.id, col: r.col })));
     const tm = sh.tm;
     return rows.map((r) => {
@@ -320,7 +320,7 @@ export class KanbanService {
     const text = oneParam(q, 'q')?.trim();
     const mine = boolParam(q, 'mine') ?? false;
     const regionIds = (Array.isArray(q.region_id) ? q.region_id : q.region_id === undefined ? [] : [q.region_id]).map((x) => {
-      const n = typeof x === 'string' && /^[0-9]{1,3}$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]{1,3}$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer from 1 to 99.' }]);
       return n;
     });

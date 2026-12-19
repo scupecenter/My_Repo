@@ -8,7 +8,7 @@ import { rag, type RagThreshold } from './rag';
 
 export const RULE_TONES = ['red', 'amber', 'green', 'blue', 'grey'] as const;
 export type RuleTone = (typeof RULE_TONES)[number];
-export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag'] as const;
+const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag'] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
 export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; scope: 'cell' | 'row'; ctx?: string };
 export const MAX_RULES = 20;
@@ -21,7 +21,7 @@ export const OPS_OF: Record<RuleKind, RuleOp[]> = {
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
 export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && op !== 'rag';
-/** ENG-19 (0.15.2860): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
+/** ENG-19 (0.15.4918): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
 export type RagResolver = (ctx: string) => RagThreshold | undefined;
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
 export const TONE_CLASS: Record<RuleTone, string> = {
@@ -58,9 +58,9 @@ export function daysFromToday(v: unknown, now: Date): number | null {
 const blank = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
 /** The tone a 'rag' rule gives a value, or null when it does not colour (no resolver, no context, context off, value not numeric). */
-export function ragRuleTone(rule: FormatRule, v: unknown, resolve?: RagResolver): RuleTone | null {
+function ragRuleTone(rule: FormatRule, v: unknown, resolve?: RagResolver): RuleTone | null {
   if (rule.op !== 'rag' || !rule.ctx || !resolve) return null;
-  const x = typeof v === 'number' ? v : Number(v);
+  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
   if (!Number.isFinite(x)) return null;
   const tone = rag(x, resolve(rule.ctx));
   return tone === 'none' ? null : tone;

@@ -9,7 +9,7 @@ import { BAND_TONE, riskBandOf, type RiskThresholds } from '@/lib/riskBands';
  * server has the last word). Alt + arrow keys move a focused risk one cell for keyboard users. Risks without a valid rating wait below the grid
  * and can be dropped into a cell to rate them. No new permission: the caller needs `edit` on the record and an unlocked probability and impact.
  */
-export const RATING_FIELDS = ['probability', 'impact'] as const;
+const RATING_FIELDS = ['probability', 'impact'] as const;
 const STEPS = [1, 2, 3, 4, 5] as const;
 
 /** True when the register has the two rating fields (numbers), so the matrix view is offered. */
@@ -25,7 +25,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
   onRefused?: (why: string) => void;
   partial: { shown: number; total: number } | null;
   admin: boolean;
-  /** ENG-19 (0.15.2860): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
+  /** ENG-19 (0.15.4918): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
   riskTh?: RiskThresholds;
 }) {
   const { t, i18n } = useTranslation();

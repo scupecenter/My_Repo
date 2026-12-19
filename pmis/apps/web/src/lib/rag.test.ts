@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rag, RAG_TONE, ragContext, worstOf, type RagContext } from "./rag";
 
-/** ENG-19 (0.15.2860): the one engine, same answers as the SQL rag_colour. */
+/** ENG-19 (0.15.4918): the one engine, same answers as the SQL rag_colour. */
 describe("rag", () => {
   const hi = { enabled: true, green: 90, amber: 70, direction: "higher" as const };
   const lo = { enabled: true, green: 2, amber: 5, direction: "lower" as const };

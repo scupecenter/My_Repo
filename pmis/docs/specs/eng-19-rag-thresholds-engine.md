@@ -1,6 +1,6 @@
 # ENG-19 Unified RAG thresholds engine
 
-Status: built (migration 2860, contract bump, draft PR).
+Status: built (migration 4918, contract bump, draft PR).
 
 ## What
 One shared RAG engine and one Settings home for every red/amber/green threshold of the product.
@@ -40,4 +40,4 @@ The migration seeds `rag.thresholds` once (idempotent): progress figures with th
 - A new context is one row in `rag_catalogue()` (a migration), nothing else.
 
 ## Code
-Migration `2860_rag_engine` (+ byte-identical mirror `db/sql/2860_rag_engine.sql`); API module `apps/api/src/settings/rag-thresholds.*`; adapters in dashboard-settings, progress-rag, contractor-performance, dashboard-extras, kanban; web `lib/rag.ts`, `api/ragThresholds.ts`, `pages/settings/RagThresholds.tsx`, SitesBoard/Pipeline/dashboardStock/Warehouse/Register chips; EN+AR keys `ragt.*`. Tests: `apps/api/test/rag-thresholds.test.ts`, web `lib/rag.test.ts`, `pages/settings/ragThresholds.test.tsx`, updated risk band and contractor tests.
+Migration `4918_rag_engine` (+ byte-identical mirror `db/sql/4918_rag_engine.sql`); API module `apps/api/src/settings/rag-thresholds.*`; adapters in dashboard-settings, progress-rag, contractor-performance, dashboard-extras, kanban; web `lib/rag.ts`, `api/ragThresholds.ts`, `pages/settings/RagThresholds.tsx`, SitesBoard/Pipeline/dashboardStock/Warehouse/Register chips; EN+AR keys `ragt.*`. Tests: `apps/api/test/rag-thresholds.test.ts`, web `lib/rag.test.ts`, `pages/settings/ragThresholds.test.tsx`, updated risk band and contractor tests.

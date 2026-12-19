@@ -8,7 +8,7 @@
 -- read projects only through SECURITY DEFINER functions (owner pmis_definer, BYPASSRLS), which still see every row.
 --   1. projects_read now lets the app role see a project only when the caller is a System Admin or a member of it
 --      (project_members, whose own policy shows a user only their own rows). The seed path keeps full access.
---   2. app_grants.sql narrows the app role on both tables: REVOKE INSERT, UPDATE, DELETE, TRUNCATE from pmis_app.
+--   2. app_grants.sql narrows the app role on both tables: REVOKE INSERT, UPDATE, DELETE, TRUNCATE from sham_app, pmis_app.
 -- Additive and safe to repeat. Mirror: db/sql/9183_projects_member_scope.sql (kept identical to prisma/migrations/9183_projects_member_scope/migration.sql).
 
 DROP POLICY IF EXISTS projects_read ON public.projects;
@@ -21,10 +21,9 @@ CREATE POLICY projects_read ON public.projects FOR SELECT
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM sham_app; END IF;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_members FROM pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_members FROM sham_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM sham_app, pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_members FROM sham_app, pmis_app;
   END IF;
 END $$;

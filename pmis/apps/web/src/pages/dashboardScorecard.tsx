@@ -4,6 +4,8 @@ import type { DashboardOps } from "@/api/dashboard";
 import { ApiError } from "@/api/client";
 import { useCompanyScoreRanking } from "@/api/companyScore";
 import { avgTotal, bestFirst, scoreTone } from "@/lib/companyScoreGroups";
+import { useRagThresholds } from "@/api/ragThresholds";
+import { ragContext } from "@/lib/rag";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
 import { LoadingSkeleton } from '@/components/States';
@@ -108,7 +110,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
               <thead className="text-mute">
                 <tr>
@@ -155,6 +157,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
 function CompanyScoreBlock() {
   const { t } = useTranslation();
   const q = useCompanyScoreRanking();
+  const rankingCtx = ragContext(useRagThresholds().data?.items, "contractor_ranking");
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   const scored = bestFirst(q.data?.items ?? []).filter((i) => i.total !== null);
   if (!scored.length) return null;
@@ -163,7 +166,7 @@ function CompanyScoreBlock() {
   const row = (s: (typeof scored)[number]) => (
     <li key={s.party_id} className="flex items-center gap-2" data-testid={`dash-cscore-${s.name}`}>
       <span className="min-w-0 flex-1 truncate" title={s.name}>{s.name}</span>
-      <span className={`chip tnum ${scoreTone(s.total)}`}>{s.total}</span>
+      <span className={`chip tnum ${scoreTone(s.total, rankingCtx)}`}>{s.total}</span>
       {s.manual && <span className="chip bg-card2 text-xs" title={s.adjustment?.reason}>{t("companyScore.manual")}</span>}
     </li>
   );

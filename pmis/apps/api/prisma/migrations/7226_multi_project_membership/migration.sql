@@ -155,4 +155,11 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.project_members TO pmis_reset_owner;
   END IF;
+  -- The portfolio rollup reads membership as its definer owner.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT ON public.project_members TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.project_members TO sham_definer;
+  END IF;
 END $$;

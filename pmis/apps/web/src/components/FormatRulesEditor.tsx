@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { useRagThresholds } from '@/api/ragThresholds';
 import type { RagContext } from '@/lib/rag';
@@ -9,7 +10,7 @@ import { Tip } from './Tip';
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
 /** The text of a rule, in the person's language ("Due date: more than 7 days past"). */
-export function ruleText(r: FormatRule, cols: FormatCol[], t: (k: string, o?: Record<string, unknown>) => string, ctxLabel?: (code: string | undefined) => string | undefined): string {
+export function ruleText(r: FormatRule, cols: FormatCol[], t: TFunction<'translation', undefined>, ctxLabel?: (code: string | undefined) => string | undefined): string {
   const c = cols.find((x) => x.id === r.col);
   const val = r.op === 'rag' ? ctxLabel?.(r.ctx) ?? r.ctx ?? '' : c?.options?.find((o) => o.value === String(r.value))?.label ?? r.value;
   return `${c?.label ?? r.col}: ${t(`fmt.op_${r.op}`, { value: val })}`;
@@ -48,7 +49,7 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= rules.length) return; const n = [...rules]; [n[i], n[j]] = [n[j]!, n[i]!]; onChange(n); };
   return (
     <div className="space-y-2 border-t border-line pt-2" data-testid={testid}>
-      <div className="flex items-center gap-2 text-xs font-semibold text-mute">{t('fmt.title')}<Tip text={t('fmt.hint')}><span className="cursor-help rounded-full border border-line px-1.5 text-[10px]" tabIndex={0} aria-label={t('fmt.hint')}>?</span></Tip></div>
+      <div className="flex items-center gap-2 text-xs font-semibold text-mute">{t('fmt.title')}<Tip text={t('fmt.hint')}><button type="button" className="cursor-help rounded-full border border-line px-1.5 text-[10px]" aria-label={t('fmt.hint')}>?</button></Tip></div>
       {rules.length === 0 && <p className="text-xs text-mute" data-testid={`${testid}-none`}>{t('fmt.none')}</p>}
       <ul className="space-y-1">
         {rules.map((r, i) => (
