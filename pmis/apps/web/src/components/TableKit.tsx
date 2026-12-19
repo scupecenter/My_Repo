@@ -301,7 +301,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-50 min-w-48 p-1 pop"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -389,6 +389,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}
@@ -422,8 +423,8 @@ export function HeaderRow({
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
-              role="separator"
-              aria-orientation="vertical"
+              role="slider"
+              aria-orientation="horizontal"
               tabIndex={0}
               aria-label={t("table.resize", { col: label(c.id) })}
               aria-valuenow={c.px}
@@ -487,7 +488,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-50 w-80 p-3 text-sm pop"
           data-testid="cols-panel"
         >
           <div className="mb-2 flex items-center gap-2">
@@ -655,6 +656,8 @@ export function BulkBar({
   loaded,
   total,
   onClear,
+  onSelectAll,
+  selectAllBusy,
   children,
   testid,
 }: {
@@ -662,6 +665,9 @@ export function BulkBar({
   loaded: number;
   total: number;
   onClear: () => void;
+  /** N-059: take every row of the filters (not only the loaded ones); offered when every loaded row is picked and more match */
+  onSelectAll?: () => void;
+  selectAllBusy?: boolean;
   children?: ReactNode;
   testid: string;
 }) {
@@ -679,6 +685,17 @@ export function BulkBar({
       <span className="text-mute" data-testid={`${testid}-scope`}>
         {t("table.scope", { loaded, total })}
       </span>
+      {onSelectAll && count >= loaded && total > count && (
+        <button
+          type="button"
+          className="btn"
+          data-testid={`${testid}-select-all`}
+          disabled={selectAllBusy}
+          onClick={onSelectAll}
+        >
+          {t("table.select_all_matching", { total })}
+        </button>
+      )}
       <span className="ms-auto flex flex-wrap items-center gap-2">
         {children}
         <button

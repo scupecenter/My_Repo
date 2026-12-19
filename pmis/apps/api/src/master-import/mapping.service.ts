@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -33,6 +33,17 @@ const change = z
   .strict();
 const mappingBody = z.object({ changes: z.array(change).min(1).max(200), reason: z.string().max(500), dry_run: z.boolean().default(false) }).strict();
 
+const headerAliasBody = z
+  .object({
+    register: z.string().trim().min(1).max(60),
+    template_header: z.string().trim().min(1).max(200),
+    alias: z.string().trim().min(1).max(120),
+    is_active: z.boolean().default(true),
+    reason: z.string().max(500),
+  })
+  .strict();
+
+
 const stageBody = z
   .object({
     kind: z.enum(['site', 'contractor', 'user']),
@@ -51,7 +62,7 @@ const decideBody = z
   })
   .strict();
 
-const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
+const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user', 'master_header'] as const;
 
 const aliasBody = z
   .object({
@@ -118,27 +129,50 @@ export class MappingService {
     return r;
   }
 
-  /** GET /import-aliases?kind=region|role|site|contractor|user */
+  /** GET /import-aliases?kind=region|role|site|contractor|user|master_header (master_header is read only here: the renamed headers of the legacy Master import, U-26) */
   async aliases(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; can_edit: boolean }> {
     await this.access.requireModuleView(auth, 'templates');
     const kind = oneParam(q, 'kind') ?? 'region';
-    if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor or user.' }]);
-    const items = kind === 'region'
+    if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor, user or master_header.' }]);
+    const items = kind === 'master_header'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT 'master_header' AS kind, a.alias, a.label, a.target_key AS target, m.header AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          FROM entity_aliases a JOIN master_columns m ON m.letter = a.target_key WHERE a.kind = 'master_header' ORDER BY m.ord, a.alias`)
+      : kind === 'region'
+      ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+          SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM region_aliases a JOIN regions r ON r.id = a.region_id ORDER BY r.id, a.alias`)
       : kind === 'role'
         ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at
+          SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at, 'manual' AS source
           FROM role_aliases a LEFT JOIN roles ro ON ro.id = a.role_id ORDER BY a.label`)
         : await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at, a.source
           FROM entity_aliases a CROSS JOIN LATERAL (
             SELECT s.site_code::text AS code, s.name::text AS name FROM sites s WHERE a.kind = 'site' AND s.id = a.target_id
             UNION ALL SELECT e.name::text, e.name::text FROM external_parties e WHERE a.kind = 'contractor' AND e.id = a.target_id
             UNION ALL SELECT u.email::text, u.display_name::text FROM users u WHERE a.kind = 'user' AND u.id = a.target_id) t
           WHERE a.kind = ${kind}::text ORDER BY a.label, a.alias`);
+    // master_header is read only on this door (PUT refuses the kind), so it never reports can_edit
+    return { items, can_edit: kind === 'master_header' ? false : await this.canEdit() };
+  }
+
+  /** GET /import-header-aliases?register= : the column names a register import also accepts (DI-15). */
+  async headerAliases(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; can_edit: boolean }> {
+    await this.access.requireModuleView(auth, 'templates');
+    const reg = oneParam(q, 'register') ?? null;
+    const items = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT register, template_header, alias, label, is_active, updated_at FROM register_header_aliases
+      WHERE (${reg}::text IS NULL OR register = ${reg}::text) ORDER BY register, template_header, label`);
     return { items, can_edit: await this.canEdit() };
+  }
+
+  /** PUT /import-header-aliases: one written column name (create or change; switched off, never deleted). */
+  async saveHeaderAlias(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const b = parse(headerAliasBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT imp_header_alias_save(${b.register}::text, ${b.template_header}::text, ${b.alias}::text, ${b.is_active}::boolean, ${b.reason}::text) AS r`);
   }
 
   /** PUT /import-aliases: one alias (create or change). */
