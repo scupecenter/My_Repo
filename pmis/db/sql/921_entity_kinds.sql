@@ -1,4 +1,4 @@
--- 1671 (FR-1, F1 entity registry): one catalogue of the kinds of record that other records point at (site, company, task, snag, document,
+-- 0921 (FR-1, F1 entity registry): one catalogue of the kinds of record that other records point at (site, company, task, snag, document,
 -- warehouse item, register record, user). Today each polymorphic table keeps its own CHECK list of kinds and every screen its own switch;
 -- this adds the single place that says, per kind, which table and id column it is, how it is labelled and where it opens.
 -- Additive only: no existing column, policy, grant or permission rule changes.
@@ -30,7 +30,7 @@ CREATE TABLE entity_kinds (
   updated_at    timestamptz(6) NOT NULL DEFAULT now(),
   updated_by    uuid
 );
-COMMENT ON TABLE entity_kinds IS '1671 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
+COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
 
 INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where_extra, label_expr, state_expr, site_expr, region_expr, module_key, href_template, has_related, sort_order) VALUES
   ('site',           'Site',             'موقع',            'sites',            'id',        NULL,                't.site_code || '' '' || t.name', NULL,                't.id::text', 't.region_id', 'sites',       '/sites/{id}', true, 10),
@@ -41,13 +41,6 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
   ('warehouse_item', 'Warehouse item',   'صنف مخزن',        'warehouse_items',  'id',        NULL,                't.item_code || '' '' || t.name', NULL,                'NULL::text', 'NULL::int',   'warehouse',   '/warehouse?item={id}', true, 60),
   ('register_record','Register record',  'سجل في سجل',      'register_records', 'entity_id', 't.is_current',      'coalesce(nullif(t.data ->> ''record_code'', ''''), nullif(t.data ->> ''title'', ''''), t.entity_id::text)', 't.state', 't.site_id::text', 't.region_id', 'registers', '/registers/{register_key}?record={id}', false, 70),
   ('user',           'Person',           'شخص',             'users',            'id',        NULL,                't.display_name',                 NULL,                'NULL::text', 'NULL::int',   'staff',       NULL, false, 80);
-
-ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_select ON entity_kinds;
-CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON entity_kinds;
-CREATE POLICY rls_seed_write ON entity_kinds FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
@@ -76,13 +69,11 @@ END $$;
 -- Settings write: name, Arabic name, active flag and order of a kind. The table, expressions and module are code, never edited here.
 CREATE OR REPLACE FUNCTION entity_kinds_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r jsonb;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'entity kinds: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
     'is_active', e.is_active, 'sort_order', e.sort_order, 'version', e.version, 'href_template', e.href_template) ORDER BY e.sort_order, e.kind), '[]'::jsonb)
-  INTO r FROM public.entity_kinds e;
-  RETURN r;
+  FROM public.entity_kinds e);
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_kind(p_kind text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb

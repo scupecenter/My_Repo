@@ -1,4 +1,4 @@
--- 1680 (FR-4, F4 one stored-file model, step 1: the catalogue and the one reader). Additive only: no existing column, policy, grant or permission rule changes,
+-- 0923 (FR-4, F4 one stored-file model, step 1: the catalogue and the one reader). Additive only: no existing column, policy, grant or permission rule changes,
 -- no upload or download path is touched, no stored object is moved.
 -- Stored objects already share one protection layer (stored_object_meta: envelope key, SHA-256, size, scan state, 0047). What is still separate is WHICH record
 -- owns a file: document_files (slot), snag_photos (snag), company_documents (company) each keep their own columns and each screen its own query.
@@ -34,13 +34,12 @@ CREATE TABLE file_sources (
   updated_at    timestamptz(6) NOT NULL DEFAULT now(),
   updated_by    uuid
 );
-COMMENT ON TABLE file_sources IS '1680 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
-
+COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). file_sources is a global catalogue with no site data:
+-- the app role reads it (files_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_file_source); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
-ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_select ON file_sources;
 CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON file_sources;
 CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
@@ -72,13 +71,11 @@ END $$;
 -- 3. Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION file_sources_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r jsonb;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'file sources: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.source), '[]'::jsonb)
-  INTO r FROM public.file_sources s;
-  RETURN r;
+  FROM public.file_sources s);
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_file_source(p_source text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb

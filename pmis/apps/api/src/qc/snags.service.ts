@@ -2,7 +2,6 @@ import { GeoService } from '../media/geo.service';
 import { readMediaGeo } from '../media/geo';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -506,23 +505,6 @@ export class SnagsService {
     // MB-04: with the switch qc.require_in_app_camera on (Settings > Documents > Media), a photo not marked as taken with the in-app camera is refused (default off)
     if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
       reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
-    }
-    if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
-      throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
-    }
-    const sn = sniff(file.buffer, file.originalname);
-    if (!sn.ok) return reject(sn.reason, sn.detail);
-    const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
-    if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
-    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
-    // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
-    const capture = wall ? exifWallToInstant(wall) : null;
-    const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
-    const raised = new Date(snag.raised_at as Date);
-    if (capture && capture.getTime() < raised.getTime() - tolMs) {
-      reject('before_snag_raised', `The photo was taken before the snag was raised (EXIF date, ${Math.round(tolMs / 3600000)} hour(s) of tolerance). Take a fresh photo of the fix.`, {
-        captured_at: capture.toISOString(), raised_at: raised.toISOString(),
-      });
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);

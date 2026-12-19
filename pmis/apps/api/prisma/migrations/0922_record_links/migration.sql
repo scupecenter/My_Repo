@@ -1,4 +1,4 @@
--- 1672 (FR-2, F2 record links): one store for "this record points at that record", driven by the entity_kinds catalogue (1671).
+-- 0922 (FR-2, F2 record links): one store for "this record points at that record", driven by the entity_kinds catalogue (0921).
 -- Additive only: no existing column, policy, grant or permission rule changes; the enforce switch of register_links stays as it is.
 --   1. link_types: the kinds of link (code, labels EN/AR, from kind, to kind, where it comes from). Seeded here with `register_field` (a Register links
 --      field that holds the id of another register record). Further sources (foreign keys, ids kept in other JSON, per-feature link tables) are added as
@@ -25,7 +25,13 @@ CREATE TABLE link_types (
   updated_at  timestamptz(6) NOT NULL DEFAULT now(),
   updated_by  uuid
 );
-COMMENT ON TABLE link_types IS '1672 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -42,7 +48,7 @@ CREATE TABLE record_links (
 );
 CREATE INDEX record_links_from ON record_links (from_kind, from_id);
 CREATE INDEX record_links_to ON record_links (to_kind, to_id);
-COMMENT ON TABLE record_links IS '1672 (FR-2): derived mirror of the links between records. Written only by record_links_sync(); the field in the source record stays the truth.';
+COMMENT ON TABLE record_links IS '0922 (FR-2): derived mirror of the links between records. Written only by record_links_sync(); the field in the source record stays the truth.';
 
 ALTER TABLE record_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE record_links FORCE ROW LEVEL SECURITY;
@@ -50,13 +56,6 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
   app_is_seeding()
   OR (EXISTS (SELECT 1 FROM entity_ref(from_kind, from_id)) AND EXISTS (SELECT 1 FROM entity_ref(to_kind, to_id))));
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-
-ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
-ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_select ON link_types;
-CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON link_types;
-CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
@@ -129,14 +128,12 @@ $$;
 -- Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION link_types_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r jsonb;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'link types: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = t.code)) ORDER BY t.sort_order, t.code), '[]'::jsonb)
-  INTO r FROM public.link_types t;
-  RETURN r;
+  FROM public.link_types t);
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_link_type(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
