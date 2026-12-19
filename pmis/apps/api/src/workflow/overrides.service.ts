@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
@@ -9,7 +9,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { OverrideDto, OverrideJson, overrideDtos } from './override-dto';
 import { TaskDetailService } from './task-detail.service';
-import { TaskViewService } from './task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 
 const dateSchema = z
   .string()

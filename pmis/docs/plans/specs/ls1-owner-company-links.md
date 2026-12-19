@@ -1,5 +1,7 @@
 # Owner company links, risk owner user and affected sites picker (LS-1 item 1)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/1087_owner_company_links.sql`.
+
 Migration 1087 (mirror `db/sql/1087_owner_company_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 
 Links: rf_design.site_owner_company_id, acquisition.owner_company_id (contractors company), deliverables.acceptance_record_id (acceptance_tests), risks.risk_owner_user, risks.affected_site_list.

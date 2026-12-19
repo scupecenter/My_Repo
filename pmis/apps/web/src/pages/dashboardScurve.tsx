@@ -119,7 +119,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
       title={t("dash.scurve.title")}
       testid="dash-scurve"
       aside={
-        <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
+        <Link to="/admin/settings/sla/weights" className="text-sm text-accent hover:underline">
           {t("dash.scurve.open_project_status")}
         </Link>
       }
@@ -154,6 +154,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
           </div>
           <EChart
             build={build}
+            kind="line"
             height={260}
             label={t("dash.scurve.chart_label", {
               list: series.map((s) => `${s.date}: ${pct(s.actual)}`).join(", "),
