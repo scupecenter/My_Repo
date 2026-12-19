@@ -165,7 +165,7 @@ describe('pending_decisions_work (4530)', () => {
     for (const u of [chair, member, alternate, delegate]) {
       const rows = await sees(u);
       expect(rows.map((r) => r.ref)).toContain(waiting);
-      expect(rows.find((r) => r.ref === waiting)!.door).toBe(`/pmo/steering-committee?submission=${waiting}`);
+      expect(rows.find((r) => r.ref === waiting)!.door).toBe(`/steering-committee?submission=${waiting}`);
       expect(rows.every((r) => r.unavailable === false)).toBe(true);
       expect(Number(rows.find((r) => r.ref === waiting)!.total)).toBeGreaterThanOrEqual(1);
     }

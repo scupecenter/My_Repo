@@ -15,7 +15,7 @@
 --                      alternate/delegate of such a seat when the settings allow it (and the caller has no voting membership of their own, as steering_vote decides).
 --                      A seat that already voted is no longer pending for that caller. Observer/presenter, an expired or suspended member, a non-member and a
 --                      System Admin without a seat see nothing: there is no admin bypass, exactly as at the vote door. The door opens that decision file
---                      (/pmo/steering-committee?submission=<id>); the vote itself stays in the steering screen - no second inbox and no second vote. Before
+--                      (/steering-committee?submission=<id>); the vote itself stays in the steering screen - no second inbox and no second vote. Before
 --                      migration 12340 lands the steering tables do not exist and the kind is simply absent (never unavailable).
 -- p_limit caps each kind (1 to 200, default 100). `total` is the true count of the kind's actable rows (not capped), repeated on each row. A kind the caller may not read is absent. Any other failure is not hidden: RAISE WARNING with the kind, SQLERRM and SQLSTATE, plus one row with unavailable = true, so the screen shows "source unavailable".
 CREATE OR REPLACE FUNCTION pending_decisions_work(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
@@ -99,7 +99,7 @@ BEGIN
       IF to_regclass('public.steering_submissions') IS NOT NULL THEN
         RETURN QUERY
         SELECT 'steering_committee'::text, s.id, s.title, s.presenter_id, u.display_name,
-               s.updated_at, '/pmo/steering-committee?submission=' || s.id::text, count(*) OVER ()::bigint, false
+               s.updated_at, '/steering-committee?submission=' || s.id::text, count(*) OVER ()::bigint, false
         FROM public.steering_submissions s
         JOIN public.steering_committees c ON c.id = s.committee_id AND c.enabled
         LEFT JOIN public.users u ON u.id = s.presenter_id
