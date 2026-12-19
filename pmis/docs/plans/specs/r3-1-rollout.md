@@ -14,6 +14,16 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
 - `pages/settings/studio/StudioAdd.tsx`: 23
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders). Remaining: 258 files, 1122 raw controls.
+
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor, step-up, temporary-password), hidden camera/annotation/multi file pickers and callback-ref pickers, combobox and mention internals (Combobox, CommandPalette, Comments, UnifiedFilter), the DateInput library component itself, tri-state checkboxes (TableKit indeterminate), the uncontrolled multi-value editor (FilterBuilder defaultValue), the TableStandard search hook (data-table-search), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+
+## Remaining files (raw controls)
+
+### Settings screens (116 files, 609 controls)
+
+- `pages/settings/AlertRules.tsx`: 43
+- `pages/settings/DocumentLibrary.tsx`: 25
 - `pages/settings/DataReset.tsx`: 20
 - `pages/settings/InterfaceSettings.tsx`: 19
 - `pages/settings/LoginScreenSettings.tsx`: 17
@@ -26,6 +36,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/ExportSchedules.tsx`: 11
 - `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/wf/Conditions.tsx`: 11
+- `pages/settings/LoginPage.tsx`: 13
+- `pages/settings/ExportSchedules.tsx`: 11
+- `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/GuestAccess.tsx`: 10
 - `pages/settings/Calendar.tsx`: 9
 - `pages/settings/SlaRuleAdmin.tsx`: 9
@@ -48,6 +61,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/OutboundSettings.tsx`: 7
 - `pages/settings/ScopeFlags.tsx`: 7
 - `pages/settings/wf/Forms.tsx`: 7
+- `pages/settings/wf/Conditions.tsx`: 7
 - `pages/settings/CustomRegisters.tsx`: 6
 - `pages/settings/CustomWidgets.tsx`: 6
 - `pages/settings/DataQuality.tsx`: 6
@@ -59,6 +73,8 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/SupportAccess.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
+- `pages/settings/studio/StudioAdd.tsx`: 6
+- `pages/settings/studio/StudioAddColumn.tsx`: 6
 - `pages/settings/ContractorRules.tsx`: 5
 - `pages/settings/ItemColumns.tsx`: 5
 - `pages/settings/LinkTriggers.tsx`: 5
@@ -75,6 +91,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/Rules.tsx`: 4
 - `pages/settings/StructurePolicyCard.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
+- `pages/settings/studio/StudioForms.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 3
 - `pages/settings/ArchiveSettings.tsx`: 3
@@ -110,6 +127,10 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/SlaTasksPanel.tsx`: 2
 - `pages/settings/TabActivities.tsx`: 2
 - `pages/settings/wf/Dialogs.tsx`: 2
+- `pages/settings/studio/StudioColumns.tsx`: 2
+- `pages/settings/studio/StudioLists.tsx`: 2
+- `pages/settings/wf/Forms.tsx`: 2
+- `pages/settings/wf/SlaWeightSection.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
 - `pages/settings/CurveSource.tsx`: 1
@@ -131,6 +152,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/studio/OldVersions.tsx`: 1
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
+- `pages/settings/studio/StudioReview.tsx`: 1
 
 ### Pages (47 files, 191 controls)
 

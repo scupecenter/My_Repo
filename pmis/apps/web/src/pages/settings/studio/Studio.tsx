@@ -20,6 +20,7 @@ import { StudioTree } from './StudioTree';
 import { useAsk, useWrites, type Ctx } from './studioCtx';
 import { OldVersions } from './OldVersions';
 import { editedCodes, pendingChanges, type StudioSel, type Struct } from './studioModel';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type View = 'form' | 'add' | 'review';
 
@@ -111,7 +112,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-w-48 flex-1 sm:max-w-sm"><span className="sr-only">{t('studio.search')}</span>
-            <input type="search" className="input min-h-11" placeholder={t('studio.search')} data-testid="studio-search" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+            <PlainInput type="search" code="studio-search" value={query} onChange={(nv) => setQuery(nv)} extra={{ className: "input min-h-11", placeholder: t('studio.search'), testid: "studio-search" }} /></label>
           <Popover.Root open={menu} onOpenChange={setMenu}>
             <Popover.Trigger asChild><button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button></Popover.Trigger>
             <Popover.Portal>
