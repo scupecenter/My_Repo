@@ -808,7 +808,7 @@ describe('hybrid mode list', () => {
       'GET /gis/overview', 'POST /gis/networks', 'PUT /gis/networks/:id', 'POST /gis/networks/:id/sites', 'DELETE /gis/networks/:id/sites/:siteId', 'PUT /gis/layers', 'GET /gis/route',
       'POST /gis/field-collections', 'GET /gis/field-collections', 'POST /gis/field-collections/:id/review', 'GET /gis/report', 'POST /gis/ai-drafts', 'POST /gis/ai-drafts/:id/decide',
       'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
-      'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method',
+      'GET /dashboard/progress-curve', 'GET /dashboard/site-health', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method',
       'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands', 'GET /settings/dashboard/milestone-weight-suggestion', 'PUT /settings/dashboard/milestone-weight-suggestion', 'GET /dashboard/flow', 'GET /settings/dashboard/flow',
       'PUT /settings/dashboard/flow', 'GET /settings/change-log', 'GET /settings/goals', 'PUT /settings/goals', 'GET /goals/progress',
       'GET /pmo/portfolios', 'POST /pmo/portfolios', 'GET /pmo/portfolios/:id', 'PUT /pmo/portfolios/:id', 'GET /pmo/portfolios/:id/projects',
