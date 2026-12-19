@@ -245,7 +245,9 @@ function parseSignedData(cms: Buffer, messages: SignedDataMessages): SignedDataP
  * job and is reported, not silently assumed; any structural or crypto failure is
  * verified=false with the reason (fail closed, never a digital-signature claim).
  */
-export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: string; signer_certificate_pem?: string } {
+export interface TrustAnchors { roots?: X509Certificate[]; intermediates?: X509Certificate[] }
+export function verifyPadesSignature(pdf: Buffer, opts: { requireTimestamp?: boolean; anchors?: TrustAnchors } = {}):
+    { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
   const fail = (detail: string) => ({ verified: false, detail });
   const text = pdf.toString('latin1');
   if (!text.startsWith('%PDF-')) return fail('not a PDF');
@@ -311,12 +313,16 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
       ]);
     }
     let hasTimestamp = false;
+    let timestampToken: Buffer | null = null;
     if (unsignedAttrs) {
       const attrs = derChildren(cms, unsignedAttrs) ?? [];
-      hasTimestamp = attrs.some((attr) => {
+      for (const attr of attrs) {
         const kv = derChildren(cms, attr);
-        return !!kv && kv.length === 2 && oidText(cms, kv[0]!) === OID.timestampToken;
-      });
+        if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.timestampToken) continue;
+        hasTimestamp = true;
+        const value = derChildren(cms, kv[1]!)?.[0];
+        if (value) timestampToken = cms.subarray(value.start, value.end);
+      }
     }
     let keyOk = false;
     for (const cert of certs) {
@@ -327,12 +333,21 @@ export function verifyPadesSignature(pdf: Buffer): { verified: boolean; detail: 
     }
     if (!keyOk) return fail('signer signature does not verify against the embedded certificate');
     if (!hasTimestamp) return fail('no signature timestamp token (assurance 3 needs PAdES + timestamp)');
+    if (opts.requireTimestamp) {
+      // Required timestamp means a real RFC 3161 token bound to this signature
+      // value and signed by a TSA chaining to the entered anchors, never the
+      // mere presence of the timestamp-token attribute OID.
+      if (!timestampToken) return fail('signature timestamp token cannot be read');
+      const token = verifyTimestampToken(timestampToken, signature, opts.anchors);
+      if (!token.ok) return fail(token.detail);
+    }
   }
   return {
     verified: true,
     detail: 'PAdES ByteRange digest, signer signature and timestamp token verified; '
       + 'certificate-chain trust follows provider/TSA policy',
     signer_certificate_pem: signerPem,
+    has_timestamp: true,
   };
 }
 
@@ -443,7 +458,7 @@ export function buildTimestampRequest(messageHash: Buffer, nonce: bigint, policy
 }
 export interface TimestampVerdict { verified: boolean; detail: string; gen_time?: string; serial?: string; policy?: string }
 /** Parse an RFC 3161 TimeStampResp and bind it to the expected imprint. */
-export function parseTimestampResponse(buf: Buffer, expectedHash: Buffer): TimestampVerdict {
+export function parseTimestampResponse(buf: Buffer, expectedHash: Buffer, anchors?: TrustAnchors): TimestampVerdict {
   const fail = (detail: string): TimestampVerdict => ({ verified: false, detail });
   const root = derNode(buf, 0);
   if (!root || root.tag !== 0x30) return fail('timestamp response is not DER');
@@ -476,12 +491,77 @@ export function parseTimestampResponse(buf: Buffer, expectedHash: Buffer): Times
   if (!imprintHash || !imprintHash.equals(expectedHash)) return fail('timestamp imprint does not match the document hash');
   const gen = tst.subarray(tstKids[4]!.start + tstKids[4]!.headerLen, tstKids[4]!.end).toString('ascii');
   const serial = tst.subarray(tstKids[3]!.start + tstKids[3]!.headerLen, tstKids[3]!.end).toString('hex');
-  return { verified: true, detail: 'RFC 3161 token imprint matches', gen_time: gen, serial, policy: oidText(tst, tstKids[1]!) };
+  // The token itself must be authentic: its CMS signature over the TSTInfo
+  // verifies, and when anchors are entered the TSA signer chains to them.
+  // An imprint match alone would accept a forged token from any endpoint.
+  const tokenRaw = buf.subarray(token.start, token.end);
+  const cms = verifyCadesSignature(Buffer.from(tst), Buffer.from(tokenRaw));
+  if (!cms.verified) return fail(`timestamp token signature does not verify: ${cms.detail}`);
+  const chain = verifySignerChain(tokenRaw, cms.signer_certificate_pem, anchors);
+  if (!chain.ok) return fail(chain.detail);
+  return { verified: true, detail: 'RFC 3161 token imprint and TSA signature verified', gen_time: gen, serial, policy: oidText(tst, tstKids[1]!) };
+}
+
+/** Chain a CMS signer to the entered anchors; no anchors entered = signature-only verdict, stated as such by callers. */
+function verifySignerChain(cms: Buffer, signerPem: string | undefined, anchors?: TrustAnchors): { ok: boolean; detail: string } {
+  const roots = anchors?.roots ?? [];
+  if (roots.length === 0) return { ok: true, detail: 'no trust anchor entered' };
+  if (!signerPem) return { ok: false, detail: 'no signer certificate to chain to the entered anchors' };
+  const leaf = parsePemCertificates(signerPem)[0];
+  if (!leaf) return { ok: false, detail: 'signer certificate cannot be read' };
+  const parsed = parseSignedData(cms, {
+    notDer: 'not DER', notSignedData: 'not SignedData', malformed: 'malformed', malformedBody: 'malformed body',
+  });
+  const embedded: X509Certificate[] = [];
+  if (!('error' in parsed)) {
+    for (const cert of parsed.certs) {
+      try { embedded.push(new X509Certificate(cms.subarray(cert.start, cert.end))); } catch { /* unreadable embedded cert is not an intermediate */ }
+    }
+  }
+  const verdict = verifyCertificateChain(leaf, [...embedded, ...(anchors?.intermediates ?? [])], roots);
+  return verdict.verified ? { ok: true, detail: verdict.detail } : { ok: false, detail: `signer chain: ${verdict.detail}` };
+}
+
+/**
+ * A signature timestamp token (RFC 3161 TimeStampToken in unsignedAttrs):
+ * the TSTInfo imprint must be the digest of the signature value it stamps,
+ * the token CMS signature must verify, and with anchors entered the TSA
+ * signer must chain to them. Presence of the attribute alone proves nothing.
+ */
+function verifyTimestampToken(token: Buffer, signatureValue: Buffer, anchors?: TrustAnchors): { ok: boolean; detail: string } {
+  const root = derNode(token, 0);
+  const kids = root ? derChildren(token, root) : null;
+  if (!root || root.tag !== 0x30 || !kids || kids.length !== 2 || oidText(token, kids[0]!) !== OID.signedData) {
+    return { ok: false, detail: 'signature timestamp token is not SignedData' };
+  }
+  const explicit = derChildren(token, kids[1]!);
+  const sd = explicit?.[0] ? derChildren(token, explicit[0]) : null;
+  if (!sd || sd.length < 4) return { ok: false, detail: 'malformed signature timestamp token' };
+  const encap = derChildren(token, sd[2]!);
+  const eContent = encap?.[1];
+  if (!eContent || eContent.tag !== 0xa0) return { ok: false, detail: 'signature timestamp token carries no TSTInfo' };
+  const octet = derChildren(token, eContent)?.[0];
+  if (!octet) return { ok: false, detail: 'malformed signature timestamp TSTInfo carrier' };
+  const tst = token.subarray(octet.start + octet.headerLen, octet.end);
+  const tstRoot = derNode(tst, 0);
+  const tstKids = tstRoot ? derChildren(tst, tstRoot) : null;
+  if (!tstKids || tstKids.length < 5) return { ok: false, detail: 'malformed signature timestamp TSTInfo' };
+  const imprint = derChildren(tst, tstKids[2]!);
+  const algKids = imprint?.[0] ? derChildren(tst, imprint[0]) : null;
+  const digestName = algKids?.[0] ? DIGEST_BY_OID[oidText(tst, algKids[0])] : undefined;
+  const imprintHash = imprint?.[1] ? tst.subarray(imprint[1].start + imprint[1].headerLen, imprint[1].end) : null;
+  if (!digestName || !imprintHash
+      || !imprintHash.equals(createHash(digestName).update(signatureValue).digest())) {
+    return { ok: false, detail: 'signature timestamp imprint does not bind this signature' };
+  }
+  const cms = verifyCadesSignature(Buffer.from(tst), token);
+  if (!cms.verified) return { ok: false, detail: `signature timestamp token signature does not verify: ${cms.detail}` };
+  return verifySignerChain(token, cms.signer_certificate_pem, anchors);
 }
 
 /** CAdES detached CMS verification over the signed data (same CMS walker as PAdES). */
 export function verifyCadesSignature(
-  data: Buffer, cms: Buffer, opts: { requireTimestamp?: boolean } = {},
+  data: Buffer, cms: Buffer, opts: { requireTimestamp?: boolean; anchors?: TrustAnchors } = {},
 ): { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
   const fail = (detail: string) => ({ verified: false, detail });
   const parsed = parseSignedData(cms, {
@@ -518,11 +598,23 @@ export function verifyCadesSignature(
       if (!digestOk) return fail('messageDigest does not match the signed data (tampered)');
       dataToVerify = Buffer.concat([Buffer.from([0x31]), cms.subarray(signedAttrs.start + 1, signedAttrs.end)]);
     }
-    const hasTimestamp = !!unsignedAttrs && (derChildren(cms, unsignedAttrs) ?? []).some((attr) => {
-      const kv = derChildren(cms, attr);
-      return !!kv && kv.length === 2 && oidText(cms, kv[0]!) === OID.timestampToken;
-    });
+    let hasTimestamp = false;
+    let timestampToken: Buffer | null = null;
+    if (unsignedAttrs) {
+      for (const attr of derChildren(cms, unsignedAttrs) ?? []) {
+        const kv = derChildren(cms, attr);
+        if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.timestampToken) continue;
+        hasTimestamp = true;
+        const value = derChildren(cms, kv[1]!)?.[0];
+        if (value) timestampToken = cms.subarray(value.start, value.end);
+      }
+    }
     if (opts.requireTimestamp && !hasTimestamp) return fail('no signature timestamp token (CAdES-T required)');
+    if (opts.requireTimestamp) {
+      if (!timestampToken) return fail('signature timestamp token cannot be read');
+      const token = verifyTimestampToken(timestampToken, signature, opts.anchors);
+      if (!token.ok) return fail(token.detail);
+    }
     for (const cert of certs) {
       try {
         const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
@@ -543,7 +635,7 @@ export function verifyCadesSignature(
  * really verifies over the attached bytes.
  */
 export function verifyCadesAttached(
-  cms: Buffer, opts: { requireTimestamp?: boolean } = {},
+  cms: Buffer, opts: { requireTimestamp?: boolean; anchors?: TrustAnchors } = {},
 ): { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
   const fail = (detail: string) => ({ verified: false, detail });
   const root = derNode(cms, 0);
@@ -605,20 +697,22 @@ export function runTrustEngineSelfTest(): {
 /** OCSPRequest (RFC 6960) for one certificate issued by the configured CA. */
 export function buildOcspRequest(leaf: X509Certificate, issuer: X509Certificate): Buffer {
   // SHA-256 CertID (RFC 6960 allows any hash algorithm; SHA-1 is not used).
-  const issuerNameHash = createHash('sha256').update(issuerNameDer(issuer)).digest();
+  const issuerNameHash = createHash('sha256').update(subjectNameDer(issuer)).digest();
   const issuerKeyHash = createHash('sha256').update(subjectPublicKeyBytes(issuer)).digest();
   const certId = derSeq(algId(OID.sha256), derOctet(issuerNameHash), derOctet(issuerKeyHash), derInt(BigInt(`0x${leaf.serialNumber}`)));
   return derSeq(derSeq(derSeq(derSeq(certId))));
 }
-function issuerNameDer(cert: X509Certificate): Buffer {
+function subjectNameDer(cert: X509Certificate): Buffer {
   const der = cert.raw;
   const root = derNode(der, 0)!;
   const kids = derChildren(der, root)!;
   const tbs = derChildren(der, kids[0]!)!;
   // TBSCertificate: [0] version?, serial, signature, issuer, validity, subject, spki, ...
+  // CertID hashes the issuer's SUBJECT name; hashing the issuer field of the
+  // issuer certificate itself only coincides for a self-signed root.
   const base = tbs[0]!.tag === 0xa0 ? 1 : 0;
-  const issuer = tbs[base + 2]!;
-  return der.subarray(issuer.start, issuer.end);
+  const subject = tbs[base + 4]!;
+  return der.subarray(subject.start, subject.end);
 }
 function subjectPublicKeyBytes(cert: X509Certificate): Buffer {
   const der = cert.raw;
@@ -630,7 +724,21 @@ function subjectPublicKeyBytes(cert: X509Certificate): Buffer {
   const bits = spki[1]!;
   return der.subarray(bits.start + bits.headerLen + 1, bits.end);
 }
-export function parseOcspResponse(buf: Buffer): { ok: boolean; detail: string; status?: string } {
+const SIGNATURE_DIGEST_BY_OID: Record<string, string> = {
+  '1.2.840.113549.1.1.5': 'sha1', '1.2.840.113549.1.1.11': 'sha256',
+  '1.2.840.113549.1.1.12': 'sha384', '1.2.840.113549.1.1.13': 'sha512',
+  '1.2.840.10045.4.1': 'sha1', '1.2.840.10045.4.3.2': 'sha256',
+  '1.2.840.10045.4.3.3': 'sha384', '1.2.840.10045.4.3.4': 'sha512',
+};
+/**
+ * Read an OCSP response status. With the expected leaf/issuer (every server
+ * path passes them) the answer is accepted only when the CertID binds that
+ * leaf and issuer and the BasicOCSPResponse signature verifies under the
+ * issuer or a responder certificate the issuer issued — a forged or replayed
+ * "good" from any endpoint is refused, never landed on.
+ */
+export function parseOcspResponse(buf: Buffer, expected?: { leaf: X509Certificate; issuer: X509Certificate }):
+    { ok: boolean; detail: string; status?: string } {
   const root = derNode(buf, 0);
   if (!root || root.tag !== 0x30) return { ok: false, detail: 'OCSP response is not DER' };
   const kids = derChildren(buf, root);
@@ -659,6 +767,51 @@ export function parseOcspResponse(buf: Buffer): { ok: boolean; detail: string; s
   const single = singles?.[0] ? derChildren(basic, singles[0]) : null;
   const certStatus = single?.[1];
   if (!certStatus) return { ok: false, detail: 'OCSP response carries no certificate status' };
+  if (expected) {
+    const certId = single?.[0] ? derChildren(basic, single[0]) : null;
+    const algKids = certId?.[0] ? derChildren(basic, certId[0]) : null;
+    const digestName = algKids?.[0] ? DIGEST_BY_OID[oidText(basic, algKids[0])] : undefined;
+    const nameHash = certId?.[1] ? basic.subarray(certId[1].start + certId[1].headerLen, certId[1].end) : null;
+    const keyHash = certId?.[2] ? basic.subarray(certId[2].start + certId[2].headerLen, certId[2].end) : null;
+    const serialNode = certId?.[3];
+    const serial = serialNode
+      ? basic.subarray(serialNode.start + serialNode.headerLen, serialNode.end).toString('hex').toUpperCase().replace(/^0+/, '')
+      : '';
+    if (!digestName || !nameHash || !keyHash
+        || !nameHash.equals(createHash(digestName).update(subjectNameDer(expected.issuer)).digest())
+        || !keyHash.equals(createHash(digestName).update(subjectPublicKeyBytes(expected.issuer)).digest())
+        || serial !== expected.leaf.serialNumber.toUpperCase().replace(/^0+/, '')) {
+      return { ok: false, detail: 'OCSP response does not bind the signer certificate and its issuer' };
+    }
+    const sigAlgKids = basicKids?.[1] ? derChildren(basic, basicKids[1]) : null;
+    const sigDigest = sigAlgKids?.[0] ? SIGNATURE_DIGEST_BY_OID[oidText(basic, sigAlgKids[0])] : undefined;
+    const sigNode = basicKids?.[2];
+    const signature = sigNode && sigNode.tag === 0x03
+      ? basic.subarray(sigNode.start + sigNode.headerLen + 1, sigNode.end) : null;
+    const tbsNode = basicKids?.[0];
+    if (!sigDigest || !signature || !tbsNode) {
+      return { ok: false, detail: 'OCSP response signature cannot be read' };
+    }
+    const candidates: X509Certificate[] = [expected.issuer];
+    const certsNode = basicKids?.[3];
+    if (certsNode && certsNode.tag === 0xa0) {
+      for (const certNode of derChildren(basic, certsNode) ?? []) {
+        try {
+          const responder = new X509Certificate(basic.subarray(certNode.start, certNode.end));
+          let issued = responder.fingerprint256 === expected.issuer.fingerprint256;
+          if (!issued && responder.issuer === expected.issuer.subject) {
+            try { issued = responder.verify(expected.issuer.publicKey); } catch { issued = false; }
+          }
+          if (issued) candidates.push(responder);
+        } catch { /* an unreadable responder certificate proves nothing */ }
+      }
+    }
+    const tbsBytes = basic.subarray(tbsNode.start, tbsNode.end);
+    const sigOk = candidates.some((c) => {
+      try { return cryptoVerify(sigDigest, tbsBytes, c.publicKey, signature); } catch { return false; }
+    });
+    if (!sigOk) return { ok: false, detail: 'OCSP response signature does not verify against the issuer' };
+  }
   if (certStatus.tag === 0x80) return { ok: true, detail: 'OCSP responder answered good', status: 'good' };
   if (certStatus.tag === 0xa1) return { ok: false, detail: 'OCSP responder answered revoked', status: 'revoked' };
   if (certStatus.tag === 0xa2) return { ok: false, detail: 'OCSP responder answered unknown', status: 'unknown' };

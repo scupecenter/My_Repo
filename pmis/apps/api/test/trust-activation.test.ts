@@ -125,6 +125,57 @@ describe('trust activation crypto', () => {
       .toMatchObject({ ok: false, status: 'revoked' });
     expect(parseOcspResponse(ocsp(0xa2, Buffer.alloc(0)))).toMatchObject({ ok: false, status: 'unknown' });
   });
+  it('accepts only a signed OCSP answer bound to the leaf and issuer; a forged good is refused', () => {
+    const ocspCa = parsePemCertificates(`-----BEGIN CERTIFICATE-----
+MIIDDzCCAfegAwIBAgIUDhNYocedZG955c+b5FJhkKsBWfEwDQYJKoZIhvcNAQEL
+BQAwFzEVMBMGA1UEAwwMT0NTUCBUZXN0IENBMB4XDTI2MTIxOTE2MzIxN1oXDTM2
+MTIxNjE2MzIxN1owFzEVMBMGA1UEAwwMT0NTUCBUZXN0IENBMIIBIjANBgkqhkiG
+9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtmS3CjEL8IrLrsCxnc6pJrNdKEOYj7Rgs3WA
+5VBdFo+F2x9X9TWN62eVcW+F+r/AbLW4JgzOdk4qfAbqu/eN7TTOALi8NbRHLvel
+qvusMrtO5Ss0gnZwP3HIHfcxHYE8NSaNX4LJbf6ZblpnkWMOLt45L73MXaabgI2r
+C4Qb5rTJh8cRbxdJDa0ziXNvrLe7jKTNU1Y+t13fteJjPMjy7weuPXm3QuE/SKN1
+rzRZzn/7CYk2y9ybrL7yZVtax3lHglPmV0PMnIrjtDqCnR0Vn35tjtiBHrqqDfvA
+UyK9RCXlKClx8gK/LyAxyHPGaWx5B9u5mwyimICU9x4hgPonlQIDAQABo1MwUTAd
+BgNVHQ4EFgQU86Mg9FE/kIZbCuEhSYLPoTUYOVUwHwYDVR0jBBgwFoAU86Mg9FE/
+kIZbCuEhSYLPoTUYOVUwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOC
+AQEAbpRh6MoWO27OobB76OGlczBMHqPDditzjflvO0H9EewFaqIAq4kak7dnmNfS
+TpZ6cbcc3+f9ZRxFXSsr9WLgwLsYuvPZoSUMAN4/LNK8+3VxgCEjdUqVVrwDBsTH
+2Ia6mds0jAO1oSn1GtnpjyMLvL5huaBAtnn5+3z4OMsbRdOxCv7Ihj4KuQGIxFta
+dUvVsMAzzeEYheelqQTGADEWJKpJ+bh+piEcdG2qdAT+YKp40iGmLLdbs9Txsd7x
+afWZloARHhlfJQkO55m9+hYMQTEGn+/h8HbIKZnX4frQi2mS6wZKBQiTs594XY7E
+4EPn2sGYp7qlWBNp073y/lr78g==
+-----END CERTIFICATE-----`)[0]!;
+    const ocspLeaf = parsePemCertificates(`-----BEGIN CERTIFICATE-----
+MIICoDCCAYgCAhABMA0GCSqGSIb3DQEBCwUAMBcxFTATBgNVBAMMDE9DU1AgVGVz
+dCBDQTAeFw0yNjEyMTkxNjMyMjJaFw0zNjEyMTYxNjMyMjJaMBQxEjAQBgNVBAMM
+CU9DU1AgTGVhZjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJZjcXRc
+2Y/n7jO8SV0raRZs26euWgzHdI2U2fPzzlddTOxmvun9MjYSvjssPcL4jqppE6nY
+u1b7Yb6ePtxURYXHu1xN6tPE3Nu0oPSi+/ovY3ZGy/Vdyn5NkX5VbkAHCc5hyw8s
+SPLcBfBXkl8ntZpjKa86YaXXmmp7qlA7g9Np/a+tlO4lf2TnXTVI8ctYxksO0UKM
+q7fGfQr/h7s1bo3zkL/GYjkU+r++6n44TOWD+Rqyko6hL7U9KQSPhpbQpVW5lFQe
+JDeOA8vdVQf9/ydijOVCTp98FpfiuKxCihA54zHje8chBntKA2SXSD6DHMwg8QCt
+fp0Vmu3MR5kEzrcCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEAkhhsfOG3FJ2m3j6O
+VUCIjnrIYQK2hotK2sSvOhj4gZWWk6GD1HkvRRKAayL+dzjTpSshH866hKSTTf0/
+UZ+987M3MXwsfV6ds/RQ2xAwNARh6NDOPu/OGUXIMvwKZg+jBmjDgiFU5n4C16fK
+crtSMN41Yf+nYCvCSpllq54R3H1LsXX+kPl1e1Tbp6NXWgAczCpIQGUzcy8K+Vwr
+v9655OJzcYdAdul2WMnyhspqbxNQ7luaJxoWBx9fJ1TeBpCgzsL/Fyki/npfAfib
+dI6Fh3ervyQhYJJGANCOGACJFGqKIN1SH4ANs9uG/5gU7JTVOxk6upyynQ8NO5Bn
+Iy82hQ==
+-----END CERTIFICATE-----`)[0]!;
+    const signed = Buffer.from('MIIFCAoBAKCCBQEwggT9BgkrBgEFBQcwAQEEggTuMIIE6jCBuKEZMBcxFTATBgNVBAMMDE9DU1AgVGVzdCBDQRgPMjAyNjEyMTkxNjMyMjNaMGUwYzA7MAkGBSsOAwIaBQAEFKp+ks0HqcWPpQAzDat9ugquQINfBBTzoyD0UT+QhlsK4SFJgs+hNRg5VQICEAGAABgPMjAyNjEyMTkxNjMyMjNaoBEYDzIwMzYxMjE2MTYzMjIzWqEjMCEwHwYJKwYBBQUHMAECBBIEEE2AcjyiO8vlxBGjtz5ZYzMwDQYJKoZIhvcNAQELBQADggEBAKaRd1JIAqtB8R1lzzFXWaoDX333vvcdTB4424GnuvdwcaiFArYxU92aNGHm/t+F2bFnzTiil/Qu1IHqvPo1i8CZaOrfUUCx+0Bf+YkYx0WoxwJjVV6pzrXrX4RXEIMBDtsmGLGUM+UgprDuWVb+J56xDM2dPuau3P6HBkg2P9xjvPPZtB4NGhgG0onQDwtpz1uBskGE/WLuPintKkRBWSRHsb8OFFFIylTcmLy5i6GnDrd6X5M3yHEg+nks5P8I4wiiB72sk2Y+Z27i7DMyDOqsPT1lPNYeW/jAqh76JrlT+Qn0+Rw+0me28f09bEVL28DdFI2OEtGWu4XUPx2FV6qgggMXMIIDEzCCAw8wggH3oAMCAQICFA4TWKHHnWRveeXPm+RSYZCrAVnxMA0GCSqGSIb3DQEBCwUAMBcxFTATBgNVBAMMDE9DU1AgVGVzdCBDQTAeFw0yNjEyMTkxNjMyMTdaFw0zNjEyMTYxNjMyMTdaMBcxFTATBgNVBAMMDE9DU1AgVGVzdCBDQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALZktwoxC/CKy67AsZ3OqSazXShDmI+0YLN1gOVQXRaPhdsfV/U1jetnlXFvhfq/wGy1uCYMznZOKnwG6rv3je00zgC4vDW0Ry73par7rDK7TuUrNIJ2cD9xyB33MR2BPDUmjV+CyW3+mW5aZ5FjDi7eOS+9zF2mm4CNqwuEG+a0yYfHEW8XSQ2tM4lzb6y3u4ykzVNWPrdd37XiYzzI8u8Hrj15t0LhP0ijda80Wc5/+wmJNsvcm6y+8mVbWsd5R4JT5ldDzJyK47Q6gp0dFZ9+bY7YgR66qg37wFMivUQl5SgpcfICvy8gMchzxmlseQfbuZsMopiAlPceIYD6J5UCAwEAAaNTMFEwHQYDVR0OBBYEFPOjIPRRP5CGWwrhIUmCz6E1GDlVMB8GA1UdIwQYMBaAFPOjIPRRP5CGWwrhIUmCz6E1GDlVMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAG6UYejKFjtuzqGwe+jhpXMwTB6jw3Yrc435bztB/RHsBWqiAKuJGpO3Z5jX0k6WenG3HN/n/WUcRV0rK/Vi4MC7GLrz2aElDADePyzSvPt1cYAhI3VKlVa8AwbEx9iGupnbNIwDtaEp9RrZ6Y8jC7y+YbmgQLZ5+ft8+DjLG0XTsQr+yIY+CrkBiMRbWnVL1bDAM83hGIXnpakExgAxFiSqSfm4fqYhHHRtqnQE/mCqeNIhpiy3W7PU8bHe8Wn1mZaAER4ZXyUJDueZvfoWDEExBp/v4fB2yCmZ1+H60ItpkusGSgUIk7OfeF2OxOBD59rBmKe6pVgTadO98v5a+/I=', 'base64');
+    expect(parseOcspResponse(signed, { leaf: ocspLeaf, issuer: ocspCa }))
+      .toMatchObject({ ok: true, status: 'good' });
+    const forged = Buffer.from(signed);
+    forged[120] = (forged[120] ?? 0) ^ 1;
+    expect(parseOcspResponse(forged, { leaf: ocspLeaf, issuer: ocspCa }).ok).toBe(false);
+    expect(parseOcspResponse(signed, { leaf: ocspCa, issuer: ocspCa }).ok).toBe(false);
+  });
+  it('refuses a timestamp token whose TSA signature was tampered with', () => {
+    const hash = createHash('sha256').update('probe').digest();
+    const tampered = Buffer.from(TSR_B64, 'base64');
+    tampered[tampered.length - 10] = (tampered[tampered.length - 10] ?? 0) ^ 1;
+    expect(parseTimestampResponse(tampered, hash).verified).toBe(false);
+  });
   it('verifies the CRL signature against the configured CA', () => {
     const verdict = parseCrl(Buffer.from(CRL), parsePemCertificates(CA)[0]!);
     expect(verdict.ok).toBe(true);

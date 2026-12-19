@@ -171,6 +171,22 @@ describe('e-sign provider auth + test-send (12314)', () => {
     expect((await put(false, {
       trust_ca_pem: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----',
     })).status).toBe(422);
+    // A required timestamp needs the anchor bundle too, so the TSA signer
+    // chains to an entered anchor instead of any answering endpoint.
+    expect((await put(true, {
+      trust_require_timestamp: true, trust_tsa_url: 'https://127.0.0.1/tsa',
+    })).status).toBe(422);
+    // A provider link without its sealed secret cannot be enabled, and a
+    // half-configured provider (base URL, no secret) fails the test even
+    // though the trust checks alone would pass.
+    expect((await api.call('delete', '/settings/integrations/external/esign', { reason })).status).toBe(200);
+    expect((await put(true, { provider: 'generic', base_url: 'https://127.0.1' })).status).toBe(422);
+    expect((await put(false, { provider: 'generic', base_url: 'https://127.0.1' })).status).toBe(200);
+    const half = await api.call('post', '/integrations/esign/test-send', { reason });
+    expect(half.status).toBe(201);
+    expect(half.body.ok).toBe(false);
+    expect(half.body.provider_check.ok).toBe(false);
+    expect(half.body.provider_check.detail as string).toContain('no secret');
     const trustConfig = { trust_ca_pem: `-----BEGIN CERTIFICATE-----
 MIIDGzCCAgOgAwIBAgIUK7kW5rjVKaEZmDBiV9W25OPwHkIwDQYJKoZIhvcNAQEL
 BQAwHTEbMBkGA1UEAwwSVHJ1c3QgU2VsZi1UZXN0IENBMB4XDTI2MTIxOTE0NTIw

@@ -374,6 +374,10 @@ export class ExternalIntegrationsService {
     if ((config.trust_require_ocsp === true || config.trust_require_crl === true) && !has('trust_ca_pem')) {
       throw need('/config/trust_ca_pem', 'A CA certificate bundle is required for OCSP/CRL revocation checking.');
     }
+    if (config.trust_require_timestamp === true && !has('trust_ca_pem')) {
+      throw need('/config/trust_ca_pem',
+        'A CA certificate bundle is required when a timestamp is required, so the TSA signer chains to an entered anchor.');
+    }
     if (config.trust_require_timestamp === true
         && config.trust_pades_enabled === false && config.trust_cades_enabled === false) {
       throw need('/config/trust_pades_enabled',
@@ -413,6 +417,16 @@ export class ExternalIntegrationsService {
       }
       if (provider === 'docusign' && mode !== 'bearer' && !b.config.esign_account_id) {
         throw need('/config/esign_account_id', 'An account ID is required for this provider and sign-in mode.');
+      }
+    }
+    if (b.enabled && kind === 'esign' && b.config.base_url && !b.secret) {
+      // A provider link without its sealed secret can never send or test green:
+      // enabling it would claim activation the admin has not actually entered.
+      const stored = b.clear_secret ? null
+        : ((await this.listSettings()).items as Json[] | undefined)?.find((i) => i.kind === kind);
+      if (!stored || stored.has_secret !== true) {
+        throw problems.validation([{ path: '/secret', code: 'invalid',
+          message: 'A provider secret is required to enable e-sign with a provider base URL.' }]);
       }
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
@@ -928,7 +942,7 @@ export class ExternalIntegrationsService {
           });
           if (!res.ok) checks.push({ service: 'rfc3161_tsa', ok: false, detail: `TSA answered ${res.status}` });
           else {
-            const verdict = parseTimestampResponse(Buffer.from(await res.arrayBuffer()), probe);
+            const verdict = parseTimestampResponse(Buffer.from(await res.arrayBuffer()), probe, { roots, intermediates });
             checks.push({ service: 'rfc3161_tsa', ok: verdict.verified, detail: verdict.detail, gen_time: verdict.gen_time ?? null, policy: verdict.policy ?? null });
           }
         } catch { checks.push({ service: 'rfc3161_tsa', ok: false, detail: 'TSA request failed' }); }
@@ -950,7 +964,8 @@ export class ExternalIntegrationsService {
             });
             if (!res.ok) checks.push({ service: 'ocsp', ok: false, detail: `OCSP responder answered ${res.status}` });
             else {
-              const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()));
+              const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()),
+                { leaf: roots[0]!, issuer: roots[0]! });
               checks.push({ service: 'ocsp', ok: verdict.ok, detail: verdict.detail });
             }
           } catch { checks.push({ service: 'ocsp', ok: false, detail: 'OCSP request failed' }); }
@@ -1008,7 +1023,9 @@ export class ExternalIntegrationsService {
         : 'provider not configured',
     };
     let providerAccountId: string | null = null;
-    if (providerConfigured) {
+    if (typeof s.config.base_url === 'string' && !s.secret) {
+      providerCheck = { ok: false, detail: 'provider base URL is entered but no secret is stored' };
+    } else if (providerConfigured) {
       const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
       if (auth.error || !auth.header) {
         providerCheck = { ok: false, detail: auth.error ?? 'integration is not fully configured' };
@@ -1158,7 +1175,7 @@ export class ExternalIntegrationsService {
           signal: AbortSignal.timeout(15_000), redirect: 'error',
         });
         if (!res.ok) return `OCSP responder answered ${res.status}`;
-        const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()));
+        const verdict = parseOcspResponse(Buffer.from(await res.arrayBuffer()), { leaf, issuer });
         if (!verdict.ok) return verdict.detail;
       } catch { return 'OCSP request failed'; }
     }
@@ -1208,6 +1225,18 @@ export class ExternalIntegrationsService {
     const config = adapter.config;
     const anyRequire = ['trust_require_chain', 'trust_require_timestamp',
       'trust_require_ocsp', 'trust_require_crl'].some((k) => config[k] === true);
+    const caChecked = typeof config.trust_ca_pem === 'string' && config.trust_ca_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_ca_pem) : null;
+    const intChecked = typeof config.trust_intermediate_pem === 'string' && config.trust_intermediate_pem.trim()
+      ? parsePemCertificatesChecked(config.trust_intermediate_pem) : null;
+    if (anyRequire && [caChecked, intChecked].some((c) => c !== null
+        && (c.invalidBlocks > 0 || c.strayText || c.certificates.length === 0))) {
+      return { landing_status: 'pending', landing_error: 'a configured certificate bundle cannot be read' };
+    }
+    const anchors = {
+      roots: caChecked?.certificates ?? [],
+      intermediates: intChecked?.certificates ?? [],
+    };
     const isPdf = got.bytes.subarray(0, 5).toString('latin1') === '%PDF-';
     // PAdES for a signed PDF, CAdES (attached CMS) for a .p7s signed copy: the
     // admin switch for that format decides whether crypto verification runs,
@@ -1224,11 +1253,13 @@ export class ExternalIntegrationsService {
         }
         detail = 'PAdES verification off in settings; landed without crypto verification';
       } else {
-        const pades = verifyPadesSignature(got.bytes);
+        const pades = verifyPadesSignature(got.bytes, {
+          requireTimestamp: config.trust_require_timestamp === true, anchors,
+        });
         verified = pades.verified;
         detail = pades.detail;
         signerPem = pades.signer_certificate_pem;
-        hasTimestamp = pades.verified;
+        hasTimestamp = pades.has_timestamp === true;
       }
     } else if (config.trust_cades_enabled === false) {
       if (anyRequire) {
@@ -1237,7 +1268,7 @@ export class ExternalIntegrationsService {
       detail = 'CAdES verification off in settings; landed without crypto verification';
     } else {
       const cades = verifyCadesAttached(got.bytes, {
-        requireTimestamp: config.trust_require_timestamp === true,
+        requireTimestamp: config.trust_require_timestamp === true, anchors,
       });
       verified = cades.verified;
       detail = cades.detail;

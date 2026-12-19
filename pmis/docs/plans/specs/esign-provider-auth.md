@@ -155,3 +155,15 @@ landing pending for a Settings fix instead of claiming verification. The
 card's full delete (`DELETE /settings/integrations/external/{kind}`) wipes the
 config, the sealed secret and, for e-sign, every adapter config/secret, read
 back so nothing resurrects; envelope/test history stays as audit evidence.
+
+Authenticity is verified, not read: an OCSP answer must bind the signer
+leaf/issuer in its CertID and carry a signature verifying under the issuer
+or a responder certificate it issued; a TSA token must carry a verifying
+CMS signature chaining to the entered anchors (so require-timestamp also
+requires the CA bundle at activation); a required signature timestamp token
+on a landed PAdES/CAdES copy must imprint-bind the signature value and
+verify the same way. A provider base URL without its sealed secret cannot
+be enabled and fails test-send. The card carries every entered field,
+including the signed-copy download/void/reminder paths and the webhook
+timestamp tolerance, and shows PAdES/CAdES verification on unless the admin
+switches it off.
