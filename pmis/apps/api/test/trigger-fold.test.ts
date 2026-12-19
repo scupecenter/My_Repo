@@ -47,6 +47,6 @@ describe('register_records trigger fold (1369)', () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('reg_computed_apply', 'fa_after', 'p4b_contractors_on_approved')`,
     );
     expect(r.rows).toHaveLength(3);
-    for (const x of r.rows) expect(x).toMatchObject({ owner: 'pmis_definer', prosecdef: true });
+    for (const x of r.rows) expect(x).toMatchObject({ owner: 'sham_definer', prosecdef: true });
   });
 });

@@ -88,7 +88,7 @@ describe('Q165: role capabilities decide the full readers and the Team Leads', (
     expect((await uapi.call('get', '/audit-log?limit=1')).status).toBe(403);
   });
 
-  it('a delegate holding roles edit cannot set capabilities; the database refuses pmis_app without a System Admin', async () => {
+  it('a delegate holding roles edit cannot set capabilities; the database refuses sham_app without a System Admin', async () => {
     const roleId = await makeRole(db);
     const d = await makeUser(db, { assigned: true });
     await delegate(db, d.id, [['roles', 'edit']]);

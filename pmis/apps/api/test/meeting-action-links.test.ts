@@ -37,7 +37,7 @@ describe('meeting action links (0883)', () => {
   });
   it('the follow-up report runs and is not open to the application', async () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM public.meeting_action_followup()`)).rows[0].n).toBeGreaterThanOrEqual(0);
-    const g = await db.query(`SELECT has_function_privilege('pmis_app', 'public.meeting_action_followup()', 'EXECUTE') AS ok`);
+    const g = await db.query(`SELECT has_function_privilege('sham_app', 'public.meeting_action_followup()', 'EXECUTE') AS ok`);
     expect(g.rows[0].ok).toBe(false);
   });
 });

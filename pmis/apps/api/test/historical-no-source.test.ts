@@ -330,7 +330,7 @@ describe('0126: N/A "historical load: no source" where the site moved past the t
     const t = (await q<{ id: string }>(db, `SELECT t.id::text AS id FROM task_instances t WHERE t.state = 'open' AND NOT t.historical_no_source LIMIT 1`))[0]!.id;
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query(`UPDATE task_instances SET state = 'na', is_na = true, historical_no_source = true, historical_no_source_at = now() WHERE id = $1`, [t]))
         .rejects.toThrow(/written only by GSDN Workspace/);
     } finally {
