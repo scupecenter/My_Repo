@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError } from "./client";
+import { api, setRequestScope, type ApiError } from "./client";
 
 /** Multi Project (contract 0.15.7226): picker directory, switcher default and full settings. */
 interface MultiProjectSettings {
@@ -30,18 +30,23 @@ interface ProjectDirectory {
   projects: ProjectDirectoryItem[];
 }
 
-export const useProjectDirectory = (enabled = true) =>
-  useQuery({
+export const useProjectDirectory = (enabled = true) => {
+  const q = useQuery({
     queryKey: ["projectDirectory"],
-    queryFn: () => api.get<ProjectDirectory>("/projects"),
+    queryFn: ({ signal }) => api.get<ProjectDirectory>("/projects", { signal }),
     enabled,
   });
+  // The current project is part of the shared-GET key: reads of one project never share a response with another's.
+  const current = q.data?.current_project_code;
+  useEffect(() => { if (current) setRequestScope({ project: current }); }, [current]);
+  return q;
+};
 
 export const useSetDefaultProject = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (code: string) => api.put<ProjectDirectory>("/projects/default", { body: { code } }),
-    onSuccess: (data) => qc.setQueryData(["projectDirectory"], data),
+    onSuccess: (data) => { setRequestScope({ project: data.current_project_code }); qc.setQueryData(["projectDirectory"], data); },
   });
 };
 

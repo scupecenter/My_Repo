@@ -28,7 +28,19 @@ describe('masked fields (1843)', () => {
   it('seeds six sensitive fields masked for both consumers', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
-    const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
+    // The setting is shared with test files that run at the same time (the AI tests add a 'name' entry for a moment
+    // and remove it again): read again a few times before judging.
+    const readState = async () => {
+      const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
+      return { st, ai: await forScope('ai'), feed: await forScope('feed') };
+    };
+    const same = (a: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...SEED].sort());
+    let { st, ai, feed } = await readState();
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if (same(st.fields.map((f: { field: string }) => f.field)) && same(ai) && same(feed)) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      ({ st, ai, feed } = await readState());
+    }
     expect(st.can_edit).toBe(true);
     expect(st.fields.map((f: { field: string }) => f.field)).toEqual(expect.arrayContaining(SEED));
     expect(st.fields.every((f: { scope: string }) => f.scope === 'both')).toBe(true);

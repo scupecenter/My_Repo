@@ -115,7 +115,7 @@ describe('auto-fill rules of the links (migration 8020)', () => {
     const to = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'warehouse' AND field_type = 'text' AND code <> 'procurement_order_id' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
     const rule = { register_key: 'warehouse', field: 'procurement_order_id', from_field: from, to_field: to, enabled: true };
     await db.query('SAVEPOINT s');
-    let bad: unknown = null;
+    let bad: unknown;
     try { await db.query(`SELECT admin_save_link_derive($1::jsonb, 'x', NULL) AS j`, [JSON.stringify([{ ...rule, from_field: 'no_such_field' }])]); bad = 'ran'; } catch (e) { bad = (e as { message?: string }).message; }
     await db.query('ROLLBACK TO SAVEPOINT s');
     expect(bad).not.toBe('ran');
@@ -150,7 +150,7 @@ describe('link suggestions (migration 1625)', () => {
 describe('link health (migration 8019)', () => {
   it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
     await db.query('BEGIN');
-    let none: unknown = null;
+    let none: unknown;
     await db.query('SAVEPOINT s');
     try { await db.query(`SELECT register_link_health(5) AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
     await db.query('ROLLBACK TO SAVEPOINT s');
@@ -194,7 +194,7 @@ describe('relations map of a site (migration 0859)', () => {
 describe('orphan report of the links (migration 0660)', () => {
   it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
     await db.query('BEGIN');
-    let none: unknown = null;
+    let none: unknown;
     await db.query('SAVEPOINT s');
     try { await db.query(`SELECT register_link_orphans_report() AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
     await db.query('ROLLBACK TO SAVEPOINT s');

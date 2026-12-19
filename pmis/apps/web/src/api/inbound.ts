@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** Gap 12 (contract 0.15.4084): inbound integrations. Off by default; Settings > Alerts > Inbound. */
-export interface InboundKey { key_id: string; status: "active" | "revoked"; created_at: string; expires_at: string | null; last_used_at: string | null }
+interface InboundKey { key_id: string; status: "active" | "revoked"; created_at: string; expires_at: string | null; last_used_at: string | null }
 export interface InboundSource {
   id: string;
   code: string;

@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from './task-view.service';
 import { createHash } from 'node:crypto';
 import { cleanOriginalName } from './naming';
 import { sniff } from './sniff';

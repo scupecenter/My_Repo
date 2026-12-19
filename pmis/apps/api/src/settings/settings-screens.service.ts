@@ -7,6 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -199,10 +200,42 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
+  /** GET /settings/one-click-grant (the one-click access grant switch, off by default) */
+  oneClickGrant(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT one_click_grant_json() AS j`);
+  }
+
+  /** PUT /settings/one-click-grant (If-Match; step-up; the database door is System Admin only, validates the reason and audits) */
+  async setOneClickGrant(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    if (typeof rest.enabled !== 'boolean' || typeof rest.notify_requester !== 'boolean') {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Send enabled and notify_requester, both true or false.' }]);
+    }
+    if (reason === null || reason.trim().length < 3) {
+      throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3 to 1000 characters.' }]);
+    }
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_one_click_grant(${rest.enabled}::boolean, ${rest.notify_requester}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ due date escalation (migration 9886)
-  /** GET /settings/due-date-escalation (view on admin.settings) */
-  dueDateEscalation(): Promise<{ version: number }> {
-    return this.one(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+  /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
+   * with the pure-helper preview the screen shows — labels, the seeded default, whether the
+   * current hour is inside quiet hours, and the notify/escalate action per overdue day. */
+  async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
+    const stored = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+    const policy: DueDateEscalationPolicy = {
+      ...DUE_DATE_ESCALATION_DEFAULT,
+      ...(stored as Partial<DueDateEscalationPolicy>),
+      channels: { ...DUE_DATE_ESCALATION_DEFAULT.channels,
+        ...((stored.channels ?? {}) as Partial<DueDateEscalationPolicy['channels']>) },
+    };
+    const hour = new Date().getUTCHours();
+    return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
+      quiet_now: inQuietHours(hour, policy),
+      preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
   }
 
   /** PUT /settings/due-date-escalation (If-Match) */

@@ -9,11 +9,14 @@ import { redactPathForLog } from './common/redact';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
+import { configureExcelSigningSecret } from './imports/excel-identity';
 
-export const API_PREFIX = 'api/v1';
+const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
+  // Template identity signing derives its key from the configured context key (see excel-identity).
+  configureExcelSigningSecret(config.contextKey);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,
@@ -25,16 +28,12 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.set('trust proxy', 'loopback');
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
   app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
-  // 4296 + FT-14 (4263): the raw body is kept only for the HMAC-signed integration webhooks (inbound sync, e-sign
-  // callback, GitHub), so the signature is verified over the exact bytes the provider sent.
-  app.useBodyParser('json', {
-    limit: '100kb',
-    verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
-      if (/\/integrations\/(github\/webhook|sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
-        req.rawBody = Buffer.from(buf);
-      }
-    },
-  });
+  // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, json({ limit: '56mb' }));
+  // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
+  // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
+  // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
+  app.useBodyParser('json', { limit: '100kb' });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only

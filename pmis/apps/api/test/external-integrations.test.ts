@@ -43,7 +43,7 @@ describe('external integrations and releases (4296)', () => {
     const list = await api.call('get', '/settings/integrations/external');
     expect(list.status).toBe(200);
     const items = list.body.items as Record<string, unknown>[];
-    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release']);
+    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams']);
     for (const i of items.filter((x) => x.kind !== 'release')) expect(i.enabled).toBe(false);
     expect(items.find((i) => i.kind === 'release')?.enabled).toBe(true);
 
@@ -201,7 +201,7 @@ describe('external integrations and releases (4296)', () => {
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `erp-${TAG}`)).toBe(true);
   });
 
-  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9626)', async () => {
+  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9631)', async () => {
     const { api } = await adminApi(app, db);
     // (a) The gate: enabling ERP without a company code is refused, like Jira without a project key.
     expect((await api.call('put', '/settings/integrations/external/erp', {
