@@ -61188,6 +61188,7 @@ components:
         title_ar: {type: string}
         as_of: {type: string, format: date-time}
         freshness: {type: string, enum: [live, cached]}
+        register: {type: [string, 'null'], description: '0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records.'}
         params:
           type: object
           required: [region_id, from, to, company_id, group_by]
