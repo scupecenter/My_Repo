@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DASH_PRINT_SEED, type UiDashPrint } from '@/api/dashPrint';
@@ -9,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { Button } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
@@ -24,20 +26,14 @@ export function DashPrintSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dpr-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_print?: Partial<UiDashPrint> };
   const v: UiDashPrint = f ?? { ...DASH_PRINT_SEED, ...saved.dash_print };
   return (
     <section className="card space-y-3 p-4" data-testid="page-dpr">
       <div><h2 className="font-bold">{t('dpr.title')}</h2><p className="text-sm text-mute">{t('dpr.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-filter-header" checked={v.filter_header} onChange={(e) => setF({ ...v, filter_header: e.target.checked })} />
-        {t('dpr.filter_header')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} />
-        {t('dpr.card_csv')}
-      </label>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dpr-filter-header" checked={v.filter_header} onChange={(e) => setF({ ...v, filter_header: e.target.checked })} label={t('dpr.filter_header')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} label={t('dpr.card_csv')} /></div>
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />
       {can ? (
         <div className="flex gap-2">

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DASH_COMPARE_ALL_SEED, type UiDashCompareAll } from '@/api/dashCompareAll';
@@ -9,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { Button } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
@@ -23,20 +25,14 @@ export function DashCompareAllSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dca-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_compare_all?: Partial<UiDashCompareAll> };
   const v: UiDashCompareAll = f ?? { ...DASH_COMPARE_ALL_SEED, ...saved.dash_compare_all };
   return (
     <section className="card space-y-3 p-4" data-testid="page-dca">
       <div><h2 className="font-bold">{t('dca.title')}</h2><p className="text-sm text-mute">{t('dca.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-all-cards" checked={v.all_cards} onChange={(e) => setF({ ...v, all_cards: e.target.checked })} />
-        {t('dca.all_cards')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} />
-        {t('dca.remember')}
-      </label>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dca-all-cards" checked={v.all_cards} onChange={(e) => setF({ ...v, all_cards: e.target.checked })} label={t('dca.all_cards')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} label={t('dca.remember')} /></div>
       <FieldErr errs={errs} path="/sections/dash_compare_all/all_cards" />
       {can ? (
         <div className="flex gap-2">

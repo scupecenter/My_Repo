@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DASH_KEYBOARD_SEED, type UiDashKeyboard } from '@/api/dashKeyboard';
@@ -9,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { Button } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
@@ -23,20 +25,14 @@ export function DashKeyboardSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dkb-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_keyboard?: Partial<UiDashKeyboard> };
   const v: UiDashKeyboard = f ?? { ...DASH_KEYBOARD_SEED, ...saved.dash_keyboard };
   return (
     <section className="card space-y-3 p-4" data-testid="page-dkb">
       <div><h2 className="font-bold">{t('dkb.title')}</h2><p className="text-sm text-mute">{t('dkb.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-card-keys" checked={v.card_keys} onChange={(e) => setF({ ...v, card_keys: e.target.checked })} />
-        {t('dkb.card_keys')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })} />
-        {t('dkb.still')}
-      </label>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dkb-card-keys" checked={v.card_keys} onChange={(e) => setF({ ...v, card_keys: e.target.checked })} label={t('dkb.card_keys')} /></div>
+      <div className="flex items-center gap-2 text-sm"><Switch disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })} label={t('dkb.still')} /></div>
       <FieldErr errs={errs} path="/sections/dash_keyboard/card_keys" />
       {can ? (
         <div className="flex gap-2">

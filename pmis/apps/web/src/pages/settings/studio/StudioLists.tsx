@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkTaskPatch, useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
@@ -193,7 +194,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
           <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
             <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
-        {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
+        {c.isDraft && <div className="flex items-center gap-2 text-sm"><Switch data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} label={t('studioLists.only_edited')} /></div>}
       </div>
 
       {n > 0 && (
@@ -262,13 +263,14 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
         )}
         {kind === 'milestones' && (
           <table className="w-full text-sm" data-testid="studio-table-milestones">
-            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="w-12" /></tr></thead>
+            <thead><tr className="border-b border-line bg-card2 text-mute">{th('order', '#', 'w-12')}{th('code', t('studioLists.code'))}{th('name', t('wfe.name_en'))}<th className="px-2 py-2 text-start font-semibold">{t('wfe.name_ar')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.tasks_n')}</th><th className="px-2 py-2 text-start font-semibold">{t('studioLists.ms_weight')}</th><th className="w-12" /></tr></thead>
             <tbody>
               {msRows.map((m: M) => (
                 <tr key={m.code} data-testid={`studio-mrow-${m.code}`} className={`border-b border-line ${m.is_active === false ? 'opacity-60' : ''} ${c.edited.has(m.code) ? 'bg-waitBg/30' : ''}`}>
                   <td className="px-2 py-1 text-xs text-mute" dir="ltr">{(msIdx.get(m.code) ?? 0) + 1}</td><td className="mono px-2 py-1 text-xs" dir="ltr">{m.code}</td>
                   {names('milestones', m.code, m.name_en, m.name_ar)}
                   <td className="px-2 py-1 text-xs text-mute" dir="ltr">{c.placements.filter((p) => p.stage_code === m.code && p.is_active !== false).length}</td>
+                  <td className="px-2 py-1 text-xs text-mute" dir="ltr">{m.counts_in_weight ? `${Number(m.weight_value ?? 0)}%${m.weight_group ? ` ${m.weight_group}` : ''}` : '\u2014'}</td>
                   <td className="px-1 py-1 text-end">{pen('milestone', m.code)}</td>
                 </tr>
               ))}
