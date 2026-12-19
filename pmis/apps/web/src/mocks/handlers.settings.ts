@@ -3258,6 +3258,22 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
   }),
+  // ENG-16: the mock holds two claimed tasks per effort entry for the first configured person in week 2, as the plan does for region 1.
+  http.get(`${B}/capacity/people`, () => {
+    const g = guard(); if (g) return g;
+    const c = capacityPlan();
+    if (!c.by_person.enabled) return HttpResponse.json({ enabled: false, weeks: [], people: [], unassigned: { unestimated: [], demand_hours: [] }, undated_tasks: 0 });
+    const monday = new Date(`${tripoliToday()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
+    const demand = c.efforts.reduce((a, e) => a + 2 * e.person_days * c.by_person.hours_per_day, 0);
+    const people = c.people.map((p, n) => {
+      const cap = Math.round(p.weekly_hours * c.utilization_pct) / 100;
+      const cells = weeks.map((_, i) => { const d = i === 1 && n === 0 ? demand : 0; const l = cap === 0 ? null : Math.round((d / cap) * 100);
+        return { capacity_hours: cap, demand_hours: d, load_pct: l, status: (cap === 0 && d === 0 ? 'none' : l === null || l > 100 ? 'over' : l > 85 ? 'tight' : 'ok') as 'none' | 'ok' | 'tight' | 'over' }; });
+      return { person: { id: p.user_id, display_name: `Person ${n + 1}`, employee_id: String(1001 + n) }, weekly_hours: p.weekly_hours, configured: true, unestimated: weeks.map(() => 0), cells };
+    });
+    return HttpResponse.json({ enabled: true, weeks, people, unassigned: { unestimated: weeks.map(() => 0), demand_hours: weeks.map(() => 0) }, undated_tasks: 0 });
+  }),
 
   // ------------------------------------------------------------------ 0.15.1496: field forms (kinds, fill, list, signature)
   http.get(`${B}/settings/field-forms`, () => { const g = guard(); if (g) return g; const j = { ...fieldForms(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),

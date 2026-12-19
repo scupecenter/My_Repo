@@ -108,6 +108,8 @@ export const useSetUiIdentity = () => {
 /** 0.15.595 (migration 0666): resource capacity planning. The settings (skills, crews, efforts) and the weekly plan computed from the open tasks. */
 export const useCapacitySettings = () => useQuery({ queryKey: ['capacity-settings'], queryFn: () => api.get<CapacityPlanSettings>('/settings/capacity-plan') });
 export const useCapacityPlan = (regionId: string) => useQuery({ queryKey: ['capacity-plan', regionId], queryFn: () => api.get<CapacityPlan>('/capacity/plan', { query: { region_id: regionId || undefined } }) });
+/** ENG-16: weekly hours per person against the effort of the tasks they hold. Empty while the by-person setting is off. */
+export const useCapacityPeople = (regionId: string, enabled = true) => useQuery({ queryKey: ['capacity-people', regionId], enabled, queryFn: () => api.get<CapacityPeople>('/capacity/people', { query: { region_id: regionId || undefined } }) });
 export const useSetCapacitySettings = () => {
   const qc = useQueryClient();
   return useMutation<CapacityPlanSettings, ApiError, { version: number; skills: CapacityPlanSettings['skills']; crews: CapacityPlanSettings['crews']; efforts: CapacityPlanSettings['efforts']; days_per_week: number; utilization_pct: number; horizon_weeks: number; reason: string }>({

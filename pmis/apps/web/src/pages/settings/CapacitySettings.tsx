@@ -1,22 +1,24 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCapacitySettings, useSetCapacitySettings } from '@/api/settings';
+import { useCapacityPeople, useCapacitySettings, useSetCapacitySettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
 import type { CapacityPlanSettings } from '@/api/types';
+import { PeoplePicker } from '@/components/PeoplePicker';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type Draft = Pick<CapacityPlanSettings, 'skills' | 'crews' | 'efforts' | 'days_per_week' | 'utilization_pct' | 'horizon_weeks'>;
+type Draft = Pick<CapacityPlanSettings, 'skills' | 'crews' | 'efforts' | 'days_per_week' | 'utilization_pct' | 'horizon_weeks' | 'by_person' | 'people'>;
 
 const clean = (d: Draft): Draft => ({
   ...d,
   skills: d.skills.map((s) => ({ code: s.code.trim(), name_en: s.name_en.trim(), name_ar: s.name_ar.trim() })),
   crews: d.crews.map((c) => ({ ...c, id: c.id.trim(), name: c.name.trim() })),
   efforts: d.efforts.map((e) => ({ ...e, task_code: e.task_code.trim() })),
+  people: d.people.map((p) => ({ user_id: p.user_id, weekly_hours: p.weekly_hours })),
 });
 const CODE = /^[a-z0-9_]{2,30}$/;
 
@@ -31,9 +33,11 @@ export function CapacitySettings() {
   const q = useCapacitySettings(), set = useSetCapacitySettings(), regions = useRegions();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  const names = useCapacityPeople('', !!q.data?.by_person.enabled);
+  const [picked, setPicked] = useState<Record<string, string>>({});
   if (!q.data) return <QueryFallback queries={[q]} testid="capset-loading" />;
   const cur = q.data;
-  const base: Draft = { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks };
+  const base: Draft = { skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks, by_person: cur.by_person, people: cur.people };
   const v = draft ?? base;
   const dirty = JSON.stringify(clean(v)) !== JSON.stringify(clean(base));
   const ro = !cur.can_edit;
@@ -45,7 +49,10 @@ export function CapacitySettings() {
   const taskCodes = v.efforts.map((e) => e.task_code.trim());
   const ok = v.skills.every((s) => CODE.test(s.code.trim()) && s.name_en.trim()) && !dupSkill
     && v.crews.every((c) => c.id.trim() && c.name.trim() && c.size >= 1 && c.skills.every((s) => skillCodes.includes(s))) && new Set(crewIds).size === crewIds.length
-    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length;
+    && v.efforts.every((e) => e.task_code.trim() && skillCodes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) && new Set(taskCodes).size === taskCodes.length
+    && v.by_person.hours_per_day >= 1 && v.by_person.hours_per_day <= 24 && v.by_person.default_weekly_hours >= 1 && v.by_person.default_weekly_hours <= 168
+    && v.people.every((p) => p.weekly_hours >= 0 && p.weekly_hours <= 168);
+  const nameOf = (id: string) => picked[id] ?? names.data?.people.find((p) => p.person.id === id)?.person.display_name ?? id.slice(0, 8);
   const setSkill = (i: number, p: Partial<Draft['skills'][number]>) => patch({ skills: v.skills.map((s, j) => (j === i ? { ...s, ...p } : s)) });
   const setCrew = (i: number, p: Partial<Draft['crews'][number]>) => patch({ crews: v.crews.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setEffort = (i: number, p: Partial<Draft['efforts'][number]>) => patch({ efforts: v.efforts.map((e, j) => (j === i ? { ...e, ...p } : e)) });
@@ -139,6 +146,38 @@ export function CapacitySettings() {
         </div>
         <button type="button" className="btn mt-2 gap-1" data-testid="capset-effort-add" disabled={ro || v.efforts.length >= 500 || !v.skills.some((s) => CODE.test(s.code.trim()))}
           onClick={() => patch({ efforts: [...v.efforts, { task_code: '', skill: v.skills.find((s) => CODE.test(s.code.trim()))!.code, person_days: 1 }] })}><Plus size={15} aria-hidden />{t('capset.add_effort')}</button>
+      </fieldset>
+
+      <fieldset data-testid="capset-by-person">
+        <legend className="mb-1 text-sm font-semibold">{t('capset.bp_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('capset.bp_note')}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="capset-bp-enabled" disabled={ro} checked={v.by_person.enabled} onChange={(e) => patch({ by_person: { ...v.by_person, enabled: e.target.checked } })} />{t('capset.bp_enabled')}
+        </label>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-mute">{t('capset.bp_hours_per_day')}
+            <input type="number" min={1} max={24} step={0.5} className="input mt-1 w-full" data-testid="capset-bp-hpd" disabled={ro || !v.by_person.enabled} value={v.by_person.hours_per_day} onChange={(e) => patch({ by_person: { ...v.by_person, hours_per_day: num(e.target.value) } })} />
+          </label>
+          <label className="text-xs font-semibold text-mute">{t('capset.bp_default_hours')}
+            <input type="number" min={1} max={168} step={0.5} className="input mt-1 w-full" data-testid="capset-bp-default" disabled={ro || !v.by_person.enabled} value={v.by_person.default_weekly_hours} onChange={(e) => patch({ by_person: { ...v.by_person, default_weekly_hours: num(e.target.value) } })} />
+          </label>
+        </div>
+        {v.by_person.enabled && (
+          <div className="mt-3 space-y-2">
+            <p className="text-xs font-semibold text-mute">{t('capset.bp_people')}</p>
+            {v.people.map((p, i) => (
+              <div key={p.user_id} className="grid items-center gap-2 rounded-md border border-line p-2 sm:grid-cols-[1fr_8rem_auto]" data-testid={`capset-person-${i}`}>
+                <span className="text-sm">{nameOf(p.user_id)}</span>
+                <input type="number" min={0} max={168} step={0.5} className="input" aria-label={t('capset.bp_hours')} data-testid={`capset-person-${i}-hours`} disabled={ro} value={p.weekly_hours}
+                  onChange={(e) => patch({ people: v.people.map((x, j) => (j === i ? { ...x, weekly_hours: num(e.target.value) } : x)) })} />
+                <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('capset.bp_remove')} data-testid={`capset-person-${i}-remove`} onClick={() => patch({ people: v.people.filter((_, j) => j !== i) })}><Trash2 size={15} aria-hidden /></button>
+              </div>
+            ))}
+            {!ro && v.people.length < 500 && (
+              <PeoplePicker id="capset-person-picker" single value={[]} onChange={(u) => { const x = u[0]; if (x && !v.people.some((p) => p.user_id === x.id)) { setPicked({ ...picked, [x.id]: x.display_name }); patch({ people: [...v.people, { user_id: x.id, weekly_hours: v.by_person.default_weekly_hours }] }); } }} />
+            )}
+          </div>
+        )}
       </fieldset>
 
       <p className="text-xs text-mute" data-testid="capset-updated">
