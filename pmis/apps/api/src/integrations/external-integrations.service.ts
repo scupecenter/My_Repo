@@ -477,8 +477,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const enc = !b.clear_secret && secretText
       ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretText, 'utf8')) : null;
-    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    if (kind === 'zoom') {
+      // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
+      // never keeps working from memory; a full delete also wipes the stored OAuth token and
+      // pending states, so re-configuring in oauth mode cannot resurrect the old connection.
+      this.zoomTokenCache = null;
+      if (b.clear_secret) {
+        await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
+      }
+    }
+    return saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----

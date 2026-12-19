@@ -671,6 +671,24 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'has_token', true);
 END $$;
 
+-- Full configuration delete: wiping the Zoom settings also wipes the stored OAuth token and
+-- every pending authorization state, so re-configuring in oauth mode starts unconnected and
+-- can never resurrect the deleted connection. Admin write right and audited reason required.
+CREATE OR REPLACE FUNCTION public.zoom_oauth_clear(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE tokens integer; states integer;
+BEGIN
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.zoom_oauth_tokens;
+  GET DIAGNOSTICS tokens = ROW_COUNT;
+  DELETE FROM public.zoom_oauth_states;
+  GET DIAGNOSTICS states = ROW_COUNT;
+  PERFORM public.ext_audit('zoom_oauth_clear', 'zoom_oauth', 'token', NULL,
+    jsonb_build_object('tokens_cleared', tokens, 'states_cleared', states), btrim(p_reason));
+  RETURN jsonb_build_object('ok', true, 'tokens_cleared', tokens, 'states_cleared', states);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.zoom_token_read() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -796,6 +814,7 @@ BEGIN
       'zoom_queue_mark(uuid,text,text)', 'zoom_decision_link(jsonb,text)',
       'zoom_event_inbound(jsonb)', 'zoom_oauth_state_create(text,text)',
       'zoom_oauth_state_consume(text)', 'zoom_token_save(text,text)', 'zoom_token_read()',
+      'zoom_oauth_clear(text)',
       'zoom_enqueue_meeting()', 'zoom_enqueue_decision()', 'zoom_enqueue_existing()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -813,7 +832,7 @@ BEGIN
       zoom_queue_claim(integer), zoom_queue_mark(uuid, text, text),
       zoom_decision_link(jsonb, text), zoom_event_inbound(jsonb),
       zoom_oauth_state_create(text, text), zoom_oauth_state_consume(text),
-      zoom_token_save(text, text), zoom_token_read() TO pmis_app;
+      zoom_token_save(text, text), zoom_token_read(), zoom_oauth_clear(text) TO pmis_app;
   END IF;
 END $$;
 

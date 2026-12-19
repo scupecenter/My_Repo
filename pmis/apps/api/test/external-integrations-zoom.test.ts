@@ -450,8 +450,17 @@ describe('zoom integration (9987)', () => {
     })).status).toBe(403);
   });
 
-  it('delete wipes config and sealed secret in one audited save, with no resurrection', async () => {
+  it('delete wipes config, sealed secret and OAuth token/state, with no resurrection', async () => {
     const { api } = await adminApi(app, db);
+    // Plant a stored OAuth token and a pending authorization state: the full delete must wipe
+    // both, or re-configuring in oauth mode would resurrect the deleted connection.
+    await db.query(
+      `INSERT INTO zoom_oauth_tokens (id, token_enc) VALUES (1, 'planted-token-enc')
+       ON CONFLICT (id) DO UPDATE SET token_enc = EXCLUDED.token_enc`);
+    await db.query(
+      `INSERT INTO zoom_oauth_states (state_hash, expires_at)
+       VALUES (repeat('a', 64), now() + interval '10 minutes')
+       ON CONFLICT (state_hash) DO UPDATE SET expires_at = EXCLUDED.expires_at, used_at = NULL`);
     const deleted = await api.call('put', '/settings/integrations/external/zoom',
       { enabled: false, config: {}, clear_secret: true, reason });
     expect(deleted.status).toBe(200);
@@ -468,5 +477,18 @@ describe('zoom integration (9987)', () => {
       { sign: false })).status).toBe(401);
     expect((await api.call('put', '/settings/integrations/external/zoom',
       { enabled: true, config: {}, reason })).status).toBe(422);
+    // The planted OAuth token and state are gone with the delete.
+    expect((await db.query(`SELECT count(*)::int AS n FROM zoom_oauth_tokens`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM zoom_oauth_states`)).rows[0].n).toBe(0);
+    // Re-configuring in oauth mode starts unconnected: test and create refuse 403 until a
+    // System Admin reconnects OAuth; neither the wiped token nor a cached one revives it.
+    expect((await api.call('put', '/settings/integrations/external/zoom', {
+      enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+      secret: envelope, reason,
+    })).status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/zoom/meetings', {
+      topic: 'Resurrected', starts_at: new Date(Date.now() + 3600_000).toISOString(), reason,
+    })).status).toBe(403);
   });
 });
