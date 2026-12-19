@@ -2,38 +2,46 @@ import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { googleGeocode, googlePlace, googleSuggest, useGoogleStatus, type GoogleSuggestion } from '@/api/mapsGoogle';
+import { altGeocode, altPlace, altSuggest, useAltStatus } from '@/api/mapsAlternative';
 import { newSessionToken, type LatLon } from '@/lib/googleMaps';
 
 interface FoundPlace extends LatLon { label: string }
 
 /**
- * MAPS-GOOGLE-PROVIDER: find an address or a place on Google Maps (suggestions while typing, Places API New, one billed session per search; or the plain address search when
- * only geocoding is on) and hand the point back. The caller decides what to fill; this component saves nothing. Hidden when no Google search feature is on.
+ * Find an address or a place and hand the point back. The enabled alternative provider
+ * (migration 9994) serves the search when its geocoding is on; otherwise Google Maps does
+ * (suggestions while typing, one billed session per search; or the plain address search
+ * when only geocoding is on). No silent fall-back: a failing chosen provider shows an
+ * error. The caller decides what to fill; this component saves nothing. Hidden when no
+ * search feature is on.
  */
 export function PlaceSearch({ onFound, near, testid = 'place-search' }: { onFound: (p: FoundPlace) => void; near?: LatLon; testid?: string }) {
   const { t } = useTranslation();
   const g = useGoogleStatus();
+  const alt = useAltStatus();
+  const useAlt = alt.features.geocoding;
   const [q, setQ] = useState('');
   const [sugg, setSugg] = useState<GoogleSuggestion[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const session = useRef<string>(newSessionToken());
   const seq = useRef(0);
-  const places = g.features.places, geocoding = g.features.geocoding;
+  const places = useAlt ? alt.features.places : g.features.places;
+  const geocoding = useAlt || g.features.geocoding;
   // suggestions apply only while a search can run; derived below so nothing has to be reset in the effect
   const shown = places && q.trim().length >= 3 ? sugg : [];
   useEffect(() => {
     if (!places || q.trim().length < 3) return;
     const n = ++seq.current;
     const h = setTimeout(() => {
-      googleSuggest(q.trim(), session.current, near).then((r) => { if (n === seq.current) setSugg(r.results); }, () => { if (n === seq.current) { setSugg([]); setMsg(t('googleMaps.error')); } });
+      (useAlt ? altSuggest(q.trim()) : googleSuggest(q.trim(), session.current, near)).then((r) => { if (n === seq.current) setSugg(r.results); }, () => { if (n === seq.current) { setSugg([]); setMsg(t('googleMaps.error')); } });
     }, 400);
     return () => clearTimeout(h);
-  }, [q, places, near?.lat, near?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, places, useAlt, near?.lat, near?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!places && !geocoding) return null;
   const choose = async (s: GoogleSuggestion) => {
     setMsg(null);
     try {
-      const d = await googlePlace(s.place_id, session.current);
+      const d = useAlt ? await altPlace(s.place_id) : await googlePlace(s.place_id, session.current);
       session.current = newSessionToken(); // the details call ends the billed session
       setSugg([]); setQ(d.label);
       onFound({ lat: d.lat, lon: d.lon, label: d.label });
@@ -42,7 +50,7 @@ export function PlaceSearch({ onFound, near, testid = 'place-search' }: { onFoun
   const search = async () => {
     setMsg(null);
     try {
-      const r = await googleGeocode(q.trim());
+      const r = useAlt ? await altGeocode(q.trim()) : await googleGeocode(q.trim());
       const f = r.results[0];
       if (!f) { setMsg(t('googleMaps.no_match')); return; }
       onFound({ lat: f.lat, lon: f.lon, label: f.label });
@@ -62,7 +70,7 @@ export function PlaceSearch({ onFound, near, testid = 'place-search' }: { onFoun
         </ul>
       )}
       {msg && <span role="alert" className="text-xs text-lateInk" data-testid={`${testid}-msg`}>{msg}</span>}
-      <span className="text-xs text-mute">{t('googleMaps.find_note')}</span>
+      <span className="text-xs text-mute">{t('googleMaps.find_note')}{useAlt && alt.provider_name ? <> · <span data-testid={`${testid}-provider`}>{alt.provider_name}</span></> : null}</span>
     </div>
   );
 }

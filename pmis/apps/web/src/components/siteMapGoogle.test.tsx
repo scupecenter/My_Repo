@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
-import { googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
+import { altMockOff, altMockOn, googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
 import { mapItem, MAP_MILESTONES, STREAMS } from '@/mocks/sites';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
@@ -17,7 +17,7 @@ const page = () => {
   server.use(http.get(`${API_BASE}/dashboard/site-map`, () => HttpResponse.json({ as_of: new Date().toISOString(), scope_regions: null, counts: { total: 2, cancelled: 0, with_coordinates: 2, without_coordinates: 0 }, streams: STREAMS, milestones: MAP_MILESTONES, items: rows })));
   return renderApp(<Routes><Route path="/dashboard" element={<SiteMap />} /></Routes>, { route: '/dashboard' });
 };
-afterEach(() => googleMockOff());
+afterEach(() => { googleMockOff(); altMockOff(); });
 
 describe('Site map with the Google provider', () => {
   it('offers nothing of Google while it is off: the outline map stays and no base picker shows', async () => {
@@ -57,5 +57,22 @@ describe('Site map with the Google provider', () => {
     await waitFor(() => expect(screen.getAllByTestId('tile')[0]!.getAttribute('src')).toMatch(/^\/tiles\//));
     await userEvent.selectOptions(pick, 'g_road');
     await waitFor(() => expect(screen.getAllByTestId('tile')[0]!.getAttribute('src')).toMatch(/maps\/google\/tiles\/roadmap/));
+  });
+  it('with the alternative provider on, its tiles are the first base through this server, named by the provider name', async () => {
+    await signIn('pm');
+    altMockOn();
+    page();
+    const pick = await screen.findByTestId('map-base-select');
+    expect([...pick.querySelectorAll('option')].map((o) => o.getAttribute('value'))).toEqual(['outline', 'alt']);
+    expect([...pick.querySelectorAll('option')].map((o) => o.textContent)).toContain('Alt Maps');
+    await waitFor(() => expect(screen.getAllByTestId('tile')[0]!.getAttribute('src')).toMatch(/\/maps\/alternative\/tiles\/\d+\/\d+\/\d+$/));
+    expect(screen.getByTestId('tile-attribution')).toHaveTextContent('Alt Maps');
+    const map = screen.getByTestId('tile-map');
+    map.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 520, right: 800, bottom: 520, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(map, { clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(map, { clientX: 20, clientY: 20 });
+    expect(await screen.findByTestId('map-pin-info')).toBeTruthy();
+    await userEvent.click(await screen.findByTestId('map-pin-address-btn'));
+    expect(await screen.findByTestId('map-pin-address')).toHaveTextContent('Martyrs Square');
   });
 });

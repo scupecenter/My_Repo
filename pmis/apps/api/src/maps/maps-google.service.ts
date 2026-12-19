@@ -11,7 +11,8 @@ import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
-import { autocompleteQuerySchema, geocodeQuerySchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
+import { altAutocompleteQuerySchema, altTileParamsSchema, autocompleteQuerySchema, geocodeQuerySchema, mapAlternativePutSchema, mapAlternativeTestSchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
 
 type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
@@ -93,6 +94,75 @@ export interface GoogleTile {
   contentType: string;
 }
 
+
+/** Trailing slashes trimmed by a linear scan, never a regular expression on
+ * an admin-entered address (CodeQL polynomial-regex gate on #3752). */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
+/** The alternative provider configuration as stored (migration 9994); the key itself is never in it. */
+export interface AltCfg {
+  enabled: boolean; provider_name: string; geocode_base_url: string; route_base_url: string;
+  tile_url_template: string; cap_monthly: number; hard_stop: boolean; key_configured: boolean;
+  version: number; month: string; used_this_month: number;
+}
+
+/** Nominatim-compatible /search, /reverse or /lookup answer, trimmed to the fields the screens use. */
+export function parseNominatim(json: unknown, fallback: string): GooglePlace[] {
+  const items = Array.isArray(json) ? json : [];
+  const out: GooglePlace[] = [];
+  for (const item of items.slice(0, 5)) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const lat = Number(rec.lat), lon = Number(rec.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) continue;
+    const osmType = typeof rec.osm_type === "string" ? rec.osm_type.charAt(0).toUpperCase() : "";
+    const osmId = rec.osm_id !== undefined && rec.osm_id !== null ? String(rec.osm_id) : "";
+    out.push({
+      lat, lon,
+      label: typeof rec.display_name === "string" && rec.display_name ? rec.display_name : fallback,
+      place_id: /^[NWR]$/.test(osmType) && /^\d+$/.test(osmId) ? `${osmType}${osmId}` : undefined,
+    });
+  }
+  return out;
+}
+
+/** OSRM-compatible route answer, trimmed to distance, duration and the overview
+ * geometry (GeoJSON [lon, lat] pairs) the screens draw as the road line. Bad
+ * points are dropped; the line is capped so a huge answer cannot flood a screen. */
+export function parseOsrmRoute(json: unknown): { found: boolean; distance_m?: number; duration_s?: number; geometry?: { lat: number; lon: number }[] } {
+  const routes = (json as { routes?: unknown } | null)?.routes;
+  const first = Array.isArray(routes) ? (routes[0] as Record<string, unknown> | undefined) : undefined;
+  if (!first) return { found: false };
+  const coords = (first.geometry as { coordinates?: unknown } | undefined)?.coordinates;
+  const geometry: { lat: number; lon: number }[] = [];
+  if (Array.isArray(coords)) {
+    for (const pair of coords.slice(0, 2000)) {
+      if (!Array.isArray(pair)) continue;
+      const lon = Number(pair[0]), lat = Number(pair[1]);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -85 && lat <= 85 && lon >= -180 && lon <= 180) geometry.push({ lat, lon });
+    }
+  }
+  return {
+    found: true,
+    distance_m: typeof first.distance === "number" ? first.distance : undefined,
+    duration_s: typeof first.duration === "number" ? first.duration : undefined,
+    geometry: geometry.length > 1 ? geometry : undefined,
+  };
+}
+
+/** The tile picture type from its own first bytes (the pinned engine returns no headers). */
+export function tileContentType(body: Buffer): string {
+  if (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47) return "image/png";
+  if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return "image/jpeg";
+  if (body.length >= 12 && body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (body.length >= 6 && body.toString("ascii", 0, 4) === "GIF8") return "image/gif";
+  return "image/png";
+}
+
 /**
  * Audit gap #11 (migration 9635, contract 0.15.9635): Google Maps as a settings option next to the self-hosted tiles.
  * Everything goes through THIS server: the browser never sees the key and never contacts a Google host, so the page
@@ -103,7 +173,7 @@ export interface GoogleTile {
  * doors (geocoding, places, routes, tiles) need a map-using module (sites or dashboard view, or the
  * map settings admin) and are bounded by GOOGLE_RATE_LIMITS and by the monthly caps of the google
  * block (migrations 8900/9446: the count is kept in maps_google_usage, so a restart keeps it; the
- * hard stop refuses at the cap and a refused call is not counted).
+ * hard stop refuses at the cap and a refused call is not counted; since 9548 the door reads the cap, hard stop and alert percent from the stored setting itself).
  */
 @Injectable()
 export class MapsGoogleService {
@@ -392,10 +462,8 @@ export class MapsGoogleService {
     if (waitDay > 0) throw problems.rateLimited(waitDay);
     if (c && feature) {
       const g = this.block(c);
-      const cap = feature === "geocoding" ? g.cap_geocoding : feature === "places" ? g.cap_places : feature === "routes" ? g.cap_routes : g.cap_tiles;
-      const month = new Date().toISOString().slice(0, 7);
       const u = await this.one<{ allowed: boolean; used: number; alert_now: boolean }>(
-        auth, Prisma.sql`SELECT maps_google_usage_add(${month}, ${feature}, 1, ${cap}::bigint, ${g.hard_stop}::boolean, ${g.alert_percent}::int) AS r`,
+        auth, Prisma.sql`SELECT maps_google_usage_add(${feature}) AS r`,
       );
       if (!u.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });
       if (u.alert_now) this.log.warn(`Google Maps ${feature} usage reached ${g.alert_percent}% of its monthly cap`);
@@ -608,5 +676,249 @@ export class MapsGoogleService {
       if (tile === null) throw this.googleFail();
     }
     return { body: tile.body, contentType: tile.contentType };
+  }
+
+  // ---- Alternative provider (migration 9994, contract 0.15.9994) ----
+  // One generic provider next to OSM/self-hosted and Google: Nominatim-compatible
+  // geocoding/places, OSRM-compatible routes, an https tile template. The admin
+  // enters the addresses and an optional sealed key in Settings > Screens > Map;
+  // calls go through this server only, fail closed, and never fall back silently
+  // to Google or OSM. Off by default; Google paid features stay a settings option.
+
+  private async altCfg(auth: AuthContext): Promise<AltCfg> {
+    return this.one<AltCfg>(auth, Prisma.sql`SELECT map_alternative_provider_json() AS r`);
+  }
+
+  private async altSecret(auth: AuthContext): Promise<string | null> {
+    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(map_alternative_provider_secret(), '') AS r`);
+    if (!enc) return null;
+    try {
+      return decryptSecret(this.encKey(), "map-alternative", enc).toString("utf8");
+    } catch {
+      this.log.warn("the stored alternative maps key does not decrypt");
+      return null;
+    }
+  }
+
+  /** GET /maps/alternative/status: what the screens may offer. No key, no addresses. */
+  async altStatus(auth: AuthContext) {
+    const c = await this.altCfg(auth);
+    const on = c.enabled === true;
+    return {
+      available: on && (c.geocode_base_url !== "" || c.route_base_url !== "" || c.tile_url_template !== ""),
+      enabled: on,
+      provider_name: c.provider_name,
+      key_configured: c.key_configured,
+      features: {
+        geocoding: on && c.geocode_base_url !== "",
+        places: on && c.geocode_base_url !== "",
+        routing: on && c.route_base_url !== "",
+        tiles: on && c.tile_url_template !== "",
+      },
+    };
+  }
+
+  /** GET /settings/map-alternative-provider (admin.settings view): configuration without the key. */
+  async altSettings(auth: AuthContext): Promise<AltCfg> {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.altCfg(auth);
+  }
+
+  /** PUT /settings/map-alternative-provider: System Admin, step-up, reason, If-Match. clear deletes all. */
+  async saveAlt(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AltCfg> {
+    const b = parse(mapAlternativePutSchema, raw);
+    const version = parseIfMatch(ifMatch);
+    if (!(await this.access.isSystemAdmin())) {
+      throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin saves the alternative maps provider." });
+    }
+    await this.stepUp.require(auth);
+    const enc = b.key ? encryptSecret(this.encKey(), "map-alternative", Buffer.from(b.key, "utf8")) : null;
+    return this.one<AltCfg>(auth, Prisma.sql`SELECT admin_set_map_alternative_provider(
+      ${b.enabled}::boolean, ${b.provider_name}::text, ${b.geocode_base_url}::text, ${b.route_base_url}::text,
+      ${b.tile_url_template}::text, ${b.cap_monthly}::int, ${b.hard_stop}::boolean,
+      ${enc}::text, ${b.clear_key === true}::boolean, ${b.clear === true}::boolean, ${b.reason}::text, ${version}::int) AS r`);
+  }
+
+  /**
+   * One GET to the configured provider through the pinned outbound engine: the host is
+   * resolved once, every address must be public, and the connection is pinned to a
+   * validated address, so DNS rebinding cannot steer the call (or the key it carries)
+   * to a private target. No redirects, capped answer, key in a header only.
+   */
+  private async altFetch(url: string, key: string | null, accept: string, timeoutMs: number, maxBytes: number): Promise<{ status: number; body: Buffer } | null> {
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return null;
+    try {
+      return await requestPinnedHttpsBody(resolved.target, {
+        method: "GET",
+        headers: { "User-Agent": USER_AGENT, Accept: accept, ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
+        timeoutMs,
+        maxResponseBytes: maxBytes,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  private async altGet(url: string, key: string | null): Promise<{ status: number; json: unknown } | { error: string }> {
+    const res = await this.altFetch(url, key, "application/json", TIMEOUT_MS, 1_000_000);
+    if (!res) return { error: "request failed" };
+    let json: unknown = null;
+    try { json = JSON.parse(res.body.toString("utf8")) as unknown; } catch { json = null; }
+    return { status: res.status, json };
+  }
+
+  private altFail(): ProblemException {
+    return new ProblemException(502, "internal_error", { detail: "The alternative maps provider did not answer." });
+  }
+
+  /** The alternative doors share one gate: map use, provider on, the service address entered. 404 while off. */
+  private async altGate(auth: AuthContext, service: "geocode" | "route" | "tile"): Promise<{ c: AltCfg; key: string | null }> {
+    await this.requireMapUse(auth);
+    const c = await this.altCfg(auth);
+    const addr = service === "geocode" ? c.geocode_base_url : service === "route" ? c.route_base_url : c.tile_url_template;
+    if (!c.enabled || !addr) throw problems.notFound("The alternative maps provider is not switched on for this service (Settings > Screens > Map).");
+    return { c, key: await this.altSecret(auth) };
+  }
+
+  /** Count one call against the monthly cap inside the database door; refused = 429 before any external call. */
+  private async altSpend(auth: AuthContext, feature: "geocoding" | "places" | "routes" | "tiles"): Promise<void> {
+    const u = await this.one<{ allowed: boolean }>(auth, Prisma.sql`SELECT maps_alternative_usage_add(${feature}) AS r`);
+    if (!u.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly cap for the alternative maps provider is reached.", headers: { "Retry-After": "3600" } });
+  }
+
+  /** One tile picture from a template (the tile door and the connection test share it). Null on any refusal. */
+  private async altTileFetch(template: string, key: string | null, z: number, x: number, y: number): Promise<GoogleTile | null> {
+    const url = template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
+    const res = await this.altFetch(url, key, "image/*", TILE_TIMEOUT_MS, 2_000_000);
+    if (!res || res.status !== 200 || res.body.length === 0) return null;
+    return { body: res.body, contentType: tileContentType(res.body) };
+  }
+
+  /**
+   * POST /settings/map-alternative-provider/test: one real call to EVERY configured
+   * service (geocoding, routes, tiles), entered values over the stored ones, so the
+   * admin proves each enabled service before enabling. A service with no address is
+   * not tested and not reported; ok only when at least one service was tested and
+   * every tested service answered. The key is never returned or logged.
+   */
+  async testAlt(auth: AuthContext, raw: unknown): Promise<{ ok: boolean; detail: string; services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] }> {
+    const b = parse(mapAlternativeTestSchema, raw ?? {});
+    if (!(await this.access.isSystemAdmin())) {
+      throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin tests the alternative maps provider." });
+    }
+    await this.stepUp.require(auth);
+    const c = await this.altCfg(auth);
+    const key = b.key ?? (await this.altSecret(auth));
+    const geocodeBase = trimTrailingSlashes(b.geocode_base_url !== undefined ? b.geocode_base_url : c.geocode_base_url);
+    const routeBase = trimTrailingSlashes(b.route_base_url !== undefined ? b.route_base_url : c.route_base_url);
+    const tileTemplate = b.tile_url_template !== undefined ? b.tile_url_template : c.tile_url_template;
+    const services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] = [];
+    const judge = (service: "geocoding" | "routes", r: { status: number; json: unknown } | { error: string }, answered: boolean) => {
+      if ("error" in r) services.push({ service, ok: false, detail: "The provider did not answer. Check the address and the server internet connection." });
+      else if (r.status === 200 && answered) services.push({ service, ok: true, detail: "Connected: the provider answered the test call." });
+      else if (r.status === 401 || r.status === 403) services.push({ service, ok: false, detail: "The provider refused the key. Check the key and its restrictions." });
+      else if (r.status === 429) services.push({ service, ok: false, detail: "The provider reports its quota is used up." });
+      else services.push({ service, ok: false, detail: "The provider did not accept the test call. Check the address and the key." });
+    };
+    if (geocodeBase) {
+      const r = await this.altGet(`${geocodeBase}/reverse?format=jsonv2&lat=0&lon=0`, key);
+      judge("geocoding", r, true);
+    }
+    if (routeBase) {
+      const r = await this.altGet(`${routeBase}/route/v1/driving/0,0;0.01,0.01?overview=false`, key);
+      // OSRM answers code Ok, or NoRoute when the test points have no road: both prove the service and key.
+      const code = "error" in r ? "" : ((r.json as { code?: unknown } | null)?.code as string | undefined) ?? "";
+      if (!("error" in r) && code === "NoRoute") services.push({ service: "routes", ok: true, detail: "Connected: the provider answered the test call." });
+      else judge("routes", r, code === "Ok" || code === "");
+    }
+    if (tileTemplate) {
+      const tile = await this.altTileFetch(tileTemplate, key, 1, 1, 1);
+      services.push(tile && /^image\//.test(tile.contentType)
+        ? { service: "tiles", ok: true, detail: "Connected: the provider answered the test call." }
+        : { service: "tiles", ok: false, detail: "The provider did not return a tile picture. Check the tile template and the key." });
+    }
+    if (services.length === 0) {
+      return { ok: false, detail: "No service address to test: enter one, or save the provider first.", services };
+    }
+    const ok = services.every((x) => x.ok);
+    return {
+      ok,
+      detail: ok
+        ? `Connected: all ${services.length} configured service(s) answered the test call.`
+        : `Not connected: ${services.filter((x) => !x.ok).map((x) => x.service).join(", ")} did not answer the test call.`,
+      services,
+    };
+  }
+
+  /** GET /maps/alternative/geocode?q=... : address -> coordinates (Nominatim-compatible /search). */
+  async altGeocode(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
+    const { q } = parse(geocodeQuerySchema, raw);
+    const { c, key } = await this.altGate(auth, "geocode");
+    await this.altSpend(auth, "geocoding");
+    const base = trimTrailingSlashes(c.geocode_base_url);
+    const r = await this.altGet(`${base}/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, key);
+    if ("error" in r || r.status !== 200) throw this.altFail();
+    return { results: parseNominatim(r.json, q) };
+  }
+
+  /** GET /maps/alternative/reverse?lat&lon : point -> address (Nominatim-compatible /reverse). */
+  async altReverse(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
+    const { lat, lon } = parse(reverseQuerySchema, raw);
+    const { c, key } = await this.altGate(auth, "geocode");
+    await this.altSpend(auth, "geocoding");
+    const base = trimTrailingSlashes(c.geocode_base_url);
+    const r = await this.altGet(`${base}/reverse?format=jsonv2&lat=${lat}&lon=${lon}`, key);
+    if ("error" in r || r.status !== 200) throw this.altFail();
+    const one = r.json && typeof r.json === "object" ? parseNominatim([r.json], `${lat}, ${lon}`) : [];
+    return { results: one.map((p) => ({ ...p, lat, lon })) };
+  }
+
+  /** GET /maps/alternative/places/autocomplete?q=... : place suggestions from the same /search door. */
+  async altAutocomplete(auth: AuthContext, raw: unknown): Promise<{ results: { place_id: string; label: string }[] }> {
+    const { q } = parse(altAutocompleteQuerySchema, raw);
+    const { c, key } = await this.altGate(auth, "geocode");
+    await this.altSpend(auth, "places");
+    const base = trimTrailingSlashes(c.geocode_base_url);
+    const r = await this.altGet(`${base}/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, key);
+    if ("error" in r || r.status !== 200) throw this.altFail();
+    return { results: parseNominatim(r.json, q).filter((p) => p.place_id).map((p) => ({ place_id: p.place_id!, label: p.label })) };
+  }
+
+  /** GET /maps/alternative/places/:id : one place (Nominatim-compatible /lookup). */
+  async altPlace(auth: AuthContext, rawParams: unknown): Promise<GooglePlace & { name?: string }> {
+    const { id } = parse(placeParamSchema, rawParams);
+    if (!/^[NWR]\d+$/.test(id)) throw problems.notFound("That place is not known to the alternative provider.");
+    const { c, key } = await this.altGate(auth, "geocode");
+    await this.altSpend(auth, "places");
+    const base = trimTrailingSlashes(c.geocode_base_url);
+    const r = await this.altGet(`${base}/lookup?format=jsonv2&osm_ids=${encodeURIComponent(id)}`, key);
+    if ("error" in r || r.status !== 200) throw this.altFail();
+    const found = parseNominatim(r.json, id)[0];
+    if (!found) throw this.altFail();
+    return { ...found, place_id: id, name: found.label };
+  }
+
+  /** GET /maps/alternative/route?points=lat,lon;... : road distance, time and overview line (OSRM-compatible). */
+  async altRoute(auth: AuthContext, raw: unknown): Promise<{ found: boolean; distance_m?: number; duration_s?: number; geometry?: { lat: number; lon: number }[] }> {
+    const { points } = parse(routeQuerySchema, raw);
+    const pts = points.split(";").map((part) => { const [lat, lon] = part.split(",").map(Number); return { lat: lat!, lon: lon! }; });
+    const { c, key } = await this.altGate(auth, "route");
+    await this.altSpend(auth, "routes");
+    const base = trimTrailingSlashes(c.route_base_url);
+    const coords = pts.map((p) => `${p.lon},${p.lat}`).join(";");
+    const r = await this.altGet(`${base}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`, key);
+    if ("error" in r || r.status !== 200) throw this.altFail();
+    return parseOsrmRoute(r.json);
+  }
+
+  /** GET /maps/alternative/tiles/:z/:x/:y : one tile picture through the server. 404 while off. */
+  async altTile(auth: AuthContext, raw: unknown): Promise<GoogleTile> {
+    const p = parse(altTileParamsSchema, raw);
+    const { c, key } = await this.altGate(auth, "tile");
+    await this.altSpend(auth, "tiles");
+    const tile = await this.altTileFetch(c.tile_url_template, key, p.z, p.x, p.y);
+    if (!tile) throw this.altFail();
+    return tile;
   }
 }

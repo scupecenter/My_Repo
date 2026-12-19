@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import '@/i18n';
 import { MAP_SEED } from '@/api/mapSettings';
-import { googleMock, googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
+import { altMock, altMockOff, altMockOn, googleMock, googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
 import { server } from '@/mocks/server';
 import { decodePolyline, googleTileTemplate, streetViewUrl, usagePercent } from '@/lib/googleMaps';
 import { fromScreen, toScreen } from '@/lib/tileMap';
@@ -14,7 +14,7 @@ import { MapPinInfo } from './MapPinInfo';
 import { PlaceSearch } from './PlaceSearch';
 import { TileMap } from './TileMap';
 
-afterEach(() => googleMockOff());
+afterEach(() => { googleMockOff(); altMockOff(); });
 
 describe('Google Maps helpers (MAPS-GOOGLE-PROVIDER)', () => {
   it('decodes a polyline, builds a Street View link without a key, a same-server tile path, and a bounded usage percent', () => {
@@ -149,5 +149,49 @@ describe('Google road route in the route planner', () => {
     await userEvent.click(await screen.findByTestId('google-route-run'));
     expect(await screen.findByTestId('google-route-result')).toHaveTextContent('By road 12.4 km, about 16 min');
     await waitFor(() => expect(lines.some((l) => l.length === 2)).toBe(true));
+  });
+});
+
+describe('Alternative maps provider consumption (migration 9994)', () => {
+  it('place search uses the alternative provider while Google is off, and hands back the point', async () => {
+    await signIn('pm');
+    altMockOn();
+    const found: { lat: number; lon: number; label: string }[] = [];
+    renderApp(<Routes><Route path="/x" element={<PlaceSearch onFound={(p) => found.push(p)} />} /></Routes>, { route: '/x' });
+    await userEvent.type(await screen.findByTestId('place-search-input'), 'tripoli tower');
+    expect(await screen.findByTestId('place-search-provider')).toHaveTextContent('Alt Maps');
+    await userEvent.click(await screen.findByTestId('place-search-opt', undefined, { timeout: 3000 }));
+    await waitFor(() => expect(found).toHaveLength(1));
+    expect(found[0]).toMatchObject({ lat: 32.9, lon: 13.2 });
+    expect(altMock.calls.some((c) => c.includes('/maps/alternative/places/N123'))).toBe(true);
+    expect(googleMock.calls).toHaveLength(0);
+  });
+
+  it('the route planner draws the alternative overview geometry as the road line', async () => {
+    await signIn('pm');
+    altMockOn();
+    const { RoutePlanner } = await import('./RoutePlanner');
+    const stops = [1, 2].map((i) => ({ id: `s${i}`, site_code: `S${i}`, name: `Site ${i}`, name_ar: null, region_id: 1, latitude: 32.8 + i / 10, longitude: 13.2 }));
+    const lines: { lat: number; lon: number }[][] = [];
+    renderApp(<Routes><Route path="/x" element={<RoutePlanner stops={stops} onChange={() => undefined} regionName={() => 'R'} onLine={(l) => lines.push(l)} />} /></Routes>, { route: '/x' });
+    await userEvent.click(await screen.findByTestId('google-route-run'));
+    expect(await screen.findByTestId('google-route-result')).toHaveTextContent('By road 12.4 km, about 16 min');
+    expect(screen.getByTestId('google-route-provider')).toHaveTextContent('Alt Maps');
+    await waitFor(() => expect(lines.some((l) => l.length === 3)).toBe(true));
+    expect(altMock.calls.some((c) => c.endsWith('/maps/alternative/route'))).toBe(true);
+  });
+
+  it('the provider name is editable with spaces, and the test reports every configured service', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/x" element={<MapSettings />} /></Routes>, { route: '/x' });
+    const name = await screen.findByTestId('maps-alt-name');
+    await userEvent.type(name, 'My Provider Name');
+    expect(name).toHaveValue('My Provider Name');
+    await userEvent.type(screen.getByTestId('maps-alt-route-url'), 'https://router.example.com');
+    await userEvent.type(screen.getByTestId('maps-alt-tile-url'), 'https://tiles.example.com/{{z}}/{{x}}/{{y}}.png');
+    await userEvent.click(screen.getByTestId('maps-alt-test'));
+    expect(await screen.findByTestId('maps-alt-test-routes')).toHaveTextContent(/Routes: Connected/);
+    expect(screen.getByTestId('maps-alt-test-tiles')).toHaveTextContent(/Tiles: Connected/);
+    expect(screen.queryByTestId('maps-alt-test-geocoding')).toBeNull();
   });
 });

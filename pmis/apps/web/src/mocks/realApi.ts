@@ -1933,6 +1933,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/map-google-key'],
   ['put', '/settings/map-google-key'],
   ['post', '/settings/map-google-key/test'],
+  // Contract 0.15.9994 (migration 9994): the alternative maps provider.
+  ['get', '/maps/alternative/status'],
+  ['get', '/maps/alternative/geocode'],
+  ['get', '/maps/alternative/reverse'],
+  ['get', '/maps/alternative/places/autocomplete'],
+  ['get', '/maps/alternative/places/:id'],
+  ['get', '/maps/alternative/route'],
+  ['get', '/maps/alternative/tiles/:z/:x/:y'],
+  ['get', '/settings/map-alternative-provider'],
+  ['put', '/settings/map-alternative-provider'],
+  ['post', '/settings/map-alternative-provider/test'],
   // Contract 0.15.12308 (migration 12308, ISDP-08): the GIS network layer.
   ['get', '/gis/overview'],
   ['post', '/gis/networks'],

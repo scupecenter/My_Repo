@@ -17,6 +17,7 @@ import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
 import { GoogleMapsSettings, googleBad } from './GoogleMapsSettings';
+import { AlternativeMapsSettings } from './AlternativeMapsSettings';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -264,6 +265,7 @@ export function MapSettings() {
         </label>
       </section>
       <GoogleMapsSettings v={v} setV={setF} can={can} errs={errs} />
+      <section className="card space-y-3 p-4"><AlternativeMapsSettings can={can} /></section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">

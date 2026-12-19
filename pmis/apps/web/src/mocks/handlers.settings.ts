@@ -25,6 +25,7 @@ import { CONNECT_MOBILE_SEED, connectMobileValue, resolveConnectMobileSettings }
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { GOOGLE_OFF, type GoogleStatus, type GoogleUsage } from '@/api/mapsGoogle';
+import { ALT_OFF, ALT_STATUS_OFF, type AltProviderCfg, type AltStatus } from '@/api/mapsAlternative';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 
 /** MSW state of the Google Maps provider (MAPS-GOOGLE-PROVIDER): off by default, a test switches it on. Folded into
@@ -41,6 +42,25 @@ export const googleMockOn = (over: Partial<GoogleStatus['features']> = {}) => {
   googleMock.usage = { ...googleMock.usage, key_configured: true };
 };
 export const googleMockOff = () => { googleMock.status = { ...GOOGLE_OFF }; googleMock.usage = { ...googleMock.usage, key_configured: false }; googleMock.calls = []; };
+
+/** MSW state of the alternative maps provider (migration 9994): off by default, a test switches it on. */
+export const altMock: { status: AltStatus; cfg: AltProviderCfg; calls: string[] } = {
+  status: { ...ALT_STATUS_OFF, features: { ...ALT_STATUS_OFF.features } },
+  cfg: { ...ALT_OFF },
+  calls: [],
+};
+export const altMockOn = (over: Partial<AltStatus['features']> = {}, providerName = 'Alt Maps') => {
+  altMock.status = { available: true, enabled: true, provider_name: providerName, key_configured: false,
+    features: { geocoding: true, places: true, routing: true, tiles: true, ...over } };
+  altMock.cfg = { ...ALT_OFF, enabled: true, provider_name: providerName,
+    geocode_base_url: 'https://nominatim.example.com', route_base_url: 'https://router.example.com',
+    tile_url_template: 'https://tiles.example.com/{z}/{x}/{y}.png', version: 1 };
+};
+export const altMockOff = () => {
+  altMock.status = { ...ALT_STATUS_OFF, features: { ...ALT_STATUS_OFF.features } };
+  altMock.cfg = { ...ALT_OFF };
+  altMock.calls = [];
+};
 
 const B = API_BASE;
 // 9886: the due-date overdue escalation policy (off by default; email/push stay off)
@@ -2261,6 +2281,65 @@ export const settingsHandlers = [
   http.get(`${B}/maps/google/route`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ found: true, distance_m: 12400, duration_s: 960, polyline: '_p~iF~ps|U_ulLnnqC' });
+  }),
+  // 0.15.9994 (migration 9994): the alternative maps provider, consumed by SiteMap/PlaceSearch/RoutePlanner
+  http.get(`${B}/maps/alternative/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(altMock.status); }),
+  http.get(`${B}/maps/alternative/geocode`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    altMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'N123' }] });
+  }),
+  http.get(`${B}/maps/alternative/reverse`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    altMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Martyrs Square, Tripoli' }] });
+  }),
+  http.get(`${B}/maps/alternative/places/autocomplete`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    altMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ results: [{ place_id: 'N123', label: 'Tripoli Tower, Tripoli' }] });
+  }),
+  http.get(`${B}/maps/alternative/places/:id`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    altMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ lat: 32.9, lon: 13.2, label: 'Tripoli Tower, Tripoli', name: 'Tripoli Tower', place_id: 'N123' });
+  }),
+  http.get(`${B}/maps/alternative/route`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    altMock.calls.push(new URL(request.url).pathname);
+    return HttpResponse.json({ found: true, distance_m: 12400, duration_s: 960,
+      geometry: [{ lat: 32.9, lon: 13.2 }, { lat: 32.91, lon: 13.21 }, { lat: 32.92, lon: 13.22 }] });
+  }),
+  http.get(`${B}/settings/map-alternative-provider`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(altMock.cfg, tag(altMock.cfg.version)); }),
+  http.put(`${B}/settings/map-alternative-provider`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, altMock.cfg.version); if (p) return p;
+    const b = await body<Partial<AltProviderCfg> & { key?: string; clear_key?: boolean; clear?: boolean; reason?: string }>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'invalid' });
+    if (b.clear === true) altMock.cfg = { ...ALT_OFF, version: altMock.cfg.version + 1 };
+    else altMock.cfg = { ...altMock.cfg, enabled: b.enabled === true, provider_name: b.provider_name ?? '',
+      geocode_base_url: b.geocode_base_url ?? '', route_base_url: b.route_base_url ?? '',
+      tile_url_template: b.tile_url_template ?? '', cap_monthly: b.cap_monthly ?? 10000, hard_stop: b.hard_stop !== false,
+      key_configured: b.clear_key === true ? false : (b.key ? true : altMock.cfg.key_configured),
+      version: altMock.cfg.version + 1 };
+    const c = altMock.cfg;
+    altMock.status = { available: c.enabled, enabled: c.enabled, provider_name: c.provider_name, key_configured: c.key_configured,
+      features: { geocoding: c.enabled && c.geocode_base_url !== '', places: c.enabled && c.geocode_base_url !== '',
+        routing: c.enabled && c.route_base_url !== '', tiles: c.enabled && c.tile_url_template !== '' } };
+    save();
+    return HttpResponse.json(altMock.cfg, tag(altMock.cfg.version));
+  }),
+  http.post(`${B}/settings/map-alternative-provider/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ geocode_base_url?: string; route_base_url?: string; tile_url_template?: string }>(request).catch(() => ({}));
+    const services = [
+      ...(b.geocode_base_url !== undefined ? b.geocode_base_url : altMock.cfg.geocode_base_url) ? [{ service: 'geocoding', ok: true, detail: 'Connected: the provider answered the test call.' }] : [],
+      ...(b.route_base_url !== undefined ? b.route_base_url : altMock.cfg.route_base_url) ? [{ service: 'routes', ok: true, detail: 'Connected: the provider answered the test call.' }] : [],
+      ...(b.tile_url_template !== undefined ? b.tile_url_template : altMock.cfg.tile_url_template) ? [{ service: 'tiles', ok: true, detail: 'Connected: the provider answered the test call.' }] : [],
+    ];
+    if (services.length === 0) return HttpResponse.json({ ok: false, detail: 'No service address to test: enter one, or save the provider first.', services });
+    return HttpResponse.json({ ok: true, detail: `Connected: all ${services.length} configured service(s) answered the test call.`, services });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;
