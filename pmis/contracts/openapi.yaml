@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.9490
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -4843,6 +4844,48 @@ paths:
               schema: {$ref: '#/components/schemas/AttendanceDaily'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/register:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceRegister
+      summary: The one attendance register, PMO or project perspective
+      description: 0.15.9490. admin.settings, or attendance.read for the regions of the grant. perspective=pmo reads all the caller is allowed; perspective=project with project_id reads only that project's records and needs project membership or System Admin (an unknown or unjoined project answers 404). Rows, search, totals and timesheets come from the same filtered set.
+      parameters:
+        - { name: perspective, in: query, required: false, schema: { type: string, enum: [pmo, project], default: pmo } }
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: The register perspective.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceRegister'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/attendance/linkage:
+    post:
+      tags: [attendance]
+      operationId: setAttendanceLinkage
+      summary: Set or clear the PMO linkage of one attendance or timesheet row
+      description: 0.15.9490. admin.settings. All-or-none project, plan item, unified request, responsible and due date; a partial set, a fake reference or a project that is not the row site/task project is refused. All five null clears the linkage. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceLinkageInput'}
+      responses:
+        '200':
+          description: The linkage now on the row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceLinkageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/attendance/holidays:
     get:
       tags: [attendance]
@@ -62923,6 +62966,86 @@ components:
               user_id: { type: string, format: uuid }
               display_name: { type: string }
               shift_code: { type: string }
+    AttendancePmoLinkage:
+      type: object
+      properties:
+        project_ref: { type: [string, 'null'] }
+        plan_item_ref: { type: [string, 'null'] }
+        pmo_request_ref: { type: [string, 'null'] }
+        responsible_ref: { type: [string, 'null'] }
+        due_date: { type: [string, 'null'], format: date }
+    AttendanceRegister:
+      type: object
+      required: [perspective, from, to, totals, items, timesheets]
+      properties:
+        perspective: { type: string, enum: [pmo, project] }
+        project_id: { type: [string, 'null'], format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totals:
+          type: object
+          properties:
+            entries: { type: integer }
+            open: { type: integer }
+            pending: { type: integer }
+            approved: { type: integer }
+            rejected: { type: integer }
+            on_site: { type: integer }
+            people: { type: integer }
+            linked: { type: integer }
+        items:
+          type: array
+          items:
+            allOf:
+              - {$ref: '#/components/schemas/AttendanceEntry'}
+              - type: object
+                properties:
+                  display_name: { type: string }
+                  project_id: { type: [string, 'null'], format: uuid }
+                  project_code: { type: [string, 'null'] }
+                  state: { type: string }
+                  linkage: {$ref: '#/components/schemas/AttendancePmoLinkage'}
+        timesheets:
+          type: object
+          properties:
+            totals:
+              type: object
+              properties:
+                weeks: { type: integer }
+                submitted: { type: integer }
+                approved: { type: integer }
+                returned: { type: integer }
+                linked: { type: integer }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  person_id: { type: string, format: uuid }
+                  display_name: { type: string }
+                  week_start: { type: string, format: date }
+                  state: { type: string, enum: [submitted, approved, returned] }
+                  linkage: {$ref: '#/components/schemas/AttendancePmoLinkage'}
+    AttendanceLinkageInput:
+      type: object
+      required: [kind, id]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [attendance, timesheet] }
+        id: { type: string, format: uuid }
+        project_id: { type: [string, 'null'], format: uuid }
+        plan_item_id: { type: [string, 'null'], format: uuid }
+        pmo_request_ref: { type: [string, 'null'], minLength: 3, maxLength: 200 }
+        responsible_id: { type: [string, 'null'], format: uuid }
+        due_date: { type: [string, 'null'], format: date }
+    AttendanceLinkageResult:
+      type: object
+      required: [kind, id, linkage]
+      properties:
+        kind: { type: string, enum: [attendance, timesheet] }
+        id: { type: string, format: uuid }
+        linkage: {$ref: '#/components/schemas/AttendancePmoLinkage'}
     AttendanceExceptionItem:
       allOf:
         - $ref: '#/components/schemas/AttendanceEntry'

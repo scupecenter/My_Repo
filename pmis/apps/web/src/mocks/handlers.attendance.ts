@@ -97,6 +97,32 @@ export const attendanceHandlers = [
     const hol = date === '2026-12-24' ? { holiday: 'Independence Day', holiday_ar: 'عيد الاستقلال', holiday_kind: 'national' } : { holiday: null, holiday_ar: null, holiday_kind: null };
     return HttpResponse.json({ date, is_workday: !hol.holiday, ...hol, weekend: false, not_punched: Object.entries(cfg.shift_assign).filter(([, _c]) => !hol.holiday && !entries.some((e) => e.local_date === date)).map(([user_id, shift_code]) => ({ user_id, display_name: 'Mock person', shift_code })), rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
   }),
+  http.get(`${B}/admin/attendance/register`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const perspective = u.searchParams.get('perspective') ?? 'pmo';
+    const projectId = u.searchParams.get('project_id');
+    if (perspective === 'project' && !projectId) return problem(404, 'not_found', 'The project does not exist.');
+    const from = u.searchParams.get('from') ?? '1970-01-01', to = u.searchParams.get('to') ?? '9999-12-31';
+    // Mock entries are unlinked (central-only), so a project perspective reads none of them.
+    const items = entries.filter((e) => perspective !== 'project' && e.local_date >= from && e.local_date <= to)
+      .map((e) => ({ ...e, project_id: null, project_code: null, state: e.approval,
+        linkage: { project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null } }));
+    return HttpResponse.json({ perspective, project_id: projectId, from, to,
+      totals: { entries: items.length, open: items.filter((e) => e.open).length, pending: items.filter((e) => e.approval === 'pending').length,
+        approved: items.filter((e) => e.approval === 'approved').length, rejected: items.filter((e) => e.approval === 'rejected').length,
+        on_site: items.filter((e) => e.in_on_site).length, people: new Set(items.map((e) => e.user_id)).size, linked: 0 },
+      items, timesheets: { totals: { weeks: 0, submitted: 0, approved: 0, returned: 0, linked: 0 }, items: [] } });
+  }),
+  http.post(`${B}/admin/attendance/linkage`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { kind: string; id: string; project_id?: string | null; plan_item_id?: string | null;
+      pmo_request_ref?: string | null; responsible_id?: string | null; due_date?: string | null };
+    const parts = [b.project_id, b.plan_item_id, b.pmo_request_ref, b.responsible_id, b.due_date];
+    if (parts.some((x) => x) && parts.some((x) => !x)) return problem(422, 'validation_failed', 'PMO linkage is all-or-none.');
+    return HttpResponse.json({ kind: b.kind, id: b.id, linkage: { project_ref: b.project_id ?? null, plan_item_ref: b.plan_item_id ?? null,
+      pmo_request_ref: b.pmo_request_ref ?? null, responsible_ref: b.responsible_id ?? null, due_date: b.due_date ?? null } });
+  }),
   http.get(`${B}/admin/attendance/holidays`, ({ request }) => {
     const g = guard(); if (g) return g;
     const year = Number(new URL(request.url).searchParams.get('year'));
