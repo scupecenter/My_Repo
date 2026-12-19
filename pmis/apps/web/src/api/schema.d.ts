@@ -2352,7 +2352,10 @@ export interface paths {
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `slack` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `slack` the secret is the JSON envelope
+         *     `{webhook_url, bot_token?, signing_secret?}` entered in separate Settings fields; a partial rotation merges over the sealed
+         *     envelope (an empty string removes that one credential), so replacing one credential never drops the others, and the sealed
+         *     secret is never returned.
          */
         put: operations["saveExternalIntegration"];
         post?: never;
@@ -2598,7 +2601,9 @@ export interface paths {
         put?: never;
         /**
          * Post a notification to the channel now (reason, audited)
-         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
+         *     `event_type` must be in the configured `notify_on` catalogue. The outbound call goes through pinnedFetch (SSRF/DNS-rebinding
+         *     blocked, redirects never followed). `reason` 3 to 1000 characters.
          */
         post: operations["slackNotify"];
         delete?: never;
@@ -2616,6 +2621,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Test the Slack connection now (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). The connection test runs before activation (configured but still off: no 403) and
+         *     after it; a missing webhook URL/bot token is a 422 naming what to save first, and notify/inbound keep refusing while off. With a
+         *     bot token the server calls Slack `auth.test`; with only an incoming webhook it posts a real test message, both through pinnedFetch
+         *     (SSRF/DNS-rebinding blocked, redirects never followed). The attempt is recorded in the channel-chat log (`connection_test`) and
+         *     marked sent or failed; the secret is never returned. `reason` 3 to 1000 characters.
+         */
         post: operations["slackTestConnection"];
         delete?: never;
         options?: never;
@@ -76713,7 +76726,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The test result (ok, mode, checks); a provider failure is ok=false, recorded failed. */
+            /** @description The test result (ok, mode, enabled, checks); a provider failure is ok=false, recorded failed. */
             200: {
                 headers: {
                     [name: string]: unknown;

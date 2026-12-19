@@ -17660,6 +17660,8 @@
     "webhook_url": "رابط webhook الوارد",
     "security_token": "رمز أمان webhook الصادر",
     "client_secret": "سر العميل (Graph)",
+    "bot_token": "رمز البوت",
+    "signing_secret": "سر التوقيع (Events API)",
     "test_connection": "اختبار الاتصال",
     "test_ok": "الاتصال ناجح",
     "test_failed": "فشل الاتصال",

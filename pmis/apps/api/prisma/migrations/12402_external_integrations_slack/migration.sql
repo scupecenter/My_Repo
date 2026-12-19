@@ -9,6 +9,9 @@
 --     "bot_token": "<optional: xoxb-… for chat.postMessage>", "signing_secret": "<optional: the Events
 --     API signing secret>"}. The webhook URL is the credential, so it is never stored in config.
 --     Enabling needs the channel (service check) and the secret (existing ext_setting_save rule).
+--     The Settings card enters webhook_url / bot_token / signing_secret in separate password
+--     fields; a partial rotation merges over the sealed envelope in the service, so replacing
+--     one credential never drops the others (clear_secret wipes the whole envelope).
 --   * Links: slack_messages rows link to the rest of the system through entity_type + local_id (the same
 --     vocabulary as sync_links: task, record, site, contractor, invoice, document). No foreign key to the
 --     local tables, so a deleted local record never blocks the message log.
@@ -23,7 +26,12 @@
 --     signature) records the event as the signed job slack_inbound.
 --   * Input: outbound takes the notify body + stored config + decrypted secret envelope; inbound takes the
 --     Slack Events API JSON payload. Output: outbound posts to the Slack incoming-webhook URL or the Slack
---     API (public-address checked by the API); inbound writes a slack_messages row (direction inbound).
+--     API through the API's pinnedFetch (SSRF/DNS-rebinding blocked, redirects never followed);
+--     inbound writes a slack_messages row (direction inbound).
+--   * Connection test: slack_message_create allows event_type 'connection_test' while the kind is
+--     configured but still off (write right + reason still required), so an admin proves the
+--     stored data before activation and again after it; every other outbound event and the
+--     inbound door still require the kind to be enabled.
 --   * The existing Alerts > Outbound chat destination (migration 5066) is NOT changed: it posts
 --     notification titles only. This kind is the full Slack integration (channel messages, bot API, events).
 -- Additive and safe to repeat, in any order with the other external-integration-kind migrations (9619-9622):
@@ -143,11 +151,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 -- Server-only outbound record (System Admin): the API then posts to Slack and marks the result.
+-- A connection_test row is allowed while configured-but-off (test before activation); any real
+-- notification still requires the kind to be enabled. Write right and reason always apply.
 CREATE OR REPLACE FUNCTION public.slack_message_create(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.slack_messages%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_enabled('slack');
+  IF COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'notify') <> 'connection_test' THEN
+    PERFORM public.ext_require_enabled('slack');
+  END IF;
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   IF NULLIF(btrim(COALESCE(p_json->>'channel', '')), '') IS NULL THEN

@@ -184,6 +184,11 @@ const PUBLIC_LIMIT = 120;
  * Channel chat (migration 12402): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
+ * The Settings card enters the three credentials in separate password fields and a partial
+ * rotation merges over the sealed envelope, so replacing one never drops the others. The
+ * connection test runs before and after activation (configured but off is testable, never a
+ * 403); notify and inbound still refuse while off. Every outbound Slack call goes through
+ * pinnedFetch: SSRF/DNS-rebinding blocked, redirects never followed.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -328,7 +333,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         })));
       }
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    // Slack partial rotation: the card sends only the credential(s) being replaced; merge them
+    // over the sealed envelope so the other credentials survive (clear_secret still wipes all).
+    const secretToStore = kind === 'slack' && b.secret && !b.clear_secret
+      ? await this.slackMergedSecret(b.secret) : b.secret;
+    const enc = secretToStore ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretToStore, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -1109,10 +1118,56 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
-  /** Enabled Slack setting with its webhook/bot credentials; both Slack doors refuse identically when it is off or unconfigured. */
-  private async slackSetting(): Promise<{ s: { enabled: boolean; config: Json; secret: string | null }; webhookUrl: string; botToken: string }> {
+  /**
+   * Merge a partial Slack credential rotation over the stored sealed envelope. Only the three
+   * known keys are accepted; an empty string removes that one credential; clear_secret (handled
+   * by the caller) wipes the whole envelope. The merged envelope is what gets sealed again, so
+   * rotating the bot token never silently drops the webhook URL or the signing secret.
+   */
+  private async slackMergedSecret(incoming: string): Promise<string> {
+    let parsed: unknown;
+    try { parsed = JSON.parse(incoming); } catch { parsed = null; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Enter the Slack webhook URL, bot token and signing secret in their own fields.' }]);
+    }
+    const keys = ['webhook_url', 'bot_token', 'signing_secret'];
+    const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
+    if (bad.length) {
+      throw problems.validation(bad.map(([k]) => ({ path: `/secret/${k}`, code: 'invalid', message: `Unknown or invalid Slack credential: ${k}.` })));
+    }
+    const cur = await this.setting('slack');
+    let merged: Json = {};
+    if (cur.secret) {
+      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch { merged = {}; }
+    }
+    for (const k of keys) {
+      const v = (parsed as Json)[k];
+      if (typeof v !== 'string') continue;
+      if (v.trim()) merged[k] = v.trim(); else delete merged[k];
+    }
+    if (typeof merged.webhook_url === 'string' && !/^https:\/\/[^/\s]+/.test(merged.webhook_url)) {
+      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'The Slack incoming-webhook URL must be an https URL.' }]);
+    }
+    if (!Object.keys(merged).length) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: 'No Slack credential remains; use clear secret to delete the stored secret.' }]);
+    }
+    return JSON.stringify(merged);
+  }
+
+  /**
+   * Slack setting with its webhook/bot credentials. Notify refuses while off (403). The
+   * connection test is the one door allowed before activation: configured-but-off is testable
+   * (no 403), while a missing credential is a validation error naming what to save first.
+   */
+  private async slackSetting(forTest = false): Promise<{ s: { enabled: boolean; config: Json; secret: string | null }; webhookUrl: string; botToken: string }> {
     const s = await this.setting('slack');
-    if (!s.enabled || !s.secret) {
+    if (!s.secret) {
+      if (forTest) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Save a Slack incoming-webhook URL or bot token first, then test the connection.' }]);
+      }
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    if (!s.enabled && !forTest) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
     }
     const env = this.secretEnvelope(s.secret);
@@ -1124,12 +1179,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { s, webhookUrl, botToken };
   }
 
-  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  /** Posts to the Slack incoming webhook through pinnedFetch (SSRF/DNS-rebinding blocked, no redirect); returns the provider error, or null when Slack accepted the post. */
   private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -1164,7 +1219,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.pinnedFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
             body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
@@ -1188,18 +1243,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /**
    * Connection test (activation criterion): a System Admin presses Test in Settings and the
    * server proves the stored data against Slack itself - auth.test with the bot token, or a
-   * real test post through the incoming webhook. The attempt is a slack_messages row
-   * (event_type connection_test) marked sent/failed, so the result is audited and visible in
-   * the activity log; the secret and token are never returned.
+   * real test post through the incoming webhook. It runs before activation (configured but
+   * still off: no 403) and after it; notify and inbound keep refusing while off. The attempt
+   * is a slack_messages row (event_type connection_test) marked sent/failed, so the result is
+   * audited and visible in the activity log; the secret and token are never returned.
    */
   async slackTestConnection(raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
-    const { s, webhookUrl, botToken } = await this.slackSetting();
+    const { s, webhookUrl, botToken } = await this.slackSetting(true);
     const mode = botToken ? 'bot' : 'webhook';
     const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
-      channel: s.config.channel, workspace_name: s.config.workspace_name,
+      channel: typeof s.config.channel === 'string' && s.config.channel ? s.config.channel : '(connection test)',
+      workspace_name: s.config.workspace_name,
       event_type: 'connection_test', title: 'Connection test',
-      text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode },
+      text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode, enabled: s.enabled },
     })}::jsonb, ${b.reason}::text) AS r`);
     let error: string | null = null;
     let externalId: string | null = null;
@@ -1211,7 +1268,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.pinnedFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
             body: '{}',
@@ -1236,7 +1293,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
     return {
-      ok: error === null, mode, message_id: created.id, team,
+      ok: error === null, mode, enabled: s.enabled, message_id: created.id, team,
       checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
     };
   }

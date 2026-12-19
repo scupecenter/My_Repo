@@ -17526,6 +17526,8 @@
     "webhook_url": "Incoming webhook URL",
     "security_token": "Outgoing webhook security token",
     "client_secret": "Client secret (Graph)",
+    "bot_token": "Bot token",
+    "signing_secret": "Signing secret (Events API)",
     "test_connection": "Test connection",
     "test_ok": "Connection OK",
     "test_failed": "Connection failed",

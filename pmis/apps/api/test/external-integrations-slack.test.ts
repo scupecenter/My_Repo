@@ -45,6 +45,8 @@ describe('channel chat integration (12402)', () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',
       { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
+    // Unconfigured: the connection test names what to save first (422), never a bare 403.
+    expect((await api.call('post', '/settings/integrations/external/slack/test-connection', { reason })).status).toBe(422);
 
     const v = await viewer();
     expect((await v.call('get', '/settings/integrations/external/slack/messages')).status).toBe(403);
@@ -119,5 +121,61 @@ describe('channel chat integration (12402)', () => {
       { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
     expect((await api.call('put', '/settings/integrations/external/slack',
       { enabled: true, config: { channel: '#general' }, reason })).status).toBe(422);
+  });
+
+  it('test before activation (no 403 while off, notify still refused) and partial rotation merges over the sealed envelope', async () => {
+    const { api } = await adminApi(app, db);
+    // A raw non-envelope secret and an unknown credential key are refused, never stored.
+    expect((await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: 'not-an-envelope-xxxx', reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: JSON.stringify({ evil_key: 'x'.repeat(24) }), reason })).status).toBe(422);
+    // Configure while OFF, then prove the stored data before activation: no 403.
+    const savedOff = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: envelope, reason });
+    expect(savedOff.status).toBe(200);
+    expect(savedOff.body.enabled).toBe(false);
+    expect(savedOff.body.has_secret).toBe(true);
+    const testedOff = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    expect(testedOff.status).toBe(200);
+    expect(testedOff.body.enabled).toBe(false);
+    expect(testedOff.body.mode).toBe('webhook');
+    expect(testedOff.body.ok).toBe(false); // refused provider URL, recorded failed
+    expect(JSON.stringify(testedOff.body)).not.toContain(SIGNING_SECRET);
+    // The real send is still refused while off.
+    expect((await api.call('post', '/settings/integrations/external/slack/notify',
+      { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
+    // Partial rotation: bot token only. Webhook URL and signing secret must survive.
+    const botToken = 'xoxb-partial-rotation-token';
+    const rotated = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general', base_url: 'https://127.0.0.1:1/api' },
+        secret: JSON.stringify({ bot_token: botToken }), reason });
+    expect(rotated.status).toBe(200);
+    expect(rotated.body.has_secret).toBe(true);
+    expect(JSON.stringify(rotated.body)).not.toContain(botToken);
+    const testedBot = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    expect(testedBot.status).toBe(200);
+    expect(testedBot.body.mode).toBe('bot');
+    expect(testedBot.body.ok).toBe(false); // refused API base URL, recorded failed
+    // Activate with no new secret, then prove the signing secret survived the rotation.
+    const enabled = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: true, config: { channel: '#general', base_url: 'https://127.0.0.1:1/api' }, reason });
+    expect(enabled.status).toBe(200);
+    const challenge = await slackEvent({ type: 'url_verification', challenge: `challenge-partial-${TAG}` });
+    expect(challenge.status).toBe(200);
+    expect(challenge.body.challenge).toBe(`challenge-partial-${TAG}`);
+    // Removing only the bot token (empty string) leaves the webhook in place: mode falls back.
+    const clearedBot = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: true, config: { channel: '#general' }, secret: JSON.stringify({ bot_token: '' }), reason });
+    expect(clearedBot.status).toBe(200);
+    const testedWebhook = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    expect(testedWebhook.status).toBe(200);
+    expect(testedWebhook.body.enabled).toBe(true);
+    expect(testedWebhook.body.mode).toBe('webhook');
+    // Leave unconfigured, as the delete door promises.
+    const deleted = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.has_secret).toBe(false);
   });
 });

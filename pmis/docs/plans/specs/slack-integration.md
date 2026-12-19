@@ -2,22 +2,30 @@
 
 Migration 12402, contract 0.15.12402. Kind code `slack`. Off by default; a System Admin
 enables it in Settings > Security > Integrations. No credentials, tokens or URLs are
-hardcoded anywhere: the secret is an admin-entered JSON envelope stored encrypted in
+hardcoded anywhere: the secret is an admin-entered JSON envelope (separate Settings fields
+for `webhook_url`, `bot_token`, `signing_secret`) stored encrypted in
 `ext_integration_settings.secret_enc` and never returned (the read shows `has_secret` only).
 
 ## Settings (complete, all present, off by default)
 
 | Field | Type | Required to enable | Notes |
 |---|---|---|---|
-| `enabled` | boolean | — | Off by default. Every door refuses while off. |
+| `enabled` | boolean | — | Off by default. Notify and inbound refuse while off; the connection test runs before and after activation. |
 | `config.channel` | string 1–200 | yes | The channel messages are posted to. |
 | `config.workspace_name` | string 1–200 | no | Shown on inbound messages. |
-| `config.notify_on` | string[] | no | Event catalogue: `task_created`, `task_completed`, `task_overdue`, `record_submitted`, `record_approved`, `sla_breach`, `release_published`. Default: all. |
+| `config.notify_on` | string[] | no | Event catalogue: `task_created`, `task_completed`, `task_overdue`, `record_submitted`, `record_approved`, `sla_breach`, `release_published`, `meeting_created`, `meeting_cancelled`, `meeting_decision`, `minutes_ready`, `recording_ready`, `transcript_ready`. Default: all. |
 | `config.message_format` | `card` / `text` | no | Default `card` (Block Kit); `text` sends plain text. |
 | `config.base_url` | https URL | no | Slack API base URL override; default `https://slack.com/api`. |
 | `secret` (16–2000 chars) | JSON envelope | yes | `{"webhook_url", "bot_token?", "signing_secret?"}`. `webhook_url` is the incoming-webhook URL; `bot_token` posts via `chat.postMessage` when set; `signing_secret` verifies inbound events. |
 
-Enabling also requires a secret (shared DB rule: `ext_setting_save`).
+Enabling also requires a secret (shared DB rule: `ext_setting_save`). The Settings card has
+one password field per credential (`webhook_url` / `bot_token` / `signing_secret`, ar + en
+labels); only filled fields are sent and the server merges them over the sealed envelope, so a
+partial rotation never drops the other credentials (an empty string removes that one
+credential; `clear_secret` wipes the whole envelope; delete returns unconfigured with no
+revival). The sealed secret is never shown. Activation is settings + screen entry + sealed
+secret + connection test + enable/disable/delete, with the server link already wired: no
+server environment and no later code.
 
 ## Links and relations
 
@@ -43,8 +51,13 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
   (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`,
   `X-Slack-Request-Timestamp` at most 300 seconds old); 401 without a configured
   signing secret or on a bad signature. The raw body is kept for the signature check
-  (`app.factory.ts` regex). A `url_verification` challenge is answered with
+  (global raw body in `app.factory.ts`). A `url_verification` challenge is answered with
   `{"challenge": …}`. The signed job is `slack_inbound`.
+- Connection test: `POST /settings/integrations/external/slack/test-connection` (admin,
+  reason, audited `connection_test` row) proves the stored data against Slack (`auth.test`
+  with a bot token, else a real webhook test post) before activation — configured but still
+  off, no 403; a missing credential is a 422 — and again after activation. Notify and
+  inbound keep refusing while off.
 
 ## Input
 
@@ -58,8 +71,10 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 ## Output
 
 - Outbound: a Block Kit message (or plain text) POSTed to the admin-configured incoming
-  webhook, or `chat.postMessage` on the Slack API when a bot token is set — both after
-  the public-address check (`checkWebhookUrl`). A provider failure keeps the message
+  webhook, or `chat.postMessage` on the Slack API when a bot token is set — all three
+  outbound calls (webhook post, `chat.postMessage`, `auth.test`) go through `pinnedFetch`:
+  only addresses that passed the public-address check in the same attempt are connected to
+  (SSRF/DNS-rebinding blocked) and redirects are never followed. A provider failure keeps the message
   row with status `failed` and the error as its note; a posted message is marked
   `sent` with its `external_id` (`ts`).
 - Inbound: one `slack_messages` row, direction `inbound`, status `processed`, with a
@@ -92,6 +107,11 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 - Settings are off by default; a viewer cannot read or save them; enabling needs a
   channel and a secret; the secret is never returned.
+- Connection test before activation: configured-but-off tests with no 403 and is recorded;
+  notify still refuses (403) while off; unconfigured test is a 422 naming what to save.
+- Partial rotation: replacing only `bot_token` keeps `webhook_url` and `signing_secret`
+  (inbound challenge still answered; clearing `bot_token` falls back to webhook mode);
+  a non-envelope secret or unknown credential key is a 422.
 - Notify refuses an event outside `notify_on`; a refused provider URL is recorded
   `failed`.
 - Inbound: unsigned 401, bad signature 401, `url_verification` answered, signed event
@@ -99,5 +119,6 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Merge order
 
-This PR is built on the Teams PR (migration 9619) and merges after it; rebase onto the
-Teams merge if it lands first.
+Sequence: #4054, then #4055, then #3883 (this carrier), then #4052, then #3884. Migrations
+12402 (Slack), 12401 (Teams, cumulative) and 9896 with their mirrors and reservations stay
+intact; the jscpd baseline is not raised.
