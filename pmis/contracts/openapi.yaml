@@ -643,6 +643,31 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /dashboard/register-cards:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardRegisterCards
+      summary: Approved and in-progress record counts of the given registers, for the per-register dashboard cards (0.15.1981)
+      description: |
+        FINAL-S1. The dashboard card catalogue lists one card `register_<key>` per enabled, active register (migration 1981); this read serves the counts of
+        those cards. `keys` is a comma-separated list of register keys (at most 60; a malformed key is ignored). Needs `dashboard.view` (403 `module_forbidden`
+        otherwise). A register whose module the caller may not view in any region is left out of the answer; the counts of every returned register are filtered
+        by the caller's regions for its module. `approved` counts the current approved records, `in_progress` the records still in the approval path (entry,
+        review or approval, not voided). Not audited (a read).
+      parameters:
+      - name: keys
+        in: query
+        required: true
+        schema: {type: string, maxLength: 2000}
+        description: Comma-separated register keys (at most 60 are used).
+      responses:
+        '200':
+          description: The counts per register.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterCardList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /me/notification-prefs:
     get:
       tags: [notifications]
