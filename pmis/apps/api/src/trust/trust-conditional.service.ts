@@ -12,7 +12,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbo
 import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { authorizeVerifiedClient, hashSecret, issueAccessToken, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, verifyAccessToken } from './oauth-service';
+import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -21,7 +21,7 @@ import { authorizeVerifiedClient, hashSecret, issueAccessToken, newClientSecret,
  */
 @Injectable()
 export class TrustConditionalService {
-  private readonly oauthQuota = new QuotaWindow();
+  private readonly svcQuota = new QuotaWindow();
   constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
@@ -44,7 +44,7 @@ export class TrustConditionalService {
       rotation_alerts: keyAlerts(keys, rotation),
       key_provider: normalizeKeyProviderSettings(await this.setting('trust.key_provider')),
       verifiable_credential: normalizeVcSettings(await this.setting('trust.verifiable_credential')),
-      oauth_service: normalizeOAuthSettings(await this.setting('trust.oauth_service')),
+      oauth_service: normalizeSvcSettings(await this.setting('trust.oauth_service')),
       activation_secrets: await this.secretStatus(),
     };
   }
@@ -87,7 +87,7 @@ export class TrustConditionalService {
       // the slice back on resurrects nothing.
       const rows = await this.db.queryRows<{ n: number }[]>(
         Prisma.sql`SELECT trust_oauth_wipe() AS n`);
-      await this.writeSetting('trust.oauth_service', { ...OAUTH_DEFAULTS }, b.reason);
+      await this.writeSetting('trust.oauth_service', { ...SVC_DEFAULTS }, b.reason);
       return { kind: b.kind, wiped: true, deactivated: true, clients_deleted: Number(rows[0]?.n ?? 0) };
     }
     await this.saveSecret(b.kind, null, true);
@@ -201,7 +201,7 @@ export class TrustConditionalService {
 
   async createOAuthClient(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
-    const cfg = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeSvcSettings(await this.setting('trust.oauth_service'));
     if (!cfg.enabled) throw problems.forbidden('action_forbidden', 'The OAuth service API is turned off.');
     this.encKey(); // a client created while token signing cannot run would be half-activated
     const b = parse(z.object({
@@ -219,7 +219,7 @@ export class TrustConditionalService {
 
   /** OAuth client-credentials grant: scoped, short-lived, refused while the slice is off. */
   async oauthToken(raw: unknown) {
-    const cfg = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeSvcSettings(await this.setting('trust.oauth_service'));
     const b = parse(z.object({
       grant_type: z.literal('client_credentials'), client_id: z.string().uuid(),
       client_secret: z.string().min(1).max(500), scope: z.string().trim().min(1).max(80),
@@ -231,13 +231,13 @@ export class TrustConditionalService {
       SELECT id::text AS id, scopes, quota_per_minute, revoked_at, secret_ok
       FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(() => []);
     const c = rows[0];
-    const verdict = authorizeVerifiedClient(cfg,
+    const verdict = checkVerifiedSvcClient(cfg,
       c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
       b.scope);
     if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
-    const wait = this.oauthQuota.hit(b.client_id, c!.quota_per_minute);
+    const wait = this.svcQuota.hit(b.client_id, c!.quota_per_minute);
     if (wait > 0) throw problems.forbidden('action_forbidden', `OAuth grant refused: quota_exceeded, retry in ${wait} seconds.`);
-    return { access_token: issueAccessToken(this.oauthMacMaterial(), b.client_id, b.scope, verdict.expires_in),
+    return { access_token: issueSvcAssertion(this.svcMacMaterial(), b.client_id, b.scope, verdict.expires_in),
       token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
   }
 
@@ -325,20 +325,24 @@ export class TrustConditionalService {
     if (b.vc_generate_key) {
       generatedVcKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
     }
-    if (b.verifiable_credential !== undefined || b.vc_signing_key_pem !== undefined || b.vc_generate_key) {
-      // The live probe runs on every VC save that carries key material, enabled
-      // or not: no user-entered flag decides whether the security check runs,
-      // so a key saved while disabled is proven before it can ever be enabled.
-      if (vcCfg.external_consumer_enabled && !vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
-      const keyPem = generatedVcKey ?? b.vc_signing_key_pem
-        ?? (b.clear_vc_secret ? null : await this.readSecret('verifiable_credential'));
-      if (vcCfg.external_consumer_enabled && !keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
-      if (keyPem) try {
-        const probe = issueCredential(vcCfg, keyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() });
-        const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
-        if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
-      } catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
-    }
+    // The live probe runs on every save, enabled or not, with the entered,
+    // generated or stored key when there is one and a throwaway server-side
+    // key when there is none: no user-entered flag or presence value decides
+    // whether the security check runs, so a key saved while disabled is
+    // proven before it can ever be enabled and clearing stays possible.
+    if (vcCfg.external_consumer_enabled && !vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
+    const keyPem = generatedVcKey ?? b.vc_signing_key_pem
+      ?? (b.clear_vc_secret ? null : await this.readSecret('verifiable_credential'));
+    if (vcCfg.external_consumer_enabled && !keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
+    const probeKeyPem = keyPem
+      ?? (generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string);
+    const probeCfg = { ...vcCfg, external_consumer_enabled: true,
+      issuer_did: vcCfg.issuer_did || 'did:trust:probe' };
+    try {
+      const probe = issueCredential(probeCfg, probeKeyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() });
+      const publicPem = createPublicKey(createPrivateKey(probeKeyPem)).export({ type: 'spki', format: 'pem' }) as string;
+      if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
+    } catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
     if (b.verifiable_credential !== undefined || b.clear_vc_secret) {
       writes.push(['trust.verifiable_credential', vcCfg]);
     }
@@ -346,19 +350,17 @@ export class TrustConditionalService {
     // admin-entered value when given, otherwise the stored value read back
     // strictly (a failed read refuses the save instead of resetting the
     // slice). No user-supplied presence flag decides a security setting.
-    const oauthCfg = normalizeOAuthSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
+    const svcCfg = normalizeSvcSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
       Prisma.sql`SELECT value AS v FROM settings WHERE key = 'trust.oauth_service'`))[0]?.v);
-    if (b.oauth_service !== undefined) {
-      // Activation gate: every OAuth save re-runs the live signing probe, so
-      // no user-entered flag decides whether the security check runs. The
-      // save is refused when token signing cannot actually run (for example
-      // the platform secret key is not configured) and the slice would be
-      // enabled, so it is never enabled half-activated; disabling the slice
-      // is never blocked by a broken signing setup.
-      try { this.probeOAuth(oauthCfg); }
-      catch (e) { if (oauthCfg.enabled) throw e; }
-    }
-    writes.push(['trust.oauth_service', oauthCfg]);
+    // Activation gate: every save re-runs the live signing probe, so no
+    // user-entered flag or presence value decides whether the security
+    // check runs. The save is refused when token signing cannot actually
+    // run (for example the platform secret key is not configured) and the
+    // slice is enabled, so it is never enabled half-activated; disabling
+    // the slice is never blocked by a broken signing setup.
+    try { this.probeSvc(svcCfg); }
+    catch (e) { if (svcCfg.enabled) throw e; }
+    writes.push(['trust.oauth_service', svcCfg]);
     if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
       await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
     }
@@ -407,7 +409,20 @@ export class TrustConditionalService {
     if (!draft || draft.provider === 'local') {
       throw problems.badRequest(`Purpose ${b.purpose} has no external key provider configured to test.`);
     }
-    const cfg: KeyProviderSettings = { imposed: stored.imposed, by_purpose: { [b.purpose]: draft } };
+    // The purpose is a fixed enum; write it under its literal key, never
+    // under a caller-supplied property name.
+    const byPurpose: KeyProviderSettings['by_purpose'] = {};
+    switch (b.purpose) {
+      case 'report_seal': byPurpose.report_seal = draft; break;
+      case 'qr_label': byPurpose.qr_label = draft; break;
+      case 'excel_template': byPurpose.excel_template = draft; break;
+      case 'vendor_update': byPurpose.vendor_update = draft; break;
+      case 'vendor_license': byPurpose.vendor_license = draft; break;
+      case 'mobile_signing': byPurpose.mobile_signing = draft; break;
+      case 'file_encryption': byPurpose.file_encryption = draft; break;
+      case 'context': byPurpose.context = draft; break;
+    }
+    const cfg: KeyProviderSettings = { imposed: stored.imposed, by_purpose: byPurpose };
     const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
     const r = await this.probeKeyProvider(cfg, b.purpose, secret);
     return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature_bytes,
@@ -415,15 +430,15 @@ export class TrustConditionalService {
   }
 
   /** HKDF-derived MAC material for OAuth access tokens, from the platform secret key. */
-  private oauthMacMaterial(): Buffer {
+  private svcMacMaterial(): Buffer {
     return Buffer.from(hkdfSync('sha256', this.encKey(), 'trust:oauth-token', 'hmac-sha256-v1', 32));
   }
 
   /** Live OAuth signing probe: issue a probe access token and verify it back, server-side. */
-  private probeOAuth(cfg: { token_ttl_seconds: number }) {
-    const macMaterial = this.oauthMacMaterial();
-    const probe = issueAccessToken(macMaterial, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
-    const claims = verifyAccessToken(macMaterial, probe);
+  private probeSvc(cfg: { token_ttl_seconds: number }) {
+    const macMaterial = this.svcMacMaterial();
+    const probe = issueSvcAssertion(macMaterial, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
+    const claims = verifySvcAssertion(macMaterial, probe);
     if (!claims || claims.scope !== 'trust:test') {
       throw problems.badRequest('OAuth token signing test failed; the slice was not activated.');
     }
@@ -441,9 +456,9 @@ export class TrustConditionalService {
       token_ttl_seconds: z.number().int().min(60).max(86400).optional(),
       default_quota_per_minute: z.number().int().min(1).max(100000).optional(),
     }).strict(), raw ?? {});
-    const stored = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
-    const cfg = normalizeOAuthSettings({ ...stored, ...b });
-    const claims = this.probeOAuth(cfg);
+    const stored = normalizeSvcSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeSvcSettings({ ...stored, ...b });
+    const claims = this.probeSvc(cfg);
     return { ok: true, scope: claims.scope, token_ttl_seconds: cfg.token_ttl_seconds,
       default_quota_per_minute: cfg.default_quota_per_minute,
       enabled: stored.enabled, tested_at: new Date().toISOString() };

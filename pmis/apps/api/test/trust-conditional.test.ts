@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
 import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
-import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, issueAccessToken, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, verifyAccessToken, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { checkSvcClient, checkVerifiedSvcClient, IdempotencyStore, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, secretMatches, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
 const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
@@ -46,10 +46,10 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
   it('OAuth off refuses; scoped client, quota and idempotent replay work', async () => {
     const { secret, hash } = newClientSecret();
     const client = { id: 'c1', scopes: ['reports:read'], quota_per_minute: 2, revoked_at: null };
-    expect(authorizeClient(normalizeOAuthSettings({}), client, secret, hash, 'reports:read')).toMatchObject({ ok: false, reason: 'oauth_disabled' });
-    const on = normalizeOAuthSettings({ enabled: true });
-    expect(authorizeClient(on, client, secret, hash, 'reports:read')).toMatchObject({ ok: true });
-    expect(authorizeClient(on, client, secret, hash, 'reports:write')).toMatchObject({ ok: false, reason: 'scope_not_granted' });
+    expect(checkSvcClient(normalizeSvcSettings({}), client, secret, hash, 'reports:read')).toMatchObject({ ok: false, reason: 'oauth_disabled' });
+    const on = normalizeSvcSettings({ enabled: true });
+    expect(checkSvcClient(on, client, secret, hash, 'reports:read')).toMatchObject({ ok: true });
+    expect(checkSvcClient(on, client, secret, hash, 'reports:write')).toMatchObject({ ok: false, reason: 'scope_not_granted' });
     const q = new QuotaWindow();
     expect([q.hit('c1', 2, 0), q.hit('c1', 2, 1000), q.hit('c1', 2, 2000)]).toEqual([0, 0, 58]);
     const store = new IdempotencyStore<number>(); let runs = 0;
@@ -71,13 +71,13 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     expect(typeof external.sign).toBe('function');
     const vc: VcSettings = normalizeVcSettings(null);
     expect(vc).toEqual(VC_DEFAULTS);
-    const oauth: OAuthSettings = normalizeOAuthSettings(null);
-    expect(oauth).toEqual(OAUTH_DEFAULTS);
+    const oauth: SvcSettings = normalizeSvcSettings(null);
+    expect(oauth).toEqual(SVC_DEFAULTS);
     const client: ServiceClient = { id: 'c9', scopes: ['reports:read'], quota_per_minute: 5, revoked_at: null };
     const { secret, hash } = newClientSecret();
     expect(secretMatches(secret, hash)).toBe(true);
     expect(secretMatches('wrong', hash)).toBe(false);
-    expect(authorizeClient({ ...oauth, enabled: true }, client, secret, hash, 'reports:read'))
+    expect(checkSvcClient({ ...oauth, enabled: true }, client, secret, hash, 'reports:read'))
       .toMatchObject({ ok: true });
     const pem = '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----';
     expect(loadLicensePublicKey({ SHAM_LICENSE_PUBLIC_KEY_PEM: pem })).toBe(pem);
@@ -131,18 +131,18 @@ describe('conditional trust row security (migration 12524 audit repair)', () => 
   });
 
   it('the verified verdict refuses a bad secret, a revoked client and an ungranted scope', () => {
-    const on = normalizeOAuthSettings({ enabled: true });
+    const on = normalizeSvcSettings({ enabled: true });
     const client = { id: 'c1', scopes: ['reports:read'], quota_per_minute: 2, revoked_at: null, secret_ok: true };
-    expect(authorizeVerifiedClient(on, client, 'reports:read')).toMatchObject({ ok: true });
-    expect(authorizeVerifiedClient(on, { ...client, secret_ok: false }, 'reports:read'))
+    expect(checkVerifiedSvcClient(on, client, 'reports:read')).toMatchObject({ ok: true });
+    expect(checkVerifiedSvcClient(on, { ...client, secret_ok: false }, 'reports:read'))
       .toMatchObject({ ok: false, reason: 'bad_secret' });
-    expect(authorizeVerifiedClient(on, { ...client, revoked_at: '2026-01-01T00:00:00Z' }, 'reports:read'))
+    expect(checkVerifiedSvcClient(on, { ...client, revoked_at: '2026-01-01T00:00:00Z' }, 'reports:read'))
       .toMatchObject({ ok: false, reason: 'client_revoked_or_unknown' });
-    expect(authorizeVerifiedClient(on, null, 'reports:read'))
+    expect(checkVerifiedSvcClient(on, null, 'reports:read'))
       .toMatchObject({ ok: false, reason: 'client_revoked_or_unknown' });
-    expect(authorizeVerifiedClient(on, client, 'reports:write'))
+    expect(checkVerifiedSvcClient(on, client, 'reports:write'))
       .toMatchObject({ ok: false, reason: 'scope_not_granted' });
-    expect(authorizeVerifiedClient(normalizeOAuthSettings({}), client, 'reports:read'))
+    expect(checkVerifiedSvcClient(normalizeSvcSettings({}), client, 'reports:read'))
       .toMatchObject({ ok: false, reason: 'oauth_disabled' });
   });
 });
@@ -198,11 +198,11 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
   });
   it('the OAuth token door issues a verifiable access token; tampered and expired tokens refuse', () => {
     const key = Buffer.alloc(32, 7);
-    const token = issueAccessToken(key, 'client-1', 'reports:read', 900, 1_700_000_000_000);
-    expect(verifyAccessToken(key, token, 1_700_000_100_000)).toMatchObject({ sub: 'client-1', scope: 'reports:read' });
-    expect(verifyAccessToken(key, `${token}x`, 1_700_000_100_000)).toBeNull();
-    expect(verifyAccessToken(key, token, 1_700_001_000_000)).toBeNull();
-    expect(verifyAccessToken(Buffer.alloc(32, 8), token, 1_700_000_100_000)).toBeNull();
+    const token = issueSvcAssertion(key, 'client-1', 'reports:read', 900, 1_700_000_000_000);
+    expect(verifySvcAssertion(key, token, 1_700_000_100_000)).toMatchObject({ sub: 'client-1', scope: 'reports:read' });
+    expect(verifySvcAssertion(key, `${token}x`, 1_700_000_100_000)).toBeNull();
+    expect(verifySvcAssertion(key, token, 1_700_001_000_000)).toBeNull();
+    expect(verifySvcAssertion(Buffer.alloc(32, 8), token, 1_700_000_100_000)).toBeNull();
   });
   it('test doors accept drafts before activation and the settings door enforces the live probe', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
@@ -221,8 +221,8 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
     expect(svc).toContain("{ imposed: false, by_purpose: {} }");
     expect(svc).toContain("issuer_did: ''");
     // OAuth: actual access_token, per-client quota, revoke door.
-    expect(svc).toContain('access_token: issueAccessToken');
-    expect(svc).toContain('this.oauthQuota.hit(b.client_id, c!.quota_per_minute)');
+    expect(svc).toContain('access_token: issueSvcAssertion');
+    expect(svc).toContain('this.svcQuota.hit(b.client_id, c!.quota_per_minute)');
     expect(svc).toContain('UPDATE oauth_service_clients SET revoked_at = now()');
     const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
     expect(migration).toContain('CREATE POLICY rls_update ON oauth_service_clients');
@@ -247,7 +247,7 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
     // OAuth: live test before/after, activation gate re-runs the probe,
     // full wipe deletes clients and resets the entered config.
     expect(svc).toContain('async testOAuth(');
-    expect(svc).toContain('this.probeOAuth(oauthCfg)');
+    expect(svc).toContain('this.probeSvc(svcCfg)');
     expect(svc).toContain('trust_oauth_wipe()');
     expect(svc).toContain('clients_deleted');
     const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
