@@ -17,7 +17,7 @@ export interface PdfOptions {
 const CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
-export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
+const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
@@ -33,7 +33,7 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
 /** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
 export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
 
-export const PDF_NO_SANDBOX_WARNING =
+const PDF_NO_SANDBOX_WARNING =
   'PDF_CHROMIUM_NO_SANDBOX=1: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; remove it everywhere else.';
 
 @Injectable()
@@ -82,7 +82,7 @@ export class PdfService {
     }
   }
 
-  /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  /** A PNG picture of the same page, made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
   async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
     const bin = this.binary();
     if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
@@ -96,7 +96,7 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
-        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
@@ -110,6 +110,8 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
+  }
+
   private readonly logger = new Logger('PdfService');
 
   private noSandboxArgs(): string[] {
@@ -117,6 +119,7 @@ export class PdfService {
     if (!this.warnedNoSandbox) {
       this.warnedNoSandbox = true;
       this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
     return ['--no-sandbox'];
   }
 

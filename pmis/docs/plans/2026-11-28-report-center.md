@@ -1,6 +1,89 @@
+# Report Center
+
+One place to find a report, set its parameters, look at it, print it, send it by email and schedule it, with the same A4 layout everywhere (ADR 0016).
+The build lands in pieces; this document records the pieces built in contract 0.15.10810 (migration 10810).
+
+Additive migrations only; no permission widened; a report never shows more than the register screen shows the caller. A ready report reads
+through `RegistersService.listRecords`, so the view grant, regions and row rules are the register screen's own. Every run is stamped with the
+time its rows were read (as of). One run reads at most 5000 rows; `truncated` says when more exist.
+
+## Ready report library and run API (contract 0.15.10810, no migration for the library itself)
+
+Twelve ready reports in code (`apps/api/src/reports/report-catalogue.ts`), not a table: nine read a register, one is the ranking, one is the site portfolio and one is the PMO metrics (below). The page also searches the catalogue by name or key.
+`GET /reports/ready` lists the reports the caller may run, grouped (Projects, Procurement, Quality and issues, Risks and permits, Warehouse,
+Finance, Tools and equipment); a report whose register the caller cannot view in any region is left out. `GET /reports/library` is the
+folder-and-tag organisation of the library, not this catalogue. `POST /reports/ready/{key}/run` runs one report with region, period and grouping
+options and returns columns, rows, groups, totals, a chart series and an as-of stamp with freshness `live`. Voided records are left out.
+The columns are the four built-in ones (site, region, state, created) then the register's list columns (active, shown in the list, at most 12);
+number columns total. Unknown key is 404, a bad body 422, a caller with no grant on the register 403.
+
+## Page (contract 0.15.10810, web only)
+
+Route `/reports/center`, linked from the report builder page. Pick a ready report (grouped by area), set period and grouping, press View.
+Display modes: table, cards, grouped with totals, chart. Each run shows its as-of stamp. Actions: View, Download (CSV of the rows on screen,
+as-of line first), Print (the A4 sheet from #618). Download and print follow the admin export lock. EN and AR (RTL), tooltips and aria-labels.
+No nav-menu entry (the menu catalogue is a migration list).
+
+## Join between two sources (contract 0.15.10810, no migration)
+
+Run option `join` = `{source, left, right, type}`. `source` is another ready report key that reads a register (not the ranking, not the same
+report). The right side is read exactly like a report run, under the caller's own grants, regions and row rules, with the same region and period;
+the left side likewise. Rows are matched in memory on the `left` column of this report and the `right` column of the source (equal text ignoring
+case and surrounding spaces; an empty key never matches). `type` `left` (default) keeps every row of this report, `inner` keeps matches only;
+a row with several matches repeats. Right columns are added after the left ones as `r_<code>` with the label `<source title>: <column label>`;
+the row cap (5000) caps the result and `truncated` says so. Groups, totals and the chart are computed again from the joined rows. A missing key
+column, the same source or the ranking is 422. The join is also accepted in saved design options. Nothing is joined in the database, so no row
+the caller could not see on a register screen can appear. Not included: more than one join, joins on several columns, `src_<register>` sources
+(the data source catalogue is a later step; until then a join source is another ready report).
+
+## Saved designs (contract 0.15.10810, migration 10810)
+
+A design is a named set of options for one report: the display (table, cards, groups, chart), the period, the grouping and the join.
+Table `report_designs` (door table, RLS on, read and written only through `report_design_list`, `report_design_save`, `report_design_remove`;
+removing hides, data reset keeps). Private to its owner; `shared` lists it to every signed-in user, read only. Only the owner changes or hides it.
+At most 30 per owner, options up to 8000 bytes, validated by the same schema as a run. A design holds no rows and no figures, so opening a shared
+design never widens what its reader sees: the run still reads under the reader's own access. The page has a Saved designs panel (save, update,
+open, remove, a share box), with a hover hint, EN and AR. Not included: designs for the builder (`/reports`), which has its own saved views;
+calculated columns and colour rules as design options (they arrive with their own step and join the schema then).
+
+## Step 6: contractor and company ranking (contract 0.15.10810, no migration)
+
+The first ready report (`contractor_ranking`, group Projects). It is not a register read: it asks the scoring engine of K5
+(`CompanyScoreService.ranking`) for the same numbers as the Companies ranking and the dashboard scorecard, so the three never disagree. No factor
+is typed in the Report Center and no scoring rule lives here: the weights, bound and ceilings are the K5 settings. Columns: rank, company, score,
+band, each factor with its weight in the header, and the manual adjustment. A company with no data has no rank and no score and sits last.
+Grouping is by band: Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data. It needs the contractors view (the library hides it otherwise).
+The as-of stamp is the time of the read. Region, period and company options do not apply. The row cap (5000) applies.
+
+## Linkage: PMO, the PMIS layer, projects and sites (contract 0.15.10810)
+
+The Report Center is the PMO Intelligence Center surface. It defines no metric of its own: the `pmo_metrics` report
+(group Projects) consumes the one PMO metrics engine — the metrics dictionary (`pmo_metrics_json` for the definitions,
+`pmo_metric_value` for every figure, with its formula, inputs and coverage) — so this page, the PMO dashboard and the
+OData datasets report the same numbers from the single source. The report is offered only once that engine has landed
+(the library hides it and a run answers 422 until then); it needs the dashboard view right, and region and period
+(as-of date) apply. The `site_portfolio` report (group Projects) reads the PMIS layer itself: one row per site the
+caller may see on the dashboard (dashboard view right and its regions), with phase, type, delivery batch and overall
+status; region and period (last update) apply. Register reports carry the site of every row (`site_code`) and group by
+it, so projects and sites are reachable from every report. Settings > Reports, schedules, alerts and delivery are
+separate carriers that reuse this run and options schema; no public report link and no drag-drop designer are built
+(ADR 0016 section 7: signed embed and a settings panel, recipients restricted to report readers).
+
+## Not in this build
+
+Send by email and the delivery log, schedules, the PDF/Word/Excel/picture formats, Settings > Reports (logo, header, formats per role, row
+limit, hidden reports, delivery log retention), alerts, calculated columns and colour rules, the data source catalogue (`src_<register>`).
+They follow in later steps and reuse the run and the options schema built here.
+
+---
+
+## Historical design spec (re-landed in #2086)
+
 # Report Center (spec)
 
-Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, and the company ranking as the first ready report. Outside this chain's first steps (later steps, see the PR list): a drag-and-drop designer, calculated fields. Not built: public share links, external BI, AI.
+Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, the company ranking as the first ready report, and the later sections of this file (drill-down, formats, alert me, calculated columns and colours, saved designs, data sources). Not built: drag-and-drop placement of columns on a canvas, joins between two sources, public share links, external BI, AI.
+
+Status on main (re-landed 2026-12-03 as spec only; restacked 2026-12-16): the draft PRs of the chain were closed without merging, and Report Center code has since landed on main through later carriers (the `reports` API module exists). This file is kept as the historical design spec: treat the sections that say "built" as intended design and verify any behaviour against current main, not against this spec.
 
 ## Goal
 Management asks for a report on contractors, sites, procurement, warehouse, issues or equipment. The user picks a ready report, picks region, company and period, and gets it on screen or as a file or by mail, with one click. Everything is read from the live records, nothing is typed in.
@@ -39,14 +122,14 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 1847)
+## Step 4b: schedule to system users (contract 0.15.602, migration 0896)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
 
-## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1848)
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 0897)
 
 - One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
@@ -66,3 +149,15 @@ Additive migrations only; no permission widened; a report never shows more than 
 
 ## Formats (R7, contract 0.15.606, no migration)
 `POST /reports/{key}/xlsx` gives an Excel workbook (sheets Rows and Groups, text cells that start with a formula sign written as text), `/docx` a Word document (HTML that Word opens, same content as the PDF), `/png` a PNG picture from the PDF engine (503 without it). Each runs the report like `/run`, follows the format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock. The settings list of formats is unchanged. The web page shows Excel, Word and Picture buttons beside PDF, hidden by the same settings and disabled by the same lock.
+
+## Alert me (R9, migration 0900, contract 0.15.607)
+A schedule may carry `alert` = `{metric, op, value}`: `metric` is `count` (rows) or the code of a number column of the report, `op` is gt, gte, lt or lte. The hourly job runs the schedule on its cadence as its owner under the same switch (`export.unattended`) and lock (`disable_export`), runs the report, and sends it through the normal send path only when the total of the metric meets the condition; otherwise it records `last_alert_hit` false and `last_alert_value` and sends nothing. A metric the report does not have never fires. The alert is set through the existing `PUT /reports/schedules` (absent or null clears it); no new route, table, switch or job. The page adds a checkbox and three fields to the schedule form and shows the alert and the last check on each schedule. Hover hint on the checkbox, EN and AR.
+
+## Calculated columns and colours (R4, contract 0.15.608, no migration)
+Two run options. `calc` (up to 5): `{label_en, label_ar?, op, a, b}`, `op` add, sub, mul, div or pct (a as percent of b), `a` and `b` codes of number columns of the report. The run adds the columns `calc_1`..`calc_5` (kind number) to the rows, and to each group and the total (computed from the group and total figures of a and b, not by adding per row ratios). A divide by zero or a missing number gives an empty cell; an unknown operand skips that column. `colours` (up to 10): `{column, op, value, colour}`, `op` gt, gte, lt, lte or eq, `colour` red, amber or green; the first matching rule of a column paints a cell and the run lists the painted cells in `cell_colours` (row index, column, colour). Both are applied after the register read, so they only combine figures the reader already has and change no grant, region or row rule. The PDF, Word and Excel files paint the same cells. They are options of the existing routes, so send and schedule params carry them. The page has a Calculated columns and colours panel; the layout is kept per report in this browser (localStorage) and is not shared. Not included: a layout saved on the server and shared between people, colour by text value, a colour legend.
+
+## Saved designs (R3, migration 0902, contract 0.15.609)
+A design is a named set of options for one report: the display (table, cards, groups, chart), the period, the grouping, the calculated columns and the colour rules of R4. Table `report_designs` (door table, RLS on, read and written only through `report_design_list`, `report_design_save`, `report_design_remove`; removing hides, data reset keeps). Private to its owner; `shared` lists it to every signed-in user, read only. Only the owner changes or hides it. At most 30 per owner, options up to 8000 bytes, validated by the same schema as a run. A design holds no rows and no figures, so opening a shared design never widens what its reader sees: the run still reads under the reader's own access. The page has a Saved designs panel (save, update, open, remove, a share box), with a hover hint, EN and AR. The personal layout kept in the browser (R4) stays as the working copy; a design is the saved and shareable version. Not included: designs for the builder (`/reports`), which has its own saved views.
+
+## Data source catalogue (R2, contract 0.15.610, no migration)
+Besides the ready reports, the library lists every enabled, active register (kind register) the caller may view in at least one region as a source report with the key `src_<register_key>`, in the group Data sources, that has no ready report of its own. A source report shows the register's list columns after the four built-in ones, groups by state (the caller can change it) and opens as a table. It runs through the same register list service as a ready report, so grants, regions and row rules are the register screen's own; it works with the period and grouping options, the formats (CSV, PDF, Excel, Word, picture), send, schedules, alerts, calculated columns, colour rules, saved designs and drill-down. An unknown, disabled or unreadable register is 404 or absent. Not included: choosing columns outside the list columns, and joining two sources (the Report Builder at `/reports` covers column choice for a register).

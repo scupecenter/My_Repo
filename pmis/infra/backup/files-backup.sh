@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: nightly backup of the stored files (owner answer Q134), with restic.
+# PMO/PMIS: nightly backup of the stored files (owner answer Q134), with restic.
 #
 # What it backs up: the local document directory (STORAGE_DIR), or the MinIO bucket (S3_*), copied first to a staging directory with `mc mirror`.
 # Every object is already encrypted by the API (FILE_ENC_KEY); restic encrypts the repository again, with its own password.
@@ -12,15 +12,17 @@
 #
 # Each run writes a job_runs row (name files_backup) through job_run_start and job_run_finish, as the API's own jobs do.
 #
-# Configuration (environment, normally /etc/sham/backup.env and /etc/sham/sham.env; never in the repository):
+# Configuration (environment, normally $SYSTEM_CONF_DIR/backup.env and $SYSTEM_ENV_FILE; never in the repository):
 #   RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE           where and how the repository is encrypted
 #   STORAGE_DIR                                        local disk store (when S3_ENDPOINT is not set)
-#   LOG_ANCHOR_DIR                                     the integrity anchor files, copied in the same snapshot (optional; /etc/sham/sham.env sets it)
+#   LOG_ANCHOR_DIR                                     the integrity anchor files, copied in the same snapshot (optional; $SYSTEM_ENV_FILE sets it)
 #   S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY   MinIO store (all four)
+
 #   DATABASE_URL                                       the sham_app URL, only to write the job_runs row (optional)
-#   FILES_BACKUP_STAGING                               scratch directory for the MinIO copy (default /var/tmp/sham-files-staging)
+#   FILES_BACKUP_STAGING                               scratch directory for the MinIO copy (default $SYSTEM_STAGING_DIR)
+
 #
-# Usage: files-backup.sh            (run by sham-files-backup.timer)
+# Usage: files-backup.sh            (run by $SYSTEM_FILES_BACKUP_UNIT.timer)
 set -euo pipefail
 
 : "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is not set}"
@@ -28,7 +30,13 @@ set -euo pipefail
 [[ -r $RESTIC_PASSWORD_FILE ]] || { echo "files-backup: cannot read $RESTIC_PASSWORD_FILE" >&2; exit 1; }
 export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 
-STAGING=${FILES_BACKUP_STAGING:-/var/tmp/sham-files-staging}
+# Derived names recorded by the installer (see db-common.sh); absent on an older installation.
+SYSTEM_IDENTIFIER_ENV=${SYSTEM_IDENTIFIER_ENV:-/etc/sham/system-identifier.env}
+# shellcheck disable=SC1090
+[[ -r $SYSTEM_IDENTIFIER_ENV ]] && . "$SYSTEM_IDENTIFIER_ENV"
+SYSTEM_SLUG=${SYSTEM_SLUG:-sham}
+SYSTEM_STAGING_DIR=${SYSTEM_STAGING_DIR:-/var/tmp/$SYSTEM_SLUG-files-staging}
+STAGING=${FILES_BACKUP_STAGING:-$SYSTEM_STAGING_DIR}
 RUN_ID=''
 SUMMARY_FILE=$(mktemp)
 trap 'rm -f "$SUMMARY_FILE"' EXIT
