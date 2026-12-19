@@ -3827,6 +3827,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/reconciliation/sites/{site_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery confirmation of one site computed from the posted DN movements (0.15.3360)
+         * @description Per item, the delivered quantity (posted DN lines to the site), the DN documents and their latest posting date, and the receipts-backed supply (3300). Read only; nothing is typed here. A site the caller cannot see is 404.
+         */
+        get: operations["getMatDeliverySite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/workflow/versions": {
         parameters: {
             query?: never;

@@ -226,6 +226,8 @@ import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
 import { ContractBaselineController } from './warehouse/contract-baseline.controller';
 import { ContractBaselineService } from './warehouse/contract-baseline.service';
+import { MatReconController } from './warehouse/mat-recon.controller';
+import { MatReconService } from './warehouse/mat-recon.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
@@ -355,6 +357,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       MatReconController, // 0.15.3300 (own line)
+      ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)

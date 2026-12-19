@@ -6199,6 +6199,23 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ workflow (ADR 0010)
+  /warehouse/reconciliation/sites/{site_id}/delivery:
+    get:
+      tags: [warehouse]
+      operationId: getMatDeliverySite
+      summary: The delivery confirmation of one site computed from the posted DN movements (0.15.3360)
+      description: Per item, the delivered quantity (posted DN lines to the site), the DN documents and their latest posting date, and the receipts-backed supply (3300). Read only; nothing is typed here. A site the caller cannot see is 404.
+      x-db-path: mat_delivery_computed
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatDeliverySite'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /workflow/versions:
     get:
       tags: [workflow]

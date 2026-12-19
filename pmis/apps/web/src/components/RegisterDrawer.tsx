@@ -45,6 +45,9 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from './States';
+import { MatReconPanel } from './MatReconPanel';
+import { MatDeliveryPanel } from './MatDeliveryPanel';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -388,6 +391,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </p>
         )}
         {record && key === 'material_reconciliation' && <MatReconPanel siteId={site?.id} record={record} />}
+        {record && key === 'material_reconciliation' && <MatDeliveryPanel siteId={site?.id} />}
+        {record && <RecurrenceChip registerKey={key} of={record.recurrence_of} />}
+        {record && key === 'meetings' && <MeetingCarryPanel recordId={record.id} state={record.state} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}

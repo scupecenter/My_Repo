@@ -117,6 +117,9 @@ import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { SettingsBundle } from './SettingsBundle';
+import { MatReconSettingsCard } from './MatReconSettings';
+import { ContractBaselineSettingsCard } from './ContractBaselineSettings';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -360,6 +363,7 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
           <Route path="levels" element={<><ApprovalLevelsScreen /><ContractBaselineSettingsCard /></>} />
+          <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
           <Route index element={<Navigate to="rules" replace />} />
@@ -377,6 +381,7 @@ export function SettingsRoutes() {
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<><DeriveRulesScreen /><MatReconSettingsCard /></>} />
+          <Route path="ready" element={<ReadyNotifyRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
         </Route>
