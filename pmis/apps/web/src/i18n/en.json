@@ -13130,6 +13130,51 @@
     "confirm": "Save the Report Center settings?"
   },
   "reportCenter": {
+    "w_narrow": "narrow",
+    "w_normal": "normal",
+    "w_wide": "wide",
+    "canvas_title": "Page layout (drag columns)",
+    "canvas_hint": "Drag a column from the pool onto the page, or drag the placed columns to reorder them. Use the arrows to move and the size button to change the width. All formats (PDF, Word, Excel, picture) follow this layout.",
+    "canvas_pool": "Available columns",
+    "canvas_page": "On the report",
+    "canvas_empty": "Drop columns here",
+    "canvas_up": "Move earlier",
+    "canvas_down": "Move later",
+    "canvas_hide": "Remove from the report",
+    "canvas_add": "Add to the report",
+    "canvas_width": "Width: {{w}}",
+    "canvas_reset": "Show all columns",
+    "table": "Table",
+    "cards": "Cards",
+    "grouped": "Grouped with totals",
+    "chart": "Chart",
+    "state": "State",
+    "region": "Region",
+    "record_type": "Record type",
+    "site_code": "Site",
+    "queued": "queued",
+    "skipped": "skipped",
+    "failed": "The report could not be run.",
+    "0": "Sunday",
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month",
+    "join_title": "Join with another source",
+    "join_hint": "Adds the columns of a second register next to this report, matched on one column of each. Both sides are read under your own access. Right columns start with r_.",
+    "join_source": "Second source",
+    "join_left_col": "This report column",
+    "join_right": "Column code of the second source",
+    "join_type": "Keep",
+    "join_inner": "Matches only",
+    "join_add": "Join",
+    "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})",
+    "join_left": "All rows of this report",
     "des_title": "Saved designs",
     "des_hint": "Save the display, period, grouping, calculated columns and colour rules of this report under a name. A shared design is visible to everyone and read only; opening it still shows only what your own access allows.",
     "des_name": "Design name",
@@ -13198,20 +13243,6 @@
     "sched_failed": "The schedule could not be saved.",
     "sched_remove": "Remove this schedule",
     "sched_to": "to {{n}} people",
-    "cadence": {
-      "daily": "Every day",
-      "weekly": "Every week",
-      "monthly": "Every month"
-    },
-    "weekday": {
-      "0": "Sunday",
-      "1": "Monday",
-      "2": "Tuesday",
-      "3": "Wednesday",
-      "4": "Thursday",
-      "5": "Friday",
-      "6": "Saturday"
-    },
     "send": "Send by email",
     "send_title": "Send this report by email",
     "send_hint": "Sends a link to people of the system. The mail has no data in it: each person sees the report with their own access. The send is saved in the delivery log with the figures as they are now.",
@@ -13229,11 +13260,6 @@
     "saved_figures": "Saved figures",
     "snapshot_note": "These are the saved figures of a sent report, as they were read then.",
     "back_to_live": "Back to the live report",
-    "status": {
-      "queued": "queued",
-      "skipped": "skipped",
-      "failed": "failed"
-    },
     "pdf": "PDF",
     "pdf_hint": "Makes an A4 PDF on the server with the same options. Needs the PDF engine to be installed.",
     "pdf_failed": "The PDF could not be made. The PDF engine may not be installed, or export is switched off.",
@@ -13244,23 +13270,11 @@
     "to": "To",
     "group_by": "Group by",
     "by_default": "Report default",
-    "by": {
-      "state": "State",
-      "region": "Region",
-      "record_type": "Record type",
-      "site_code": "Site"
-    },
     "view": "View",
     "view_hint": "Runs the report with these options and shows it here.",
     "download": "Download",
     "download_hint": "Downloads the rows on screen as a CSV file, with the as-of time on its first line.",
     "display": "Display",
-    "mode": {
-      "table": "Table",
-      "cards": "Cards",
-      "grouped": "Grouped with totals",
-      "chart": "Chart"
-    },
     "group": "Group",
     "count": "Count",
     "total": "Total",
@@ -13269,6 +13283,36 @@
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
     "open_record": "Open the record behind this row",
-    "failed": "The report could not be run."
+    "cadence": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "weekday": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "status": {
+      "queued": "queued",
+      "skipped": "skipped",
+      "failed": "failed"
+    },
+    "by": {
+      "state": "State",
+      "region": "Region",
+      "record_type": "Record type",
+      "site_code": "Site"
+    },
+    "mode": {
+      "table": "Table",
+      "cards": "Cards",
+      "grouped": "Grouped with totals",
+      "chart": "Chart"
+    }
   }
 }

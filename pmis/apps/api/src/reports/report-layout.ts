@@ -24,7 +24,10 @@ export const colourSchema = z.object({
   value: z.number().finite().min(-1e12).max(1e12),
   colour: z.enum(COLOURS),
 }).strict();
+export const canvasItemSchema = z.object({ code, width: z.enum(['narrow', 'normal', 'wide']).default('normal') }).strict();
+export type CanvasItem = z.infer<typeof canvasItemSchema>;
 export const layoutShape = {
+  canvas: z.array(canvasItemSchema).max(40).optional(),
   calc: z.array(calcSchema).max(5).optional(),
   colours: z.array(colourSchema).max(10).optional(),
 };
@@ -69,3 +72,27 @@ export function applyLayout(run: ReportRun, calc: Calc[] = [], colours: ColourRu
 
 /** Cell background of each colour (print safe, light). */
 export const COLOUR_CSS: Record<(typeof COLOURS)[number], string> = { red: '#fde2e2', amber: '#fff1cc', green: '#dff5e1' };
+
+/**
+ * The canvas (R3): which columns the report shows, in which order and how wide. Applied last, after the join, the calculated columns and the colour rules, so any of those
+ * columns can be placed. Rows keep every value (a row still opens its record); only `columns` changes, so the table, CSV, PDF, Word, Excel and picture show the same
+ * placement. `available_columns` keeps the full list so the page can offer the ones left out. A code the report does not have is skipped, a repeated code counts once;
+ * an empty result (no listed code exists) leaves the columns as they are.
+ */
+export function applyCanvas(run: ReportRun, canvas: CanvasItem[] = []): ReportRun {
+  if (!canvas.length) return run;
+  const byCode = new Map(run.columns.map((c) => [c.code, c]));
+  const seen = new Set<string>();
+  const chosen = canvas.flatMap((it) => {
+    const c = byCode.get(it.code);
+    if (!c || seen.has(it.code)) return [];
+    seen.add(it.code);
+    return [{ ...c, width: it.width }];
+  });
+  if (!chosen.length) return run;
+  return { ...run, columns: chosen, available_columns: run.columns };
+}
+
+/** Column widths for the PDF and Word tables (pixels, 0 = automatic) and the Excel sheet (characters). */
+export const WIDTH_PX: Record<'narrow' | 'normal' | 'wide', number> = { narrow: 60, normal: 0, wide: 220 };
+export const WIDTH_CHARS: Record<'narrow' | 'normal' | 'wide', number> = { narrow: 8, normal: 16, wide: 36 };

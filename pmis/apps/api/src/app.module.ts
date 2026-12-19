@@ -381,6 +381,10 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportDesignsService } from './reports/report-designs.service';
+import { ReportsService } from './reports/reports.service';
+import { ReportSchedulesService } from './reports/report-schedules.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -446,6 +450,7 @@ SystemValuesController, // 0.15.2785 (own line)
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
+      ReportsController,
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
@@ -498,7 +503,8 @@ StartChecklistService,
       WeeklyDraftService,
 LinkTriggersService,
 GuestAccessService,
-      
+      CapacityService, HealthChecks,
+      ReportsService, ReportSchedulesService, ReportDesignsService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
