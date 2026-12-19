@@ -1,0 +1,105 @@
+// MSW handlers of the Report Center (contract 0.15.598): the library and a run. The mock registers have no report data of their own, so a run answers the
+// shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
+import { http, HttpResponse } from 'msw';
+import { API_BASE } from '@/api/client';
+import type { ReportsSettings, ReportSchedule, ReportScheduleInput, ReportDeliveries, ReportLibrary, ReportRun, ReportSendInput } from '@/api/reports';
+import { guard, problem } from './handlers';
+
+const B = API_BASE;
+const ITEMS: ReportLibrary['items'] = [
+  { key: 'procurement_status', group: 'procurement', title_en: 'Procurement status', title_ar: 'حالة المشتريات', group_by: 'state', default_view: 'grouped' },
+  { key: 'issues_overview', group: 'quality', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', group_by: 'state', default_view: 'chart' },
+  { key: 'equipment_status', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
+];
+const GROUPS: ReportLibrary['groups'] = [
+  { key: 'procurement', label_en: 'Procurement', label_ar: 'المشتريات' },
+  { key: 'quality', label_en: 'Quality and issues', label_ar: 'الجودة والمشاكل' },
+  { key: 'equipment', label_en: 'Tools and equipment', label_ar: 'الأدوات والمعدات' },
+];
+const DELIVERIES: ReportDeliveries['items'] = [];
+let SCHEDULES: ReportSchedule[] = [];
+const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<string, ('csv' | 'pdf' | 'email')[]>, row_limit: 5000, hidden: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null };
+const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
+  reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
+const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
+
+export const reportsHandlers = [
+  http.get(`${B}/reports/library`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
+  http.post(`${B}/reports/:key/run`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = ITEMS.find((i) => i.key === params.key);
+    if (!def) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by'] };
+    const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
+    const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1] }));
+    const groups = new Map<string, number>();
+    for (const r of rows) groups.set(String(r[by as 'state' | 'region' | 'site_code'] ?? ''), (groups.get(String(r[by as 'state' | 'region' | 'site_code'] ?? '')) ?? 0) + 1);
+    const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
+    const out: ReportRun = {
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, group_by: by },
+      columns: [
+        { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
+        { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }, { code: 'created_at', label_en: 'Created', label_ar: 'تاريخ الإنشاء', kind: 'date' },
+      ],
+      rows, truncated: false, groups: list, totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: list.map((x) => ({ label: x.label, value: x.count })) },
+    };
+    return HttpResponse.json(out);
+  }),
+  http.post(`${B}/reports/:key/pdf`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(params.key)}.pdf"` } });
+  }),
+  http.get(`${B}/reports/deliveries`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: DELIVERIES } satisfies ReportDeliveries); }),
+  http.post(`${B}/reports/:key/send`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = ITEMS.find((i) => i.key === params.key);
+    if (!def) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as ReportSendInput;
+    if (!b.recipients?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 recipients.');
+    const now = new Date().toISOString();
+    const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
+    DELIVERIES.unshift({ id, report_key: def.key, params: {}, as_of: now, row_count: 4, note: b.note ?? null, created_by: '00000000-0000-4000-8000-0000000000aa', created_by_name: 'Demo', created_at: now,
+      recipients: b.recipients.map((u) => ({ user_id: u, name: u.slice(-4), status: 'queued' as const, error: null })) });
+    return HttpResponse.json({ id, as_of: now, recipients: b.recipients.length }, { status: 201 });
+  }),
+  http.get(`${B}/reports/deliveries/:id/snapshot`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const d = DELIVERIES.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'Not found');
+    const def = ITEMS.find((i) => i.key === d.report_key)!;
+    return HttpResponse.json({
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: d.as_of, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+      columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }], rows: [{ site_code: 'T-101' }], truncated: false,
+      groups: [{ key: 'entry', label: 'entry', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [{ label: 'entry', value: 1 }] },
+    } satisfies ReportRun);
+  }),
+  http.get(`${B}/reports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ unattended: false, items: SCHEDULES }); }),
+  http.put(`${B}/reports/schedules`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as ReportScheduleInput;
+    if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
+    if (!b.recipients?.length || (b.cadence === 'weekly' && b.weekday === undefined) || (b.cadence === 'monthly' && b.day_of_month === undefined)) return problem(422, 'validation_failed', 'Check the cadence and the recipients.');
+    const item: ReportSchedule = { id: b.id ?? `00000000-0000-4000-8000-${String(SCHEDULES.length + 101).padStart(12, '0')}`, name: b.name, report_key: b.report_key, params: b.params ?? {}, recipients: b.recipients, note: b.note ?? null,
+      cadence: b.cadence, weekday: b.weekday ?? null, day_of_month: b.day_of_month ?? null, enabled: b.enabled ?? true, owner_id: '00000000-0000-4000-8000-0000000000aa', last_run_at: null, last_error: null, last_delivery_id: null, next_due_at: new Date(Date.now() + 86_400_000).toISOString() };
+    SCHEDULES = b.id ? SCHEDULES.map((x) => (x.id === b.id ? item : x)) : [...SCHEDULES, item];
+    return HttpResponse.json(item);
+  }),
+  http.delete(`${B}/reports/schedules/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!SCHEDULES.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');
+    SCHEDULES = SCHEDULES.filter((x) => x.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/settings/reports`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfgBody(), { headers: { ETag: `"${CFG.version}"` } }); }),
+  http.put(`${B}/settings/reports`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('If-Match') !== `"${CFG.version}"`) return problem(412, 'precondition_failed', 'Stale');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string; row_limit?: number; retention_days?: number } & Partial<typeof CFG>;
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (!Number.isInteger(b.row_limit) || (b.row_limit as number) < 100 || (b.row_limit as number) > 5000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/row_limit', code: 'out_of_range' }] });
+    Object.assign(CFG, { logo: !!b.logo, header_en: b.header_en ?? '', header_ar: b.header_ar ?? '', formats: b.formats ?? {}, row_limit: b.row_limit, hidden: b.hidden ?? [], retention_days: b.retention_days ?? 365, version: CFG.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cfgBody(), { headers: { ETag: `"${CFG.version}"` } });
+  }),
+];
