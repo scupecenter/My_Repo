@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
 
 // N-095 part 1: the training mode banner. An admin turns it on; the banner shows on the app screens. EN, AR and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -11,9 +11,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('training-on').check();
     await page.getByTestId('training-text-en').fill('Training session');
     await page.getByTestId('training-text-ar').fill('جلسة تدريب');
-    await page.getByTestId('training-save').click();
-    await page.getByTestId('training-dialog-reason').fill('Training mode');
-    await page.getByTestId('training-dialog-submit').click();
+    await saveSettingsBar(page, 'Training mode');
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await expect(page.getByTestId('training-banner')).toBeVisible();
