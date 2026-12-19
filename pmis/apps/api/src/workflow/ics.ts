@@ -38,18 +38,18 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Legacy UID suffixes, frozen on purpose. A subscribed calendar matches events by UID, so a renamed suffix shows every event twice. Emitting both spellings would also duplicate them, so there is one spelling and it does not change. The product name in PRODID and X-WR-CALNAME is the only part that was renamed. */
+/** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
-export const FEED_UID_SUFFIX = '@gsdn-feed';
+const FEED_UID_SUFFIX = '@gsdn-feed';
 
 export function buildIcs(tasks: IcsTask[], stamp: Date): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My Work'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham EPM//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham EPM My Work'];
   for (const t of tasks) {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
+      // The UID suffixes stay as they are on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
       `UID:${t.id}${TASK_UID_SUFFIX}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
@@ -77,7 +77,7 @@ export interface FeedEvent {
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
 export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham EPM//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham EPM My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
