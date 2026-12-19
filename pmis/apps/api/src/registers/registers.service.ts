@@ -68,6 +68,8 @@ const noteSchema = z
     via: viaSchema.optional(),
     // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
+    // U-17: the register 'snags' rejects photos of the snag as the snag route does (only with a rejection on that register)
+    rejected_photos: z.array(z.object({ photo_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
   .strict();
 const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
@@ -977,6 +979,17 @@ export class RegistersService {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
+    }
+    if (body.rejected_photos && (key !== 'snags' || action !== 'reject')) {
+      throw problems.validation([{ path: '/rejected_photos', code: 'invalid', message: 'Photos are named only with a rejection of a snag record.' }]);
+    }
+    if (key === 'snags') {
+      // U-17: a snag record moves through the one snag rule set (qc_transition_snag); the register of snags is off until it is switched on
+      await this.call<Record<string, unknown>>(
+        auth,
+        Prisma.sql`SELECT snag_register_transition(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean, ${body.rejected_photos ? JSON.stringify(body.rejected_photos) : null}::jsonb) AS r`,
+      );
+      return this.get(auth, key, id);
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
