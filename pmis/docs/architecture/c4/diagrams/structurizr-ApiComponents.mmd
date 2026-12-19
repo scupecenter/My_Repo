@@ -10,7 +10,7 @@ graph LR
     style 6 fill:#999999,stroke:#6b6b6b,color:#ffffff
     7["<div style='font-weight: bold'>Notification Channels</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>SMS, WhatsApp, Telegram, web<br />push, webhook, chat<br />(notifications/channel-registry.ts)</div>"]
     style 7 fill:#999999,stroke:#6b6b6b,color:#ffffff
-    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.*</div>"]
+    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.* +<br />erp-sync/* (item-master<br />mirror, off by default)</div>"]
     style 8 fill:#999999,stroke:#6b6b6b,color:#ffffff
     9["<div style='font-weight: bold'>GitHub</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/github.*</div>"]
     style 9 fill:#999999,stroke:#6b6b6b,color:#ffffff
@@ -39,7 +39,7 @@ graph LR
         style 30 fill:#ffffff,stroke:#444444,color:#444444
         31["<div style='font-weight: bold'>Documents & Media</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>documents (27), library,<br />media, file-limits</div>"]
         style 31 fill:#ffffff,stroke:#444444,color:#444444
-        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (15): ERP,<br />GitHub, inbound/outbound,<br />channels</div>"]
+        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (15) + erp-sync<br />(4): ERP item-master mirror<br />(off by default, admin<br />activation only), GitHub,<br />inbound/outbound, channels</div>"]
         style 32 fill:#ffffff,stroke:#444444,color:#444444
         33["<div style='font-weight: bold'>Jobs & Automation</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>jobs (10): in-process timers,<br />hourly policy tick; no<br />Redis/BullMQ on main</div>"]
         style 33 fill:#ffffff,stroke:#444444,color:#444444
