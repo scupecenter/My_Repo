@@ -43190,6 +43190,8 @@ export interface components {
             source?: string;
             as_of?: string;
             record_count?: number;
+            /** @description 0.15.1198 (LH-7). The stored roll-ups of this register the caller may read, usable as a list column (`rollup:<code>`) to sort, filter and export. A roll-up the caller may not read (no view right of its source register for all regions) is left out. */
+            rollups?: components["schemas"]["RegisterRollupColumn"][];
             query_id?: string;
         } & {
             [key: string]: unknown;
@@ -47612,6 +47614,18 @@ export interface components {
                 link_field: string;
                 host_register: string;
             }[];
+        RegisterRollupColumn: {
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @enum {string} */
+            agg: "count" | "sum" | "min" | "max" | "latest" | "percent_done";
+            /**
+             * @description number for count, sum and percent_done; text for min, max and latest.
+             * @enum {string}
+             */
+            type: "number" | "text";
+            source_register: string;
         RolePatch: {
             /** @description 0.15.500 (0500, D51). Changes the code; built-in codes are locked (422), a duplicate is 409. */
             code?: string;

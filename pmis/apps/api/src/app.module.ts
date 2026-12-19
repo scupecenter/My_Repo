@@ -357,6 +357,8 @@ import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
 import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
+import { RollupsController } from './relations/rollups.controller';
+import { RollupsService } from './relations/rollups.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
 import { FileSourcesController } from './relations/file-sources.controller';
@@ -502,7 +504,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
-    controllers: [
+    controllers: [ RollupsController,
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
@@ -636,7 +638,7 @@ GuestAccessController,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
-    providers: [
+    providers: [ RollupsService,
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring

@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1198 (LH-7 roll-up values in lists, migration 1198): a stored roll-up (1192) is a list column of its host register. `RegisterDefinition.rollups` lists the roll-ups the caller may read (code, names, function, `number` or `text`); `GET /registers/{key}/records` takes `sort=rollup:<code>` (`-` for descending; a host with no value sorts last; paged with an offset cursor); the filter fields of the register's screen carry `rollup:<code>` (number for count, sum and percent done, text for min, max and latest), offered only to a caller who may read the roll-up; a view export of a register offers the column `rollup:<code>` on the same rule. Additive, no permission change.
     - 0.15.1192 (LH-7 stored roll-ups, migration 1192): `GET /settings/rollups` lists the roll-up definitions, the registers' declared links and the counts; `PUT /settings/rollups/{code}` creates or changes one (reason, If-Match on a change, audited). A roll-up (count, sum, min, max, latest, percent approved of the records that link to a record) is stored in `rollup_values`, queued when a linked record changes and refreshed by the hourly tick and when a record is read; `RegisterRecord.derived` carries it by code as `{rollup, name_en, name_ar, value, source_count, computed_at}`, or `{rollup, withheld: true}` without the view right of the source register for all regions. Additive, no permission change.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -65129,6 +65130,10 @@ components:
         filters: { type: object, additionalProperties: true }
         as_of: { type: string, format: date-time }
         record_count: { type: integer }
+        rollups:
+          type: array
+          description: '0.15.1198 (LH-7). The stored roll-ups of this register the caller may read, usable as a list column (`rollup:<code>`) to sort, filter and export. A roll-up the caller may not read (no view right of its source register for all regions) is left out.'
+          items: { $ref: '#/components/schemas/RegisterRollupColumn' }
         formula: { type: string }
         query_id: { type: string }
         drilldown: { type: string }
@@ -65426,6 +65431,16 @@ components:
               source_register: {type: string}
               link_field: {type: string}
               host_register: {type: string}
+    RegisterRollupColumn:
+      type: object
+      required: [code, name_en, agg, type, source_register]
+      properties:
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        agg: { type: string, enum: [count, sum, min, max, latest, percent_done] }
+        type: { type: string, enum: [number, text], description: 'number for count, sum and percent_done; text for min, max and latest.' }
+        source_register: { type: string }
     RolePatch:
       type: object
       minProperties: 1
