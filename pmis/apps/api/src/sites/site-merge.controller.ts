@@ -20,7 +20,7 @@ export class SiteMergeController {
 
   @Post('settings/site-merge')
   @HttpCode(200)
-  merge(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.merge(auth, body);
+  merge(@Body() body: unknown) {
+    return this.svc.merge(body);
   }
 }
