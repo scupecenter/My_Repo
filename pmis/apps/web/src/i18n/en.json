@@ -13204,7 +13204,11 @@
     "since": "Since",
     "export_view": "Export current view",
     "noun_documents": "documents",
-    "display_pin": "Freeze the first columns"
+    "display_pin": "Freeze the first columns",
+    "group_by": "Group by",
+    "group_none": "No grouping",
+    "group_hint": "Group the rows by a column; each group can be folded and shows its count and sums",
+    "group_blank": "(blank)"
   },
   "riskmx": {
     "title": "Risk matrix",
