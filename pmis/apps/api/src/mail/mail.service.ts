@@ -16,6 +16,7 @@ import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { placeholderErrors, renderTemplate } from '../template-engine/template-engine';
 import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
+import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -284,8 +285,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     const cfg = await this.effectiveCfg();
     if (!cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not switched on: enter the SMTP settings in Settings > Alerts > Mail, switch them on and save.' });
-    const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${cfg.host}:${cfg.port} (${cfg.tls})\nTime: ${new Date().toISOString()}`;
+    // The display name is the manager-editable setting ui.product_name (default from the one
+    // identity registry), never a typed-in name: renaming the system renames this mail too.
+    const nameRows = await this.db.tx.$queryRaw<{ r: { name?: string } }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
+    const displayName = (nameRows[0]?.r?.name ?? '').replace(/[\r\n\[\]]/g, '').trim() || DEFAULT_DISPLAY_NAME;
+    const subject = `[${displayName}] Test mail / رسالة اختبار`;
+    const text = `This is a test mail of ${displayName}, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام ${displayName}.\n\nServer: ${cfg.host}:${cfg.port} (${cfg.tls})\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
