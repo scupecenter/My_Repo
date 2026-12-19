@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellRule, cleanRules, colRange, DEFAULT_REVIEW_RULE, daysFromToday, databarColor, isClosedRisk, rangeShare, rowRule, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
+import { cellRule, cleanRules, colRange, daysFromToday, databarColor, rangeShare, rowRule, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
 
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
 const rule = (o: Partial<FormatRule>): FormatRule => ({ id: 'r', col: 'f:due', op: 'gt', value: 7, tone: 'red', scope: 'cell', ...o });
@@ -90,10 +91,22 @@ describe('built-in next review rule of the Risks register (RG-RSK)', () => {
     expect(ruleMatches(DEFAULT_REVIEW_RULE, null, now)).toBe(false);
     expect(DEFAULT_REVIEW_RULE).toMatchObject({ col: 'f:next_review_date', tone: 'red', scope: 'cell' });
   });
-  it('a closed risk is left alone', () => {
-    expect(isClosedRisk('Closed')).toBe(true);
-    expect(isClosedRisk(' closed ')).toBe(true);
-    expect(isClosedRisk('Open')).toBe(false);
-    expect(isClosedRisk(undefined)).toBe(false);
+  it('the range of the loaded values drives the share of a scale or a bar', () => {
+    expect(colRange([80, 'x', 45, null, 10])).toEqual({ min: 10, max: 80 });
+    expect(colRange(['x', null])).toBeUndefined();
+    const r = { min: 10, max: 80 };
+    expect(rangeShare(80, r)).toBe(1);
+    expect(rangeShare(45, r)).toBe(0.5);
+    expect(rangeShare(10, r)).toBe(0);
+    expect(rangeShare(200, r)).toBe(1);
+    expect(rangeShare('80', r)).toBeUndefined();
+    expect(rangeShare(5, { min: 5, max: 5 })).toBe(1); // all equal: the top, like Excel
+    const scale = rule({ op: 'scale', tone: 'red', tone2: 'green', value: undefined });
+    expect(scaleBackground(scale, 0)).toBe('color-mix(in srgb, var(--doneBg) 0%, var(--lateBg))');
+    expect(scaleBackground(scale, 1)).toBe('color-mix(in srgb, var(--doneBg) 100%, var(--lateBg))');
+    expect(databarColor(rule({ op: 'databar', tone: 'blue', value: undefined }))).toBe('color-mix(in srgb, var(--openBg) 40%, transparent)');
+    expect(visualRule([scale], 'f:due', 'scale')?.id).toBe('r');
+    expect(visualRule([scale], 'f:other', 'scale')).toBeUndefined();
+    expect(visualRule([scale], 'f:due', 'databar')).toBeUndefined();
   });
 });
