@@ -54,7 +54,7 @@ function ldapMessage(id: number, op: Buffer): Buffer {
   return tlv(0x30, Buffer.concat([berInt(id), op]));
 }
 
-export function ldapBindRequest(bindDn: string, password: string, id = 1): Buffer {
+function ldapBindRequest(bindDn: string, password: string, id = 1): Buffer {
   const body = Buffer.concat([
     tlv(0x02, Buffer.from([3])), // version 3
     tlv(0x04, Buffer.from(bindDn, 'utf8')),
@@ -62,21 +62,10 @@ export function ldapBindRequest(bindDn: string, password: string, id = 1): Buffe
   ]);
   return ldapMessage(id, tlv(0x60, body)); // BindRequest
 }
-/** The resultCode of the first BindResponse in a buffer, or null when it is not one yet. */
-export function ldapStartTlsRequest(id = 1): Buffer {
+function ldapStartTlsRequest(id = 1): Buffer {
   const body = tlv(0x80, Buffer.from('1.3.6.1.4.1.1466.20037', 'utf8')); // requestName: StartTLS
   return ldapMessage(id, tlv(0x77, body)); // ExtendedRequest
 }
-export function ldapBindResultCode(buf: Buffer): number | null {
-  const msg = parseLdapMessage(buf);
-  if (!msg || (msg.opTag !== 0x61 && msg.opTag !== 0x78)) return null;
-  const code = msg.children[0];
-  if (!code || code.tag !== 0x0a) return null;
-  let v = 0;
-  for (const b of code.value) v = (v << 8) | b;
-  return v;
-}
-
 /** Escapes a value for an LDAP search filter (RFC 4515 section 3). */
 export function ldapEscapeFilter(value: string): string {
   return value.replace(/[\\*()\0]/g, (c) => `\\${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
@@ -141,7 +130,7 @@ export function ldapEncodeFilter(filter: string): Buffer | null {
   return out && i === filter.length ? out : null;
 }
 
-export function ldapSearchRequest(id: number, baseDn: string, scope: 0 | 1 | 2, filter: Buffer, attributes: string[], sizeLimit: number, timeLimitSec: number): Buffer {
+function ldapSearchRequest(id: number, baseDn: string, scope: 0 | 1 | 2, filter: Buffer, attributes: string[], sizeLimit: number, timeLimitSec: number): Buffer {
   const body = Buffer.concat([
     berOctet(baseDn),
     berEnum(scope),

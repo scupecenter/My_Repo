@@ -10,7 +10,7 @@ import { deflateRawSync } from 'node:zlib';
  * required; by default the Assertion itself must be signed (saml_require_signed_assertions).
  */
 
-export class SamlError extends Error {
+class SamlError extends Error {
   constructor(public readonly code: string, detail: string) {
     super(detail);
     this.name = 'SamlError';
@@ -41,25 +41,40 @@ export interface XmlElement {
   nodes: Array<string | XmlElement>;
 }
 
-export function children(el: XmlElement): XmlElement[] {
+function children(el: XmlElement): XmlElement[] {
   return el.nodes.filter((n): n is XmlElement => typeof n !== 'string');
 }
 
-export function child(el: XmlElement, nsUri: string, local: string): XmlElement | undefined {
+function child(el: XmlElement, nsUri: string, local: string): XmlElement | undefined {
   return children(el).find((c) => c.local === local && (c.namespaces[c.prefix] ?? '') === nsUri);
 }
 
-export function childAll(el: XmlElement, nsUri: string, local: string): XmlElement[] {
+function childAll(el: XmlElement, nsUri: string, local: string): XmlElement[] {
   return children(el).filter((c) => c.local === local && (c.namespaces[c.prefix] ?? '') === nsUri);
 }
 
 /** The direct text of an element (concatenated text runs, whitespace kept as-is). */
-export function textOf(el: XmlElement): string {
+function textOf(el: XmlElement): string {
   return el.nodes.filter((n): n is string => typeof n === 'string').join('');
 }
 
-export function attr(el: XmlElement, local: string, prefix = ''): string | undefined {
+function attr(el: XmlElement, local: string, prefix = ''): string | undefined {
   return el.attrs.find((a) => a.local === local && a.prefix === prefix && !a.isNsDecl)?.value;
+}
+
+/** Index every element with an ID, for the signature Reference URIs; a repeated ID is refused. */
+function indexElementsById(root: XmlElement): Map<string, XmlElement> {
+  const docs = new Map<string, XmlElement>();
+  const index = (el: XmlElement): void => {
+    const id = attr(el, 'ID');
+    if (id) {
+      if (docs.has(id)) fail('invalid_xml', 'An ID is used by more than one element.');
+      docs.set(id, el);
+    }
+    for (const c of children(el)) index(c);
+  };
+  index(root);
+  return docs;
 }
 
 const SAML_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
@@ -431,17 +446,7 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
   if (!statusCode || attr(statusCode, 'Value') !== STATUS_SUCCESS) fail('bad_status', 'The IdP did not return Success.');
   const issuer = child(root, SAML_NS, 'Issuer');
   if (!issuer || textOf(issuer).trim() !== input.expectedIssuer) fail('bad_issuer', 'The Response Issuer is not the configured identity provider.');
-  // Index every element with an ID, for the Reference URIs.
-  const docs = new Map<string, XmlElement>();
-  const index = (el: XmlElement): void => {
-    const id = attr(el, 'ID');
-    if (id) {
-      if (docs.has(id)) fail('invalid_xml', 'An ID is used by more than one element.');
-      docs.set(id, el);
-    }
-    for (const c of children(el)) index(c);
-  };
-  index(root);
+  const docs = indexElementsById(root);
   const sigs = childAll(root, DS_NS, 'Signature');
   const certB64 = input.certificatePem
     .replace('-----BEGIN CERTIFICATE-----', '')
@@ -526,19 +531,6 @@ export function verifySamlResponse(input: SamlVerifyInput): SamlAssertion {
     inResponseTo,
   };
 }
-
-export function escapeXmlAttr(s: string): string {
-  return escapeAttr(s);
-}
-
-/** The Issuer text of a SAML Response, or '' when the document has none. Parses strictly; throws SamlError on malformed XML. */
-export function responseIssuer(xml: string): string {
-  const root = parseXml(xml);
-  if (root.local !== 'Response' || (root.namespaces[root.prefix] ?? '') !== SAMLP_NS) return '';
-  const issuer = child(root, SAML_NS, 'Issuer');
-  return issuer ? textOf(issuer).trim() : '';
-}
-
 
 /** The SP metadata document for this service provider (no KeyDescriptor: AuthnRequests are unsigned). */
 export function buildSpMetadata(entityId: string, acsUrl: string, nameIdFormat: string, wantAssertionsSigned: boolean, sloUrl = ''): string {
@@ -669,16 +661,7 @@ export function verifySamlLogoutRequest(input: { xml: string; expectedIssuer: st
   if (destination && input.sloUrl && destination !== input.sloUrl) fail('bad_conditions', 'The LogoutRequest Destination is not this SLO endpoint.');
   const issuer = child(root, SAML_NS, 'Issuer');
   if (!issuer || textOf(issuer).trim() !== input.expectedIssuer) fail('bad_issuer', 'The LogoutRequest Issuer is not the configured identity provider.');
-  const docs = new Map<string, XmlElement>();
-  const index = (el: XmlElement): void => {
-    const id = attr(el, 'ID');
-    if (id) {
-      if (docs.has(id)) fail('invalid_xml', 'An ID is used by more than one element.');
-      docs.set(id, el);
-    }
-    for (const c of children(el)) index(c);
-  };
-  index(root);
+  const docs = indexElementsById(root);
   const sigs = childAll(root, DS_NS, 'Signature');
   if (sigs.length === 0) fail('bad_signature', 'The LogoutRequest carries no signature.');
   const certB64 = input.certificatePem

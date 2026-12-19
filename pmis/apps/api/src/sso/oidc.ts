@@ -9,10 +9,10 @@ import { createHash, createPublicKey, createVerify, randomBytes } from 'node:cry
  * cannot redirect the token exchange or the key fetch to a private address.
  */
 
-export const ENTRA_HOST = 'login.microsoftonline.com';
-export const ENTRA_ISSUER = (tenant: string): string => `https://${ENTRA_HOST}/${tenant}/v2.0`;
+const ENTRA_HOST = 'login.microsoftonline.com';
+const ENTRA_ISSUER = (tenant: string): string => `https://${ENTRA_HOST}/${tenant}/v2.0`;
 /** An Entra tenant id (a GUID) or its domain (for example contoso.onmicrosoft.com). */
-export const TENANT_RE = /^(?:[0-9a-fA-F-]{36}|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/;
+const TENANT_RE = /^(?:[0-9a-fA-F-]{36}|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/;
 
 const FETCH_TIMEOUT_MS = 10_000;
 

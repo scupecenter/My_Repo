@@ -69,13 +69,8 @@ const scimGroupBody = z.object({
   active: z.boolean().default(true),
   members: z.array(scimMember).max(5000).optional(),
 }).passthrough();
-const scimGroupPatchBody = z.object({
-  Operations: z.array(z.object({
-    op: z.string().trim().max(20),
-    path: z.string().trim().max(120).optional(),
-    value: z.unknown().optional(),
-  }).passthrough()).min(1).max(50),
-}).passthrough();
+/** Group PATCH carries the same Operations envelope as user PATCH: one schema, no copy. */
+const scimGroupPatchBody = scimPatchBody;
 const envelopeBody = z.object({
   subject: z.string().trim().min(1).max(300),
   document_ref: z.string().trim().min(1).max(1000),

@@ -64,8 +64,8 @@ const reasonOnly = z.object({ reason }).strict();
 /** 9632 (card 17): invitation domains from the screen. Empty list = every domain (the previous
  * behaviour); a non-empty list allows only those domains (subdomains included). */
 const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-export const normaliseDomain = (d: string): string => d.trim().toLowerCase().replace(/^@/, "").replace(/\.$/, "");
-export const domainAllowed = (email: string, domains: string[]): boolean => {
+const normaliseDomain = (d: string): string => d.trim().toLowerCase().replace(/^@/, "").replace(/\.$/, "");
+const domainAllowed = (email: string, domains: string[]): boolean => {
   if (domains.length === 0) return true;
   const host = email.trim().toLowerCase().split("@").pop() ?? "";
   return domains.some((d) => host === d || host.endsWith("." + d));

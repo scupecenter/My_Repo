@@ -31,7 +31,6 @@ export const SAML_STATE_COOKIE = 'sham_saml_state';
 /** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
  *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
  *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
-export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml', 'ldap'] } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const tenantId = z.string().trim().max(253);
@@ -226,6 +225,30 @@ export class SsoService {
     return (await this.doorSvc.doorRInOwnTransaction<Json>(
       (tx) => applyContext(tx, jobContext(job)), sql,
     )) ?? {};
+  }
+
+  /**
+   * Issue the proof-checked SSO session shared by the OIDC, LDAP and SAML carriers: the same
+   * context shape and the same auth_sso_result proof, differing only in provider, external id
+   * and the optional success-audit door. Returns the session token; callers keep their own
+   * failure mapping around it.
+   */
+  private async issueSsoSession(args: {
+    ip: string | null; userAgent: string | undefined; requestId: string | undefined;
+    userId: string; provider: 'oidc' | 'ldap' | 'saml'; externalId: string; audit: Prisma.Sql | null;
+  }): Promise<string> {
+    const ctx = {
+      ip: args.ip, userAgent: args.userAgent ? args.userAgent.slice(0, UA_MAX) : null,
+      requestId: args.requestId ?? null, sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
+    };
+    const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
+      (tx) => applyContext(tx, { ...ctx, userId: args.userId }),
+      Prisma.sql`SELECT auth_sso_result(${args.userId}::uuid, ${args.provider}::text, ${args.externalId}::text)`,
+      args.audit,
+      () => this.sessions.createSso(args.userId, args.ip, args.userAgent),
+      () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
+    );
+    return created.token;
   }
 
   /** The stored configuration with its encrypted secrets (server only): a signed job, or a System Admin in person. */
@@ -724,19 +747,11 @@ export class SsoService {
           'sso_callback');
       }
     }
-    const ctx = {
-      ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId ?? null,
-      sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
-    };
     try {
-      const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
-        (tx) => applyContext(tx, { ...ctx, userId }),
-        Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'oidc'}::text, ${verified.sub}::text)`,
-        null,
-        () => this.sessions.createSso(userId, ip, userAgent),
-        () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
-      );
-      return { token: created.token, redirect: redirectAfter };
+      const token = await this.issueSsoSession({
+        ip, userAgent, requestId, userId, provider: 'oidc', externalId: verified.sub, audit: null,
+      });
+      return { token, redirect: redirectAfter };
     } catch (e) {
       if (e instanceof ProblemException && e.code === 'sign_in_paused') return fail('sign_in_paused');
       if (e instanceof ProblemException) return fail('token_failed');
@@ -875,20 +890,13 @@ export class SsoService {
           throw new ProblemException(502, 'internal_error', { detail: 'LDAP group mapping failed. Try again later.' });
         }
       }
-      const ctx = {
-        ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId ?? null,
-        sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
-      };
       try {
-        const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
-          (tx) => applyContext(tx, { ...ctx, userId }),
-          Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'ldap'}::text, ${externalId}::text)`,
-          Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'ldap'}::text, ${externalId}::text, ${'success'}::text, ${''}::text)`,
-          () => this.sessions.createSso(userId, ip, userAgent),
-          () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
-        );
+        const token = await this.issueSsoSession({
+          ip, userAgent, requestId, userId, provider: 'ldap', externalId,
+          audit: Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'ldap'}::text, ${externalId}::text, ${'success'}::text, ${''}::text)`,
+        });
         return {
-          token: created.token,
+          token,
           body: {
             authenticated: true, auth_method: 'ldap', status: linked.status,
             user: { id: userId, display_name: typeof linked.display_name === 'string' ? linked.display_name : displayName },
@@ -1073,19 +1081,12 @@ export class SsoService {
         return fail('token_failed');
       }
     }
-    const ctx = {
-      ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId ?? null,
-      sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
-    };
     try {
-      const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
-        (tx) => applyContext(tx, { ...ctx, userId }),
-        Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text)`,
-        Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text, ${'success'}::text, ${''}::text)`,
-        () => this.sessions.createSso(userId, ip, userAgent),
-        () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
-      );
-      return { token: created.token, redirect: redirectAfter };
+      const token = await this.issueSsoSession({
+        ip, userAgent, requestId, userId, provider: 'saml', externalId: assertion.nameId,
+        audit: Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text, ${'success'}::text, ${''}::text)`,
+      });
+      return { token, redirect: redirectAfter };
     } catch (e) {
       if (e instanceof ProblemException && e.code === 'sign_in_paused') {
         await auditFailure('sign_in_paused', assertion.nameId);
@@ -1233,7 +1234,7 @@ export class SsoService {
  * https only, resolved once, connected only to the checked public addresses, no redirect
  * followed, 10 seconds. The body is discarded; the status alone is the proof.
  */
-export async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: string }> {
+async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: string }> {
   const resolved = await resolveWebhookUrl(url);
   if ('error' in resolved) {
     return { ok: false, detail: resolved.error === 'host not found'
@@ -1258,7 +1259,7 @@ export async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; deta
  * only to the checked public addresses (Strix 2026-12-18; the old check-then-fetch left a
  * DNS-rebinding window), no redirects, 10 seconds, 512 KB.
  */
-export async function fetchIdpMetadata(url: string): Promise<string> {
+async function fetchIdpMetadata(url: string): Promise<string> {
   const resolved = await resolveWebhookUrl(url);
   if ('error' in resolved) {
     const detail = resolved.error === 'host not found'
