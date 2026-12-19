@@ -11,8 +11,8 @@ One isolated connection from the workspace to a model that speaks the provider-c
 - **Provider abstraction.** The setting names the active provider (`local` or `external`) and holds one entry per provider: the endpoint (provider-compatible base URL), the provider's model list with its default model, and its timeout. A local endpoint must resolve to loopback or private addresses only (http allowed; the model runs inside the network). An external endpoint needs https on a public address. The rule is checked when the setting is saved and again at every call.
 - **Nothing leaves the network unless the admin allows it.** `external_allowed` (default off) is the lock: every external call, the primary one or a fallback, is refused while it is off. With `fallback` on, a failed call retries once against the other provider; an external fallback still needs `external_allowed`.
 - **The keys are write-only.** One provider key per provider, encrypted API-side (AES-256-GCM, the same envelope as the outbound destinations); never returned by any endpoint; the database only ever holds ciphertext. A local server usually needs no key; the row is optional per provider.
-- **Runs as the calling user.** The browser never talks to the model. Feature endpoints build prompts on the server from rows the caller can already see (row security stays the gate) and send text only; the model has no tools and no write path, and its answer comes back as a draft a person reads first.
-- **Per-use audit.** Every call is one `ai_calls` row (who, feature, the provider and model actually used, byte counts, status). Prompt and answer text are stored only while the admin switches `keep_text` on. A redaction list (literal texts) is applied to outgoing prompts.
+- **Runs as the calling user.** The browser never talks to the model. Feature endpoints build prompts on the server from rows the caller can already see (row security stays the gate) and send text only; the model has no tools, and its answer comes back as a draft a person reads first. The write side is separate (`docs/spec/ai-write-link.md`, migration 2020): off by default, its own switches, tokens and right; the model still only proposes.
+- **Per-use audit, kept for a bounded time.** Every call is one `ai_calls` row (who, feature, the provider and model actually used, byte counts, status). Prompt and answer text are stored only while the admin switches `keep_text` on. A redaction list (literal texts) is applied to outgoing prompts. The daily retention sweep (migration 1662) deletes audit rows older than `retention_days` (7..3650, default 365; a Settings save changes it, a registry tick switches the sweep off).
 - **No new dependency.** Plain HTTPS with the configured timeout and size caps; no SDK. Answers stream (provider-compatible `stream: true`, the de facto standard every local server speaks): the client accumulates the tokens and hands each piece to the feature endpoint as it arrives, so a long answer shows progress instead of blocking.
 
 ## The read-only feed token
@@ -21,8 +21,11 @@ The link's read path uses the existing **personal API tokens** (`docs/spec/perso
 ## Feature switches
 draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on and the mode is not off.
 
+## Read scopes (9592)
+One view-only permission module `ai_read` with a screen per kind of data: sites, tasks, registers, documents, companies, warehouse, reports, dashboards. The AI reads a kind of data for a person only when the mode is not off, the person holds `ai` view and holds `ai_read.<scope>` view (granting `ai_read` itself grants all scopes). No role has any of them by default; admins toggle them in the permission grid. Row security and field masks still apply on top. Every reader (record reader, library documents, report generation) must call `ai_can_read(scope)` first. Decision (best/most precise rule): per-scope rights, not one global read key, so an admin can give the AI documents without giving it companies. Uses migration 9592; no table, no new role.
+
 ## Data reset
-`ai_provider` and `ai_calls` are KEEP (configuration and audit), with the pmis_reset_owner grant.
+`ai_provider` and `ai_calls` are KEEP (configuration and audit), with the pmis_reset_owner grant. The write side adds `ai_write_keys` and `ai_write_requests` (KEEP, same grant); the daily retention sweep also deletes settled write requests older than `retention_days`.
 
 ## Decisions for the owner before merge
 - New permission module `ai` (view = use the features, edit = Settings > AI); default: no role has either.

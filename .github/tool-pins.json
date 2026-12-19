@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "note": "Single registry of pinned CI tool images/actions/rules. .github/scripts/check-tool-pins.py fails CI on any drift from this file. Image digest is the identity; the tag is only a human label. image_id is the linux/amd64 config digest of the pinned manifest, verified after docker load (which drops RepoDigests) and after pull.",
+  "images": [
+    {
+      "name": "pgvector",
+      "repository": "pgvector/pgvector",
+      "tag": "pg16",
+      "digest": "sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30",
+      "ref": "pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30",
+      "image_id": "sha256:a4e776abbb1b6d9372c661610c6ed8faac9a8f15aa5858e77271b2dcd900950f",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1",
+      "cache_path": ".tool-images/pgvector.tar"
+    },
+    {
+      "name": "structurizr",
+      "repository": "structurizr/structurizr",
+      "tag": "2026.09.19-noble",
+      "digest": "sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
+      "ref": "structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84",
+      "image_id": "sha256:3472bf41edba6dee6a40e43ef15d45ad61a6c7e057b5801f995b44af09c04134",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-structurizr-a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84-linux-amd64-v1",
+      "cache_path": ".tool-images/structurizr.tar"
+    },
+    {
+      "name": "semgrep",
+      "repository": "semgrep/semgrep",
+      "tag": "1.95.0",
+      "digest": "sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549",
+      "ref": "semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549",
+      "image_id": "sha256:690ed4ddc1c04021e814eaa03e7ff022e9f7f7752975ad1f0bf6de8d627633ae",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-semgrep-30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549-linux-amd64-v1",
+      "cache_path": ".tool-images/semgrep.tar"
+    },
+    {
+      "name": "postgres",
+      "repository": "postgres",
+      "tag": "17-alpine",
+      "digest": "sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67",
+      "ref": "postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67",
+      "image_id": "sha256:7ca836c067afa3803fd1bdfe759372265d0b1918a1cae475a16f4490034b3408",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-postgres-69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67-linux-amd64-v1",
+      "cache_path": ".tool-images/postgres.tar"
+    },
+    {
+      "name": "sonarqube",
+      "repository": "sonarqube",
+      "tag": "26.12.0.136340-community",
+      "digest": "sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6",
+      "ref": "sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6",
+      "image_id": "sha256:ebcb4b08d5a30296a47134ad6ed5850faa5ee4d3a1c8b30c82a3cc6d6c574629",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-sonarqube-94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6-linux-amd64-v1",
+      "cache_path": ".tool-images/sonarqube.tar"
+    },
+    {
+      "name": "sonar-scanner",
+      "repository": "sonarsource/sonar-scanner-cli",
+      "tag": "12.0",
+      "digest": "sha256:97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe",
+      "ref": "sonarsource/sonar-scanner-cli:12.0@sha256:97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe",
+      "image_id": "sha256:36e6b1db0b1d5d29bd9587b0f81f63ca42e4b0098c27b7d57cb2f677f57474d9",
+      "platform": "linux/amd64",
+      "cache_key": "tool-image-sonar-scanner-97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe-linux-amd64-v1",
+      "cache_path": ".tool-images/sonar-scanner.tar"
+    }
+  ],
+  "actions": {
+    "actions/checkout": {
+      "sha": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "version": "v7.0.1"
+    },
+    "actions/setup-node": {
+      "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+      "version": "v7.2.0"
+    },
+    "actions/setup-java": {
+      "sha": "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+      "version": "v6.3.0"
+    },
+    "actions/upload-artifact": {
+      "sha": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "version": "v7.0.2"
+    },
+    "actions/cache": {
+      "sha": "0057852bfaa89a56745cba8c7296529d2fc39830",
+      "version": "v4.3.0"
+    },
+    "actions/cache/restore": {
+      "sha": "0057852bfaa89a56745cba8c7296529d2fc39830",
+      "version": "v4.3.0"
+    },
+    "actions/cache/save": {
+      "sha": "0057852bfaa89a56745cba8c7296529d2fc39830",
+      "version": "v4.3.0"
+    }
+  },
+  "semgrep_rules": {
+    "path": ".github/semgrep/p-default.yml",
+    "source": "https://semgrep.dev/c/p/default",
+    "fetched": "2026-12-17",
+    "rules": 1073,
+    "registry_response_sha256": "3be23ae776ff19410f26d1da6e3d6b765014238f45897f1e784f5886609738b6",
+    "file_sha256": "4715e2ca64d3e73e51371af7edb0730886571863a3e45526fbe81f640e615b79",
+    "note": "One pattern-not dummy Slack webhook URL shortened to .../REDACTED to pass GitHub push protection; registry_response_sha256 is the unaltered pack."
+  }
+}
