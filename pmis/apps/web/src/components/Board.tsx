@@ -23,7 +23,7 @@ export interface BoardCell<C> { cards: C[]; more?: ReactNode }
  * record (a site, a register record), so a card moves only through the record's own actions. The screen gives the columns, the lanes, the
  * cells and how a card is drawn.
  */
-export function BoardGrid<C>(props: BoardGridProps<C>) {
+export function BoardGrid<C>(props: BoardProps<C>) {
   const { onDropTo, onDragId } = props;
   if (!onDropTo) return <BoardBody {...props} />;
   return (
@@ -35,7 +35,7 @@ export function BoardGrid<C>(props: BoardGridProps<C>) {
 
 const ZONE_SEP = '\u001f';
 
-interface BoardGridProps<C> {
+interface BoardProps<C> {
   /** Optional: a card dropped on a cell (the column key, the lane key). Without it nothing can be dropped, as before. */
   onDropTo?: (column: string, lane: string, itemId: string) => void;
   /** MO-4: the id of a card that can be dragged (null = this card stays put). Without it no card is dragged. */
@@ -64,12 +64,12 @@ interface BoardGridProps<C> {
   label: (column: BoardColumn, lane: BoardLane) => string;
 }
 
-function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: BoardGridProps<C>) {
+function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, empty, emptyTestid, label, total: totalIn, onDropTo, dragId, dropHint, size = 'md' }: BoardProps<C>) {
   const total = totalIn ?? columns.reduce((n, c) => n + c.count, 0);
   const over = useDndState().overId;
   const hint = (c: string, l: string) => (over === `${c}${ZONE_SEP}${l}` && dropHint ? dropHint(c, l) : null);
   return (
-    <div className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} data-card-size={size} tabIndex={0} aria-label={columns.map((c) => c.name).join(', ')}>
+    <div className="overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} data-card-size={size} role="region" tabIndex={0} aria-label={columns.map((c) => c.name).join(', ')}>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(220px, 1fr))` }}>
         {columns.map((c) => (
           <div key={c.key} data-testid={`board-col-${c.key}`} data-over-wip={c.wip?.over || undefined}

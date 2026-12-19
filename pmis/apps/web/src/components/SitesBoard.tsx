@@ -9,6 +9,7 @@ import { api } from '@/api/client';
 import type { SiteTasks, TaskDetail } from '@/api/types';
 import { BoardGrid } from './Board';
 import type { CardSize } from '@/lib/tablePrefs';
+import { RAG_TONE } from '@/lib/rag';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
@@ -44,6 +45,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
             <Hourglass size={12} aria-hidden className="me-1" />{t('board.ageing', { count: c.ageing_wd })}
           </span>
           {c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
+          {c.health && <span className={`chip ${RAG_TONE[c.health]}`} data-testid={`board-site-health-${c.site_code}`} data-colour={c.health} title={t('board.health_title')}>{t('board.health')}</span>}
           {(c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
         </div>
     </Link>
@@ -110,7 +112,7 @@ export function SitesBoard({ query, swimlane, size = 'md' }: { query: Record<str
         </div>
       )}
       {b && (
-        <BoardGrid<Board["cells"][number]["cards"][number]> onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
+        <BoardGrid<SiteBoardCard> onDropTo={onDropTo} dragId={(x) => x.id} size={size} testid="sites-board-scroll" emptyTestid="sites-board-empty" empty={t('board.empty')} total={b.total} showLanes={swimlane !== 'none'}
           columns={b.columns.map((c) => ({ key: c.key, name: colName(c), count: c.count, wip: c.wip_limit !== null ? { limit: c.wip_limit, over: !!c.over_wip, text: c.over_wip ? t('board.wip_over', { count: c.count, limit: c.wip_limit }) : t('board.wip_limit', { limit: c.wip_limit }) } : null }))}
           lanes={b.lanes.map((l) => ({ key: l.key, name: laneName(l), count: l.count }))}
           label={(c, l) => `${c.name} · ${l.name}`}

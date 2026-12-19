@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: R3-13: unified drag layer (re-land of #1017, risk matrix included)
 - Base branch: `main`
-- Size: 18 files changed, 287 insertions(+), 101 deletions(-)
+- Size: 20 files changed (prepared on main 78dc04836d38 in wave12 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
