@@ -11,8 +11,8 @@ export class FileSourcesController {
   constructor(private readonly svc: FileSourcesService) {}
 
   @Get("file-sources")
-  list(@Auth() auth: AuthContext) {
-    return this.svc.list(auth);
+  list() {
+    return this.svc.list();
   }
 
   @Get("files")

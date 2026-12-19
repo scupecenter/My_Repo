@@ -11,8 +11,8 @@ export class LinkTypesController {
   constructor(private readonly svc: LinkTypesService) {}
 
   @Get("link-types")
-  list(@Auth() auth: AuthContext) {
-    return this.svc.list(auth);
+  list() {
+    return this.svc.list();
   }
 
   @Get("record-links")
