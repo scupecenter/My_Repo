@@ -1,7 +1,7 @@
 // MSW handlers for M4 Attendance (contract 0.15.9416) and the ISDP-07 field link (9957). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
+import type { AttendanceConfig, AttendanceEntry, AttendancePmoLinkage } from '@/api/attendance';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -11,6 +11,8 @@ const DEFAULT: AttendanceConfig = { version: 0, enabled: false, clock_in_enabled
   audit_enabled: true, shift_assign: {}, holiday_clock_in: 'allow', approval_sla_hours: 48, approval_notify: true, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
 let cfg: AttendanceConfig = { ...DEFAULT };
 let entries: AttendanceEntry[] = [];
+const linkages = new Map<string, AttendancePmoLinkage>();
+const NO_LINKAGE: AttendancePmoLinkage = { project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null };
 let n = 0;
 /** The mock person has an open task at this synthetic site only. */
 export const MOCK_ATT_SITE = { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'ATT-001', latitude: 32.8872, longitude: 13.1913 };
@@ -26,7 +28,7 @@ export const seedPending = (n: number): string[] => {
   }
   return ids;
 };
-export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; n = 0; plan.inside = true; };
+export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; linkages.clear(); n = 0; plan.inside = true; };
 
 const dist = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
   const r = (d: number): number => (d * Math.PI) / 180;
@@ -106,12 +108,12 @@ export const attendanceHandlers = [
     const from = u.searchParams.get('from') ?? '1970-01-01', to = u.searchParams.get('to') ?? '9999-12-31';
     // Mock entries are unlinked (central-only), so a project perspective reads none of them.
     const items = entries.filter((e) => perspective !== 'project' && e.local_date >= from && e.local_date <= to)
-      .map((e) => ({ ...e, project_id: null, project_code: null, state: e.approval,
-        linkage: { project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null } }));
+      .map((e) => ({ ...e, project_id: linkages.get(e.id)?.project_ref ?? null, project_code: null, state: e.approval,
+        linkage: linkages.get(e.id) ?? NO_LINKAGE }));
     return HttpResponse.json({ perspective, project_id: projectId, from, to,
       totals: { entries: items.length, open: items.filter((e) => e.open).length, pending: items.filter((e) => e.approval === 'pending').length,
         approved: items.filter((e) => e.approval === 'approved').length, rejected: items.filter((e) => e.approval === 'rejected').length,
-        on_site: items.filter((e) => e.in_on_site).length, people: new Set(items.map((e) => e.user_id)).size, linked: 0 },
+        on_site: items.filter((e) => e.in_on_site).length, people: new Set(items.map((e) => e.user_id)).size, linked: items.filter((e) => e.linkage.project_ref).length },
       items, timesheets: { totals: { weeks: 0, submitted: 0, approved: 0, returned: 0, linked: 0 }, items: [] } });
   }),
   http.post(`${B}/admin/attendance/linkage`, async ({ request }) => {
@@ -120,8 +122,10 @@ export const attendanceHandlers = [
       pmo_request_ref?: string | null; responsible_id?: string | null; due_date?: string | null };
     const parts = [b.project_id, b.plan_item_id, b.pmo_request_ref, b.responsible_id, b.due_date];
     if (parts.some((x) => x) && parts.some((x) => !x)) return problem(422, 'validation_failed', 'PMO linkage is all-or-none.');
-    return HttpResponse.json({ kind: b.kind, id: b.id, linkage: { project_ref: b.project_id ?? null, plan_item_ref: b.plan_item_id ?? null,
-      pmo_request_ref: b.pmo_request_ref ?? null, responsible_ref: b.responsible_id ?? null, due_date: b.due_date ?? null } });
+    const linkage: AttendancePmoLinkage = { project_ref: b.project_id ?? null, plan_item_ref: b.plan_item_id ?? null,
+      pmo_request_ref: b.pmo_request_ref ?? null, responsible_ref: b.responsible_id ?? null, due_date: b.due_date ?? null };
+    if (b.kind === 'attendance') linkages.set(b.id, linkage);
+    return HttpResponse.json({ kind: b.kind, id: b.id, linkage });
   }),
   http.get(`${B}/admin/attendance/holidays`, ({ request }) => {
     const g = guard(); if (g) return g;
