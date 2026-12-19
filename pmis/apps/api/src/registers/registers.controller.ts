@@ -26,6 +26,12 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
+  /** PMO register unification (procurement group): one register, PMO + PMIS perspectives, view-filtered. */
+  @Get('perspectives')
+  perspectives(@Auth() auth: AuthContext) {
+    return this.registers.perspectives(auth);
+  }
+
   @Get('corrective_work_orders/summary')
   workOrderSummary(@Auth() auth: AuthContext) {
     return this.registers.workOrderSummary(auth);

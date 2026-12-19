@@ -22,6 +22,7 @@ import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
+import { REGISTER_PERSPECTIVE_DOMAINS, registerPerspectives } from './register-perspectives.rules';
 import { withSlaDueDate, workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary, type WorkOrderSettings } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
@@ -327,6 +328,22 @@ export class RegistersService {
       LEFT JOIN LATERAL unnest(c.scopes) AS s ON true
       WHERE p.is_active GROUP BY p.id, p.name, p.type ORDER BY p.name`);
     return { items: rows };
+  }
+
+  /**
+   * PMO register unification, procurement group: procurement, warehouse,
+   * contracts, companies, contractors, tenders and tools as one register
+   * seen from two perspectives (PMO portfolio rollup, read only; PMIS
+   * project/site records through the existing doors). Read only, no new
+   * register or permission: a domain appears only when the caller already
+   * holds `view` on its module.
+   */
+  async perspectives(auth: AuthContext): Promise<{ items: unknown[] }> {
+    const granted = new Set<string>();
+    for (const d of REGISTER_PERSPECTIVE_DOMAINS) {
+      if (!granted.has(d.module_key) && await this.access.hasGrant(auth, d.module_key, 'view')) granted.add(d.module_key);
+    }
+    return { items: registerPerspectives(granted) };
   }
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {

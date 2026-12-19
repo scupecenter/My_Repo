@@ -1,0 +1,1 @@
+- Registers: procurement, warehouse, contracts, companies, contractors, tenders and tools are now described by one two-perspective contract (`GET /registers/perspectives`): a read-only PMO portfolio rollup and the existing PMIS project/site record door over the same single register. No duplicate register, table or permission.
