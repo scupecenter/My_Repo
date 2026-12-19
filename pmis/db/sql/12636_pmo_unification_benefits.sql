@@ -92,11 +92,18 @@ BEGIN
     END IF;
   ELSE
     ok := false;
+    -- The request must be the unified request OF that plan item (through its
+    -- daily_plan_row_needs row from #1399), not merely another request of the
+    -- same project; a request or plan row of another project never matches.
     IF to_regclass('public.pmo_requests') IS NOT NULL
+       AND to_regclass('public.daily_plan_row_needs') IS NOT NULL
        AND btrim(coalesce(NEW.data ->> 'pmo_request_ref','')) ~ '^[0-9a-fA-F-]{36}$'
        AND btrim(coalesce(NEW.data ->> 'plan_item_ref','')) ~ '^[0-9a-fA-F-]{36}$' THEN
-      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_requests q JOIN public.daily_plan_rows r ON r.id = $2::uuid '
-              || 'WHERE q.id = $1::uuid AND q.project_id = $3 AND r.project_id = $3)'
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_requests q '
+              || 'JOIN public.daily_plan_row_needs n ON n.id = q.need_id '
+              || 'JOIN public.daily_plan_rows r ON r.id = n.plan_row_id '
+              || 'WHERE q.id = $1::uuid AND r.id = $2::uuid '
+              || 'AND q.project_id = $3 AND n.project_id = $3 AND r.project_id = $3)'
         INTO ok USING btrim(NEW.data ->> 'pmo_request_ref'), btrim(NEW.data ->> 'plan_item_ref'), proj;
     END IF;
     IF NOT ok THEN
@@ -111,8 +118,8 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       jsonb_build_array(public.reg_err_item('/data/due_date', 'date_error', 'Due Date must be a date.'))));
   END;
-  IF (NEW.data ->> 'responsible_user') ~ '^[0-9a-fA-F-]{36}$'
-     AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (NEW.data ->> 'responsible_user')::uuid) THEN
+  IF (NEW.data ->> 'responsible_user') !~ '^[0-9a-fA-F-]{36}$'
+     OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (NEW.data ->> 'responsible_user')::uuid) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       jsonb_build_array(public.reg_err_item('/data/responsible_user', 'unknown', 'Responsible must be a user.'))));
   END IF;

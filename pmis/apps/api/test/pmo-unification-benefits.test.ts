@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginAs, makeAdmin, makeUser, superDb } from "./helpers";
@@ -188,5 +189,17 @@ it("conditional source: direct with a formal request and fake plan item are refu
     } finally {
       await writeConfig(before.had ? (before.value as Record<string, unknown>) : null);
     }
+  });
+
+  it("server guard: the PMO request must belong to that plan item, not just the same project", () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/12636_pmo_unification_benefits/migration.sql", import.meta.url), "utf8");
+    expect(sql).toContain("JOIN public.daily_plan_row_needs n ON n.id = q.need_id");
+    expect(sql).toContain("JOIN public.daily_plan_rows r ON r.id = n.plan_row_id");
+    expect(sql).toContain("q.project_id = $3 AND n.project_id = $3 AND r.project_id = $3");
+    expect(sql).toContain("to_regclass('public.daily_plan_row_needs') IS NOT NULL");
+    const mirror = readFileSync(new URL(
+      "../../../db/sql/12636_pmo_unification_benefits.sql", import.meta.url), "utf8");
+    expect(mirror).toBe(sql);
   });
 });
