@@ -515,6 +515,13 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]];
   echo "Role pmis_app created (NOLOGIN)."
 fi
 
+# The Settings restore drill (migration 12422) restores an uploaded archive into a scratch
+# database it creates and drops, which PostgreSQL allows only with CREATEDB. Grant it to the
+# application role: it may create and drop databases it owns, never the live one (owned by the
+# migration role), and it gains no right on live data. Idempotent on update.
+printf 'ALTER ROLE sham_app CREATEDB;\n' | psql_su >/dev/null
+echo "Role sham_app may create scratch databases (restore drill)."
+
 DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
   sudo -u postgres createdb -p "$DB_PORT" "$DB_NAME"

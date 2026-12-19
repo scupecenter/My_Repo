@@ -180,6 +180,13 @@ export class DbDoorService extends DoorService {
     return this.db.tx.$queryRaw<T>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
   }
 
+  /** Raw rows on the plain client, outside any request transaction (background refresh, scheduler reads and touches), no error mapping. */
+  async clientRows<T>(sql: Prisma.Sql): Promise<T>;
+  async clientRows<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T>;
+  async clientRows<T>(sql: Prisma.Sql | TemplateStringsArray, ...values: unknown[]): Promise<T> {
+    return this.db.client.$queryRaw<T>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
+  }
+
   /** Raw execute in the request transaction, no error mapping. */
   async execute(sql: Prisma.Sql): Promise<number>;
   async execute(strings: TemplateStringsArray, ...values: unknown[]): Promise<number>;
@@ -267,6 +274,25 @@ export class DbDoorService extends DoorService {
         }
       }
       return gate;
+    });
+  }
+
+  /**
+   * The app_actor_is_admin judgement in its own short transaction, for a route guard:
+   * guards run before the request transaction exists, so the caller prepares the
+   * verified context (applyContext) inside this transaction and the same database
+   * judgement the in-request AccessService applies answers here, before any
+   * interceptor (for example a multipart upload) streams a body.
+   */
+  async isAdminInOwnTransaction(
+    prepare: (tx: Tx) => Promise<void>,
+    module: string,
+    action: string,
+  ): Promise<boolean> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      const rows = await tx.$queryRaw<{ ok: boolean }[]>`SELECT app_actor_is_admin(${module}, ${action}::"PermissionAction") AS ok`;
+      return rows[0]?.ok === true;
     });
   }
 }
