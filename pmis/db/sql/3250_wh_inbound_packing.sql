@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS warehouse_item_variants (
 );
 CREATE INDEX IF NOT EXISTS warehouse_item_variants_item_idx ON warehouse_item_variants (item_id);
 ALTER TABLE warehouse_item_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE warehouse_item_variants FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'warehouse_item_variants' AND policyname = 'warehouse_item_variants_door') THEN
     CREATE POLICY warehouse_item_variants_door ON warehouse_item_variants FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -87,6 +88,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t); END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE format('REVOKE ALL ON %I FROM sham_app', t); END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON wh_line_packs TO pmis_app; END IF;
 END $$;
@@ -183,6 +185,7 @@ DECLARE
   lid uuid; lq numeric; lsers text[]; kind_ text; cfg jsonb := public.wh_packing_cfg(); packs jsonb; pk jsonb; j int := 0; errs jsonb := '[]'::jsonb; f text; v text; tot numeric := 0;
   sers text[]; pq numeric; base text := '/lines/' || (p_idx - 1); other uuid;
 BEGIN
+  -- grant-gate: internal helper, called only by wh_save_movement (PERFORM) after that door's actor and right checks; not granted to pmis_app.
   v := btrim(coalesce(ln ->> 'variant_code', ''));
   IF NOT (ln ? 'packs' OR ln ? 'pack_no' OR ln ? 'pallet_no' OR ln ? 'pallet_type' OR v <> '') THEN RETURN; END IF;
   SELECT l.id, l.qty, l.serials, m.kind INTO lid, lq, lsers, kind_ FROM public.wh_movement_lines l JOIN public.wh_movements m ON m.id = l.movement_id WHERE l.movement_id = p_movement AND l.item_id = p_item;
