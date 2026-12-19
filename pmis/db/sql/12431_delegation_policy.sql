@@ -179,7 +179,7 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; app_role text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['delegation_policy_json()', 'admin_delegation_policy()',
     'admin_save_delegation_policy(boolean,integer,boolean,boolean,boolean,text,integer)',
@@ -200,7 +200,6 @@ BEGIN
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
       admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid) TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION admin_delegation_policy(),
@@ -208,7 +207,19 @@ BEGIN
       admin_reset_delegation_policy(text, integer),
       delegation_policy_check(text, boolean, timestamptz, timestamptz),
       admin_delegation_policy_test(text, boolean, integer), delegation_notify(uuid) TO sham_app;
+  END IF;
+  -- Dual revoke: app_grants.sql grants sham_app directly and pmis_app rights
+  -- flow to it through membership, so one statement must name both roles or a
+  -- grant survives. Each branch revokes only roles that exist; when sham_app
+  -- is absent there is no direct grant, so revoking pmis_app alone is complete.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    app_role := 'pmis_app';
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM %I', app_role);
   END IF;
 END $$;
 

@@ -37,8 +37,9 @@ describe('delegation policy (12431)', () => {
     expect(sql).toContain("'delegation_policy_reset'");
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     // The writing/reading doors check their caller, the check share-locks the policy row so a
-    // concurrent save cannot slip a create past a tightened policy, and each app role's table
-    // revoke is guarded by that role existing.
+    // concurrent save cannot slip a create past a tightened policy, and the table revoke
+    // names both app roles in one statement (app_grants grants sham_app directly), with
+    // each branch guarded by the roles it names existing.
     expect(sql).toContain('delegation_notify');
     // The notice goes through the central unit from the delegation row: no direct insert into
     // notifications, no caller-chosen recipient or text, and the catalogue/reset patches fail loud.
@@ -50,9 +51,12 @@ describe('delegation policy (12431)', () => {
     expect(sql).toContain("RAISE EXCEPTION 'data_reset_plan: the configuration keep-list anchor was not found'");
     expect(sql.match(/no signed-in actor/g)?.length).toBe(2);
     expect(sql).toContain('WHERE id = 1 FOR SHARE');
-    expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM pmis_app;');
+    expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app, pmis_app;');
     expect(sql).toContain('REVOKE INSERT, UPDATE, DELETE, SELECT ON delegation_policy FROM sham_app;');
-    expect(sql).not.toContain('FROM sham_app, pmis_app');
+    expect(sql).not.toContain('ON delegation_policy FROM pmis_app;');
+    // app_grants runs after every migrate deploy with a blanket grant to sham_app,
+    // so the narrowing must be repeated there or the direct grant comes back.
+    expect(read('db/sql/app_grants.sql')).toContain('REVOKE ALL ON delegation_policy FROM sham_app, pmis_app;');
   });
 
   it('the check refuses disabled, forbidden full/re-delegation and over-long delegations', () => {
