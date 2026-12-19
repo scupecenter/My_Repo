@@ -2,7 +2,7 @@ import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useCatalogue, useCreateDelegation, useDelegations, useGroups, useRevokeDelegation, useRoles } from '@/api/admin';
+import { useCatalogue, useCreateDelegation, useDelegationPolicy, useDelegations, useGroups, useResetDelegationPolicy, useRevokeDelegation, useRoles, useSaveDelegationPolicy, useTestDelegationPolicy, type DelegationPolicy } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { regionChoice, useRegions } from '@/api/sites';
 import type { DelegableRight, UserPickerItem } from '@/api/types';
@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const RIGHTS: DelegableRight[] = ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'];
 const TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', scheduled: 'bg-openBg text-openInk', expired: 'bg-lockBg text-lockInk', revoked: 'bg-lateBg text-lateInk' };
@@ -92,6 +93,7 @@ export function Delegation() {
         <div className="me-auto"><h2 className="text-lg font-bold">{t('deleg.title')}</h2><p className="text-mute">{t('deleg.subtitle')}</p></div>
         <button className="btn btn-accent" data-testid="deleg-new" onClick={() => setDlg('grant')}><Plus size={16} />{t('deleg.grant')}</button>
       </div>
+      <PolicySection />
       <div role="tablist" className="mb-3 flex flex-wrap gap-1">
         {STATES.map((s) => <button key={s} role="tab" aria-selected={state === s} data-testid={`deleg-tab-${s}`} className={`btn ${state === s ? 'btn-accent' : ''}`} onClick={() => setState(s)}>{t(`deleg.state_${s}`)}</button>)}
       </div>
@@ -117,6 +119,67 @@ export function Delegation() {
         <FormDialog open onClose={() => setDlg(null)} testid="revoke-dialog" title={t('deleg.revoke')} busy={revoke.isPending} error={revoke.isError ? errText(revoke.error, t) : null}
           onSubmit={(reason) => { revoke.mutate({ id: dlg, reason }, { onSuccess: () => toast(t('deleg.revoked')), onError: (e) => toast(errText(e, t), 'err') }); setDlg(null); }} />
       )}
+    </div>
+  );
+}
+
+/** Delegation policy (12431): activation settings, dry-run test and reset. Text is ar/en in the
+ *  i18n files under deleg.policy_* keys. */
+function PolicySection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useDelegationPolicy();
+  const save = useSaveDelegationPolicy();
+  const test = useTestDelegationPolicy();
+  const reset = useResetDelegationPolicy();
+  const [draft, setDraft] = useState<Partial<DelegationPolicy>>({});
+  const [reason, setReason] = useState('');
+  const [result, setResult] = useState<string | null>(null);
+  useUnsavedGuard({ scope: 'settings', dirty: Object.keys(draft).length > 0, needsReason: true, label: t('deleg.policy_title'),
+    onSave: async (r) => { if (!q.data) return false; const v = { ...q.data, ...draft };
+      await save.mutateAsync({ enabled: v.enabled, max_days: v.max_days, allow_full: v.allow_full,
+        allow_redelegate: v.allow_redelegate, notify_parties: v.notify_parties, version: q.data.version, reason: r });
+      setDraft({}); } });
+  if (!q.data) return null;
+  const v = { ...q.data, ...draft };
+  const set = (patch: Partial<DelegationPolicy>) => setDraft((d) => ({ ...d, ...patch }));
+  const err = (e: unknown) => toast(errText(e as never, t), 'err');
+  return (
+    <div className="card mb-3 space-y-3 p-3" data-testid="deleg-policy">
+      <div><h3 className="font-semibold">{t('deleg.policy_title')}</h3>
+      <p className="text-sm text-mute">{t('deleg.policy_hint')}</p></div>
+      <div className="flex flex-wrap items-end gap-3 text-sm">
+        <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-enabled" checked={v.enabled}
+          onChange={(e) => set({ enabled: e.target.checked })} />{t('deleg.policy_enabled')}</label>
+        <label>{t('deleg.policy_max_days')}
+          <input className="input ms-1 w-24" type="number" min={1} max={3650} data-testid="deleg-policy-max-days"
+            value={v.max_days ?? ''} onChange={(e) => set({ max_days: e.target.value === '' ? null : Number(e.target.value) })} /></label>
+        <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-full" checked={v.allow_full}
+          onChange={(e) => set({ allow_full: e.target.checked })} />{t('deleg.policy_allow_full')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-redelegate" checked={v.allow_redelegate}
+          onChange={(e) => set({ allow_redelegate: e.target.checked })} />{t('deleg.policy_allow_redelegate')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" data-testid="deleg-policy-notify" checked={v.notify_parties}
+          onChange={(e) => set({ notify_parties: e.target.checked })} />{t('deleg.policy_notify')}</label>
+      </div>
+      <label className="block text-sm">{t('deleg.policy_reason')}
+        <input className="input mt-1 w-full" data-testid="deleg-policy-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {result && <p className="text-sm" data-testid="deleg-policy-result">{result}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-accent" data-testid="deleg-policy-save" disabled={save.isPending || reason.trim().length < 3}
+          onClick={() => save.mutate({ enabled: v.enabled, max_days: v.max_days, allow_full: v.allow_full,
+            allow_redelegate: v.allow_redelegate, notify_parties: v.notify_parties, version: q.data.version, reason },
+            { onSuccess: () => { setDraft({}); toast(t('deleg.policy_saved')); }, onError: err })}>
+          {t('deleg.policy_save')}</button>
+        <button type="button" className="btn" data-testid="deleg-policy-test" disabled={test.isPending || Object.keys(draft).length > 0}
+          onClick={() => test.mutate({ scope: 'full', allow_redelegate: true, days: q.data.max_days },
+            { onSuccess: (r) => setResult(r.ok ? t('deleg.policy_test_ok')
+              : r.reasons.join(' ')), onError: err })}>
+          {t('deleg.policy_test')}</button>
+        <button type="button" className="btn" data-testid="deleg-policy-reset" disabled={reset.isPending || reason.trim().length < 3}
+          onClick={() => reset.mutate({ reason, version: q.data.version },
+            { onSuccess: () => { setDraft({}); toast(t('deleg.policy_reset_done')); }, onError: err })}>
+          {t('deleg.policy_reset')}</button>
+      </div>
     </div>
   );
 }
