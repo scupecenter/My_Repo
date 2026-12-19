@@ -119,6 +119,8 @@ const scheduleLinkBody = z.object({
   reason,
 }).strict();
 const scheduleImportBody = z.object({
+  // preview classifies the file (new / duplicate / rejected) and writes nothing; apply writes once.
+  mode: z.enum(['preview', 'apply']).default('apply'),
   tasks: z.array(z.object({
     external_id: z.string().trim().min(1).max(512),
     wbs: z.string().trim().max(100).optional(),
@@ -307,6 +309,11 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && b.config.file_format
+      && ((b.config.schedule_provider === 'p6' && b.config.file_format === 'mpp')
+        || (b.config.schedule_provider === 'ms_project' && b.config.file_format === 'xer'))) {
+      throw problems.validation([{ path: '/config/file_format', code: 'invalid', message: 'The file format does not belong to the chosen schedule provider (MS Project: mpp/xml, P6: xer/xml).' }]);
     }
     if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
@@ -1056,12 +1063,53 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
   }
 
-  /** Applies a provider schedule: links are upserted and the linked tasks' planned dates are written. */
+  /** Applies a provider schedule: links are upserted and the linked tasks' planned dates are written.
+   *  mode=preview writes nothing: it classifies the file against itself and the stored links
+   *  (new / duplicate / conflict) so an admin sees the result before anything is applied.
+   *  mode=apply drops exact duplicates inside the file, so re-applying the same file is one
+   *  upsert per external task, never two. */
   async importSchedule(raw: unknown): Promise<Json> {
     const b = parse(scheduleImportBody, raw);
     const { provider, projectKey } = await this.scheduleSetting();
-    const payload = { ...b, provider, project_key: projectKey };
-    return this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    const seen = new Map<string, string>();
+    const tasks: typeof b.tasks = [];
+    const items: Json[] = [];
+    let duplicates = 0;
+    let conflicts = 0;
+    for (let i = 0; i < b.tasks.length; i += 1) {
+      const task = b.tasks[i]!;
+      const pairing = `${task.entity_type ?? ''}\u0000${task.local_id ?? ''}`;
+      const prior = seen.get(task.external_id);
+      if (prior !== undefined && prior === pairing) {
+        duplicates += 1;
+        items.push({ row: i + 1, status: 'duplicate', external_id: task.external_id });
+        continue;
+      }
+      if (prior !== undefined) {
+        conflicts += 1;
+        items.push({ row: i + 1, status: 'conflict', external_id: task.external_id });
+        continue;
+      }
+      seen.set(task.external_id, pairing);
+      tasks.push(task);
+      items.push({ row: i + 1, status: 'new', external_id: task.external_id });
+    }
+    if (b.mode === 'preview') {
+      const stored = await this.listScheduleLinks();
+      const storedIds = new Set(((stored.items as Json[]) ?? []).map((l) => String(l.external_id ?? '')));
+      for (const item of items) {
+        if (item.status === 'new' && storedIds.has(String(item.external_id))) item.status = 'existing';
+      }
+      return {
+        mode: 'preview', provider, project_key: projectKey,
+        previewed: items.filter((x) => x.status === 'new').length,
+        existing: items.filter((x) => x.status === 'existing').length,
+        duplicates, conflicts, items,
+      };
+    }
+    const payload = { ...b, tasks, provider, project_key: projectKey };
+    const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    return { ...applied, mode: 'apply', duplicates, conflicts, items };
   }
 
   /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */

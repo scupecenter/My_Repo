@@ -67,6 +67,32 @@ describe('project schedule sync integration (9622)', () => {
     expect(imported.body.run_id).toBeTruthy();
     expect(imported.body.counts.errors).toBe(1);
     expect(imported.body.counts.imported).toBe(0);
+    // Preview writes nothing and classifies duplicates/conflicts inside the file.
+    const preview = await api.call('post', '/settings/integrations/external/schedule/import', {
+      mode: 'preview',
+      tasks: [
+        { external_id: 'EXT-PREV', entity_type: 'task', local_id: UNKNOWN_ID },
+        { external_id: 'EXT-PREV', entity_type: 'task', local_id: UNKNOWN_ID },
+        { external_id: 'EXT-PREV', entity_type: 'site', local_id: UNKNOWN_ID },
+      ],
+      reason,
+    });
+    expect(preview.status).toBe(201);
+    expect(preview.body.mode).toBe('preview');
+    expect(preview.body.previewed).toBe(1);
+    expect(preview.body.duplicates).toBe(1);
+    expect(preview.body.conflicts).toBe(1);
+    const linksAfterPreview = await api.call('get', '/settings/integrations/external/schedule/links');
+    expect((linksAfterPreview.body.items as Record<string, unknown>[])
+      .some((l) => l.external_id === 'EXT-PREV')).toBe(false);
+    // A file format from the other provider is refused at enable time.
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'xer' }, secret: SECRET, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason })).status).toBe(200);
+
     const exported = await api.call('post', '/settings/integrations/external/schedule/export', { reason });
     expect(exported.status).toBe(200);
     expect(exported.body.payload.provider).toBe('p6');
