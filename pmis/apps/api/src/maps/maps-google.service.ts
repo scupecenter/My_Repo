@@ -17,7 +17,7 @@ type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
 type GeocodingProvider = "none" | "google";
 
-export interface GoogleBlock {
+interface GoogleBlock {
   enabled: boolean; default_provider: "osm" | "google";
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
   tier: "free" | "paid"; cap_geocoding: number; cap_places: number; cap_routes: number; cap_tiles: number;
@@ -28,7 +28,7 @@ const GOOGLE_BLOCK_DEFAULT: GoogleBlock = {
   street_view: true, click_pin: true, tier: "free", cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000,
   cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
 };
-export type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
+type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
 
 export interface MapGoogleCfg {
   tile_source: GoogleTileSource;
