@@ -498,7 +498,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     setApproveOpen(false);
   };
   // select every record that matches the filters, on every page: the remaining pages are loaded (up to ALL_CAP), then all are selected
-  const selectAllMatching = async () => {
+  const selectAllMatchingBulk = async () => {
     setLoadingAll(true);
     try {
       let pages = list.data?.pages ?? [];
@@ -1512,7 +1512,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             selectAllBusy={selectingAll}
           >
             {be.select_matching && total > picked.size && (
-              <button type="button" className="btn" data-testid="register-bulk-select-all" disabled={loadingAll} onClick={() => void selectAllMatching()}>
+              <button type="button" className="btn" data-testid="register-bulk-select-all" disabled={loadingAll} onClick={() => void selectAllMatchingBulk()}>
                 {loadingAll ? t("common.loading") : t("registers.select_matching", { count: total })}
               </button>
             )}

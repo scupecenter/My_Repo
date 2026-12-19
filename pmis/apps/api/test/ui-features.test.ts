@@ -54,6 +54,7 @@ const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attr
 const BULK_SEED = { approve_selected: true, preview_counts: true, select_matching: true };
 const FIEL_SEED = { enabled: true, items: {} };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 };
+const BULK_SEED = { approve_selected: true, preview_counts: true, select_matching: true };
 const FREG_SEED = { keys: [] as string[] };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
@@ -218,6 +219,20 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
+
+  it('the bulk_entry section (1103): switches, closed, saved on its own', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await put(admin, { sections: { bulk_entry: { approve_selected: 'yes', extra: 1 } }, reason: 'Bad section' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/bulk_entry/approve_selected:invalid', '/sections/bulk_entry/extra:unknown_key']));
+    const off = { approve_selected: false, preview_counts: false, select_matching: false };
+    const ok = await put(admin, { sections: { bulk_entry: off }, reason: 'Switches off' }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.bulk_entry).toEqual(off);
+    const back = await put(admin, { sections: { bulk_entry: BULK_SEED }, reason: 'Back to the default' }, etag(ok));
+    expect(back.status).toBe(200);
+  });
+
   it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
