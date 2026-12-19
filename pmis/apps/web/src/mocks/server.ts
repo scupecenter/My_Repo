@@ -1,6 +1,6 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupServer } from 'msw/node';
-import { handlers, reportsHandlers } from './handlers';
+import { handlers, pendingDecisionsHandlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -51,7 +51,6 @@ import { knowledgeBaseHandlers } from './handlers.knowledgeBase';
 import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
-import { pendingDecisionsHandlers } from './handlers.pendingDecisions';
 import { pmoHandlers } from './handlers.pmo';
 import { wikiHandlers } from './handlers.wiki';
 import { aiHandlers } from './handlers.ai';

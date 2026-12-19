@@ -19,7 +19,7 @@ type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
 export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const { t, i18n } = useTranslation();
   const requests = usePendingDecisions();
-  const requestsTotal = requests.data?.items.length ?? 0;
+  const requestsTotal = Object.values(requests.data?.counts ?? {}).reduce((a, b) => a + b, 0);
   if (!ops)
     return (
       <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />

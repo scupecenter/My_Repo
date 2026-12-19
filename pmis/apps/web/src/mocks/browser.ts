@@ -1,6 +1,6 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupWorker } from 'msw/browser';
-import { handlers, reportsHandlers } from './handlers';
+import { handlers, pendingDecisionsHandlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -52,7 +52,6 @@ import { knowledgeBaseHandlers } from './handlers.knowledgeBase';
 import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
-import { pendingDecisionsHandlers } from './handlers.pendingDecisions';
 import { pmoHandlers } from './handlers.pmo';
 import { aiHandlers } from './handlers.ai';
 // the real server first (hybrid), then the routes with no API yet (501 not_available), then the mocks (P0 of the 2026-11-17 audit: invitations used to come first)

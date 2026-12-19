@@ -7,7 +7,7 @@ export class PendingDecisionsController {
   constructor(private readonly svc: PendingDecisionsService) {}
 
   @Get('pending-decisions')
-  mine(@Query() q: unknown): Promise<{ items: unknown[]; counts: Record<string, number> }> {
+  mine(@Query() q: unknown): Promise<{ items: unknown[]; counts: Record<string, number>; unavailable: string[] }> {
     return this.svc.mine(q);
   }
 }

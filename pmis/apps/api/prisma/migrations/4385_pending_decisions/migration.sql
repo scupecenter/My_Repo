@@ -13,7 +13,7 @@
 --   data_reset            data_reset_require_admin(false), then status = 'requested' (System Admin, own session)
 --   site_draft            status = 'in_approval', not from a batch, site_new_may('approve') and site_new_holds('approve') of its region (as site_draft_decide)
 --   library_form_template lib_require_config(), then status = 'draft' (document_types admin, as lib_form_template_approve)
--- Import batches are added by the API from the import list (their holders are per row); task delay periods have no pending state (a period is added or voided), so
+-- Import batches are left out here and are not added by the API (their holders are per row); the import_intake kind arrives with #2119 in migration 4530. Task delay periods have no pending state (a period is added or voided), so
 -- they are not a kind. p_limit caps each kind (1 to 200, default 100).
 CREATE OR REPLACE FUNCTION pending_decisions(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
   kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text, total bigint, unavailable boolean)
