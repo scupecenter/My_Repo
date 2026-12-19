@@ -11,7 +11,7 @@
 --    positions and switches the requirement for the uploaded signed copy; no code after this.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('pmo.assignment.settings',
-  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع"}'::jsonb,
+  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
   'PMO assignment in the system: PMO chooses the executor from the agreed executor positions, the executor drafts in the system, PMO issues/uploads and closes; the letter is print-only (12431).',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -19,11 +19,11 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('pmo.assignment.settings', 'pmo', 'object',
-   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع"}'::jsonb,
+   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
    'admin_save_setting', '/settings/registry',
    'PMO assignment: agreed executor positions, issuer positions, uploaded-copy requirement; letter print-only (12431).',
    'settings registry PMO assignment (12431)', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","executor_position_codes","issuer_position_codes","require_uploaded_copy","print_only_letter","return_to_plan","stamp_text_en","stamp_text_ar"]}'::jsonb,
+   '{"required_keys":["version","enabled","executor_position_codes","issuer_position_codes","require_uploaded_copy","print_only_letter","return_to_plan","auto_close_on_issue_upload","stamp_text_en","stamp_text_ar","work_types"]}'::jsonb,
    '{"control":"json","section":"pmo","label_en":"PMO assignment","label_ar":"تكليف مكتب إدارة المشاريع","order":102}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
@@ -55,7 +55,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'executor_position_codes', jsonb_build_array('PMO_COORDINATOR','PMO_ANALYST','PROJ_SUPPORT'),
     'issuer_position_codes', jsonb_build_array('PMO_MANAGER'),
     'require_uploaded_copy', true, 'print_only_letter', true, 'return_to_plan', true,
-    'stamp_text_en', 'PMO issued and stamped', 'stamp_text_ar', 'صدر وخُتم عن مكتب إدارة المشاريع')
+    'stamp_text_en', 'PMO issued and stamped', 'stamp_text_ar', 'صدر وخُتم عن مكتب إدارة المشاريع',
+    'auto_close_on_issue_upload', true,
+    'work_types', '{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}'::jsonb)
     || coalesce((SELECT value FROM public.settings WHERE key = 'pmo.assignment.settings'), '{}'::jsonb)
 $$;
 
@@ -131,6 +133,14 @@ BEGIN
     'closed_by_user_id', nullif(r.data ->> 'assignment_closed_by_user_id', ''),
     'closed_at', nullif(r.data ->> 'assignment_closed_at', ''),
     'stamp', r.data -> 'assignment_stamp',
+    'work_type', coalesce(cfg -> 'work_types' -> (r.data ->> 'visit_reason'),
+      jsonb_build_object('en', r.data ->> 'visit_reason', 'ar', r.data ->> 'visit_reason')),
+    'reason', nullif(r.data ->> 'visit_reason', ''),
+    'origin_task_code', nullif(r.data ->> 'origin_task_code', ''),
+    'draft_template', 'Assignment (' || coalesce(cfg -> 'work_types' -> (r.data ->> 'visit_reason') ->> 'en',
+        r.data ->> 'visit_reason', 'field visit') || ')'
+      || coalesce(' for plan step ' || nullif(r.data ->> 'origin_task_code', ''), '')
+      || ': visit the site in the shown period and report to PMO.',
     'returned_to_plan_at', nullif(r.data ->> 'assignment_returned_to_plan_at', ''),
     'plan', public.pmo_assignment_plan_json(r.id),
     'settings', cfg,
@@ -166,6 +176,7 @@ BEGIN
     'complete', r.data ->> 'assignment_state' = 'closed',
     'returned_to_plan', r.data ->> 'assignment_state' = 'closed');
   RETURN jsonb_build_object('field_trip_ref', trip, 'site_id', r.site_id,
+    'origin_task_code', nullif(r.data ->> 'origin_task_code', ''),
     'vehicle', coalesce(veh, jsonb_build_object('exists', false, 'complete', true)),
     'advance', coalesce(adv, jsonb_build_object('exists', false, 'complete', true)),
     'assignment', asg,
@@ -243,9 +254,14 @@ BEGIN
     'pmo_assignment_issue');
   eng := nullif(r.data ->> 'engineer_user_id', '')::uuid; req := r.created_by;
   IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_letter_issued',
-    'PMO issued your assignment in the system: open it; the printed letter is a copy only', public.reg_label(r.id), r.id); END IF;
+    'PMO issued, stamped and uploaded your assignment in the system: open it; the printed letter is a copy only', public.reg_label(r.id), r.id); END IF;
   IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_letter_issued',
-    'PMO issued the assignment in the system', public.reg_label(r.id), r.id); END IF;
+    'PMO issued, stamped and uploaded the assignment in the system', public.reg_label(r.id), r.id); END IF;
+  IF coalesce((cfg ->> 'auto_close_on_issue_upload')::boolean, true)
+     AND (NOT coalesce((cfg ->> 'require_uploaded_copy')::boolean, true)
+          OR nullif(r.data ->> 'assignment_uploaded_at', '') IS NOT NULL) THEN
+    RETURN public.pmo_assignment_auto_close(r.id, actor);
+  END IF;
   RETURN out;
 END $$;
 
@@ -286,6 +302,34 @@ BEGIN
   RETURN out;
 END $$;
 
+-- Auto-close (Ahmed 08:45-08:46): PMO issues, stamps and uploads in the system and the
+-- request closes by itself - no separate manual close. It reflects in the plan item and
+-- the plan engineer is notified; when the needs are complete the plan is freed to continue.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_auto_close(p_record uuid, p_actor uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE; out jsonb; eng uuid; req uuid; at text;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  IF r.data ->> 'assignment_state' = 'closed' THEN RETURN public.pmo_assignment_json(r.id); END IF;
+  at := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  out := public.pmo_assignment_write(r.id, jsonb_build_object(
+    'assignment_state', 'closed', 'assignment_closed_by_user_id', p_actor::text,
+    'assignment_closed_at', at, 'assignment_auto_closed', true,
+    'assignment_returned_to_plan_at', at), 'pmo_assignment_auto_close');
+  eng := nullif(r.data ->> 'engineer_user_id', '')::uuid; req := r.created_by;
+  IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_letter_issued',
+    CASE WHEN (out -> 'plan' ->> 'all_complete')::boolean
+      THEN 'Vehicle, advance and assignment are complete in the system: continue the site plan'
+      ELSE 'PMO issued, stamped and uploaded the assignment; it returned to the site plan executed and closed' END,
+    public.reg_label(r.id), r.id); END IF;
+  IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_letter_issued',
+    CASE WHEN (out -> 'plan' ->> 'all_complete')::boolean
+      THEN 'Vehicle, advance and assignment are complete in the system: continue the site plan'
+      ELSE 'PMO issued, stamped and uploaded the assignment; it returned to the site plan executed and closed' END,
+    public.reg_label(r.id), r.id); END IF;
+  RETURN out;
+END $$;
+
 -- 5. The uploaded signed copy lands in the existing slot: stamp it on the assignment so PMO
 --    can close. The system record stays the original; the upload is its signed copy.
 CREATE OR REPLACE FUNCTION public.pmo_assignment_uploaded() RETURNS trigger
@@ -309,6 +353,9 @@ BEGIN
           'assignment_uploaded_by_user_id', public.app_actor()::text),
         updated_at = now()
     WHERE id = r.id;
+    IF coalesce((public.pmo_assignment_settings() ->> 'auto_close_on_issue_upload')::boolean, true) THEN
+      PERFORM public.pmo_assignment_auto_close(r.id, public.app_actor());
+    END IF;
   END IF;
   RETURN NULL;
 END $$;

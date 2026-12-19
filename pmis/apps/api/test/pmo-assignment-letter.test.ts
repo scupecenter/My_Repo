@@ -93,6 +93,9 @@ describe('PMO assignment in the system (12431)', () => {
     const got = await pmo.api.call('get', base);
     expect(got.status).toBe(200);
     expect(got.body.state).toBe('requested');
+    expect(got.body.work_type).toMatchObject({ en: 'Inspection visit' });
+    expect(got.body.reason).toBe('inspection');
+    expect(got.body.draft_template).toContain('Inspection visit');
     expect(got.body.eligible_executors.map((x: { user_id: string }) => x.user_id))
       .toContain(executor.user.id);
 
@@ -123,7 +126,7 @@ describe('PMO assignment in the system (12431)', () => {
     expect(issued.body.stamp.fingerprint).toBeTruthy();
     expect(issued.body.plan.assignment).toMatchObject({ state: 'issued', complete: false });
     expect(issued.body.plan.all_complete).toBe(false);
-    expect((await pmo.api.call('post', `${base}/close`, {})).status).toBe(422);
+    // No separate manual close: issue+stamp+upload closes by itself (here after the copy).
 
     const slot = await db.query(
       `SELECT sl.id FROM document_slots sl JOIN document_types dt ON dt.id = sl.doc_type_id
@@ -135,12 +138,9 @@ describe('PMO assignment in the system (12431)', () => {
        VALUES ($1, gen_random_uuid(), 'letter.pdf', 'letter.pdf', $2, 'application/pdf', 10, 'x', $3)`,
       [slot.rows[0].id, `pmo-assignment/${Date.now()}`, pmo.user.id],
     );
-    const uploaded = await pmo.api.call('get', base);
-    expect(uploaded.body.state).toBe('uploaded');
-    expect(uploaded.body.uploaded_at).toBeTruthy();
-
-    const closed = await pmo.api.call('post', `${base}/close`, {});
-    expect(closed.status).toBe(200);
+    const closed = await pmo.api.call('get', base);
+    expect(closed.body.state).toBe('closed');
+    expect(closed.body.uploaded_at).toBeTruthy();
     expect(closed.body).toMatchObject({ state: 'closed', closed_by_user_id: pmo.user.id });
     expect(closed.body.returned_to_plan_at).toBeTruthy();
     expect(closed.body.plan.assignment).toMatchObject({ state: 'closed', complete: true, returned_to_plan: true });

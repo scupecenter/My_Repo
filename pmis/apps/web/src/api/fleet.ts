@@ -118,6 +118,8 @@ export type PmoAssignment = {
   stamp: { text_en: string; text_ar: string; issuer_user_id: string; issuer_position: string;
     issued_at: string; fingerprint: string } | null;
   returned_to_plan_at: string | null;
+  work_type: { en: string; ar: string } | null; reason: string | null;
+  origin_task_code: string | null; draft_template: string;
   plan: { field_trip_ref: string | null; site_id: string | null;
     vehicle: { exists: boolean; complete: boolean };
     advance: { exists: boolean; complete: boolean };

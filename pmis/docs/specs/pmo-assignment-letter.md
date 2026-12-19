@@ -26,3 +26,10 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   read together (`plan` in the assignment answer, plan-row dots green only when the assignment
   is closed); when all are complete the plan engineer and requester are notified to continue
   the plan (Progress Plan automation), through the specialist hub doors above.
+
+- Ahmed 08:45-08:46: PMO issues, stamps and uploads in the system and the request closes by
+  itself (`auto_close_on_issue_upload`, default on; with a required signed copy the upload
+  closes it) - no separate manual close in the panel. It reflects in the plan item (dot
+  green, returned executed and closed), the plan engineer is notified, and completion of the
+  needs frees the plan to continue. Work type and reason come from the plan item
+  (`visit_reason`, `origin_task_code`) with labels/templates in the settings (`work_types`).

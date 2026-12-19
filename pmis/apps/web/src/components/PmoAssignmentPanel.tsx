@@ -33,6 +33,12 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
   return (
     <section className="card p-3" data-testid="pmo-assignment" data-state={a.state}>
       <h3 className="text-sm font-bold">{t('pmoAssignment.title')}</h3>
+      {a.work_type && (
+        <p className="text-xs" data-testid="pmo-assignment-work-type">
+          {t('pmoAssignment.work_type', { type: a.work_type.en, reason: a.reason ?? '' })}
+          {a.origin_task_code ? ` · ${a.origin_task_code}` : ''}
+        </p>
+      )}
       <p className="text-xs text-mute" data-testid="pmo-assignment-state">
         {t(`pmoAssignment.state_${a.state}`)}
         {a.executor_position ? ` · ${a.executor_position}` : ''}
@@ -62,11 +68,11 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
         <div className="mt-2 space-y-2">
           <textarea className="input w-full" rows={4} data-testid="pmo-assignment-draft"
             aria-label={t('pmoAssignment.draft')} placeholder={t('pmoAssignment.draft')}
-            value={text || a.draft_text || ''} onChange={(e) => setText(e.target.value)} />
+            value={text || a.draft_text || a.draft_template || ''} onChange={(e) => setText(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn" data-testid="pmo-assignment-save-draft"
-              disabled={busy || !(text || a.draft_text)}
-              onClick={() => draft.mutate({ draft_text: text || a.draft_text || '' },
+              disabled={busy || !(text || a.draft_text || a.draft_template)}
+              onClick={() => draft.mutate({ draft_text: text || a.draft_text || a.draft_template || '' },
                 { onSuccess: done('pmoAssignment.draft_saved'), onError: fail })}>
               {t('pmoAssignment.save_draft')}
             </button>
@@ -82,15 +88,12 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
       {(a.state === 'issued' || a.state === 'uploaded') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className="text-xs text-mute">{t('pmoAssignment.print_only')}</p>
+          <p className="text-xs text-mute" data-testid="pmo-assignment-auto-close">{t('pmoAssignment.auto_close')}</p>
           {onPrint && (
             <button type="button" className="btn btn-ghost" data-testid="pmo-assignment-print" onClick={onPrint}>
               {t('trip.print_letter')}
             </button>
           )}
-          <button type="button" className="btn" data-testid="pmo-assignment-close" disabled={busy}
-            onClick={() => close.mutate(undefined, { onSuccess: done('pmoAssignment.closed'), onError: fail })}>
-            {t('pmoAssignment.close')}
-          </button>
         </div>
       )}
       {a.stamp && (

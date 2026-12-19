@@ -20314,6 +20314,8 @@
     "done": "complete",
     "waiting": "waiting",
     "plan_complete": "all complete: continue the site plan",
-    "returned_to_plan": "returned to the site plan executed and closed {{at}}"
+    "returned_to_plan": "returned to the site plan executed and closed {{at}}",
+    "auto_close": "PMO issues, stamps and uploads in the system and the request closes by itself.",
+    "work_type": "Work type: {{type}} ({{reason}}) from the plan item"
   }
 }
