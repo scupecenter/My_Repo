@@ -2768,6 +2768,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
+  // Migrations 12526-12527: unified PMO requests and the Daily Plan PMO cycle.
+  ['get', '/pmo-requests'],
+  ['get', '/pmo-requests/:id/letter'],
+  ['get', '/pmo-requests/dashboard'],
+  ['get', '/settings/pmo-cycle'],
+  ['post', '/daily-plans/:date/regions/:region_id/generate-requests'],
+  ['post', '/daily-plans/:date/regions/:region_id/sites/:site_id/needs'],
+  ['post', '/pmo-requests/:id/transition'],
+  ['put', '/settings/pmo-cycle'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

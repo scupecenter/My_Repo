@@ -1,0 +1,13 @@
+-- 9987_pmo_cycle_registry_guard: registry declarations for the two PMO cycle settings keys seeded by
+-- 12526 and written by the 12527 door. No second money ledger: custody money lives in the one
+-- Financial Hub ledger (9613/12323, #987) and vehicles in the Car Dispatcher register (#3039).
+-- 1xxxx replays before 9639 (settings_registry) in lexical order on a fresh install, so the declarations
+-- live here, after the registry exists (the 9983/9986 guard pattern). Mirror: db/sql/9987_pmo_cycle_registry_guard.sql (byte-identical).
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.requests', 'pmo', 'object', '{"enabled": false, "positions": {"vehicle": "FLEET_DISPATCHER", "advance": "FIN_ADVISOR", "assignment": "PMO_MANAGER"}}'::jsonb, 'admin_save_setting', '/settings/pmo/cycle', 'Unified PMO request (12526): executor position per kind, chosen by PMO from its agreed positions. Off by default.', 'pmo requests (12526/12527): key seeded by its migration, declared with its screen', now(), ARRAY['global'], '{"required_keys":["enabled","positions"]}'::jsonb, '{"control":"json","section":"pmo/cycle","label_en":"Unified PMO requests","label_ar":"طلبات PMO الموحدة","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/pmo/cycle","en":"PMO cycle settings","ar":"إعدادات دورة PMO"}]'::jsonb),
+  ('pmo_cycle.settings', 'pmo', 'object', '{"version": 0}'::jsonb, 'admin_save_setting', '/settings/pmo/cycle', 'PMO cycle routing (12527): specialist roles, named assignees, PMO approver.', 'pmo plan cycle (12527): key written by its door, declared with its screen', now(), ARRAY['global'], '{"required_keys":["version"]}'::jsonb, '{"control":"json","section":"pmo/cycle","label_en":"PMO plan cycle routing","label_ar":"توجيه دورة خطة PMO","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/pmo/cycle","en":"PMO cycle settings","ar":"إعدادات دورة PMO"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
