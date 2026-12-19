@@ -299,7 +299,8 @@ describe('Google paid-door guards (unit)', () => {
     const fn = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
-      if (u.includes('places.googleapis.com') || u.includes('routes.googleapis.com')) return { status: 200, json: async () => ({}) };
+      const host = new URL(u).hostname;
+      if (host === 'places.googleapis.com' || host === 'routes.googleapis.com') return { status: 200, json: async () => ({}) };
       return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
     });
     vi.stubGlobal('fetch', fn);
@@ -321,8 +322,9 @@ describe('Google paid-door guards (unit)', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test' }) };
-      if (u.includes('places.googleapis.com')) return { status: 403, json: async () => ({}) };
-      if (u.includes('routes.googleapis.com')) return { status: 200, json: async () => ({}) };
+      const host = new URL(u).hostname;
+      if (host === 'places.googleapis.com') return { status: 403, json: async () => ({}) };
+      if (host === 'routes.googleapis.com') return { status: 200, json: async () => ({}) };
       return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
     }));
     const refused = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
