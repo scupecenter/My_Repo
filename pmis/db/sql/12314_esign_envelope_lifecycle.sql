@@ -5,6 +5,14 @@
 -- 12313 daily_plan_photo_read_doors (#4065), so both e-sign parts land together as 12314,
 -- provider auth first, then the lifecycle on top of it.
 -- Mirror: db/sql/12314_esign_envelope_lifecycle.sql (kept identical to this file).
+-- Assurance bridge to the trust core (12312, applied before this file
+-- lexicographically): envelope creation resolves the central trust policy for
+-- the same scope and never runs below its floor, freezing that policy into the
+-- snapshot; a landed completion writes a 'signed' row into the unified trust
+-- evidence log at assurance 2/3 bound to the landed hash, which is what
+-- trust_gate (1453) reads; void/supersede of a completed envelope writes the
+-- terminal evidence row that closes the gate again. 1453 applies after this
+-- file, so nothing here references document_signoffs at DDL time.
 --
 -- Part 1 of 2: provider-specific auth + test-send (FT-39 audit gap #3).
 --
@@ -354,6 +362,8 @@ ALTER TABLE public.esign_envelopes
   ADD COLUMN IF NOT EXISTS landing_status text NOT NULL DEFAULT 'none'
     CHECK (landing_status IN ('none', 'pending', 'landed', 'failed', 'not_applicable')),
   ADD COLUMN IF NOT EXISTS landed_file_id uuid,
+  ADD COLUMN IF NOT EXISTS landed_sha256 text
+    CHECK (landed_sha256 IS NULL OR landed_sha256 ~ '^[0-9a-f]{64}$'),
   ADD COLUMN IF NOT EXISTS landed_at timestamptz,
   ADD COLUMN IF NOT EXISTS landing_error text,
   ADD COLUMN IF NOT EXISTS approval_level text,
@@ -543,6 +553,7 @@ BEGIN
     'last_reminder_at', p.last_reminder_at, 'completed_at', p.completed_at,
     'certificate_ref', p.certificate_ref, 'signed_document_ref', p.signed_document_ref,
     'landing_status', p.landing_status, 'landed_file_id', p.landed_file_id,
+    'landed_sha256', p.landed_sha256,
     'landed_at', p.landed_at, 'landing_error', p.landing_error,
     'voided_at', p.voided_at, 'voided_by', p.voided_by, 'void_reason', p.void_reason,
     'supersedes_id', p.supersedes_id, 'superseded_by_id', p.superseded_by_id,
@@ -574,6 +585,31 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 3. Create (policy + adapter resolved and frozen), list, get, mark sent
 -- ---------------------------------------------------------------------------
+-- One writer into the unified trust evidence log for envelope lifecycle
+-- events. Definer-only: the app role has no write grant on the log, so this
+-- evidence cannot be forged from the API. No-op before the trust core exists
+-- (partial installs that apply this file without 12312).
+CREATE OR REPLACE FUNCTION public.esign_trust_evidence(
+  p_row public.esign_envelopes, p_event text, p_doc_kind text, p_doc_ref uuid,
+  p_hash text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF to_regclass('public.trust_evidence_log') IS NULL THEN RETURN; END IF;
+  INSERT INTO public.trust_evidence_log (event_type, doc_kind, doc_ref, actor_id,
+    subject_kind, subject_ref, source_sha256, copy_sha256, payload)
+  VALUES (p_event, p_doc_kind, p_doc_ref, public.app_actor(),
+    CASE WHEN p_row.steering_decision_id IS NULL THEN NULL ELSE 'steering_decision' END,
+    p_row.steering_decision_id, p_hash, p_row.landed_sha256,
+    jsonb_build_object('envelope_id', p_row.id, 'provider', p_row.provider,
+      'assurance', p_row.assurance_level, 'requirement', p_row.requirement,
+      'status', p_row.status, 'document_sha256', p_row.document_sha256,
+      'landed_file_id', p_row.landed_file_id,
+      'record_register', p_row.record_register, 'record_id', p_row.record_id,
+      'external_id', p_row.external_id));
+END $$;
+REVOKE ALL ON FUNCTION public.esign_trust_evidence(public.esign_envelopes, text, text, uuid, text)
+  FROM PUBLIC, pmis_app, pmis_app_admin, pmis_app_readonly;
+
 CREATE OR REPLACE FUNCTION public.esign_create_internal(p_json jsonb, p_reason text,
   p_supersedes uuid DEFAULT NULL) RETURNS public.esign_envelopes
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -583,7 +619,7 @@ DECLARE
   v_project text := NULLIF(btrim(COALESCE(p_json->>'project_ref', '')), '');
   v_doc_type text := NULLIF(btrim(COALESCE(p_json->>'document_type_code', '')), '');
   v_role text := NULLIF(btrim(COALESCE(p_json->>'policy_role', '')), '');
-  v_policy jsonb; v_adapter public.esign_provider_adapters%ROWTYPE;
+  v_policy jsonb; v_trust jsonb; v_adapter public.esign_provider_adapters%ROWTYPE;
   v_signers jsonb := COALESCE(p_json->'signers', '[]'::jsonb);
   v_count integer; v_quorum integer; v_assurance integer; v_requirement text;
   v_routing text; v_expiry_days integer; v_item jsonb; v_seq integer := 0;
@@ -639,6 +675,30 @@ BEGIN
     END IF;
   END IF;
   v_policy := public.esign_resolve_policy(v_party, v_project, v_doc_type, v_role);
+  -- Central trust policy floor (12312): the same scope keys resolve the trust
+  -- policy; an envelope never runs below a mandatory/conditional trust floor,
+  -- and a mandatory trust policy with trust not activated fails closed here
+  -- instead of producing evidence the gate would refuse.
+  IF to_regprocedure('public.trust_resolve_policy(jsonb)') IS NOT NULL THEN
+    v_trust := public.trust_resolve_policy(jsonb_build_object(
+      'entity_key', v_party, 'project_key', v_project,
+      'doc_type_code', v_doc_type, 'role_code', v_role));
+    IF COALESCE(v_trust->>'requirement', 'optional') IN ('mandatory', 'conditional') THEN
+      IF NOT public.trust_enabled() THEN
+        PERFORM public.wf_err('conflict', jsonb_build_object('detail',
+          'A trust policy requires sign-off for this scope but trust is not activated.'));
+      END IF;
+      IF COALESCE((v_trust->>'assurance')::integer, 1)
+         > COALESCE((v_policy->>'assurance_level')::integer, 2) THEN
+        v_policy := v_policy || jsonb_build_object('assurance_level',
+          (v_trust->>'assurance')::integer);
+      END IF;
+      IF v_trust->>'requirement' = 'mandatory' THEN
+        v_policy := v_policy || jsonb_build_object('requirement', 'mandatory');
+      END IF;
+    END IF;
+    v_policy := v_policy || jsonb_build_object('trust_policy', v_trust);
+  END IF;
   IF COALESCE((v_policy->>'enabled')::boolean, true) = false THEN
     PERFORM public.wf_err('action_forbidden',
       jsonb_build_object('detail', 'E-signing is disabled for this scope by policy.'));
@@ -840,6 +900,10 @@ BEGIN
                                           pdf_crypto_verified)) END,
       updated_at = now()
     WHERE id = row.id RETURNING * INTO row;
+    PERFORM public.esign_trust_evidence(row, 'signed',
+      CASE WHEN row.source_file_id IS NULL THEN NULL ELSE 'file' END,
+      row.source_file_id,
+      COALESCE(row.document_sha256, row.steering_decision_sha256));
     RETURN row;
   END IF;
   v_slot := substring(row.document_ref FROM 6)::uuid;
@@ -894,6 +958,7 @@ BEGIN
   UPDATE public.document_slots SET status = 'uploaded'::public."DocStatus", updated_at = now()
   WHERE id = v_slot AND status::text NOT IN ('approved', 'in_review', 'not_required');
   UPDATE public.esign_envelopes SET landing_status = 'landed', landed_file_id = v_file,
+    landed_sha256 = lower(btrim(p_file->>'sha256')),
     landed_at = now(), landing_error = NULL,
     pdf_crypto_verified = COALESCE((p_file->>'pdf_crypto_verified')::boolean,
                                    pdf_crypto_verified),
@@ -907,6 +972,8 @@ BEGIN
                                         pdf_crypto_verified)) END,
     updated_at = now()
   WHERE id = row.id RETURNING * INTO row;
+  PERFORM public.esign_trust_evidence(row, 'signed', 'file', v_file,
+    lower(btrim(p_file->>'sha256')));
   PERFORM public.ext_audit('esign_signed_landed', 'esign_envelope', row.id::text, NULL,
     jsonb_build_object('slot_id', v_slot, 'file_id', v_file, 'file_group_id', v_group,
       'version', v_version, 'sha256', lower(btrim(p_file->>'sha256'))),
@@ -1212,6 +1279,12 @@ BEGIN
         'event_type', 'steering.decision.esign_voided') END,
     returned_at = now(), return_reason = btrim(p_reason),
     version = version + 1, updated_at = now() WHERE id = p_id RETURNING * INTO row;
+  IF row.completed_at IS NOT NULL THEN
+    PERFORM public.esign_trust_evidence(row, 'voided',
+      CASE WHEN COALESCE(row.landed_file_id, row.source_file_id) IS NULL THEN NULL ELSE 'file' END,
+      COALESCE(row.landed_file_id, row.source_file_id),
+      COALESCE(row.landed_sha256, row.document_sha256));
+  END IF;
   PERFORM public.ext_audit('esign_envelope_void', 'esign_envelope', row.id::text, NULL,
     jsonb_build_object('status', 'voided', 'second_approver', p_second_approver), btrim(p_reason));
   PERFORM public.esign_notify(row, 'esign_voided', 'E-signature envelope voided',
@@ -1262,6 +1335,12 @@ BEGIN
   fresh := public.esign_create_internal(v_payload, p_reason, old.id);
   UPDATE public.esign_envelopes SET superseded_by_id = fresh.id, updated_at = now()
   WHERE id = old.id RETURNING * INTO old;
+  IF old.completed_at IS NOT NULL THEN
+    PERFORM public.esign_trust_evidence(old, 'superseded',
+      CASE WHEN COALESCE(old.landed_file_id, old.source_file_id) IS NULL THEN NULL ELSE 'file' END,
+      COALESCE(old.landed_file_id, old.source_file_id),
+      COALESCE(old.landed_sha256, old.document_sha256));
+  END IF;
   PERFORM public.ext_audit('esign_envelope_supersede', 'esign_envelope', old.id::text, NULL,
     jsonb_build_object('superseded_by_id', fresh.id), btrim(p_reason));
   PERFORM public.esign_notify(old, 'esign_superseded', 'E-signature envelope superseded',

@@ -78,3 +78,17 @@ token present; chain trust follows provider/TSA policy) frozen as `pdf_crypto_ve
 Provider sends carry `Idempotency-Key` plus `envelope_id`/`idempotency_key` in the body,
 an already-sent envelope is never re-sent, and the landed copy uses a deterministic
 storage key so a retried landing cannot orphan a second object.
+
+## Trust assurance bridge (12312/1453)
+Envelope creation resolves the central trust policy (`trust_resolve_policy`)
+for the same party/project/document-type/role scope and freezes it into
+`policy_snapshot.trust_policy`. A mandatory/conditional trust policy floors
+the envelope assurance and requirement; while trust is not activated in
+Settings, creation under such a policy fails closed. A landed completion
+writes a `signed` row into the unified `trust_evidence_log` at the envelope
+assurance (2/3) bound to the landed file hash — that row is what
+`trust_gate` reads for the landed document. Void/supersede of a completed
+envelope writes the terminal `voided`/`superseded` evidence row that closes
+the gate again. Steering-bound envelopes carry the decision as the evidence
+subject. Evidence is written only by definer doors; the app role has no
+write grant on the log.

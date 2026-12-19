@@ -411,4 +411,64 @@ describe('e-sign envelope lifecycle (12314)', () => {
     expect(verified3.body.digitally_signed).toBe(false);
     expect(verified3.body.reason).toContain('PAdES');
   });
+
+  it('trust bridge: mandatory trust policy floors assurance, fails closed while trust is off, and completion/void write unified evidence', async () => {
+    const { api } = await adminApi(app, db);
+    await enableEsign(api);
+    const project = `bridge-${TAG}`;
+    await db.query(
+      `INSERT INTO trust_assurance_policies (project_key, requirement, assurance, reason)
+       VALUES ($1, 'mandatory', 3, 'esign trust bridge test')`, [project]);
+    const body = {
+      subject: `Bridge ${TAG}`, project_ref: project,
+      document_ref: `record:contracts:${randomUUID()}`,
+      signers: [{ name: 'Signer', email: `bridge.${TAG}@example.test`, role: 'manager' }],
+      reason,
+    };
+    try {
+      // Trust not activated: a mandatory trust floor fails closed at creation.
+      const refused = await api.call('post', '/integrations/esign/envelopes', body);
+      expect(refused.status).toBe(409);
+      await db.query("SET session_replication_role = 'replica'");
+      await db.query(
+        `UPDATE settings SET value = value || '{"enabled": true}'::jsonb
+         WHERE key = 'trust.settings'`);
+      await db.query("SET session_replication_role = 'origin'");
+      const created = await api.call('post', '/integrations/esign/envelopes', body);
+      expect(created.status).toBe(201);
+      expect(created.body.assurance_level).toBe(3);
+      expect(created.body.requirement).toBe('mandatory');
+      expect(created.body.policy_snapshot.trust_policy.requirement).toBe('mandatory');
+      expect(created.body.policy_snapshot.trust_policy.assurance).toBe(3);
+      const id = created.body.id as string;
+      const externalId = `ext-bridge-${TAG}`;
+      await seedSent(id, externalId);
+      const done = await callback(
+        { external_id: externalId, status: 'signer_signed',
+          signer_email: `bridge.${TAG}@example.test`, certificate_ref: `cert-bridge-${TAG}` },
+        { delivery: `bridge-${TAG}-1` });
+      expect(done.status).toBe(200);
+      expect(done.body.status).toBe('completed');
+      const signed = await db.query(
+        `SELECT event_type, payload FROM trust_evidence_log
+         WHERE payload->>'envelope_id' = $1 ORDER BY seq`, [id]);
+      expect(signed.rows.map((r) => r.event_type)).toEqual(['signed']);
+      expect(signed.rows[0].payload.assurance).toBe(3);
+      const second = await makeUser(db, { assigned: false });
+      const voided = await api.call('post', `/integrations/esign/envelopes/${id}/void`,
+        { reason, second_approver_id: second.id });
+      expect(voided.status).toBe(201);
+      const after = await db.query(
+        `SELECT event_type FROM trust_evidence_log
+         WHERE payload->>'envelope_id' = $1 ORDER BY seq`, [id]);
+      expect(after.rows.map((r) => r.event_type)).toEqual(['signed', 'voided']);
+    } finally {
+      await db.query("SET session_replication_role = 'replica'");
+      await db.query(
+        `UPDATE settings SET value = value || '{"enabled": false}'::jsonb
+         WHERE key = 'trust.settings'`);
+      await db.query("SET session_replication_role = 'origin'");
+      await db.query('DELETE FROM trust_assurance_policies WHERE project_key = $1', [project]);
+    }
+  });
 });
