@@ -1,4 +1,6 @@
+import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +64,7 @@ export function DailyPlanSettings() {
   const q = useDailyPlanSettings(), set = useSetDailyPlanSettings();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError ? <p className="text-mute" data-testid="dps-loading">{errText(q.error, t)}</p> : <LoadingSkeleton rows={3} testid="dps-loading" />;
   const f = form ?? toForm(q.data);
   const errs = fieldErrors(set.error);
   const known = q.data.known_columns;
@@ -97,27 +99,18 @@ export function DailyPlanSettings() {
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
-          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
-          {t('dailyPlanSettings.discipline_view')}
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
-        </label>
+        <div className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline"><Switch checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} label={<>{t('dailyPlanSettings.discipline_view')}
+          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span></>} /></div>
         <fieldset className="space-y-1" data-testid="dps-gate">
           <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
           <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
-            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
-            {t('dailyPlanSettings.gate_procurement')}
-          </label>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
-            {t('dailyPlanSettings.gate_access')}
-          </label>
+          <div className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement"><Switch checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} label={t('dailyPlanSettings.gate_procurement')} /></div>
+          <div className="flex items-center gap-2 text-sm" data-testid="dps-gate-access"><Switch checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} label={t('dailyPlanSettings.gate_access')} /></div>
           <FieldErr errs={errs} path="/request_gate" />
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

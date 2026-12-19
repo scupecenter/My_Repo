@@ -4,8 +4,11 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
+import { SettingRow } from "@/components/ChangedBadge";
+import { Toggle } from "@/components/Toggle";
+import { SaveModelNote } from "@/components/SaveModelNote";
+import { useToast } from "@/components/Toast";
 import { Switch } from '@/components/ui';
-import { Switch } from '@/components/ui/Switch';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
@@ -15,6 +18,7 @@ const CHOICES: MotionPref[] = ["auto", "reduced"];
  */
 export function MotionSettings() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [pref, setPref] = useState<MotionPref>(currentMotion);
   const [replay, setReplay] = useState(0);
   const [swipe, setSw] = useState(swipeOn);
@@ -25,14 +29,19 @@ export function MotionSettings() {
     setPref(p);
     setReplay((n) => n + 1);
   };
+  const flip = (which: "swipe" | "celebrate", on: boolean) => {
+    if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
+    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), "ok");
+  };
   return (
     <section className="card space-y-4 p-4" data-testid="page-motion-settings">
       <h2 className="font-bold">{t("motion.title")}</h2>
+      <SaveModelNote model="instant" />
       <p className="text-sm text-mute">{t("motion.note")}</p>
       <fieldset className="space-y-2" data-testid="motion-choices">
         <legend className="sr-only">{t("motion.title")}</legend>
         {CHOICES.map((c) => (
-          <label key={c} className="flex items-start gap-2 text-sm">
+          <label key={c} aria-label={t(`motion.${c}`)} className="flex items-start gap-2 text-sm">
             <input
               type="radio"
               name="motion"
@@ -50,10 +59,7 @@ export function MotionSettings() {
       </fieldset>
       <Switch label={t("motion.swipe_label")} description={t("motion.swipe_note")} checked={swipe} data-testid="motion-swipe" onChange={(e) => { setSwipe(e.target.checked); setSw(e.target.checked); }} />
       <Switch label={t("motion.celebrate_label")} description={t("motion.celebrate_note")} checked={celebrate} data-testid="motion-celebrate" onChange={(e) => { setCelebrate(e.target.checked); setCel(e.target.checked); }} />
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
-        <span><b>{t("motion.onair_board_label")}</b><span className="block text-mute">{t("motion.onair_board_note")}</span></span>
-      </label>
+      <Switch label={t("motion.onair_board_label")} description={t("motion.onair_board_note")} checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
       <div className="flex flex-wrap items-center gap-3">
         <div
           key={replay}
