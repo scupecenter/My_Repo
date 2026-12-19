@@ -50,7 +50,18 @@ afterAll(async () => {
   await app.close();
 });
 
-const benefitData = (t: Team, extra: Record<string, unknown> = {}) => ({
+type BenefitTeam = Team & { projectId: string };
+/** A benefits record leaves entry only on a site of a real project (12636):
+ * give the team's site its own project and link directly to it, no text ref. */
+const benefitTeam = async (key: string, module: string): Promise<BenefitTeam> => {
+  const t = await team(app, db, key, module, R) as BenefitTeam;
+  t.projectId = (await db.query(
+    `INSERT INTO projects (code, name_en) VALUES ($1, 'benefits test') RETURNING id`,
+    [`BEN${U}${randomBytes(2).toString("hex")}`])).rows[0].id as string;
+  await db.query(`UPDATE sites SET project_id = $2 WHERE id = $1`, [t.site.id, t.projectId]);
+  return t;
+};
+const benefitData = (t: BenefitTeam, extra: Record<string, unknown> = {}) => ({
   benefit_code: `BEN-${U}`,
   title: `Faster handover ${U}`,
   category: "Operational",
@@ -61,12 +72,16 @@ const benefitData = (t: Team, extra: Record<string, unknown> = {}) => ({
   target_date: "2027-06-30",
   status: "Planned",
   portfolio_code: "PF-01",
+  linkage_source: "direct",
+  project_ref: t.projectId,
+  responsible_user: t.entry.user.id,
+  due_date: "2027-01-31",
   ...extra,
 });
 
 describe("benefits_realization register", () => {
   it("is enabled with the spec fields and the right scope, and a caller without the module is refused", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const list = await t.entry.api.call("get", "/registers");
     expect(list.status).toBe(200);
     const def = list.body.items.find(
@@ -107,7 +122,7 @@ describe("benefits_realization register", () => {
   });
 
   it("creates, submits, reviews and approves one benefit, linked to a deliverable and to another benefit", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const d = await team(app, db, "deliverables", "deliverables", R);
     const del = await createRec(d, {
       deliverable_no: `D-${U}`,
@@ -147,7 +162,7 @@ describe("benefits_realization register", () => {
   });
 
   it("refuses a target before the baseline, a negative value, a bad portfolio code and a bad link, with the field path", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const bad = async (data: Record<string, unknown>) =>
       t.entry.api.call("post", recPath("benefits_realization"), {
         site_id: t.site.id,
@@ -199,7 +214,7 @@ describe("benefits_realization register", () => {
 
 
   it("refuses a duplicate benefit code on the same site and a dependency cycle", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const first = await createRec(t, benefitData(t, { benefit_code: `BEN-CYC-A-${U}` }));
     const firstDone = await approveFlex(t, first.id, first.version);
     const dup = await t.entry.api.call("post", recPath("benefits_realization"), {
@@ -246,7 +261,7 @@ describe("benefits_realization register", () => {
   });
 
   it("enforces closure coherence and the review cadence", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const bad = async (data: Record<string, unknown>) =>
       t.entry.api.call("post", recPath("benefits_realization"), {
         site_id: t.site.id,
@@ -316,7 +331,7 @@ describe("benefits_realization register", () => {
   });
 
   it("scopes by region: a caller of another region sees no site record", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const c = await createRec(t, benefitData(t));
     const away = await actor(app, db, {
       level: "entry",
@@ -331,7 +346,7 @@ describe("benefits_realization register", () => {
   });
 
   it("declares the dependency map links", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const links = await t.entry.api.call("get", "/registers/benefits_realization/links");
     expect(links.status).toBe(200);
     expect(JSON.stringify(links.body)).toContain("depends_on_benefit_id");
@@ -345,7 +360,7 @@ describe("benefits_realization register", () => {
 
 describe("benefit_reviews register (post-closure follow-up)", () => {
   it("creates and approves a review of an approved benefit, and refuses a bad review date or a benefit of another site", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const r = await team(app, db, "benefit_reviews", "benefit_reviews", R);
     const b = await createRec(t, benefitData(t));
     const done = await approveFlex(t, b.id, b.version);
@@ -358,6 +373,8 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
         review_outcome: "OnTrack",
         realized_value: 40000,
         next_review_date: "2027-03-11",
+        linkage_source: "direct", project_ref: t.projectId,
+        responsible_user: r.entry.user.id, due_date: "2027-01-31",
       },
     });
     expect(review.status, JSON.stringify(review.body)).toBe(201);
@@ -371,6 +388,7 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
         review_date: "2026-12-11",
         review_outcome: "OnTrack",
         realized_value: 100,
+        linkage_source: "direct", project_ref: t.projectId, responsible_user: r.entry.user.id, due_date: "2027-01-31",
         next_review_date: "2026-01-01",
       },
     });
@@ -381,6 +399,7 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
       ]),
     );
     const awaySite = await otherSite(db, t);
+    await db.query(`UPDATE sites SET project_id = $2 WHERE id = $1`, [awaySite.site.id, t.projectId]);
     const other = await createRec(t, benefitData(t, { benefit_code: `BEN-X-${U}` }), { site_id: awaySite.site.id });
     // approve it first: an entry-state row is not current, so the rule would
     // answer link_not_found before it ever reaches the same-site check
@@ -393,6 +412,7 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
         review_date: "2026-12-11",
         review_outcome: "OnTrack",
         realized_value: 100,
+        linkage_source: "direct", project_ref: t.projectId, responsible_user: r.entry.user.id, due_date: "2027-01-31",
       },
     });
     expect(cross.status).toBe(422);
@@ -407,7 +427,7 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
 
 describe("benefit review uniqueness and the seeded link trigger", () => {
   it("refuses a second current review of the same benefit on the same date, and the next_review_date link trigger is seeded disabled", async () => {
-    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const t = await benefitTeam("benefits_realization", "benefits_realization");
     const r = await team(app, db, "benefit_reviews", "benefit_reviews", R);
     const b = await createRec(t, benefitData(t, { benefit_code: `BEN-REV-${U}`, closure_date: "2026-06-01", post_closure_followup: true, next_review_date: "2026-09-01" }));
     const done = await approveFlex(t, b.id, b.version);
@@ -417,6 +437,7 @@ describe("benefit review uniqueness and the seeded link trigger", () => {
       review_outcome: "OnTrack",
       realized_value: 10000,
       next_review_date: "2026-12-01",
+      linkage_source: "direct", project_ref: t.projectId, responsible_user: r.entry.user.id, due_date: "2027-01-31",
     };
     const review = await r.entry.api.call("post", recPath("benefit_reviews"), { site_id: t.site.id, data: reviewData });
     expect(review.status, JSON.stringify(review.body)).toBe(201);
@@ -477,7 +498,7 @@ describe("pmo settings (type owned by #3865)", () => {
     );
     expect(on.status, JSON.stringify(on.body)).toBe(200);
     try {
-      const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+      const t = await benefitTeam("benefits_realization", "benefits_realization");
       const draft = await createRec(t, benefitData(t, { benefit_code: `BEN-PLAN-${U}` }));
       const submitted = await post(t.entry.api, "benefits_realization", draft.id, "submit", draft.version);
       expect(submitted.status, JSON.stringify(submitted.body)).toBe(422);

@@ -2370,6 +2370,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/companies/:id/onboarding/:item'],
   // The BI feed and OData patterns with the other parameter name (the routes themselves are listed with masked-fields above).
   ['get', '/bi/datasets/:x'],
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
+  // Content library (migration 9928): settings, search and the save door.
+  ['get', '/pmo-register-templates/content/settings'],
+  ['put', '/pmo-register-templates/content/settings'],
+  ['get', '/pmo-register-templates/content'],
+  ['post', '/pmo-register-templates/content'],
   // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
   ['post', '/client-errors'],
   ['get', '/settings/coverage'],
