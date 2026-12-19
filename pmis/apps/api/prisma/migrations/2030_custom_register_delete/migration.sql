@@ -88,6 +88,27 @@ CREATE POLICY register_delete_definer_select ON public.register_definitions FOR 
 DROP POLICY IF EXISTS register_delete_definer_select ON public.import_batches;
 CREATE POLICY register_delete_definer_select ON public.import_batches FOR SELECT TO pmis_definer USING (true);
 
+-- Role rename (8853/8856): after the rename the door is owned by sham_definer (REASSIGN OWNED
+-- pmis_definer -> sham_definer), and a policy or grant naming only pmis_definer does not reach it
+-- (membership runs sham_definer -> pmis_definer, not the reverse; API CI third proof: the template
+-- row still survived). Where sham_definer already exists, give it the same grants and policies.
+DO $$
+DECLARE tbl text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT DELETE ON public.register_record_locks, public.register_records, public.template_versions, public.template_definitions, public.register_definitions, public.matrix_cells TO sham_definer';
+    EXECUTE 'GRANT SELECT ON public.register_record_locks, public.register_records, public.template_versions, public.template_definitions, public.register_definitions, public.matrix_cells, public.import_batches TO sham_definer';
+    FOREACH tbl IN ARRAY ARRAY['register_record_locks','register_records','template_versions','template_definitions','matrix_cells','register_definitions'] LOOP
+      EXECUTE format('DROP POLICY IF EXISTS register_delete_sham_definer ON public.%I', tbl);
+      EXECUTE format('CREATE POLICY register_delete_sham_definer ON public.%I FOR DELETE TO sham_definer USING (true)', tbl);
+      EXECUTE format('DROP POLICY IF EXISTS register_delete_sham_definer_select ON public.%I', tbl);
+      EXECUTE format('CREATE POLICY register_delete_sham_definer_select ON public.%I FOR SELECT TO sham_definer USING (true)', tbl);
+    END LOOP;
+    EXECUTE 'DROP POLICY IF EXISTS register_delete_sham_definer_select ON public.import_batches';
+    EXECUTE 'CREATE POLICY register_delete_sham_definer_select ON public.import_batches FOR SELECT TO sham_definer USING (true)';
+  END IF;
+END $$;
+
 DO $$
 BEGIN
   ALTER FUNCTION admin_register_delete(text, text, integer) OWNER TO pmis_definer;
