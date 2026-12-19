@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import type { GecolOrderWarnings, HlcLegacyMigration } from '@/api/p4c';
+import type { GridPowerOrderWarnings, HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { isHidden, sectionsFor, validateRecord, visibleData } from '@/lib/registerForms';
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
@@ -138,7 +138,7 @@ describe('Q151: the GECOL order warnings (Settings)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol' });
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
-    expect(screen.getByTestId('settings-section-registers-gecol')).toHaveTextContent('GECOL order warnings');
+    expect(screen.getByTestId('settings-section-registers-grid_power')).toHaveTextContent('Grid power order warnings');
     expect(on).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('gow-step-0-1')).toHaveTextContent('Survey Date');
     const g = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id: siteIdOf(3), data: { pr_no: 'GP-T', request_date: '2026-10-05', survey_date: '2026-10-01' } } });
@@ -147,10 +147,10 @@ describe('Q151: the GECOL order warnings (Settings)', () => {
     await u.click(screen.getByTestId('gow-save'));
     await u.type(await screen.findByTestId('gow-dialog-reason'), 'GECOL team draft order');
     await u.click(screen.getByTestId('gow-dialog-submit'));
-    await waitFor(async () => expect((await api.get<GecolOrderWarnings>('/settings/gecol-order-warnings')).enabled).toBe(true));
+    await waitFor(async () => expect((await api.get<GridPowerOrderWarnings>('/settings/grid-power-order-warnings')).enabled).toBe(true));
     expect((await api.get<RegisterRecord>(`/registers/gecol/records/${g.id}`)).warnings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'gecol_order', path: '/data/survey_date', related_path: '/data/request_date' })]));
-    expect(await errCode(api.put('/settings/gecol-order-warnings', { version: 1, body: { reason: 'stale', enabled: false, chains: [], billing_after: null } }))).toBe('412:precondition_failed');
-    expect(await errCode(api.put('/settings/gecol-order-warnings', { version: 2, body: { reason: 'bad', enabled: true, chains: [['request_date', 'meter_no']], billing_after: null } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/grid-power-order-warnings', { version: 1, body: { reason: 'stale', enabled: false, chains: [], billing_after: null } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/grid-power-order-warnings', { version: 2, body: { reason: 'bad', enabled: true, chains: [['request_date', 'meter_no']], billing_after: null } }))).toBe('422:validation_failed');
   });
 });
 

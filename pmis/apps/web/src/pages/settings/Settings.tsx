@@ -41,7 +41,7 @@ import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
 import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
-import { GecolOrderWarnings } from './GecolOrderWarnings';
+import { GridPowerOrderWarnings } from './GridPowerOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
@@ -73,7 +73,7 @@ import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
-import { GecolHlcCounts } from './GecolHlcCounts';
+import { GridPowerOpticalFiberCounts } from './GridPowerOpticalFiberCounts';
 import { Lists } from './Lists';
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
@@ -240,7 +240,7 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'my-work/daily-plan': 'screens/daily-plan',
   'sla/dlp': 'security/dlp',
   'contractor-rules': 'registers/contractors',
-  'gecol-order': 'registers/gecol',
+  'grid-power-order': 'registers/grid_power',
   'register-columns': 'registers/columns',
   'mail-kinds': 'alerts/mail',
   'documents/mail': 'alerts/mail',
@@ -571,7 +571,7 @@ export function SettingsRoutes() {
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
-          <Route path="gecol" element={<GecolOrderWarnings />} />
+          <Route path="grid_power" element={<GridPowerOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="ready" element={<ReadyNotifyRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
@@ -599,7 +599,7 @@ export function SettingsRoutes() {
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
-          <Route path="counts" element={<GecolHlcCounts />} />
+          <Route path="counts" element={<GridPowerOpticalFiberCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
