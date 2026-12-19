@@ -12,3 +12,6 @@ Still remaining: a register field write door, folding list values into the catal
 
 ## Step 2 (migration 4825): register field doors
 `register_field_save`, `register_field_delete` and `register_fields_order` route to the existing admin_reg_field_* doors (right, reason, version, audit unchanged); field permissions are refused. Correction to step 1: a register field door did exist (admin_reg_field_save), only the one-model door lacked it. Not folded: list values (`field_list_values` into `list_values`) and the register field table into field_definitions; both are data moves with live readers and need the Prisma readers switched, and are left behind the view for a reviewed follow-up. Field permissions stay untouched.
+
+## Step 3 (migration 4828): list value copy
+field_lists_copy / field_lists_uncopy / field_lists_parity copy field_list_values into list_catalogues and list_values (catalogue FL plus the field id), idempotent and reversible, not run by the migration. Readers and writers still use field_list_values; they switch only after a parity run is empty. Not folded: the register_fields table into field_definitions (a different column set, 4 readers in the API and the register screens; own change).

@@ -44,3 +44,22 @@ describe('register field doors (4825)', () => {
     await expect(asNobody(`SELECT register_fields_order('hlc', ARRAY['x'], 'r')`)).rejects.toBeTruthy();
   });
 });
+
+describe('field list copy (4828)', () => {
+  it('the copy is idempotent, in parity and undone exactly; refused without an actor', async () => {
+    const { makeAdmin } = await import('./helpers');
+    const admin = (await makeAdmin(db)).id;
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin]);
+    const total = await n(`SELECT count(*) AS n FROM field_list_values`);
+    expect(Number((await db.query(`SELECT field_lists_copy() AS n`)).rows[0].n)).toBe(total);
+    expect(Number((await db.query(`SELECT field_lists_copy() AS n`)).rows[0].n)).toBe(0);
+    expect((await db.query(`SELECT * FROM field_lists_parity()`)).rows).toEqual([]);
+    expect(Number((await db.query(`SELECT field_lists_uncopy() AS n`)).rows[0].n)).toBe(total);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await expect(db.query(`SELECT field_lists_copy()`)).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
