@@ -12,7 +12,6 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
-import { applyContext, jobContext } from '../common/context';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
@@ -1073,21 +1072,6 @@ export class ExternalIntegrationsService {
       } catch {
         counts.pull_error = (counts.pull_error ?? 0) + 1;
       }
-    }
-  }
-
-  /**
-   * The stored secret is one JSON envelope so the webhook URL and the inbound credentials both stay
-   * encrypted in the single secret slot (never returned): {"webhook_url", "bot_token?", "signing_secret?"}.
-   */
-  private secretEnvelope(raw: string | null): Json {
-    if (!raw) throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-      return parsed as Json;
-    } catch {
-      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
     }
   }
 
