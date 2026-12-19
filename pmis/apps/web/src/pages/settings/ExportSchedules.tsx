@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
-import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, useTestSendExportSchedule, useTransferExportSchedule, type ExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
+import { searchDeliveryCandidates, useDeleteExportSchedule, useDeleteScheduleDelivery, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSaveScheduleDelivery, useScheduleDelivery, useScheduleDeliveryLog, useSetExportUnattended, useTestScheduleDelivery, useTestSendExportSchedule, useTransferExportSchedule, type DeliveryRecipient, type ExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
 import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,6 +18,82 @@ const toBody = (s: ExportSchedule, patch: Partial<ExportScheduleInput>): ExportS
   ...(s.cadence === 'weekly' ? { weekday: s.weekday } : {}), ...(s.cadence === 'monthly' ? { day_of_month: s.day_of_month } : {}),
   ...patch,
 });
+
+
+/** DIRECT-ACT-46 (9994): delivery section inside the schedule form — one unified recipient list, enable/format, real test delivery, results log, delete. No push secret field: it stays sealed in central notification settings. */
+function DeliveryPanel({ scheduleId }: { scheduleId: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useScheduleDelivery(scheduleId);
+  const log = useScheduleDeliveryLog(scheduleId);
+  const saveD = useSaveScheduleDelivery();
+  const delD = useDeleteScheduleDelivery();
+  const testD = useTestScheduleDelivery();
+  const [recipients, setRecipients] = useState<DeliveryRecipient[]>([]);
+  const [enabled, setEnabled] = useState(true);
+  const [format, setFormat] = useState('xlsx');
+  const [push, setPush] = useState(false);
+  const [email, setEmail] = useState('');
+  const [candQ, setCandQ] = useState('');
+  const [cands, setCands] = useState<{ user_id: string; display_name: string }[]>([]);
+  useEffect(() => { if (q.data) { setRecipients(q.data.recipients ?? []); setEnabled(q.data.enabled !== false); setFormat(q.data.format ?? 'xlsx'); setPush(q.data.push === true); } }, [q.data]);
+  const addEmail = () => { const a = email.trim().toLowerCase(); if (a && !recipients.some((r) => r.kind === 'email' && r.address === a)) setRecipients([...recipients, { kind: 'email', address: a }]); setEmail(''); };
+  const search = () => { void searchDeliveryCandidates(scheduleId, candQ.trim()).then(setCands).catch(() => setCands([])); };
+  return (
+    <div className="space-y-2 rounded border border-line p-3" data-testid="es-delivery">
+      <div className="font-semibold">{t('exportSchedules.delivery_title')}</div>
+      <p className="text-mute">{t('exportSchedules.delivery_note')}</p>
+      <Switch label={t('exportSchedules.delivery_enabled')} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} data-testid="es-delivery-enabled" />
+      <Switch label={t('exportSchedules.delivery_push')} checked={push} onChange={(e) => setPush(e.target.checked)} data-testid="es-delivery-push" />
+      <label className="flex items-center gap-2">{t('exportSchedules.delivery_format')}
+        <select className="input" value={format} onChange={(e) => setFormat(e.target.value)} data-testid="es-delivery-format">
+          <option value="xlsx">xlsx</option><option value="pdf">PDF</option><option value="csv">CSV</option>
+        </select>
+      </label>
+      <ul className="space-y-1" data-testid="es-delivery-recipients">
+        {recipients.map((r, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <span>{r.kind === 'email' ? `${t('exportSchedules.delivery_kind_email')}: ${r.address}` : `${t('exportSchedules.delivery_kind_push')}: ${r.user_id}`}</span>
+            <button type="button" className="btn" data-testid={`es-delivery-remove-${i}`} onClick={() => setRecipients(recipients.filter((_, j) => j !== i))}>{t('common.remove')}</button>
+          </li>
+        ))}
+        {recipients.length === 0 && <li className="text-mute">{t('exportSchedules.delivery_none')}</li>}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('exportSchedules.delivery_email_hint')} data-testid="es-delivery-email" aria-label={t('exportSchedules.delivery_kind_email')} />
+        <button type="button" className="btn" onClick={addEmail} data-testid="es-delivery-add-email">{t('exportSchedules.delivery_add_email')}</button>
+        <input className="input" value={candQ} onChange={(e) => setCandQ(e.target.value)} placeholder={t('exportSchedules.delivery_user_hint')} data-testid="es-delivery-user-q" aria-label={t('exportSchedules.delivery_kind_push')} />
+        <button type="button" className="btn" onClick={search} data-testid="es-delivery-user-search">{t('exportSchedules.delivery_search_user')}</button>
+      </div>
+      {cands.length > 0 && (
+        <ul className="space-y-1" data-testid="es-delivery-candidates">
+          {cands.map((c) => (
+            <li key={c.user_id}><button type="button" className="btn" data-testid={`es-delivery-cand-${c.user_id}`}
+              onClick={() => { if (!recipients.some((r) => r.kind === 'push' && r.user_id === c.user_id)) setRecipients([...recipients, { kind: 'push', user_id: c.user_id }]); }}>{c.display_name}</button></li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" disabled={saveD.isPending} data-testid="es-delivery-save"
+          onClick={() => saveD.mutate({ id: scheduleId, recipients, enabled, format, push }, { onSuccess: () => toast(t('exportSchedules.delivery_saved')) })}>{t('exportSchedules.delivery_save')}</button>
+        <button type="button" className="btn" disabled={testD.isPending} data-testid="es-delivery-test"
+          onClick={() => testD.mutate(scheduleId, { onSuccess: (r) => toast(t('exportSchedules.delivery_test_done', { count: r.results.length })) })}>{t('exportSchedules.delivery_test')}</button>
+        <button type="button" className="btn" disabled={delD.isPending} data-testid="es-delivery-delete"
+          onClick={() => { if (window.confirm(t('exportSchedules.delivery_delete_confirm'))) delD.mutate(scheduleId, { onSuccess: () => { setRecipients([]); toast(t('exportSchedules.delivery_deleted')); } }); }}>{t('exportSchedules.delivery_delete')}</button>
+      </div>
+      {(saveD.error || testD.error || delD.error) && <p className="text-bad">{errText(saveD.error ?? testD.error ?? delD.error, t)}</p>}
+      {testD.data && <p className="text-sm" data-testid="es-delivery-test-results">{testD.data.results.map((r) => `${r.recipient_masked}: ${r.status}`).join(' · ')}</p>}
+      <div className="font-semibold">{t('exportSchedules.delivery_log')}</div>
+      {(log.data ?? []).length === 0 ? <p className="text-mute">{t('exportSchedules.delivery_log_none')}</p> : (
+        <table className="w-full text-sm" data-testid="es-delivery-log">
+          <tbody>{(log.data ?? []).map((r) => (
+            <tr key={r.id}><td>{new Date(r.started_at).toLocaleString()}</td><td>{r.trigger}</td><td>{r.channel}</td><td>{r.recipient_masked}</td><td>{r.status}{r.reason_code ? ` (${r.reason_code})` : ''}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
 
 /**
  * Settings > Data > Scheduled export (contract 0.15.99, 0.15.584). The caller's own recurring exports. A due schedule starts when the owner next opens Exports,
@@ -210,6 +286,7 @@ export function ExportSchedulesScreen() {
           </div>
           {testSend.error && <p className="text-bad" data-testid="es-test-error">{errText(testSend.error, t)}</p>}
           {testSend.data && <p className="text-sm" data-testid="es-test-ok">{t('exportSchedules.test_sent', { job: testSend.data.job_id ?? '-' })}</p>}
+          {f.id && <DeliveryPanel scheduleId={f.id} />}
           {f.id && (
             <div className="space-y-2 rounded border border-line p-3" data-testid="es-transfer">
               <div className="font-semibold">{t('exportSchedules.transfer_title')}</div>

@@ -54,6 +54,29 @@ export class ExportsController {
     return this.schedules.saveDelivery(auth, id, body);
   }
 
+  /** DIRECT-ACT-46 (9994): delete delivery settings, results log, scoped candidates, real test delivery. */
+  @Delete('schedules/:id/delivery')
+  deleteDelivery(@Param('id') id: string) {
+    return this.schedules.deleteDelivery(id);
+  }
+
+  @Get('schedules/:id/delivery/log')
+  deliveryLog(@Param('id') id: string, @Query() q: Record<string, unknown>) {
+    return this.schedules.deliveryLog(id, q);
+  }
+
+  @Get('schedules/:id/delivery/candidates')
+  deliveryCandidates(@Param('id') id: string, @Query('q') q?: string) {
+    return this.schedules.deliveryCandidates(id, q);
+  }
+
+  @ExportAction()
+  @Post('schedules/:id/delivery/test-send')
+  @HttpCode(202)
+  testDelivery(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.schedules.testDelivery(auth, id, body, (go) => { res.once('finish', go); });
+  }
+
   /** The system switch for unattended scheduled exports (0659): read by every signed-in user, changed by a System Admin (reason, If-Match). */
   @Get('unattended')
   async unattended(@Res({ passthrough: true }) res: Response) {

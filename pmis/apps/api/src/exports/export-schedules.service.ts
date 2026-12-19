@@ -12,13 +12,22 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { MasterExportService, type ExportNotify } from './master-export.service';
 
+const recipientSchema = z.union([
+  z.object({ kind: z.literal('email'), address: z.string().trim().toLowerCase().max(254) }).strict(),
+  z.object({ kind: z.literal('push'), user_id: z.string().uuid() }).strict(),
+]);
 const deliverySchema = z.object({
-  emails: z.array(z.string().trim().toLowerCase().max(254)).max(20).optional(),
-  user_ids: z.array(z.string().uuid()).max(20).optional(),
+  emails: z.array(z.string().trim().toLowerCase().max(254)).max(100).optional(),
+  user_ids: z.array(z.string().uuid()).max(100).optional(),
   push: z.boolean().optional(),
+  // DIRECT-ACT-46 (9994): one unified recipient list, enable switch and format.
+  recipients: z.array(recipientSchema).max(500).optional(),
+  enabled: z.boolean().optional(),
+  format: z.enum(['xlsx', 'pdf', 'csv']).optional(),
 }).strict();
 
-interface Delivery { emails: string[]; user_ids: string[]; push: boolean }
+interface Delivery { emails: string[]; user_ids: string[]; push: boolean; enabled?: boolean; format?: string }
+type DeliveryRecipient = z.infer<typeof recipientSchema>;
 type Deliveries = Record<string, Delivery>;
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
@@ -112,22 +121,97 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
-  /** PUT /exports/schedules/:id/delivery: who else a finished schedule is delivered to (FT-16, migration 4251). Own schedules only. */
+  /** PUT /exports/schedules/:id/delivery: unified recipients + enable/format (DIRECT-ACT-46, 9994); legacy emails/user_ids still accepted and unified. Own schedules only. */
   async saveDelivery(auth: AuthContext, scheduleId: string, raw: unknown): Promise<Record<string, unknown>> {
     void auth;
     const u = parse(z.string().uuid(), scheduleId);
     const b = parse(deliverySchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(Prisma.sql`
-      SELECT export_schedule_delivery_save(${u}::uuid, ${b.emails ?? []}::text[], ${b.user_ids ?? []}::uuid[], ${b.push ?? false}::boolean) AS j`);
-    return (r[0]?.j ?? { schedule_id: u, emails: [], user_ids: [], push: false }) as Record<string, unknown>;
+    const recipients: DeliveryRecipient[] = b.recipients ?? [
+      ...(b.emails ?? []).map((address) => ({ kind: 'email' as const, address })),
+      ...(b.user_ids ?? []).map((user_id) => ({ kind: 'push' as const, user_id })),
+    ];
+    const push = b.push ?? recipients.some((r) => r.kind === 'push');
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_save2(${u}::uuid, ${JSON.stringify(recipients)}::jsonb, ${b.enabled ?? true}::boolean, ${b.format ?? 'xlsx'}::text, ${push}::boolean) AS j`);
+    return r[0]!.j;
   }
 
-  /** GET /exports/schedules/:id/delivery. */
+  /** GET /exports/schedules/:id/delivery (9994 unified shape, legacy fields kept). */
   async getDelivery(auth: AuthContext, scheduleId: string): Promise<Record<string, unknown>> {
     void auth;
     const u = parse(z.string().uuid(), scheduleId);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(Prisma.sql`SELECT export_schedule_delivery_get(${u}::uuid) AS j`);
-    return (r[0]?.j ?? { schedule_id: u, emails: [], user_ids: [], push: false }) as Record<string, unknown>;
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT export_schedule_delivery_json2(${u}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
+  /** DELETE /exports/schedules/:id/delivery (9994): clear delivery settings only; schedule and log stay. Idempotent. */
+  async deleteDelivery(scheduleId: string): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT export_schedule_delivery_delete(${u}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /exports/schedules/:id/delivery/log (9994): per-recipient results, masked, newest first. */
+  async deliveryLog(scheduleId: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const status = typeof q.status === 'string' && ['queued', 'sent', 'failed', 'skipped'].includes(q.status) ? q.status : null;
+    const channel = typeof q.channel === 'string' && ['email', 'push'].includes(q.channel) ? q.channel : null;
+    const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
+    const offset = Math.max(0, Number(q.offset) || 0);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_log_json(${u}::uuid, ${status}::text, ${channel}::text, ${limit}::int, ${offset}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /exports/schedules/:id/delivery/candidates?q= (9994): scoped push-user search, id + name only. */
+  async deliveryCandidates(scheduleId: string, q: string | undefined): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT export_schedule_delivery_candidates(${u}::uuid, ${q ?? ''}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  private async recordDeliveryLog(scheduleId: string, runId: string | null, trigger: 'scheduled' | 'test',
+    channel: 'email' | 'push', kind: 'email' | 'push', value: string,
+    status: 'queued' | 'sent' | 'failed' | 'skipped', reason: string | null, detail: string | null): Promise<Record<string, unknown> | null> {
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT export_schedule_delivery_log_record(${scheduleId}::uuid, ${runId}::uuid, ${trigger}::text, ${channel}::text,
+          ${kind}::text, ${value}::text, ${status}::text, ${reason}::text, ${detail}::text) AS j`);
+      return r[0]!.j;
+    } catch { return null; }
+  }
+
+  /** POST /exports/schedules/:id/delivery/test-send (9994): the real delivery path now, trigger=test, per-recipient results + log rows; the schedule itself is not moved. */
+  async testDelivery(auth: AuthContext, scheduleId: string, raw: unknown, onStarted: (go: () => void) => void): Promise<Record<string, unknown>> {
+    const u = parse(z.string().uuid(), scheduleId);
+    const b = parse(z.object({ idempotency_key: z.string().trim().min(1).max(120).optional() }).strict(), raw ?? {});
+    const items = (await this.list()).items as ScheduleRow[];
+    const s = items.find((i) => i.id === u);
+    if (!s) throw new ProblemException(404, 'not_found', { detail: 'Schedule not found.' });
+    const d = await this.getDelivery(auth, u) as unknown as Delivery & { recipients: DeliveryRecipient[] };
+    const recipients = d.recipients ?? [];
+    if (d.enabled === false || recipients.length === 0) {
+      const results = [];
+      for (const r of recipients) {
+        const row = await this.recordDeliveryLog(u, null, 'test', r.kind === 'push' ? 'push' : 'email', r.kind,
+          r.kind === 'email' ? r.address : r.user_id, 'skipped', 'delivery_not_enabled', 'Delivery is off or has no recipients.');
+        if (row) results.push(row);
+      }
+      return { job_id: null, trigger: 'test', results, status: 'skipped', reason_code: 'delivery_not_enabled' };
+    }
+    const notify: ExportNotify = { name: `Test: ${s.name}`, scheduleId: s.id, mail: false,
+      emails: d.emails ?? [], user_ids: d.user_ids ?? [], push: d.push === true };
+    const key = b.idempotency_key ?? `test-delivery-${u}-${randomUUID()}`;
+    const started = await this.exports.start(auth, bodyOf(s.spec), key, onStarted, notify);
+    const jobId = started?.id ? String(started.id) : null;
+    const results = [];
+    for (const r of recipients) {
+      const row = await this.recordDeliveryLog(u, jobId, 'test', r.kind === 'push' && d.push ? 'push' : 'email', r.kind,
+        r.kind === 'email' ? r.address : r.user_id, 'queued', null, null);
+      if (row) results.push(row);
+    }
+    return { job_id: jobId, trigger: 'test', results };
   }
 
   /** The delivery lists of the caller, keyed by schedule id. Empty when the caller has none; never throws. */
@@ -142,7 +226,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
 
   /** The notify of a due schedule: the owner mail when `mail` is on, plus the delivery list when one is set. */
   private notifyFor(s: { id: string; name: string; mail?: boolean }, all: Deliveries): ExportNotify | undefined {
-    const d = all[s.id];
+    const d = all[s.id]?.enabled === false ? undefined : all[s.id];
     if (!s.mail && !d) return { name: s.name, scheduleId: s.id, mail: false };
     return { name: s.name, scheduleId: s.id, mail: s.mail === true, emails: d?.emails ?? [], user_ids: d?.user_ids ?? [], push: d?.push ?? false };
   }

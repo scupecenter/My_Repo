@@ -53,4 +53,40 @@ describe('export schedule delivery', () => {
     const missing = await owner.api.call('put', '/exports/schedules/00000000-0000-0000-0000-000000000000/delivery', { emails: [], user_ids: [], push: false });
     expect(missing.status).toBe(404);
   });
+
+  it('DIRECT-ACT-46 (9994): unified recipients, enable/format, test delivery log, delete, isolation', async () => {
+    const owner = await actor(app, db, { level: 'entry', regions: [5] });
+    const saved = await owner.api.call('put', '/exports/schedules', { name: 'ACT-46 test', cadence: 'daily', spec: {} });
+    const id = (saved.body.items as { id: string; name: string }[]).find((x) => x.name === 'ACT-46 test')!.id;
+    const set = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
+      recipients: [{ kind: 'email', address: 'Ops@Example.com' }, { kind: 'email', address: 'ops@example.com' }],
+      enabled: true, format: 'pdf', push: false,
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.recipients).toEqual([{ kind: 'email', address: 'ops@example.com' }]);
+    expect(set.body.format).toBe('pdf');
+    const badPush = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
+      recipients: [{ kind: 'push', user_id: '00000000-0000-0000-0000-000000000000' }], enabled: true, format: 'xlsx', push: true,
+    });
+    expect(badPush.status).toBe(422);
+    const tested = await owner.api.call('post', `/exports/schedules/${id}/delivery/test-send`, {});
+    expect(tested.status).toBe(202);
+    expect(tested.body.trigger).toBe('test');
+    expect(tested.body.results).toHaveLength(1);
+    expect(tested.body.results[0].recipient_masked).toBe('o***@example.com');
+    const log = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
+    expect(log.status).toBe(200);
+    expect(log.body.items.some((r: { trigger: string }) => r.trigger === 'test')).toBe(true);
+    expect(JSON.stringify(log.body)).not.toContain('ops@example.com');
+    const stranger = await actor(app, db, { level: 'entry', regions: [5] });
+    const foreignLog = await stranger.api.call('get', `/exports/schedules/${id}/delivery/log`);
+    expect(foreignLog.body.items).toEqual([]);
+    const deleted = await owner.api.call('delete', `/exports/schedules/${id}/delivery`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    const after = await owner.api.call('get', `/exports/schedules/${id}/delivery`);
+    expect(after.body.recipients).toEqual([]);
+    const logAfter = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
+    expect(logAfter.body.items.length).toBeGreaterThan(0);
+  });
 });
