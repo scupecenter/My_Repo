@@ -24648,10 +24648,13 @@ export interface paths {
         /**
          * Test a package file without installing it (FT-32)
          * @description 0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
-         *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over the
-         *     canonical payload and the Ed25519 vendor signature over every field except the signature
-         *     itself are verified offline against the vendor public key (refused while the release
-         *     placeholder key is in place); nothing is installed and no code from the file is ever executed.
+         *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
+         *     every field except checksum and signature and the Ed25519 vendor signature over every
+         *     field except the signature itself (checksum included) are verified offline against the
+         *     one vendor public key entered and enabled in Settings (license.vendor_key, read through
+         *     activation_setting_json; no server-environment or server-file fallback, refused while it
+         *     is absent, disabled, wiped or a placeholder, installed packages keep working); nothing
+         *     is installed and no code from the file is ever executed.
          */
         post: operations["testMarketplacePackage"];
         delete?: never;

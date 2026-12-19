@@ -3,8 +3,9 @@
 // Ed25519 key (the same key pair as signed updates and licenses, see
 // generate-update-key.sh and sign-license.mjs). Run on the vendor's offline machine
 // only: the private key is read here and nowhere else, never committed and never
-// shipped to a client. Clients verify offline with the embedded public key
-// (Settings > Screens > App Marketplace > Install from file; migration 12423).
+// shipped to a client. Clients verify offline with the one vendor public key entered
+// and enabled in Settings (license.vendor_key; Settings > Screens > App Marketplace >
+// Install from file; migration 12423) - there is no embedded or server-file key.
 //
 // Usage:
 //   node sign-marketplace-package.mjs --private-key /secure/offline/sham-update-signing-key.pem \

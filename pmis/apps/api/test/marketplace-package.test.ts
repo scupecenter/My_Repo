@@ -50,8 +50,20 @@ describe('marketplace package file', () => {
     const stranger = generateKeyPairSync('ed25519');
     expect(() => parse(signed({}, stranger.privateKey))).toThrow(/signature does not verify/);
   });
-  it('refuses every package while no vendor public key is installed (fail closed)', () => {
-    expect(() => parse(signed(), null)).toThrow(/No vendor public key/);
+  it('refuses every package while no Settings vendor key is enabled (fail closed)', () => {
+    expect(() => parse(signed(), null)).toThrow(/No enabled vendor public key/);
+    expect(() => parse(signed(), '-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_VENDOR_KEY\n-----END PUBLIC KEY-----'))
+      .toThrow(/No enabled vendor public key/);
+    const priv = vendor.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    expect(() => parse(signed(), priv)).toThrow(/No enabled vendor public key/);
+  });
+  it('refuses tampered metadata even when the checksum is recomputed', () => {
+    const pkg = signed();
+    const { signature, checksum: _old, ...rest } = pkg;
+    void _old;
+    const tampered = { ...rest, version: '9.9.9', name_en: 'Not French' };
+    const rechecksummed = { ...tampered, checksum: packageChecksum(tampered), signature };
+    expect(() => parse(rechecksummed)).toThrow(/signature does not verify/);
   });
   it('refuses a pack that would replace a built-in language, a dangerous key, or unbalanced placeholders', () => {
     const builtin = signed({ payload: { code: 'ar', name: 'Arabic', dir: 'rtl', translations: { 'nav.home': 'x' } } });

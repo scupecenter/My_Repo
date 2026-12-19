@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { MODULES } from '../permissions/catalogue';
-import { canonicalJson, loadVendorPublicKey } from '../sales-readiness/signed-license';
+import { canonicalJson, publicKeyFingerprint } from '../sales-readiness/signed-license';
 
 type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';
 /** on: live for everyone; restricted: live but grants limit who may use it; off: not live. */
@@ -329,10 +329,45 @@ export class MarketplaceService {
     return rows[0]!.j;
   }
 
+  /** The one vendor public key: entered and enabled in Settings as license.vendor_key
+   * (activation), read through activation_setting_json - the same key signed-license
+   * verification uses. No server-environment or server-file fallback: absent, disabled,
+   * wiped or placeholder refuses new packages fail-closed while installed packages keep
+   * working (list/enable/wipe/translations never read the key). The existence guard keeps
+   * this carrier safe before the activation settings door lands: a missing door is a
+   * clean refusal, never a transaction-aborting error. A trusted_key_fingerprint entered
+   * in the signed-update trust settings must match, exactly as on the license path. */
+  private async vendorKeyPem(): Promise<string | null> {
+    const door = await this.door.queryRows<{ ok: boolean }[]>`
+      SELECT to_regprocedure('public.activation_setting_json(text)') IS NOT NULL AS ok`;
+    if (!door[0]?.ok) return null;
+    const rows = await this.door.queryRows<
+      { j: { value?: { enabled?: unknown; public_key_pem?: unknown } } }[]>(
+      Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`);
+    const value = rows[0]?.j?.value;
+    const pem = value?.enabled === true && typeof value.public_key_pem === 'string'
+      ? value.public_key_pem.trim() : '';
+    if (!pem || pem.includes('PRIVATE KEY') || pem.includes('REPLACE_WITH')) return null;
+    try {
+      if (createPublicKey(pem).asymmetricKeyType !== 'ed25519') return null;
+    } catch { return null; }
+    const trustDoor = await this.door.queryRows<{ ok: boolean }[]>`
+      SELECT to_regprocedure('public.sales_update_trust_settings_state()') IS NOT NULL AS ok`;
+    if (trustDoor[0]?.ok) {
+      const trust = await this.door.queryRows<
+        { j: { settings?: { trusted_key_fingerprint?: unknown } } }[]>`
+        SELECT sales_update_trust_settings_state() AS j`;
+      const trusted = typeof trust[0]?.j?.settings?.trusted_key_fingerprint === 'string'
+        ? trust[0].j.settings.trusted_key_fingerprint.trim().toLowerCase() : '';
+      if (trusted && trusted !== publicKeyFingerprint(pem)) return null;
+    }
+    return pem;
+  }
+
   /** POST /settings/marketplace/packages/test - verify a package file without installing it. */
   async testPackage(file: { buffer: Buffer; size: number } | undefined) {
     await this.requireSystemAdmin();
-    const pkg = parsePackage(file);
+    const pkg = parsePackage(file, await this.vendorKeyPem());
     const existing = (await this.packages()).items.find((x) => x.key === pkg.key);
     return { ok: true, key: pkg.key, kind: pkg.kind, name_en: pkg.name_en, name_ar: pkg.name_ar, version: pkg.version,
       already_installed: Boolean(existing), detail: existing ? 'Valid package; it is already installed and installing replaces it.' : 'Valid package; ready to install.' };
@@ -342,7 +377,7 @@ export class MarketplaceService {
   async installPackage(file: { buffer: Buffer; size: number } | undefined, raw: unknown) {
     await this.requireSystemAdmin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    const pkg = parsePackage(file);
+    const pkg = parsePackage(file, await this.vendorKeyPem());
     const reg = await this.packages();
     const existing = reg.items.find((x) => x.key === pkg.key);
     let registerKey: string | null = existing?.register_key ?? null;
@@ -457,14 +492,16 @@ export function packageChecksum(unsigned: Record<string, unknown>): string {
  * Parse and verify an uploaded package file. No code in a package is ever executed.
  * The SHA-256 checksum is integrity only - anyone can recompute it after tampering - so
  * source authenticity is the Ed25519 signature over the canonical JSON of every field
- * except the signature itself (checksum included), verified offline against the same
- * vendor public key as signed licenses and updates. While the release placeholder key
- * is in place there is no key to verify against and every package is refused (fail
- * closed for new installs, never a kill-switch for packages already installed).
+ * except the signature itself (checksum included), verified offline against the one
+ * vendor public key entered and enabled in Settings (license.vendor_key, passed in by
+ * the caller from activation_setting_json - the same key as signed licenses; there is
+ * no server-environment or server-file fallback). While no such key is enabled there
+ * is nothing to verify against and every new package is refused (fail closed for new
+ * installs, never a kill-switch for packages already installed).
  */
 export function parsePackage(
   file: { buffer: Buffer; size: number } | undefined,
-  publicKeyPem: string | null = loadVendorPublicKey(),
+  publicKeyPem: string | null,
 ) {
   if (!file?.buffer?.length) throw new ProblemException(422, 'validation_failed', { detail: 'Choose a package file (.json).' });
   if (file.size > 5 * 1024 * 1024) throw new ProblemException(413, 'validation_failed', { detail: 'The package file is larger than 5 MB.' });
@@ -480,9 +517,9 @@ export function parsePackage(
   if (packageChecksum(unsigned) !== pkg.checksum) {
     throw new ProblemException(422, 'validation_failed', { detail: 'The package checksum does not match the package; the file was refused.' });
   }
-  if (!publicKeyPem) {
+  if (!publicKeyPem || publicKeyPem.includes('PRIVATE KEY') || publicKeyPem.includes('REPLACE_WITH')) {
     throw new ProblemException(422, 'validation_failed', {
-      detail: 'No vendor public key is installed yet, so the package signature cannot be verified; the file was refused. Packages already installed keep working.',
+      detail: 'No enabled vendor public key is entered in Settings (license.vendor_key), so the package signature cannot be verified; the file was refused. Packages already installed keep working.',
     });
   }
   const signatureBytes = Buffer.from(pkg.signature, 'base64');
