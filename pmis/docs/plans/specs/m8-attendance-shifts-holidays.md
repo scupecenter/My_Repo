@@ -1,6 +1,6 @@
 # M8 Attendance: shifts and the holiday calendar
 
-Status: built (draft PR, stacked on M4). Migration 4906, contract 0.15.2250, mirror `db/sql/4906_attendance_shifts_holidays.sql`. Default behaviour is unchanged while the module is OFF.
+Status: built (PR #1989). Migration 9417, contract 0.15.9417, mirror `db/sql/9417_attendance_shifts_holidays.sql`. Default behaviour is unchanged while the module is OFF.
 
 ## What it adds
 - Shifts get a name in English and Arabic (`name_en`, `name_ar`, at most 60 characters each). A shift that ends before it starts is an overnight shift.
