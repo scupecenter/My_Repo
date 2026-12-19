@@ -1,5 +1,5 @@
+import { makeSetParams } from "@/lib/searchParams";
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
-import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
@@ -34,6 +34,7 @@ import type { ColDef } from '@/lib/tablePrefs';
 import { EmptyState, NoResults } from '@/components/States';
 import { MiniRail } from '@/components/Pipeline';
 import { SiteMap } from '@/components/SiteMap';
+import { GisNetworkPanel } from '@/components/GisNetworkPanel';
 import { SitesWideBatch } from '@/components/SitesWideBatch';
 import { SitesBoard, SWIMLANES, type Swimlane } from '@/components/SitesBoard';
 import { SitesCalendar } from '@/components/SitesCalendar';
@@ -51,7 +52,11 @@ const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code',
 const F_KEYS = ['q', 'region_id', 'scenario', 'overall_status', 'stage_code'] as const;
 // P10: what a saved view of the Site Register keeps (the filters of the URL, the quick filter included).
 const VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '', bucket: '' };
+/** REN-1d: a saved view of the Site list also keeps how it is shown: the board, map, timeline or calendar layout, the board swimlane and the calendar date column. */
+const BOARD_LAYOUTS = ['board', 'map', 'timeline', 'calendar'];
+const SHOW_EMPTY = { layout: '', lane: '', calf: '' };
 // 0.15.49: what a saved view of a Site Master menu (screen site360-<menu>) keeps: the quick filters, the Site IDs, the layout (list or wide = ?layout=grid) and the tree.
+// 0.15.49: what a saved view of a Site Master menu (screen site-master-<menu>) keeps: the quick filters, the Site IDs, the layout (list or wide = ?layout=grid) and the tree.
 const MENU_VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', site_codes: '', layout: '' };
 // ExportColumnCode values (stable codes of the `sites` part).
 const SITE_COLUMNS: SitesExportColumnCode[] = ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'];
@@ -110,7 +115,7 @@ export function Sites() {
   const gridFiltered = gridPages[0]?.filtered;
   const gridRows = gridPages.flatMap((p) => p.rows);
   // Stable identity per fetched page: SiteMasterGrid reports its selection from an effect keyed on `rows`, so a new array on every render loops forever.
-  const grid360Rows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gridWideRows = useMemo(() => gridRows.map((r) => ({ id: r.site_id, site_code: r.site_code, row_no: r.row_no, values: r.values, cells: r.cells })), [gridRowsQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [siteIdsDraft, setSiteIdsDraft] = useState(() => (sp.get('site_code') ?? '').split(',').join('\n'));
   const applySiteIds = () => {
     const codes = siteIdsDraft.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
@@ -151,7 +156,7 @@ export function Sites() {
   const [srcCell, setSrcCell] = useState<{ siteId: string; siteCode: string; ord: number } | null>(null);
   const sel = sp.get('sel') ?? '';
   const activeFilters = Object.values(f).filter(Boolean).length + (bucket ? 1 : 0) + (coordinates ? 1 : 0) + (locks ? 1 : 0) + (gaps ? 1 : 0) + (advTree ? 1 : 0) + (dashStatus ? 1 : 0) + (reached ? 1 : 0) + (cluster ? 1 : 0);
-  const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof typeof f) => (v: string) => setParams({ [k]: v, sel: '' });
   // One View menu replaces the row of layout buttons (list, wide table, grid, board, map); the choice is kept per user on the server.
   const viewOptions: ViewOption[] = [
@@ -228,7 +233,7 @@ export function Sites() {
   useEffect(() => { if (menuList && moreRows && !fetchingRows && v.end >= mRows.length - 20) void nextRows(); }, [menuList, moreRows, fetchingRows, v.end, mRows.length, nextRows]);
   const scroller = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
-  const scrollKey = `pmis.scroll.sites.${stream || 'ALL'}`;
+  const scrollKey = `sham.scroll.sites.${stream || 'ALL'}`;
   useLayoutEffect(() => { // back from a site: the list comes back where it was
     const el = scroller.current;
     if (!el || restored.current || !nRows) return;
@@ -242,7 +247,6 @@ export function Sites() {
   const label = (id: string) => (mCol(id) ? bareHeader(mCol(id)!) : LABEL[id] ? t(LABEL[id]) : id);
   const hint = (id: string) => { const c = mCol(id); return c ? [c.group_top, c.group_mid].filter(Boolean).join(' / ') || undefined : undefined; };
   const cols = tbl.cols, W = totalWidth(cols, true);
-  const cm = useCardMode(menuList ? 'sites-menu' : real ? 'sites-stream' : 'sites', real ? ['stage', 'progress'] : ['region', 'scenario']);
   const linkTo = (s: SiteListItem) => `/sites/${s.id}${new URLSearchParams([...(real ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`;
   const flip = (code: string) => setPicked((p) => { const n = new Set(p); if (n.has(code)) n.delete(code); else n.add(code); return n; });
   const allCodes = fromRows ? mRows.map((r) => r.site_code) : items.map((s) => s.site_code), allPicked = allCodes.length > 0 && allCodes.every((c) => picked.has(c));
@@ -268,10 +272,10 @@ export function Sites() {
     ],
     { key: 'site_codes', label: t('filters.site_ids'), group: 'work', kind: 'list', value: siteCodes || sp.get('site_code') || '', set: (v: string) => setParams({ site_codes: v, site_code: '', sel: '' }) },
   ];
-  const filterScreen = menuList || asWide ? `site360-${menuKey}` : real ? 'sites-stream' : 'sites';
+  const filterScreen = menuList || asWide ? `site-master-${menuKey}` : real ? 'sites-stream' : 'sites';
   // 0.15.49: a menu (list, grid or wide layout) has its own saved views; the generic list of Site Master keeps the views of `sites` and `sites-stream`
   const siteMenu = menuList || asWide || (!!menu && layout === 'grid');
-  const savedScreen = siteMenu ? `site360-${menuKey}` : real ? 'sites-stream' : 'sites';
+  const savedScreen = siteMenu ? `site-master-${menuKey}` : real ? 'sites-stream' : 'sites';
 
   // W8 item 6: total = every site the caller may see on this screen, filtered = the rows matching the filters and the search (server counts)
   const listPage = q.data?.pages[0];
@@ -348,17 +352,21 @@ export function Sites() {
       {/* W8: the shared table toolbar, in the same order on every site-data screen */}
       <TableToolbar testid="sites-toolbar"
         views={/* a menu keeps its own saved views (contract 0.15.49): the tree, the quick filters, the layout and the column order of the list */
-        <SavedViews screen={savedScreen} sharedScreen={savedScreen.startsWith('site360-')}
+        <SavedViews screen={savedScreen} sharedScreen={savedScreen.startsWith('site-master-')}
           value={siteMenu
             ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: asWide ? 'wide' : 'list', ...(advTree ? { advanced: advTree } : {}) }
-            : { ...f, bucket, ...(advTree ? { advanced: advTree } : {}) }}
-          empty={siteMenu ? MENU_VIEW_EMPTY : VIEW_EMPTY} table={siteMenu && layout === 'grid' ? undefined : tbl}
+            : { ...f, bucket, layout: BOARD_LAYOUTS.includes(sp.get('layout') ?? '') ? (sp.get('layout') as string) : '', lane: asBoard && lane !== 'none' ? lane : '', calf: asCalendar ? (sp.get('calf') ?? '') : '', ...(advTree ? { advanced: advTree } : {}) }}
+          empty={siteMenu ? MENU_VIEW_EMPTY : { ...VIEW_EMPTY, ...SHOW_EMPTY }} table={siteMenu && layout === 'grid' ? undefined : tbl}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
             const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(r[k] ?? '')]));
             setParams(siteMenu
               ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: r.layout === 'wide' ? 'wide' : '', adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
-              : { ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' });
+              : {
+                ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '',
+                // a view saved before REN-1d has no layout keys: it leaves the current layout alone
+                ...('layout' in r ? { layout: BOARD_LAYOUTS.includes(String(r.layout ?? '')) ? String(r.layout) : '', lane: (SWIMLANES as readonly string[]).includes(String(r.lane ?? '')) && r.lane !== 'none' ? String(r.lane) : '', calf: String(r.calf ?? '') } : {}),
+              });
           }} />}
         search={<SearchBox testid="sites-search" value={f.q} onChange={set('q')} />}
         filter={<UnifiedFilter screen={filterScreen} value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree), sel: '' })} extras={extras} onClearAll={clearAll} />}
@@ -415,7 +423,10 @@ export function Sites() {
         <SitesCalendar query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />
       ) : asMap ? (
         // SC-10: the same map as the dashboard; a stream sub-menu shows the sites whose current stream it is
-        <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+        <div className="space-y-3">
+          <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+          <GisNetworkPanel />
+        </div>
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">
@@ -430,7 +441,7 @@ export function Sites() {
               <button type="button" className="btn" data-testid="site-master-locks-lock" onClick={() => setLocksDlg(true)}>{t('locks.bulk_lock')}</button>
             </>}
           </div>
-          <SiteMasterGrid menu={menu} testid="site-master-grid" rangeEdit={tbl.display.rangeedit} onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={grid360Rows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onEditCell={(e) => saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value })} />
+          <SiteMasterGrid menu={menu} testid="site-master-grid" rangeEdit={tbl.display.rangeedit} onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={gridWideRows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onEditCell={(e) => saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value })} />
           {srcCell ? <SiteMasterSourcePanel siteId={srcCell.siteId} siteCode={srcCell.siteCode} ord={srcCell.ord} onClose={() => setSrcCell(null)} /> : <p className="mt-1 text-xs text-mute" data-testid="site-master-source-hint">{t('siteMaster.src.hint')}</p>}
           {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
         </div>
@@ -442,23 +453,8 @@ export function Sites() {
             hasMore={!!gridRowsQ.hasNextPage} loadingMore={gridRowsQ.isFetchingNextPage} onMore={() => void gridRowsQ.fetchNextPage()} />
           <ShownFooter shown={mRows.length} filtered={gridFiltered} />
         </div>
-      ) : menuList && cm.cards ? (
-        // DS-3: on a phone each Master row is a card: the Site ID and status on top, two key columns below
-        <>{cm.toggle}<CardList testid="site-master-cards">
-          {mRows.map((r) => {
-            const keyCols = cols.filter((c) => c.id !== 'rowno' && mCol(c.id) && mCol(c.id)!.ord !== 2 && mCol(c.id)!.ord !== 182);
-            const pick = cm.lines.map((id) => keyCols.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
-            const lines = (pick.length ? pick : keyCols.slice(0, 2)).map((c) => ({ id: c.id, label: label(c.id), node: mText(mCol(c.id)!.ord, r) || '—' }));
-            const st = r.values['182'];
-            return <PhoneCard key={r.site_id} testid={`site-row-${r.site_code}`} active={sel === r.site_code}
-              title={<Link to={`/sites/${r.site_id}`} onClick={() => setParams({ sel: r.site_code })}><b className="mono">{r.site_code}</b></Link>}
-              status={st ? <StatusChip tone={TONE[st]} text={st}>{st}</StatusChip> : undefined} lines={lines} />;
-          })}
-          {gridRowsQ.isSuccess && !mRows.length && (activeFilters ? <NoResults testid="sites-empty" onClear={clearAll} /> : <EmptyState testid="sites-empty" title={t('sites.empty')} />)}
-          {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
-        </CardList></>
       ) : menuList ? (
-        <>{cm.toggle}<div className="card gx overflow-hidden" data-menu={menuKey} {...displayAttrs(tbl.display)} data-testid="site-master-list">
+        <div className="card gx overflow-hidden" data-menu={menuKey} {...displayAttrs(tbl.display)} data-testid="site-master-list">
           <div ref={scroller} data-testid="sites-scroll" className="relative overflow-auto" style={{ height: viewport }} onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(scrollKey, String(e.currentTarget.scrollTop)); }}>
             <div className="sticky top-0 z-20" data-testid="site-master-list-head">
             <GroupBands cols={cols} sel selW={SEL_W} testid="list-bands" section={(id) => mCol(id)?.group_top ?? null} group={(id) => mCol(id)?.group_mid ?? null} />
@@ -484,24 +480,9 @@ export function Sites() {
           <ShownFooter shown={mRows.length} filtered={gridFiltered}>
             {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
           </ShownFooter>
-        </div></>
-      ) : cm.cards ? (
-        // DS-3: on a phone each site is a card: Site ID and name on top, the status, two key lines
-        <>{cm.toggle}<CardList testid="sites-cards">
-          {items.map((s) => {
-            const st = statusOf(s.streams, stream);
-            const na = real && st?.state === 'na';
-            const statusId = real ? 'stream_status' : 'status';
-            const ids = cm.lines.filter((id) => cols.some((c) => c.id === id) && id !== 'code' && id !== 'name' && id !== statusId);
-            const pick = ids.length ? ids : cols.map((c) => c.id).filter((id) => !['rowno', 'code', 'name', statusId, 'pipeline'].includes(id)).slice(0, 2);
-            return <PhoneCard key={s.id} testid={`site-row-${s.site_code}`} active={sel === s.site_code} attrs={{ 'data-stream-state': st?.state, 'data-muted': na ? '1' : undefined }}
-              title={<Link to={linkTo(s)} onClick={() => setParams({ sel: s.site_code })}><b className="mono">{s.site_code}</b> {s.name}</Link>}
-              status={cell(statusId, s)} lines={pick.map((id) => ({ id, label: label(id), node: cell(id, s) }))} />;
-          })}
-          {q.isSuccess && !items.length && (activeFilters ? <NoResults testid="sites-empty" onClear={clearAll} /> : <EmptyState testid="sites-empty" title={t('sites.empty')} />)}
-        </CardList></>
+        </div>
       ) : (
-        <>{cm.toggle}<div className="card gx overflow-hidden" data-stream={stream || 'ALL'} {...displayAttrs(tbl.display)} data-testid="sites-list-card">
+        <div className="card gx overflow-hidden" data-stream={stream || 'ALL'} {...displayAttrs(tbl.display)} data-testid="sites-list-card">
           <div ref={scroller} data-testid="sites-scroll" className="relative overflow-auto" style={{ height: viewport }} onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(scrollKey, String(e.currentTarget.scrollTop)); }}>
             <HeaderRow api={tbl} label={label} select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allCodes)), label: t('table.select_all'), testid: 'sites-select-all' }} />
             <div data-testid="sites-list" role="list" className="relative" style={{ height: v.total, minWidth: W }}>
@@ -524,7 +505,7 @@ export function Sites() {
             </div>
           </div>
           <ShownFooter shown={items.length} filtered={total} />
-        </div></>
+        </div>
       )}
       <BulkBar testid="sites-bulk" count={picked.size} loaded={nRows} total={fromRows ? (gridFiltered ?? nRows) : total} onClear={() => setPicked(new Set())}>
         {picked.size === 1 && <button type="button" className="btn" data-testid="sites-bulk-open" onClick={() => { if (fromRows) { const r = mRows.find((x) => picked.has(x.site_code)); if (r) nav(`/sites/${r.site_id}`); return; } const s = items.find((x) => picked.has(x.site_code)); if (s) nav(linkTo(s)); }}>{t('table.open_selected')}</button>}

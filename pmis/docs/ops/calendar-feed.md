@@ -8,3 +8,4 @@ Profile > My calendar feed. A private link a calendar app subscribes to.
 - The read (`GET /me/calendar-feed/{file}`) has no session. It calls the definer function `calendar_feed_events(hash)`, which runs nothing as a person and widens no right. Not cached.
 - Data reset: KEEP (identity and access state).
 - Limits: tasks held by a group (not pinned to the person) are not listed; use My Work for those.
+- Wrong links are throttled per address (AI-3): after 20 wrong links in a minute the address waits 2, 4, 8 ... up to 60 seconds and gets 429 `rate_limited` with `Retry-After`; right links never count, so people behind one office address are not blocked by each other. The counter is in memory (one API process) and starts again with the process. The server keeps no count of reads of a valid link; a leaked link is ended by turning the feed off or making a new link.

@@ -1,6 +1,8 @@
 # Login screen settings (N-104 to N-107, banner of N-095)
 
-Status: built, draft PR. Migration 0828 (db/sql 828), contract 0.15.828.
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 ## What it does
 Extends Settings, Screens, Login page. Render only: nothing here touches how a person signs in.
