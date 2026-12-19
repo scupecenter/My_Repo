@@ -142,8 +142,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now()))
 $$;
 
+-- True while at least one active Financial Advisor holder exists. The advance
+-- fallback to FIN_OFFICER exists only until then: once the advisor position is
+-- held, the advisor alone completes custody money (sole disburser, #1257/#987).
+CREATE OR REPLACE FUNCTION public.pmo_cycle_advisor_exists() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
+                 JOIN public.users u ON u.id = ua.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+                 WHERE r.code = 'FIN_ADVISOR' AND r.is_active
+                   AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now()))
+$$;
+
 -- The specialist for a kind: the named assignee of the settings, else any holder of the routed role
--- (the advance falls back to FIN_OFFICER until carrier a seeds FIN_ADVISOR).
+-- (the advance falls back to FIN_OFFICER only while no FIN_ADVISOR holder exists).
 CREATE OR REPLACE FUNCTION public.pmo_cycle_is_specialist(p_user uuid, p_kind text) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.pmo_cycle_cfg(); named uuid; role_code text;
@@ -152,7 +163,7 @@ BEGIN
   IF named IS NOT NULL THEN RETURN p_user = named; END IF;
   role_code := cfg -> 'routing' ->> p_kind;
   IF public.pmo_cycle_has_role(p_user, role_code) THEN RETURN true; END IF;
-  IF p_kind = 'advance' AND role_code = 'FIN_ADVISOR' THEN RETURN public.pmo_cycle_has_role(p_user, 'FIN_OFFICER'); END IF;
+  IF p_kind = 'advance' AND role_code = 'FIN_ADVISOR' AND NOT public.pmo_cycle_advisor_exists() THEN RETURN public.pmo_cycle_has_role(p_user, 'FIN_OFFICER'); END IF;
   RETURN false;
 END $$;
 
@@ -281,7 +292,7 @@ BEGIN
         ELSE
           PERFORM public.pmo_cycle_notify(ua.user_id, 'pmo_request', 'A PMO ' || kind || ' request waits for you', req.id::text, n.region_id)
           FROM (SELECT DISTINCT ua2.user_id FROM public.user_role_assignments ua2 JOIN public.roles r ON r.id = ua2.role_id
-                WHERE r.code = role_code OR (kind = 'advance' AND r.code = 'FIN_OFFICER')
+                WHERE r.code = role_code OR (kind = 'advance' AND r.code = 'FIN_OFFICER' AND NOT public.pmo_cycle_advisor_exists())
                 LIMIT 20) ua;
         END IF;
       END LOOP;
@@ -508,7 +519,7 @@ END $$;
 -- ------------------------------------------------------------------ 8. grants, data reset, audit
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'pmo_cycle_cfg()','pmo_cycle_has_role(uuid,text)','pmo_cycle_is_specialist(uuid,text)','pmo_cycle_is_pmo(uuid)',
+    'pmo_cycle_cfg()','pmo_cycle_has_role(uuid,text)','pmo_cycle_advisor_exists()','pmo_cycle_is_specialist(uuid,text)','pmo_cycle_is_pmo(uuid)',
     'pmo_cycle_notify(uuid,text,text,text,integer)','pmo_cycle_event(uuid,text,text,text)',
     'dp_set_row_needs(integer,date,uuid,jsonb)','pmo_cycle_generate(uuid)','pmo_cycle_on_lock()',
     'dp_generate_requests(integer,date)','pmo_cycle_reflect(public.pmo_requests)',

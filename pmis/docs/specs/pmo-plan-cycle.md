@@ -12,7 +12,7 @@ and request counts), and its share of 22.
    `POST .../generate-requests` — generates one `pmo_requests` row per need kind (per engineer for
    the advance), idempotently (unique need+kind+engineer), addressed to the PMO and routed
    automatically to the specialist inside the PMO from `pmo_cycle.settings`
-   (`GET`/`PUT /settings/pmo-cycle`): vehicle to the Car Dispatcher, custody to the Financial
+   (`GET`/`PUT /settings/pmo-cycle`, edited on the Settings > PMO > PMO cycle screen: enable switch, the three specialist role codes, optional named assignees, and the PMO approver role, saved with a reason and the settings version): vehicle to the Car Dispatcher, custody to the Financial
    Advisor (FIN_OFFICER fallback until carrier a seeds FIN_ADVISOR), assignment to the chosen PMO
    position (default Project Support). A non-specialist is refused in the database.
 3. **Vehicle / custody legs.** Generation opens the register drafts (booking / advance) through

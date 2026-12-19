@@ -110,7 +110,7 @@ import { Identity } from './Identity';
 import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
-import { PmoLedgerSettings } from './PmoLedgerSettings';
+import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -515,7 +515,7 @@ export function SettingsRoutes() {
           <Route path="allocation" element={<PmoAllocationSettings />} />
           <Route path="reports" element={<PmoReportsSettings />} />
           <Route path="advanced" element={<PmoAdvancedSettings />} />
-          <Route path="ledger" element={<PmoLedgerSettings />} />
+          <Route path="cycle" element={<PmoCycleSettings />} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />

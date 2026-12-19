@@ -74,6 +74,24 @@ export function usePmoCycleOps() {
   };
 }
 
+/** Settings > PMO > PMO cycle (12527): the specialist routing of the unified PMO request. */
+export type PmoCycleSettings = {
+  version: number;
+  enabled: boolean;
+  routing: { vehicle: string; advance: string; assignment: string };
+  assignees: Partial<Record<'vehicle' | 'advance' | 'assignment', string>>;
+  pmo_approver_role: string;
+};
+export const usePmoCycleSettings = () =>
+  useQuery({ queryKey: ['pmo-cycle-settings'], queryFn: () => api.get<PmoCycleSettings>('/settings/pmo-cycle') });
+export const useSetPmoCycleSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoCycleSettings, ApiError, Omit<PmoCycleSettings, 'version'> & { version: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-cycle', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['pmo-cycle-settings'] }),
+  });
+};
+
 export const useSetDailyPlanSettings = () => {
   const qc = useQueryClient();
   return useMutation<DailyPlanSettings, ApiError, DailyPlanSettingsInput & { version: number; reason: string }>({

@@ -371,8 +371,7 @@ historical exceptions so the gate can run on any tree.
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
-| 9987 | pmo_cycle_registry_guard | #1399 (registry declarations for pmo.ledger/pmo.requests/pmo_cycle.settings seeded by 12525/12526/12527 and data-reset classification of pmo_ledger_accounts/pmo_project_allocations/pmo_stock_entries; 1xxxx replays before 9639 in lexical order) |
-| 12525 | pmo_ledger | #1399 (PMO ledger accounts, project allocations and stock entries) |
+| 9987 | pmo_cycle_registry_guard | #1399 (registry declarations for pmo.requests/pmo_cycle.settings seeded by 12526/12527; no second money ledger, custody money stays in the Financial Hub ledger #987 and vehicles in Car Dispatcher #3039; 1xxxx replays before 9639 in lexical order) |
 | 12526 | pmo_requests | #1399 (unified PMO requests register) |
 | 12527 | pmo_plan_cycle | #1399 (plan approval generates unified requests; specialist act closes, plan reflects, assignment letter in-system) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
