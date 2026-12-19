@@ -160,7 +160,7 @@ export function LegacyDataHubRedirect({ to }: { to: string }) {
 }
 
 /** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
-export function SteeringCommitteeAlias() {
+function SteeringCommitteeAlias() {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
 }
