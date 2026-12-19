@@ -827,7 +827,7 @@ describe('hybrid mode list', () => {
       'POST /intake-forms', 'GET /intake-forms/:id/submissions', 'PATCH /intake-forms/:id', 'POST /intake-forms/:id/replace-link',
       'DELETE /intake-forms/:id', 'POST /registers/car_dispatcher/records/:id/extend', 'POST /registers/financial_advances/records/:id/top-up',
       'GET /fleet/availability', 'POST /field-trips', 'GET /field-trips/open',
-      'GET /field-trips/status', 'POST /field-trips/escalate', 'GET /fleet/pmo-report',
+      'GET /field-trips/status', 'POST /field-trips/escalate', 'GET /fleet/pmo-report', 'GET /field-trips/assignment-hub',
       'GET /field-trips/assignment/:id', 'POST /field-trips/assignment/:id/choose-executor',
       'POST /field-trips/assignment/:id/draft', 'POST /field-trips/assignment/:id/issue',
       'POST /field-trips/assignment/:id/close', 'GET /registers/procurement/records/:id/readiness',

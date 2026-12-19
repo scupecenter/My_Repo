@@ -18,18 +18,23 @@ VALUES ('pmo.assignment.hub.settings',
   'Assignment Hub (PMO operational unit): own screen and inbox beside Financial/Car hubs; dashboard display-only (12432).',
   now())
 ON CONFLICT (key) DO NOTHING;
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('pmo.assignment.hub.settings', 'pmo', 'object',
-   '{"version":0,"enabled":true,"sla_hours":24,"escalation_hours":48,"inbox_limit":100}'::jsonb,
-   'admin_save_setting', '/settings/registry',
-   'Assignment Hub: enabled, SLA hours, escalation hours, inbox limit (12432).',
-   'settings registry Assignment Hub (12432)', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","sla_hours","escalation_hours","inbox_limit"]}'::jsonb,
-   '{"control":"json","section":"pmo","label_en":"Assignment Hub","label_ar":"مركز التكليفات","order":103}'::jsonb,
-   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/assignment-hub","en":"Assignment Hub screen","ar":"شاشة مركز التكليفات"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('pmo.assignment.hub.settings', 'pmo', 'object',
+       '{"version":0,"enabled":true,"sla_hours":24,"escalation_hours":48,"inbox_limit":100}'::jsonb,
+       'admin_save_setting', '/settings/registry',
+       'Assignment Hub: enabled, SLA hours, escalation hours, inbox limit (12432).',
+       'settings registry Assignment Hub (12432)', now(), ARRAY['global'],
+       '{"required_keys":["version","enabled","sla_hours","escalation_hours","inbox_limit"]}'::jsonb,
+       '{"control":"json","section":"pmo","label_en":"Assignment Hub","label_ar":"مركز التكليفات","order":103}'::jsonb,
+       '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/assignment-hub","en":"Assignment Hub screen","ar":"شاشة مركز التكليفات"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
 
 -- 2. The hub register: assignment_letter records are the Assignment Hub register,
 --    owned by PMO, worked only in the hub screen (the dashboard only displays).
@@ -200,3 +205,8 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- The menu key of the Assignment Hub screen (a saved menu layout is refused for a key the catalogue does not list). Additive; an existing key is kept.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
+  ('assignment_hub', 'registers', (SELECT coalesce(max(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'registers'), '12432')
+ON CONFLICT (key) DO NOTHING;

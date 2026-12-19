@@ -30080,7 +30080,7 @@ paths:
       tags: [Fleet]
       operationId: getFleetPmoReport
       summary: PMO-central fleet report by project (12430)
-      description: Allocation by project, utilisation and overdue returns of the PMO-owned central fleet. `x-db-path`: `fleet_pmo_report(date,date)`.
+      description: 'Allocation by project, utilisation and overdue returns of the PMO-owned central fleet. `x-db-path`: `fleet_pmo_report(date,date)`.'
       parameters:
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
@@ -30092,6 +30092,7 @@ paths:
   /field-trips/assignment-hub:
     get:
       tags: [Fleet]
+      operationId: getPmoAssignmentHub
       summary: Assignment Hub inbox, counters, next owners and hub relations (12432)
       description: PMO operational unit beside Financial/Car hubs; dashboard display-only, cards open this hub.
       parameters:
@@ -30132,7 +30133,7 @@ paths:
       tags: [Fleet]
       operationId: choosePmoAssignmentExecutor
       summary: PMO chooses the assignment executor from its agreed positions (12431)
-      description: Issuer positions only (settings); the executor must hold an agreed executor position. `x-db-path`: `pmo_assignment_choose_executor(uuid,uuid,text)`.
+      description: 'Issuer positions only (settings); the executor must hold an agreed executor position. `x-db-path`: `pmo_assignment_choose_executor(uuid,uuid,text)`.'
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -30157,7 +30158,7 @@ paths:
       tags: [Fleet]
       operationId: savePmoAssignmentDraft
       summary: The chosen executor drafts the assignment in the system (12431)
-      description: Only the executor PMO chose. `x-db-path`: `pmo_assignment_save_draft(uuid,text)`.
+      description: 'Only the executor PMO chose. `x-db-path`: `pmo_assignment_save_draft(uuid,text)`.'
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -30181,7 +30182,7 @@ paths:
       tags: [Fleet]
       operationId: issuePmoAssignment
       summary: PMO issues and uploads the assignment in the system (12431)
-      description: Issuer positions only, step-up; the printed letter is a copy only. `x-db-path`: `pmo_assignment_issue(uuid)`.
+      description: 'Issuer positions only, step-up; the printed letter is a copy only. `x-db-path`: `pmo_assignment_issue(uuid)`.'
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -30195,7 +30196,7 @@ paths:
       tags: [Fleet]
       operationId: closePmoAssignment
       summary: PMO closes the assignment request (12431)
-      description: Issuer positions only, step-up; after issue and, when the settings require it, the uploaded signed copy. `x-db-path`: `pmo_assignment_close(uuid)`.
+      description: 'Issuer positions only, step-up; after issue and, when the settings require it, the uploaded signed copy. `x-db-path`: `pmo_assignment_close(uuid)`.'
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:

@@ -90,11 +90,11 @@ export const useEscalateTrip = () => {
 };
 
 /** PMO-central fleet report (12430): allocation by project, utilisation, overdue returns. */
-export type FleetPmoProject = {
+type FleetPmoProject = {
   project_id?: string | null; project_code?: string | null; bookings: number; vehicle_days: number;
   waiting_vehicle: number; on_trip: number; returned: number; overdue: number;
 };
-export type FleetPmoReport = {
+type FleetPmoReport = {
   owner: 'PMO'; dispatcher_role: string; from: string; to: string; vehicles: number;
   booked_vehicle_days: number; utilisation_percent: number;
   by_project: FleetPmoProject[];
@@ -110,7 +110,7 @@ export const useFleetPmoReport = (q: { from?: string; to?: string } = {}) =>
  * the chosen executor drafts here, PMO issues/uploads in the system and closes the request.
  * The printed letter is a copy of the issued system record only. */
 export type PmoAssignmentState = 'requested' | 'drafting' | 'ready' | 'issued' | 'uploaded' | 'closed';
-export type PmoAssignment = {
+type PmoAssignment = {
   record_id: string; entity_id: string; state: PmoAssignmentState;
   executor_user_id: string | null; executor_position: string | null; draft_text: string | null;
   issued_by_user_id: string | null; issued_at: string | null; uploaded_at: string | null;
@@ -129,7 +129,7 @@ export type PmoAssignment = {
     require_uploaded_copy: boolean; print_only_letter: boolean };
   eligible_executors: { user_id: string; display_name: string; position_code: string }[];
 };
-export type PmoAssignmentHubItem = {
+type PmoAssignmentHubItem = {
   record_id: string; entity_id: string; state: PmoAssignmentState;
   work_type: { en: string; ar: string } | null; reason: string | null;
   origin_task_code: string | null; field_trip_ref: string | null;
@@ -143,7 +143,7 @@ export type PmoAssignmentHubItem = {
   plan: PmoAssignment['plan'];
   links: { hub: string; dashboard: string; car_hub: string; financial_hub: string; site: string | null };
 };
-export type PmoAssignmentHub = {
+type PmoAssignmentHub = {
   hub: string; owner: string; screen: string; dashboard_display_only: boolean;
   counters: Record<'requested' | 'drafting' | 'ready' | 'issued' | 'uploaded' | 'closed' | 'open' | 'overdue' | 'escalated' | 'closed_today', number>;
   items: PmoAssignmentHubItem[];

@@ -6689,6 +6689,13 @@
     "t_your_permit_to_work_was_extended": "Your Permit to Work was extended",
     "t_a_permit_to_work_was_extended": "A Permit to Work was extended",
     "t_stop_work_on_a_permit_to_work": "Stop work on a Permit to Work",
+    "t_pmo_chose_you_to_draft_the_assignment": "PMO chose you to draft the assignment in the system",
+    "t_pmo_issued_your_assignment_in_the_system": "PMO issued, stamped and uploaded your assignment in the system: open it; the printed letter is a copy only",
+    "t_pmo_issued_the_assignment_in_the_system": "PMO issued, stamped and uploaded the assignment in the system",
+    "t_pmo_assignment_request_arrived_in_hub": "A PMO assignment request arrived in the Assignment Hub inbox",
+    "t_pmo_assignment_returned_to_plan_closed": "PMO assignment returned to the site plan executed and closed",
+    "t_pmo_assignment_issued_returned_to_plan_closed": "PMO issued, stamped and uploaded the assignment; it returned to the site plan executed and closed",
+    "t_vehicle_advance_assignment_complete_continue_plan": "Vehicle, advance and assignment are complete in the system: continue the site plan",
     "t_your_permit_draft_was_moved": "Your permit draft was moved",
     "t_a_new_site_waits_for_approval": "A new site waits for approval",
     "t_a_new_site_was_returned_to_you": "A new site was returned to you",
@@ -20333,6 +20340,7 @@
     "dashboard_display_only": "PMO Dashboard (display only)",
     "overdue": "Overdue",
     "escalated": "Escalated",
-    "next_owner": "Next: {{action}}"
+    "next_owner": "Next: {{action}}",
+    "fleet_report": "PMO fleet report: {{vehicles}} vehicles, {{utilisation}}% utilisation, {{overdue}} overdue returns"
   }
 }

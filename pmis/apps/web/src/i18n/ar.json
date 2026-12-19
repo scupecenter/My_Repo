@@ -6725,6 +6725,13 @@
     "t_your_permit_to_work_was_extended": "تم تمديد تصريح العمل الخاص بك",
     "t_a_permit_to_work_was_extended": "تم تمديد تصريح عمل",
     "t_stop_work_on_a_permit_to_work": "إيقاف العمل في تصريح عمل",
+    "t_pmo_chose_you_to_draft_the_assignment": "اختارك مكتب إدارة المشاريع لإعداد التكليف داخل النظام",
+    "t_pmo_issued_your_assignment_in_the_system": "أصدر مكتب إدارة المشاريع تكليفك وختمه ورفعه داخل النظام: افتحه؛ والخطاب المطبوع نسخة فقط",
+    "t_pmo_issued_the_assignment_in_the_system": "أصدر مكتب إدارة المشاريع التكليف وختمه ورفعه داخل النظام",
+    "t_pmo_assignment_request_arrived_in_hub": "وصل طلب تكليف من مكتب إدارة المشاريع إلى صندوق مركز التكليفات",
+    "t_pmo_assignment_returned_to_plan_closed": "عاد تكليف مكتب إدارة المشاريع إلى خطة الموقع منفذًا ومقفلًا",
+    "t_pmo_assignment_issued_returned_to_plan_closed": "أصدر مكتب إدارة المشاريع التكليف وختمه ورفعه؛ وعاد إلى خطة الموقع منفذًا ومقفلًا",
+    "t_vehicle_advance_assignment_complete_continue_plan": "اكتملت السيارة والعهدة والتكليف داخل النظام: أكمل خطة الموقع",
     "t_your_permit_draft_was_moved": "نُقلت مسودة تصريحك",
     "t_a_new_site_waits_for_approval": "موقع جديد بانتظار الاعتماد",
     "t_a_new_site_was_returned_to_you": "أُعيد إليك موقع جديد",
@@ -20467,6 +20474,7 @@
     "dashboard_display_only": "لوحة مكتب إدارة المشاريع (عرض فقط)",
     "overdue": "متأخر",
     "escalated": "مصعّد",
-    "next_owner": "التالي: {{action}}"
+    "next_owner": "التالي: {{action}}",
+    "fleet_report": "تقرير أسطول مكتب إدارة المشاريع: {{vehicles}} سيارة، الاستغلال {{utilisation}}٪، {{overdue}} إرجاع متأخر"
   }
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { usePmoAssignmentHub, type PmoAssignmentState } from '@/api/fleet';
+import { useFleetPmoReport, usePmoAssignmentHub, type PmoAssignmentState } from '@/api/fleet';
 import { PageHeader } from '@/components/PageHeader';
 import { PmoAssignmentPanel } from '@/components/PmoAssignmentPanel';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -21,6 +21,7 @@ export function AssignmentHubPage() {
   const [state, setState] = useState<PmoAssignmentState | 'all'>('all');
   const [selected, setSelected] = useState<string | null>(null);
   const q = usePmoAssignmentHub(state === 'all' ? undefined : state);
+  const fleet = useFleetPmoReport();
   const hub = q.data;
   return (
     <div className="flex flex-col gap-4 p-4" data-testid="assignment-hub">
@@ -44,6 +45,11 @@ export function AssignmentHubPage() {
             <Link className="btn btn-ghost" to={hub.relations.financial_hub.screen}>
               {t('pmoAssignment.financial_hub', { count: hub.relations.financial_hub.expenses.count, total: hub.relations.financial_hub.expenses.total })}
             </Link>
+            {fleet.data && (
+              <span className="btn btn-ghost" data-testid="assignment-hub-fleet-report">
+                {t('pmoAssignment.fleet_report', { vehicles: fleet.data.vehicles, utilisation: fleet.data.utilisation_percent, overdue: fleet.data.overdue_returns.length })}
+              </span>
+            )}
             <Link className="btn btn-ghost" to={hub.relations.dashboard.screen}>
               {t('pmoAssignment.dashboard_display_only')}
             </Link>
