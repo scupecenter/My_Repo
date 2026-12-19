@@ -28,8 +28,8 @@ export function useNotificationOps() {
 // ---------------------------------------------------------------------------------------------------------------- X2 follow
 export const useFollows = () => useQuery({ queryKey: ['follows'], queryFn: () => api.get<{ items: Follow[] }>('/me/follows').then((r) => r.items) });
 
-export type FollowTarget = { kind: 'site'; id: string } | { kind: 'record'; key: string; id: string } | { kind: 'snag' | 'issue' | 'risk'; id: string };
-const followPath = (t: FollowTarget) => (t.kind === 'site' ? `/sites/${t.id}/follow` : t.kind === 'record' ? `/registers/${t.key}/records/${t.id}/follow` : `/${t.kind}s/${t.id}/follow`);
+export type FollowTarget = { kind: 'site'; id: string } | { kind: 'record'; key: string; id: string } | { kind: 'snag' | 'issue' | 'risk' | 'task' | 'document'; id: string };
+const followPath = (t: FollowTarget) => (t.kind === 'site' ? `/sites/${t.id}/follow` : t.kind === 'record' ? `/registers/${t.key}/records/${t.id}/follow` : t.kind === 'document' ? `/document-slots/${t.id}/follow` : `/${t.kind}s/${t.id}/follow`);
 export function useFollowToggle() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { target: FollowTarget; follow: boolean }>({

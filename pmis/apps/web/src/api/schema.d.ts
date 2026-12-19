@@ -31472,6 +31472,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a issue (0.15.3953, LNK-3)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followTask"];
+        post?: never;
+        /**
+         * Stop following a issue (0.15.3953, LNK-3)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/document-slots/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a issue (0.15.3953, LNK-3)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites.documents` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followDocument"];
+        post?: never;
+        /**
+         * Stop following a issue (0.15.3953, LNK-3)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/snags/{id}/follow": {
         parameters: {
             query?: never;
@@ -125875,6 +125925,98 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    followTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    unfollowTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    followDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    unfollowDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
     followSnag: {
         parameters: {
             query?: never;
