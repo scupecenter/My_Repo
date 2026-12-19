@@ -6,7 +6,6 @@ info:
   description: |
     - 0.15.9625 (2026-12-11): Jira tracker sync mapping and the scheduled sync tick (migration 9625, mirror db/sql/9625_external_integrations_jira_sync.sql). Additive, off by default. The Jira kind gains issue_type_map and status_map in its config (PUT /settings/integrations/external/jira; unmapped values pass through unchanged). The stored direction, conflict_policy and sync_interval_minutes are now consumed: a tick every 5 minutes (registry code jira_sync) starts a pass only when the interval has elapsed, pushing due links and pulling Jira issues updated since the interval (JQL), honouring direction (two_way/outbound/inbound) and conflict_policy (manual/external_wins/local_wins); a per-link or per-issue failure never aborts the pass. POST /settings/integrations/external/jira/sync runs one pass now (reason, audited); GET .../jira/sync/runs lists the passes with counts. Table jira_sync_runs; guarded trigger, RLS definer-only, data-reset KEEP.
     - 0.15.9625 (2026-12-19 completion): Jira direct activation completed in the same carrier: POST /settings/integrations/external/jira/test tests the draft or stored connection for real against the Jira project endpoint (pinned https, public-address check, secret never returned, ok:false with the reason on failure); Activation is gated server-side: PUT /settings/integrations/external/jira with enabled true is refused (422) unless a sealed secret exists and a successful connection test of the exact base_url, project_key and secret being saved completed less than 10 minutes earlier (the proof is server-only, never returned, and changing any of those three values invalidates it; other fields of an already-enabled unchanged connection save without a new test). DELETE /settings/integrations/external/jira/connection deletes the connection (disabled, config emptied, sealed secret wiped, reason audited); GET /settings/integrations/external/jira/import-template returns the system-generated jira-import v1 template with required/optional fields; POST /settings/integrations/external/jira/import imports only that template (wrong identity refused whole, valid rows imported, refused rows returned with row number and reason). No migration, no new table.
-    - 0.15.9622 (2026-12-11): Project schedule sync as an external integration kind (migration 9622, mirror db/sql/9622_external_integrations_schedule.sql). Additive, off by default. Settings > Security > Integrations: kind schedule joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config schedule_provider ms_project/p6, project_key, base_url, file_format, direction, sync_interval_minutes; secret provider API token stored encrypted, never returned). POST /settings/integrations/external/schedule/links, GET .../links, POST .../import (upserts links, writes linked tasks' planned dates only, never actuals), POST .../export (posts to the provider API when configured, else returns the payload for file download). Tables schedule_links, schedule_runs; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -3367,7 +3366,7 @@ paths:
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, schedule]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
       requestBody:
         required: true
         content:
@@ -3481,110 +3480,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/links:
-    post:
-      tags: [settings]
-      operationId: saveScheduleLink
-      summary: Link a local row to a schedule task (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [entity_type, local_id, external_id, reason]
-              properties:
-                entity_type: {type: string, enum: [task, site]}
-                local_id: {type: string, minLength: 1, maxLength: 200}
-                external_id: {type: string, minLength: 1, maxLength: 512}
-                wbs: {type: string, maxLength: 100}
-                direction: {type: string, enum: [two_way, inbound, outbound]}
-                predecessors: {type: array, items: {type: string}, maxItems: 200}
-                planned_start: {type: string, format: date}
-                planned_finish: {type: string, format: date}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: Saved.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    get:
-      tags: [settings]
-      operationId: listScheduleLinks
-      summary: The schedule links and runs
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
-      responses:
-        '200':
-          description: The schedule links and runs.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/external/schedule/import:
-    post:
-      tags: [settings]
-      operationId: importSchedule
-      summary: Import a provider schedule (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [tasks, reason]
-              properties:
-                tasks: {type: array, items: {type: object, additionalProperties: true}, maxItems: 5000}
-                file_ref: {type: string, maxLength: 1000}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: Imported.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/export:
-    post:
-      tags: [settings]
-      operationId: exportSchedule
-      summary: Export the linked schedule (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: Exported (or the payload for file download).
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/InternalServerError'}
   /settings/integrations/external/jira/sync:
     post:
       tags: [settings]

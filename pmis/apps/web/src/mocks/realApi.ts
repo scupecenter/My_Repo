@@ -1896,11 +1896,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
   ['post', '/integrations/teams/webhook'],
-  // Project schedule sync (migration 9622).
-  ['post', '/settings/integrations/external/schedule/links'],
-  ['get', '/settings/integrations/external/schedule/links'],
-  ['post', '/settings/integrations/external/schedule/import'],
-  ['post', '/settings/integrations/external/schedule/export'],
   // Jira tracker sync (migration 9625): manual run-now and the run history.
   ['post', '/settings/integrations/external/jira/sync'],
   ['get', '/settings/integrations/external/jira/sync/runs'],

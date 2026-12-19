@@ -174,33 +174,6 @@ export class TeamsSettingsController {
   }
 }
 
-/** Project schedule sync settings (System Admin; migration 9622): links, import, export, runs. */
-@Controller('settings/integrations/external/schedule')
-export class ScheduleSettingsController {
-  constructor(private readonly svc: ExternalIntegrationsService) {}
-
-  @Post('links')
-  saveLink(@Body() body: unknown) {
-    return this.svc.saveScheduleLink(body);
-  }
-
-  @Get('links')
-  @Header('Cache-Control', 'no-store')
-  listLinks() {
-    return this.svc.listScheduleLinks();
-  }
-
-  @Post('import')
-  import(@Body() body: unknown) {
-    return this.svc.importSchedule(body);
-  }
-
-  @Post('export')
-  export(@Body() body: unknown) {
-    return this.svc.exportSchedule(body);
-  }
-}
-
 /** Jira tracker sync (FT-42, migration 9625): manual run-now and the run history. The scheduled
  *  tick (JobsService, registry code jira_sync) runs the same pass; the interval, direction and
  *  conflict policy are read from the stored Jira config. */
