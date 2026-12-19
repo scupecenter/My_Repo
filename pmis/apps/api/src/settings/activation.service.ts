@@ -201,6 +201,11 @@ export function verifyPaymentWebhook(
 }
 /** Map a provider checkout/order/webhook payload to one settlement state. */
 export function settlementStateOf(provider: string, data: Json): string {
+  // A refunded Stripe charge still carries status 'succeeded', so its event type
+  // decides before the generic status fields below.
+  if (String(data.type ?? '').toLowerCase() === 'charge.refunded') {
+    return data.refunded === true ? 'refunded' : 'pending';
+  }
   const raw = String(data.payment_status ?? data.status ?? data.state ?? data.type ?? '').toLowerCase();
   if (['paid', 'complete', 'completed', 'succeeded', 'success', 'captured', 'checkout.session.completed',
     'checkout.session.async_payment_succeeded', 'payment_intent.succeeded',
@@ -517,6 +522,10 @@ export class ActivationService {
         'line_items[0][price_data][unit_amount]': String(minor),
         'line_items[0][price_data][product_data][name]': description,
         'metadata[invoice_id]': b.invoice_id, 'metadata[idempotency_key]': idempotencyKey,
+        // Session metadata does not reach the PaymentIntent or its charge, so repeat
+        // it there: payment_intent and charge.refunded webhooks then name the invoice.
+        'payment_intent_data[metadata][invoice_id]': b.invoice_id,
+        'payment_intent_data[metadata][idempotency_key]': idempotencyKey,
       });
       res = await this.gatewayCall(c.base_url, '/v1/checkout/sessions', {
         method: 'POST', timeoutMs: 20_000,
@@ -601,15 +610,38 @@ export class ActivationService {
     const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok) throw problems.badRequest(`The gateway refused the status query (${res.status}).`);
     const unit = Array.isArray(out.purchase_units) ? out.purchase_units[0] : undefined;
-    const minor = typeof out.amount_total === 'number' ? out.amount_total
+    const capture = Array.isArray(unit?.payments?.captures) ? unit.payments.captures[0] : undefined;
+    let state = settlementStateOf(c.provider, out);
+    let refundedMinor: number | null = null;
+    // A refunded PayPal capture leaves the order COMPLETED, so the capture state,
+    // not the order state, is the settlement truth for a refund.
+    if (String(capture?.status ?? '').toUpperCase() === 'REFUNDED') {
+      state = 'refunded';
+      if (capture?.amount?.value) {
+        refundedMinor = amountMinor(Number(capture.amount.value),
+          String(capture.amount.currency_code ?? data.gateway_currency ?? c.currency));
+      }
+    }
+    // A refunded Stripe charge leaves the checkout session complete/paid, so a
+    // paid session is checked against its PaymentIntent's latest charge.
+    if (c.provider === 'stripe' && state === 'paid' && typeof out.payment_intent === 'string') {
+      const piRes = await this.gatewayCall(c.base_url,
+        `/v1/payment_intents/${encodeURIComponent(out.payment_intent)}?expand[]=latest_charge`,
+        { headers: { Authorization: `Bearer ${c.secret}` } });
+      const pi = ((): Json => { try { return JSON.parse(piRes.text); } catch { return {}; } })();
+      const charge = (pi.latest_charge ?? {}) as Json;
+      if (piRes.ok && charge.refunded === true && typeof charge.amount_refunded === 'number') {
+        state = 'refunded'; refundedMinor = charge.amount_refunded;
+      }
+    }
+    const minor = refundedMinor ?? (typeof out.amount_total === 'number' ? out.amount_total
       : typeof out.amount_received === 'number' ? out.amount_received
       : typeof out.amount_minor === 'number' ? out.amount_minor
       : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? data.gateway_currency ?? c.currency))
-      : null;
-    const currency = String(out.currency ?? out.currency_code ?? unit?.amount?.currency_code
-      ?? data.gateway_currency ?? c.currency).toUpperCase();
-    const applied = await this.applySettlement(invoiceId, ref,
-      settlementStateOf(c.provider, out), minor, currency, 'status_query', null);
+      : null);
+    const currency = String(out.currency ?? out.currency_code ?? capture?.amount?.currency_code
+      ?? unit?.amount?.currency_code ?? data.gateway_currency ?? c.currency).toUpperCase();
+    const applied = await this.applySettlement(invoiceId, ref, state, minor, currency, 'status_query', null);
     return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref, ...applied };
   }
   /**
@@ -656,7 +688,8 @@ export class ActivationService {
       Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
     if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
     const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
-    const minor = typeof obj.amount_total === 'number' ? obj.amount_total
+    const minor = typeof obj.amount_refunded === 'number' && obj.refunded === true ? obj.amount_refunded
+      : typeof obj.amount_total === 'number' ? obj.amount_total
       : typeof obj.amount_received === 'number' ? obj.amount_received
       : typeof obj.amount_minor === 'number' ? obj.amount_minor
       : typeof obj.amount?.value === 'string' ? amountMinor(Number(obj.amount.value), String(obj.amount.currency_code ?? 'USD'))
@@ -664,7 +697,13 @@ export class ActivationService {
       : null;
     const currency = String(obj.currency ?? obj.currency_code ?? obj.amount?.currency_code
       ?? unit?.amount?.currency_code ?? '').toUpperCase() || null;
-    const applied = await this.applySettlement(String(inv.id), ref || String((inv.data as Json)?.gateway_ref ?? ''),
+    // Stripe PaymentIntent/charge events carry their own pi_/ch_ id, not the
+    // checkout session ref stored on the invoice; their signed invoice metadata
+    // is the identity, so they settle against the stored session ref. A session
+    // event naming another session still mismatches and becomes an exception.
+    const storedRef = String((inv.data as Json)?.gateway_ref ?? '');
+    const effectiveRef = provider === 'stripe' && /^(pi_|ch_)/.test(ref) && storedRef ? storedRef : ref;
+    const applied = await this.applySettlement(String(inv.id), effectiveRef || storedRef,
       settlementStateOf(provider, { ...obj, type: event.type }), minor, currency, 'webhook',
       event.id ? String(event.id) : null);
     return { received: true, invoice_id: String(inv.id), ...applied };

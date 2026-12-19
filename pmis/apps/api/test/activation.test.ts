@@ -232,6 +232,9 @@ describe('activation settings', () => {
     expect(settlementStateOf('paypal', { status: 'COMPLETED' })).toBe('paid');
     expect(settlementStateOf('generic', { status: 'failed' })).toBe('failed');
     expect(settlementStateOf('generic', { status: 'whatever' })).toBe('pending');
+    expect(settlementStateOf('stripe', { type: 'charge.refunded', status: 'succeeded', refunded: true })).toBe('refunded');
+    expect(settlementStateOf('stripe', { type: 'charge.refunded', status: 'succeeded', refunded: false })).toBe('pending');
+    expect(settlementStateOf('stripe', { type: 'checkout.session.async_payment_succeeded' })).toBe('paid');
     expect(settlementStateOf('stripe', { type: 'checkout.session.async_payment_succeeded' })).toBe('paid');
     expect(settlementStateOf('stripe', { type: 'checkout.session.async_payment_failed' })).toBe('failed');
     expect(settlementStateOf('stripe', { type: 'payment_intent.canceled' })).toBe('cancelled');
