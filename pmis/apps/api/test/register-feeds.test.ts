@@ -402,4 +402,37 @@ describe('Q476 (migration 0072): the RF & Design feed fills the coordinates only
     expect(await coords(t.site.id)).toEqual({ lat: null, lon: null });
     expect(await audit('site_coordinates_fed', t.site.id)).toHaveLength(0);
   });
+
+  it('N-057 (migration 2740): a stage link drawn on the Gantt is a Change Control draft; the link exists only after the final approval, and a removal works the same way', async () => {
+    const t = await team(app, db, 'change_control', 'change_control', R);
+    const proposer = await actor(app, db, { level: 'entry', grants: [...G('sites', 'view', 'edit'), ...G('change_control', 'view', 'create', 'edit')], regions: [R], modules: null });
+    await regCell(db, 'change_control', R, 'entry', { user: [t.entry.user.id, proposer.user.id] });
+    const path = `/sites/${t.site.id}/stage-link-proposals`;
+    const links = async (): Promise<{ from_code: string; to_code: string }[]> => (await proposer.api.call('get', `/sites/${t.site.id}/stage-links`)).body.items;
+    expect(await links()).toEqual([]);
+    // refused: no reason, a link backwards, an unknown stage, removing a link that is not there
+    expect((await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'MS3', action: 'add' })).status).toBe(422);
+    expect((await proposer.api.call('post', path, { from_code: 'MS3', to_code: 'MS1', action: 'add', reason: 'x' })).body.errors[0]).toMatchObject({ path: '/to_code', code: 'not_later_stage' });
+    expect((await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'NOPE', action: 'add', reason: 'x' })).body.errors[0]).toMatchObject({ path: '/to_code', code: 'unknown_stage' });
+    expect((await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'MS3', action: 'remove', reason: 'x' })).body.errors[0]).toMatchObject({ code: 'link_missing' });
+    // the proposal is a draft; nothing is stored until the approval
+    const prop = await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'MS3', action: 'add', reason: 'MS3 waits for MS1 on this site' });
+    expect(prop.status, JSON.stringify(prop.body)).toBe(201);
+    const rec = (await proposer.api.call('get', recPath('change_control', prop.body.record_id))).body;
+    expect(rec.data).toMatchObject({ change_type: 'Baseline Re-plan', field_item: 'site.stage_link.MS1.MS3', old_value: 'none', new_value: 'linked' });
+    expect(await links()).toEqual([]);
+    await approveFlex({ ...t, entry: proposer }, rec.id, rec.version);
+    expect(await links()).toMatchObject([{ from_code: 'MS1', to_code: 'MS3' }]);
+    expect(await cr(rec.entity_id)).toMatchObject({ kind: 'date_change', status: 'applied' });
+    expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'stage_link_applied' AND entity_id = $1`, [t.site.id])).length).toBe(1);
+    expect((await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'MS3', action: 'add', reason: 'again' })).body.errors[0]).toMatchObject({ code: 'link_exists' });
+    // the removal
+    const del = await proposer.api.call('post', path, { from_code: 'MS1', to_code: 'MS3', action: 'remove', reason: 'no longer needed' });
+    expect(del.status).toBe(201);
+    const drec = (await proposer.api.call('get', recPath('change_control', del.body.record_id))).body;
+    await approveFlex({ ...t, entry: proposer }, drec.id, drec.version);
+    expect(await links()).toEqual([]);
+    // the table is not reachable by the application role
+    expect((await q<{ c: string }>(db, `SELECT has_table_privilege('pmis_app', 'site_stage_links', 'SELECT')::text AS c`))[0]!.c).toBe('false');
+  });
 });

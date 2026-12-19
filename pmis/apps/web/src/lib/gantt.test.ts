@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGantt, pos, whatIf } from './gantt';
+import { buildGantt, linkModel, pos, whatIf } from './gantt';
 
 const n = (code: string, state: string, b?: string, p?: string, a?: string) => ({ code, kind: 'milestone', name_en: code, state, baseline_date: b, planned_date: p, actual_date: a }) as never;
 
@@ -120,5 +120,16 @@ describe('stageFloats (GAP2-03)', () => {
     const { stageFloats, CPM_DEFAULTS } = await import('./gantt');
     expect(stageFloats(late(), { ...CPM_DEFAULTS, deadline: 'none' })!.C!.totalFloat).toBe(0);
     expect(stageFloats(late(), { ...CPM_DEFAULTS, enabled: false })).toBeNull();
+  });
+});
+
+describe('linkModel (N-057, stage links)', () => {
+  const m = buildGantt([n('A', 'done', undefined, undefined, '2026-02-10'), n('B', 'planned', undefined, '2026-03-01'), n('C', 'planned', undefined, '2026-02-20'), n('X', 'planned')], '2026-02-25')!;
+  it('keeps the links whose two stages are on the chart and flags a later stage dated before the earlier one', () => {
+    const l = linkModel(m.rows, [{ from_code: 'A', to_code: 'B' }, { from_code: 'B', to_code: 'C' }, { from_code: 'A', to_code: 'GONE' }]);
+    expect(l.map((x) => `${x.from}>${x.to}:${x.conflict}`)).toEqual(['A>B:false', 'B>C:true']);
+  });
+  it('is empty without links', () => {
+    expect(linkModel(m.rows, undefined)).toEqual([]);
   });
 });
