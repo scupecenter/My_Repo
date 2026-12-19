@@ -13208,7 +13208,14 @@
     "group_by": "Group by",
     "group_none": "No grouping",
     "group_hint": "Group the rows by a column; each group can be folded and shows its count and sums",
-    "group_blank": "(blank)"
+    "group_blank": "(blank)",
+    "summary": "Summary",
+    "aggregate": "Aggregate for this column",
+    "agg_sum": "Sum",
+    "agg_avg": "Average",
+    "agg_min": "Min",
+    "agg_max": "Max",
+    "agg_count": "Count"
   },
   "riskmx": {
     "title": "Risk matrix",
