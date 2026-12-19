@@ -8,6 +8,7 @@ info:
     - 0.15.12412 (2026-12-19, AUTO-ACT-SMTP-VAPID-JOBS completion): SMTP and Web Push activate directly from Settings. The sealed transport settings of 12225 are now the runtime source when switched on (migration 12412, mirror `db/sql/12412_notification_transport_activation.sql`): the admin enters host/port/TLS/from/username/password or the VAPID public/private/subject in Settings, switches the channel on and saves, and mail/push work at once with no server environment file and no restart; off, incomplete or cleared settings fail closed, with no server-environment fallback. `effective_enabled` is the stored switch, `activation_gate` is `settings`, the secret stays write-only and is read only inside the server through the signed `notification_transport` job door. The test mail and browser subscription use the active settings. Google Maps paid features were already settings-only (9635) and are unchanged.
     - 0.15.9496 (2026-12-09, AUTO-ACT-SMTP-VAPID-JOBS): (1) a failed test mail is one-shot: `mail_mark` sends a `mail.test` that failed straight to `dead` with its error instead of the retry ladder (`mail.retry_minutes`), so a test never keeps retrying when the request that sent it died between claim and mark (migration 9496, mirror `db/sql/9496_auto_act_smtp_vapid_jobs.sql`). Every other kind keeps the back-off ladder. (2) New `GET /admin/push-providers` (`PushProvidersStatus`, System Admin): the registration status of what Web Push delivery needs - the VAPID keys (as today), the Firebase project (`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`) and the Supabase project (`SUPABASE_URL` / `SUPABASE_ANON_KEY`). Each is registered only when its own environment set is complete; the answer carries booleans and the project/url identities, never the keys. Local build only: the values are entered on the server later; nothing here asks for them.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -60073,6 +60074,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/site-health:
+    get:
+      tags: [dashboard]
+      operationId: listSiteHealth
+      summary: Site health, one colour per site, worst first (0.15.9999)
+      description: |
+        0.15.9999. Needs `dashboard.view`; only sites of the caller's dashboard regions. `health` is the shared site health of the
+        thresholds store (Settings > RAG thresholds): the worst colour of the enabled `site_tasks_late_pct`, `site_open_snags`,
+        `site_docs_missing_pct` and `site_sla_breach_pct` contexts over the site's open current-stage tasks and open snags, the same
+        health the sites board chip and the dashboard region rollup show. Null while every context is off or nothing colours the
+        site, and for completed sites. Worst first (red, amber, green, no colour), then site code. `counts` counts the sites the
+        search and region filters keep, before the `health` filter; `total` counts after it.
+      parameters:
+      - {name: region_id, in: query, description: 'Only this region.', schema: {type: integer, minimum: 1}}
+      - {name: health, in: query, description: 'Only sites of this colour.', schema: {$ref: '#/components/schemas/SiteHealthBand'}}
+      - {name: q, in: query, description: 'Search in the site code and name.', schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -64598,6 +64626,34 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    SiteHealthBand:
+      type: string
+      enum: [green, amber, red]
+    SiteHealthItem:
+      type: object
+      required: [site_id, site_code, site_name, region_id, health]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        site_name: {type: string}
+        region_id: {type: integer}
+        health: {type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.'}
+    SiteHealthList:
+      type: object
+      required: [total, counts, items]
+      properties:
+        total: {type: integer, description: 'Sites after every filter, before paging.'}
+        counts:
+          type: object
+          required: [green, amber, red, unscored]
+          properties:
+            green: {type: integer}
+            amber: {type: integer}
+            red: {type: integer}
+            unscored: {type: integer, description: 'Sites with no colour.'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SiteHealthItem'}
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]
