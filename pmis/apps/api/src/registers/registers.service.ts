@@ -633,13 +633,13 @@ export class RegistersService {
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page, perspective === 'pmo'), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    return { items: await this.dtos(auth, page, perspective), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo, perspectiveValue?: unknown): Promise<Record<string, unknown>> {
     const perspective = this.perspectiveParam(key, perspectiveValue);
     const { row } = await this.rowFor(auth, key, id, perspective);
-    const [dto] = await this.dtos(auth, [row], perspective === 'pmo');
+    const [dto] = await this.dtos(auth, [row], perspective);
     if (!dto) throw problems.notFound();
     if (info) dto.last_transition = info;
     return dto;
@@ -652,7 +652,7 @@ export class RegistersService {
     const scope = perspective ? Prisma.sql` AND ${this.pmoProjectScope(auth)}` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<RecordRow[]>(
       this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs)}${scope}`, Prisma.sql`ORDER BY r.version_no DESC`));
-    return { items: await this.dtos(auth, rows, perspective === 'pmo') };
+    return { items: await this.dtos(auth, rows, perspective) };
   }
 
   async history(auth: AuthContext, key: string, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
@@ -670,7 +670,7 @@ export class RegistersService {
   }
 
   // ------------------------------------------------------------------ DTOs
-  private async dtos(auth: AuthContext, rows: RecordRow[], pmoReadOnly = false): Promise<Record<string, unknown>[]> {
+  private async dtos(auth: AuthContext, rows: RecordRow[], perspective: Perspective | null = null): Promise<Record<string, unknown>[]> {
     if (rows.length === 0) return [];
     const cells = [...new Set(rows.map((r) => r.cell_id).filter((x): x is string => !!x))];
     const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
@@ -871,11 +871,11 @@ export class RegistersService {
       // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the database decides again)
       dto.locked = r.locked === true;
       // PMO perspective: read only on the server (PmoReadOnlyGuard) and no write action is offered here either
-      dto.allowed_actions = pmoReadOnly ? [] : dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
-      if (pmoReadOnly) { dto.perspective = 'pmo'; dto.writes = false; }
+      dto.allowed_actions = perspective === 'pmo' ? [] : dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
+      if (perspective === 'pmo') { dto.perspective = 'pmo'; dto.writes = false; }
       out.push(dto);
     }
-    await this.attachRefs(out);
+    await this.attachRefs(out, perspective !== null);
     return out;
   }
 
@@ -942,7 +942,7 @@ export class RegistersService {
    * 0057: the display data of the ids a record holds (people, sites, Warehouse items, files, tasks) and the `list_other` warning of a value that is not in its
    * list (accepted while the list allows another value, Q104).
    */
-  private async attachRefs(out: Record<string, unknown>[]): Promise<void> {
+  private async attachRefs(out: Record<string, unknown>[], perspectiveScoped = false): Promise<void> {
     const meta = new Map<string, { rows: FieldRow[]; cats: Map<string, CatalogueInfo> }>();
     for (const d of out) if (!meta.has(d.register_key as string)) meta.set(d.register_key as string, await this.fieldRows(d.register_key as string));
     const ids = { users: new Set<string>(), sites: new Set<string>(), items: new Set<string>(), files: new Set<string>(), tasks: new Set<string>(), issues: new Set<string>(), risks: new Set<string>() };
@@ -978,7 +978,8 @@ export class RegistersService {
       }
       d.warnings = warnings;
     }
-    await this.attachDuplicateWarnings(out);
+    // a perspective read is project-scoped: the region-scoped duplicate count would hint at another project's record
+    if (!perspectiveScoped) await this.attachDuplicateWarnings(out);
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),
       sites: ids.sites.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...ids.sites]}::uuid[])`) : [],
