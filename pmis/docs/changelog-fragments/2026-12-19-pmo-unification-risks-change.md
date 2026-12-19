@@ -1,1 +1,1 @@
-- PMO register unification (decision 397, items 13+15): risks and change control one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage; no second register.
+- PMO register unification (decision 397, items 13+15): risks and change control one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage required at submit (draft creation intact), project isolation by project_ref with a two-project no-leakage test; no second register.
