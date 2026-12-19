@@ -105,7 +105,7 @@ function withEffectiveBaseUrl(
 
 /**
  * Passkeys (migration 0294, contract 0.15.194): an optional alternative to the authenticator-app code at the second step. Off until a System Admin turns it on, never
- * forced, never the only way in. The WebAuthn checks run through src/security/webauthn.ts; the single-use challenge and the sign counter are enforced in the database.
+ * forced, never the only way in. The WebAuthn checks run through src/auth/webauthn.ts; the single-use challenge and the sign counter are enforced in the database.
  */
 @Injectable()
 export class PasskeyService {
