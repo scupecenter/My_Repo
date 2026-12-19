@@ -45,11 +45,11 @@ describe('fleet PMO central (12430)', () => {
     });
     const fields = await db.query(
       `SELECT code FROM register_fields WHERE register_key = 'car_dispatcher' AND code = ANY($1)`,
-      [['fleet_owner', 'project_id', 'project_code', 'return_odometer_km', 'return_fuel_percent',
+      [['fleet_owner', 'project_id', 'project_code', 'pmo_request_id', 'return_odometer_km', 'return_fuel_percent',
         'return_damage', 'returned_by_user_id', 'return_received_by_user_id', 'return_at']],
     );
     expect(fields.rows.map((r: { code: string }) => r.code).sort()).toEqual([
-      'fleet_owner', 'project_code', 'project_id', 'return_at', 'return_damage',
+      'fleet_owner', 'pmo_request_id', 'project_code', 'project_id', 'return_at', 'return_damage',
       'return_fuel_percent', 'return_odometer_km', 'return_received_by_user_id', 'returned_by_user_id',
     ]);
   });

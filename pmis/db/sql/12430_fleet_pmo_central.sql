@@ -40,6 +40,7 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('car_dispatcher', 'fleet_owner', 'Fleet owner', 'مالك الأسطول', 'text', false, false, true, NULL, true, 'Vehicle', 5, NULL),
   ('car_dispatcher', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Booking', 207, NULL),
   ('car_dispatcher', 'project_code', 'Project code', 'رمز المشروع', 'text', false, false, true, NULL, true, 'Booking', 208, NULL),
+  ('car_dispatcher', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'Booking', 209, NULL),
   ('car_dispatcher', 'return_odometer_km', 'Return odometer (km)', 'عداد الإرجاع (كم)', 'number', false, true, false, NULL, true, 'Return', 300, NULL),
   ('car_dispatcher', 'return_fuel_percent', 'Return fuel (%)', 'وقود الإرجاع (%)', 'number', false, true, false, NULL, true, 'Return', 310, NULL),
   ('car_dispatcher', 'return_damage', 'Return damage', 'ضرر الإرجاع', 'text', false, true, false, NULL, false, 'Return', 320, NULL),
@@ -108,6 +109,28 @@ BEGIN
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
+  -- The dispatcher's act closes the unified vehicle request by itself: allocating
+  -- the vehicle (reserved / on trip) completes the PMO request that opened this
+  -- booking (12527), so the plan reflects at once. Guarded for carriers without
+  -- the request register, and only for a FLEET_DISPATCHER actor.
+  IF NEW.record_type = 'booking'
+     AND coalesce(NEW.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
+     AND nullif(NEW.data ->> 'pmo_request_id', '') IS NOT NULL
+     AND to_regclass('public.pmo_requests') IS NOT NULL
+     AND to_regprocedure('public.pmo_request_transition(uuid,text,text,text)') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
+                 WHERE ua.user_id = public.app_actor() AND r.code = 'FLEET_DISPATCHER' AND r.is_active
+                   AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())) THEN
+    DECLARE req_state text;
+    BEGIN
+      EXECUTE 'SELECT state FROM public.pmo_requests WHERE id = $1 AND kind = ''vehicle'''
+        INTO req_state USING (NEW.data ->> 'pmo_request_id')::uuid;
+      IF req_state = 'in_preparation' THEN
+        EXECUTE 'SELECT public.pmo_request_transition($1, ''complete'', $2, NULL)'
+          USING (NEW.data ->> 'pmo_request_id')::uuid, 'Vehicle allocated by the PMO Car Dispatcher';
+      END IF;
+    END;
+  END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS a_fleet_pmo_rules ON public.register_records;
@@ -141,6 +164,10 @@ DECLARE
   t date := coalesce(p_to, public.cal_today());
   vehicles int;
   booked_days numeric;
+  -- Project visibility is filtered on the server: NULL = every project (PMO /
+  -- admin), otherwise only projects of the actor's regions. No leakage of
+  -- another project's bookings, overdue returns or expenses in the totals.
+  regions int[] := public.app_actor_region_filter('car_dispatcher', 'view');
 BEGIN
   IF t < f THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to', 'invalid', 'from and to are dates, and to is not before from.')));
@@ -175,12 +202,12 @@ BEGIN
           AND nullif(b.data ->> 'vehicle_id', '') IS NOT NULL) x),
     'expenses', jsonb_build_object(
       'count', (SELECT count(*) FROM public.fa_latest('financial_advances') e
-                WHERE e.record_type = 'expense'
+                WHERE e.record_type = 'expense' AND (regions IS NULL OR e.region_id = ANY (regions))
                   AND coalesce(e.data ->> 'expense_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
                   AND (e.data ->> 'expense_date')::date BETWEEN f AND t),
       'total', (SELECT coalesce(sum((e.data ->> 'amount')::numeric), 0)
                 FROM public.fa_latest('financial_advances') e
-                WHERE e.record_type = 'expense'
+                WHERE e.record_type = 'expense' AND (regions IS NULL OR e.region_id = ANY (regions))
                   AND coalesce(e.data ->> 'expense_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
                   AND (e.data ->> 'expense_date')::date BETWEEN f AND t
                   AND coalesce(e.data ->> 'amount', '') ~ '^[0-9]+(\.[0-9]+)?$')),
@@ -204,6 +231,7 @@ BEGIN
         LEFT JOIN public.sites s ON s.id::text = b.data ->> 'site_id'
         LEFT JOIN public.projects p ON p.id = coalesce(nullif(b.data ->> 'project_id', '')::uuid, s.project_id)
         WHERE b.record_type = 'booking'
+          AND (regions IS NULL OR coalesce(p.region_id, s.region_id, b.region_id) = ANY (regions))
           AND (b.data ->> 'from_date')::date <= t AND (b.data ->> 'to_date')::date >= f
         GROUP BY coalesce(b.data ->> 'project_id', s.project_id::text),
                  coalesce(b.data ->> 'project_code', p.code)
@@ -220,6 +248,7 @@ BEGIN
       LEFT JOIN public.sites s ON s.id::text = b.data ->> 'site_id'
       LEFT JOIN public.projects p ON p.id = coalesce(nullif(b.data ->> 'project_id', '')::uuid, s.project_id)
       WHERE b.record_type = 'booking'
+        AND (regions IS NULL OR coalesce(p.region_id, s.region_id, b.region_id) = ANY (regions))
         AND coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
         AND (b.data ->> 'to_date')::date < public.cal_today()), '[]'::jsonb));
 END $$;
