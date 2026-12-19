@@ -8191,6 +8191,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/invitations/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Allowed invitation domains and whether invitations are on (card 17) */
+        get: operations["getInvitationDomains"];
+        /** Change the allowed invitation domains (System Admin, reason, step-up, If-Match, audited) */
+        put: operations["setInvitationDomains"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/invitations/domains/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Would this address be invited under the saved domain list and activation state? */
+        post: operations["testInvitationDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/invitations/{invitation_id}/resend": {
         parameters: {
             query?: never;
@@ -51890,6 +51925,10 @@ export interface components {
             password_policy: {
                 min_length: number;
                 max_length: number;
+                require_upper?: boolean;
+                require_lower?: boolean;
+                require_digit?: boolean;
+                require_symbol?: boolean;
             };
         };
         InvitationAccepted: {
@@ -51897,6 +51936,33 @@ export interface components {
             created: true;
             /** @description True when an admin must hand over the enrolment code before the first sign-in works. */
             two_factor_enrolment_pending: boolean;
+        };
+        /** @description 9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain. */
+        InvitationDomains: {
+            domains: string[];
+            /** @description The invitations.enabled limit; false refuses new and resent invitations. */
+            enabled: boolean;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        InvitationDomainsInput: components["schemas"]["WithReason"] & {
+            /** @description Empty allows every domain. */
+            domains: string[];
+        };
+        InvitationDomainTestInput: {
+            /** Format: email */
+            email: string;
+        };
+        InvitationDomainTest: {
+            email: string;
+            allowed: boolean;
+            enabled: boolean;
+            domains: string[];
         };
         /**
          * @description Personal-data fields that follow visibility settings.
@@ -60059,11 +60125,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "session.max_concurrent" | "session.trusted_device_days" | "password.min_length" | "password.max_length" | "password.require_upper" | "password.require_lower" | "password.require_digit" | "password.require_symbol" | "login.lock_attempts" | "login.lock_minutes" | "invitations.enabled" | "rate.export_per_minute" | "rate.import_per_minute" | "rate.search_per_minute" | "registers.custom_max";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media" | "system";
+            group: "sessions" | "rows" | "exports" | "media" | "system" | "security" | "registers" | "rates";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch" | "characters" | "minutes" | "days" | "sessions" | "registers";
             default: number;
             min: number;
             max: number;
@@ -85674,6 +85740,90 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInvitationDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allowed domains. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomains"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setInvitationDomains: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationDomainsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomains"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testInvitationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationDomainTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomainTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -5,7 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
-    - 0.15.9632 (2026-12-12): SSO carriers (migration 9632, mirror `db/sql/9632_sso_oidc_saml_scim.sql`). Additive, every carrier off by default. `GET`/`PUT /settings/sso` and `POST /settings/sso/test-connection` (OIDC, SAML 2.0, LDAP, SCIM status; secrets write-only), the SAML sign-in `GET /auth/sso/saml/login` + `GET /auth/sso/saml/metadata` + `POST /auth/sso/saml/acs` (SP-initiated, signed assertions required by default, IdP metadata URL/XML import, attribute/group mapping, SAML JIT), and the LDAP sign-in `POST /auth/sso/ldap/login`: search + bind or direct bind per the stored settings, attribute mapping (username, email, display name), the same identity link / JIT provisioning and proof-checked session as the OIDC callback, optional directory-group mapping to local groups of the same name, the local sign-in rate limits, and an audit row per attempt. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401.
+    - 0.15.9632 (2026-12-12): SSO carriers (migration 9632, mirror `db/sql/9632_sso_oidc_saml_scim.sql`). Additive, every carrier off by default. `GET`/`PUT /settings/sso` and `POST /settings/sso/test-connection` (OIDC, SAML 2.0, LDAP, SCIM status; secrets write-only), the SAML sign-in `GET /auth/sso/saml/login` + `GET /auth/sso/saml/metadata` + `POST /auth/sso/saml/acs` (SP-initiated, signed assertions required by default, IdP metadata URL/XML import, attribute/group mapping, SAML JIT), and the LDAP sign-in `POST /auth/sso/ldap/login`: search + bind or direct bind per the stored settings, attribute mapping (username, email, display name), the same identity link / JIT provisioning and proof-checked session as the OIDC callback, optional directory-group mapping to local groups of the same name, the local sign-in rate limits, and an audit row per attempt. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401. Card 17 (2026-12-19): password policy (min/max length, required character classes), account lockout (attempts, minutes; 0 attempts = off) and invitation activation join Settings > Security > Limits with the previous numbers as defaults, enforced on every password door and in `auth_local_result`; allowed invitation domains (empty = every domain) behind `GET`/`PUT /users/invitations/domains` and `POST /users/invitations/domains/test` (System Admin, reason, step-up, If-Match, audited `invitation_domains_update`), enforced in `inv_create`/`inv_resend`. Additive.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -10913,6 +10913,76 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /users/invitations/domains:
+    get:
+      tags: [users]
+      operationId: getInvitationDomains
+      summary: Allowed invitation domains and whether invitations are on (card 17)
+      description: |
+        Needs `create` on `users`. An empty `domains` list means every email domain may be invited (the previous behaviour);
+        a list allows only those domains, subdomains included. `enabled` is the `invitations.enabled` limit.
+        `can_edit` is true for a System Admin only.
+      x-db-path: inv_domains_state
+      responses:
+        '200':
+          description: The allowed domains.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [users]
+      operationId: setInvitationDomains
+      summary: Change the allowed invitation domains (System Admin, reason, step-up, If-Match, audited)
+      description: |
+        System Admin only. Up to 50 domains; an empty list allows every domain again (deactivation of the restriction).
+        Audited `invitation_domains_update` with before and after. Saving what is already in force is 409.
+      x-step-up: true
+      x-db-path: admin_set_inv_domains
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /users/invitations/domains/test:
+    post:
+      tags: [users]
+      operationId: testInvitationDomain
+      summary: Would this address be invited under the saved domain list and activation state?
+      x-db-path: inv_domains_state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainTestInput'}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomainTest'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /users/invitations/{invitation_id}/resend:
     post:
@@ -69723,13 +69793,44 @@ components:
         employee_id: { type: [string, 'null'] }
         phone: { type: [string, 'null'] }
         expires_at: { type: string, format: date-time }
-        password_policy: { type: object, required: [min_length, max_length], properties: { min_length: { type: integer }, max_length: { type: integer } } }
+        password_policy: { type: object, required: [min_length, max_length], properties: { min_length: { type: integer }, max_length: { type: integer }, require_upper: { type: boolean }, require_lower: { type: boolean }, require_digit: { type: boolean }, require_symbol: { type: boolean } } }
     InvitationAccepted:
       type: object
       required: [created, two_factor_enrolment_pending]
       properties:
         created: { type: boolean, const: true }
         two_factor_enrolment_pending: { type: boolean, description: 'True when an admin must hand over the enrolment code before the first sign-in works.' }
+    InvitationDomains:
+      type: object
+      description: '9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain.'
+      required: [domains, enabled, version, can_edit]
+      properties:
+        domains: { type: array, items: { type: string }, maxItems: 50 }
+        enabled: { type: boolean, description: 'The invitations.enabled limit; false refuses new and resent invitations.' }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    InvitationDomainsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [domains]
+          properties:
+            domains: { type: array, items: { type: string, maxLength: 253 }, maxItems: 50, description: 'Empty allows every domain.' }
+    InvitationDomainTestInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    InvitationDomainTest:
+      type: object
+      required: [email, allowed, enabled, domains]
+      properties:
+        email: { type: string }
+        allowed: { type: boolean }
+        enabled: { type: boolean }
+        domains: { type: array, items: { type: string } }
     # ---------------------------------------------------------- staff registry
     StaffField:
       type: string
@@ -77825,9 +77926,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours] }
-        group: { type: string, enum: [sessions, rows, exports, media, system] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours, session.max_concurrent, session.trusted_device_days, password.min_length, password.max_length, password.require_upper, password.require_lower, password.require_digit, password.require_symbol, login.lock_attempts, login.lock_minutes, invitations.enabled, rate.export_per_minute, rate.import_per_minute, rate.search_per_minute, registers.custom_max] }
+        group: { type: string, enum: [sessions, rows, exports, media, system, security, registers, rates] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch, characters, minutes, days, sessions, registers] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }

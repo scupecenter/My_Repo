@@ -1409,3 +1409,168 @@ BEGIN
       my_trusted_devices_revoke_all() TO pmis_app;
   END IF;
 END $$;
+
+-- 9632 (activation card 17, invitations/domains/password policy/lockout): a System Admin sets all of
+-- it from the screen, with no server environment and no code after entry. Every default is the number
+-- the code used before, so nothing changes until a value is saved:
+--   password.min_length 12 / password.max_length 128 / password.require_upper|lower|digit|symbol 0
+--     (Settings > Security > Limits, enforced by passwordPolicyErrors on every password door),
+--   login.lock_attempts 5 (0 = account lockout off) / login.lock_minutes 15 (auth_local_result),
+--   invitations.enabled 1 (0 = no new or resent invitations), and the allowed invitation domains
+--     (setting invitations.allowed_domains; empty = every domain, the previous behaviour) edited in
+--     Users > Invitations through inv_domains_state / admin_set_inv_domains (reason, step-up at the
+--     API, If-Match, audited invitation_domains_update) and enforced inside inv_create/inv_resend.
+SELECT set_config('app.region_ids', '*', true);
+
+DO $$
+DECLARE d text; anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
+  entry text := E'jsonb_build_object(''key'', ''password.min_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 12, ''min'', 8, ''max'', 64),\n    jsonb_build_object(''key'', ''password.max_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 128, ''min'', 32, ''max'', 128),\n    jsonb_build_object(''key'', ''password.require_upper'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_digit'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_symbol'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''login.lock_attempts'', ''group'', ''security'', ''unit'', ''attempts'', ''default'', 5, ''min'', 0, ''max'', 20),\n    jsonb_build_object(''key'', ''login.lock_minutes'', ''group'', ''security'', ''unit'', ''minutes'', ''default'', 15, ''min'', 1, ''max'', 1440),\n    jsonb_build_object(''key'', ''invitations.enabled'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 1, ''min'', 0, ''max'', 1),\n    ';
+BEGIN
+  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
+  IF position('password.min_length' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): session.idle_hours anchor not found'; END IF;
+  EXECUTE replace(d, anchor, entry || anchor);
+END $$;
+
+-- The longest password length cannot be shorter than the shortest (same rule shape as 0402/0563).
+DO $$
+DECLARE d text;
+  anchor text := 'INSERT INTO public.settings (key, value, description, updated_at)';
+  rule text := E'IF coalesce((clean ->> ''password.max_length'')::int, 128) < coalesce((clean ->> ''password.min_length'')::int, 12) THEN\n    PERFORM public.wfe_err1(''/values/password.max_length'', ''invalid'', ''The longest password length cannot be shorter than the shortest.'');\n  END IF;\n  ';
+BEGIN
+  d := pg_get_functiondef('public.admin_set_ops_limits(jsonb,text,integer)'::regprocedure);
+  IF position('password.max_length' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'admin_set_ops_limits(): settings insert anchor not found'; END IF;
+  EXECUTE replace(d, anchor, rule || anchor);
+END $$;
+
+-- Account lockout thresholds from the same setting, patched in place on the stored text.
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.auth_local_result(uuid,boolean)'::regprocedure);
+  IF position('login.lock_attempts' IN d) > 0 THEN RETURN; END IF;
+  IF position('IF n >= 5 THEN' IN d) = 0 THEN RAISE EXCEPTION 'auth_local_result(): lock threshold anchor not found'; END IF;
+  IF position('interval ''15 minutes''' IN d) = 0 THEN RAISE EXCEPTION 'auth_local_result(): lock duration anchor not found'; END IF;
+  d := replace(d, 'IF n >= 5 THEN',
+    'IF public.ops_limit(''login.lock_attempts'') > 0 AND n >= public.ops_limit(''login.lock_attempts'') THEN');
+  d := replace(d, 'locked_until = now() + interval ''15 minutes''',
+    'locked_until = now() + make_interval(mins => public.ops_limit(''login.lock_minutes''))');
+  EXECUTE d;
+END $$;
+
+-- Allowed invitation domains: one guarded setting, empty list = every domain (previous behaviour).
+GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+INSERT INTO settings (key, value, description, updated_at)
+VALUES ('invitations.allowed_domains', '{"domains": []}'::jsonb,
+        '9632 card 17: allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains.', now())
+ON CONFLICT (key) DO NOTHING;
+DROP TRIGGER IF EXISTS b_settings_inv_domains ON settings;
+DROP TRIGGER IF EXISTS b_settings_inv_domains_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_inv_domains_delete ON settings;
+CREATE TRIGGER b_settings_inv_domains BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_inv_domains_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'invitations.allowed_domains' OR NEW.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_inv_domains_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+
+CREATE OR REPLACE FUNCTION inv_domains_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; doms jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'invitations.allowed_domains';
+  doms := CASE WHEN jsonb_typeof(s.value -> 'domains') = 'array' THEN s.value -> 'domains' ELSE '[]'::jsonb END;
+  RETURN jsonb_build_object(
+    'domains', doms,
+    'version', public.settings_etag('invitations.allowed_domains'),
+    'can_edit', coalesce(public.app_actor_is_system_admin(), false),
+    'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
+    'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_inv_domains(p_domains jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; res jsonb; clean jsonb; d text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes the allowed invitation domains.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_domains IS NULL OR jsonb_typeof(p_domains) <> 'array' OR jsonb_array_length(p_domains) > 50 THEN
+    PERFORM public.wfe_err1('/domains', 'invalid', 'Send up to 50 domains as a list.');
+  END IF;
+  FOR d IN SELECT jsonb_array_elements_text(p_domains) LOOP
+    IF d !~ '^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' THEN
+      PERFORM public.wfe_err1('/domains', 'invalid', 'Use a domain such as example.com.');
+    END IF;
+  END LOOP;
+  SELECT coalesce(jsonb_agg(x ORDER BY x), '[]'::jsonb) INTO clean
+    FROM (SELECT DISTINCT lower(btrim(jsonb_array_elements_text(p_domains))) AS x) t;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('invitations.allowed_domains', '{"domains": []}'::jsonb,
+          '9632 card 17: allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'invitations.allowed_domains' FOR UPDATE;
+  cur := public.inv_domains_state();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF (cur -> 'domains') = clean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the allowed invitation domains.'));
+  END IF;
+  UPDATE public.settings SET value = jsonb_build_object('domains', clean), updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = 'invitations.allowed_domains';
+  res := public.inv_domains_state();
+  PERFORM public.log_audit_write('invitation_domains_update', 'setting', 'invitations.allowed_domains',
+    jsonb_build_object('domains', cur -> 'domains'), jsonb_build_object('domains', clean), btrim(p_reason));
+  RETURN res;
+END $$;
+
+-- The enforcement door (internal): invitations off, or a domain outside the list, refuses the invite.
+CREATE OR REPLACE FUNCTION inv_assert_invitable(p_email text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE host text := split_part(lower(btrim(coalesce(p_email, ''))), '@', 2); doms jsonb;
+BEGIN
+  IF public.ops_limit('invitations.enabled') <> 1 THEN
+    RAISE EXCEPTION 'invitations are switched off' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT CASE WHEN jsonb_typeof(value -> 'domains') = 'array' THEN value -> 'domains' ELSE '[]'::jsonb END
+    INTO doms FROM public.settings WHERE key = 'invitations.allowed_domains';
+  IF doms IS NULL OR jsonb_array_length(doms) = 0 THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(doms) AS d WHERE host = d OR host LIKE '%.' || d) THEN
+    RAISE EXCEPTION 'email domain is not allowed for invitations' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.inv_create(text,text,text,text,jsonb,uuid,uuid,uuid[],boolean,text,text)'::regprocedure);
+  IF position('inv_assert_invitable' IN d) = 0 THEN
+    IF position('PERFORM public.inv_expire_due();' IN d) = 0 THEN RAISE EXCEPTION 'inv_create(): expire anchor not found'; END IF;
+    EXECUTE replace(d, 'PERFORM public.inv_expire_due();',
+      'PERFORM public.inv_assert_invitable(em);' || chr(10) || '  PERFORM public.inv_expire_due();');
+  END IF;
+  d := pg_get_functiondef('public.inv_resend(uuid,text,text)'::regprocedure);
+  IF position('inv_assert_invitable' IN d) = 0 THEN
+    IF position('IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;' IN d) = 0 THEN
+      RAISE EXCEPTION 'inv_resend(): not-found anchor not found';
+    END IF;
+    EXECUTE replace(d, 'IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;',
+      'IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;' || chr(10) || '  PERFORM public.inv_assert_invitable(i.email);');
+  END IF;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['inv_domains_state()', 'admin_set_inv_domains(jsonb,text,integer)', 'inv_assert_invitable(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION inv_domains_state(), admin_set_inv_domains(jsonb, text, integer) TO pmis_app;
+  END IF;
+END $$;

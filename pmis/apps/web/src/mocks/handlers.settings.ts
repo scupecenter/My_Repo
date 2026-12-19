@@ -612,6 +612,17 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
+  { key: 'session.max_concurrent', group: 'security', unit: 'sessions', default: 0, min: 0, max: 50 },
+  { key: 'session.trusted_device_days', group: 'security', unit: 'days', default: 0, min: 0, max: 365 },
+  { key: 'password.min_length', group: 'security', unit: 'characters', default: 12, min: 8, max: 64 },
+  { key: 'password.max_length', group: 'security', unit: 'characters', default: 128, min: 32, max: 128 },
+  { key: 'password.require_upper', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_lower', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_digit', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_symbol', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'login.lock_attempts', group: 'security', unit: 'attempts', default: 5, min: 0, max: 20 },
+  { key: 'login.lock_minutes', group: 'security', unit: 'minutes', default: 15, min: 1, max: 1440 },
+  { key: 'invitations.enabled', group: 'security', unit: 'switch', default: 1, min: 0, max: 1 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { stored: {}, version: 1, updated_at: null, updated_by: null };
@@ -4415,6 +4426,7 @@ export const settingsHandlers = [
       else clean[k] = v;
     }
     if ((clean['session.absolute_hours'] ?? 12) < (clean['session.idle_hours'] ?? 8)) errs.push({ path: '/values/session.absolute_hours', code: 'invalid' });
+    if ((clean['password.max_length'] ?? 128) < (clean['password.min_length'] ?? 12)) errs.push({ path: '/values/password.max_length', code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;
