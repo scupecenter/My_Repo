@@ -821,6 +821,33 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
+    "/settings/warehouse-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The warehouse limits (0.15.2774)
+         * @description 0.15.2774. The setting `warehouse.limits`: `list_cap` (50 to 5000, default 500), the row cap of the supplier returns, the supplier picker and the plan demand
+         *     sites, and `flow_cap` (50 to 2000, default 300), the row cap of the materials flow. `ranges` repeats the default and range of each key. `version` is 0 until the
+         *     first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getWarehouseLimits"];
+        /**
+         * Save the warehouse limits (reason, If-Match, audited)
+         * @description 0.15.2774. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422
+         *     `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `warehouse_limits_update` with before and after values and the reason. A saved
+         *     value applies within 30 seconds.
+         */
+        put: operations["setWarehouseLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/users/{user_id}/org": {
         parameters: {
             query?: never;

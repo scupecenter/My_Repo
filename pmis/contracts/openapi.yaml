@@ -1761,6 +1761,57 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/warehouse-limits:
+    get:
+      tags: [settings]
+      operationId: getWarehouseLimits
+      summary: The warehouse limits (0.15.9442)
+      description: |
+        0.15.9442. The setting `warehouse.limits`: `list_cap` (50 to 5000, default 500), the row cap of the supplier returns, the supplier picker and the plan demand
+        sites, and `flow_cap` (50 to 2000, default 300), the row cap of the materials flow. `ranges` repeats the default and range of each key. `version` is 0 until the
+        first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWarehouseLimits
+      summary: Save the warehouse limits (reason, If-Match, audited)
+      description: |
+        0.15.9442. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422
+        `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `warehouse_limits_update` with before and after values and the reason. A saved
+        value applies within 30 seconds.
+      x-db-path: admin_save_warehouse_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WarehouseLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
