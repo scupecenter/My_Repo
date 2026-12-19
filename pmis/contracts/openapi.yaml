@@ -5236,7 +5236,7 @@ paths:
       tags: [notifications]
       operationId: getWebPushTransportSetting
       summary: the VAPID settings (sealed store, migrations 12225/12412)
-      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the server environment is only a fallback.
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -5249,7 +5249,7 @@ paths:
       tags: [notifications]
       operationId: saveWebPushTransportSetting
       summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off returns to the server-environment fallback or off.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
       requestBody:
         required: true
         content:
@@ -5264,6 +5264,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/web-push/test-send:
+    post:
+      tags: [notifications]
+      operationId: testSendAdminWebPush
+      summary: Send one real VAPID test push to the admin's own browsers (DIRECT-ACT-41)
+      description: |
+        0.15.12412. Sends one fixed-payload test push with the sealed VAPID keys entered and switched
+        on in Settings, to the requesting System Admin's own subscribed browsers only. Nothing is sent
+        while the Settings entry is off or cleared (server-environment keys are never read) or when the
+        admin has no subscribed browser; the answer says which, with browser, sent and failed counts.
+        No endpoint, browser key or secret is returned, and no notification cursor moves.
+      x-db-path: push_my_subscriptions_for_test
+      responses:
+        '200':
+          description: The test-send result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebPushTestSend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/push-providers:
     get:
       tags: [notifications]
@@ -16766,7 +16786,7 @@ paths:
       tags: [notifications]
       operationId: getMailTransportSetting
       summary: the SMTP settings (sealed store, migrations 12225/12412)
-      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the server environment is only a fallback.
+      description: 0.15.12412. OFF by default; the secret is write-only (has_secret only). Saving with enabled=true activates the channel at once from these settings (effective_enabled=true, activation_gate=settings); the sealed Settings entry is the only source; off or cleared fails closed, with no server-environment fallback.
       responses:
         '200':
           description: The stored row.
@@ -16779,7 +16799,7 @@ paths:
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off returns to the server-environment fallback or off.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
       requestBody:
         required: true
         content:
@@ -63081,6 +63101,16 @@ components:
         subscriptions: { type: integer }
         users: { type: integer }
         last_pushed_at: { type: [string, 'null'], format: date-time }
+    WebPushTestSend:
+      type: object
+      additionalProperties: false
+      required: [ok, browsers, sent, failed, detail]
+      properties:
+        ok: { type: boolean }
+        browsers: { type: integer }
+        sent: { type: integer }
+        failed: { type: integer }
+        detail: { type: string }
     PushProvidersStatus:
       type: object
       additionalProperties: false

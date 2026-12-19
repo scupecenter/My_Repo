@@ -136,6 +136,30 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
 
+  /**
+   * One real test push to the requesting System Admin's own subscribed browsers (activation proof):
+   * the same sealed Settings keys and fixed payload as the sender, no cursor movement and no other
+   * person's browser. Off/cleared settings or no own browser sends nothing and says so.
+   */
+  async testSend(auth: AuthContext): Promise<{ ok: boolean; browsers: number; sent: number; failed: number; detail: string }> {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a web-push test.' });
+    const vapid = await this.effectiveVapid();
+    if (!vapid.enabled) return { ok: false, browsers: 0, sent: 0, failed: 0, detail: 'Web Push is switched off or no VAPID key is entered yet. Enter the keys in Settings and switch them on first.' };
+    const r = await this.registers.call<{ items: { endpoint: string; p256dh: string; auth: string }[] }>(auth, Prisma.sql`SELECT push_my_subscriptions_for_test() AS r`);
+    const mine = r.items ?? [];
+    if (mine.length === 0) return { ok: false, browsers: 0, sent: 0, failed: 0, detail: 'No subscribed browser of yours yet. Turn on notifications on your device first.' };
+    let sent = 0; let failed = 0;
+    this.vapidNow = vapid;
+    try {
+      for (const sub of mine) {
+        try { await this.send({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, PUSH_PAYLOAD); sent++; }
+        catch { failed++; }
+      }
+    } finally { this.vapidNow = null; }
+    return { ok: failed === 0, browsers: mine.length, sent, failed,
+      detail: failed === 0 ? 'Test push sent to your browser.' : 'The push service refused the test push for a browser.' };
+  }
+
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
     if (this.busy) return { sent: 0, failed: 0 };

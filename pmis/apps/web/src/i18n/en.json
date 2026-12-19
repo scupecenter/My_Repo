@@ -13988,7 +13988,8 @@
     "prov_firebase": "Firebase project",
     "prov_supabase": "Supabase project",
     "prov_on": "Registered",
-    "prov_off": "Not set yet"
+    "prov_off": "Not set yet",
+    "test_send": "Send a test push to my browser"
   },
   "marks": {
     "title": "Signed and stamped copies",

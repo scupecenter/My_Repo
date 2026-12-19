@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAdminPushProviders, useAdminWebPush } from '@/api/push';
+import { useAdminPushProviders, useAdminWebPush, useWebPushTestSend } from '@/api/push';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -18,6 +18,8 @@ export function WebPushSettings() {
   const prov = useAdminPushProviders();
   const stored = useTransportSetting('vapid');
   const saveStored = useSaveTransportSetting('vapid');
+  const testSend = useWebPushTestSend();
+  const [testResult, setTestResult] = useState('');
   const toast = useToast();
   const [publicKey, setPublicKey] = useState('');
   const [privateKey, setPrivateKey] = useState('');
@@ -108,6 +110,11 @@ export function WebPushSettings() {
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn" data-testid="wps-test-send" disabled={testSend.isPending}
+          onClick={() => testSend.mutate(undefined, {
+            onSuccess: (r) => setTestResult(`${r.ok ? '✓' : '✗'} ${r.detail}`),
+            onError: (err) => setTestResult(errText(err, t)) })}>{t('wps.test_send')}</button>
+        {testResult && <p className="text-sm" role="status" data-testid="wps-test-result">{testResult}</p>}
         {checked && (
           <div className="text-sm" data-testid="wps-checked">
             <p className="font-semibold">{t('wps.checked_ok')}</p>

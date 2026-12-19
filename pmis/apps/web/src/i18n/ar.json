@@ -14108,7 +14108,8 @@
     "prov_firebase": "مشروع Firebase",
     "prov_supabase": "مشروع Supabase",
     "prov_on": "مسجَّل",
-    "prov_off": "لم يُضبط بعد"
+    "prov_off": "لم يُضبط بعد",
+    "test_send": "إرسال دفع تجريبي إلى متصفحي"
   },
   "marks": {
     "title": "النسخ الموقعة والمختومة",

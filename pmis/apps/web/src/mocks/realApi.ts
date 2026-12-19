@@ -593,6 +593,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/push-providers'],
   ['get', '/admin/web-push/transport'],
   ['put', '/admin/web-push/transport'],
+  ['post', '/admin/web-push/test-send'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
   ['post', '/me/email-change'],

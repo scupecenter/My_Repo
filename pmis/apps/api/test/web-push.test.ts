@@ -125,4 +125,21 @@ describe('web push', () => {
     await svc.sendDue();
     expect(calls.filter((c) => c.endpoint.includes(`/${U}/`))).toHaveLength(0);   // cursor moved: nothing new, nothing sent
   });
+
+  it('test-send (DIRECT-ACT-41): one real push to the admin own browsers only, no cursor move', async () => {
+    const svc = app.get(PushService);
+    const calls: { endpoint: string; payload: string }[] = [];
+    svc.send = async (sub2, payload) => { calls.push({ endpoint: sub2.endpoint, payload }); return { statusCode: 201 }; };
+    expect((await admin.api.call('post', '/me/push/subscribe', sub('admin1'))).status).toBe(200);
+    expect((await a.api.call('post', '/admin/web-push/test-send')).status).toBe(403);
+    expect(calls).toHaveLength(0);
+    const before = await db.query(`SELECT last_notification_at FROM push_subscriptions WHERE endpoint = $1`, [ep('admin1')]);
+    const r = await admin.api.call('post', '/admin/web-push/test-send');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, browsers: 1, sent: 1, failed: 0 });
+    expect(calls.map((c) => c.endpoint)).toEqual([ep('admin1')]);   // a/b browsers never receive the admin test
+    expect(calls[0].payload).toBe(PUSH_PAYLOAD);
+    const after = await db.query(`SELECT last_notification_at FROM push_subscriptions WHERE endpoint = $1`, [ep('admin1')]);
+    expect(after.rows[0].last_notification_at).toEqual(before.rows[0].last_notification_at);
+  });
 });

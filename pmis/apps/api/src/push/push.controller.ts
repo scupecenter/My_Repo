@@ -36,6 +36,13 @@ export class PushController {
     return this.push.providersStatus(auth);
   }
 
+  /** One real test push to the requesting System Admin's own browsers (DIRECT-ACT-41). */
+  @Post('admin/web-push/test-send')
+  @HttpCode(200)
+  testSend(@Auth() auth: AuthContext) {
+    return this.push.testSend(auth);
+  }
+
   @Get('admin/web-push/transport')
   transport() {
     return this.push.transport();

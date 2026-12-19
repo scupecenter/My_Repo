@@ -16,6 +16,10 @@ export const useMyPush = (endpoint: string | null) => useQuery({
   queryFn: () => api.get<MyPush>('/me/push', { query: { endpoint: endpoint ?? undefined } }),
 });
 export const useAdminWebPush = () => useQuery({ queryKey: ['adminWebPush'], queryFn: () => api.get<PushAdminStatus>('/admin/web-push') });
+export interface WebPushTestSend { ok: boolean; browsers: number; sent: number; failed: number; detail: string }
+export const useWebPushTestSend = () => useMutation<WebPushTestSend, ApiError, void>({
+  mutationFn: () => api.post<WebPushTestSend>('/admin/web-push/test-send', { body: {} }),
+});
 export const useAdminPushProviders = () => useQuery({ queryKey: ['adminPushProviders'], queryFn: () => api.get<PushProvidersStatus>('/admin/push-providers') });
 
 export const usePushSubscribe = () => {

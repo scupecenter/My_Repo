@@ -68,3 +68,36 @@ BEGIN
     GRANT EXECUTE ON FUNCTION notification_transport_runtime(text) TO sham_app;
   END IF;
 END $$;
+
+-- DIRECT-ACT-41: the requesting System Admin's own subscribed browsers, for one real VAPID test push.
+-- Endpoint and browser keys go to the API process only, never into a response; another person's
+-- browser is never returned, and the test moves no cursor. Settings is the only VAPID key source:
+-- while the vapid row is off or cleared the runtime fails closed, with no server-environment fallback.
+-- grant-gate: reviewed internal door; caller check is app_actor_is_system_admin() inside the body.
+CREATE OR REPLACE FUNCTION public.push_my_subscriptions_for_test() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor();
+BEGIN
+  IF v_actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'web push: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth)
+                     ORDER BY s.created_at)
+    FROM public.push_subscriptions s WHERE s.user_id = v_actor), '[]'::jsonb));
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['push_my_subscriptions_for_test()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.push_my_subscriptions_for_test() TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.push_my_subscriptions_for_test() TO sham_app;
+  END IF;
+END $$;
