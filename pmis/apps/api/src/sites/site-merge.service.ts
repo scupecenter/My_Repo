@@ -41,21 +41,6 @@ function parseIfMatch(ifMatch: string | undefined): number {
   if (!Number.isInteger(v) || v < 1) throw new ProblemException(412, 'precondition_failed', { detail: 'The duplicate-merge settings changed since you read them.' });
   return v;
 }
-const body = z.object({ keep: uuid, duplicate: uuid, reason: z.string().trim().min(3).max(1000), resolutions: resolutions.optional() }).strict();
-
-/** The preview carries the resolutions as a JSON string in the query. */
-function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> {
-  if (!raw) return [];
-  let v: unknown;
-  try { v = JSON.parse(raw); } catch { throw new ProblemException(422, 'validation_failed', { detail: 'resolutions must be JSON.', errors: [{ path: '/resolutions', code: 'invalid' }] }); }
-  return parse(resolutions, v);
-}
-
-/**
- * Extra item 6 (migration 0823): merge a duplicate site into the site that stays. The preview is read only (counts of what moves and what stays, and the conflicts that
- * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin, or a holder of templates edit while imports.merge allows it (0935).
- */
-
 @Injectable()
 export class SiteMergeService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
