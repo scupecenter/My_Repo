@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
+import { Button } from '@/components/ui';
 
 type Activity = NonNullable<Dashboard["headline"]["project_status"]>["activities"][number];
 
@@ -33,10 +34,10 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
       className="print:break-inside-avoid"
       aside={
         <span className="flex gap-2 print:hidden">
-          <button type="button" className="btn !px-2 !py-0.5 text-xs" data-testid="dash-pst-expand" title={t("dash.pst.expand_hint")}
-            onClick={() => setOpen(new Set(withItems))}>{t("dash.pst.expand")}</button>
-          <button type="button" className="btn !px-2 !py-0.5 text-xs" data-testid="dash-pst-collapse" title={t("dash.pst.collapse_hint")}
-            onClick={() => setOpen(new Set())}>{t("dash.pst.collapse")}</button>
+          <Button type="button" className="!px-2 !py-0.5 text-xs" data-testid="dash-pst-expand" title={t("dash.pst.expand_hint")}
+            onClick={() => setOpen(new Set(withItems))}>{t("dash.pst.expand")}</Button>
+          <Button type="button" className="!px-2 !py-0.5 text-xs" data-testid="dash-pst-collapse" title={t("dash.pst.collapse_hint")}
+            onClick={() => setOpen(new Set())}>{t("dash.pst.collapse")}</Button>
         </span>
       }
     >

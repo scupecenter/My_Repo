@@ -4,7 +4,7 @@ import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
-import type { OpsCompare } from "./dashboardL4";
+import { StatusChip } from '@/components/ui';
 
 type Ops = DashboardOps | undefined;
 
@@ -27,13 +27,10 @@ export function OpsFinanceCard({ ops, listed = false, compare }: { ops: Ops; lis
     );
   if (!f || !f.available || !f.advances || !f.amounts || !f.achievement) return null;
   const lang = i18n.language;
-  // DB-P10b: the change since the earlier day; the restricted summary keeps its rule, so a reader without amounts gets no earlier figure either
-  const pf = compare?.prev?.finance;
-  const stat = (label: string, value: string, testid: string, cur?: number | null, prev?: number | null) => (
-    <span className="chip border border-line" data-testid={testid}>
+  const stat = (label: string, value: string, testid: string) => (
+    <StatusChip tone="plain" data-testid={testid}>
       {label} <b className="ms-1 tnum">{value}</b>
-      {cur !== undefined && compare?.chip(`dash-cmp-${testid.replace(/^dash-/, "")}`, cur, pf?.available ? prev : null)}
-    </span>
+    </StatusChip>
   );
   return (
     <Card title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
@@ -45,9 +42,9 @@ export function OpsFinanceCard({ ops, listed = false, compare }: { ops: Ops; lis
             {stat(t("dash.ops.finance_advances"), String(f.advances.total), "dash-finance-total", f.advances.total, pf?.advances?.total)}
             {stat(t("dash.ops.finance_open"), String(f.advances.open), "dash-finance-open")}
             {f.advances.hidden_amounts > 0 && (
-              <span className="chip border border-line" data-testid="dash-finance-hidden">
+              <StatusChip tone="plain" data-testid="dash-finance-hidden">
                 {t("dash.ops.finance_hidden", { n: f.advances.hidden_amounts })}
-              </span>
+              </StatusChip>
             )}
           </div>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">

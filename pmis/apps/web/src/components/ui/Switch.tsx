@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
  *  and `saved` shows a small "Saved" confirmation after the caller's save went through. Checkboxes stay for selecting rows and for approvals.
  *  The input itself covers the track (transparent, inside the relative label): a clipped `sr-only` input sits under the label so a direct
  *  click on it is intercepted (the track is `pointer-events-none` so the click lands on the input, not the span), and with no positioned ancestor it escapes a scrolling table wrapper and widens the whole page sideways. */
-interface SwitchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'children'> {
+export interface SwitchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'role' | 'children'> {
   /** Omit only in a table cell whose column header names the option; then pass `aria-label`. */
   label?: ReactNode;
   description?: ReactNode;
