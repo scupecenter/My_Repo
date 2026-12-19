@@ -204,8 +204,10 @@ END $$;
 
 -- Scope gate shared by the live read doors: an admin sees every source;
 -- anyone else only an enabled source inside their reports regions. A
--- project-scoped source with no region is hidden from region-limited
--- callers (fail closed, never a cross-project leak).
+-- project-scoped source additionally needs membership of that project
+-- (report_drill_can_view_project, 10101): reports view or a matching
+-- region alone never opens another project's external data (fail closed,
+-- never a cross-project leak).
 CREATE OR REPLACE FUNCTION public.report_external_source_visible(
   r public.report_external_sources) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -216,6 +218,12 @@ BEGIN
   END IF;
   IF NOT r.enabled THEN RETURN false; END IF;
   regs := public.wf_actor_regions('reports', 'view'::"PermissionAction");
+  IF r.project_id IS NOT NULL THEN
+    IF NOT public.report_drill_can_view_project(public.app_actor(), r.project_id::text) THEN
+      RETURN false;
+    END IF;
+    RETURN regs IS NULL OR r.region_id IS NULL OR r.region_id = ANY (regs);
+  END IF;
   IF regs IS NULL THEN RETURN true; END IF;
   RETURN r.region_id IS NOT NULL AND r.region_id = ANY (regs);
 END $$;
