@@ -226,7 +226,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
   if (!set)
     return (
       <section className="card p-4">
-        <QueryFallback queries={[q]} testid="sla-editor-loading" />
+        <QueryFallback queries={[q]} testid="sla-editor-loading" variant="table" />
       </section>
     );
   const ar = i18n.language === "ar",

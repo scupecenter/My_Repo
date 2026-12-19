@@ -287,6 +287,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+**Loading polish (1940, UX-14).** No new table and no new link: the section `loading` {enabled, level} of the setting `ui.features` switches the count-up numbers, the skeleton loading and the chart motion (one entrance, quiet value slides) of the shared `EChart`; the figures come from the dashboard and finance endpoints already served.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 

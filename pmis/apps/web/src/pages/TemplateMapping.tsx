@@ -9,6 +9,7 @@ import {
   type ImportAlias, type TemplateMappingChange, type TemplateMappingResult, type TemplateTaskField,
 } from '@/api/masterImport';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { DraftRegion } from '@/components/DraftRegion';
 import { useToast } from '@/components/Toast';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';

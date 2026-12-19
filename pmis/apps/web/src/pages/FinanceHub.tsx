@@ -5,13 +5,16 @@ import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOu
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
+import { CountUp } from '@/components/CountUp';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
     <div className="flex items-baseline justify-between gap-2" data-testid={testid}>
       <span className="text-sm text-mute">{label}</span>
-      <span className={`text-lg font-bold ${tone === 'late' ? 'text-lateInk' : ''}`}>{value}</span>
+      <span className={`text-lg font-bold ${tone === 'late' ? 'text-lateInk' : ''}`}>
+        {typeof value === 'number' ? <CountUp value={value} format={(v) => String(Math.round(v))} /> : value}
+      </span>
     </div>
   );
 }
@@ -77,7 +80,7 @@ export function FinanceHubPage() {
               <Stat label={t('fhub.adv_open')} value={adv!.open_count} testid="fh-adv-open" />
               <Stat label={t('fhub.adv_overdue', { days: cfg.settle_warn_days })} value={adv!.overdue_count} testid="fh-adv-overdue" tone={adv!.overdue_count > 0 ? 'late' : undefined} />
               {adv!.open_amount != null
-                ? <Stat label={t('fhub.adv_amount')} value={`${fmtAmount(adv!.open_amount, i18n.language)} ${adv!.currency ?? 'LYD'}`} testid="fh-adv-amount" />
+                ? <Stat label={t('fhub.adv_amount')} value={<><CountUp value={adv!.open_amount} format={(v) => fmtAmount(Math.round(v * 100) / 100, i18n.language)} />{` ${adv!.currency ?? 'LYD'}`}</>} testid="fh-adv-amount" />
                 : <p className="text-xs text-mute" data-testid="fh-adv-amount-hidden">{t('fhub.amounts_hidden')}</p>}
             </HubWidget>
     ) },
@@ -142,7 +145,7 @@ export function FinanceHubPage() {
                     {r.site_code && <span className="text-xs"> · {r.site_code}{i18n.language === 'ar' && r.site_name_ar ? ` ${r.site_name_ar}` : r.site_name ? ` ${r.site_name}` : ''}</span>}
                   </span>
                   <span className="shrink-0 text-sm font-bold" data-testid={`fh-out-amt-${i}`}>
-                    {r.open_amount != null ? `${fmtAmount(r.open_amount, i18n.language)} ${outstanding.data?.currency ?? 'LYD'}` : t('fhub.amounts_hidden')}
+                    {r.open_amount != null ? <><CountUp value={r.open_amount} format={(v) => fmtAmount(Math.round(v * 100) / 100, i18n.language)} />{` ${outstanding.data?.currency ?? 'LYD'}`}</> : t('fhub.amounts_hidden')}
                   </span>
                   <span className="shrink-0 text-xs text-mute" data-testid={`fh-out-cnt-${i}`}>{t('fhub.out_count', { count: r.open_count })}</span>
                 </div>
