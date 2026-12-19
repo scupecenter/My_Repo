@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
+import { useSettingsPageBar } from './SettingsShell';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
 
@@ -53,6 +54,8 @@ export function LoginPageSettings() {
   const q = useLoginPage(), set = useSetLoginPage();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ enabled: !!q.data?.can_edit, dirty: !!draft, saving: set.isPending, saveDisabled: !!draft && !(draft.support_links.every((l) => l.label_en.trim() && /^(https?:\/\/|mailto:)/i.test(l.url.trim())) && screenValid(draft)), saveTestId: 'lp-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   const [prev, setPrev] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="loginpage-loading" />;
@@ -169,7 +172,7 @@ export function LoginPageSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="lp-readonly">{t('loginPage.readonly')}</p>
-        : <div className="flex flex-wrap gap-2"><button className="btn btn-accent" data-testid="lp-save" data-sui-save="" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <div className="flex flex-wrap gap-2">{inShell ? null : <button className="btn btn-accent" data-testid="lp-save" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>}
           <button type="button" className="btn gap-1" data-testid="lp-preview-open" onClick={() => setPrev(true)}><Eye size={15} aria-hidden />{t('loginPage.preview')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-reset" onClick={() => setResetOpen(true)}><RotateCcw size={15} aria-hidden />{t('loginPage.reset')}</button></div>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />

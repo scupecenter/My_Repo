@@ -16,6 +16,7 @@ import { isGoogleApiKeyShape } from '@/lib/googleMaps';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
+import { useSettingsPageBar } from './SettingsShell';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -44,6 +45,8 @@ export function MapSettings() {
   const [geoBusy, setGeoBusy] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveTestId: 'maps-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
@@ -254,7 +257,7 @@ export function MapSettings() {
         </label>
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
-      {can ? (
+      {can ? (inShell ? null : (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || googleBad || (keyDirty && !keyQ.data)} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f && !keyDirty} onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>

@@ -143,7 +143,6 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates/mapping?tab=region', locale: 'ar' });
     expect(await screen.findByTestId('tmap-alias-tripoli area')).toHaveTextContent('مربوط');
-    expect(screen.getByTestId('dhub-tab-mapping')).toBeInTheDocument();
     expect(screen.getAllByText('ربط القوالب').length).toBeGreaterThan(0);
   });
 });

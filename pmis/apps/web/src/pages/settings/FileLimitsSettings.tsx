@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useFileLimits, useSetFileLimits, type FileLimitsInput } from "@/api/fileLimits";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { useSettingsPageBar } from './SettingsShell';
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
@@ -27,6 +28,8 @@ export function FileLimitsSettings() {
   const save = useSetFileLimits();
   const [draft, setDraft] = useState<FileLimitsInput | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveDisabled: !!draft && !!q.data && KEYS.some((k) => !Number.isInteger(draft[k]) || draft[k] < q.data.ranges[k].min || draft[k] > q.data.ranges[k].max), saveTestId: 'file-limits-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="file-limits-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="file-limits-loading" />;
@@ -62,10 +65,12 @@ export function FileLimitsSettings() {
         </dl>
       </section>
       {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
+      {inShell ? null : (
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="file-limits-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
         <button type="button" className="btn" data-testid="file-limits-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
       </div>
+      )}
       <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="file-limits-dialog" title={t("fileLimits.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
