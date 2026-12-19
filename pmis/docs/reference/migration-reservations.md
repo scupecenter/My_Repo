@@ -376,3 +376,4 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9984 | marketplace_release_compatible_reasons | #3345 (renumbered from 9941, ai_config_union on main is keeper; sorts after 9401/9402 so marketplace_releases exists, before 9998 definer doors) |
 | 12423 | marketplace_packages | #3345 (install from file; setting marketplace.packages, no table) |
+| 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |

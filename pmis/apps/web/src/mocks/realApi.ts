@@ -892,7 +892,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/nav-layout'],
   // Contract 0.15.5070 (apps/api: settings): the app marketplace catalogue, read only (FT-32, slice 1).
   ['get', '/settings/marketplace'],
-  // Contract 0.15.5072 (migration 7221; apps/api: settings): the global external kill switch (FT-32 extras).
+  // Contract 0.15.5072 (migration 7225; apps/api: settings): the global external kill switch (FT-32 extras).
   ['get', '/settings/marketplace/external-suspended'],
   ['put', '/settings/marketplace/external-suspended'],
   // Contract 0.15.5073 (migrations 9401 and 9402; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
