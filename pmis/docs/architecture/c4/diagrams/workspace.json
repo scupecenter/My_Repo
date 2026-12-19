@@ -416,7 +416,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "integrations (17): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels",
+          "description" : "integrations (17): ERP, GitHub, inbound/outbound, channels, SharePoint/OneDrive files",
           "documentation" : { },
           "id" : "32",
           "name" : "Integrations",
