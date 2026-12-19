@@ -21,7 +21,7 @@ const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved'
 const MAX_LIMIT = 200;
 
 const siteBody = z.object({ site_id: uuidSchema }).strict();
-/** PMO linkage (12618): mandatory as a whole -- project, plan item, unified request, responsible and due date together, or none. */
+/** PMO linkage (9492): mandatory as a whole -- project, plan item, unified request, responsible and due date together, or none. */
 const linkageBody = z.object({
   project_ref: z.string().trim().min(1).max(200),
   plan_item_ref: z.string().trim().min(1).max(200),
@@ -40,7 +40,7 @@ const reasonBody = z.object({ reason: z.string().max(2000), perspective: z.enum(
 const LINKAGE_KEYS = ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date'] as const;
 
 /**
- * One register, two perspectives (12618, as the register perspectives of the procurement group):
+ * One register, two perspectives (9492, as the register perspectives of the procurement group):
  * `pmo` is the read-only portfolio rollup over the same documents, `pmis` is the project/site
  * record door that already exists. No second register and no PMO write door: a write that
  * declares the PMO perspective is refused, and every read stays inside the caller's regions,

@@ -2,7 +2,7 @@
 
 One central register under PMO; PMO sees all it is allowed, a project sees only its own records filtered server- and database-side. Site Hub and the plan stay under the project; the steering committee stays above PMO. Acceptance: two projects on the one register with no leakage, closure by the specialist reflected in the plan.
 
-Implemented in this carrier (migration 12618, beside the saved-views migration 3990):
+Implemented in this carrier (migration 9492, beside the saved-views migration 3990):
 
 - Two perspectives on the same register, no second register and no per-project copy: `perspective=pmo` is the read-only portfolio rollup, `perspective=pmis&project_id=…` is the project/site records of that one project. Wired on `GET /documents/grid`, `GET /library/forms`, `GET /library/archive` and `GET /library/archive/rows` (the zip export shares the rows filter). A write declaring the PMO perspective is refused; writes keep going through the existing project/site doors.
 - Mandatory linkage enforced, not just carried: project + plan item + unified request + responsible + due date are all-or-nothing (database CHECK on both library tables, the `lib_pmo_linkage_set` door with the creating door's rights, and the generate/template-save bodies). `project_ref` names a real project and is stored as its code.

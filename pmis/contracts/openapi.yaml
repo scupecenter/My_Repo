@@ -4,7 +4,9 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9492 (2026-12-19): PMO register unification documents/library (migration 9492, renumbered from 12618 so it sorts after 9432/9445/9487 and before the 9979 blanket-force; mirror `db/sql/9492_pmo_unification_documents.sql`). Additive. Documents and library is one central PMO-owned register read from two perspectives (`perspective=pmo` read-only portfolio, `perspective=pmis&project_id=…` that project's records) with mandatory project/plan/request/responsible/due linkage.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -14655,8 +14657,8 @@ paths:
         - { name: status, in: query, schema: { type: string, enum: [missing, pending, approved, expired, rejected, not_required, generatable, blocked, not_applicable] } }
         - { name: uploaded_from, in: query, schema: { type: string, format: date } }
         - { name: uploaded_to, in: query, schema: { type: string, format: date } }
-        - { name: perspective, in: query, schema: {type: string, enum: [pmo, pmis] }, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.' }
-        - { name: project_id, in: query, schema: {type: string, format: uuid }, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).' }
+        - { name: perspective, in: query, schema: {type: string, enum: [pmo, pmis] }, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.' }
+        - { name: project_id, in: query, schema: {type: string, format: uuid }, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -40006,8 +40008,8 @@ paths:
       summary: Library > Forms, every approved document form (0.15.70, W5)
       description: '0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents). 12618: `perspective=pmo` is the read-only portfolio view; `perspective=pmis&project_id=…` sees the central forms and that project''s linked forms only.'
       parameters:
-      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
-      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Forms.
@@ -40078,7 +40080,7 @@ paths:
                 remarks: {type: [string, 'null'], maxLength: 1000}
                 linkage:
                   type: object
-                  description: '12618: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation.'
+                  description: '9492: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation.'
                   additionalProperties: false
                   required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
                   properties:
@@ -40162,8 +40164,8 @@ paths:
       summary: Library > Archive, one card per document type with a file or a generated document, grouped by stream
       description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.'
       parameters:
-      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
-      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Cards.
@@ -40185,8 +40187,8 @@ paths:
       - {name: include_superseded, in: query, schema: {type: boolean}}
       - {$ref: '#/components/parameters/SiteSearch'}
       - {name: filter, in: query, schema: {type: string}, description: 'JSON of the filter tree (`FilterTree`).'}
-      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
-      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -60007,6 +60009,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/site-health:
+    get:
+      tags: [dashboard]
+      operationId: listSiteHealth
+      summary: Site health, one colour per site, worst first (0.15.9999)
+      description: |
+        0.15.9999. Needs `dashboard.view`; only sites of the caller's dashboard regions. `health` is the shared site health of the
+        thresholds store (Settings > RAG thresholds): the worst colour of the enabled `site_tasks_late_pct`, `site_open_snags`,
+        `site_docs_missing_pct` and `site_sla_breach_pct` contexts over the site's open current-stage tasks and open snags, the same
+        health the sites board chip and the dashboard region rollup show. Null while every context is off or nothing colours the
+        site, and for completed sites. Worst first (red, amber, green, no colour), then site code. `counts` counts the sites the
+        search and region filters keep, before the `health` filter; `total` counts after it.
+      parameters:
+      - {name: region_id, in: query, description: 'Only this region.', schema: {type: integer, minimum: 1}}
+      - {name: health, in: query, description: 'Only sites of this colour.', schema: {$ref: '#/components/schemas/SiteHealthBand'}}
+      - {name: q, in: query, description: 'Search in the site code and name.', schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -63439,7 +63468,7 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
     PmoLinkage:
       type: [object, 'null']
-      description: '12618: the mandatory PMO linkage, all five together or null (unlinked central record).'
+      description: '9492: the mandatory PMO linkage, all five together or null (unlinked central record).'
       required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
       properties:
         project_ref: {type: string, description: 'The project code.'}
@@ -63449,7 +63478,7 @@ components:
         due_date: {type: [string, 'null'], format: date}
     DocumentsPerspective:
       type: object
-      description: '12618: one register, two perspectives. pmo never writes.'
+      description: '9492: one register, two perspectives. pmo never writes.'
       required: [perspective, scope, writes, project_id]
       properties:
         perspective: {type: string, enum: [pmo, pmis]}
@@ -63472,7 +63501,7 @@ components:
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
         bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
-        project_ref: {type: string, maxLength: 200, description: '12618 PMO linkage (all five together or none): the project code.'}
+        project_ref: {type: string, maxLength: 200, description: '9492 PMO linkage (all five together or none): the project code.'}
         plan_item_ref: {type: string, maxLength: 200}
         pmo_request_ref: {type: string, maxLength: 200}
         responsible_ref: {type: string, maxLength: 200}
@@ -64526,6 +64555,34 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    SiteHealthBand:
+      type: string
+      enum: [green, amber, red]
+    SiteHealthItem:
+      type: object
+      required: [site_id, site_code, site_name, region_id, health]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        site_name: {type: string}
+        region_id: {type: integer}
+        health: {type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.'}
+    SiteHealthList:
+      type: object
+      required: [total, counts, items]
+      properties:
+        total: {type: integer, description: 'Sites after every filter, before paging.'}
+        counts:
+          type: object
+          required: [green, amber, red, unscored]
+          properties:
+            green: {type: integer}
+            amber: {type: integer}
+            red: {type: integer}
+            unscored: {type: integer, description: 'Sites with no colour.'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SiteHealthItem'}
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]

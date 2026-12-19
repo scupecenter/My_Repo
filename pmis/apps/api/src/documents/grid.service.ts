@@ -124,7 +124,7 @@ export class DocsGridService {
     if (codes.length > MAX_SITE_CODES) throw problems.validation([{ path: '/site_code', code: 'too_many', message: `At most ${MAX_SITE_CODES} Site IDs.` }]);
     const regionIds = (Array.isArray(q.region_id) ? (q.region_id as unknown[]) : q.region_id !== undefined ? [q.region_id] : []).map((x) => Number(x));
     if (regionIds.some((x) => !Number.isInteger(x))) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
-    // One register, two perspectives (12618): `pmo` is the read-only portfolio rollup over the
+    // One register, two perspectives (9492): `pmo` is the read-only portfolio rollup over the
     // same grid, `pmis` is the project/site records and names its project. Row security and the
     // region/register scopes apply in both; the project filter only narrows further.
     const perspParam = oneParam(q, 'perspective');

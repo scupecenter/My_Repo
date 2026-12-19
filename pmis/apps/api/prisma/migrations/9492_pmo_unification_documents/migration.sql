@@ -3,7 +3,11 @@
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
 -- (site, state and audit trail already ride the existing tables). Additive only.
--- Mirror: pmis/db/sql/12618_pmo_unification_documents.sql (byte-identical).
+-- Mirror: pmis/db/sql/9492_pmo_unification_documents.sql (byte-identical).
+-- Renumbered from 12618: migration order is lexical, and 12618 sorted before 9432/9445
+-- (project isolation) and before projects (2640) / project_members (7226) grants could
+-- apply on a fresh database; 9492 sorts after its last dependency (9487) and before the
+-- 9979 blanket-force. Content unchanged apart from the number.
 --
 -- Enforced, not just carried:
 --   * Both library tables exist since 0151, far below this number, so a missing table is a broken
@@ -29,7 +33,7 @@ DO $$
 BEGIN
   IF to_regclass('public.library_form_templates') IS NULL
      OR to_regclass('public.library_generated_docs') IS NULL THEN
-    RAISE EXCEPTION '12618: library_form_templates/library_generated_docs missing (0151 must apply first)';
+    RAISE EXCEPTION '9492: library_form_templates/library_generated_docs missing (0151 must apply first)';
   END IF;
 END $$;
 
@@ -77,11 +81,10 @@ BEGIN
   END LOOP;
 END $$;
 
--- Migration order is lexical (the fresh-database probe applies `ls | LC_ALL=C sort`), so this
--- 12618 runs BEFORE 9432_project_isolation, which is where app_project_isolation_on() and
--- app_project_job_context() are defined. Define both here with the exact 9432 definitions so
--- this migration is self-sufficient on a fresh database; when 9432 later applies it replaces
--- them with the identical definitions. No behaviour change.
+-- Migration order is lexical (the fresh-database probe applies `ls | LC_ALL=C sort`), so
+-- 9492 runs AFTER 9432_project_isolation, which is where app_project_isolation_on() and
+-- app_project_job_context() are defined. Both are redefined here with the exact 9432
+-- definitions (identical, so no behaviour change) to keep this migration self-sufficient.
 CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   -- Fails closed on the isolation key: absent means off (the default), a boolean means what it says, and any other value present

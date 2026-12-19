@@ -55,7 +55,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
-| 12618 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100) |
+| 9492 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100; renumbered from 12618: lexical order after its last dependency 9432/9445/9487 and before the 9979 blanket-force, so its functions and grants on projects/project_members apply on a fresh database; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
@@ -375,3 +375,4 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |

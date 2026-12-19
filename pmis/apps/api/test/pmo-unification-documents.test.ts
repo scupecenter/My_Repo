@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assign, beginAs, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from './helpers';
 
 /**
- * Migration 12618 (Master decision 397): documents and library is one central PMO
+ * Migration 9492 (Master decision 397): documents and library is one central PMO
  * register read from two perspectives (PMO read-only portfolio, PMIS project/site records),
  * with mandatory project/plan/request/responsible/due linkage enforced as a whole, project
  * isolation in row security, and no second register and no per-project copy. Two projects on
@@ -171,7 +171,7 @@ afterAll(async () => {
   await lockDb.end();
 });
 
-describe('PMO unification documents and library (12618)', () => {
+describe('PMO unification documents and library (9492)', () => {
   it('carries the five linkage columns, the all-or-nothing check and the isolation policy on both tables, and re-runs cleanly', async () => {
     for (const table of ['library_form_templates', 'library_generated_docs']) {
       const c = await db.query(
@@ -190,8 +190,8 @@ describe('PMO unification documents and library (12618)', () => {
       expect(pol.rows, table).toEqual([{ permissive: 'RESTRICTIVE' }]);
     }
     // prisma and mirror are byte-identical, and applying the migration again changes nothing
-    const prisma = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12618_pmo_unification_documents', 'migration.sql'), 'utf8');
-    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12618_pmo_unification_documents.sql'), 'utf8');
+    const prisma = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9492_pmo_unification_documents', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '9492_pmo_unification_documents.sql'), 'utf8');
     expect(mirror).toBe(prisma);
     await db.query(prisma);
     await db.query(prisma);
