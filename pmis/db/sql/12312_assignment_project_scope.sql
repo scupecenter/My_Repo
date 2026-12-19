@@ -402,3 +402,50 @@ DO $$ BEGIN
     GRANT SELECT, UPDATE ON public.user_role_assignment_projects TO pmis_reset_owner;
   END IF;
 END $$;
+
+-- notifications.project_id is filled at insert (never left to the writer): from the task's
+-- site (task_instances.site_id -> sites.project_id) or, for a register notice, from the
+-- record's site through the same link shape x_notification_scope (0040) reads for
+-- region/module. A notice with no project source stays NULL = personal/global, visible
+-- as before; a writer that knows the project may still set it explicitly (kept as given).
+-- This is a second BEFORE INSERT trigger beside notifications_scope so the 0040 function
+-- and its later revisions are never clobbered; the two fill disjoint columns.
+CREATE OR REPLACE FUNCTION notifications_project_scope() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE m text[];
+BEGIN
+  IF NEW.project_id IS NOT NULL THEN RETURN NEW; END IF;
+  IF NEW.task_id IS NOT NULL THEN
+    SELECT s.project_id INTO NEW.project_id
+      FROM public.task_instances t JOIN public.sites s ON s.id = t.site_id
+     WHERE t.id = NEW.task_id;
+  ELSIF NEW.link IS NOT NULL THEN
+    m := regexp_match(NEW.link, '^/registers/([^/]+)/records/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$');
+    IF m IS NOT NULL THEN
+      SELECT s.project_id INTO NEW.project_id
+        FROM public.register_records r JOIN public.sites s ON s.id = r.site_id
+       WHERE r.id = m[2]::uuid AND r.register_key = m[1];
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notifications_project_scope BEFORE INSERT ON notifications
+  FOR EACH ROW EXECUTE FUNCTION notifications_project_scope();
+REVOKE ALL ON FUNCTION notifications_project_scope() FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.notifications_project_scope() OWNER TO pmis_definer;
+    GRANT SELECT ON public.task_instances, public.register_records, public.sites TO pmis_definer;
+  END IF;
+END $$;
+
+-- Rows written before this migration: backfill from the same two sources.
+UPDATE notifications n SET project_id = s.project_id
+  FROM task_instances t JOIN sites s ON s.id = t.site_id
+ WHERE n.project_id IS NULL AND n.task_id = t.id AND s.project_id IS NOT NULL;
+UPDATE notifications n SET project_id = s.project_id
+  FROM register_records r JOIN sites s ON s.id = r.site_id
+ WHERE n.project_id IS NULL AND n.task_id IS NULL AND s.project_id IS NOT NULL
+   AND n.link ~ '^/registers/[^/]+/records/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+   AND r.id = (regexp_match(n.link, '^/registers/[^/]+/records/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'))[1]::uuid
+   AND r.register_key = (regexp_match(n.link, '^/registers/([^/]+)/records/'))[1];

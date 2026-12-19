@@ -165,8 +165,10 @@ export interface AssignmentDto {
   team: string;
   region_ids: 'all' | number[];
   module_keys: 'all' | string[];
-  /** Project scope (12312): 'all' = every project (PMO central), a list = those projects only, [] = none (fail closed). */
+  /** Project scope (12312): 'all' = explicit delegated portfolio authority, a list = those projects only, [] = none (fail closed). */
   project_ids: 'all' | string[];
+  /** Projects the person is a member of (12312): authority is membership AND scoped assignment, so Settings previews the intersection before saving. */
+  member_project_ids: string[];
   profile_ids: string[];
   is_primary: boolean;
   valid_from: Date;
@@ -202,7 +204,7 @@ export function assignmentVersion(a: AssignmentRow): number {
   ]);
 }
 
-export function toAssignmentDto(a: AssignmentRow, now: Date): AssignmentDto {
+export function toAssignmentDto(a: AssignmentRow, now: Date, memberProjectIds: string[] = []): AssignmentDto {
   return {
     id: a.id,
     user: { id: a.user.id, display_name: a.user.display_name, employee_id: a.user.employee_id?.trim() ?? null },
@@ -212,6 +214,7 @@ export function toAssignmentDto(a: AssignmentRow, now: Date): AssignmentDto {
     region_ids: a.all_regions ? 'all' : a.regions.map((r) => r.region_id).sort((x, y) => x - y),
     module_keys: a.all_modules ? 'all' : a.modules.map((m) => m.module_key).sort(),
     project_ids: a.all_projects ? 'all' : a.projects.map((x) => x.project_id).sort(),
+    member_project_ids: [...memberProjectIds].sort(),
     profile_ids: a.UserRoleAssignmentProfile.map((p) => p.profile_id).sort(),
     is_primary: a.is_primary,
     valid_from: a.valid_from,
@@ -342,6 +345,9 @@ export class UsersRepo {
       include: ASSIGNMENT_INCLUDE,
       orderBy: [{ is_primary: 'desc' }, { assigned_at: 'asc' }, { id: 'asc' }],
     });
-    return rows.map((a) => toAssignmentDto(a, now));
+    const members = await this.db.tx.$queryRaw<{ project_id: string }[]>(Prisma.sql`
+      SELECT project_id::text AS project_id FROM project_members WHERE user_id = ${userId}::uuid`);
+    const memberIds = members.map((m) => m.project_id);
+    return rows.map((a) => toAssignmentDto(a, now, memberIds));
   }
 }

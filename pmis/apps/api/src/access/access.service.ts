@@ -78,7 +78,17 @@ export class AccessService {
    * NotificationsService.visible -- the central surfaces share this door, none re-derives it.
    */
   async projects(module: string, action: DbAction): Promise<string[] | null> {
-    const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>`SELECT app_actor_project_filter(${module}, ${action}::"PermissionAction")::text[] AS p`;
+    // Also stamp the transaction-local session value app.project_ids (12312) from the same
+    // tuple-bound resolver: '*' = System Admin only, 'uuid,uuid' = the named projects,
+    // '' = none (fail closed); never a value from the client. The stamp is bound to the
+    // LAST (module, action) asked in this transaction, so any RLS policy or definer door
+    // that reads current_setting('app.project_ids', true) must call projects() for its own
+    // (module, action) immediately before its query and never inherit an earlier pair's set.
+    const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>`
+      WITH stamp AS (
+        SELECT set_config('app.project_ids', app_resolve_project_ids(app_actor(), ${module}, ${action}::"PermissionAction"), true) AS v
+      )
+      SELECT app_actor_project_filter(${module}, ${action}::"PermissionAction")::text[] AS p FROM stamp`;
     return rows[0]?.p ?? [];
   }
 

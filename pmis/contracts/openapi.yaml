@@ -65452,6 +65452,11 @@ components:
             - type: array
               maxItems: 500
               items: { type: string, format: uuid }
+        member_project_ids:
+          description: 'Projects the person is a member of (12312). Authority is membership AND the scoped assignment, so a named project outside this list grants nothing until membership is added; Settings previews that intersection before saving.'
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
         profile_ids: { type: array, items: { type: string, format: uuid } }
         is_primary: { type: boolean }
         valid_from: { type: string, format: date-time }

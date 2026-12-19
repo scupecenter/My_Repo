@@ -7,6 +7,7 @@ import { AssignDialog } from '@/components/AssignDialog';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Assignments } from './Assignments';
+import { ProjectAuthoritySettings } from './settings/ProjectAuthority';
 
 /** Project scope (12312): one project, several projects, or all; empty is refused; A and B stay independent. */
 const A = '11111111-1111-4111-8111-111111111111';
@@ -22,7 +23,7 @@ const directory = {
 const row = (id: string, employee: string, project_ids: 'all' | string[]) => ({
   id, user: { id: `u-${employee}`, display_name: `Person ${employee}`, employee_id: employee },
   role: { id: 'r1', code: 'SITE_ENG', name_en: 'Site Engineer', name_ar: null },
-  permission_level: 'entry', team: 'none', region_ids: 'all', module_keys: 'all', project_ids,
+  permission_level: 'entry', team: 'none', region_ids: 'all', module_keys: 'all', project_ids, member_project_ids: [A],
   profile_ids: [], is_primary: true, valid_from: '2026-12-01T00:00:00Z', valid_to: null,
   is_active_now: true, version: 1,
 });
@@ -104,9 +105,75 @@ describe('assignment project scope (12312)', () => {
     expect(await within(dlg).findByTestId('edit-projects-needed')).toBeInTheDocument();
     expect(within(dlg).getByTestId('edit-projects-dialog-submit')).toBeDisabled();
     await u.click(within(dlg).getByTestId(`edit-projects-${B}`));
+    // Membership preview: B is named but the person is not a member of B, so it grants
+    // nothing there until membership is added -- shown before saving.
+    expect(await within(dlg).findByTestId('edit-projects-no-membership')).toHaveTextContent(/Project B/);
+    // Widening (B added) needs explicit confirmation: submit stays disabled, and
+    // cancelling the confirmation saves nothing.
     await u.type(within(dlg).getByTestId('edit-projects-dialog-reason'), 'move to project B');
+    expect(within(dlg).getByTestId('edit-projects-dialog-submit')).toBeDisabled();
+    expect(bodies).toHaveLength(0);
+    await u.click(within(dlg).getByTestId('edit-projects-confirm-widen'));
+    expect(within(dlg).getByTestId('edit-projects-dialog-submit')).toBeEnabled();
     await u.click(within(dlg).getByTestId('edit-projects-dialog-submit'));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].patch.project_ids).toEqual([B]);
+  });
+
+  it('narrowing needs no widening confirmation; scope reflects after save', async () => {
+    const bodies: { patch: { project_ids: unknown } }[] = [];
+    let current: 'all' | string[] = [A, B];
+    server.use(
+      http.get(`${API_BASE}/assignments`, () => HttpResponse.json({
+        items: [{ ...row('a1', '1001', current), member_project_ids: [A, B] }], page: { total: 1, next_cursor: null },
+      })),
+      http.post(`${API_BASE}/assignments/bulk-update`, async ({ request }) => {
+        const body = (await request.json()) as { patch: { project_ids: string[] } };
+        bodies.push(body); current = body.patch.project_ids;
+        return HttpResponse.json({ bulk_action_id: 'b3', dry_run: false, done: [{ id: 'a1' }], skipped: [], failed: [], counts: { done: 1, skipped: 0, failed: 0, total: 1 }, partial: false });
+      }),
+    );
+    renderApp(<Assignments />);
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('assignment-edit-projects-1001-SITE_ENG'));
+    const dlg = await screen.findByTestId('edit-projects-dialog');
+    await u.click(await within(dlg).findByTestId(`edit-projects-${B}`)); // narrow A+B -> A
+    expect(within(dlg).queryByTestId('edit-projects-confirm-widen')).toBeNull();
+    expect(within(dlg).queryByTestId('edit-projects-no-membership')).toBeNull();
+    await u.type(within(dlg).getByTestId('edit-projects-dialog-reason'), 'narrow to A');
+    await u.click(within(dlg).getByTestId('edit-projects-dialog-submit'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].patch.project_ids).toEqual([A]);
+    await waitFor(() => expect(screen.getByTestId('assignment-projects-1001-SITE_ENG')).toHaveTextContent('Project A'));
+    expect(screen.getByTestId('assignment-projects-1001-SITE_ENG')).not.toHaveTextContent('Project B');
+  });
+
+  it('non-admin save is refused by the server (403) and nothing closes as saved', async () => {
+    server.use(
+      http.get(`${API_BASE}/assignments`, () => HttpResponse.json({
+        items: [row('a1', '1001', [A])], page: { total: 1, next_cursor: null },
+      })),
+      http.post(`${API_BASE}/assignments/bulk-update`, () => HttpResponse.json(
+        { code: 'action_forbidden', detail: 'You need edit on assignments.' }, { status: 403 })),
+    );
+    renderApp(<Assignments />);
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('assignment-edit-projects-1001-SITE_ENG'));
+    const dlg = await screen.findByTestId('edit-projects-dialog');
+    await u.click(await within(dlg).findByTestId(`edit-projects-${B}`));
+    await u.click(within(dlg).getByTestId('edit-projects-confirm-widen'));
+    await u.type(within(dlg).getByTestId('edit-projects-dialog-reason'), 'widen');
+    await u.click(within(dlg).getByTestId('edit-projects-dialog-submit'));
+    await waitFor(() => expect(within(dlg).getByTestId('edit-projects-dialog')).toBeInTheDocument());
+    expect(screen.getByTestId('edit-projects-dialog')).toBeInTheDocument(); // still open: refused, not saved
+  });
+
+  it('Settings > Security > Project authority is an explicit home reusing the same screen', async () => {
+    server.use(http.get(`${API_BASE}/assignments`, () => HttpResponse.json({
+      items: [row('a1', '1001', [A])], page: { total: 1, next_cursor: null },
+    })));
+    renderApp(<ProjectAuthoritySettings />);
+    expect(await screen.findByTestId('settings-project-authority')).toBeInTheDocument();
+    expect(await screen.findByTestId('assignment-projects-1001-SITE_ENG')).toHaveTextContent('Project A');
   });
 });

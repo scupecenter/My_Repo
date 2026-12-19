@@ -224,3 +224,90 @@ describe("project_ids contract (Assignment / AssignmentPatch / BulkAssignRequest
     expect(filterByProjectScope(rows, [])).toHaveLength(0);
   });
 });
+
+describe("gap repair: app.project_ids stamp, write doors, notification fill, inventory", () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+
+  it("projects() stamps app.project_ids transaction-local from the tuple-bound resolver", () => {
+    const access = read("../src/access/access.service.ts");
+    expect(access).toContain("set_config('app.project_ids', app_resolve_project_ids(app_actor()");
+    expect(access).toContain(", true)"); // transaction-local, never session-wide, never from the client
+    expect(access).toContain("LAST (module, action)"); // readers re-ask for their own pair, no inherited set
+  });
+
+  it("every register write passes its own action door; refusal is the 404 row door", () => {
+    const registers = read("../src/registers/registers.service.ts");
+    expect(registers).toContain("this.access.projects(def.module_key, 'create')"); // create vs site project
+    expect(registers).toContain("rowFor(auth, key, id, 'edit')"); // update / new version / legacy convert
+    expect(registers).toContain("action === 'submit' ? 'edit' : action === 'approve' ? 'approve' : 'view'");
+    expect(registers).toContain("rowFor(auth, key, id, 'delete')"); // void
+    expect(registers).toContain("rowFor(auth, key, id, 'administer')"); // record lock
+    expect(registers).toContain("rowFor(auth, 'quality', id, 'create')"); // re-inspect / raise NCR
+    expect(registers).toContain("rowFor(auth, 'quality', id, 'approve')"); // CAPA close
+    expect(registers).toContain("this.visibility(null, writeProjs)"); // write scope ANDed with view visibility
+    const documents = read("../src/documents/documents.service.ts"); // attachments: same door
+    expect(documents).toContain("this.access.projects(def.module_key, 'view')");
+    expect(documents).toContain("this.access.projects(r.module_key, 'edit')");
+    expect(documents).toContain("ps.project_id <> ALL(");
+  });
+
+  it("Settings project authority: membership preview data and the admin door", () => {
+    const assignments = read("../src/assignments/assignments.service.ts");
+    expect(assignments).toContain("requireAdmin('assignments', 'edit')"); // non-admin bulk-update: 403 from the server
+    expect(assignments).toContain("FROM project_members WHERE user_id = ANY"); // preview intersection data on the list
+    expect(read("../src/me/users.repo.ts")).toContain("member_project_ids");
+  });
+
+  it("notification project_id is filled by trigger and backfilled; personal stays NULL", async () => {
+    const mig = read("../prisma/migrations/12312_assignment_project_scope/migration.sql");
+    const mirror = read("../../../db/sql/12312_assignment_project_scope.sql");
+    expect(mirror).toBe(mig); // byte-identical mirror
+    expect(mig).toContain("CREATE TRIGGER notifications_project_scope BEFORE INSERT ON notifications");
+    expect(mig).toContain("task_instances t JOIN public.sites s ON s.id = t.site_id");
+    expect(mig).toContain("register_records r JOIN public.sites s ON s.id = r.site_id");
+    const trg = await db.query(
+      `SELECT tgname FROM pg_trigger WHERE tgrelid = 'notifications'::regclass AND tgname = 'notifications_project_scope' AND NOT tgisinternal`,
+    );
+    expect(trg.rows).toHaveLength(1);
+    // Positive fill inside one transaction, rolled back: a register notice inherits the
+    // record site's project; a personal notice (no source) stays NULL and visible.
+    const site = (await db.query(`SELECT id FROM sites ORDER BY created_at LIMIT 1`)).rows[0]?.id;
+    if (!site) return;
+    const person = await makeUser(db, { assigned: false, status: "active" });
+    const tag = Date.now().toString(36).toUpperCase();
+    const proj = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'notify scope', 1) RETURNING id`, [`NT${tag}`])).rows[0].id;
+    try {
+      await db.query("BEGIN");
+      await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [proj, site]);
+      const rec = (await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id) VALUES (gen_random_uuid(), 'quality', $1, 1) RETURNING id`,
+        [site],
+      )).rows[0].id;
+      const linked = (await db.query(
+        `INSERT INTO notifications (user_id, kind, title, link) VALUES ($1, 'mention', 'scoped', $2) RETURNING project_id, module_key`,
+        [person.id, `/registers/quality/records/${rec}`],
+      )).rows[0];
+      expect(linked.project_id).toBe(proj); // B-project notice: hidden from an A-only inbox by visible()
+      const personal = (await db.query(
+        `INSERT INTO notifications (user_id, kind, title) VALUES ($1, 'system', 'personal') RETURNING project_id`,
+        [person.id],
+      )).rows[0];
+      expect(personal.project_id).toBeNull(); // personal/global stays visible as before
+      await db.query("ROLLBACK");
+    } catch (e) {
+      await db.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      await db.query(`DELETE FROM users WHERE id = $1`, [person.id]);
+      await db.query(`DELETE FROM projects WHERE id = $1`, [proj]);
+    }
+  });
+
+  it("inventory: every active central register has a row (a missing row is a declared gap)", async () => {
+    const doc = read("../../../docs/reference/central-register-project-scope-inventory.md");
+    const defs = await db.query(`SELECT register_key FROM register_definitions WHERE is_active ORDER BY 1`);
+    const missing = defs.rows.map((r: { register_key: string }) => r.register_key)
+      .filter((k: string) => !doc.includes(`| ${k} |`));
+    expect(missing).toEqual([]);
+  });
+});

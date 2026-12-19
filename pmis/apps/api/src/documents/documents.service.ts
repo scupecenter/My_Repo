@@ -497,13 +497,17 @@ export class DocumentsService {
     const def = defs[0];
     if (!def) throw problems.notFound('This register does not exist.');
     const regions = await this.access.requireRegions(def.module_key, 'view');
+    // Attachments pass the record's own project door (12312), not the Documents grant
+    // alone: a record of an excluded project is absent here exactly as in Registers.
+    const projs = await this.access.projects(def.module_key, 'view');
     if (!uuidSchema.safeParse(recordId).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<RecordCtx[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.register_key, r.record_type, ${def.module_key}::text AS module_key, r.site_id::text AS site_id, r.region_id,
         r.state, r.task_id::text AS task_id, s.site_code, r.data, r.custom, CASE WHEN s.id IS NULL THEN NULL ELSE to_jsonb(s) END AS site
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
       WHERE r.id = ${recordId}::uuid AND r.register_key = ${key}
-        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}`);
+        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}
+        ${projs === null ? Prisma.empty : Prisma.sql`AND (r.site_id IS NULL OR s.project_id IS NULL OR s.project_id = ANY(${projs}::uuid[]))`}`);
     const r = rows[0];
     if (!r) throw problems.notFound('The record does not exist or is not visible to you.');
     return r;
@@ -540,8 +544,13 @@ export class DocumentsService {
     let can = false;
     if (r.state === 'entry' && (await this.access.hasGrant(auth, r.module_key, 'edit'))) {
       const regions = await this.access.regions(r.module_key, 'edit');
+      // Uploading is a write: the (module, edit) project scope must cover the record's
+      // project too (12312); a site with no project is global, as in Registers.
+      const projs = await this.access.projects(r.module_key, 'edit');
+      const projectId = typeof r.site?.project_id === 'string' ? r.site.project_id : null;
+      const projectOk = projs === null || projectId === null || projs.includes(projectId);
       // Q228: a global record (no site, no region) is edited by a holder of the module's edit right in any region
-      if (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id))) {
+      if (projectOk && (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id)))) {
         const q = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
           SELECT ((reg_is_eligible(x.id, 'entry', ${auth.user.id}::uuid) OR (app_actor_is_system_admin() AND NOT reg_has_holder(x.id, 'entry')))
                   AND (x.ball_in_court_user_id IS NULL OR x.ball_in_court_user_id = ${auth.user.id}::uuid OR NOT reg_is_eligible(x.id, 'entry', x.ball_in_court_user_id))) AS ok
@@ -805,7 +814,8 @@ export class DocumentsService {
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
-   * region; the Documents screen grant alone is not enough (security review of 0047). Returns one SQL condition on `s`.
+   * region AND project scope (12312); the Documents screen grant alone is not enough (security review of 0047).
+   * A slot whose site has no project is global. Returns one SQL condition on `s`.
    */
   async registerScopeSql(everything = false): Promise<Prisma.Sql> {
     if (everything) return Prisma.sql`true`;
@@ -816,8 +826,13 @@ export class DocumentsService {
     const parts: Prisma.Sql[] = [Prisma.sql`s.register_key IS NULL`];
     for (const [module, keys] of byModule) {
       const r = await this.access.regions(module, 'view');
-      if (r === null) allKeys.push(...keys);
-      else if (r.length > 0) parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND (s.region_id = ANY(${r}::int[]) OR s.is_global))`);
+      const projs = await this.access.projects(module, 'view');
+      if (r === null && projs === null) { allKeys.push(...keys); continue; }
+      if (r !== null && r.length === 0) continue;
+      const region = r === null ? Prisma.sql`true` : Prisma.sql`(s.region_id = ANY(${r}::int[]) OR s.is_global)`;
+      const project = projs === null ? Prisma.sql`true`
+        : Prisma.sql`(s.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = s.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+      parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND ${region} AND ${project})`);
     }
     if (allKeys.length > 0) parts.push(Prisma.sql`s.register_key = ANY(${allKeys}::text[])`);
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;

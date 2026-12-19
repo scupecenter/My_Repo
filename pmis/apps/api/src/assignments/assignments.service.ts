@@ -192,7 +192,15 @@ export class AssignmentsService {
     const rows = await this.db.tx.userRoleAssignment.findMany({ where: { id: { in: slice.map((r) => r.id) } }, include: ASSIGNMENT_INCLUDE });
     const byId = new Map(rows.map((r) => [r.id, r]));
     const now = new Date();
-    const items = slice.map((r) => byId.get(r.id)).filter((r): r is AssignmentRow => r !== undefined).map((r) => toAssignmentDto(r, now));
+    // Membership preview data (12312): the projects each listed person belongs to, so
+    // Settings can show that naming a project without membership grants nothing there.
+    const userIds = [...new Set(rows.map((r) => r.user.id))];
+    const memberRows = userIds.length ? await this.db.tx.$queryRaw<{ user_id: string; project_id: string }[]>(Prisma.sql`
+      SELECT user_id::text AS user_id, project_id::text AS project_id FROM project_members WHERE user_id = ANY(${userIds}::uuid[])`) : [];
+    const membersOf = new Map<string, string[]>();
+    for (const m of memberRows) membersOf.set(m.user_id, [...(membersOf.get(m.user_id) ?? []), m.project_id]);
+    const items = slice.map((r) => byId.get(r.id)).filter((r): r is AssignmentRow => r !== undefined)
+      .map((r) => toAssignmentDto(r, now, membersOf.get(r.user.id) ?? []));
     const last = slice[slice.length - 1];
     return { items, page: { limit, next_cursor: ids.length > limit && last ? encodeCursor([last.name, last.id]) : null, total: Number(total[0]?.n ?? 0) } };
   }

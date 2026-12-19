@@ -33,7 +33,18 @@ export function Assignments() {
   // explicit delegated portfolio authority (server refuses without portfolio membership).
   const [editRow, setEditRow] = useState<(typeof rows)[number] | null>(null);
   const [editProj, setEditProj] = useState<'all' | string[]>([]);
+  const [widenOk, setWidenOk] = useState(false);
   const edit = useEditAssignments(editRow?.user.id ?? '');
+  // Membership intersection preview (12312): naming a project the person is not a
+  // member of grants nothing there until membership is added -- shown before saving.
+  const memberIds = new Set(editRow?.member_project_ids ?? []);
+  const noMembership = editRow && editProj !== 'all' && editRow.member_project_ids
+    ? editProj.filter((id) => !memberIds.has(id)) : [];
+  // Widening (a project added, or 'all' newly chosen) needs an explicit confirmation;
+  // narrowing alone never does.
+  const widening = !!editRow && (editProj === 'all'
+    ? editRow.project_ids !== 'all'
+    : editRow.project_ids !== 'all' && editProj.some((id) => !(editRow.project_ids as string[]).includes(id)));
   const total = list.data?.pages[0]?.page.total ?? 0;
   const rname = (r: { name_en: string; name_ar?: string | null }) => (ar && r.name_ar) || r.name_en;
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return r ? rname(r) : String(id); };
@@ -85,7 +96,7 @@ export function Assignments() {
               <td className="p-2">{a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })}</td>
               <td className="mono p-2 text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
               <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
-              <td className="p-2">{a.is_active_now && <button type="button" className="btn" data-testid={`assignment-edit-projects-${a.user.employee_id}-${a.role.code}`} onClick={() => { setEditRow(a); setEditProj(a.project_ids); edit.reset(); }}>{t('assign.edit_projects')}</button>}</td>
+              <td className="p-2">{a.is_active_now && <button type="button" className="btn" data-testid={`assignment-edit-projects-${a.user.employee_id}-${a.role.code}`} onClick={() => { setEditRow(a); setEditProj(a.project_ids); setWidenOk(false); edit.reset(); }}>{t('assign.edit_projects')}</button>}</td>
             </tr>
           ))}
           {list.isSuccess && !rows.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
@@ -96,7 +107,7 @@ export function Assignments() {
       {editRow && (
         <FormDialog open onClose={() => setEditRow(null)} testid="edit-projects-dialog" title={t('assign.edit_projects_title')}
           submitLabel={t('assign.edit_projects')} busy={edit.isPending}
-          disabled={editProj !== 'all' && !editProj.length}
+          disabled={(editProj !== 'all' && !editProj.length) || (widening && !widenOk)}
           error={edit.isError ? errText(edit.error, t) : null}
           onSubmit={(reason) => edit.mutate({ rows: [editRow], patch: { project_ids: editProj }, reason }, { onSuccess: () => setEditRow(null) })}>
           <ScopePicker id="edit-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')}
@@ -104,6 +115,17 @@ export function Assignments() {
             value={editProj} onChange={setEditProj} />
           <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
           {editProj !== 'all' && !editProj.length && <p className="text-sm text-lateInk" role="alert" data-testid="edit-projects-needed">{t('assign.projects_needed')}</p>}
+          {noMembership.length > 0 && (
+            <p className="text-sm text-lateInk" role="alert" data-testid="edit-projects-no-membership">
+              {t('assign.projects_no_membership', { projects: noMembership.map(projectName).join(', ') })}
+            </p>
+          )}
+          {widening && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="edit-projects-confirm-widen" checked={widenOk} onChange={(e) => setWidenOk(e.target.checked)} />
+              {t('assign.projects_widen_confirm')}
+            </label>
+          )}
         </FormDialog>
       )}
       {dlg === 'end' && (
