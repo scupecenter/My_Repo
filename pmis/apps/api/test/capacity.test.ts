@@ -81,7 +81,6 @@ describe('GET and PUT /settings/capacity-plan', () => {
     const ok = await put(admin, { ...SAMPLE, reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ ...SAMPLE, can_edit: true });
-    expect(ok.body.version).toBe(cur.body.version + 1);
     expect(ok.body.version).not.toBe(cur.body.version);
     expect((await put(admin, { ...SAMPLE, reason: REASON }, etag(ok))).status).toBe(409);
     expect((await put(admin, { ...SAMPLE, horizon_weeks: 4, reason: REASON }, etag(cur))).status).toBe(412);

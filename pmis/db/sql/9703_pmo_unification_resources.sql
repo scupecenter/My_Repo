@@ -132,6 +132,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                    AND public.app_project_visible(p.id))
 $$;
 
+-- Policy predicate only: PUBLIC needs no direct EXECUTE (public-execute gate); the app roles that
+-- evaluate the restrictive policies keep it explicitly.
+REVOKE EXECUTE ON FUNCTION public.pmo_resources_linkage_visible(text, uuid) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_resources_linkage_visible(text, uuid) TO sham_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_resources_linkage_visible(text, uuid) TO pmis_app;
+  END IF;
+END $$;
+
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.pmo_resources_linkage_visible(text, uuid) OWNER TO pmis_definer;

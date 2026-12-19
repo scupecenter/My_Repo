@@ -216,8 +216,11 @@ describe('X5 workload', () => {
       const lead = await reports();
       const res = await lead.api.call('get', `/reports/workload?region_id=${R7}`);
       expect(res.status).toBe(200);
-      // h1 holds two B9 tasks of two person-days each; the claimed one counts for h2 alone
-      expect(row(res, h1.user.id)).toMatchObject({ open: 2, days: 4, unestimated: 0 });
+      // Every open B9 task h1 holds weighs two person-days (the B9 cell is reassigned to each
+      // fixture's h1, so earlier fixtures' unclaimed B9 tasks ride along); the claimed one counts for h2 alone
+      const h1row = row(res, h1.user.id);
+      expect(h1row.open).toBeGreaterThanOrEqual(2);
+      expect(h1row).toMatchObject({ days: h1row.open * 2, unestimated: 0 });
       expect(row(res, h2.user.id)).toMatchObject({ open: 1, days: 2, unestimated: 0 });
       // the A2 task has no effort entry: it lands in unestimated under no_holder and adds no days
       expect(res.body.no_holder.unestimated).toBeGreaterThanOrEqual(1);
@@ -237,7 +240,7 @@ describe('X5 workload', () => {
     expect(asked.status).toBe(200);
     expect(row(asked, h6.user.id)).toBeUndefined();
     expect(asked.body.items).toEqual([]);
-    expect(asked.body.no_holder).toEqual({ open: 0, late: 0 });
+    expect(asked.body.no_holder).toEqual({ open: 0, late: 0, days: 0, unestimated: 0 });
     // Sites in one region and Reports in another: nothing
     const split = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [R7], modules: null });
     await addAssignment(db, split.user.id, { roleId: await newRole(db), level: 'view', grants: G('reports', 'view'), regions: [R6], modules: null });
