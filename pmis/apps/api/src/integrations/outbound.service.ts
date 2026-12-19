@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import { Prisma } from "../generated/prisma/client";
+import { Prisma } from "@prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
@@ -325,26 +325,14 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(outboundDestinationSchema, raw);
     const did = id ? parse(uuidSchema, id) : randomUUID();
-    let target = b.target;
-    let enc: string | null = null;
-    if (b.kind === "chat") {
-      // The URL is the secret: stored encrypted, shown masked. On an edit, the masked value means "keep the saved URL".
-      if (id && isMaskedChatTarget(b.target)) {
-        enc = null;
-      } else {
-        const bad = chatUrlProblem(b.target) ?? (await checkWebhookUrl(b.target));
-        if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
-        enc = encryptSecret(this.key(), did, Buffer.from(b.target, "utf8"));
-        target = maskChatUrl(b.target);
-      }
-    } else if (b.kind === "webhook") {
+    if (b.kind === "webhook") {
       if (!b.target.startsWith("https://")) throw problems.validation([{ path: "/target", code: "invalid", message: "An https URL." }]);
       const bad = await checkWebhookUrl(b.target);
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
-      enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
+    const enc = b.kind === "webhook" && b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
-      SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
+      SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${b.target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
     return r[0]!.j;
   }
@@ -380,11 +368,11 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
     const out = { claimed: 0, sent: 0, failed: 0 };
-    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown; kind: string }[];
+    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload, kind FROM outbound_claim(10::int)`);
+        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload FROM outbound_claim(10::int)`);
       });
     } catch (e) {
       this.log.warn(`outbound claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -411,7 +399,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt. Never throws. The URL is checked again here (the DNS answer may have changed); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
       const resolved = await resolveWebhookUrl(d.url);

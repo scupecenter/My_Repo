@@ -408,7 +408,6 @@ export function DashboardSettings() {
         />
       )}
     </section>
-    <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
     </>
