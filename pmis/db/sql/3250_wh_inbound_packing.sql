@@ -92,6 +92,9 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON wh_line_packs TO pmis_app; END IF;
 END $$;
+-- Data reset coverage (0152): the packs go with the warehouse movement lines, the variants stay with the item master. The counts run as data_reset_core (owner pmis_reset_owner): it must read every table the plan keeps, and delete the ones the plan clears.
+GRANT SELECT, DELETE ON public.wh_line_packs TO pmis_reset_owner;
+GRANT SELECT ON public.warehouse_item_variants TO pmis_reset_owner;
 
 -- 3. Settings reader and writer.
 CREATE OR REPLACE FUNCTION wh_packing_cfg() RETURNS jsonb
