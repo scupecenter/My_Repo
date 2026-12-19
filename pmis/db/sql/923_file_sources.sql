@@ -35,6 +35,12 @@ CREATE TABLE file_sources (
   updated_by    uuid
 );
 COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). file_sources is a global catalogue with no site data:
+-- the app role reads it (files_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_file_source); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
@@ -70,6 +76,34 @@ BEGIN
   RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.source), '[]'::jsonb)
   FROM public.file_sources s);
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_save_file_source(p_source text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur public.file_sources%ROWTYPE; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; k text; n_en text; n_ar text; act boolean; srt int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.file_sources WHERE source = p_source FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown file source.')); END IF;
+  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF jsonb_typeof(p_patch) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.'))); END IF;
+  FOR k IN SELECT jsonb_object_keys(p_patch) LOOP
+    IF NOT (k = ANY (ARRAY['name_en', 'name_ar', 'is_active', 'sort_order'])) THEN errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'name_en, name_ar, is_active or sort_order.'); END IF;
+  END LOOP;
+  n_en := coalesce(p_patch ->> 'name_en', cur.name_en);
+  n_ar := CASE WHEN p_patch ? 'name_ar' THEN nullif(btrim(p_patch ->> 'name_ar'), '') ELSE cur.name_ar END;
+  IF char_length(btrim(n_en)) NOT BETWEEN 2 AND 100 THEN errs := errs || public.reg_err_item('/name_en', 'invalid', '2 to 100 characters.'); END IF;
+  IF p_patch ? 'is_active' AND jsonb_typeof(p_patch -> 'is_active') <> 'boolean' THEN errs := errs || public.reg_err_item('/is_active', 'invalid', 'true or false.'); END IF;
+  IF p_patch ? 'sort_order' AND (jsonb_typeof(p_patch -> 'sort_order') <> 'number' OR (p_patch ->> 'sort_order') !~ '^[0-9]{1,5}$') THEN errs := errs || public.reg_err_item('/sort_order', 'invalid', 'A whole number 0 to 99999.'); END IF;
+  IF errs <> '[]'::jsonb THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  act := coalesce((p_patch ->> 'is_active')::boolean, cur.is_active);
+  srt := coalesce((p_patch ->> 'sort_order')::int, cur.sort_order);
+  before := jsonb_build_object('source', cur.source, 'name_en', cur.name_en, 'name_ar', cur.name_ar, 'is_active', cur.is_active, 'sort_order', cur.sort_order, 'version', cur.version);
+  UPDATE public.file_sources SET name_en = btrim(n_en), name_ar = n_ar, is_active = act, sort_order = srt, version = version + 1, updated_at = now(), updated_by = public.app_actor() WHERE source = p_source;
+  SELECT jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) INTO after FROM public.file_sources s WHERE s.source = p_source;
+  PERFORM public.log_audit_write('file_source_update', 'file_source', p_source, before, after, btrim(p_reason));
+  RETURN after || jsonb_build_object('owner_kind', cur.owner_kind, 'module_key', cur.module_key);
 END $$;
 
 DO $$

@@ -24,7 +24,7 @@ export const BOOTSTRAP_ADMIN = {
   password: 'Bootstrap-Admin-Pass-2026',
 };
 
-/** 32 bytes as hex, test only. Loaded into pmis_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
+/** 32 bytes as hex, test only. Loaded into sham_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
@@ -110,10 +110,13 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   }
 }
 
-export default async function setup(): Promise<() => Promise<void>> {
+async function setupInner(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
+    // The reporter loses a global-setup throw (see the setup wrapper below), so the reason goes to stderr first, where no reporter can swallow it.
+    const missing = [!adminUrl && 'TEST_PG_ADMIN_URL', !appPassword && 'TEST_PG_APP_PASSWORD'].filter(Boolean).join(' and ');
+    console.error(`API test setup cannot start: ${missing} not set. The suites need a local PostgreSQL 16; see the header of test/global-setup.ts.`);
     throw new Error(
       'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
@@ -410,4 +413,16 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
+}
+
+// vitest 5.0.5's reporter loses a global-setup throw: printing its stack crashes in vite's module-runner ("code.charCodeAt is not a
+// function") and the log shows only "No test files found" and that TypeError. The reason goes to stderr first, where no reporter can
+// swallow it; the throw still aborts the run and still carries the message where the reporter works.
+export default async function setup(): Promise<() => Promise<void>> {
+  try {
+    return await setupInner();
+  } catch (e) {
+    console.error('API test setup failed:', (e as Error)?.message ?? e);
+    throw e;
+  }
 }

@@ -8,6 +8,7 @@
 // Exit:    0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases)
 //
 // Connection settings come from environment variables; the defaults are container-only test credentials:
+
 //   SHAM_SECSUITE_PSQL            psql binary                       (psql)
 //   SHAM_SECSUITE_PGHOST          host                              (127.0.0.1)
 //   SHAM_SECSUITE_PGPORT          port                              (5432)
@@ -16,6 +17,8 @@
 //   SHAM_SECSUITE_APP_USER        application role under test       (sham_app)
 //   SHAM_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
 //   SHAM_SECSUITE_DB              scratch database name             (pmis_secsuite)
+//   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into sham_context_keys, used by sign-context.mjs)
+
 //   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
 
 import { spawnSync } from 'node:child_process';
@@ -33,6 +36,7 @@ const resultsDir = join(here, 'results');
 
 const env = (name, fallback) => process.env[name] ?? process.env[name.replace(/^SHAM_/, 'PMIS_')] ?? fallback;
 const cfg = {
+
   psql: env('SHAM_SECSUITE_PSQL', 'psql'),
   host: env('SHAM_SECSUITE_PGHOST', '127.0.0.1'),
   port: env('SHAM_SECSUITE_PGPORT', '5432'),
@@ -41,6 +45,7 @@ const cfg = {
   appUser: env('SHAM_SECSUITE_APP_USER', 'sham_app'),
   appPassword: env('SHAM_SECSUITE_APP_PASSWORD', 'testpass-123456'),
   db: env('SHAM_SECSUITE_DB', 'pmis_secsuite'),
+
   // Test key of the verified session context (migration 0069). Never a production key; the child processes (psql, sign-context.mjs) inherit it.
   contextKey: env('SHAM_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
 };
@@ -218,11 +223,13 @@ function beginLines(userId, opts = '') {
 
 // A line "\ctx NAME" in a case body switches the transaction to a verified context for that fixture user (the legitimate form of what used to be
 // SET app.user_id = '...' in the middle of a case: a second person acting in the same transaction, signed with the test key).
+// "\\ctx JOB job=name" is a signed context with no person (a job).
 // Options of sign-context.mjs may follow the name (migration 0073: "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for 300 seconds).
 function expandCtx(body, ids, id) {
   return body.replace(/^\\ctx\s+(\w+)((?:\s+[a-z_]+=[\w.:-]+)*)\s*$/gm, (_, name, opts) => {
-    if (!(name in ids)) throw new Error(`case ${id}: unknown user ${name} in \\ctx`);
-    return beginLines(ids[name], (opts || '').trim()).join('\n');
+    // JOB: a signed context with no person (a job: no actor, no region), e.g. "\\ctx JOB job=ext_verify".
+    if (name !== 'JOB' && !(name in ids)) throw new Error(`case ${id}: unknown user ${name} in \\ctx`);
+    return beginLines(name === 'JOB' ? '-' : ids[name], (opts || '').trim()).join('\n');
   });
 }
 
