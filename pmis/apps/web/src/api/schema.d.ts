@@ -42820,6 +42820,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/trust-activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective scoped assurance policy, with its visible source
+         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         */
+        get: operations["getTrustPolicy"];
+        /**
+         * Append a scoped assurance policy row (System Admin, step-up, reason)
+         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
+         */
+        put: operations["putTrustPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/trust-activation/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective scoped assurance policy, with its visible source
+         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         */
+        get: operations["getTrustPolicy"];
+        /**
+         * Append a scoped assurance policy row (System Admin, step-up, reason)
+         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
+         */
+        put: operations["putTrustPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/trust-activation/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective scoped assurance policy, with its visible source
+         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         */
+        get: operations["getTrustPolicy"];
+        /**
+         * Append a scoped assurance policy row (System Admin, step-up, reason)
+         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
+         */
+        put: operations["putTrustPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/trust-policy/exceptions": {
         parameters: {
             query?: never;

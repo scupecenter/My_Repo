@@ -424,7 +424,17 @@ export class SignoffService {
     const gate = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_gate(${r.doc_kind}::text, ${r.doc_ref}::uuid, '{}'::jsonb, true) AS j`);
     const valid = copyOk && r.state === 'active';
+    const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     return {
+      // Server proof (quota 3): the whole verdict in one server-issued object —
+      // frozen hash, presented hash, state, gate, evidence-chain verdict and
+      // the time the server judged it. Nothing is taken from the caller.
+      server_proof: {
+        valid, state: r.state, assurance: r.assurance,
+        frozen_sha256: r.frozen_sha256, presented_sha256: presentedHash,
+        independent_rehash_valid: rehashOk, gate: gate[0]!.j, chain: chain[0]!.j,
+        verified_at: new Date().toISOString(),
+      },
       valid, digitally_signed: valid && esignValid && r.assurance >= floor, state: r.state, assurance: r.assurance,
       frozen_sha256: r.frozen_sha256, presented_sha256: presentedHash, independent_rehash_valid: rehashOk,
       gate: gate[0]!.j, record: rec[0]!.j,
@@ -436,7 +446,8 @@ export class SignoffService {
   async trustPolicy(q: Record<string, string | undefined>) {
     const scope = { entity_key: q.organization ?? null, project_key: q.project ?? null, doc_type_code: q.document_type ?? null, role_code: q.role ?? null };
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy(${JSON.stringify(scope)}::jsonb) AS j`);
-    return { policy: rows[0]!.j, events: TRUST_EVENTS, key_purposes: KEY_PURPOSES };
+    const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`).catch(() => []);
+    return { policy: rows[0]!.j, events: TRUST_EVENTS, key_purposes: KEY_PURPOSES, activation: activation[0]?.j ?? null };
   }
 
   /** PUT /settings/trust-policy: append a scoped policy row (System Admin, step-up, reason; old rows are never rewritten). */
@@ -457,6 +468,56 @@ export class SignoffService {
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_grant_exception(${JSON.stringify(b)}::jsonb) AS j`);
     return rows[0]!.j;
+  }
+
+
+  /**
+   * Trust activation (quota 3, policy + server proof): the one admin door over
+   * trust.settings — enter, activate/deactivate, test and wipe. Wipe restores
+   * the inert defaults (public verification off, channels in-app only) through
+   * the same audited door; evidence and policy history are never erased.
+   */
+  async saveTrustActivation(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      version: z.number().int().min(0).optional(),
+      enabled: z.boolean().default(true),
+      evidence_retention_days: z.number().int().min(365).max(36500).default(3650),
+      anchor_period_days: z.number().int().min(1).max(365).default(1),
+      verify_public: z.boolean().default(false),
+      exception_max_days: z.number().int().min(1).max(365).default(30),
+      channels: z.object({ in_app: z.boolean().default(true), email: z.boolean().default(false) }).strict().default({ in_app: true, email: false }),
+    }).strict(), raw);
+    const { reason, version, ...config } = b;
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_save_trust_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version ?? null}::int) AS j`);
+    return { activation: rows[0]!.j };
+  }
+  async wipeTrustActivation(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const inert = {
+      enabled: false, evidence_retention_days: 3650, anchor_period_days: 1,
+      verify_public: false, exception_max_days: 30, channels: { in_app: true, email: false },
+    };
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_save_trust_settings(${JSON.stringify(inert)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    return { activation: rows[0]!.j, wiped: true, deactivated: true };
+  }
+  /** Live test: chain verification + effective policy + activation state, server-side. */
+  async testTrustActivation(auth: AuthContext) {
+    await this.requireSystemAdmin();
+    const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
+    const policy = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy('{}'::jsonb) AS j`);
+    const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`);
+    const chainOk = (chain[0]?.j as { ok?: unknown })?.ok !== false;
+    return {
+      ok: chainOk, chain: chain[0]?.j ?? null, policy: policy[0]?.j ?? null,
+      activation: activation[0]?.j ?? null, tested_at: new Date().toISOString(),
+    };
   }
 
   /** GET /documents/trust/key-purposes: the separated purpose register (item 1; no key material). */

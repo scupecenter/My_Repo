@@ -60532,6 +60532,51 @@ paths:
       responses:
         '201': { description: The exception. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/trust-activation:
+    put:
+      tags: [documents]
+      operationId: putTrustActivation
+      summary: Save trust activation settings (System Admin, step-up, reason)
+      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/trust-activation/test:
+    post:
+      tags: [documents]
+      operationId: testTrustActivation
+      summary: Live trust chain and policy test
+      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/trust-activation/wipe:
+    post:
+      tags: [documents]
+      operationId: wipeTrustActivation
+      summary: Wipe trust activation to inert defaults and deactivate
+      description: 'Quota 3 trust activation over trust.settings; evidence and policy history are never erased.'
+      x-db-path: admin_save_trust_settings
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Done. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /signoff-settings:
     get:
       tags: [documents]

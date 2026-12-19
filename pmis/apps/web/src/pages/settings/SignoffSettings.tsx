@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useGrantTrustException, useKeyPurposes, useSaveTrustPolicy, useSetKeyPurposeStatus, useSetSignoffSetting, useSignoffSetting, useTrustPolicy, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
+import { useGrantTrustException, useKeyPurposes, useSaveTrustActivation, useSaveTrustPolicy, useSetKeyPurposeStatus, useSetSignoffSetting, useSignoffSetting, useTestTrustActivation, useTrustPolicy, useWipeTrustActivation, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -23,6 +23,17 @@ export function SignoffSettings() {
   const savePolicy = useSaveTrustPolicy();
   const grantException = useGrantTrustException();
   const setPurpose = useSetKeyPurposeStatus();
+  const saveActivation = useSaveTrustActivation();
+  const testActivation = useTestTrustActivation();
+  const wipeActivation = useWipeTrustActivation();
+  const [policyEnabled, setPolicyEnabled] = useState(true);
+  const [allowException, setAllowException] = useState(true);
+  const [allowOverride, setAllowOverride] = useState(false);
+  const [secondRequired, setSecondRequired] = useState(true);
+  const [activationEnabled, setActivationEnabled] = useState(true);
+  const [verifyPublic, setVerifyPublic] = useState(false);
+  const [retentionDays, setRetentionDays] = useState('3650');
+  const [anchorDays, setAnchorDays] = useState('1');
   const [assurance, setAssurance] = useState(1);
   const [requirement, setRequirement] = useState('mandatory');
   const [policyReason, setPolicyReason] = useState('');
@@ -82,10 +93,14 @@ export function SignoffSettings() {
             <select className="input w-auto" data-testid="trust-requirement" value={requirement} onChange={(e) => setRequirement(e.target.value)}>
               {['mandatory', 'optional', 'conditional'].map((n) => <option key={n} value={n}>{n}</option>)}
             </select></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-policy-enabled" checked={policyEnabled} onChange={(e) => setPolicyEnabled(e.target.checked)} />{t('signoff.trust_policy_enabled')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-allow-exception" checked={allowException} onChange={(e) => setAllowException(e.target.checked)} />{t('signoff.trust_allow_exception')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-allow-override" checked={allowOverride} onChange={(e) => setAllowOverride(e.target.checked)} />{t('signoff.trust_allow_override')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-second-required" checked={secondRequired} onChange={(e) => setSecondRequired(e.target.checked)} />{t('signoff.trust_second_required')}</label>
           <label className="block text-sm font-semibold">{t('signoff.trust_reason')}
             <input className="input mt-1 w-full font-normal" data-testid="trust-policy-reason" value={policyReason} onChange={(e) => setPolicyReason(e.target.value)} /></label>
           <button type="button" className="btn btn-accent" data-testid="trust-policy-save" disabled={savePolicy.isPending || policyReason.trim().length < 3}
-            onClick={() => savePolicy.mutate({ assurance, requirement, enabled: true, allow_exception: true, allow_override: false, exception_max_days: 30, second_approver_required: true, settings: {}, reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+            onClick={() => savePolicy.mutate({ assurance, requirement, enabled: policyEnabled, allow_exception: allowException, allow_override: allowOverride, exception_max_days: Number(exceptionDays || 30), second_approver_required: secondRequired, settings: {}, reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
             {t('signoff.trust_policy_save')}</button>
           <label className="block text-sm font-semibold">{t('signoff.trust_second_approver')}
             <input className="input mt-1 w-full font-normal" data-testid="trust-second-approver" value={secondApprover} onChange={(e) => setSecondApprover(e.target.value)} /></label>
@@ -97,6 +112,33 @@ export function SignoffSettings() {
           {(savePolicy.isError || grantException.isError || setPurpose.isError) && (
             <p className="text-sm text-lateInk" role="alert" data-testid="trust-policy-error">
               {errText((savePolicy.error || grantException.error || setPurpose.error) as ApiError, t)}</p>
+          )}
+        </div>
+        <div className="space-y-2 border-t border-line pt-3" data-testid="trust-activation">
+          <h4 className="text-xs font-bold">{t('signoff.trust_activation')}</h4>
+          {policy.data?.activation && (
+            <p className="mono text-xs text-mute" data-testid="trust-activation-state">{JSON.stringify(policy.data.activation)}</p>
+          )}
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-activation-enabled" checked={activationEnabled} onChange={(e) => setActivationEnabled(e.target.checked)} />{t('signoff.trust_activation_enabled')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-verify-public" checked={verifyPublic} onChange={(e) => setVerifyPublic(e.target.checked)} />{t('signoff.trust_verify_public')}</label>
+          <label className="block text-sm font-semibold">{t('signoff.trust_retention_days')}
+            <input className="input mt-1 w-full font-normal" data-testid="trust-retention-days" value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('signoff.trust_anchor_days')}
+            <input className="input mt-1 w-full font-normal" data-testid="trust-anchor-days" value={anchorDays} onChange={(e) => setAnchorDays(e.target.value)} /></label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-accent" data-testid="trust-activation-save" disabled={saveActivation.isPending || policyReason.trim().length < 3}
+              onClick={() => saveActivation.mutate({ reason: policyReason.trim(), enabled: activationEnabled, verify_public: verifyPublic, evidence_retention_days: Number(retentionDays || 3650), anchor_period_days: Number(anchorDays || 1), exception_max_days: Number(exceptionDays || 30), channels: { in_app: true, email: false } }, { onSuccess: () => toast(t('settings.audited')) })}>
+              {t('signoff.trust_activation_save')}</button>
+            <button type="button" className="btn" data-testid="trust-activation-test" disabled={testActivation.isPending}
+              onClick={() => testActivation.mutate(undefined, { onSuccess: () => toast(t('signoff.trust_activation_test_ok')) })}>
+              {t('signoff.trust_activation_test')}</button>
+            <button type="button" className="btn" data-testid="trust-activation-wipe" disabled={wipeActivation.isPending || policyReason.trim().length < 3}
+              onClick={() => wipeActivation.mutate({ reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+              {t('signoff.trust_activation_wipe')}</button>
+          </div>
+          {(saveActivation.isError || testActivation.isError || wipeActivation.isError) && (
+            <p className="text-sm text-lateInk" role="alert" data-testid="trust-activation-error">
+              {errText((saveActivation.error || testActivation.error || wipeActivation.error) as ApiError, t)}</p>
           )}
         </div>
         {purposes.data && purposes.data.key_purposes.length > 0 && (

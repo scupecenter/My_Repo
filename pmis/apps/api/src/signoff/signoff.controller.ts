@@ -74,6 +74,23 @@ export class SignoffController {
     return this.svc.postTrustException(auth, body);
   }
 
+  @Put('settings/trust-activation')
+  putTrustActivation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveTrustActivation(auth, body);
+  }
+
+  @Post('settings/trust-activation/test')
+  @HttpCode(200)
+  testTrustActivation(@Auth() auth: AuthContext) {
+    return this.svc.testTrustActivation(auth);
+  }
+
+  @Post('settings/trust-activation/wipe')
+  @HttpCode(200)
+  wipeTrustActivation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.wipeTrustActivation(auth, body);
+  }
+
   @Post('documents/trust/key-purposes/status')
   @HttpCode(200)
   setKeyPurposeStatus(@Auth() auth: AuthContext, @Body() body: unknown) {

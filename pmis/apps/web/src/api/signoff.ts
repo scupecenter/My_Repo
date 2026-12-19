@@ -56,6 +56,7 @@ export const useSetSignoffSetting = () => {
 /** Trust core (12310): lifecycle without erasure, independent verification, scoped policy, evidence, key purposes. */
 interface TrustPolicyView {
   policy: Record<string, unknown>;
+  activation?: Record<string, unknown> | null;
   events: { event_type: string; notification_kind: string; mandatory: boolean }[];
   key_purposes: Record<string, unknown>[];
 }
@@ -96,5 +97,23 @@ export const useSetKeyPurposeStatus = () => {
     mutationFn: (body: { purpose: string; status: string; reason: string }) =>
       api.post<unknown>('/documents/trust/key-purposes/status', { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-key-purposes'] }),
+  });
+};
+
+export const useSaveTrustActivation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.put<unknown>('/settings/trust-activation', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-policy'] }),
+  });
+};
+export const useTestTrustActivation = () => useMutation({
+  mutationFn: () => api.post<unknown>('/settings/trust-activation/test', { body: {} }),
+});
+export const useWipeTrustActivation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string }) => api.post<unknown>('/settings/trust-activation/wipe', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-policy'] }),
   });
 };
