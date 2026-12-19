@@ -7,7 +7,7 @@
 export type SiteMasterSection = 'design_acq' | 'sow' | 'cw' | 'te' | 'hoto' | 'dismantle' | 'om' | 'status';
 
 /** The menus a column can be added to or removed from. status is fixed: it is in every menu. */
-export const SITE_MASTER_MOVABLE = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'] as const;
+export const SITE_MASTER_MOVABLE = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle'] as const; // Dismantle seventh and last
 
 export const SITE_MASTER_MENUS = [
   { key: 'master', name_en: 'Master', name_ar: 'الماستر' },
@@ -16,8 +16,8 @@ export const SITE_MASTER_MENUS = [
   { key: 'cw', name_en: 'CW', name_ar: 'الأعمال المدنية' },
   { key: 'te', name_en: 'TE', name_ar: 'التركيبات' },
   { key: 'hoto', name_en: 'HOTO', name_ar: 'التسليم والإغلاق' },
-  { key: 'dismantle', name_en: 'Dismantle', name_ar: 'الفك' },
   { key: 'om', name_en: 'O&M', name_ar: 'التشغيل والصيانة' },
+  { key: 'dismantle', name_en: 'Dismantle', name_ar: 'الفك' },
 ] as const;
 export type SiteMasterMenu = (typeof SITE_MASTER_MENUS)[number]['key'];
 

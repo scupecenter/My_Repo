@@ -151,6 +151,16 @@ export function SettingsAlias() {
   return <Navigate to={{ pathname: rest ? `/admin/settings/${rest}` : '/admin/settings/all', search, hash }} replace />;
 }
 
+/** Dismantle is a Site Hub sub-menu (project execution, like CW), not an independent register: its old register address opens the Hub with the Dismantle
+ * scope on. A record link (`?record=`) still opens that record page, so existing links and relations keep working. */
+function DismantleRedirect() {
+  const { search } = useLocation();
+  const record = new URLSearchParams(search).get('record');
+  // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
+  if (record === 'new') return <RegisterPage />;
+  return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
+}
+
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
 /** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
 export function LegacyDataHubRedirect({ to }: { to: string }) {
@@ -292,6 +302,7 @@ function staffRoutes() {
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
         <Route path="menu/:id" element={<MenuGroup />} />
+        <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />

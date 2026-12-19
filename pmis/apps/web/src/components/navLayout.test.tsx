@@ -49,8 +49,9 @@ describe('the layout model (lib/navLayout)', () => {
     added.push({ key: 'pmo', group: 'home' });
     expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'sms_connectors', group: 'registers' }, { key: 'calendar_connectors', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'permit_to_work', group: 'registers' }, { key: 'ehs_certificates', group: 'registers' }, { key: 'ppe_issues', group: 'registers' }, { key: 'hse_indicators', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'knowledge_base', group: 'library' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }, { key: 'portfolios', group: 'work' }, { key: 'ai', group: 'work' }, { key: 'pmo_allocation', group: 'work' }, { key: 'ask', group: 'work' }, { key: 'benefits_realization', group: 'registers' }, { key: 'benefit_reviews', group: 'registers' }, { key: 'corrective_work_orders', group: 'registers' }, { key: 'contract_lifecycle', group: 'registers' }, { key: 'pmo', group: 'home' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
 
-    expect([...list, ...added.map((a) => a.key)].filter((k) => !['contractor_reports', 'templates', 'master_import', 'column_mapping'].includes(k)).sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
-    // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu
+    expect([...list, ...added.map((a) => a.key)].filter((k) => !['contractor_reports', 'templates', 'master_import', 'column_mapping', 'dismantle'].includes(k)).sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
+    // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu.
+    // Dismantle likewise stays a hidden 0081 catalogue key only: it is the seventh Site Hub sub-menu inside Project, never a side-menu screen (resolveLayout drops it from a saved layout).
     for (const a of added.filter((x) => !['master_import', 'column_mapping'].includes(x.key))) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
@@ -133,48 +134,30 @@ describe('the side menu with a shared layout', () => {
     expect(screen.queryByTestId('nav-group-registers')).not.toBeInTheDocument();
   });
 
-  it('moves dismantle out of the heading that holds sites to the end of Registers & Logs, and touches nothing else (owner request 2026-11-22)', () => {
+  it('drops a saved dismantle screen key: Dismantle is a Site Hub sub-menu, not a screen of the side menu', () => {
     const d = defaultLayout();
     const saved = {
-      headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle').reverse() } : h)),
+      headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: ['dismantle', ...h.children] } : h)),
     };
     const r = resolveLayout(saved);
     expect(r.headings.find((h) => h.id === 'site_register')).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] }); // a layout saved under the old name shows the current one
     const regs = r.headings.find((h) => h.id === 'registers')!;
-    expect(regs.children.at(-1)).toBe('dismantle');
-    expect(regs.children.filter((k) => k === 'dismantle')).toHaveLength(1);
-    expect(regs.children.slice(0, -1)).toEqual(saved.headings.find((h) => h.id === 'registers')!.children); // the other keys keep their saved order
+    expect(regs.children).not.toContain('dismantle');
+    expect(r.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)))).not.toContain('dismantle');
     expect(r.headings.map((h) => h.id)).toEqual(d.headings.map((h) => h.id));
   });
 
-  it('moves dismantle out of a sub-heading of the sites heading, and falls back to the heading of procurement, then to Other', () => {
-    const sub = { id: 'sub', name_en: 'Sub', name_ar: 'فرعي', icon: null, children: ['dismantle'] };
-    const r1 = resolveLayout({ headings: [
-      { id: 'one', name_en: 'One', name_ar: 'واحد', icon: null, children: ['sites', sub] },
-      { id: 'procs', name_en: 'Procs', name_ar: 'مشتريات', icon: null, children: ['procurement'] },
-    ] });
-    expect(r1.headings[0]!.children).toEqual(['sites', { ...sub, children: [] }]);
-    expect(r1.headings[1]!.children.slice(0, 2)).toEqual(['procurement', 'dismantle']);
-    const r2 = resolveLayout({ headings: [{ id: 'one', name_en: 'One', name_ar: 'واحد', icon: null, children: ['sites', 'dismantle'] }] });
-    expect(r2.headings[0]!.children).toEqual(['sites']);
-    expect(r2.headings.find((h) => h.id === OTHER_ID)!.children).toContain('dismantle');
-    // dismantle in a heading without sites is left where it is
-    const r3 = resolveLayout({ headings: [{ id: 'x', name_en: 'X', name_ar: 'س', icon: null, children: ['dismantle'] }, { id: 'y', name_en: 'Y', name_ar: 'ص', icon: null, children: ['sites'] }] });
-    expect(r3.headings[0]!.children).toEqual(['dismantle']);
-  });
-
-  it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: Site 360° then six sub-menus and Dismantle under Registers & Logs', async () => {
+  it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: Site 360° then seven sub-menus, and no Dismantle register entry', async () => {
     const d = defaultLayout();
-    store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle') } : h)) });
+    store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h)) });
     await signIn('pm');
     app();
     await screen.findByTestId('nav-sites');
     expect(screen.queryByText('SITE 360')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent(/^Site 360°$/);
-    expect(screen.getByTestId('nav-site-master-menus').querySelectorAll('a')).toHaveLength(6);
-    expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-dismantle'));
-    expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
+    expect(screen.getByTestId('nav-site-master-menus').querySelectorAll('a')).toHaveLength(7);
+    expect(screen.getByTestId('nav-site-master-dismantle')).toHaveAttribute('href', '/sites?section=dismantle');
+    expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
   });
 
   it('applies the permission filter after the layout: hidden screens stay hidden and a heading with no open screen is hidden', async () => {
