@@ -1,4 +1,5 @@
 import { ChooserSelect } from '@/components/ui';
+import { WeatherBadge } from '@/components/WeatherBadge';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';

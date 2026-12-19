@@ -9,6 +9,7 @@ import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyp
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 import { ChooserSelect } from '@/components/ui';
+import { type Person } from './fieldTypeLibrary';
 
 export const fieldLabel = (f: RegisterField, lang: string) => (lang === 'ar' && f.label_ar) || f.label_en;
 

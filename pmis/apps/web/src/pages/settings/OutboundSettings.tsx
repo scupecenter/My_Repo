@@ -205,6 +205,10 @@ export function OutboundSettings() {
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
               </Select>
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+                <option value="webhook">{t("outbound.kind_webhook")}</option>
+                <option value="email">{t("outbound.kind_email")}</option>
+              </Select>
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
