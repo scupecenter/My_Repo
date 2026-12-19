@@ -1,0 +1,233 @@
+/*
+ * Carbon presentation foundation for the signed-in shell: the side menu, the top menu,
+ * favourites/recent/pinned records and the grouped Settings panels.
+ *
+ * This layer is presentation only. It reads the existing semantic tokens, so every
+ * colour/identity profile (the six listed today and Carbon as the seventh) and both
+ * light and dark themes keep their own colours above this foundation. It never sets
+ * status colours, never moves the sidebar/top bar/favourites, and uses logical
+ * properties throughout so Arabic RTL with IBM Plex Sans Arabic mirrors without a second rule set.
+ * Dashboard cards/charts/maps, the collective filter and every register view are outside
+ * these selectors and keep their existing presentation.
+ */
+:root {
+  --carbon-shell-nav-pad-block: 0.625rem;
+  --carbon-shell-nav-pad-inline: 1rem;
+  --carbon-shell-section-gap: 0.875rem;
+  --carbon-shell-control-radius: 0px;
+}
+html[data-ui-density='compact'] {
+  --carbon-shell-nav-pad-block: 0.3125rem;
+  --carbon-shell-nav-pad-inline: 0.4375rem;
+  --carbon-shell-section-gap: 0.625rem;
+}
+html[data-ui-density='comfortable'] {
+  --carbon-shell-nav-pad-block: 0.5625rem;
+  --carbon-shell-nav-pad-inline: 0.625rem;
+  --carbon-shell-section-gap: 1.125rem;
+}
+
+/* Side menu and mobile drawer: one bordered navigation surface in the profile's side colours. */
+.carbon-sidebar,
+.carbon-drawer {
+  background: var(--side);
+  color: var(--sideInk);
+}
+.carbon-sidebar { border-inline-end: 1px solid var(--sideLine); }
+.carbon-drawer {
+  border-inline-end: 1px solid var(--sideLine);
+  box-shadow: var(--shadow-lg, 0 18px 22px -6px rgb(0 0 0 / 0.14));
+}
+.carbon-shell-brand {
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--sideLine);
+}
+.carbon-shell-brand-mark { border-radius: var(--carbon-shell-control-radius); }
+
+.carbon-nav-search-row { padding-block-end: 0.5rem; }
+.carbon-nav-search {
+  background: var(--sideField);
+  border-color: var(--sideLine);
+  border-radius: var(--carbon-shell-control-radius);
+  color: var(--sideInk);
+}
+.carbon-nav-search::placeholder { color: var(--sideMute); }
+.carbon-nav-search:focus-visible,
+.carbon-nav-link:focus-visible,
+.carbon-nav-sub-link:focus-visible,
+.carbon-nav-action:focus-visible,
+.carbon-nav-group-heading a:focus-visible,
+.carbon-nav-group-heading button:focus-visible,
+.carbon-topbar .btn:focus-visible,
+.carbon-topbar-user:focus-visible,
+.carbon-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.carbon-nav-section { margin-block-end: var(--carbon-shell-section-gap); }
+.carbon-nav-section-title,
+.carbon-nav-group-heading {
+  color: var(--sideMute);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.carbon-nav-section-title { padding-block: 0.25rem; padding-inline: var(--carbon-shell-nav-pad-inline); }
+.carbon-nav-group-heading { border-radius: var(--carbon-shell-control-radius); }
+.carbon-nav-group-heading:hover { background: var(--sideHover); color: var(--sideInk); }
+.carbon-nav-group-heading[data-active='true'] { color: var(--sideOnInk); }
+
+.carbon-nav-link,
+.carbon-nav-sub-link,
+.carbon-nav-record-link {
+  position: relative;
+  border-radius: var(--carbon-shell-control-radius);
+  line-height: 1.35;
+  transition: background-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
+}
+.carbon-nav-link {
+  padding-block: var(--carbon-shell-nav-pad-block);
+  padding-inline: var(--carbon-shell-nav-pad-inline);
+}
+.carbon-nav-link[data-compact='true'] { justify-content: center; padding-inline: 0; }
+.carbon-nav-link:hover,
+.carbon-nav-sub-link:hover,
+.carbon-nav-record-link:hover { background: var(--sideHover); }
+.carbon-nav-link[aria-current='page'],
+.carbon-nav-link.carbon-nav-link-active,
+.carbon-nav-sub-link[aria-current='page'],
+.carbon-nav-record-link[aria-current='page'] {
+  background: var(--sideSel);
+  color: var(--sideActive);
+  font-weight: 600;
+}
+.carbon-nav-link[aria-current='page']::before,
+.carbon-nav-link.carbon-nav-link-active::before,
+.carbon-nav-sub-link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: 3px;
+  height: 1.125rem;
+  border-radius: 9999px;
+  background: var(--sideMark);
+}
+.carbon-nav-sub-link,
+.carbon-nav-record-link {
+  padding-block: calc(var(--carbon-shell-nav-pad-block) - 0.0625rem);
+  padding-inline: var(--carbon-shell-nav-pad-inline);
+}
+.carbon-nav-submenu { border-inline-start: 1px solid var(--sideLine); }
+
+/* Favourite/pin/reorder actions stay reachable by touch and keyboard; they only
+   become fully opaque on hover or focus so the menu itself stays calm. */
+.carbon-nav-action {
+  border-radius: var(--carbon-shell-control-radius);
+  color: var(--sideFaint);
+  opacity: 0.72;
+  transition: background-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease, opacity var(--motion-fast, 120ms) ease;
+}
+.carbon-nav-action:hover,
+.carbon-nav-action:focus-visible,
+.group:hover .carbon-nav-action,
+.group:focus-within .carbon-nav-action { opacity: 1; }
+.carbon-nav-action:hover { background: var(--sideHover); color: var(--sideInk); }
+.carbon-nav-action[aria-pressed='true'] { color: var(--sideOnInk); opacity: 1; }
+.carbon-nav-action:disabled { opacity: 0.3; }
+
+.carbon-nav-flyout {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-4, 0.5rem);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg, 0 18px 22px -6px rgb(0 0 0 / 0.14));
+  padding: 0.25rem;
+}
+/* Muted text inside the current item (for example a recent record's code) sits on the selected surface: it takes the item's own
+   ink there, so small muted text keeps its contrast in the dark theme as well. */
+.carbon-sidebar [aria-current='page'] .text-mute,
+.carbon-drawer [aria-current='page'] .text-mute { color: inherit; }
+.carbon-nav-flyout .carbon-nav-sub-link { color: var(--mute); }
+.carbon-nav-flyout .carbon-nav-sub-link:hover { background: var(--hover); color: var(--ink); }
+.carbon-nav-flyout .carbon-nav-sub-link[aria-current='page'] { background: var(--accentSoft); color: var(--accentText); }
+
+/* Top menu: a quiet bordered bar; search remains a field, the rest are plain actions. */
+.carbon-topbar {
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 55%, transparent);
+}
+@supports (backdrop-filter: blur(8px)) {
+  .carbon-topbar { backdrop-filter: blur(8px); }
+}
+.carbon-topbar .btn {
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--carbon-shell-control-radius);
+}
+.carbon-topbar .btn:hover { background: var(--hover); }
+.carbon-topbar .carbon-topbar-search {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--mute);
+}
+.carbon-topbar .carbon-topbar-search:hover { background: var(--card2); color: var(--ink); }
+.carbon-topbar-search kbd {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2, 0.3125rem);
+  background: var(--card);
+  color: var(--mute);
+}
+.carbon-breadcrumb a { border-radius: var(--radius-2, 0.3125rem); }
+.carbon-breadcrumb a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.1875rem; }
+.carbon-breadcrumb [aria-current='page'] { color: var(--ink); font-weight: 600; }
+.carbon-topbar-user {
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--card);
+}
+.carbon-topbar-user:hover { background: var(--hover); }
+
+/* User and quick-create menus: one bordered menu surface with full-width rows. */
+.carbon-menu {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-4, 0.5rem);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg, 0 18px 22px -6px rgb(0 0 0 / 0.14));
+  padding: 0.25rem;
+}
+.carbon-menu .carbon-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--carbon-shell-control-radius);
+  font-weight: 500;
+}
+.carbon-menu .carbon-menu-item:hover { background: var(--hover); }
+
+/* Grouped Settings: the existing grouped sidebar/content panels get the same quiet
+   bordered surface; the sui-* rules in settingsUi.css keep the nav/tab presentation. */
+.carbon-settings-aside,
+.carbon-settings-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-4, 0.5rem);
+  background: var(--card);
+}
+.carbon-settings-aside { box-shadow: var(--shadow-sm, 0 1px 3px rgb(0 0 0 / 0.08)); }
+
+html[data-motion='reduced'] .carbon-nav-link,
+html[data-motion='reduced'] .carbon-nav-sub-link,
+html[data-motion='reduced'] .carbon-nav-record-link,
+html[data-motion='reduced'] .carbon-nav-action { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .carbon-nav-link,
+  .carbon-nav-sub-link,
+  .carbon-nav-record-link,
+  .carbon-nav-action { transition: none; }
+}

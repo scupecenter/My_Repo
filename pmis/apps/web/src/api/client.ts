@@ -1,7 +1,18 @@
-import { diffLeaves, type Change } from '@/lib/changeDiff';
+import { diffLeaves, type Change } from './changeDiff';
+import { perfSettings } from '@/lib/perf';
 import type { Problem } from './types';
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';
+function runtimeApiBase(): string | null {
+  try {
+    const v = localStorage.getItem(RUNTIME_SERVER_KEY);
+    if (!v) return null;
+    const u = new URL(v);
+    return u.protocol === 'https:' ? `${u.origin}/api/v1` : null;
+  } catch { return null; }
+}
+/** Build-time CONNECT_SERVER_URL (VITE_API_BASE_URL) wins, then the on-device runtime override, then same-origin. */
+export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? runtimeApiBase() ?? '/api/v1';
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {
@@ -23,6 +34,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */
   onHeaders?: (h: Headers) => void;
+  /** GET only: set false to opt out of sharing one in-flight request with identical concurrent GETs. Mutations never share. */
+  dedupe?: boolean;
 }
 
 /** Resolves true once the user re-authenticated; false = cancelled. */
@@ -34,7 +47,23 @@ let pendingStepUp: Promise<boolean> | null = null;
 
 let passwordChangeHandler: (() => void) | null = null;
 
-export const setCsrfToken = (t: string) => { csrf = t; };
+let identityGeneration = 0;
+export const setCsrfToken = (t: string) => {
+  // A new CSRF token means a new session identity: its GETs must never share an in-flight request with the previous identity's.
+  if (t !== csrf) identityGeneration++;
+  csrf = t;
+};
+
+/** Who/where a read belongs to. Part of every shared-GET key, so identities, projects and languages never share a response. */
+interface RequestScope { identity?: string; project?: string; language?: string }
+let requestScope: RequestScope = {};
+export function setRequestScope(next: Partial<RequestScope>) { requestScope = { ...requestScope, ...next }; }
+function requestScopeKey(): string {
+  let language = requestScope.language ?? '';
+  if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
+  if (!language) { try { language = localStorage.getItem('sham.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
+  return [requestScope.identity ?? `session-${identityGeneration}`, requestScope.project ?? '', language].join('|');
+}
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */
 export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordChangeHandler = h; };
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
@@ -73,7 +102,7 @@ async function toProblem(res: Response): Promise<Problem> {
   return { type: 'about:blank', title: res.statusText || 'Error', status: res.status, code: 'unknown' } as unknown as Problem;
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+async function requestOnce<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
   if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
     let before: unknown;
@@ -108,10 +137,74 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
     // One step-up covers every request waiting on it (and a whole bulk body).
     pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });
-    if (await pendingStepUp) return request<T>(method, path, opts, true);
+    if (await pendingStepUp) return requestOnce<T>(method, path, opts, true);
   }
   if (res.status === 403 && problem.code === 'password_change_required') passwordChangeHandler?.();
   throw new ApiError(res.status, problem);
+}
+
+
+/** One in-flight GET shared by identical concurrent callers. Forgotten on settle: this is not a cache. */
+interface InFlightGet { promise: Promise<unknown>; controller: AbortController; waiters: number; settled: boolean; headers?: Headers }
+const inFlightGets = new Map<string, InFlightGet>();
+
+function abortError(): Error {
+  try { return new DOMException('The request was aborted', 'AbortError'); }
+  catch { const e = new Error('The request was aborted'); e.name = 'AbortError'; return e; }
+}
+
+/**
+ * Share `run` between concurrent callers with the same key. One caller aborting only detaches that
+ * caller; the network request itself is aborted when its last waiter goes away (a stale search/filter
+ * superseded by a newer one), never while another screen still waits for the same answer.
+ */
+function sharedGet<T>(key: string, run: (signal: AbortSignal, onHeaders: (h: Headers) => void) => Promise<T>, signal?: AbortSignal, onHeaders?: (h: Headers) => void): Promise<T> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  let entry = inFlightGets.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const created: InFlightGet = { controller, waiters: 0, settled: false, promise: Promise.resolve() };
+    created.promise = (async () => {
+      try { return await run(controller.signal, (h) => { created.headers = h; }); }
+      finally { created.settled = true; if (inFlightGets.get(key) === created) inFlightGets.delete(key); }
+    })();
+    entry = created;
+    inFlightGets.set(key, entry);
+  }
+  const shared = entry;
+  shared.waiters++;
+  let released = false;
+  const release = (abortIfLast: boolean) => {
+    if (released) return;
+    released = true;
+    shared.waiters--;
+    if (abortIfLast && shared.waiters === 0 && !shared.settled) shared.controller.abort();
+  };
+  const waited = signal
+    ? Promise.race([
+        shared.promise,
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(abortError()), { once: true });
+        }),
+      ])
+    : shared.promise;
+  return waited.then(
+    (value) => { release(false); if (shared.headers) onHeaders?.(shared.headers); return value as T; },
+    (error: unknown) => { release(true); throw error; },
+  );
+}
+
+/** The sharing key of a GET, or null when this call must go to the network alone (mutations, bodies, opt-out, setting off). */
+function dedupeKey(method: string, path: string, opts: RequestOptions): string | null {
+  if (method !== 'GET' || opts.body !== undefined || opts.dedupe === false || !perfSettings().dedupeGet) return null;
+  const headers = Object.entries(opts.headers ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  return [requestScopeKey(), method, buildUrl(path, opts.query), JSON.stringify(headers), opts.version ?? '', opts.idempotencyKey ?? ''].join('\n');
+}
+
+async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+  const key = retried ? null : dedupeKey(method, path, opts);
+  if (!key) return requestOnce<T>(method, path, opts, retried);
+  return sharedGet<T>(key, (signal, onHeaders) => requestOnce<T>(method, path, { ...opts, signal, onHeaders }, retried), opts.signal, opts.onHeaders);
 }
 
 export const api = {
@@ -139,17 +232,25 @@ export function parseFilename(cd: string | null): string {
 }
 
 /** Fetch a text file (an HTML form of the Library, contract 0.15.70) with the session cookie; the server audits the read. */
-export async function fetchText(path: string, query?: RequestOptions['query']): Promise<string> {
-  const res = await fetch(buildUrl(path, query), { credentials: 'include', headers: { Accept: 'text/html' } });
-  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
-  return res.text();
+export async function fetchText(path: string, query?: RequestOptions['query'], signal?: AbortSignal): Promise<string> {
+  const url = buildUrl(path, query);
+  const run = async (sig: AbortSignal) => {
+    const res = await fetch(url, { credentials: 'include', headers: { Accept: 'text/html' }, signal: sig });
+    if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+    return res.text();
+  };
+  return perfSettings().dedupeGet ? sharedGet(`text\n${requestScopeKey()}\n${url}`, run, signal) : run(signal ?? new AbortController().signal);
 }
 
 /** Fetch a file as a Blob (an in-page preview of an image or a PDF; the server audits the download). */
-export async function fetchBlob(path: string, query?: RequestOptions['query']): Promise<Blob> {
-  const res = await fetch(buildUrl(path, query), { credentials: 'include' });
-  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
-  return res.blob();
+export async function fetchBlob(path: string, query?: RequestOptions['query'], signal?: AbortSignal): Promise<Blob> {
+  const url = buildUrl(path, query);
+  const run = async (sig: AbortSignal) => {
+    const res = await fetch(url, { credentials: 'include', signal: sig });
+    if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+    return res.blob();
+  };
+  return perfSettings().dedupeGet ? sharedGet(`blob\n${requestScopeKey()}\n${url}`, run, signal) : run(signal ?? new AbortController().signal);
 }
 
 /** Fetch a file with the session cookie and hand it to the browser as a download. Returns the file name. */
@@ -165,6 +266,52 @@ export async function viewFile(path: string, mime: string | null | undefined): P
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return parseFilename(res.headers.get('Content-Disposition'));
+}
+
+/** POST a JSON body and hand the file answer to the browser as a download (for example a one-time
+ * generated keystore). Same session cookie, CSRF token and step-up retry as `request`; returns the
+ * file name and the response headers so the caller can read metadata such as a certificate fingerprint. */
+export async function postBlobDownload(
+  path: string,
+  opts: RequestOptions & { fallbackFilename?: string } = {},
+  retried = false,
+): Promise<{ filename: string; headers: Headers }> {
+  const headers: Record<string, string> = { Accept: 'application/octet-stream' };
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
+  if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  Object.assign(headers, opts.headers);
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path, opts.query), {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
+    signal: opts.signal,
+  });
+  if (!res.ok) {
+    const problem = await toProblem(res);
+    if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
+      pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });
+      if (await pendingStepUp) return postBlobDownload(path, opts, true);
+    }
+    if (res.status === 403 && problem.code === 'password_change_required') passwordChangeHandler?.();
+    throw new ApiError(res.status, problem);
+  }
+  const parsed = parseFilename(res.headers.get('Content-Disposition'));
+  const filename = parsed === 'download' && opts.fallbackFilename ? opts.fallbackFilename : parsed;
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return { filename, headers: res.headers };
 }
 
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {
