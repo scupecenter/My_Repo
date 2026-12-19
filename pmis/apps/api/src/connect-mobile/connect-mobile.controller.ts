@@ -65,6 +65,12 @@ export class ConnectMobileController {
     return this.mobile.testMobile(auth, body);
   }
 
+  @Post('settings/connect-mobile-test-send')
+  @HttpCode(200)
+  testSendPush(@Auth() auth: AuthContext) {
+    return this.mobile.testSendPush(auth);
+  }
+
   @Get('settings/connect-mobile-build')
   buildConfig() {
     return this.mobile.buildConfigState();

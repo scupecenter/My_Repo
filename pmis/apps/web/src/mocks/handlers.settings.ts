@@ -153,7 +153,7 @@ const scoreOf = () => {
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
-let cmPushKeys = { apns_configured: false, fcm_configured: false, google_services_configured: false, ios_certificate_configured: false, ios_profile_configured: false, build_token_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732/9985 push keys + build files, write-only
+let cmPushKeys = { apns_configured: false, fcm_configured: false, google_services_configured: false, ios_certificate_configured: false, ios_profile_configured: false, build_token_configured: false, updated_at: null as string | null, can_edit: true }; // 9732/9985 push keys + build files, write-only
 let cmBuild = { enabled: false, owner: '', repo: '', ref: 'main', server_url: '', android_workflow: 'mobile-android.yml', ios_workflow: 'mobile-ios.yml', token_configured: false, can_edit: true }; // 9985 release build
 let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
@@ -4231,6 +4231,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { provider?: string };
     return HttpResponse.json({ provider: b.provider ?? '', ok: true, detail: 'Test passed.', checked_at: new Date().toISOString() });
+  }),
+  http.post(`${B}/settings/connect-mobile-test-send`, () => {
+    const g = needAdmin(); if (g) return g;
+    const one = { devices: 1, sent: 1, failed: 0, detail: 'Test push sent to your device.' };
+    return HttpResponse.json({ ok: true, apns: one, fcm: one, checked_at: new Date().toISOString() });
   }),
   http.get(`${B}/settings/connect-mobile-build`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmBuild); }),
   http.put(`${B}/settings/connect-mobile-build`, async ({ request }) => {

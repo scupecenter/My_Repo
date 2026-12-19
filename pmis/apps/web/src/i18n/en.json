@@ -1181,6 +1181,7 @@
       "save": "Save sealed",
       "saving": "Saving…",
       "success": "Saved. The stored value is sealed and will not be shown.",
+      "test_send": "Send a test push to my device",
       "title": "Push keys and Android client file"
     }
   },

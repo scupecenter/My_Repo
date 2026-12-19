@@ -27760,6 +27760,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-test-send:
+    post:
+      tags: [settings]
+      operationId: testSendConnectMobilePush
+      summary: Send one real test push to the admin's own devices (0.15.9985)
+      description: |
+        0.15.9985. Sends one IDs-only test push through APNs and FCM to the requesting
+        admin's own registered devices only, with the sealed provider keys entered in
+        Settings and the mobile push switches. Nothing is sent while push is switched
+        off or no key is entered; the answer says which, per provider, with device,
+        sent and failed counts. No device token or secret is returned. Step-up required.
+      x-db-path: mobile_my_push_devices_for_test
+      responses:
+        '200':
+          description: The test-send result per provider.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, apns, fcm, checked_at]
+                properties:
+                  ok: {type: boolean}
+                  apns: {$ref: '#/components/schemas/ConnectMobileTestSendProvider'}
+                  fcm: {$ref: '#/components/schemas/ConnectMobileTestSendProvider'}
+                  checked_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/connect-mobile-build:
     get:
       tags: [settings]
@@ -77423,17 +77451,23 @@ components:
         replayed: {type: boolean}
     ConnectMobilePushKeys:
       type: object
-      required: [apns_configured, fcm_configured, apns_env_configured, fcm_env_configured, updated_at, can_edit]
+      required: [apns_configured, fcm_configured, updated_at, can_edit]
       properties:
         apns_configured: {type: boolean}
         fcm_configured: {type: boolean}
         google_services_configured: {type: boolean}
         ios_certificate_configured: {type: boolean}
         ios_profile_configured: {type: boolean}
-        apns_env_configured: {type: boolean}
-        fcm_env_configured: {type: boolean}
         updated_at: {type: [string, 'null'], format: date-time}
         can_edit: {type: boolean}
+    ConnectMobileTestSendProvider:
+      type: object
+      required: [devices, sent, failed, detail]
+      properties:
+        devices: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        detail: {type: string}
     MeetingCarryOver:
       type: object
       required: [enabled, version, updated_at, updated_by]

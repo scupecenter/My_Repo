@@ -16,6 +16,7 @@ import {
 import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
+import { MobilePushService } from './mobile-push.service';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -363,6 +364,7 @@ export class ConnectMobileService {
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly push: MobilePushService,
   ) {}
 
   async featuresState(): Promise<Record<string, unknown>> {
@@ -472,12 +474,7 @@ export class ConnectMobileService {
   }
 
   async pushKeysState(): Promise<Record<string, unknown>> {
-    const r = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_push_keys_state() AS r`);
-    return {
-      ...r,
-      apns_env_configured: !!this.config.mobilePush?.apnsPrivateKey?.trim(),
-      fcm_env_configured: !!this.config.mobilePush?.fcmServiceAccountJson?.trim(),
-    };
+    return this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_push_keys_state() AS r`);
   }
 
   async setPushKey(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
@@ -851,7 +848,7 @@ export class ConnectMobileService {
     const out = (ok: boolean, detail: string, extra: Record<string, unknown> = {}) =>
       ({ provider, ok, detail, checked_at: new Date().toISOString(), ...extra });
     if (provider === 'apns') {
-      const key = this.unseal('apns', inv.secrets.apns) ?? this.config.mobilePush?.apnsPrivateKey?.trim() ?? null;
+      const key = this.unseal('apns', inv.secrets.apns);
       const teamId = String(notifications.apnsTeamId ?? '');
       const keyId = String(notifications.apnsKeyId ?? '');
       if (!key) return out(false, 'No APNs key is entered yet. Enter the .p8 key first.');
@@ -870,7 +867,7 @@ export class ConnectMobileService {
       return out(false, `APNs did not answer the test (${r.status || 'unreachable'}). Check the server network and try again.`);
     }
     if (provider === 'fcm') {
-      const rawKey = this.unseal('fcm', inv.secrets.fcm) ?? this.config.mobilePush?.fcmServiceAccountJson?.trim() ?? null;
+      const rawKey = this.unseal('fcm', inv.secrets.fcm);
       if (!rawKey) return out(false, 'No FCM service account is entered yet. Enter it first.');
       const account = parseFcmServiceAccount(rawKey);
       if (!account) return out(false, 'The stored FCM service account cannot be read. Re-enter it.');
@@ -983,6 +980,22 @@ export class ConnectMobileService {
    * Press Build: mint a one-time token, dispatch the workflow with it, and let the runner
    * exchange it once for the sealed inventory. A refused dispatch revokes the token.
    */
+  /**
+   * Send one real test push to the requesting admin's own registered devices, per provider.
+   * Step-up plus the settings-admin door (mobile_my_push_devices_for_test returns only the
+   * caller's own active devices with their tokens, to this server process only; tokens are
+   * never returned). The sender reuses the sealed keys and switches; nothing is sent while
+   * push is switched off or no key is entered, and the answer says which.
+   */
+  async testSendPush(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.stepUp.require(auth);
+    const r = await this.call<{ items: { platform: 'ios' | 'android'; push_token: string }[] }>(
+      Prisma.sql`SELECT mobile_my_push_devices_for_test() AS r`);
+    const out = await this.push.sendTest(r.items ?? []);
+    const sent = out.apns.sent + out.fcm.sent;
+    return { ok: sent > 0, apns: out.apns, fcm: out.fcm, checked_at: new Date().toISOString() };
+  }
+
   async dispatchBuild(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(buildDispatchBody, raw);
     await this.stepUp.require(auth);

@@ -19977,6 +19977,13 @@ export interface paths {
         post: operations["testConnectMobile"];
         put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/settings/connect-mobile-test-send": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Send one real test push to the admin's own devices (0.15.9985) */
+        post: operations["testSendConnectMobilePush"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/connect-mobile-build": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         /** The Connect Mobile release-build configuration (0.15.9985) */
@@ -59767,14 +59774,18 @@ export interface components {
             reason: string | null;
             replayed: boolean;
         };
+        ConnectMobileTestSendProvider: {
+            devices: number;
+            sent: number;
+            failed: number;
+            detail: string;
+        };
         ConnectMobilePushKeys: {
             apns_configured: boolean;
             fcm_configured: boolean;
             google_services_configured?: boolean;
             ios_certificate_configured?: boolean;
             ios_profile_configured?: boolean;
-            apns_env_configured: boolean;
-            fcm_env_configured: boolean;
             /** Format: date-time */
             updated_at: string | null;
             can_edit: boolean;
@@ -106674,6 +106685,15 @@ export interface operations {
             200: { headers: { [name: string]: unknown }; content: { "application/json": { provider: string; ok: boolean; detail: string; checked_at: string } } };
             401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"]; 428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testSendConnectMobilePush: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { ok: boolean; apns: components["schemas"]["ConnectMobileTestSendProvider"]; fcm: components["schemas"]["ConnectMobileTestSendProvider"]; checked_at: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getConnectMobileBuild: {

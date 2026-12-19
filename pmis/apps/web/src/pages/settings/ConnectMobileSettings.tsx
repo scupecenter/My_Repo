@@ -16,6 +16,7 @@ import {
   setConnectMobileIosSigning,
   setConnectMobilePushKey,
   testConnectMobile,
+  testSendConnectMobilePush,
   useConnectMobileBuild,
   useConnectMobileFeatures,
   useConnectMobilePushKeys,
@@ -1188,6 +1189,13 @@ function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
     </div>
   );
   const [testResult, setTestResult] = useState('');
+  const runTestSend = () => {
+    void run('test-send', async () => {
+      const r = await testSendConnectMobilePush();
+      setTestResult(`${r.ok ? '✓' : '✗'} APNs: ${r.apns.detail} FCM: ${r.fcm.detail}`);
+      return r;
+    }, () => undefined);
+  };
   const runTest = (provider: 'apns' | 'fcm' | 'google_services' | 'android_signing') => {
     void run(`test-${provider}`, async () => {
       const r = await testConnectMobile(provider);
@@ -1231,6 +1239,10 @@ function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
           </button>
         ))}
       </div>
+        <button type="button" className="btn" data-testid="cmset-test-send"
+          disabled={busy !== null} onClick={runTestSend}>
+          {t('cmset.pushkeys.test_send')}
+        </button>
       {testResult && <p className="text-sm" role="status" data-testid="cmset-test-result">{testResult}</p>}
       {error && <p className="text-sm" role="alert" data-testid="cmset-pushkeys-error">{error}</p>}
     </fieldset>

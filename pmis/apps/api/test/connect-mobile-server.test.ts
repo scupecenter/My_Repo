@@ -264,6 +264,53 @@ describe('connect mobile server (9732)', () => {
     expect(fcmCalls.filter((c) => c.token === androidToken)).toHaveLength(0);
   });
 
+  it('sends one real test push to the admin own devices only, sealed keys only (41)', async () => {
+    const svc = app.get(MobilePushService);
+    const apnsCalls: { token: string; payload: string }[] = [];
+    const fcmCalls: { token: string; data: unknown }[] = [];
+    svc.apnsSend = async (args) => { apnsCalls.push(args); return 'ok'; };
+    svc.fcmSend = async (args) => { fcmCalls.push(args); return 'ok'; };
+    svc.fcmTokenExchange = async () => 'fake-access-token';
+    const adminIos = 'c'.repeat(64);
+    const adminAndroid = `fcm-admin-${U}-abcdefghijklmnopqrstuvwxyz0123456789`;
+    expect((await admin.api.call('post', '/connect-mobile/push/register',
+      { device_id: `admin-ios-${U}`, platform: 'ios', push_token: adminIos })).status).toBe(200);
+    expect((await admin.api.call('post', '/connect-mobile/push/register',
+      { device_id: `admin-android-${U}`, platform: 'android', push_token: adminAndroid })).status).toBe(200);
+    const before = await db.query(
+      `SELECT last_notification_at FROM connect_mobile_devices WHERE device_id = $1`, [`admin-ios-${U}`]);
+    // A non-admin is refused and nothing is sent.
+    expect((await a.api.call('post', '/settings/connect-mobile-test-send', {})).status).toBe(403);
+    expect(apnsCalls).toHaveLength(0);
+    const r = await admin.api.call('post', '/settings/connect-mobile-test-send', {});
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+    expect(r.body.apns).toMatchObject({ devices: 1, sent: 1, failed: 0 });
+    expect(r.body.fcm).toMatchObject({ devices: 1, sent: 1, failed: 0 });
+    expect(JSON.stringify(r.body)).not.toContain(adminIos);
+    expect(apnsCalls.map((c) => c.token)).toEqual([adminIos]);
+    expect(fcmCalls.map((c) => c.token)).toEqual([adminAndroid]);
+    expect(JSON.parse(apnsCalls[0]!.payload)).toMatchObject({ type: 'test', entityId: 'test', routeId: 'notifications' });
+    expect(fcmCalls[0]!.data).toMatchObject({ type: 'test', entityId: 'test', routeId: 'notifications' });
+    // The test send never moves the notification cursor.
+    const after = await db.query(
+      `SELECT last_notification_at FROM connect_mobile_devices WHERE device_id = $1`, [`admin-ios-${U}`]);
+    expect(String(after.rows[0].last_notification_at)).toBe(String(before.rows[0].last_notification_at));
+    // No sealed key entered = fail closed, even with a device registered; no env fallback.
+    await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: null, reason: 'connect mobile test-send env check' });
+    apnsCalls.length = 0;
+    const r2 = await admin.api.call('post', '/settings/connect-mobile-test-send', {});
+    expect(r2.body.apns.sent).toBe(0);
+    expect(r2.body.apns.detail).toContain('no APNs key is entered');
+    expect(apnsCalls).toHaveLength(0);
+    const state = await admin.api.call('get', '/settings/connect-mobile-push-keys');
+    expect(state.body).not.toHaveProperty('apns_env_configured');
+    expect(state.body).not.toHaveProperty('fcm_env_configured');
+    await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: apnsFakeKey, reason: 'connect mobile test-send restore' });
+  });
+
   it('answers queued offline actions from the ledger, idempotently, approvals online-only', async () => {
     const n = await db.query(
       `INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'assigned', 'x') RETURNING id`, [a.user.id]);

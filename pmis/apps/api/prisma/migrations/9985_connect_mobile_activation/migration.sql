@@ -291,13 +291,27 @@ BEGIN
   RETURN public.mobile_sealed_inventory() || jsonb_build_object('platform', p_platform);
 END $$;
 
+-- The admin test-send door: only the caller's own active devices, with their push tokens, to
+-- the server process that sends one real test push to them. Settings-admin only; the tokens
+-- never reach a screen or a response body. No other person's device is ever returned.
+CREATE OR REPLACE FUNCTION public.mobile_my_push_devices_for_test() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(jsonb_build_object('platform', d.platform, 'push_token', d.push_token)
+                     ORDER BY d.platform, d.created_at)
+    FROM public.connect_mobile_devices d
+    WHERE d.user_id = public.app_actor() AND d.revoked_at IS NULL), '[]'::jsonb));
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'mobile_build_config_state()', 'mobile_build_config_set(jsonb,text,text)',
     'mobile_build_config_for_server()', 'mobile_sealed_inventory()',
-    'mobile_sealed_inventory_for_admin()', 'mobile_build_token_create(text,text,text)',
+    'mobile_sealed_inventory_for_admin()', 'mobile_build_token_create(text,text,text)', 'mobile_my_push_devices_for_test()',
     'mobile_build_token_revoke(text)', 'mobile_build_inventory(text,text,text,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);

@@ -911,8 +911,6 @@ interface ConnectMobilePushKeysState {
   google_services_configured?: boolean;
   ios_certificate_configured?: boolean;
   ios_profile_configured?: boolean;
-  apns_env_configured?: boolean;
-  fcm_env_configured?: boolean;
   updated_at?: string | null;
   can_edit?: boolean;
 }
@@ -981,6 +979,18 @@ export function setConnectMobileIosSigning(
 
 /** One activation test result: ok plus a plain detail; never a secret. */
 interface ConnectMobileTestResult { provider: string; ok: boolean; detail: string; checked_at: string }
+
+/** One real test push to the admin's own devices, per provider; counts and detail only. */
+interface ConnectMobileTestSendResult {
+  ok: boolean;
+  apns: { devices: number; sent: number; failed: number; detail: string };
+  fcm: { devices: number; sent: number; failed: number; detail: string };
+  checked_at: string;
+}
+
+export function testSendConnectMobilePush(): Promise<ConnectMobileTestSendResult> {
+  return api.post<ConnectMobileTestSendResult>('/settings/connect-mobile-test-send', { body: {} });
+}
 
 export function testConnectMobile(
   provider: 'apns' | 'fcm' | 'google_services' | 'ios_signing' | 'android_signing' | 'build',
