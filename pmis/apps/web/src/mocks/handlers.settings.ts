@@ -4968,7 +4968,7 @@ export const settingsHandlers = [
           const v = o[lk];
           if (v === undefined) continue;
           if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x))) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
-          else if (v.length > 12) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
+          else if (v.length > 20) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
         }
         if (o.hidden_cols !== undefined) {
           const v = o.hidden_cols;

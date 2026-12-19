@@ -249,17 +249,23 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] } }, reason: 'Hub' }, etag(cur));
     expect(ok.status).toBe(200);
     expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] });
+    // scopes cover every sub-menu row names allows (19: the seven built-ins plus custom rows), in scopes and default_scopes alike
+    const manyKeys = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle', ...Array.from({ length: 12 }, (_, i) => `custom_${i + 1}`)];
+    const many = await put(admin, { sections: { site_hub: { pinned: 2, scopes: manyKeys, default_scopes: manyKeys, hidden_cols: [], names: [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, ...manyKeys.map((k, i) => ({ key: k, en: `Menu ${i + 1}`, ar: `قائمة ${i + 1}` }))] } }, reason: 'Many scopes' }, etag(ok));
+    expect(many.status).toBe(200);
+    expect(many.body.sections.site_hub.scopes).toEqual(manyKeys);
+    expect(many.body.sections.site_hub.default_scopes).toEqual(manyKeys);
     // no Hub row, a duplicate name in one language, and a name over 60 characters are each refused
     for (const names of [
       [{ key: 'cw', en: 'Civil', ar: 'مدني' }],
       [{ key: 'hub', en: 'Civil', ar: 'مركز' }, { key: 'cw', en: ' civil ', ar: 'مدني' }],
       [{ key: 'hub', en: 'x'.repeat(61), ar: 'مركز' }],
     ]) {
-      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Bad names' }, etag(ok));
+      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Bad names' }, etag(many));
       expect(refused.status).toBe(422);
       expect(codes(refused)).toContain('/sections/site_hub/names:invalid');
     }
-    const back = await put(admin, { sections: { site_hub: HUB2_SEED }, reason: 'Back to the default' }, etag(ok));
+    const back = await put(admin, { sections: { site_hub: HUB2_SEED }, reason: 'Back to the default' }, etag(many));
     expect(back.status).toBe(200);
   });
   it('the due_dates section (9885): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off', async () => {

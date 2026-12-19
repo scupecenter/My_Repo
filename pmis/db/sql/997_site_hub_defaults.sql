@@ -36,8 +36,8 @@ DECLARE
       IF s -> 'scopes' IS NOT NULL THEN
         IF jsonb_typeof(s -> 'scopes') <> 'array' THEN
           errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'invalid', 'A list of scope keys.');
-        ELSIF jsonb_array_length(s -> 'scopes') > 12 THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'out_of_range', 'At most 12 scopes.');
+        ELSIF jsonb_array_length(s -> 'scopes') > 20 THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'out_of_range', 'At most 20 scopes.');
         ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$') THEN
           errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'invalid', 'Scope keys are short lowercase ids.');
         END IF;
@@ -45,8 +45,8 @@ DECLARE
       IF s -> 'default_scopes' IS NOT NULL THEN
         IF jsonb_typeof(s -> 'default_scopes') <> 'array' THEN
           errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'invalid', 'A list of scope keys.');
-        ELSIF jsonb_array_length(s -> 'default_scopes') > 12 THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'out_of_range', 'At most 12 scopes.');
+        ELSIF jsonb_array_length(s -> 'default_scopes') > 20 THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'out_of_range', 'At most 20 scopes.');
         ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'default_scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$') THEN
           errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'invalid', 'Scope keys are short lowercase ids.');
         END IF;
