@@ -5222,6 +5222,7 @@ paths:
     get:
       operationId: listPmoDashboardTemplates
       summary: PMO dashboard templates
+      description: 'PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5230,6 +5231,7 @@ paths:
     put:
       operationId: setPmoDashboardTemplates
       summary: Set PMO dashboard templates
+      description: 'Set PMO dashboard templates (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
@@ -5243,6 +5245,7 @@ paths:
     get:
       operationId: previewPmoDashboardTemplate
       summary: Preview one PMO dashboard template
+      description: 'Preview one PMO dashboard template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
@@ -5253,6 +5256,7 @@ paths:
     get:
       operationId: listPmoDashboards
       summary: My dashboards created from a template
+      description: 'My dashboards created from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5262,6 +5266,7 @@ paths:
     post:
       operationId: createPmoDashboardFromTemplate
       summary: Create one dashboard from a template
+      description: 'Create one dashboard from a template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardCreateInput' } } } }
@@ -5272,6 +5277,7 @@ paths:
     get:
       operationId: getMyPmoDashboard
       summary: My default PMO dashboard
+      description: 'My default PMO dashboard (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5281,6 +5287,7 @@ paths:
     get:
       operationId: getPmoDashboardDefaults
       summary: Default PMO dashboard per role
+      description: 'Default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5289,6 +5296,7 @@ paths:
     put:
       operationId: setPmoDashboardDefaults
       summary: Set the default PMO dashboard per role
+      description: 'Set the default PMO dashboard per role (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
@@ -5302,6 +5310,7 @@ paths:
     get:
       operationId: getPmoCrossFilterBoards
       summary: Boards that take part in the shared cross-filter
+      description: 'Boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5310,6 +5319,7 @@ paths:
     put:
       operationId: setPmoCrossFilterBoards
       summary: Set the boards that take part in the shared cross-filter
+      description: 'Set the boards that take part in the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
@@ -5323,6 +5333,7 @@ paths:
     get:
       operationId: getPmoUserPrefs
       summary: My PMO prefs
+      description: 'My PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -5331,6 +5342,7 @@ paths:
     put:
       operationId: savePmoUserPrefs
       summary: Save my PMO prefs
+      description: 'Save my PMO prefs (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefsInput' } } } }
@@ -5341,6 +5353,7 @@ paths:
     get:
       operationId: readPmoDashboard
       summary: Read one PMO board with the shared cross-filter
+      description: 'Read one PMO board with the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { name: project, in: query, schema: { type: string } }, { name: program, in: query, schema: { type: string } }, { name: portfolio, in: query, schema: { type: string } }, { name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } } ]
@@ -60123,6 +60136,7 @@ paths:
     get:
       operationId: getPmoHubDashboardSettings
       summary: PMO hub tab settings (enablement and positions per tab)
+      description: 'PMO hub tab settings (enablement and positions per tab) (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       responses:
@@ -60131,6 +60145,7 @@ paths:
     put:
       operationId: setPmoHubDashboardSettings
       summary: Set PMO hub tab settings
+      description: 'Set PMO hub tab settings (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
       tags: [PMO]
       security: [ { cookieAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
@@ -60701,6 +60716,7 @@ components:
         photo_name: { type: [string, 'null'] }
         checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
         summary: { type: [string, 'null'] }
+        description: '{ type: [string, 'null'] } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
         diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
         sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
@@ -62739,6 +62755,7 @@ components:
               blocked: {type: [string, 'null'], enum: [invalid_code, new_column_incomplete, system_column, conversion_blocked, unknown_section, unknown_list, null]}
               impact: {type: [object, 'null'], additionalProperties: true}
         summary: {type: object, additionalProperties: {type: integer}}
+        description: '{type: object, additionalProperties: {type: integer}} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         blocked_count: {type: integer}
         needs_two_people: {type: boolean}
         reverts_id: {type: [string, 'null'], format: uuid}
@@ -69046,6 +69063,7 @@ components:
         week_start: { type: string, format: date, description: 'The Sunday that opens the working week.' }
         health: { type: string, enum: [on_track, at_risk, off_track] }
         summary: { type: string }
+        description: '{ type: string } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
     PortfolioSiteRow:
@@ -69122,6 +69140,7 @@ components:
       properties:
         health: { type: string, enum: [on_track, at_risk, off_track] }
         summary: { type: string, minLength: 1, maxLength: 4000 }
+        description: '{ type: string, minLength: 1, maxLength: 4000 } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
@@ -82637,6 +82656,7 @@ components:
               reason: { type: [string, 'null'] }
               is_admin_override: { type: boolean }
               summary: { type: string }
+              description: '{ type: string } (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     SessionRevokeResult:
       type: object
       required: [revoked_count]
@@ -83646,6 +83666,7 @@ components:
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        description: '{type: string, minLength: 1, maxLength: 4000} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -83653,6 +83674,7 @@ components:
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        description: '{type: string, minLength: 1, maxLength: 4000} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
     StatusUpdate:
       type: object
       required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
@@ -83665,6 +83687,7 @@ components:
         week_end: {type: string, format: date}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string}
+        description: '{type: string} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: {$ref: '#/components/schemas/UserRef'}
         version: {type: integer}
         created_at: {type: string, format: date-time}
@@ -83677,6 +83700,7 @@ components:
         region_id: {type: integer, minimum: 1, maximum: 99}
         health: {type: [string, 'null'], enum: [on_track, at_risk, off_track, null]}
         summary: {type: [string, 'null']}
+        description: '{type: [string, 'null']} (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).'
         author: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         updated_at: {type: [string, 'null'], format: date-time}
         missing_update: {type: boolean, description: 'true when the region has not posted its Weekly status update of the current working week.'}
