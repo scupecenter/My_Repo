@@ -94,7 +94,7 @@ export interface SteeringSubmission {
   votes: SteeringVote[]; decisions: SteeringDecision[];
   events: Array<{ event: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string }>;
 }
-export interface SteeringReport {
+interface SteeringReport {
   submissions_total: number; by_stage: Record<string, number>;
   by_kind: Record<string, number>; decisions_total: number;
   by_outcome: Record<string, number>; actions_open: number;
