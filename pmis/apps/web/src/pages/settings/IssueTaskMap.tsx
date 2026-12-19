@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
 import { Switch } from '@/components/ui';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Registers > Issue category by task (contract 0.15.87). Where a site is stopped decides the category and the reason of its derived issue row:
@@ -81,6 +82,8 @@ export function IssueTaskMap() {
             </label>
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} />{t('issueMap.active')}</label>
+            <label className="block text-sm">{t('issueMap.why')}<PlainInput type="text" code="issue-map-why" value={why} onChange={(nv) => setWhy(nv)} extra={{ className: "input mt-1 w-full", testid: "issue-map-why" }} /></label>
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
               <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>

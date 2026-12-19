@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { useMatrix, useMatrixSimulation, useSites } from '@/api/sites';
 import type { TaskDefinition } from '@/api/types';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Workflow > Who approves? (contract 0.15.100). Read only: pick a site and a stage task or a register and see who would hold
@@ -33,7 +34,7 @@ export function MatrixSimulateScreen() {
       <p className="text-sm text-mute">{t('matrixSimulate.note')}</p>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">{t('matrixSimulate.site_search')}
-          <input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setSiteId(''); }} data-testid="ms-site-search" />
+          <PlainInput type="text" code="ms-site-search" value={search} onChange={(nv) => { setSearch(nv); setSiteId(''); }} extra={{ className: "input", testid: "ms-site-search" }} />
         </label>
         <label className="flex flex-col gap-1">{t('matrixSimulate.site')}
           <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="ms-site">

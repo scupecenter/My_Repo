@@ -5,6 +5,7 @@ import { useMatrixCoverage } from '@/api/sites';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { QueryFallback } from '@/components/States';
 import { Switch } from '@/components/ui';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TONE: Record<string, string> = { ok: 'text-ok', empty: 'text-bad font-semibold', no_active_holder: 'text-warn font-semibold' };
 
@@ -35,6 +36,7 @@ export function MatrixCoverageScreen() {
       <p className="text-sm" data-testid="mc-summary">{t('matrixCoverage.summary', { ok: d.summary.ok, empty: d.summary.empty, nobody: d.summary.no_active_holder, cells: d.summary.cells })}</p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Switch label={t('matrixCoverage.gaps_only')} checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} data-testid="mc-gaps-only" />
+        <label className="flex items-center gap-1"><PlainInput type="yes_no" code="mc-gaps-only" value={(gapsOnly) ? 'true' : ''} onChange={(nv) => setGapsOnly((nv === 'true'))} extra={{ testid: "mc-gaps-only" }} />{t('matrixCoverage.gaps_only')}</label>
         <label className="flex items-center gap-1">{t('matrixCoverage.region')}
           <select className="input" value={region} onChange={(e) => setRegion(e.target.value)} data-testid="mc-region"><option value="">{t('matrixCoverage.all')}</option>{d.regions.map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}</select>
         </label>

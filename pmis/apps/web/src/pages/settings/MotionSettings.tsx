@@ -8,6 +8,7 @@ import { SettingRow } from "@/components/ChangedBadge";
 import { Toggle } from "@/components/Toggle";
 import { SaveModelNote } from "@/components/SaveModelNote";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
@@ -49,6 +50,8 @@ export function MotionSettings() {
               data-testid={`motion-${c}`}
               onChange={() => choose(c)}
             />
+          <label key={c} className="flex items-start gap-2 text-sm">
+            <PlainInput type="radio" code="field" value={(pref === c) ? 'true' : ''} onChange={() => choose(c)} extra={{ name: "motion", className: "mt-1", testid: `motion-${c}` }} />
             <span>
               <b>{t(`motion.${c}`)}</b>
               <span className="block text-mute">{t(`motion.${c}_note`)}</span>
@@ -63,6 +66,15 @@ export function MotionSettings() {
         <Toggle checked={celebrate} onChange={(v) => flip("celebrate", v)} ariaLabel={t("motion.celebrate_label")} testid="motion-celebrate" />
       </SettingRow>
       <label aria-label={t('motion.onair_board_label')} className="flex items-start gap-2 text-sm">
+      <label className="flex items-start gap-2 text-sm">
+        <PlainInput type="yes_no" code="motion-swipe" value={(swipe) ? 'true' : ''} onChange={(nv) => { setSwipe((nv === 'true')); setSw((nv === 'true')); }} extra={{ className: "mt-1", testid: "motion-swipe" }} />
+        <span><b>{t("motion.swipe_label")}</b><span className="block text-mute">{t("motion.swipe_note")}</span></span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <PlainInput type="yes_no" code="motion-celebrate" value={(celebrate) ? 'true' : ''} onChange={(nv) => { setCelebrate((nv === 'true')); setCel((nv === 'true')); }} extra={{ className: "mt-1", testid: "motion-celebrate" }} />
+        <span><b>{t("motion.celebrate_label")}</b><span className="block text-mute">{t("motion.celebrate_note")}</span></span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={board} data-testid="motion-onair-board" onChange={(e) => { setOnAirBoard(e.target.checked); setBoard(e.target.checked); }} />
         <span><b>{t("motion.onair_board_label")}</b><span className="block text-mute">{t("motion.onair_board_note")}</span></span>
       </label>

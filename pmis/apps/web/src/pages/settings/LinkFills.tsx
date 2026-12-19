@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it
@@ -49,7 +50,7 @@ export function LinkFills() {
                 <td>{x.register_key}: {label(x.register_key, x.link_field, x.source_field, 'source_fields')}</td>
                 <td className="text-mute">{x.link_field} &rarr; {lk(x.register_key, x.link_field)?.target_register ?? ''}</td>
                 <td>{label(x.register_key, x.link_field, x.target_field, 'target_fields')}</td>
-                <td><input type="checkbox" disabled={!can} data-testid={`lf-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
+                <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `lf-active-${key(x)}` }} /></td>
               </tr>
             ))}
           </tbody>

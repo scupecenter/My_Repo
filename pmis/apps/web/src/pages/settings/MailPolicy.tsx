@@ -11,6 +11,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { Switch } from '@/components/ui';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Kinds = Record<string, { enabled: boolean; mode: string }>;
 interface Draft { enabled: boolean; mode: string; domains: string; kinds: Kinds }
@@ -44,6 +45,7 @@ export function MailPolicy() {
       <p className="mono text-xs text-mute" data-testid="mail-policy-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.block_public_sharing && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="mail-policy-lock"><ShieldAlert size={16} />{t('mailPolicy.lock')}</div>}
       <SwitchRow label={t('mailPolicy.enabled')} checked={d.enabled} testid="mail-policy-enabled" onChange={(on) => patch({ enabled: on })} />
+      <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="mail-policy-enabled" value={(d.enabled) ? 'true' : ''} onChange={(nv) => patch({ enabled: (nv === 'true') })} extra={{ testid: "mail-policy-enabled" }} />{t('mailPolicy.enabled')}</label>
       <label className="block text-sm">{t('mailPolicy.mode')}
         <select className="input ms-2" data-testid="mail-policy-mode" value={d.mode} onChange={(e) => patch({ mode: e.target.value })}>
           <option value="internal_only">{t('mailPolicy.internal_only')}</option>
@@ -51,13 +53,15 @@ export function MailPolicy() {
         </select>
       </label>
       <label className="block text-sm">{t('mailPolicy.domains')}
-        <input className="input mt-1 w-full" dir="ltr" data-testid="mail-policy-domains" value={d.domains} onChange={(e) => patch({ domains: e.target.value })} placeholder="example.com, example.org" />
+        <PlainInput type="text" code="mail-policy-domains" value={d.domains} onChange={(nv) => patch({ domains: nv })} extra={{ className: "input mt-1 w-full", dir: "ltr", testid: "mail-policy-domains", placeholder: "example.com, example.org" }} />
       </label>
       <p className="text-xs text-mute">{t('mailPolicy.domains_note')}</p>
       <ul className="grid gap-1" data-testid="mail-policy-kinds">
         {cur.catalogue.map((c) => (
           <li key={c.kind} className="flex flex-wrap items-center gap-2 text-sm">
             <Switch label={<><span className="mono text-xs" dir="ltr">{c.kind}</span></>} data-testid={`mail-policy-kind-${c.kind}`} checked={kind(c.kind).enabled} onChange={(e) => setKind(c.kind, { enabled: e.target.checked })} />
+            <label className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(kind(c.kind).enabled) ? 'true' : ''} onChange={(nv) => setKind(c.kind, { enabled: (nv === 'true') })} extra={{ testid: `mail-policy-kind-${c.kind}` }} />
+              <span className="mono text-xs" dir="ltr">{c.kind}</span></label>
             <select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
               <option value="inherit">{t('mailPolicy.inherit')}</option>
               <option value="internal_only">{t('mailPolicy.internal_only')}</option>

@@ -12,6 +12,7 @@ import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -43,20 +44,24 @@ export function FinanceHubSettings() {
         <SaveModelNote model="button" />
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
           <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k] ?? false} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <PlainInput type="yes_no" code="field" value={(v.widgets[k]) ? 'true' : ''} onChange={(nv) => setF({ ...v, widgets: { ...v.widgets, [k]: (nv === 'true') } })} disabled={!can} extra={{ testid: `fh-widget-${k}` }} />
+            {t(`fhs.widget_${k}`)}
+          </label>
         ))}
       </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.thresholds_title')}</h2><p className="text-sm text-mute">{t('fhs.thresholds_note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.settle_warn_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} />
+          <PlainInput type="number" code="fh-settle-warn" value={String((v.settle_warn_days) ?? '')} onChange={(nv) => setNum('settle_warn_days', nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-settle-warn", className: "input w-24" }} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fh-aging-list">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
           {v.aging_days.map((d, i) => (
             <span key={i} className="flex items-center gap-1">
-              <input type="number" min={1} max={365} disabled={!can} aria-label={t('fhs.aging_band', { n: i + 1 })} title={t('fhs.aging_band_hint')} data-testid={`fh-aging-${i}`} className="input w-24" value={d} onChange={(e) => setAging(i, e.target.value)} />
+              <PlainInput type="number" code={`fh-aging-${i}`} value={String(d ?? '')} onChange={(nv) => setAging(i, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: `fh-aging-${i}`, className: "input w-24", 'aria-label': t('fhs.aging_band', { n: i + 1 }), title: t('fhs.aging_band_hint') }} />
               {can && v.aging_days.length > 2 && <button type="button" className="btn" aria-label={t('fhs.aging_drop')} title={t('fhs.aging_drop')} data-testid={`fh-aging-drop-${i}`} onClick={() => dropBand(i)}>×</button>}
             </span>
           ))}
@@ -65,11 +70,11 @@ export function FinanceHubSettings() {
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.match_tolerance')}</span>
-          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
+          <PlainInput type="number" code="fh-tolerance" value={String(v.match_tolerance_pct ?? 5)} onChange={(nv) => setF({ ...v, match_tolerance_pct: Number(nv) })} disabled={!can} extra={{ min: 0, max: 100, step: "any", testid: "fh-tolerance", className: "input w-24" }} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
         <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
+          <PlainInput type="yes_no" code="fh-block-payment" value={(v.block_payment === true) ? 'true' : ''} onChange={(nv) => setF({ ...v, block_payment: (nv === 'true') })} disabled={!can} extra={{ testid: "fh-block-payment" }} />
           {t('fhs.block_payment')}
         </label>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>

@@ -16,6 +16,7 @@ import { NotificationEscalationCard } from '@/components/NotificationEscalationC
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 import { DueDatesTab } from './DueDatesTab';
 import { DueDateEscalationPanel } from './DueDateEscalationPanel';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { InlinePanel } from '@/components/InlinePanel';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { useMe } from '@/api/hooks';
@@ -133,14 +134,17 @@ export function Notifications() {
       <NotificationsModuleCard />
       <section className="card space-y-3 p-4">
         <SwitchRow label={t('np.enabled')} checked={d.enabled} testid="np-enabled" onChange={(on) => set({ enabled: on })} />
+        <label className="flex items-center gap-2 font-semibold"><PlainInput type="yes_no" code="np-enabled" value={(d.enabled) ? 'true' : ''} onChange={(nv) => set({ enabled: (nv === 'true') })} extra={{ testid: "np-enabled" }} />{t('np.enabled')}</label>
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /><FieldErr errs={errs} path="/timezone" /></label>
-          <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
+          <label className="text-sm font-semibold">{t('np.timezone')}<PlainInput type="text" code="np-timezone" value={d.timezone} onChange={(nv) => set({ timezone: nv })} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "np-timezone" }} /><FieldErr errs={errs} path="/timezone" /></label>
+          <label className="text-sm font-semibold">{t('np.digest_hour')}<PlainInput type="number" code="np-digest" value={String((d.digest_hour) ?? '')} onChange={(nv) => set({ digest_hour: nv === '' ? '' : Number(nv) })} extra={{ min: 0, max: 23, className: "input mt-1 font-normal", testid: "np-digest" }} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <SwitchRow label={t('np.follow_calendar')} checked={d.follow} testid="np-follow" onChange={(on) => set({ follow: on })} />
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
+          <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="np-follow" value={(d.follow) ? 'true' : ''} onChange={(nv) => set({ follow: (nv === 'true') })} extra={{ testid: "np-follow" }} />{t('np.follow_calendar')}</label>
+          <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={((d.follow ? p.work_days : d.work_days).includes(x)) ? 'true' : ''} onChange={(nv) => set({ work_days: (nv === 'true') ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} disabled={d.follow} extra={{ testid: `np-day-${x}` }} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />
         </fieldset>
       </section>
@@ -149,7 +153,7 @@ export function Notifications() {
         <div className="grid gap-3 sm:grid-cols-3">
           {(Object.keys(LIMITS) as (keyof NotificationThresholds)[]).map((k) => (
             <label key={k} className="text-sm font-semibold">{t(`np.th_${k}`)}
-              <input type="number" className="input mt-1 font-normal" aria-invalid={!!errs[`/thresholds/${k}`]} data-testid={`np-th-${k}`} value={d.thresholds[k]} onChange={(e) => set({ thresholds: { ...d.thresholds, [k]: e.target.value === '' ? '' : Number(e.target.value) } })} />
+              <PlainInput type="number" code="field" value={String((d.thresholds[k]) ?? '')} onChange={(nv) => set({ thresholds: { ...d.thresholds, [k]: nv === '' ? '' : Number(nv) } })} extra={{ className: "input mt-1 font-normal", 'aria-invalid': !!errs[`/thresholds/${k}`], testid: `np-th-${k}` }} />
               <span className="text-xs font-normal text-mute" data-testid={`np-range-${k}`}>{t('rules.range', { min: LIMITS[k][0], max: LIMITS[k][1] })}</span>
               <FieldErr errs={errs} path={`/thresholds/${k}`} />
             </label>))}
@@ -175,10 +179,12 @@ export function Notifications() {
                         <td key={ch} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && !!c.default_channels[ch]} checked={r.channels[ch] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} /></td>))}
                       {customCols.map((cc) => (
                         <td key={cc.channel} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${customLabel(cc)}`} data-testid={`np-ch-${c.code}-${cc.channel}`} disabled={lock} checked={(r.channels as Record<string, boolean>)[cc.channel] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [cc.channel]: e.target.checked } as typeof x.channels }))} /></td>))}
+                      {(['in_app', 'email'] as const).map((ch) => (
+                        <td key={ch} className="p-2 text-center"><PlainInput type="yes_no" code="field" value={(r.channels[ch]) ? 'true' : ''} onChange={(nv) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: (nv === 'true') } }))} disabled={lock && c.default_channels[ch]} extra={{ 'aria-label': `${c.label_en} ${ch}`, testid: `np-ch-${c.code}-${ch}` }} /></td>))}
                       {p.columns.map((col) => (
                         <td key={col.id} className="p-2">
                           {c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>
-                            : <input type="checkbox" aria-label={`${c.label_en} ${col.name}`} data-testid={`np-cell-${c.code}-${col.id}`} disabled={lock} checked={r.cells.find((x) => x.id === col.id)?.on ?? false} onChange={(e) => setCell(c.code, col, e.target.checked)} />}
+                            : <PlainInput type="yes_no" code="field" value={(r.cells.find((x) => x.id === col.id)?.on ?? false) ? 'true' : ''} onChange={(nv) => setCell(c.code, col, (nv === 'true'))} disabled={lock} extra={{ 'aria-label': `${c.label_en} ${col.name}`, testid: `np-cell-${c.code}-${col.id}` }} />}
                         </td>))}
                     </tr>);
                 })}

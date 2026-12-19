@@ -23,6 +23,7 @@ export function EntityForm({ fields, data, onChange, issues, ctx, readOnly, test
   const label = (code: string) => { const f = fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };
   return (
     <div className={columns === 1 ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'} data-carbon="form" data-testid={testid ?? 'entity-form'}>
+    <div className={columns === 1 ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'} data-testid={testid ?? 'entity-form'}>
       {fields.map((f) => {
         const issue = issues?.[f.code];
         return (
