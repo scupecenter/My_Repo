@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -415,7 +415,7 @@ describe('Settings, Imports: the background threshold imports.async_rows', () =>
 /** A legacy Master workbook (three header rows, a SUBTOTAL row, data from row 5) with the B4 CW Survey Actual (AO) of each site. */
 async function masterFile(codes: string[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -440,7 +440,7 @@ async function masterFile(codes: string[]): Promise<Buffer> {
 const uploadMaster = async (api: Api, buf: Buffer): Promise<Record<string, any>> => {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  const r = await t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  const r = await t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   expect(r.status).toBe(201);
   return r.body as Record<string, any>;
 };
