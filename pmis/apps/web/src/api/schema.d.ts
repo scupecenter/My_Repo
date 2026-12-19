@@ -19280,6 +19280,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security-mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMfaGlobal"];
+        put: operations["setMfaGlobal"];
+        post?: never;
+        delete: operations["deleteMfaGlobal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/signin-block": {
         parameters: {
             query?: never;
@@ -55239,6 +55255,39 @@ export interface components {
             granted_by?: components["schemas"]["UserRef"];
             /** Format: date-time */
             granted_at?: string | null;
+        };
+        MfaGlobal: {
+            /** @description True while MFA is required for everyone at sign-in and step-up (no exemption in force). */
+            enabled: boolean;
+            /** @description True once an administrator has changed the switch; the 0142 seed has no updated_by. */
+            is_set: boolean;
+            /** @description Per-user MFA exemptions in force (0142); the switch does not cancel them. */
+            exemptions_in_force: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            /** @description The optimistic-concurrency token; PUT takes it as If-Match. */
+            version: number;
+            /** @description True when the caller holds admin.settings edit. */
+            can_edit: boolean;
+            /** @description The last 20 require_mfa_changed rows, newest first. */
+            audit_trail: components["schemas"]["MfaGlobalAuditEntry"][];
+        };
+        MfaGlobalAuditEntry: {
+            /** Format: date-time */
+            at: string;
+            actor: components["schemas"]["UserRef"] | null;
+            before: {
+                require_mfa: boolean;
+            } | null;
+            after: {
+                require_mfa: boolean;
+            } | null;
+            reason: string | null;
+        };
+        MfaGlobalInput: {
+            enabled: boolean;
+            reason: string;
         };
         Holiday: {
             /** Format: uuid */
@@ -105428,6 +105477,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityRoleAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMfaGlobal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaGlobal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMfaGlobal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaGlobalInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaGlobal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deleteMfaGlobal: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the safe default state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaGlobal"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -590,6 +590,14 @@ export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
+/** 0.15.9633 (audit gap P10, Q621; migration 9633): the global MFA switch, in memory, off by default. */
+export const mfaGlobal: {
+  enabled: boolean; is_set: boolean; exemptions_in_force: number;
+  version: number; updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  audit_trail: { at: string; actor: { id: string; display_name: string; employee_id: string | null } | null; before: { require_mfa: boolean } | null; after: { require_mfa: boolean } | null; reason: string | null }[];
+} = { enabled: false, is_set: false, exemptions_in_force: 0, version: 1, updated_at: null, updated_by: null, audit_trail: [] };
+const mfaGlobalView = () => ({ ...mfaGlobal, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -3531,6 +3539,41 @@ export const settingsHandlers = [
     Object.assign(sblock, { enabled: b.enabled as boolean, text_en: (b.text_en as string).trim(), text_ar: (b.text_ar as string).trim(), version: sblock.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = sblockView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ 0.15.9633: the global MFA switch (audit gap P10, Q621; migration 9633)
+  http.get(`${B}/settings/security-mfa`, () => { const g = needAdmin(); if (g) return g; const j = mfaGlobalView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/security-mfa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, mfaGlobal.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.enabled === mfaGlobal.enabled) return problem(409, 'invalid_transition', b.enabled ? 'MFA is already required for everyone.' : 'MFA is already off for everyone.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    Object.assign(mfaGlobal, { enabled: b.enabled as boolean, is_set: true, version: mfaGlobal.version + 1, updated_at: new Date().toISOString(), updated_by: by,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before: { require_mfa: mfaGlobal.enabled }, after: { require_mfa: b.enabled as boolean }, reason: (b.reason as string).trim() }, ...mfaGlobal.audit_trail].slice(0, 20) });
+    const j = mfaGlobalView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/security-mfa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const reason = new URL(request.url).searchParams.get('reason') ?? '';
+    if (reason.trim().length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, mfaGlobal.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (!mfaGlobal.is_set) return problem(409, 'invalid_transition', 'The MFA requirement setting is already deleted; the safe default (off) applies.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    Object.assign(mfaGlobal, { enabled: false, is_set: false, version: 0, updated_at: null, updated_by: null,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before: { require_mfa: mfaGlobal.enabled }, after: { require_mfa: false }, reason: reason.trim() }, ...mfaGlobal.audit_trail].slice(0, 20) });
+    const j = mfaGlobalView();
     return HttpResponse.json(j, tag(j.version));
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */

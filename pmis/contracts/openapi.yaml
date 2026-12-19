@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9633 (2026-12-11): the global MFA switch (audit gap P10, Q621; migration 9633, mirror `db/sql/9633_mfa_global_enforcement.sql`). Additive. The guarded setting `require_mfa` (seeded by 0142, off by default) gains its admin door: `GET /settings/security-mfa` (`getMfaGlobal`, admin.settings view on a security settings page) and `PUT /settings/security-mfa` (`setMfaGlobal`, admin.settings edit for all regions; reason, step-up, If-Match, change-only, audited `setting_update` through the settings engine) and `DELETE /settings/security-mfa` (`deleteMfaGlobal`, same guards; deletes the setting through the engine delete door, audited `setting_delete`, and the safe default off applies again). The 0142 seed, description and default are unchanged. The state carries the per-user MFA exemptions in force and the last 20 changes. Turning the switch on does not enrol anyone and never touches MFA enforced by Entra Conditional Access. No new table, no permission change.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -26630,6 +26631,83 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityRoleAccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/security-mfa:
+    get:
+      tags: [settings]
+      operationId: getMfaGlobal
+      summary: The global MFA switch (admin.settings view, security page) (0.15.9633)
+      description: admin.settings view on a security settings page (403 `action_forbidden` otherwise). `enabled` is false until an administrator turns it on. Audit gap P10 (Q621; migration 9633). The per-user exemptions in force and the audit trail travel with the state.
+      x-db-path: mfa_global_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaGlobal'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setMfaGlobal
+      summary: Turn the global MFA switch on or off (admin.settings edit, reason, step-up, If-Match, audited) (0.15.9633)
+      description: |
+        admin.settings edit for all regions (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Saving the value already in force is 409 `invalid_transition`. Audited `setting_update` through the settings engine (9640).
+        Turning the switch on does not enrol anyone and never touches MFA enforced by Entra Conditional Access; `auth_mfa_required` keeps skipping users with an exemption in force.
+      x-step-up: true
+      x-db-path: admin_set_require_mfa
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MfaGlobalInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaGlobal'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deleteMfaGlobal
+      summary: Delete the global MFA setting, back to the safe default off (admin.settings edit, reason, step-up, If-Match, audited) (0.15.9633)
+      description: |
+        admin.settings edit for all regions (403 `action_forbidden` otherwise). A reason (3+ characters, query), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        The setting row is deleted through the settings engine's one delete door (9640); the key falls back to its registry default (false, the safe default), the state reports it unset, and it can be set again from this screen. Deleting when nothing is set is 409 `invalid_transition`. Audited `setting_delete` with the value before.
+      x-step-up: true
+      x-db-path: admin_delete_require_mfa
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      - name: reason
+        in: query
+        required: true
+        schema: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Deleted; the safe default state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MfaGlobal'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -72825,6 +72903,45 @@ components:
         granted_by: { $ref: '#/components/schemas/UserRef' }
         granted_at: { type: [string, 'null'], format: date-time }
     # ---------------------------------------------------------- calendar
+    # ---------------------------------------------------------- MFA global enforcement
+    MfaGlobal:
+      type: object
+      required: [enabled, is_set, exemptions_in_force, updated_at, updated_by, version, can_edit, audit_trail]
+      properties:
+        enabled: {type: boolean, description: "True while MFA is required for everyone at sign-in and step-up (no exemption in force)."}
+        is_set: {type: boolean, description: "True once an administrator has changed the switch; the 0142 seed has no updated_by."}
+        exemptions_in_force: {type: integer, description: "Per-user MFA exemptions in force (0142); the switch does not cancel them."}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: "The optimistic-concurrency token; PUT takes it as If-Match."}
+        can_edit: {type: boolean, description: "True when the caller holds admin.settings edit."}
+        audit_trail:
+          type: array
+          items: {$ref: '#/components/schemas/MfaGlobalAuditEntry'}
+          description: "The last 20 require_mfa_changed rows, newest first."
+    MfaGlobalAuditEntry:
+      type: object
+      required: [at, actor, before, after, reason]
+      properties:
+        at: {type: string, format: date-time}
+        actor: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        before:
+          type: [object, 'null']
+          required: [require_mfa]
+          properties:
+            require_mfa: {type: boolean}
+        after:
+          type: [object, 'null']
+          required: [require_mfa]
+          properties:
+            require_mfa: {type: boolean}
+        reason: {type: [string, 'null']}
+    MfaGlobalInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     Holiday:
       type: object
       required: [id, date, name_en, kind, tentative, version]
