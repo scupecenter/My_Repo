@@ -15,9 +15,9 @@ export const GROUPS = [
   ['System Admins', 3, true], ['CW Reviewers Tripoli', 4, false], ['TE Reviewers', 3, false],
 ].map(([name, n, sys], i) => ({ id: gid(i + 1), name, member_count: n, is_system_admins: sys, is_active: true, matrix_cell_count: 1 })) as Group[];
 
-export const asUser = (e: string): MatrixAssignee => ({ kind: 'user', ref_id: uid(e), user_id: uid(e), label: byId(e).name_en, employee_id: e });
-export const asRole = (i: number): MatrixAssignee => ({ kind: 'role', ref_id: ROLES[i].id, label: ROLES[i].name_en, employee_id: null });
-export const asGroup = (i: number): MatrixAssignee => ({ kind: 'group', ref_id: GROUPS[i].id, label: GROUPS[i].name, employee_id: null });
+const asUser = (e: string): MatrixAssignee => ({ kind: 'user', ref_id: uid(e), user_id: uid(e), label: byId(e).name_en, employee_id: e });
+const asRole = (i: number): MatrixAssignee => ({ kind: 'role', ref_id: ROLES[i].id, label: ROLES[i].name_en, employee_id: null });
+const asGroup = (i: number): MatrixAssignee => ({ kind: 'group', ref_id: GROUPS[i].id, label: GROUPS[i].name, employee_id: null });
 
 // L1 (entry) / leftover middle cell / L2 per stage. Since migration 0032 every row has two levels: L1 = cell 1 and L2 = cell 3; the middle cell is kept but not in use.
 // (design/prototype-v2/data.js MATRIX; a few role/group cells as in the prototype)
