@@ -62,6 +62,19 @@ function MapEditor({ value, keys, onChange }: { value: Record<string, string>; k
   );
 }
 
+/** The one entity-type select shared by the Jira link form and the Teams notify form. */
+function EntitySelect({ entity, onChange }: { entity: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+      <select className="input w-full" value={entity} onChange={(e) => onChange(e.target.value)}>
+        {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -219,12 +232,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-jira">
       <h3 className="font-semibold">{t('extint.kind_jira')}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
+        <EntitySelect entity={entity} onChange={setEntity} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
           <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
@@ -374,12 +382,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
             {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
           </select>
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
+        <EntitySelect entity={entity} onChange={setEntity} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
           <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />

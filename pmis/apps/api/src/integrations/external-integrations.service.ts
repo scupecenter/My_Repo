@@ -83,7 +83,7 @@ const envelopeBody = z.object({
   }).strict()).min(1).max(20),
   reason,
 }).strict();
-const linkBody = z.object({
+const linkFields = {
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
   local_id: z.string().trim().min(1).max(200),
   external_id: z.string().trim().min(1).max(512),
@@ -92,8 +92,8 @@ const linkBody = z.object({
   local_version: z.string().max(200).optional(),
   external_version: z.string().max(200).optional(),
   payload: z.record(z.string(), z.unknown()).default({}),
-  reason,
-}).strict();
+};
+const linkBody = z.object({ ...linkFields, reason }).strict();
 const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({}), reason }).strict();
 /** Jira direct activation: test the draft (or stored) connection before enabling, and the
  *  system-generated import template whose identity the import verifies. */
@@ -102,16 +102,7 @@ const jiraTestBody = z.object({
   secret: z.string().min(16).max(2000).optional(),
   reason,
 }).strict();
-const jiraImportRow = z.object({
-  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
-  local_id: z.string().trim().min(1).max(200),
-  external_id: z.string().trim().min(1).max(512),
-  external_key: z.string().trim().max(200).optional(),
-  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
-  local_version: z.string().max(200).optional(),
-  external_version: z.string().max(200).optional(),
-  payload: z.record(z.string(), z.unknown()).default({}),
-}).strict();
+const jiraImportRow = z.object(linkFields).strict();
 const jiraImportBody = z.object({
   template: z.literal('jira-import'),
   version: z.literal(1),
@@ -180,7 +171,7 @@ export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: st
   return { v: 1, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp) };
 }
 
-export function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
+function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
   secret: string, now: number = Date.now()): boolean {
   if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
   const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
@@ -195,6 +186,26 @@ function withoutJiraActivationProof(config: Json): Json {
   if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
   const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
   return rest;
+}
+
+/** One outbound provider POST for both sync paths (manual push and the scheduled tick):
+ *  resolves and pins the admin-configured https URL, sends the sealed secret only as the
+ *  Authorization header, and returns the failure text or null when the provider accepted. */
+async function postProviderSync(config: Json, secret: string | null, body: Json): Promise<string | null> {
+  const url = `${(config.base_url as string).replace(/\/$/, '')}${(config.push_path as string) ?? '/sync'}`;
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
+  try {
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body: JSON.stringify(body),
+      timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+    });
+    return res.status < 200 || res.status >= 300 ? `provider answered ${res.status}` : null;
+  } catch {
+    return 'provider request failed';
+  }
 }
 
 /**
@@ -593,30 +604,15 @@ export class ExternalIntegrationsService {
     if (!s.secret || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {
-      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const resolved = await resolveWebhookUrl(url);
-      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
-      else {
-        try {
-          const res = await requestPinnedHttpsBody(resolved.target, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-            body: JSON.stringify({
-              system, entity_type: ev.entity_type, local_id: ev.local_id,
-              external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
-              ...(system === 'jira'
-                ? { project_key: s.config.project_key,
-                    ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
-                    ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}) }
-                : { company_code: s.config.company_code }),
-            }),
-            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-          });
-          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
+      error = await postProviderSync(s.config, s.secret, {
+        system, entity_type: ev.entity_type, local_id: ev.local_id,
+        external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
+        ...(system === 'jira'
+          ? { project_key: s.config.project_key,
+              ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
+              ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}) }
+          : { company_code: s.config.company_code }),
+      });
     }
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
@@ -1052,29 +1048,13 @@ export class ExternalIntegrationsService {
         const ev = await this.jiraSyncDoor(
           Prisma.sql`SELECT jira_sync_event_outbound(${link.id as string}::uuid,
             ${`jira-sync:${runId}:${link.id as string}`}::text, ${JSON.stringify(mapped)}::jsonb) AS r`, tick);
-        let error: string | null = null;
-        const url = `${(s.config.base_url as string).replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-        const resolved = await resolveWebhookUrl(url);
-        if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
-        else {
-          try {
-            const res = await requestPinnedHttpsBody(resolved.target, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-              body: JSON.stringify({
-                system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
-                external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
-                project_key: s.config.project_key,
-                ...(typeof mapped.issue_type === 'string' ? { issue_type: mapped.issue_type } : {}),
-                ...(typeof mapped.status === 'string' ? { status: mapped.status } : {}),
-              }),
-              timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-            });
-            if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
-          } catch {
-            error = 'provider request failed';
-          }
-        }
+        const error = await postProviderSync(s.config, s.secret, {
+          system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
+          external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
+          project_key: s.config.project_key,
+          ...(typeof mapped.issue_type === 'string' ? { issue_type: mapped.issue_type } : {}),
+          ...(typeof mapped.status === 'string' ? { status: mapped.status } : {}),
+        });
         await this.jiraSyncDoor(
           Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
             ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, tick);
