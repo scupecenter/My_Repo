@@ -20,6 +20,8 @@ import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
 import { REPORTS_CONTROLLERS, REPORTS_PROVIDERS } from './reports/reports.providers';
+import { SteeringCommitteeController } from './steering-committee/steering-committee.controller';
+import { SteeringCommitteeService } from './steering-committee/steering-committee.service';
 import { PMO_BUNDLE_CONTROLLERS, PMO_BUNDLE_PROVIDERS, PMO_EXPORTS_CONTROLLERS, PMO_EXPORTS_PROVIDERS, PMO_FOUNDATION_CONTROLLERS, PMO_FOUNDATION_PROVIDERS, PMO_RISK_CONTROLLERS, PMO_RISK_PROVIDERS } from './pmo/pmo-area.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
@@ -330,6 +332,10 @@ import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './documents/geo.service';
 import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
+import { CommitteePolicyController } from './reports/committee-policy.controller';
+import { CommitteePolicyService } from './reports/committee-policy.service';
+import { ProjectLinksController } from './projects/project-links.controller';
+import { ProjectLinksService } from './projects/project-links.service';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AiWriteController } from './ai/ai-write.controller';
 import { Design48PlcExternal9Controller } from './ai-design48/plc-external9.controller';
@@ -529,7 +535,7 @@ export function appModuleFor(config: AppConfig) {
       KnowledgeBaseController, KnowledgeBaseSettingsController, AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationIntelligenceController, PmiCommunicationsSettingsController, NotificationsController, NotificationPersonalController, ...ATTENDANCE_AREA_CONTROLLERS, FollowController, StatusUpdatesController, InsightsController, ...PMO_FOUNDATION_CONTROLLERS, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
-TrainingModeController, DashboardController, SiteHealthController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController, AiWriteController, Design48PlcExternal9Controller,
+TrainingModeController, DashboardController, SiteHealthController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 OpsLimitsController, 
 StartChecklistController,
@@ -585,6 +591,7 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
+      SteeringCommitteeController, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_CONTROLLERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
@@ -664,7 +671,7 @@ GuestAccessController,
 KnowledgeBaseService,       DepartmentsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationCenterService, NotificationPersonalService, ...ATTENDANCE_AREA_PROVIDERS, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, ...PMO_FOUNDATION_PROVIDERS, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService, PmoWbsService, Wbs21Service,
-TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, AlertRulesService, AutomationFlowsService, EntityRelatedService, EnginesCatalogueService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
+TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, EntityRelatedService, EnginesCatalogueService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
 CapacityService,
 OpsLimitsService, 
 StartChecklistService,
@@ -711,6 +718,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
+      SteeringCommitteeService, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_PROVIDERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)

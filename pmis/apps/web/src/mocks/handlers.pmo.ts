@@ -97,6 +97,109 @@ const bcEnrich = (c: Record<string, unknown>) => ({ ...c, settings: bcSettings,
       supplier_coverage: null, supplier_failed: 0, escalation_required: false,
       escalation_owner_id: null, notify_channels: ["in_app"], auditable: true } } });
 
+
+// Steering committee (migration 12340): stateful mock of the unified screen and
+// its decision doors, mirroring the contract shapes the page reads.
+type SteeringRow = Record<string, unknown>;
+const steeringCommittees: SteeringRow[] = [];
+const steeringSubmissions: SteeringRow[] = [];
+let steeringSettings: SteeringRow = {};
+const steeringNow = () => new Date().toISOString();
+const steeringReport = () => {
+  const countBy = (rows: SteeringRow[], key: string) => rows.reduce<Record<string, number>>(
+    (acc, r) => ({ ...acc, [String(r[key])]: (acc[String(r[key])] ?? 0) + 1 }), {});
+  const decisions = steeringSubmissions.flatMap((s) =>
+    ((s.decisions as SteeringRow[] | undefined) ?? []).map((d) => ({ ...d, submission: s })));
+  const actions = decisions.flatMap((d) =>
+    ((d.actions as SteeringRow[] | undefined) ?? []).map((a) => ({ ...a, decision: d })));
+  const open = actions.filter((a) => ['open', 'overdue', 'escalated'].includes(String(a.status)));
+  const overdue = (a: SteeringRow) => a.status === 'overdue'
+    || (a.status === 'open' && String(a.due_at) < steeringNow());
+  return {
+    submissions_total: steeringSubmissions.length,
+    by_stage: countBy(steeringSubmissions, 'stage'),
+    by_kind: countBy(steeringSubmissions, 'kind'),
+    decisions_total: decisions.length,
+    by_outcome: countBy(decisions, 'outcome'),
+    actions_open: actions.filter((a) => a.status === 'open').length,
+    actions_overdue: actions.filter(overdue).length,
+    actions_escalated: actions.filter((a) => a.status === 'escalated'
+      || Number(a.escalation_level ?? 0) > 0).length,
+    actions_closed: actions.filter((a) => ['done', 'closed'].includes(String(a.status))).length,
+    ack_overdue: 0,
+    risk_escalations: steeringSubmissions
+      .filter((s) => !['decided', 'withdrawn'].includes(String(s.stage))
+        && (s.kind === 'risk' || Number(s.escalated_level ?? 0) > 0
+          || (s.exceeds_pmo_delegation && String(s.risks_summary ?? '').trim() !== '')))
+      .map((s) => ({ submission_id: s.id, title: s.title, kind: s.kind,
+        project_code: s.project_code ?? null, stage: s.stage,
+        escalated_level: s.escalated_level ?? 0, risks_summary: s.risks_summary ?? '',
+        due_at: s.due_at ?? null, link: `/pmo/steering-committee?submission=${s.id}` })),
+    decision_follow_up: open.map((a) => ({ action_id: a.id, kind: a.kind, title: a.title,
+      owner_id: a.owner_id, due_at: a.due_at, status: a.status, overdue: overdue(a),
+      escalation_level: a.escalation_level ?? 0, decision_id: a.decision.id,
+      outcome: a.decision.outcome, submission_id: a.decision.submission.id,
+      submission_title: a.decision.submission.title,
+      project_code: a.decision.submission.project_code ?? null,
+      link: `/pmo/steering-committee?submission=${a.decision.submission.id}` })),
+  };
+};
+const steeringScreen = (selected?: string | null) => ({
+  generated_at: steeringNow(), settings: steeringSettings,
+  selected_submission_id: selected ?? null, report: steeringReport(),
+  committees: steeringCommittees, submissions: steeringSubmissions,
+});
+const steeringFind = (id: string) => steeringSubmissions.find((s) => s.id === id);
+const steeringReason = (b: SteeringRow) =>
+  typeof b.reason === "string" && b.reason.trim().length >= 3
+    ? null : problem(422, "validation_failed", "A reason is required");
+const steeringEvent = (s: SteeringRow, event: string, detail: SteeringRow) => {
+  (s.events as SteeringRow[]).push({ event, actor_id: null, detail, created_at: steeringNow() });
+};
+const steeringDoor = (fn: (s: SteeringRow, b: SteeringRow) => void, status = 200) =>
+  async ({ params, request }: { params: { id: string }; request: Request }) => {
+    const s = steeringFind(String(params.id));
+    if (!s) return problem(404, "not_found", "No such submission");
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    fn(s, b);
+    return HttpResponse.json(steeringScreen(s.id as string), { status });
+  };
+
+// Committee policy link report + multi-project layer (migration 10602): stateful
+// mock mirroring the contract shapes the two pages read. The report is a
+// referral reader of steering_decisions.decision_ref; no second committee.
+type LinkRow = Record<string, unknown>;
+let committeePolicySettings: LinkRow = { enabled: true, review_cadence_days: 30, notify_on_change: true, show_on_mobile: true, show_steering_link: true, version: 0 };
+let projectLinkSettings: LinkRow = { enabled: true, show_on_mobile: true, notify_on_link: true, version: 0 };
+const committeePolicies: LinkRow[] = [
+  { key: "membership", policy_en: "Who may decide (membership)", policy_ar: "من يحق له القرار (العضوية)", carrier_en: "Roles & Responsibilities + Responsibility Matrix", carrier_ar: "الأدوار والمسؤوليات + مصفوفة المسؤولية", evidence: "docs/spec/claude-md-decisions-preserved.md:50", carrier_status: "on_main", carrier_ref: "matrix", owner_path: "admin/matrix", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+  { key: "decision_levels", policy_en: "Number of decision levels / quorum", policy_ar: "عدد مستويات القرار / النصاب", carrier_en: "Steering committee decision file (migration 12340)", carrier_ar: "ملف قرار اللجنة العليا (الترحيل 12340)", evidence: "migration 12340 steering committee", carrier_status: "on_main", carrier_ref: "steering committee 12340", owner_path: "steering-committee", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+  { key: "amount_authority", policy_en: "Amount-based authority (who may approve how much)", policy_ar: "الصلاحية حسب المبلغ", carrier_en: "Guarded setting approvals.limits (carriers #1480 and #979)", carrier_ar: "إعداد محمي approvals.limits", evidence: "docs/plans/specs/final-s5-approval-limits.md", carrier_status: "open_pr", carrier_ref: "#1480, #979", owner_path: "settings/approval-limits", review_status: "current", status_note: null, steering_committee_route: "/steering-committee", updated_at: null },
+];
+const committeeReport = () => {
+  const showLink = committeePolicySettings.show_steering_link !== false;
+  const count = (k: string, v: string) => committeePolicies.filter((p) => p[k] === v).length;
+  return {
+    generated_at: steeringNow(), version: committeePolicySettings.version,
+    enabled: committeePolicySettings.enabled, show_on_mobile: committeePolicySettings.show_on_mobile,
+    show_steering_link: showLink, review_cadence_days: committeePolicySettings.review_cadence_days,
+    summary: { total: committeePolicies.length, on_main: count("carrier_status", "on_main"), open_pr: count("carrier_status", "open_pr"), excluded: count("carrier_status", "excluded"), current: count("review_status", "current"), needs_review: count("review_status", "needs_review"), superseded: count("review_status", "superseded") },
+    steering_decision_count: 0, steering_decisions: [],
+    steering_committee: { route: showLink ? "/steering-committee" : null, decision_place: "steering_committee_screen", referral_only: true, decision_ref_source: "steering_decisions.decision_ref" },
+    items: committeePolicies,
+  };
+};
+const projectLinks: LinkRow[] = [];
+const projectLinkList = (projectId: string) => ({
+  project_id: projectId,
+  project_display_code: projects.find((p) => p.id === projectId)?.code ?? null,
+  enabled: projectLinkSettings.enabled, show_on_mobile: projectLinkSettings.show_on_mobile,
+  total: projectLinks.filter((l) => l.project_id === projectId).length,
+  links: projectLinks.filter((l) => l.project_id === projectId),
+});
+const linkReason = (b: LinkRow) => (typeof b.reason === "string" && b.reason.trim().length >= 3 ? null : problem(422, "validation_failed", "A reason of 3 to 1000 characters."));
+
 export const pmoHandlers = [
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),
   http.post(`${B}/pmo/portfolios`, async ({ request }) => {
@@ -237,6 +340,293 @@ export const pmoHandlers = [
     else if (b.action === "pir_close") { c.pir_closed_at = "2026-12-14"; c.pir_lessons = b.pir_lessons; c.pir_verdict = b.pir_verdict; }
     c.version = Number(c.version) + 1;
     return HttpResponse.json(bcEnrich(c), tag(Number(c.version)));
+  }),
+
+
+  http.get(`${B}/steering-committee`, ({ request }) =>
+    HttpResponse.json(steeringScreen(new URL(request.url).searchParams.get("submission")))),
+  http.put(`${B}/steering-committee`, async ({ request }) => {
+    const b = (await request.json()) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    const members = ((b.members as SteeringRow[] | undefined) ?? []).map((m) => ({
+      display_name: "", status: "active", term_start: steeringNow().slice(0, 10), term_end: null,
+      expired: false, alternate_user_id: null, delegate_user_id: null, delegate_from: null,
+      delegate_to: null, coi_declared_at: null, ...m,
+    }));
+    const row: SteeringRow = {
+      id: "30000000-0000-4000-8000-000000000001", code: b.code, name_en: b.name_en,
+      name_ar: b.name_ar ?? null, scope_kind: b.scope_kind ?? "global",
+      project_code: b.project_code ?? null, party_key: b.party_key ?? null,
+      enabled: b.enabled ?? true, members, settings: steeringSettings,
+    };
+    const at = steeringCommittees.findIndex((c) => c.code === row.code);
+    if (at >= 0) steeringCommittees[at] = { ...steeringCommittees[at], ...row };
+    else steeringCommittees.push(row);
+    return HttpResponse.json(steeringScreen());
+  }),
+  http.put(`${B}/steering-committee/settings`, async ({ request }) => {
+    const b = (await request.json()) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    const cfgIn = (b.config as SteeringRow | undefined) ?? {};
+    const prevSettings = steeringSettings;
+    steeringSettings = { ...prevSettings, ...cfgIn };
+    // Nested settings merge leaf by leaf, like the SQL steering_cfg_merge.
+    for (const k of ["completeness", "automation", "delegation", "channels", "connect_bridge"]) {
+      if (cfgIn[k] && typeof cfgIn[k] === "object") {
+        steeringSettings[k] = { ...((prevSettings[k] as SteeringRow | undefined) ?? {}),
+          ...(cfgIn[k] as SteeringRow) };
+      }
+    }
+    for (const c of steeringCommittees) c.settings = steeringSettings;
+    return HttpResponse.json(steeringScreen());
+  }),
+  http.post(`${B}/steering-committee/submissions`, async ({ request }) => {
+    const b = (await request.json()) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    const evidence = ((b.evidence as SteeringRow[] | undefined) ?? []).map((e, i) => ({
+      id: `30000000-0000-4000-8000-${String(i + 101).padStart(12, "0")}`,
+      sha256: "", title: "", status: "current", ...e,
+    }));
+    const s: SteeringRow = {
+      id: `30000000-0000-4000-8000-${String(steeringSubmissions.length + 1).padStart(12, "0")}`,
+      committee_id: b.committee_id, project_code: b.project_code ?? null, party_key: b.party_key ?? null,
+      kind: b.kind, title: b.title, summary: b.summary ?? "", presenter_id: "",
+      sponsor_id: b.sponsor_id ?? null, stage: "submitted", due_at: b.due_at ?? null, version: 1,
+      raised_by_level: "pmo", deviation_summary: b.deviation_summary ?? "",
+      risks_summary: b.risks_summary ?? "", options_summary: b.options_summary ?? "",
+      recommendation: b.recommendation ?? "", exceeds_pmo_delegation: b.exceeds_pmo_delegation ?? false,
+      delegation_basis: b.delegation_basis ?? "", amount: b.amount ?? null, currency: b.currency ?? null,
+      quorum_policy_id: b.quorum_policy_id ?? null, deficiencies: [],
+      baseline_ref: b.baseline_ref ?? null, previous_baseline_ref: b.previous_baseline_ref ?? null,
+      change_request_ref: b.change_request_ref ?? null, parent_submission_id: b.parent_submission_id ?? null,
+      gate_ref: b.gate_ref ?? null, voting_deadline: null, voting_round: 1,
+      created_at: steeringNow(), evidence_pack_sha256: "", evidence,
+      reviews: [], votes: [], decisions: [], responses: [], acknowledgements: [],
+      levels: [{ level: "presenter", state: "done" }, { level: "pmo", state: "current" },
+        { level: "sponsor", state: "pending" }, { level: "committee", state: "pending" }],
+      approval_stamp: null, events: [],
+    };
+    steeringEvent(s, "submitted", { kind: b.kind });
+    steeringSubmissions.push(s);
+    return HttpResponse.json(steeringScreen(s.id as string), { status: 201 });
+  }),
+  http.post(`${B}/steering-committee/submissions/:id/review`, steeringDoor((s, b) => {
+    (s.reviews as SteeringRow[]).push({ level: "pmo", reviewer_id: "", outcome: b.outcome,
+      note: b.note ?? "", created_at: steeringNow() });
+    s.deficiencies = b.deficiencies ?? [];
+    s.stage = b.outcome === "return" ? "returned" : "in_review";
+    steeringEvent(s, "reviewed", { outcome: b.outcome });
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/vote`, steeringDoor((s, b) => {
+    (s.votes as SteeringRow[]).push({ seat_user_id: "", voter_id: "", via: "seat",
+      choice: b.choice, coi_declared: b.coi_declared ?? false, note: b.note ?? "" });
+    const votes = s.votes as SteeringRow[];
+    const veto = votes.filter((v) => v.choice === "veto").length;
+    const overridePct = steeringSettings.veto_override_pct as number | null | undefined;
+    const approve = votes.filter((v) => v.choice === "approve").length;
+    const reject = votes.filter((v) => v.choice === "reject").length;
+    const vetoOverridden = veto > 0 && overridePct != null && approve > 0
+      && approve * 100 >= overridePct * (approve + reject + veto);
+    s.tally = { represented: votes.filter((v) => v.choice !== "recuse").length,
+      needed: 1, seats_total: votes.length, quorum_met: true, no_response: 0,
+      veto, veto_active: veto > 0 && !vetoOverridden, veto_overridden: vetoOverridden };
+    steeringEvent(s, "vote_cast", { choice: b.choice });
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/decide`, steeringDoor((s, b) => {
+    const tally = s.tally as SteeringRow | undefined;
+    if ((b.outcome === "approved" || b.outcome === "approved_with_conditions") && tally?.veto_active) return;
+    const actions = ((b.actions as SteeringRow[] | undefined) ?? []).map((a, i) => ({
+      id: `30000000-0000-4000-8000-${String(i + 201).padStart(12, "0")}`, kind: "condition",
+      due_at: steeringNow(), status: "open", escalation_level: 0, evidence_note: null,
+      closed_by: null, closed_at: null, ...a,
+    }));
+    const decision: SteeringRow = {
+      id: `30000000-0000-4000-8000-${String((s.decisions as SteeringRow[]).length + 301).padStart(12, "0")}`,
+      outcome: b.outcome, binding: b.outcome !== "advice", returned_to_id: null,
+      rationale: b.rationale, evidence_pack_sha256: s.evidence_pack_sha256, decision_sha256: "",
+      signed_by: null, signed_at: steeringNow(), minutes_sha256: null, minutes_signed_by: null,
+      minutes_signed_at: null, status: "active", created_at: steeringNow(),
+      pack_still_valid: true, actions,
+    };
+    (s.decisions as SteeringRow[]).push(decision);
+    s.stage = "decided";
+    s.approval_stamp = { approved_by: "steering_committee", outcome: b.outcome,
+      binding: decision.binding, decision_sha256: "", evidence_pack_sha256: s.evidence_pack_sha256,
+      signed_by: null, signed_at: decision.signed_at, status: "active", pack_still_valid: true };
+    steeringEvent(s, "decided", { outcome: b.outcome });
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/evidence`, steeringDoor((s, b) => {
+    const items = s.evidence as SteeringRow[];
+    const at = items.findIndex((e) => e.id === b.evidence_id);
+    if (at >= 0 && b.action === "revoke") items[at] = { ...items[at], status: "revoked" };
+    if (at >= 0 && b.action === "replace" && b.new_evidence)
+      items[at] = { ...items[at], ...(b.new_evidence as SteeringRow), status: "current" };
+    if ((s.decisions as SteeringRow[]).length) s.stage = "re_presented";
+    steeringEvent(s, "evidence_changed", { action: b.action });
+  })),
+  http.get(`${B}/steering-committee/submissions/:id/verify`, ({ params }) => {
+    const s = steeringFind(String(params.id));
+    if (!s) return problem(404, "not_found", "No such submission");
+    return HttpResponse.json({ valid: true, submission_id: s.id,
+      evidence_pack_sha256: s.evidence_pack_sha256, decisions: (s.decisions as SteeringRow[]).length });
+  }),
+  http.get(`${B}/steering-committee/submissions/:id/export`, ({ params }) => {
+    const s = steeringFind(String(params.id));
+    if (!s) return problem(404, "not_found", "No such submission");
+    return HttpResponse.json({ submission_id: s.id, events: s.events });
+  }),
+  http.post(`${B}/steering-committee/actions/:id/close`, async ({ params, request }) => {
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    for (const s of steeringSubmissions)
+      for (const d of s.decisions as SteeringRow[])
+        for (const a of d.actions as SteeringRow[])
+          if (a.id === params.id) {
+            a.status = "closed"; a.evidence_note = b.evidence_note; a.closed_at = steeringNow();
+            steeringEvent(s, "action_closed", { action_id: params.id });
+            return HttpResponse.json(steeringScreen(s.id as string));
+          }
+    return problem(404, "not_found", "No such action");
+  }),
+  http.post(`${B}/steering-committee/submissions/:id/acknowledge`, steeringDoor((s) => {
+    (s.acknowledgements as SteeringRow[]).push({ user_id: "", level: "pmo",
+      decision_id: null, created_at: steeringNow() });
+    steeringEvent(s, "acknowledged", {});
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/escalate`, steeringDoor((s, b) => {
+    for (const k of ["title", "summary", "deviation_summary", "risks_summary", "options_summary",
+      "recommendation", "delegation_basis", "amount"]) if (b[k] !== undefined) s[k] = b[k];
+    s.stage = "escalated"; s.raised_by_level = "committee";
+    steeringEvent(s, "escalated", {});
+  }, 201)),
+  http.post(`${B}/steering-committee/submissions/:id/respond`, steeringDoor((s, b) => {
+    (s.responses as SteeringRow[]).push({ actor_id: "", kind: b.kind, note: b.note,
+      gate_ref: s.gate_ref, created_at: steeringNow() });
+    steeringEvent(s, "responded", { kind: b.kind });
+  }, 201)),
+  http.post(`${B}/steering-committee/submissions/:id/meeting`, steeringDoor((s, b) => {
+    s.meeting_mode = b.mode ?? "async";
+    steeringEvent(s, "meeting_linked", { mode: s.meeting_mode });
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/connect-meeting`, steeringDoor((s, b) => {
+    s.meeting_id = "30000000-0000-4000-8000-000000000401";
+    steeringEvent(s, "connect_meeting_scheduled", { starts_at: b.starts_at });
+  }, 201)),
+  http.post(`${B}/steering-committee/submissions/:id/connect-meeting/minutes-capture`, steeringDoor((s) => {
+    steeringEvent(s, "minutes_captured", {});
+  })),
+  http.post(`${B}/steering-committee/submissions/:id/effects/retry`, steeringDoor((s) => {
+    steeringEvent(s, "effects_retried", {});
+  })),
+  http.post(`${B}/steering-committee/tick`, () =>
+    HttpResponse.json({ reminders: 0, escalations: 0, effect_retries: 0, ack_escalations: 0 })),
+  http.post(`${B}/steering-committee/activation-test`, () => {
+    const enabled = steeringCommittees.filter((c) => c.enabled !== false);
+    const chairs = enabled.filter((c) => ((c.members as SteeringRow[] | undefined) ?? [])
+      .some((m) => m.role === "chair" && m.status === "active")).length;
+    const reasons: string[] = [];
+    if (!steeringCommittees.length) reasons.push("no_committee");
+    if (steeringCommittees.length && !enabled.length) reasons.push("no_enabled_committee");
+    if (enabled.length && chairs < enabled.length) reasons.push("enabled_committee_without_active_chair");
+    return HttpResponse.json({
+      ok: enabled.length > 0 && chairs >= enabled.length, reasons,
+      committees: steeringCommittees.length, enabled_committees: enabled.length,
+      active_chairs: chairs,
+      pending_at_committee: steeringSubmissions.filter((s) => s.stage === "committee").length,
+      report_ready: true,
+      open_follow_up_actions: 0, risk_escalations: 0,
+      settings: steeringSettings, tested_at: steeringNow(),
+    });
+  }),
+  http.post(`${B}/steering-committee/activation-wipe`, async ({ request }) => {
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    steeringSettings = { ...steeringSettings, connect_bridge: {
+      enabled: false, external_alert_enabled: false,
+      decision_alert_enabled: false, alert_channels: [] } };
+    for (const c of steeringCommittees) c.settings = steeringSettings;
+    return HttpResponse.json({ wiped: true, deactivated: true, settings_rows: 1,
+      note: "External alert configuration cleared; committee, decisions and evidence are kept." });
+  }),
+  http.post(`${B}/steering-committee/committee-clear`, async ({ request }) => {
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    const at = steeringCommittees.findIndex((c) => c.id === b.committee_id);
+    if (at < 0) return problem(404, "not_found", "No such committee");
+    const subs = steeringSubmissions.filter((s) => s.committee_id === b.committee_id);
+    const decisions = subs.reduce((n, s) => n + ((s.decisions as SteeringRow[] | undefined)?.length ?? 0), 0);
+    const evidence = subs.reduce((n, s) => n + ((s.evidence as SteeringRow[] | undefined)?.length ?? 0), 0);
+    steeringSettings = {};
+    const deleted = subs.length === 0;
+    if (deleted) steeringCommittees.splice(at, 1);
+    else { steeringCommittees[at].enabled = false; steeringCommittees[at].settings = steeringSettings; }
+    return HttpResponse.json({ wiped: true, committee_deleted: deleted,
+      committee_disabled: !deleted, settings_rows: 1,
+      submissions_kept: subs.length, decisions_kept: decisions, evidence_kept: evidence,
+      note: "Committee settings cleared; historical submissions, decisions and evidence are kept." });
+  }),
+  http.get(`${B}/reports/committee-policy`, () => HttpResponse.json(committeeReport())),
+  http.patch(`${B}/reports/committee-policy/:key`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    const row = committeePolicies.find((p) => p.key === params.key);
+    if (!row) return problem(404, "not_found", "No such policy link");
+    if (b.version !== committeePolicySettings.version) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    row.review_status = b.review_status; row.status_note = b.note ?? null; row.updated_at = steeringNow();
+    return HttpResponse.json(committeeReport());
+  }),
+  http.get(`${B}/projects/:projectId/register-links`, ({ params }) =>
+    HttpResponse.json(projectLinkList(String(params.projectId)))),
+  http.post(`${B}/projects/:projectId/register-links`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (projectLinkSettings.enabled === false) return problem(422, "validation_failed", "The multi-project layer is off.");
+    const projectId = String(params.projectId);
+    if (projectLinks.some((l) => l.project_id === projectId && l.register_key === b.register_key && l.record_entity_id === b.record_id))
+      return problem(422, "validation_failed", "This record is already linked to this project.");
+    projectLinks.push({
+      id: `40000000-0000-4000-8000-${String(projectLinks.length + 1).padStart(12, "0")}`,
+      project_id: projectId, project_display_code: projects.find((p) => p.id === projectId)?.code ?? null,
+      register_key: b.register_key, record_id: b.record_id, record_entity_id: b.record_id,
+      note: b.note ?? null, created_at: steeringNow(), record_state: "entry", record_is_current: true,
+      register_name_en: String(b.register_key), register_name_ar: String(b.register_key),
+    });
+    return HttpResponse.json(projectLinkList(projectId), { status: 201 });
+  }),
+  http.delete(`${B}/projects/:projectId/register-links/:linkId`, async ({ params, request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    const at = projectLinks.findIndex((l) => l.id === params.linkId && l.project_id === params.projectId);
+    if (at < 0) return problem(404, "not_found", "No such link");
+    projectLinks.splice(at, 1);
+    return HttpResponse.json(projectLinkList(String(params.projectId)));
+  }),
+  http.get(`${B}/registers/:key/records/:id/projects`, ({ params }) => HttpResponse.json({
+    register_key: params.key, record_id: params.id, record_entity_id: params.id,
+    projects: projectLinks.filter((l) => l.register_key === params.key && l.record_entity_id === params.id)
+      .map((l) => ({ project_id: l.project_id, project_display_code: l.project_display_code })),
+  })),
+  http.get(`${B}/settings/committee-policy-links`, () =>
+    HttpResponse.json(committeePolicySettings, tag(Number(committeePolicySettings.version)))),
+  http.put(`${B}/settings/committee-policy-links`, async ({ request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (request.headers.get("If-Match") !== `"${committeePolicySettings.version}"`) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    const cad = Number(b.review_cadence_days);
+    if (!Number.isInteger(cad) || cad < 1 || cad > 365) return problem(422, "validation_failed", "1 to 365 days.");
+    committeePolicySettings = { ...committeePolicySettings, ...b, version: Number(committeePolicySettings.version) + 1 };
+    delete committeePolicySettings.reason;
+    return HttpResponse.json(committeePolicySettings, tag(Number(committeePolicySettings.version)));
+  }),
+  http.get(`${B}/settings/project-register-links`, () =>
+    HttpResponse.json(projectLinkSettings, tag(Number(projectLinkSettings.version)))),
+  http.put(`${B}/settings/project-register-links`, async ({ request }) => {
+    const b = (await request.json()) as LinkRow;
+    const bad = linkReason(b); if (bad) return bad;
+    if (request.headers.get("If-Match") !== `"${projectLinkSettings.version}"`) return problem(409, "precondition_failed", "Changed by someone else; reload");
+    projectLinkSettings = { ...projectLinkSettings, ...b, version: Number(projectLinkSettings.version) + 1 };
+    delete projectLinkSettings.reason;
+    return HttpResponse.json(projectLinkSettings, tag(Number(projectLinkSettings.version)));
   }),
 
 ];

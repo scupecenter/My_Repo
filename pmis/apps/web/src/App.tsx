@@ -31,6 +31,8 @@ import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
 /* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
+const CommitteePolicyReport = lazy(() => import('@/pages/CommitteePolicyReport').then((m) => ({ default: m.CommitteePolicyReport })));
+const ProjectLinksPage = lazy(() => import('@/pages/ProjectLinks').then((m) => ({ default: m.ProjectLinksPage })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
@@ -80,6 +82,7 @@ const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ 
 const PmoBenefits = lazy(() => import('@/pages/PmoBenefits').then((m) => ({ default: m.PmoBenefits })));
 const PmoBenefitsComplete = lazy(() => import('@/pages/PmoBenefitsComplete').then((m) => ({ default: m.PmoBenefitsComplete })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
+const SteeringCommittee = lazy(() => import('@/pages/SteeringCommittee').then((m) => ({ default: m.SteeringCommittee })));
 const SharedDashboard = lazy(() => import('@/pages/SharedDashboard').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
@@ -156,6 +159,12 @@ export function SettingsAlias() {
 export function LegacyDataHubRedirect({ to }: { to: string }) {
   const { search } = useLocation();
   return <Navigate to={{ pathname: to, search }} replace />;
+}
+
+/** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
+function SteeringCommitteeAlias() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
 }
 
 export function MappingRedirect() {
@@ -282,6 +291,8 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="steering-committee" element={<SteeringCommittee />} />
+        <Route path="pmo/steering-committee" element={<SteeringCommitteeAlias />} />
         <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
@@ -300,6 +311,8 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
+        <Route path="projects/:id" element={<ProjectLinksPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />

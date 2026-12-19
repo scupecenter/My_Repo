@@ -8,6 +8,40 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
+  ['get', '/steering-committee'],
+  ['put', '/steering-committee'],
+  ['put', '/steering-committee/settings'],
+  ['post', '/steering-committee/activation-wipe'],
+  ['post', '/steering-committee/activation-test'],
+  ['post', '/steering-committee/committee-clear'],
+  ['post', '/steering-committee/submissions'],
+  ['post', '/steering-committee/submissions/:id/review'],
+  ['post', '/steering-committee/submissions/:id/vote'],
+  ['post', '/steering-committee/submissions/:id/decide'],
+  ['post', '/steering-committee/submissions/:id/evidence'],
+  ['get', '/steering-committee/submissions/:id/verify'],
+  ['get', '/steering-committee/submissions/:id/export'],
+  ['post', '/steering-committee/actions/:id/close'],
+  ['post', '/steering-committee/submissions/:id/acknowledge'],
+  ['post', '/steering-committee/submissions/:id/escalate'],
+  ['post', '/steering-committee/submissions/:id/respond'],
+  ['post', '/steering-committee/submissions/:id/meeting'],
+  ['post', '/steering-committee/submissions/:id/connect-meeting'],
+  ['post', '/steering-committee/submissions/:id/connect-meeting/minutes-capture'],
+  ['post', '/steering-committee/submissions/:id/effects/retry'],
+  ['post', '/steering-committee/tick'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
+  ['get', '/reports/committee-policy'],
+  ['patch', '/reports/committee-policy/:key'],
+  ['get', '/projects/:projectId/register-links'],
+  ['post', '/projects/:projectId/register-links'],
+  ['delete', '/projects/:projectId/register-links/:linkId'],
+  ['get', '/registers/:key/records/:id/projects'],
+  ['get', '/settings/committee-policy-links'],
+  ['put', '/settings/committee-policy-links'],
+  ['get', '/settings/project-register-links'],
+  ['put', '/settings/project-register-links'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
