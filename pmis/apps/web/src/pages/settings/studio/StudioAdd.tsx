@@ -138,6 +138,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add" />
         <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} label={t('studio.counts_toward')} /></div>
         <div className="flex min-h-11 items-center gap-2 text-sm"><Switch data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} label={t('studio.closes_milestone')} /></div>
+        {!c.isDraft && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-open-sites" checked={addToOpen} onChange={(e) => setAddToOpen(e.target.checked)} />{t('studio.add_to_open_sites')}</label>}
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>

@@ -45,7 +45,7 @@ export function Capacity() {
                   <tr key={s.skill} data-testid={`capacity-row-${r.region_id}-${s.skill}`}>
                     <th scope="row" className="p-1 text-start font-semibold">{(lang === 'ar' && s.name_ar) || s.name_en}</th>
                     {s.cells.map((c, i) => (
-                      <td key={i} className="p-1 text-center">
+                      <td key={i} className={`${pad} text-center`}>
                         <StatusChip tone={TONE[c.status]} className="w-full justify-center" data-testid={`capacity-cell-${r.region_id}-${s.skill}-${i}`} data-status={c.status}
                           title={t('capacity.cell_tip', { demand: c.demand_days, capacity: c.capacity_days })}>
                           {c.status === 'none' ? '-' : c.load_pct === null ? t('capacity.no_crew') : `${c.load_pct}%`}
@@ -75,7 +75,10 @@ export function Capacity() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
-      } tools={<Button to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Button>} />
+      } tools={<>
+        <LayoutPanel testid="capacity-layout" display={{ density: { value: density, options: DENSITIES, onChange: (v) => setDensity(v as Density) }, onReset: () => setDensity('normal') }} />
+        <Button to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Button>
+      </>} />
       {body()}
     </div>
   );
