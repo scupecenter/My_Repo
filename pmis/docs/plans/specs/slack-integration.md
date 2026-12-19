@@ -18,7 +18,9 @@ for `webhook_url`, `bot_token`, `signing_secret`) stored encrypted in
 | `config.base_url` | https URL | no | Slack API base URL override; default `https://slack.com/api`. |
 | `secret` (16–2000 chars) | JSON envelope | yes | `{"webhook_url", "bot_token?", "signing_secret?"}`. `webhook_url` is the incoming-webhook URL; `bot_token` posts via `chat.postMessage` when set; `signing_secret` verifies inbound events. |
 
-Enabling also requires a secret (shared DB rule: `ext_setting_save`). The Settings card has
+Enabling also requires a secret (shared DB rule: `ext_setting_save`) carrying an outbound
+credential — an https `webhook_url` or a `bot_token`; a `signing_secret` alone only verifies
+inbound events, so enabling with one is refused 422 until an outbound credential is saved. The Settings card has
 one password field per credential (`webhook_url` / `bot_token` / `signing_secret`, ar + en
 labels); only filled fields are sent and the server merges them over the sealed envelope, so a
 partial rotation never drops the other credentials (an empty string removes that one

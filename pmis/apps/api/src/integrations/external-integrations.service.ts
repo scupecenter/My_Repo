@@ -337,6 +337,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // over the sealed envelope so the other credentials survive (clear_secret still wipes all).
     const secretToStore = kind === 'slack' && b.secret && !b.clear_secret
       ? await this.slackMergedSecret(b.secret) : b.secret;
+    if (kind === 'slack' && b.enabled) {
+      // Activation completeness: a signing secret alone only verifies inbound events, so
+      // enabling with no outbound credential would leave notify/test-connection dead.
+      const effective = secretToStore ?? (b.clear_secret ? null : (await this.setting('slack')).secret);
+      const env = effective ? this.secretEnvelope(effective) : {};
+      const hasWebhook = typeof env.webhook_url === 'string' && /^https:\/\/[^/\s]+/.test(env.webhook_url);
+      const hasBot = typeof env.bot_token === 'string' && env.bot_token.trim().length > 0;
+      if (!hasWebhook && !hasBot) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable Channel chat; a signing secret alone only verifies inbound events.' }]);
+      }
+    }
     const enc = secretToStore ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretToStore, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);

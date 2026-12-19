@@ -193,5 +193,17 @@ describe('channel chat integration (9986)', () => {
       { enabled: false, config: {}, clear_secret: true, reason });
     expect(deleted.status).toBe(200);
     expect(deleted.body.has_secret).toBe(false);
+    // A signing secret alone verifies inbound events but cannot send: enabling is refused
+    // until a webhook URL or bot token is saved, so activation is never half-dead.
+    const signingOnly = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: JSON.stringify({ signing_secret: SIGNING_SECRET }), reason });
+    expect(signingOnly.status).toBe(200);
+    expect(signingOnly.body.has_secret).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/slack',
+      { enabled: true, config: { channel: '#general' }, reason })).status).toBe(422);
+    const cleaned = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(cleaned.status).toBe(200);
+    expect(cleaned.body.has_secret).toBe(false);
   });
 });
