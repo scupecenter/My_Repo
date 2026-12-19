@@ -258,3 +258,72 @@ describe('the one Ask answer path (union with the memory/semantic carrier)', () 
     expect(bad.status).toBe(422);
   });
 });
+
+describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () => {
+  it('a member of project A reads A only; naming project B is refused 403 on both doors', async () => {
+    const stamp = Date.now().toString(36).toUpperCase();
+    const mkProject = async (suffix: string) => {
+      const r = await db.query(
+        `INSERT INTO projects (code, name_en, is_active, status) VALUES ($1, $2, true, 'active') RETURNING id::text AS id`,
+        [`PMO39${suffix}${stamp}`.slice(0, 30), `PMO39 project ${suffix}`],
+      );
+      return r.rows[0].id as string;
+    };
+    const projectA = await mkProject('A');
+    const projectB = await mkProject('B');
+    await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)`, [projectA, aiUser.user.id]);
+    const siteA = await makeSite(db, regionId, { prefix: 'P39A' });
+    const siteB = await makeSite(db, regionId, { prefix: 'P39B' });
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectA, siteA.id]);
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectB, siteB.id]);
+    const mkRecord = async (siteId: string) => {
+      const r = await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+         VALUES (gen_random_uuid(), 'issues', $1, $2, false, true, 'approved', 1, 3, 0, $3, '{"title":"PMO39 scope fixture"}'::jsonb) RETURNING id::text AS id`,
+        [siteId, regionId, aiUser.user.id],
+      );
+      return r.rows[0].id as string;
+    };
+    const recA = await mkRecord(siteA.id);
+    const recB = await mkRecord(siteB.id);
+    const f = await fixtures();
+
+    // /ai/ask inside project A: B's anchor and the global company are dropped, A stays.
+    const scoped = await ask(aiUser, {
+      question: 'Describe these records.',
+      records: [
+        { kind: 'register-record', id: recA },
+        { kind: 'register-record', id: recB },
+        { kind: 'company', id: f.company.id },
+      ],
+      context: { surface: 'global', project_id: projectA, selection: [], filters: {} },
+    });
+    expect(scoped.status).toBe(200);
+    const scopedIds = (scoped.body as { sources: { id: string }[] }).sources.map((x) => x.id);
+    expect(scopedIds).toEqual([recA]);
+
+    // Naming project B without membership is refused on both doors.
+    const deniedAi = await ask(aiUser, {
+      question: 'Describe these records.',
+      records: [{ kind: 'register-record', id: recB }],
+      context: { surface: 'global', project_id: projectB, selection: [], filters: {} },
+    });
+    expect(deniedAi.status).toBe(403);
+    if (askPresent) {
+      const deniedAsk = await aiUser.api.call('post', '/ask', {
+        question: 'What is in this project?',
+        records: [{ kind: 'register-record', id: recB }],
+        context: { surface: 'global', project_id: projectB },
+      });
+      expect(deniedAsk.status).toBe(403);
+      const okAsk = await aiUser.api.call('post', '/ask', {
+        question: 'Describe these records.',
+        records: [{ kind: 'register-record', id: recA }, { kind: 'register-record', id: recB }],
+        context: { surface: 'global', project_id: projectA },
+      });
+      expect(okAsk.status).toBe(200);
+      const okIds = ((okAsk.body as { sources?: { id: string }[] }).sources ?? []).map((x) => x.id);
+      expect(okIds).not.toContain(recB);
+    }
+  });
+});
