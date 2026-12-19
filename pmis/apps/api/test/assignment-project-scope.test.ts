@@ -111,6 +111,35 @@ describe("project scope in the database (12312)", () => {
     }
   });
 
+  it("the session project value is membership AND assignment, never either alone (decision 429)", async () => {
+    const role = (await db.query(`SELECT id FROM roles WHERE is_active ORDER BY code LIMIT 1`)).rows[0]?.id;
+    if (!role) return;
+    const person = await makeUser(db, { assigned: false, status: "active" });
+    const tag = Date.now().toString(36).toUpperCase();
+    const proj = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'resolve scope', 1) RETURNING id`, [`RS${tag}`])).rows[0].id;
+    try {
+      await db.query("BEGIN");
+      const aid = (await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, project_scope_enforced, valid_from)
+         VALUES ($1, $2, 'view', true, true, true, now() - interval '1 day') RETURNING id`,
+        [person.id, role],
+      )).rows[0].id;
+      await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, proj]);
+      await db.query("COMMIT");
+      // named by the assignment but not a member: the session value grants nothing there
+      const before = (await db.query(`SELECT app_resolve_project_ids($1::uuid) AS v`, [person.id])).rows[0].v;
+      expect(before).toBe("");
+      await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [proj, person.id]);
+      const after = (await db.query(`SELECT app_resolve_project_ids($1::uuid) AS v`, [person.id])).rows[0].v;
+      expect(after).toBe(proj);
+    } finally {
+      await db.query(`DELETE FROM project_members WHERE user_id = $1`, [person.id]);
+      await db.query(`DELETE FROM user_role_assignments WHERE user_id = $1`, [person.id]);
+      await db.query(`DELETE FROM users WHERE id = $1`, [person.id]);
+      await db.query(`DELETE FROM projects WHERE id = $1`, [proj]);
+    }
+  });
+
   it("all_projects is refused for a non-PMO position in the database", async () => {
     const role = (await db.query(`SELECT id FROM roles WHERE code = 'SITE_ENG' LIMIT 1`)).rows[0];
     if (!role) return; // catalogue renamed: the guard is covered by the migration contract below

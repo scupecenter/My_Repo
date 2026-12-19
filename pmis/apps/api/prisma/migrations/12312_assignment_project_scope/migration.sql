@@ -16,21 +16,26 @@ CREATE TABLE user_role_assignment_projects (
 );
 CREATE INDEX user_role_assignment_projects_project_idx ON user_role_assignment_projects (project_id);
 
--- Session value, mirroring app_resolve_region_ids: '*' = every project, 'uuid,uuid' = the union of the active
--- assignments' projects, '' = none (the caller sees no project-scoped record).
+-- Session value, mirroring app_resolve_region_ids: '*' = every project (a PMO-central
+-- all_projects assignment), 'uuid,uuid' = the named projects of the active assignments
+-- intersected with project membership (decision 429: membership AND scoped assignment,
+-- the same intersection app_actor_project_filter applies, so the session value can never
+-- widen what the filter door allows), '' = none (the caller sees no project-scoped record).
 -- Usage by the API, once per transaction: SELECT set_config('app.project_ids', app_resolve_project_ids($1), true);
 CREATE OR REPLACE FUNCTION app_resolve_project_ids(p_user uuid) RETURNS text
 LANGUAGE sql STABLE AS $$
   WITH act AS (
     SELECT a.id, a.all_projects
     FROM user_role_assignments a
-    JOIN users u ON u.id = a.user_id AND u.status = 'active'
+    JOIN users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+    JOIN roles r ON r.id = a.role_id AND r.is_active
     WHERE a.user_id = p_user AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
   )
   SELECT CASE
     WHEN EXISTS (SELECT 1 FROM act WHERE all_projects) THEN '*'
     ELSE coalesce((SELECT string_agg(DISTINCT p.project_id::text, ',')
-                   FROM user_role_assignment_projects p JOIN act ON act.id = p.assignment_id), '')
+                   FROM user_role_assignment_projects p JOIN act ON act.id = p.assignment_id
+                   JOIN project_members pm ON pm.project_id = p.project_id AND pm.user_id = p_user), '')
   END
 $$;
 
@@ -76,6 +81,8 @@ BEGIN
   IF public.app_user_is_system_admin(a) THEN RETURN NULL; END IF;
   WITH act AS (
     SELECT ua.id, ua.all_projects FROM public.user_role_assignments ua
+    JOIN public.users u ON u.id = ua.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+    JOIN public.roles r ON r.id = ua.role_id AND r.is_active
     WHERE ua.user_id = a AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())
       AND EXISTS (SELECT 1 FROM public.user_role_assignment_profiles ap
                   JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
