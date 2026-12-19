@@ -19622,6 +19622,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/passkeys/step-up/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a fresh passkey step-up for high-assurance signing (trust item 22, migration 12522)
+         * @description The caller's own active passkey only. `purpose` (1 to 80 characters) and `context_hash` (the SHA-256 of the signing context, 64 lowercase hex) bind the grant that verify mints. 409 `invalid_transition` when passkeys are off or the account has no active passkey. The answer is the WebAuthn request options (user verification required, discoverable when the passkey policy allows it) echoing `purpose` and `context_hash`; the challenge is single use. Rate limited (429).
+         */
+        post: operations["startPasskeyStepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passkeys/step-up/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a fresh passkey step-up and mint its one-use grant (trust item 22, migration 12522)
+         * @description `response` is the browser's WebAuthn assertion for the challenge options issued, with the same `purpose` and `context_hash`. Checked: single-use challenge, origin, relying party, user verification, signature, an active passkey of the caller, and a sign counter that moves forward (a revoked or cloned credential is refused and its owner notified per the passkey policy). On success a grant bound to the purpose and context is minted through the definer door, valid for the policy window (`stepup_signing_seconds`) and consumed exactly once by the signing door; the answer carries `grant_id`, `purpose` and `expires_at`, never key material. Rate limited (429).
+         */
+        post: operations["finishPasskeyStepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/passkeys/{id}": {
         parameters: {
             query?: never;
@@ -19634,7 +19674,7 @@ export interface paths {
         post?: never;
         /**
          * Remove one of my passkeys (step-up) (0.15.194)
-         * @description The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Audited `passkey_revoked`.
+         * @description The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Every other live session of the account ends and no unused step-up grant survives the removal; the current session, which just proved a step-up, stays. Audited `passkey_revoked`.
          */
         delete: operations["removeMyPasskey"];
         options?: never;
@@ -19653,7 +19693,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)
-         * @description The recovery for a lost device. The authenticator code keeps working. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
+         * @description The recovery for a lost device. The authenticator code keeps working. Every live session of the account ends and no unused step-up grant survives. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
          */
         post: operations["revokeUserPasskeys"];
         delete?: never;
@@ -106099,6 +106139,78 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startPasskeyStepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: string;
+                    context_hash: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The WebAuthn request options, with purpose and context_hash echoed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    finishPasskeyStepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: string;
+                    context_hash: string;
+                    response: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The minted one-use step-up grant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grant_id: string;
+                        purpose: string;
+                        expires_at: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };

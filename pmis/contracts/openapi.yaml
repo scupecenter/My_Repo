@@ -27183,6 +27183,71 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /me/passkeys/step-up/options:
+    post:
+      tags: [me]
+      operationId: startPasskeyStepUp
+      summary: Start a fresh passkey step-up for high-assurance signing (trust item 22, migration 12522)
+      description: The caller's own active passkey only. `purpose` (1 to 80 characters) and `context_hash` (the SHA-256 of the signing context, 64 lowercase hex) bind the grant that verify mints. 409 `invalid_transition` when passkeys are off or the account has no active passkey. The answer is the WebAuthn request options (user verification required, discoverable when the passkey policy allows it) echoing `purpose` and `context_hash`; the challenge is single use. Rate limited (429).
+      x-db-path: auth_passkey_challenge_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, context_hash]
+              properties:
+                purpose: { type: string, minLength: 1, maxLength: 80 }
+                context_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: The WebAuthn request options, with purpose and context_hash echoed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /me/passkeys/step-up/verify:
+    post:
+      tags: [me]
+      operationId: finishPasskeyStepUp
+      summary: Finish a fresh passkey step-up and mint its one-use grant (trust item 22, migration 12522)
+      description: `response` is the browser's WebAuthn assertion for the challenge options issued, with the same `purpose` and `context_hash`. Checked: single-use challenge, origin, relying party, user verification, signature, an active passkey of the caller, and a sign counter that moves forward (a revoked or cloned credential is refused and its owner notified per the passkey policy). On success a grant bound to the purpose and context is minted through the definer door, valid for the policy window (`stepup_signing_seconds`) and consumed exactly once by the signing door; the answer carries `grant_id`, `purpose` and `expires_at`, never key material. Rate limited (429).
+      x-db-path: passkey_stepup_grant_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, context_hash, response]
+              properties:
+                purpose: { type: string, minLength: 1, maxLength: 80 }
+                context_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+                response: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The minted one-use step-up grant.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [grant_id, purpose, expires_at]
+                properties:
+                  grant_id: { type: string, format: uuid }
+                  purpose: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /me/passkeys/{id}:
     delete:
       tags: [me]
