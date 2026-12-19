@@ -5,7 +5,7 @@ import {
   useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
-import { applyLanguagePack, applyLocale, savedLanguageCode } from '@/i18n';
+import { applyLanguagePack, forgetLanguagePack, nextLanguageGeneration } from '@/i18n';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -157,9 +157,14 @@ function LanguageSection() {
   const pack = () => { try { return JSON.parse(text) as unknown; } catch { setResult(t('activation.lang_bad_json')); return null; } };
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
   const apply = async (code: string, dir: 'ltr' | 'rtl') => {
+    const generation = nextLanguageGeneration();
     const data = await api.get<{ translations: Record<string, string> }>(`/settings/languages/${code}`);
-    await applyLanguagePack(code, dir, data.translations);
+    await applyLanguagePack(code, dir, data.translations, generation);
     toast(t('activation.lang_applied'));
+  };
+  const returned = (code: string) => {
+    const back = forgetLanguagePack(code);
+    if (back) toast(t('activation.lang_returned', { name: back === 'ar' ? 'العربية' : 'English' }));
   };
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="activation-languages">
@@ -180,8 +185,9 @@ function LanguageSection() {
           {t('activation.test')}</button>
         <button type="button" className="btn btn-accent" data-testid="lang-save"
           disabled={!text || save.isPending || reason.trim().length < 3}
-          onClick={() => { const p = pack(); if (p) save.mutate({ pack: p, enabled: true, reason },
-            { onSuccess: () => { setText(''); setReason(''); toast(t('activation.saved')); }, onError: err }); }}>
+          onClick={() => { const p = pack(); if (p) save.mutate({ pack: p, enabled: false, reason },
+            { onSuccess: (r) => { setText(''); setReason('');
+              toast(t(r.completeness.complete ? 'activation.saved' : 'activation.lang_saved_draft')); }, onError: err }); }}>
           {t('activation.lang_add')}</button>
       </div>
       {(q.data?.items ?? []).map((lang) => (
@@ -189,15 +195,23 @@ function LanguageSection() {
           <span className="font-semibold">{lang.name}</span>
           <span className="font-mono text-xs">{lang.code} · {lang.dir} · {lang.keys}</span>
           <span className="chip bg-card2 text-mute">{t(lang.enabled ? 'activation.on' : 'activation.off')}</span>
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lang-apply-${lang.code}`} disabled={!lang.enabled}
+          <span className="chip bg-card2 text-mute" data-testid={`lang-completeness-${lang.code}`}>
+            {t(lang.completeness.complete ? 'activation.lang_complete' : 'activation.lang_draft')}
+            {' · '}{t('activation.lang_completeness', { percent: lang.completeness.percent,
+              missing: lang.completeness.missing_count, errors: lang.completeness.error_count,
+              extra: lang.completeness.extra_count })}
+            {lang.completeness.stale ? ` · ${t('activation.lang_stale')}` : ''}
+          </span>
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lang-apply-${lang.code}`}
+            disabled={!lang.enabled || !lang.completeness.complete}
             onClick={() => void apply(lang.code, lang.dir)}>{t('activation.lang_apply')}</button>
           <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lang-toggle-${lang.code}`}
             disabled={toggle.isPending || reason.trim().length < 3}
-            onClick={() => toggle.mutate({ code: lang.code, enabled: !lang.enabled, reason }, { onError: err, onSuccess: () => { if (lang.enabled && savedLanguageCode() === lang.code) applyLocale('en'); } })}>
+            onClick={() => toggle.mutate({ code: lang.code, enabled: !lang.enabled, reason }, { onError: err, onSuccess: () => { if (lang.enabled) returned(lang.code); } })}>
             {t(lang.enabled ? 'activation.turn_off' : 'activation.turn_on')}</button>
           <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lang-wipe-${lang.code}`}
             disabled={wipe.isPending || reason.trim().length < 3}
-            onClick={() => wipe.mutate({ code: lang.code, reason }, { onError: err, onSuccess: () => { if (savedLanguageCode() === lang.code) applyLocale('en'); } })}>{t('activation.wipe')}</button>
+            onClick={() => wipe.mutate({ code: lang.code, reason }, { onError: err, onSuccess: () => returned(lang.code) })}>{t('activation.wipe')}</button>
         </div>
       ))}
     </div>

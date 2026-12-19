@@ -298,7 +298,14 @@ const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
 let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
-let langState: { code: string; name: string; dir: string; enabled: boolean; keys: number }[] = [];
+type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
+  completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
+    extra_count: number; error_count: number; missing: string[]; extra: string[]; errors: string[];
+    reference_fingerprint: string; stale: boolean; checked_at: string | null } };
+const langCompleteness = (keys: number): LangMock['completeness'] => ({
+  complete: false, total: keys, valid: keys, percent: 0, missing_count: 0, extra_count: 0, error_count: 0,
+  missing: [], extra: [], errors: [], reference_fingerprint: 'mock', stale: false, checked_at: null });
+let langState: LangMock[] = [];
 let langVersion = 0;
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
@@ -4262,27 +4269,35 @@ export const settingsHandlers = [
     return HttpResponse.json(licState, tag(licState.version)); }),
   http.post(`${B}/settings/license-key/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'The key is a readable Ed25519 public key.', fingerprint: 'a'.repeat(64) }); }),
-  http.get(`${B}/settings/languages`, () => { const g = needAdmin(); if (g) return g;
+  http.get(`${B}/settings/languages`, () => { const g = guard(); if (g) return g;
     return HttpResponse.json({ items: langState, version: langVersion }); }),
-  http.get(`${B}/settings/languages/:code`, ({ params }) => { const g = needAdmin(); if (g) return g;
+  http.get(`${B}/settings/languages/:code`, ({ params }) => { const g = guard(); if (g) return g;
     const pack = langState.find((x) => x.code === params.code && x.enabled);
     return pack ? HttpResponse.json({ code: pack.code, name: pack.name, dir: pack.dir, translations: { 'nav.home': 'Accueil' } })
       : problem(404, 'not_found', 'Not found'); }),
   http.post(`${B}/settings/languages/test`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ ok: true, detail: 'Valid pack.', keys: 1 }); }),
+    return HttpResponse.json({ ok: false, detail: 'Draft only: 0% complete against English.', keys: 1,
+      completeness: langCompleteness(1) }); }),
   http.post(`${B}/settings/languages`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { pack?: { code?: string; name?: string; dir?: string; translations?: Record<string, string> }; enabled?: boolean };
     const pack = b.pack ?? {};
     langState = [...langState.filter((x) => x.code !== pack.code),
       { code: String(pack.code ?? 'fr'), name: String(pack.name ?? 'Français'), dir: pack.dir === 'rtl' ? 'rtl' : 'ltr',
-        enabled: b.enabled !== false, keys: Object.keys(pack.translations ?? {}).length }];
+        enabled: false, keys: Object.keys(pack.translations ?? {}).length,
+        completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }];
     langVersion += 1;
-    return HttpResponse.json({ code: String(pack.code ?? 'fr'), enabled: b.enabled !== false, version: langVersion }); }),
+    return HttpResponse.json({ code: String(pack.code ?? 'fr'), enabled: false, version: langVersion,
+      completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }); }),
   http.put(`${B}/settings/languages/:code/enabled`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { enabled?: boolean };
+    const target = langState.find((x) => x.code === params.code);
+    if (b.enabled === true && target && !target.completeness.complete) {
+      return problem(422, 'validation_failed', 'The language pack was not enabled: it is incomplete against English.');
+    }
     langState = langState.map((x) => x.code === params.code ? { ...x, enabled: b.enabled === true } : x);
     langVersion += 1;
-    return HttpResponse.json({ code: String(params.code), enabled: b.enabled === true, version: langVersion }); }),
+    return HttpResponse.json({ code: String(params.code), enabled: b.enabled === true, version: langVersion,
+      completeness: target?.completeness ?? langCompleteness(0) }); }),
   http.delete(`${B}/settings/languages/:code`, ({ params }) => { const g = needAdmin(); if (g) return g;
     langState = langState.filter((x) => x.code !== params.code); langVersion += 1;
     return HttpResponse.json({ code: String(params.code), wiped: true, version: langVersion }); }),

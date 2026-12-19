@@ -7,7 +7,7 @@ import { api } from './api/client';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { ChangePreviewProvider } from './components/ChangePreview';
-import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, savedLanguageCode } from './i18n';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetLanguagePack, savedLanguageCode } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -40,7 +40,7 @@ async function boot() {
       await applyLanguagePack(savedPack, pack.dir, pack.translations);
     } catch (e) {
       // A wiped or disabled pack is forgotten; a transient or signed-out failure keeps sham.locale for the next start.
-      if ((e as { status?: number }).status === 404) { localStorage.removeItem('sham.locale'); applyLocale(currentLocale()); }
+      if ((e as { status?: number }).status === 404) forgetLanguagePack(savedPack);
       else { document.documentElement.lang = currentLocale(); document.documentElement.dir = currentLocale() === 'ar' ? 'rtl' : 'ltr'; }
     }
   }

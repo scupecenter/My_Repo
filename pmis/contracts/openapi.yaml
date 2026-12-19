@@ -33870,7 +33870,7 @@ paths:
       tags: [settings]
       operationId: saveAddedLanguage
       summary: Add or replace a language pack (activation)
-      description: '0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; an invalid pack saves nothing.'
+      description: '0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.'
       requestBody:
         required: true
         content:
@@ -33894,7 +33894,7 @@ paths:
       tags: [settings]
       operationId: testAddedLanguage
       summary: Test a language pack without saving it (activation)
-      description: '0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and placeholder balance are checked.'
+      description: '0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.'
       requestBody:
         required: true
         content:
@@ -33915,7 +33915,7 @@ paths:
       tags: [settings]
       operationId: getAddedLanguage
       summary: One enabled language pack, live (activation)
-      description: '0.15.12424. 404 while the pack is absent or off.'
+      description: '0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.'
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       responses:
@@ -79251,16 +79251,35 @@ components:
         name: { type: string, minLength: 2, maxLength: 80 }
         dir: { type: string, enum: [ltr, rtl] }
         translations: { type: object, additionalProperties: { type: string, maxLength: 2000 } }
+    LanguageCompleteness:
+      type: object
+      description: '0.15.12424 (activation 34). Completeness of an added language pack against the built-in English reference: missing or empty keys and placeholder mismatches block enabling; extra keys are reported and never served. An incomplete pack is a draft only.'
+      required: [complete, total, valid, percent, missing_count, extra_count, error_count, missing, extra, errors, reference_fingerprint]
+      properties:
+        complete: { type: boolean }
+        total: { type: integer }
+        valid: { type: integer }
+        percent: { type: number }
+        missing_count: { type: integer }
+        extra_count: { type: integer }
+        error_count: { type: integer }
+        missing: { type: array, items: { type: string } }
+        extra: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+        reference_fingerprint: { type: string }
+        stale: { type: boolean }
+        checked_at: { type: [string, 'null'] }
     LanguagePackInfo:
       type: object
       description: '0.15.12424 (activation).'
-      required: [code, name, dir, enabled, keys]
+      required: [code, name, dir, enabled, keys, completeness]
       properties:
         code: { type: string }
         name: { type: string }
         dir: { type: string, enum: [ltr, rtl] }
         enabled: { type: boolean }
         keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
     LanguagePackState:
       type: object
       description: '0.15.12424 (activation).'
@@ -79270,6 +79289,7 @@ components:
         enabled: { type: boolean }
         wiped: { type: boolean }
         version: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
     ActivationTestResult:
       type: object
       description: '0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved.'
@@ -79279,6 +79299,7 @@ components:
         detail: { type: string }
         fingerprint: { type: string }
         keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
     MarketplaceApprovals:
       type: object
       required: [request_ttl_days, alerts, retention_days, version]

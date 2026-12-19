@@ -61456,6 +61456,22 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description 0.15.12424 (activation 34). Completeness of an added language pack against the built-in English reference: missing or empty keys and placeholder mismatches block enabling; extra keys are reported and never served. An incomplete pack is a draft only. */
+        LanguageCompleteness: {
+            complete: boolean;
+            total: number;
+            valid: number;
+            percent: number;
+            missing_count: number;
+            extra_count: number;
+            error_count: number;
+            missing: string[];
+            extra: string[];
+            errors: string[];
+            reference_fingerprint: string;
+            stale?: boolean;
+            checked_at?: string | null;
+        };
         /** @description 0.15.12424 (activation). */
         LanguagePackInfo: {
             code: string;
@@ -61464,6 +61480,7 @@ export interface components {
             dir: "ltr" | "rtl";
             enabled: boolean;
             keys: number;
+            completeness: components["schemas"]["LanguageCompleteness"];
         };
         /** @description 0.15.12424 (activation). */
         LanguagePackState: {
@@ -61471,6 +61488,7 @@ export interface components {
             enabled?: boolean;
             wiped?: boolean;
             version: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
         };
         /** @description 0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved. */
         ActivationTestResult: {
@@ -61478,6 +61496,7 @@ export interface components {
             detail: string;
             fingerprint?: string;
             keys?: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
         };
         MarketplaceApprovals: {
             /** @description 0.15.5073. Days an open request stays open before it expires. */

@@ -13,19 +13,36 @@ void i18n.use(initReactI18next).init({
 });
 
 /** Sets lang + dir on <html>; logical CSS does the rest. */
+let languageGeneration = 0;
+/** A newer language choice (or a disable/wipe) invalidates a pack fetch still in flight. */
+export const nextLanguageGeneration = (): number => ++languageGeneration;
 export function applyLocale(l: Locale) {
+  nextLanguageGeneration();
   localStorage.setItem('sham.locale', l);
+  localStorage.setItem('sham.locale.builtin', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   void i18n.changeLanguage(l);
 }
 /** An added language pack (Settings > Data > Activation): applied now and saved in sham.locale, so the next start loads the same pack again (main.tsx). */
-export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>,
+  generation?: number) {
+  if (generation !== undefined && generation !== languageGeneration) return;
+  nextLanguageGeneration();
+  const before = localStorage.getItem('sham.locale');
+  if (before === 'en' || before === 'ar') localStorage.setItem('sham.locale.builtin', before);
   i18n.addResourceBundle(code, 'translation', translations, true, true);
   localStorage.setItem('sham.locale', code);
   document.documentElement.lang = code;
   document.documentElement.dir = dir;
   await i18n.changeLanguage(code);
+}
+/** The pack was disabled or wiped: return at once to the last built-in language chosen. */
+export function forgetLanguagePack(code: string): Locale | null {
+  if (savedLanguageCode() !== code) return null;
+  const back: Locale = localStorage.getItem('sham.locale.builtin') === 'ar' ? 'ar' : 'en';
+  applyLocale(back);
+  return back;
 }
 /** The saved added-language code at start, or null for the built-in Arabic/English. */
 export const savedLanguageCode = (): string | null => {

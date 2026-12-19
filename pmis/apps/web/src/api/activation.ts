@@ -53,23 +53,30 @@ export const useTestLicenseKey = () => useMutation<{ ok: boolean; detail: string
   mutationFn: (body) => api.post('/settings/license-key/test', { body }),
 });
 
-export type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number };
+export type LanguageCompleteness = {
+  complete: boolean; total: number; valid: number; percent: number;
+  missing_count: number; extra_count: number; error_count: number;
+  missing: string[]; extra: string[]; errors: string[];
+  reference_fingerprint: string; stale?: boolean; checked_at?: string | null;
+};
+export type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number;
+  completeness: LanguageCompleteness };
 export const useLanguages = () =>
   useQuery({ queryKey: ['activation-languages'], retry: false,
     queryFn: () => api.get<{ items: LanguagePackInfo[]; version: number }>('/settings/languages') });
-export const useTestLanguage = () => useMutation<{ ok: boolean; detail: string; keys: number }, ApiError, { pack: unknown }>({
+export const useTestLanguage = () => useMutation<{ ok: boolean; detail: string; keys: number; completeness?: LanguageCompleteness }, ApiError, { pack: unknown }>({
   mutationFn: (body) => api.post('/settings/languages/test', { body }),
 });
 export const useSaveLanguage = () => {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { pack: unknown; enabled: boolean; reason: string }>({
+  return useMutation<{ code: string; enabled: boolean; version: number; completeness: LanguageCompleteness }, ApiError, { pack: unknown; enabled: boolean; reason: string }>({
     mutationFn: (body) => api.post('/settings/languages', { body }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
   });
 };
 export const useSetLanguageEnabled = () => {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { code: string; enabled: boolean; reason: string }>({
+  return useMutation<{ code: string; enabled: boolean; version: number; completeness: LanguageCompleteness }, ApiError, { code: string; enabled: boolean; reason: string }>({
     mutationFn: ({ code, enabled, reason }) => api.put(`/settings/languages/${code}/enabled`, { body: { enabled, reason } }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
   });

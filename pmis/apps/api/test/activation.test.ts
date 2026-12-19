@@ -1,6 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ActivationService, paymentHostProblem, paypalAmount, storedSecretReusable } from '../src/settings/activation.service';
+import { ActivationService, languageCompleteness, paymentHostProblem, paypalAmount, storedSecretReusable } from '../src/settings/activation.service';
+import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
 
@@ -39,9 +40,18 @@ describe('activation settings', () => {
   });
 
   it('tests a language pack and rejects unbalanced placeholders', async () => {
-    const ok = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+    // One translated key is a draft only: incomplete against the English reference.
+    const draft = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { 'nav.home': 'Accueil' } } });
+    expect(draft.ok).toBe(false);
+    expect(draft.completeness).toMatchObject({ complete: false, total: LANGUAGE_REFERENCE_TOTAL,
+      valid: 1, missing_count: LANGUAGE_REFERENCE_TOTAL - 1, error_count: 0 });
+    expect(draft.completeness!.missing).toContain('activation.title');
+    // A placeholder English does not have on that key is an error, not a translation.
+    const wrongVar = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
       translations: { 'nav.home': 'Accueil {{name}}' } } });
-    expect(ok).toMatchObject({ ok: true, keys: 1 });
+    expect(wrongVar.ok).toBe(false);
+    expect(wrongVar.completeness!.errors).toEqual(['nav.home']);
     const bad = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
       translations: { 'nav.home': 'Accueil {{name}' } } });
     expect(bad.ok).toBe(false);
@@ -60,8 +70,46 @@ describe('activation settings', () => {
       translations: { 'nav.home': 'Accueil {{na me}}' } } });
     expect(badName.ok).toBe(false);
     const dotted = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
-      translations: { 'nav.home': 'Accueil {{user.name}}' } } });
-    expect(dotted.ok).toBe(true);
+      translations: { 'nav.waiting_count': '{{count}} en attente' } } });
+    expect(dotted.completeness).toMatchObject({ valid: 1, error_count: 0 });
+  });
+
+  it('completeness: a full pack enables, extra keys are reported, empty counts missing', () => {
+    const full: Record<string, string> = {};
+    for (const key of LANGUAGE_REFERENCE_KEYS) {
+      const vars = (LANGUAGE_REFERENCE_PLACEHOLDERS[key] ?? '').split(',').filter(Boolean);
+      full[key] = vars.length ? vars.map((v) => `{{${v}}}`).join(' ') + ' texte' : 'texte';
+    }
+    expect(languageCompleteness(full)).toMatchObject({ complete: true, percent: 100,
+      missing_count: 0, error_count: 0, extra_count: 0 });
+    expect(languageCompleteness({ ...full, 'zzz.extra': 'x' }))
+      .toMatchObject({ complete: true, extra_count: 1, extra: ['zzz.extra'] });
+    const holed = { ...full, 'nav.home': '  ' };
+    expect(languageCompleteness(holed)).toMatchObject({ complete: false, missing: ['nav.home'] });
+  });
+
+  it('saves an incomplete pack as a draft and refuses to enable it', async () => {
+    let stored: Record<string, unknown> = { items: [] };
+    const door = {
+      rawDoorJ: async () => ({ value: stored, version: 3 }),
+      doorJ: async (sql: { values: unknown[] }) => {
+        stored = JSON.parse(String(sql.values[1])) as Record<string, unknown>;
+        return { value: stored, version: 4 };
+      },
+    };
+    const service = new ActivationService(door as never,
+      { requireAdmin: async () => undefined } as never, { totpEncKey: '' } as never,
+      { require: async () => undefined } as never);
+    const pack = { code: 'fr', name: 'Français', dir: 'ltr', translations: { 'nav.home': 'Accueil' } };
+    const saved = await service.saveLanguage({ pack, enabled: false, reason: 'draft pack' });
+    expect(saved.enabled).toBe(false);
+    expect(saved.completeness.complete).toBe(false);
+    await expect(service.saveLanguage({ pack, enabled: true, reason: 'enable draft' })).rejects.toThrow();
+    await expect(service.setLanguageEnabled('fr', { enabled: true, reason: 'enable draft' })).rejects.toThrow();
+    const list = await service.listLanguages();
+    expect(list.items[0]).toMatchObject({ code: 'fr', enabled: false });
+    expect(list.items[0]!.completeness.percent).toBeLessThan(1);
+    await expect(service.languagePack('fr')).rejects.toThrow();
   });
 
   it('sends the sealed secret only to the provider host and formats PayPal amounts by currency', () => {
