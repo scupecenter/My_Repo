@@ -17723,6 +17723,12 @@
     "inbound_test": "إرسال اختبار موقّع",
     "inbound_scopes": "النطاقات",
     "inbound_delete": "حذف المفتاح",
+    "field_map": "خريطة الحقول (الموصل العام)",
+    "field_map_hint": "سطر لكل ربط: SourceField -> target_field ‏(* = إلزامي)",
+    "preview": "معاينة خريطة الحقول",
+    "preview_rows": "صفوف المعاينة (مصفوفة JSON)",
+    "preview_rows_hint": "[{\"SourceField\":\"value\"}]",
+    "preview_result": "معاينة {{source}}: ‏{{previewed}} مقبولة و{{rejected}} مرفوضة. لم يُكتب شيء.",
     "inbound_reason": "السبب"
   },
   "projects": {

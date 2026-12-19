@@ -408,6 +408,56 @@ describe('integration framework doors (9991, database)', () => {
     }
   });
 
+  it('PLAN14-12: field-map preview door classifies rows, writes nothing, viewer/unknown/no-map refused', async () => {
+    const { api } = await adminApi(app, db);
+    const pkey = `${KEY}-preview`;
+    const fieldMap = [
+      { source: 'ItemCode', target: 'item_code', required: true },
+      { source: 'Name', target: 'name', required: false },
+    ];
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: pkey, provider: 'generic', display_name: 'Preview connector', enabled: false,
+      auth_type: 'none', config: { base_url: 'https://preview.example', field_map: fieldMap }, reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.config.field_map).toEqual(fieldMap);
+    // A duplicate target in the map refuses the save itself; nothing is stored.
+    const dup = await api.call('put', '/settings/integrations/connections', {
+      key: `${pkey}-dup`, provider: 'generic', display_name: 'Dup', enabled: false, auth_type: 'none',
+      config: { field_map: [...fieldMap, { source: 'Other', target: 'name', required: false }] }, reason,
+    });
+    expect(dup.status).toBe(422);
+    const before = await db.query('SELECT config, updated_at FROM intfw_connections WHERE key = $1', [pkey]);
+    const previewed = await api.call('post', `/settings/integrations/connections/${pkey}/preview`, {
+      rows: [
+        { ItemCode: 'A-1', Name: 'Antenna' },
+        { ItemCode: 'A-2', Foreign: 'x' },
+        { Name: 'No code' },
+      ],
+      reason,
+    });
+    expect(previewed.status).toBe(200);
+    expect(previewed.body).toMatchObject({ source: pkey, mode: 'preview', writes: 0, previewed: 1, rejected: 2 });
+    expect(previewed.body.field_map).toEqual(fieldMap);
+    expect(previewed.body.items[0]).toMatchObject({ row: 1, status: 'previewed', values: { item_code: 'A-1', name: 'Antenna' } });
+    expect(previewed.body.items[1].status).toBe('rejected');
+    expect(previewed.body.items[1].error).toContain('Foreign');
+    expect(previewed.body.items[2].status).toBe('rejected');
+    expect(previewed.body.items[2].error).toContain('ItemCode');
+    const after = await db.query('SELECT config, updated_at FROM intfw_connections WHERE key = $1', [pkey]);
+    expect(after.rows[0]).toEqual(before.rows[0]);
+    const v = await viewer();
+    expect((await v.call('post', `/settings/integrations/connections/${pkey}/preview`, { rows: [{ ItemCode: 'A-1' }], reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/connections/no-such-key/preview', { rows: [{ ItemCode: 'A-1' }], reason })).status).toBe(404);
+    const noMap = await api.call('put', '/settings/integrations/connections', {
+      key: `${pkey}-nomap`, provider: 'generic', display_name: 'No map', enabled: false,
+      auth_type: 'none', config: { base_url: 'https://nomap.example' }, reason,
+    });
+    expect(noMap.status).toBe(200);
+    expect((await api.call('post', `/settings/integrations/connections/${pkey}-nomap/preview`, { rows: [{ ItemCode: 'A-1' }], reason })).status).toBe(422);
+    expect((await api.call('post', `/settings/integrations/connections/${pkey}/preview`, { rows: [], reason })).status).toBe(422);
+  });
+
   it('stop and clear-secret buttons: disable keeps the secret, clear drops secret+tokens and stops, viewer and unknown key refused', async () => {
     const { api } = await adminApi(app, db);
     const v = await viewer();

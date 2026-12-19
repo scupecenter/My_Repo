@@ -20,6 +20,24 @@ interface Connection {
   last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null;
 }
 
+interface FieldMapEntry { source: string; target: string; required?: boolean }
+interface PreviewResult {
+  source: string; mode: string; writes: number; previewed: number; rejected: number;
+  items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[];
+}
+/** One mapping per line: `SourceField -> target_field`, a trailing `*` marks it required. */
+function parseFieldMap(text: string): FieldMapEntry[] {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+    const required = line.endsWith('*');
+    const [source, target] = (required ? line.slice(0, -1) : line).split('->').map((x) => x.trim());
+    if (!source || !target) throw new Error(`field_map: ${line}`);
+    return { source, target, required };
+  });
+}
+const fieldMapText = (c: Connection): string =>
+  (Array.isArray(c.config?.field_map) ? (c.config.field_map as FieldMapEntry[]) : [])
+    .map((e) => `${e.source} -> ${e.target}${e.required ? ' *' : ''}`).join('\n');
+
 interface InboundSource {
   id: string; code: string; label: string; enabled: boolean;
   connection_key: string | null; allowed_events: string[];
@@ -107,7 +125,7 @@ export function IntegrationFramework() {
   });
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
-    client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '',
+    client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
   });
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   const invalidate = () => qc.invalidateQueries({ queryKey: ['integration-connections'] });
@@ -118,6 +136,7 @@ export function IntegrationFramework() {
       config: {
         ...(form.base_url ? { base_url: form.base_url } : {}),
         ...(form.test_path ? { test_path: form.test_path } : {}),
+        ...(form.field_map.trim() ? { field_map: parseFieldMap(form.field_map) } : {}),
         ...(form.auth_header.trim() ? { auth_header: form.auth_header.trim() } : {}),
         ...(form.client_id ? { client_id: form.client_id } : {}),
         ...(form.authorize_url ? { authorize_url: form.authorize_url } : {}),
@@ -138,7 +157,17 @@ export function IntegrationFramework() {
     },
     onSuccess: async () => { toast(t('settings.audited')); await invalidate(); },
   });
-  const dirty = form.key !== '' || form.provider !== '' || form.display_name !== '' || form.base_url !== '' || form.secret !== '' || form.reason !== '';
+  const [previewResult, setPreviewResult] = useState<PreviewResult | null>(null);
+  const preview = useMutation({
+    mutationFn: (key: string) => {
+      const rows = JSON.parse(form.preview_rows) as unknown;
+      if (!Array.isArray(rows) || rows.length === 0) throw new Error('preview_rows');
+      return api.post<PreviewResult>(`/settings/integrations/connections/${key}/preview`,
+        { body: { rows, reason: form.reason || 'field map preview' } });
+    },
+    onSuccess: (r) => setPreviewResult(r),
+  });
+  const dirty = form.key !== '' || form.field_map !== '' || form.preview_rows !== '' || form.provider !== '' || form.display_name !== '' || form.base_url !== '' || form.secret !== '' || form.reason !== '';
   if (!list.data) return <QueryFallback queries={[list]} testid="intfw-loading" />;
   const field = (label: string, k: keyof typeof form, type = 'text') => (
     <label className="block text-sm">
@@ -160,8 +189,10 @@ export function IntegrationFramework() {
             {c.has_secret && <span className="text-mute">{t('intfw.has_secret')}{c.secret_key_id ? ` (${c.secret_key_id})` : ''}</span>}
             {c.oauth_connected && <span className="text-mute">{t('intfw.oauth')}</span>}
             {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}</span>}
+            {fieldMapText(c) && <span className="text-mute" data-testid={`intfw-field-map-${c.key}`}>{t('intfw.field_map')}: {fieldMapText(c).split('\n').join(' · ')}</span>}
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
+              <button className="btn" data-testid={`intfw-preview-${c.key}`} disabled={preview.isPending || !fieldMapText(c) || !form.preview_rows.trim()} onClick={() => preview.mutate(c.key)}>{t('intfw.preview')}</button>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
               <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
@@ -188,6 +219,16 @@ export function IntegrationFramework() {
         {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
         {form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}
         {form.auth_type === 'oauth2' && <>{field(t('intfw.client_id'), 'client_id')}{field(t('intfw.authorize'), 'authorize_url')}{field(t('intfw.token'), 'token_url')}{field(t('intfw.redirect'), 'redirect_uri')}{field(t('intfw.scopes'), 'scopes')}</>}
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.field_map')}</span>
+          <textarea className="input w-full" rows={3} data-testid="intfw-field-map" placeholder={t('intfw.field_map_hint')}
+            value={form.field_map} onChange={(e) => set('field_map', e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.preview_rows')}</span>
+          <textarea className="input w-full" rows={3} data-testid="intfw-preview-rows" placeholder={t('intfw.preview_rows_hint')}
+            value={form.preview_rows} onChange={(e) => set('preview_rows', e.target.value)} />
+        </label>
         {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.reason'), 'reason')}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
@@ -199,8 +240,18 @@ export function IntegrationFramework() {
           onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
       <InboundPanel />
-      {(save.isError || act.isError) && (
-        <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error, t)}</p>
+      {previewResult && (
+        <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-preview-result">
+          <strong>{t('intfw.preview_result', { source: previewResult.source, previewed: previewResult.previewed, rejected: previewResult.rejected })}</strong>
+          <ul className="mt-1 space-y-1">
+            {previewResult.items.map((i) => (
+              <li key={i.row}>{i.row}: {i.status}{i.values ? ` ${JSON.stringify(i.values)}` : ''}{i.error ? ` — ${i.error}` : ''}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(save.isError || act.isError || preview.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error ?? preview.error, t)}</p>
       )}
     </div>
   );

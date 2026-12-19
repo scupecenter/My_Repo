@@ -2612,6 +2612,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/connections/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview sample rows through the saved field map (reason, writes nothing)
+         * @description 0.15.9991. System Admin. Maps 1 to 500 sample `rows` through the connection's saved `config.field_map` and classifies each row `previewed` or `rejected` (a foreign unmapped field, or a missing required source); a duplicate source or target in the map refuses the whole preview with 422. The answer carries its `source` connector key, `mode: preview`, `writes: 0`, the `field_map`, `previewed`/`rejected` counts and per-row `items`. Nothing is written. A connection with no saved field map is 422; an unknown key is 404 `not_found`. `reason` 3 to 1000 characters.
+         */
+        post: operations["previewIntegrationConnectionFieldMap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/connections/{key}/rotate-secret": {
         parameters: {
             query?: never;
@@ -77095,6 +77115,12 @@ export interface operations {
                     config?: {
                         base_url?: string;
                         test_path?: string;
+                        field_map?: {
+                            source: string;
+                            target: string;
+                            /** @default false */
+                            required?: boolean;
+                        }[];
                         auth_header?: string;
                         client_id?: string;
                         authorize_url?: string;
@@ -77176,6 +77202,43 @@ export interface operations {
         };
         responses: {
             /** @description The test outcome and the connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewIntegrationConnectionFieldMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rows: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The preview classification; nothing was written. */
             200: {
                 headers: {
                     [name: string]: unknown;

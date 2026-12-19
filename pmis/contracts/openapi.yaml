@@ -3721,6 +3721,27 @@ paths:
                       type: string
                       maxLength: 301
                       pattern: ^/[A-Za-z0-9/_?=&.-]{0,300}$
+                    field_map:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required:
+                        - source
+                        - target
+                        properties:
+                          source:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[A-Za-z][A-Za-z0-9_.-]{0,119}$
+                          target:
+                            type: string
+                            maxLength: 120
+                            pattern: ^[a-z][a-z0-9_.-]{0,119}$
+                          required:
+                            type: boolean
+                            default: false
+                        additionalProperties: false
                     auth_header:
                       type: string
                       maxLength: 100
@@ -3818,6 +3839,47 @@ paths:
       responses:
         '200':
           description: The test outcome and the connection.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/preview:
+    post:
+      tags: [settings]
+      operationId: previewIntegrationConnectionFieldMap
+      summary: Preview sample rows through the saved field map (reason, writes nothing)
+      description: |
+        0.15.9991. System Admin. Maps 1 to 500 sample `rows` through the connection's saved `config.field_map` and classifies each row `previewed` or `rejected` (a foreign unmapped field, or a missing required source); a duplicate source or target in the map refuses the whole preview with 422. The answer carries its `source` connector key, `mode: preview`, `writes: 0`, the `field_map`, `previewed`/`rejected` counts and per-row `items`. Nothing is written. A connection with no saved field map is 422; an unknown key is 404 `not_found`. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rows
+              - reason
+              properties:
+                rows:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: true
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The preview classification; nothing was written.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}

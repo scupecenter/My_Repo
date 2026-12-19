@@ -17589,6 +17589,12 @@
     "inbound_test": "Signed test send",
     "inbound_scopes": "Scopes",
     "inbound_delete": "Delete key",
+    "field_map": "Field map (generic connector)",
+    "field_map_hint": "One per line: SourceField -> target_field (* = required)",
+    "preview": "Preview field map",
+    "preview_rows": "Preview rows (JSON array)",
+    "preview_rows_hint": "[{\"SourceField\":\"value\"}]",
+    "preview_result": "Preview of {{source}}: {{previewed}} previewed, {{rejected}} rejected. Nothing was written.",
     "inbound_reason": "Reason"
   },
   "projects": {
