@@ -3,7 +3,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import {
+  adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
+  releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api,
+} from './helpers';
 import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
 
 // Graph calls go through the pinned-HTTPS sender (SSRF/DNS-rebinding guard), which bypasses
@@ -28,13 +31,26 @@ vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
+// The external-integrations suites share the global kind settings on one test database:
+// serialise the whole file on the advisory lock and reset every kind on entry and exit,
+// so no sibling suite can enable a kind inside this file's off-by-default assertions.
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
   app = await startApp();
   db = await superDb();
-});
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, reason);
+}, 600_000);
 afterAll(async () => {
-  await app.close();
-  await db.end();
+  try {
+    const { api } = await adminApi(app, db);
+    await resetExternalIntegrations(api, reason);
+  } finally {
+    await app.close();
+    await db.end();
+    await releaseExternalIntegrationsLock(lock);
+  }
 });
 
 const INBOUND_TOKEN = 'test-teams-inbound-token-0123456789';
