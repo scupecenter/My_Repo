@@ -7295,8 +7295,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.5070)
-         * @description 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1705)
+         * @description 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
         put?: never;
@@ -7315,8 +7315,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The metric dictionary of the BI feed (0.15.5072)
-         * @description 0.15.5072. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         * The metric dictionary of the BI feed (0.15.1707)
+         * @description 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
          */
         get: operations["getBiDictionary"];
         put?: never;
@@ -7355,8 +7355,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The OData v4 service document of the BI feed (0.15.5067)
-         * @description 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+         * The OData v4 service document of the BI feed (0.15.1703)
+         * @description 0.15.1703. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
          */
         get: operations["getBiODataServiceDocument"];
         put?: never;
@@ -7395,8 +7395,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One page of a BI OData entity set (0.15.5067)
-         * @description 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+         * One page of a BI OData entity set (0.15.1703)
+         * @description 0.15.1703. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
          */
         get: operations["getBiODataEntitySet"];
         put?: never;
@@ -7415,7 +7415,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The count of a BI OData entity set after $filter (0.15.5067)
+         * The count of a BI OData entity set after $filter (0.15.1703)
          * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
          */
         get: operations["getBiODataCount"];
@@ -7435,8 +7435,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The BI feed setting (0.15.5065)
-         * @description 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * The BI feed setting (0.15.1702)
+         * @description 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
@@ -8209,12 +8209,75 @@ export interface paths {
          * The masking list (migration 1843)
          * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
          */
-        get: operations["getMaskedFields"];
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The masking list. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaskedFieldsSetting"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         /**
          * Replace the masking list (audited, ETag + step-up)
          * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
          */
-        put: operations["putMaskedFields"];
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag last read. */
+                    "If-Match": components["parameters"]["IfMatch"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: components["schemas"]["Reason"];
+                    } & {
+                        fields: {
+                            field: components["schemas"]["MaskedFieldCode"];
+                            scope: components["schemas"]["MaskedFieldScope"];
+                            note_en?: string;
+                            note_ar?: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The masking list as saved. */
+                200: {
+                    headers: {
+                        ETag: components["headers"]["ETag"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaskedFieldsSetting"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                412: components["responses"]["PreconditionFailed"];
+                428: components["responses"]["PreconditionRequired"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9102,15 +9165,68 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The AI configuration (0.15.5060)
+         * The AI configuration (0.15.1661)
          * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
          */
-        get: operations["getAiSettings"];
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
         /**
-         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
          * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
          */
-        put: operations["putAiSettings"];
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiConfig"] & {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+                428: components["responses"]["PreconditionRequired"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9127,10 +9243,41 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
          * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
          */
-        put: operations["putAiProviderKey"];
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        key: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9146,10 +9293,36 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The per-use audit of AI calls of one day (admin) (0.15.5060)
+         * The per-use audit of AI calls of one day (admin) (0.15.1661)
          * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
          */
-        get: operations["getAiCalls"];
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The day (default today). */
+                    day?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The calls. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["AiCallRow"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         put?: never;
         post?: never;
         delete?: never;
@@ -9192,6 +9365,97 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI reader record cap state (0.15.9587)
+         * @description max_records is the per-call record cap of the multi-record path, kept in Settings (ai.reader); an admin of ai also gets updated_at, updated_by, the version and can_edit.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiReaderState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI reader record cap (admin) (0.15.9587)
+         * @description The most records one AI list, open or count call may touch (1 to 10000). Admin of ai, reason, step-up, If-Match; audited (ai_reader_update). Takes effect on the next call, no deploy.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        max_records: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiReaderState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9562,10 +9826,41 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft text for one site (0.15.5060+, citations spec)
+         * Draft text for one site (0.15.1661+, citations spec)
          * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
          */
-        post: operations["postAiDraftText"];
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The draft and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9582,10 +9877,40 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize the task status of one site (0.15.5060+, citations spec)
+         * Summarize the task status of one site (0.15.1661+, citations spec)
          * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
          */
-        post: operations["postAiSummarize"];
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The summary and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9602,10 +9927,47 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Natural-language site search (0.15.5060+, citations spec)
+         * Natural-language site search (0.15.1661+, citations spec)
          * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
          */
-        post: operations["postAiSearch"];
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        question: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The answer with the filter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"] & {
+                            filter: {
+                                /** @enum {string|null} */
+                                overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
+                                region_id?: number | null;
+                                overdue?: boolean | null;
+                                q?: string | null;
+                            };
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9622,10 +9984,39 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
+         * Data-quality suggestions for the visible sites (0.15.1661+, citations spec)
          * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
          */
-        post: operations["postAiDataQuality"];
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "sites";
+                    };
+                };
+            };
+            responses: {
+                /** @description The suggestions and the flagged sites. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9642,10 +10033,49 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Read one photo of a document with the vision model (0.15.5060+, citations spec)
+         * Read one photo of a document with the vision model (0.15.1661+, citations spec)
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
-        post: operations["postAiDocReading"];
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        filename: string;
+                        /** @enum {string} */
+                        mime: "image/jpeg" | "image/png" | "image/webp";
+                        content_base64: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The extracted fields; the upload is the source. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description The file is over 10 MB. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -22326,7 +22756,7 @@ export interface components {
             keep_text: boolean;
             /** @description Literal texts never sent to the model. */
             redact: string[];
-            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
             retention_days: number;
         };
         /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
@@ -22361,6 +22791,13 @@ export interface components {
         };
         AiWriteConfigPut: components["schemas"]["AiWriteConfig"] & {
             reason: string;
+        };
+        AiReaderState: {
+            max_records: number | null;
+            updated_at?: string | null;
+            updated_by?: unknown;
+            version: number;
+            can_edit: boolean;
         };
         AiWriteState: {
             can_write: boolean;
@@ -22415,7 +22852,7 @@ export interface components {
             mine?: boolean;
             second_approved?: boolean;
         };
-        /** @description 0.15.5060. Setting `ai.config` (migration 1661). */
+        /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
             /** @description access is not off. */
             enabled?: boolean;
@@ -31330,7 +31767,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.5071 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -49434,7 +49871,7 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
-                /** @description 0.15.5069. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
+                /** @description 0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
                 since?: string;
             };
             header?: never;

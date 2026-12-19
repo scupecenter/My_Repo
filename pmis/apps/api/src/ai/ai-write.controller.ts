@@ -15,6 +15,19 @@ export class AiWriteController {
     return this.svc.state();
   }
 
+  /** AI reader (9587): the per-call record cap of the multi-record path. The state read carries can_edit for the settings surface. */
+  @Get("ai/reader")
+  readerState() {
+    return this.svc.readerState();
+  }
+
+  @Put("settings/ai/reader")
+  async setReader(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.setReader(auth, ifMatch, body);
+    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Put("settings/ai/write")
   async set(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.set(auth, ifMatch, body);

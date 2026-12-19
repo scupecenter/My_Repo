@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { callModel, checkAiEndpoint, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
+import { callModel, checkAiEndpoint, guardedLookup, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
 import { q } from './calc-helpers';
 import { beginAs, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
@@ -111,6 +111,20 @@ describe('GET and PUT /settings/ai', () => {
     expect((await viewer.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-nope-nope', reason: REASON })).status).toBe(403);
     expect((await admin.api.call('put', '/settings/ai/key', { provider: 'nowhere', key: 'sk-nope-nope', reason: REASON })).status).toBe(422);
   });
+  it('clears a key (reason, audit without a value); a second clear and a viewer are refused; the row stays and has_key turns false', async () => {
+    await admin.api.call('put', '/settings/ai/key', { provider: 'external', key: 'sk-clear-1234567890', reason: REASON });
+    expect((await viewer.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON })).status).toBe(403);
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: 'x' })).status).toBe(422);
+    const c = await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON });
+    expect(c.status).toBe(200);
+    expect(c.body.has_key.external).toBe(false);
+    const row = await q<{ key_enc: string | null }>(db, `SELECT key_enc FROM ai_provider WHERE provider = 'external'`);
+    expect(row[0]?.key_enc).toBeNull();
+    const a = await q<{ after: { provider: string; has_key: boolean } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_key_clear' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]?.after).toMatchObject({ provider: 'external', has_key: false });
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'nowhere', reason: REASON })).status).toBe(422);
+  });
 });
 
 describe('the call doors', () => {
@@ -150,6 +164,51 @@ describe('the retention sweep (1662)', () => {
     expect(left.length).toBe(1);
     const reg = await q<{ code: string; cadence: string }>(db, `SELECT code, cadence FROM job_registry WHERE code = 'ai_retention'`);
     expect(reg).toEqual([{ code: 'ai_retention', cadence: 'daily' }]);
+  });
+});
+
+describe('POST /settings/ai/test (3812)', () => {
+  it('sends one fixed message while AI is off, reports ok or a short code, audits each test, and the external lock holds', async () => {
+    let seenAuth = ''; let seenBody = '';
+    const fake = createServer((req, res) => {
+      seenAuth = String(req.headers.authorization ?? '');
+      let b = ''; req.on('data', (c) => { b += c; });
+      req.on('end', () => {
+        seenBody = b;
+        if (b.includes('"model":"bad-model"')) { res.statusCode = 404; res.end('no'); return; }
+        res.setHeader('content-type', 'text/event-stream');
+        res.end('data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n');
+      });
+    });
+    await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
+    const cfg = (model: string) => ({ ...OFF, providers: { ...OFF.providers, local: { ...PROV, endpoint_url: url, models: [model], default_model: model } }, reason: REASON });
+    const callsBefore = (await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n;
+    expect((await put(admin, cfg('good-model'), etag(await read(admin)))).status).toBe(200);
+    expect((await read(admin)).body.access).toBe('off');
+    await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-test-1234567890', reason: REASON });
+    expect((await viewer.api.call('post', '/settings/ai/test', { provider: 'local' })).status).toBe(403);
+    expect((await admin.api.call('post', '/settings/ai/test', { provider: 'nowhere' })).status).toBe(422);
+    const ok = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, provider: 'local', model: 'good-model' });
+    expect(seenAuth).toBe('Bearer sk-test-1234567890');
+    expect(seenBody).not.toMatch(/site|user|email/i);
+    expect(JSON.stringify(ok.body)).not.toContain('sk-test');
+    expect((await put(admin, cfg('bad-model'), etag(await read(admin)))).status).toBe(200);
+    const bad = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
+    expect(bad.body).toMatchObject({ ok: false, error: 'http 404' });
+    const ext = await admin.api.call('post', '/settings/ai/test', { provider: 'external' });
+    expect(ext.body).toMatchObject({ ok: false, error: 'not configured' });
+    const a = await q<{ after: { ok: boolean } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' ORDER BY id`);
+    expect(a.map((x) => x.after.ok)).toEqual([true, false, false]);
+    expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n).toBe(callsBefore);
+    await new Promise((r) => fake.close(r));
+  });
+  it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
+    const lookupFor = (kind: 'local' | 'external', host: string) => new Promise<unknown>((resolve) => guardedLookup(kind)(host, { all: true }, (err, addr) => resolve(err ? err.message : addr)));
+    expect(await lookupFor('external', 'localhost')).toBe('address not allowed');
+    expect(await lookupFor('local', 'localhost')).toEqual(expect.arrayContaining([expect.objectContaining({ address: expect.stringMatching(/^(127\.0\.0\.1|::1)$/) })]));
   });
 });
 
