@@ -78,6 +78,7 @@ export interface M365SecretEnvelope {
 export function parseM365Secret(raw: string | null): M365SecretEnvelope {
   if (!raw) return {};
   const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) return {};
   if (!trimmed.startsWith('{')) return { client_secret: trimmed };
   try {
     const parsed: unknown = JSON.parse(trimmed);

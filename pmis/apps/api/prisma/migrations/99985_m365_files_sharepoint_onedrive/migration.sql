@@ -487,5 +487,5 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_files_sharepoint_onedrive_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'm365_files_sharepoint_onedrive',
           'tables', jsonb_build_array('m365_file_links', 'm365_file_events',
-                                      'm365_connection_tests', 'm365_decision_queue')),
+                                      'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states')),
         'External integration kinds sharepoint and onedrive (migration 9984).');

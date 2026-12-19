@@ -34,6 +34,8 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // SharePoint/OneDrive files (99985): provider labels for the external file stores; they keep their own names.
+  'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
