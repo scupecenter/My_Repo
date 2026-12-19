@@ -15,6 +15,24 @@ type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
+/**
+ * Main-connector config fields (scim/esign/erp/jira/release/teams, 4296/9619):
+ * one definition shared by adoption here and by external-integrations, so the
+ * config preserved verbatim by adoption round-trips through both schemas.
+ */
+export const adoptedConfigShape = {
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
+  system_name: z.string().trim().min(1).max(120).optional(),
+  company_code: z.string().trim().min(1).max(60).optional(),
+  issuer: z.string().trim().min(1).max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
+  message_format: z.enum(['card', 'text']).optional(),
+};
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
@@ -27,19 +45,7 @@ const configSchema = z.object({
   tenant: z.string().trim().min(1).max(200).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
-  // Adopted main-connector config (scim/esign/erp/jira/release/teams, 4296/9619):
-  // preserved verbatim by adoption, so it must round-trip through this schema.
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
-  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
-  system_name: z.string().trim().min(1).max(120).optional(),
-  company_code: z.string().trim().min(1).max(60).optional(),
-  issuer: z.string().trim().min(1).max(200).optional(),
-  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
-  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
-  message_format: z.enum(['card', 'text']).optional(),
+  ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
   key: keySchema,
