@@ -39,6 +39,7 @@ export function Groups() {
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
               {(g.data.announcement_count ?? 0) > 0 && <span className="chip bg-card2 text-mute" data-testid="group-ann" title={t('groups.announcements_tip')}>{t('groups.announcements', { count: g.data.announcement_count })}</span>}
               {(g.data.task_count ?? 0) > 0 && <span className="chip bg-card2 text-mute" data-testid="group-tasks" title={t('groups.tasks_tip')}>{t('groups.tasks', { count: g.data.task_count })}</span>}
+              {(g.data.staff_visibility_count ?? 0) > 0 && <span className="chip bg-card2 text-mute" data-testid="group-vis" title={t('groups.staff_visibility_tip')}>{t('groups.staff_visibility', { count: g.data.staff_visibility_count })}</span>}
               <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
             <ul className="divide-y divide-line">
               {(g.data.members ?? []).map((m) => (
