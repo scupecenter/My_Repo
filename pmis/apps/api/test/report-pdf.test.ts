@@ -26,6 +26,7 @@ describe('report html', () => {
       key: 'k', title_en: 'T <b>', title_ar: 'ع', as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
       columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: '<script>x</script>' }], truncated: false,
       groups: [{ key: 's', label: 's', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [] },
+      brand: { logo: false, header_en: '', header_ar: '' },
     } as never);
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');

@@ -463,6 +463,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| report_deliveries | KEEP | The delivery log of sent reports. A record of what was sent, not project data. |
+| report_delivery_recipients | KEEP | The recipients of each delivery. Kept with the delivery log. |
+| report_schedules | KEEP | The report schedules: configuration, kept. |
+| report_designs | KEEP | The saved report designs: configuration, kept. |
+| report_delivery_contacts | KEEP | The company contacts a notice went to, with the address as it was when sent. Kept with the delivery log. |
+| report_shares | KEEP | The public report links and their life. Configuration of access, kept. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -516,6 +522,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
+| mail_attachments | KEEP | The stored file of a queued report mail; goes with its mail_outbox row (a log). |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |

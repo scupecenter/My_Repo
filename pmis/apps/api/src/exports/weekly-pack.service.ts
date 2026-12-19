@@ -89,6 +89,16 @@ export class WeeklyPackService {
     return t;
   }
 
+  /** A plain-text summary of the pack (the headline figures of the dashboard) for the mail text form of a report to a contact (m166). Same rights as the pack. */
+  async summaryText(auth: AuthContext): Promise<{ asOf: string; text: string }> {
+    await this.access.requireRegions('dashboard', 'view');
+    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
+    const p = await this.gather(auth);
+    const kpi = exportRows(p.d).slice(1).filter((r) => ['headline', 'project status', 'final closure'].includes(String(r[0])) && r[3] !== null);
+    const lines = kpi.map((r) => `- ${r[1]} (${r[2]}): ${r[3]}`);
+    return { asOf: p.asOf, text: lines.join('\n') };
+  }
+
   async build(auth: AuthContext, format: PackFormat): Promise<PackResult> {
     await this.precheck(auth, format);
     const p = await this.gather(auth);
