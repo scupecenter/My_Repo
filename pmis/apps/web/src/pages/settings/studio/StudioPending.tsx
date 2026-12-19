@@ -10,7 +10,7 @@ import { undoPlan, type Change, type Struct, type UndoOp } from './studioModel';
 type Cb = { onSuccess: () => void; onError: (e: unknown) => void };
 
 /** Runs the write of an undo through the door the Studio already uses for that edit: the ETag of the version rides in If-Match, the reason and the step-up are asked by the caller. */
-export function runUndo(W: Writes, op: UndoOp, reason: string, cb: Cb) {
+function runUndo(W: Writes, op: UndoOp, reason: string, cb: Cb) {
   switch (op.door) {
     case 'msLight': return W.msLight.mutate({ ...op.body, reason }, cb);
     case 'gateLight': return W.gateLight.mutate({ ...op.body, reason }, cb);
