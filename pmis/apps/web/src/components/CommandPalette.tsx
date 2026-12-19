@@ -12,6 +12,10 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
+import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
+import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
+import { perfSettings, useDebouncedValue } from '@/lib/perf';
+import { useAskGate } from './AskPanel';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -26,15 +30,6 @@ export function siteIdTokens(text: string): string[] | null {
   if (tokens.length < 2 || !tokens.every((t) => SITE_ID_TOKEN.test(t))) return null;
   const unique = tokens.filter((t, i) => tokens.findIndex((x) => x.toUpperCase() === t.toUpperCase()) === i);
   return unique.slice(0, MAX_IDS);
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    const handle = setTimeout(() => setShown(value), ms);
-    return () => clearTimeout(handle);
-  }, [value, ms]);
-  return shown;
 }
 
 /** The title with the matched ranges marked (ranges come from the server, offsets into the raw title). */
@@ -63,7 +58,7 @@ interface Option {
 /** DS-7: one icon per kind of search result (the same concepts the menu and the pages use). */
 const TYPE_ICON: Record<SearchType, Concept> = {
   sites: 'site', registers: 'register', documents: 'document', meetings: 'meeting', people: 'people', contractors: 'contractor', tasks: 'dailyPlan',
-  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link',
+  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link', knowledge: 'handbook',
 };
 const CREATE_ICON: Record<string, Concept> = { site: 'site', status: 'weekly', message: 'message', absence: 'absence' };
 interface Section {
@@ -112,11 +107,17 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const meId = useSession().data?.user?.id;
   const listId = useId();
   const [q, setQ] = useState('');
+  const [shortcutPrefs, setShortcutPrefs] = useState<ShortcutPrefs>(() => loadShortcutPrefs());
+  const [shortcutError, setShortcutError] = useState(false);
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  const savePresence = (p: AskPresencePrefs) => setPresence(saveAskPresence(p));
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
-  const debounced = useDebounced(term, 250);
+  const debounced = useDebouncedValue(term, perfSettings().searchDebounceMs);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
+  const askGate = useAskGate();
+  const askOn = askGate.visible && askGate.experience.command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
 
   const [pages, setPages] = useState<string[]>(loadPages);
@@ -154,8 +155,19 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
       if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
     }
+    if (askOn && term.length >= 2) {
+      sections.push({
+        key: 'ask',
+        heading: t('ask.title'),
+        options: [{
+          testid: 'palette-ask',
+          run: () => go(`/ask?q=${encodeURIComponent(term)}&surface=command_palette`),
+          content: <span className="font-semibold">{t('ask.palette_ask', { question: term })}</span>,
+        }],
+      });
+    }
     const navOption = (i: { key: string; to: string }, prefix = 'palette'): Option => ({ testid: `${prefix}-${i.key}`, run: () => { rememberPage(i.key); go(i.to); }, content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') });
-    const matched = items.filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()));
+    const matched = items.filter((i) => i.key !== 'ask' || askGate.visible).filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()));
     // DS-7: with nothing typed, the pages opened last come first
     if (term === '') {
       const lastPages = pages.map((k) => items.find((i) => i.key === k)).filter((i): i is NonNullable<typeof i> => !!i);
@@ -193,7 +205,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     const claimOps = recordClaimOps(record, meId);
     if (claimOps.includes('claim')) actions.push({ testid: 'palette-claim', run: () => doClaim('claim'), content: t('drawer.claim'), icon: 'holder', badge: t('palette.type_action') });
     if (claimOps.includes('release')) actions.push({ testid: 'palette-release', run: () => doClaim('release'), content: t('drawer.release'), icon: 'holder', badge: t('palette.type_action') });
-    const shown = actions.filter((o) => (typeof o.content === 'string' ? o.content : '').toLowerCase().includes(term.toLowerCase()));
+    if (term.length >= 2) actions.push({
+      testid: 'palette-ask-about',
+      run: () => { window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: term } })); finish(); },
+      content: t('palette.ask_about', { q: term }),
+      icon: 'link',
+      badge: t('palette.type_action'),
+    });
+    const shown = actions.filter((o) => o.testid === 'palette-ask-about' || (typeof o.content === 'string' ? o.content : '').toLowerCase().includes(term.toLowerCase()));
     if (shown.length > 0) sections.push({ key: 'actions', heading: t('palette.actions'), options: shown });
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
@@ -231,11 +250,11 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-4 z-50 mx-auto box-border max-h-[calc(100dvh-2rem)] w-auto max-w-[560px] overflow-x-hidden overflow-y-auto p-3 sm:top-24 sm:max-h-[70vh]" style={{ maxWidth: 'min(560px, calc(100vw - 1.5rem))' }}>
+        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-4 z-50 mx-auto box-border max-h-[calc(100dvh-2rem)] w-auto max-w-[560px] overflow-x-hidden overflow-y-auto p-3 pop sm:top-24 sm:max-h-[70vh]" style={{ maxWidth: 'min(560px, calc(100vw - 1.5rem))' }}>
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
           <div className="flex items-center gap-2">
-          <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
+          <input ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
             aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
             className="input min-w-0 flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
@@ -289,6 +308,60 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
           {term === '' && pages.length > 0 && (
             <div className="px-2 pt-1"><button type="button" className="text-xs text-mute underline" data-testid="palette-clear-pages" onClick={clearPages}>{t('palette.clear_pages')}</button></div>
           )}
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-mute" data-testid="palette-shortcut-settings">
+            <label className="flex items-center gap-1">
+              <input type="checkbox" data-testid="palette-shortcuts-enabled" checked={shortcutPrefs.enabled}
+                onChange={(e) => { const p = { ...shortcutPrefs, enabled: e.target.checked }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+              {t('palette.shortcuts_enabled')}
+            </label>
+            <label className="flex items-center gap-1">{t('palette.shortcut_palette')}
+              <input className="input w-10 px-1 py-0 text-center" data-testid="palette-shortcut-palette-key" maxLength={1} value={shortcutPrefs.paletteKey} dir="ltr"
+                onChange={(e) => { const k = e.target.value.toLowerCase(); if (!validShortcutKey(k)) { setShortcutError(true); return; } setShortcutError(false); const p = { ...shortcutPrefs, paletteKey: k }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+            </label>
+            <label className="flex items-center gap-1">{t('palette.shortcut_ask')}
+              <input className="input w-10 px-1 py-0 text-center" data-testid="palette-shortcut-ask-key" maxLength={1} value={shortcutPrefs.askKey} dir="ltr"
+                onChange={(e) => { const k = e.target.value.toLowerCase(); if (!validShortcutKey(k)) { setShortcutError(true); return; } setShortcutError(false); const p = { ...shortcutPrefs, askKey: k }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+            </label>
+            {shortcutError && <span role="alert" className="text-lateInk" data-testid="palette-shortcut-error">{t('palette.shortcut_invalid')}</span>}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-mute" data-testid="palette-ask-presence">
+            <span className="font-semibold">{t('palette.ask_presence')}</span>
+            <label className="flex items-center gap-1">{t('palette.ask_show')}
+              <select className="input px-1 py-0" data-testid="palette-ask-show" value={presence.show}
+                onChange={(e) => savePresence({ ...presence, show: e.target.value as AskShowMode })}>
+                <option value="full">{t('palette.ask_show_full')}</option>
+                <option value="contextual">{t('palette.ask_show_contextual')}</option>
+                <option value="commands">{t('palette.ask_show_commands')}</option>
+                <option value="hidden">{t('palette.ask_show_hidden')}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">{t('palette.ask_side')}
+              <select className="input px-1 py-0" data-testid="palette-ask-side" value={presence.panelSide}
+                onChange={(e) => savePresence({ ...presence, panelSide: e.target.value as 'end' | 'start' })}>
+                <option value="end">{t('palette.ask_side_end')}</option>
+                <option value="start">{t('palette.ask_side_start')}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">{t('palette.ask_width')}
+              <input type="range" min={360} max={560} step={20} data-testid="palette-ask-width" value={presence.panelWidth}
+                onChange={(e) => savePresence({ ...presence, panelWidth: Number(e.target.value) })} />
+              <span className="mono">{presence.panelWidth}</span>
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" data-testid="palette-ask-mobile" checked={presence.mobileEntry === 'fab'}
+                onChange={(e) => savePresence({ ...presence, mobileEntry: e.target.checked ? 'fab' : 'hidden' })} />
+              {t('palette.ask_mobile_entry')}
+            </label>
+            <span>{t('palette.ask_excluded')}</span>
+            {ASK_SURFACES.map((surface) => (
+              <label key={surface} className="flex items-center gap-1">
+                <input type="checkbox" data-testid={`palette-ask-exclude-${surface}`} checked={presence.excludedSurfaces.includes(surface)}
+                  onChange={(e) => savePresence({ ...presence, excludedSurfaces: e.target.checked ? [...presence.excludedSurfaces, surface] : presence.excludedSurfaces.filter((x) => x !== surface) })} />
+                {t(`ask.surface_${surface}`)}
+              </label>
+            ))}
+          </div>
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>
