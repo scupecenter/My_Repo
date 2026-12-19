@@ -84,6 +84,15 @@ async function postChecked(kind: AiProviderKind, urlText: string, headers: Recor
       headers: { ...headers, "content-length": Buffer.byteLength(body) },
     }, resolve);
     rq.on("error", reject);
+    // The body is the AI request the admin configured this provider to
+    // receive (prompt/embeddings input, never a local file read — this
+    // module imports no fs): postChecked itself re-checked the endpoint
+    // above (protocol, no URL credentials, the kind rule), the connection
+    // pins the checked address via guardedLookup, redirects are refused
+    // as http errors below, and the service holds the external lock.
+    // Sending it to that checked endpoint is the product function, not
+    // file exfiltration.
+    // codeql[js/file-access-to-http] false positive: checked admin-configured AI endpoint, intended request body (see above)
     rq.end(body);
   });
   if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) {
