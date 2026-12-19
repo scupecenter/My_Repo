@@ -15,6 +15,8 @@ export interface OidcDiscovery {
 }
 
 export interface OidcIdentity {
+  /** The issuer that signed the token (an account is bound by issuer and subject). */
+  iss: string;
   sub: string;
   email: string;
   emailVerified: boolean;
@@ -242,7 +244,8 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   // The linking identifier is the `email` claim only (P-L3). preferred_username is a display handle, never an address to link by.
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
   const sub = typeof payload.sub === 'string' ? payload.sub : '';
-  if (!sub || !email || email.length > 254) throw new Error('oidc id_token: identity');
+  const iss = typeof payload.iss === 'string' ? payload.iss : '';
+  if (!sub || !iss || !email || email.length > 254) throw new Error('oidc id_token: identity');
   const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 120) : email.split('@')[0]!;
-  return { sub, email, emailVerified: payload.email_verified === true, mfa, name };
+  return { iss, sub, email, emailVerified: payload.email_verified === true, mfa, name };
 }

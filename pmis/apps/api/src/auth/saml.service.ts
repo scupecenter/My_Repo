@@ -11,9 +11,9 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AuthService, SessionBody } from './auth.service';
 import type { AuthContext } from './auth.types';
-import { StepUpService } from './step-up.service';
 import { LogHmacService } from './log-hmac.service';
 import { RateLimiter } from './rate-limiter';
+import { StepUpService } from './step-up.service';
 import { SamlError, buildSpMetadata, escapeXmlAttr, responseIssuer, verifySamlResponse } from './saml-xml';
 import { SessionService } from './session.service';
 import { inSsoDoor } from './sso-door';
@@ -62,6 +62,9 @@ interface IdpRow {
 
 /** How long a login redirect stays answerable (the user may spend a while at the IdP, MFA included). */
 const REQUEST_TTL_S = 15 * 60;
+/** P-L2 (9203): the public SAML answers (providers, metadata, login start) are rate-limited per IP, as sso-public is. */
+const PUBLIC_LIMIT_PER_IP = 30;
+const PUBLIC_WINDOW_MS = 60_000;
 const EMAIL_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
 const GIVEN_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname';
 const SURNAME_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname';
@@ -90,14 +93,14 @@ export class SamlService {
     private readonly stepUp: StepUpService,
   ) {}
 
-  /** Public routes answer 429 past 60 calls a minute per address (the ACS has its own, tighter, limit). */
-  async publicLimit(kind: string, ip: string | null): Promise<void> {
-    const wait = await this.limiter.hit(`saml:pub:${kind}:${ip ?? 'unknown'}`, 60, 60_000);
-    if (wait) throw problems.rateLimited(wait);
-  }
-
   private invalid(): ProblemException {
     return problems.invalidCredentials();
+  }
+
+  /** P-H2 (9202): a delegation of admin.settings edit does not reach the SAML configuration; the actor is a System Admin and the change asks for a step-up (as SsoService.put does). */
+  private async requireSystemAdmin(auth: AuthContext): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin changes the SAML configuration.' });
+    await this.stepUp.require(auth);
   }
 
   /** The ACS sets the session cookie (the same cookie local sign-in sets). */
@@ -112,10 +115,9 @@ export class SamlService {
     return r[0]!.j;
   }
 
-  /** PUT /settings/integrations/saml/sp: the service-provider row (admin.settings edit). */
+  /** PUT /settings/integrations/saml/sp: the service-provider row (System Admin + step-up, P-H2). */
   async setSp(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    await this.stepUp.require(auth);
+    await this.requireSystemAdmin(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(spPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: SpJson }[]>(Prisma.sql`
@@ -123,10 +125,9 @@ export class SamlService {
     return r[0]!.j;
   }
 
-  /** PUT /settings/integrations/saml/idps/:id — an absent id creates the provider (admin.settings edit). */
+  /** PUT /settings/integrations/saml/idps/:id — an absent id creates the provider (System Admin + step-up, P-H2). */
   async saveIdp(auth: AuthContext, id: string | undefined, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    await this.stepUp.require(auth);
+    await this.requireSystemAdmin(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(idpPutSchema, raw);
     if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
@@ -140,8 +141,7 @@ export class SamlService {
 
   /** PUT /settings/integrations/saml/users/:user_id/link: the admin's explicit "this existing account may link to an identity provider at its next SAML sign-in" (or take it back). An account is never linked by email alone. */
   async allowLink(auth: AuthContext, userId: string, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    await this.stepUp.require(auth);
+    await this.requireSystemAdmin(auth);
     const b = parse(allowLinkSchema, raw);
     if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.notFound();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
@@ -149,10 +149,9 @@ export class SamlService {
     return r[0]!.j;
   }
 
-  /** DELETE /settings/integrations/saml/idps/:id (admin.settings edit; refused while accounts link to it). */
+  /** DELETE /settings/integrations/saml/idps/:id (System Admin + step-up, P-H2; refused while accounts link to it). */
   async deleteIdp(auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    await this.stepUp.require(auth);
+    await this.requireSystemAdmin(auth);
     const b = parse(deleteSchema, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
@@ -160,14 +159,18 @@ export class SamlService {
     return r[0]!.j;
   }
 
-  /** GET /auth/saml/providers: the enabled IdPs for the sign-in page (public; labels only). */
-  async publicProviders() {
+  /** GET /auth/saml/providers: the enabled IdPs for the sign-in page (public; id and label only, P-L2; rate-limited per IP). */
+  async publicProviders(ip: string | null) {
+    const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    if (wait) throw problems.rateLimited(wait);
     const r = await inSsoDoor(this.db, 'saml_login', (tx) => tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT saml_idps_public_json() AS j`);
     return r[0]!.j;
   }
 
-  /** GET /auth/saml/metadata: the SP metadata document (public). */
-  async metadata(): Promise<string> {
+  /** GET /auth/saml/metadata: the SP metadata document (public; rate-limited per IP, P-L2). */
+  async metadata(ip: string | null): Promise<string> {
+    const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    if (wait) throw problems.rateLimited(wait);
     const sp = await this.sp('saml_login');
     if (!sp.entity_id || !sp.acs_url) throw new ProblemException(409, 'invalid_transition', { detail: 'SAML is not configured yet.' });
     return buildSpMetadata(sp.entity_id, sp.acs_url);
@@ -205,7 +208,9 @@ export class SamlService {
    * rather than trusted. No server state is kept for the request: its ID is a signed, expiring token (newRequestId), and
    * its hash is returned so the controller can bind it to this browser with an HttpOnly cookie (login CSRF).
    */
-  async loginUrl(idpId: string): Promise<{ url: string; requestHash: string }> {
+  async loginUrl(idpId: string, ip: string | null): Promise<{ url: string; requestHash: string }> {
+    const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    if (wait) throw problems.rateLimited(wait);
     if (!/^[0-9a-f-]{36}$/i.test(idpId)) throw problems.notFound();
     const sp = await this.sp('saml_login');
     if (!sp.enabled || !sp.entity_id || !sp.acs_url) throw new ProblemException(409, 'invalid_transition', { detail: 'SAML is not enabled.' });

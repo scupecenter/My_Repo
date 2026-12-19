@@ -28,6 +28,8 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const allowLinkBody = z.object({ allowed: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
+
 interface SsoStateJson {
   enabled: boolean;
   issuer_url: string;
@@ -96,6 +98,17 @@ export class SsoService {
     const r = await this.db.tx.$queryRaw<{ j: SsoStateJson }[]>(Prisma.sql`
       SELECT admin_set_sso(${b.enabled}::boolean, ${b.issuer_url}::text, ${b.client_id}::text, ${secretEnc}::text,
         ${b.scopes}::text, ${b.button_en}::text, ${b.button_ar}::text, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/sso/users/:user_id/link: the admin's explicit consent that this existing account links to the OIDC identity at its next SSO sign-in (or takes it back). System Admin + step-up; a System Admin account is never a target. */
+  async allowLink(auth: AuthContext, userId: string, raw: unknown): Promise<Record<string, unknown>> {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(allowLinkBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_allow_oidc_link(${userId}::uuid, ${b.allowed}::boolean, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 }
