@@ -5,6 +5,7 @@ import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, type Api
 import { makeVault } from '../src/integrations/framework/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
+import { signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
 /** 9991 generic Connect framework: vault+rotation, OAuth2+PKCE, connection test, admin activation only. */
 const key = (hex: string) => Buffer.from(hex.repeat(32), 'hex');
@@ -273,5 +274,21 @@ describe('integration framework doors (9991, database)', () => {
       });
       expect(connOff.status).toBe(200);
     }
+  });
+});
+
+describe('inbound webhook signing window (9996)', () => {
+  it('honours the per-source replay window and rejects outside it', () => {
+    const now = 1_800_000_000_000;
+    expect(timestampFresh('1800000000', now, 60)).toBe(true);
+    expect(timestampFresh('1799999900', now, 60)).toBe(false);
+    expect(timestampFresh('1799999900', now, 300)).toBe(true);
+    expect(timestampFresh('1799999900', now, 99999)).toBe(true); // out of range falls back to 300
+    expect(timestampFresh(undefined, now, 60)).toBe(false);
+  });
+  it('signed test body verifies only with the key secret', () => {
+    const sig = `sha256=${signInbound('s3cret', '1800000000', 'nonce-1234', '{"event":"test"}')}`;
+    expect(verifyInbound('s3cret', '1800000000', 'nonce-1234', '{"event":"test"}', sig)).toBe(true);
+    expect(verifyInbound('wrong', '1800000000', 'nonce-1234', '{"event":"test"}', sig)).toBe(false);
   });
 });
