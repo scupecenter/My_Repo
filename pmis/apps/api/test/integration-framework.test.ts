@@ -1,10 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, type Api } from './helpers';
 import { makeVault } from '../src/integrations/framework/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
+import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 import { signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
 /** 9991 generic Connect framework: vault+rotation, OAuth2+PKCE, connection test, admin activation only. */
@@ -103,6 +104,130 @@ describe('generic connection test (9991)', () => {
     expect((await runConnectionTest({ ...base, credential: null })).status).toBe('not_configured');
     expect((await runConnectionTest({ ...base, baseUrl: 'http://provider.example' })).status).toBe('not_configured');
     expect((await runConnectionTest(base, { fetchFn: fetchStatus(500) as never })).status).toBe('provider_error');
+  });
+});
+
+describe('release publishing on released (activation card 11)', () => {
+  // The card itself (base_url/test_path/push_path/notify_on, sealed secret,
+  // test, disable, clear, delete) is proven against the database in the
+  // adoption test below. Here the activated setting is stubbed in, the save
+  // door is counted, and fetch is stubbed, so the publish firing and its
+  // fail-closed behaviour are proven without touching the shared release
+  // setting other parallel suites release through. 8.8.8.8 is a literal
+  // public address, so the real public-address check passes with no DNS
+  // and the stubbed fetch means nothing actually leaves.
+  const SECRET = 'release-publish-secret-0123456789';
+  const realFetch = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = realFetch; });
+
+  type Setting = { enabled: boolean; config: Record<string, unknown>; secret: string | null };
+  const armed: Setting = {
+    enabled: true, secret: SECRET,
+    config: {
+      base_url: 'https://8.8.8.8', test_path: '/health', push_path: '/publish',
+      notify_on: ['release_published'], system_name: 'Release hub',
+    },
+  };
+  const released = {
+    name: 'Wave publish', version_label: 'v-publish', status: 'released',
+    target_date: '2027-01-31', notes: 'notes', reason,
+  };
+
+  function service(setting: Setting) {
+    const svc = new ExternalIntegrationsService({} as never, {} as never, {} as never);
+    const saves: unknown[] = [];
+    const priv = svc as unknown as {
+      setting: (kind: string) => Promise<Setting>;
+      door: (sql: unknown) => Promise<Record<string, unknown>>;
+    };
+    priv.setting = async (kind) => { expect(kind).toBe('release'); return setting; };
+    priv.door = async (sql) => { saves.push(sql); return { saved: true }; };
+    return { svc, saves };
+  }
+
+  function stubFetch(impl: (url: string, init: RequestInit) => Promise<{ ok: boolean; status: number }>) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    globalThis.fetch = (async (url: unknown, init: unknown) => {
+      calls.push({ url: String(url), init: init as RequestInit });
+      return impl(String(url), init as RequestInit);
+    }) as unknown as typeof fetch;
+    return calls;
+  }
+
+  const statusOf = (err: unknown) => (err as { getStatus: () => number }).getStatus();
+  const optsOf = (err: unknown) => JSON.stringify((err as { opts: unknown }).opts);
+
+  it('released publishes to base_url + push_path with the sealed secret as bearer, then saves', async () => {
+    const calls = stubFetch(async () => ({ ok: true, status: 200 }));
+    const { svc, saves } = service(armed);
+    await expect(svc.createRelease(released)).resolves.toEqual({ saved: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://8.8.8.8/publish');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(calls[0]!.init.redirect).toBe('error');
+    expect(calls[0]!.init.headers).toMatchObject({ Authorization: `Bearer ${SECRET}` });
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
+      event_type: 'release_published', id: null, name: 'Wave publish',
+      version_label: 'v-publish', status: 'released', system_name: 'Release hub',
+    });
+    expect(saves).toHaveLength(1);
+    // Updating an existing release to released publishes the same way, with its id.
+    const id = '11111111-1111-4111-8111-111111111111';
+    await svc.updateRelease(id, released);
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(calls[1]!.init.body as string)).toMatchObject({ id, event_type: 'release_published' });
+    expect(saves).toHaveLength(2);
+  });
+
+  it('fail-closed: provider refusal or unreachable keeps the release unsaved and leaks no secret', async () => {
+    const impls: ((url: string, init: RequestInit) => Promise<{ ok: boolean; status: number }>)[] = [
+      async () => ({ ok: false, status: 500 }),
+      async () => { throw new Error(`connect failed ${SECRET}`); },
+    ];
+    for (const impl of impls) {
+      const calls = stubFetch(impl);
+      const { svc, saves } = service(armed);
+      const err = await svc.createRelease(released).catch((e: unknown) => e);
+      expect(statusOf(err)).toBe(422);
+      expect(optsOf(err)).not.toContain(SECRET);
+      expect(calls).toHaveLength(1);
+      expect(saves).toHaveLength(0);
+    }
+  });
+
+  it('fail-closed before any call: private provider address and half-entered card are refused, nothing saved', async () => {
+    const calls = stubFetch(async () => ({ ok: true, status: 200 }));
+    const privateAddr = service({ ...armed, config: { ...armed.config, base_url: 'https://127.0.0.1' } });
+    const err = await privateAddr.svc.createRelease(released).catch((e: unknown) => e);
+    expect(statusOf(err)).toBe(422);
+    expect(optsOf(err)).toContain('refused');
+    expect(optsOf(err)).not.toContain(SECRET);
+    expect(calls).toHaveLength(0);
+    expect(privateAddr.saves).toHaveLength(0);
+
+    const halfEntered = service({ ...armed, secret: null });
+    const err2 = await halfEntered.svc.createRelease(released).catch((e: unknown) => e);
+    expect(statusOf(err2)).toBe(403);
+    expect(calls).toHaveLength(0);
+    expect(halfEntered.saves).toHaveLength(0);
+  });
+
+  it('no external call when internal-only: default card, disabled card, notify_on without release_published, or not released', async () => {
+    const calls = stubFetch(async () => ({ ok: true, status: 200 }));
+    // Enabled by default with nothing entered yet: the internal register still releases.
+    const internal = service({ enabled: true, config: {}, secret: null });
+    await expect(internal.svc.createRelease(released)).resolves.toEqual({ saved: true });
+    const disabled = service({ ...armed, enabled: false });
+    await disabled.svc.createRelease(released);
+    const muted = service({ ...armed, config: { ...armed.config, notify_on: ['task_created'] } });
+    await muted.svc.createRelease(released);
+    const planned = service(armed);
+    await planned.svc.createRelease({ ...released, status: 'planned' });
+    expect(calls).toHaveLength(0);
+    expect(internal.saves).toHaveLength(1);
+    expect(disabled.saves).toHaveLength(1);
+    expect(muted.saves).toHaveLength(1);
+    expect(planned.saves).toHaveLength(1);
   });
 });
 

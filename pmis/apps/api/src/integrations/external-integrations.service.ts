@@ -575,7 +575,9 @@ export class ExternalIntegrationsService {
    * outbound webhooks use. Fail-closed: a provider refusal or failure keeps
    * the release unreleased (nothing is saved), and neither the secret nor the
    * provider body is echoed. Disabled means internal release management
-   * only, with no external call. When notify_on is set it must include
+   * only, with no external call, and so does the enabled-by-default card
+   * before an admin enters an endpoint or a secret; a half-entered card
+   * (only one of base_url/secret) fails closed. When notify_on is set it must include
    * release_published for the external publish to fire. Like e-signature and
    * team chat in this service, the external publish is admin-operated: the
    * setting read enforces the integration right in the database.
@@ -589,6 +591,9 @@ export class ExternalIntegrationsService {
     if (!s.enabled) return;
     const notifyOn = s.config.notify_on as string[] | undefined;
     if (notifyOn && notifyOn.length > 0 && !notifyOn.includes('release_published')) return;
+    // Enabled by default with neither endpoint nor secret is the internal
+    // release register, not an armed external publish.
+    if (!s.secret && typeof s.config.base_url !== 'string') return;
     if (!s.secret || typeof s.config.base_url !== 'string') {
       throw new ProblemException(403, 'action_forbidden', {
         detail: 'Release publishing is on but not fully configured. A System Admin completes it in Settings first.',
