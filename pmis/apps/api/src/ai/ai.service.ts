@@ -304,6 +304,19 @@ export class AiService {
     const governance = normalizeGovernance(body.governance ?? cur.governance);
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
+    // PLAN14-10 activation gate (9981): switching AI on, switching the active provider while on, or
+    // unlocking the external provider while it is active never rides a failed connection test; the
+    // external provider (Claude, ChatGPT or any custom external model) activates only on a current
+    // successful test of the saved endpoint, model and sealed key. Save first, test, then activate.
+    const activating = body.access !== "off" && (cur.access === "off" || cur.provider !== body.provider
+      || (body.provider === "external" && body.external_allowed && !cur.external_allowed));
+    if (activating) {
+      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${body.provider}::text) AS r`);
+      if (state === "failed")
+        throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${body.provider} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
+      if (body.provider === "external" && state !== "ok")
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection)." });
+    }
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
     // provider, a default model or the prompt/agent version needs a passing recorded evaluation
     // run for exactly that candidate fingerprint; otherwise activation is blocked (422).

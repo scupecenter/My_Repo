@@ -207,6 +207,33 @@ describe('clear key and audited connection test (9981)', () => {
     expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
   });
 
+  it('PLAN14-10: a failed connection test never activates, and the external provider needs a current successful test', async () => {
+    // The previous case left the latest local test failed and access on. Switching off is free;
+    // switching back on rides that failed test and is refused until a fresh test passes.
+    expect((await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    const refused = await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)));
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('connection test');
+    // The external provider (Claude/ChatGPT/custom) never activates untested either.
+    const ext = { ...CFG, provider: 'external', external_allowed: true,
+      providers: { local: { ...PROV }, external: { endpoint_url: 'https://api.anthropic.com/v1', models: ['claude-test'], default_model: 'claude-test', timeout_ms: 30000 } } };
+    expect((await put(admin, { ...ext, reason: REASON }, etag(await read(admin)))).status).toBe(422);
+    // Save the local endpoint while off, test it against a fake model server, then activation passes.
+    const fake = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.end('data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n'); });
+    });
+    await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
+    const offFake = { ...OFF, providers: { local: { ...PROV, endpoint_url: url }, external: CFG.providers.external } };
+    expect((await put(admin, { ...offFake, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    expect((await admin.api.call('post', '/settings/ai/test', { provider: 'local' })).status).toBe(200);
+    expect((await put(admin, { ...offFake, access: 'read', reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    await new Promise((r) => fake.close(r));
+    // Restore the plain CFG for the suites below (already on, same provider: no new activation).
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+  });
+
   it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
     const lookupFor = (kind: 'local' | 'external', host: string) => new Promise<unknown>((resolve) => guardedLookup(kind)(host, { all: true }, (err, addr) => resolve(err ? err.message : addr)));
     expect(await lookupFor('external', 'localhost')).toBe('address not allowed');

@@ -40,10 +40,34 @@ BEGIN
   RETURN jsonb_build_object('ok', coalesce(p_ok, false));
 END $$;
 
+-- PLAN14-10 activation gate state: the latest connection-test outcome for one provider, stale
+-- ('none') once the key was replaced or cleared after that test, so a failed test never activates
+-- and an external provider activates only on a current successful test (API side enforces).
+CREATE OR REPLACE FUNCTION ai_connection_test_state(p_provider text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_test_id bigint; v_ok boolean; v_key_id bigint;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
+  END IF;
+  SELECT id, coalesce((after->>'ok')::boolean, false) INTO v_test_id, v_ok
+    FROM public.audit_log
+   WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' AND after->>'provider' = p_provider
+   ORDER BY id DESC LIMIT 1;
+  IF v_test_id IS NULL THEN RETURN 'none'; END IF;
+  SELECT max(id) INTO v_key_id FROM public.audit_log
+   WHERE entity_id = 'ai.config' AND action IN ('ai_key_update', 'ai_key_clear')
+     AND after->>'provider' = p_provider;
+  IF v_key_id IS NOT NULL AND v_key_id > v_test_id THEN RETURN 'none'; END IF;
+  RETURN CASE WHEN v_ok THEN 'ok' ELSE 'failed' END;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['admin_clear_ai_key(text,text)', 'admin_ai_test_audit(text,boolean,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['admin_clear_ai_key(text,text)', 'admin_ai_test_audit(text,boolean,text,integer)', 'ai_connection_test_state(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -51,6 +75,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_clear_ai_key(text, text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION admin_ai_test_audit(text, boolean, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION ai_connection_test_state(text) TO pmis_app;
   END IF;
 END $$;
 
