@@ -89,6 +89,21 @@ describe('trust core', () => {
     for (const p of KEY_PURPOSES) expect(KEY_PURPOSE_STATUSES).toContain(p.status);
   });
 
+  it('card 19: chain anchoring is catalogued once, non-mandatory, and anchors verify in-chain', () => {
+    const anchors = TRUST_EVENTS.filter((e) => e.event_type === 'chain_anchored');
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]!.mandatory).toBe(false);
+    const entry = (n: number, prev: string, ev: string, payload: Record<string, unknown>): EvidenceEntry => {
+      const b = { seq: n, event_type: ev, subject: 'file:doc-1', actor_id: 'u1', source_sha256: null, copy_sha256: null, payload, prev_hash: prev };
+      return { ...b, entry_hash: entryHash(b) };
+    };
+    const e1 = entry(1, GENESIS_HASH, 'signed', { level: 1 });
+    const anchor = entry(2, e1.entry_hash, 'chain_anchored', { anchored_head_hash: e1.entry_hash, checked: 1, anchor_period_days: 1, evidence_retention_days: 3650 });
+    expect(verifyChain([e1, anchor])).toEqual({ ok: true, broken_seq: null });
+    const forged = { ...anchor, payload: { anchored_head_hash: 'f'.repeat(64), checked: 1 } };
+    expect(verifyChain([e1, forged])).toEqual({ ok: false, broken_seq: 2 });
+  });
+
   it('item 23: trust event catalogue is fixed; revocation-class kinds are mandatory', () => {
     expect(TRUST_EVENTS.map((e) => e.notification_kind)).toContain('trust_revoked');
     expect(TRUST_EVENTS.find((e) => e.event_type === 'revoked')!.mandatory).toBe(true);

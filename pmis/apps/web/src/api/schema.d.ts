@@ -42588,6 +42588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/trust-activation/anchor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anchor the verified trust evidence chain head (card 19)
+         * @description 12312. System Admin, step-up, reason. Anchors the verified head hash into the evidence chain once per anchor_period_days from the activation settings (force overrides the period, never the verification: a broken chain is never anchored, reason chain_broken; not yet due answers anchored false, reason not_due, with next_due_at). The anchor payload records evidence_retention_days and retention_until; evidence rows are insert-only. A job may call trust_anchor_chain directly on the same terms.
+         */
+        post: operations["anchorTrustChain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/trust-activation/wipe": {
         parameters: {
             query?: never;
@@ -146053,6 +146073,34 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    anchorTrustChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    force?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The anchor verdict (anchored, or not_due / chain_broken with the chain state). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     wipeTrustActivation: {

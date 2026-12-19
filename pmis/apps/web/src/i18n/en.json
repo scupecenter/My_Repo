@@ -20302,6 +20302,8 @@
   "signoff.trust_activation_save": "Save activation",
   "signoff.trust_activation_test": "Test chain and policy",
   "signoff.trust_activation_test_ok": "Trust chain and policy test passed.",
+  "signoff.trust_activation_anchor": "Anchor evidence chain head now",
+  "signoff.trust_activation_anchor_ok": "Evidence chain head anchored in-chain.",
   "signoff.trust_activation_wipe": "Wipe activation and deactivate",
   "signoff.trust_second_approver": "Second approver id",
   "signoff.trust_exception_days": "Exception days",

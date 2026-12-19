@@ -4699,6 +4699,13 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: false, checks: { chain: true, activated: false, policy_resolved: true }, tested_at: new Date().toISOString() });
   }),
+  http.post(`${B}/settings/trust-activation/anchor`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string; force?: boolean }>(request);
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'invalid' });
+    return HttpResponse.json({ anchor: { anchored: true, seq: 1, entry_hash: 'a'.repeat(64), anchored_head_hash: 'b'.repeat(64), checked: 1, anchor_period_days: 1, evidence_retention_days: 3650 }, reason: b.reason });
+  }),
   http.post(`${B}/settings/trust-activation/wipe`, () => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();

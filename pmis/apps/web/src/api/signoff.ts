@@ -111,6 +111,13 @@ export const useSaveTrustActivation = () => {
 export const useTestTrustActivation = () => useMutation({
   mutationFn: () => api.post<unknown>('/settings/trust-activation/test', { body: {} }),
 });
+export const useAnchorTrustChain = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string; force?: boolean }) => api.post<unknown>('/settings/trust-activation/anchor', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-policy'] }),
+  });
+};
 export const useWipeTrustActivation = () => {
   const qc = useQueryClient();
   return useMutation({

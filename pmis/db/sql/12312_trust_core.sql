@@ -202,7 +202,8 @@ INSERT INTO trust_event_catalog (event_type, notification_kind, mandatory, notif
   ('policy_changed', 'trust_policy_changed', false, true, 'The assurance policy changed; old evidence is not re-judged.'),
   ('verification_failed', 'trust_verification_failed', true, true, 'Independent verification of a frozen copy failed.'),
   ('subject_suspended', 'trust_subject_suspended', true, true, 'A steering subject was suspended by its evidence state.'),
-  ('marked_only', 'trust_marked_only', false, false, 'Assurance-0 uploader declaration (0555); evidence only, no gate.')
+  ('marked_only', 'trust_marked_only', false, false, 'Assurance-0 uploader declaration (0555); evidence only, no gate.'),
+  ('chain_anchored', 'trust_chain_anchored', false, false, 'Periodic anchor of the evidence chain head hash (activation card 19).')
 ON CONFLICT (event_type) DO NOTHING;
 
 -- ---------------------------------------------------------------- item 18: evidence hash chain
@@ -289,11 +290,15 @@ BEGIN
 END $$;
 
 -- Recompute the whole chain in SQL; any tampered row breaks it at its seq.
+-- Card 19 scoping: full detail (broken_seq/checked/head_hash) is System Admin
+-- or job only; any other signed-in actor gets the verdict alone, so the
+-- global chain state never leaks through a document evidence read.
 CREATE OR REPLACE FUNCTION trust_verify_chain() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record; prev text := repeat('0', 64); expect text; n int := 0;
+DECLARE r record; prev text := repeat('0', 64); expect text; n int := 0; full boolean;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  full := public.app_actor_is_system_admin() OR public.app_ctx_get('job_name') IS NOT NULL;
   FOR r IN SELECT * FROM public.trust_evidence_log ORDER BY seq LOOP
     expect := encode(sha256(convert_to(
       r.prev_hash || '|' || r.seq::text || '|' || r.event_type || '|' ||
@@ -301,11 +306,61 @@ BEGIN
       coalesce(r.actor_id::text, '') || '|' || coalesce(r.source_sha256, '') || '|' ||
       coalesce(r.copy_sha256, '') || '|' || r.payload_text, 'UTF8')), 'hex');
     IF r.prev_hash <> prev OR expect <> r.entry_hash THEN
-      RETURN jsonb_build_object('ok', false, 'broken_seq', r.seq, 'checked', n);
+      IF full THEN RETURN jsonb_build_object('ok', false, 'broken_seq', r.seq, 'checked', n); END IF;
+      RETURN jsonb_build_object('ok', false);
     END IF;
     prev := r.entry_hash; n := n + 1;
   END LOOP;
-  RETURN jsonb_build_object('ok', true, 'broken_seq', NULL, 'checked', n, 'head_hash', prev);
+  IF full THEN RETURN jsonb_build_object('ok', true, 'broken_seq', NULL, 'checked', n, 'head_hash', prev); END IF;
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
+-- Card 19 anchoring: the anchor_period_days / evidence_retention_days screen
+-- settings are consumed here, not decorative. System Admin (screen) or a job
+-- anchors the verified head hash into the chain itself once per period
+-- (force overrides the period, never the verification: a broken chain is
+-- never anchored). Retention is insert-only by the guard above; the anchor
+-- payload records the retention bound in force at anchoring time.
+CREATE OR REPLACE FUNCTION trust_anchor_chain(p_force boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE s jsonb; period int; retention int; last_at timestamptz; verdict jsonb; new_seq bigint; new_hash text;
+BEGIN
+  IF NOT public.app_actor_is_system_admin() AND public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION 'trust anchor: System Admin or job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT public.trust_enabled() THEN
+    -- The scheduled job asks daily; while trust is inert it answers quietly
+    -- (no failure alert). A manual System Admin call still gets feature_off.
+    IF public.app_ctx_get('job_name') IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
+      RETURN jsonb_build_object('anchored', false, 'reason', 'feature_off');
+    END IF;
+    PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.'));
+  END IF;
+  s := public.trust_settings_json();
+  period := greatest(coalesce((s ->> 'anchor_period_days')::int, 1), 1);
+  retention := greatest(coalesce((s ->> 'evidence_retention_days')::int, 3650), 365);
+  PERFORM pg_advisory_xact_lock(hashtext('trust_evidence_log'));
+  SELECT max(created_at) INTO last_at FROM public.trust_evidence_log WHERE event_type = 'chain_anchored';
+  IF NOT coalesce(p_force, false) AND last_at IS NOT NULL AND last_at + make_interval(days => period) > now() THEN
+    RETURN jsonb_build_object('anchored', false, 'reason', 'not_due',
+      'last_anchor_at', last_at, 'next_due_at', last_at + make_interval(days => period),
+      'anchor_period_days', period);
+  END IF;
+  verdict := public.trust_verify_chain();
+  IF NOT coalesce((verdict ->> 'ok')::boolean, false) THEN
+    RETURN jsonb_build_object('anchored', false, 'reason', 'chain_broken', 'chain', verdict);
+  END IF;
+  INSERT INTO public.trust_evidence_log (event_type, actor_id, payload)
+  VALUES ('chain_anchored', public.app_actor(), jsonb_build_object(
+    'anchored_head_hash', verdict ->> 'head_hash', 'checked', (verdict ->> 'checked')::int,
+    'anchor_period_days', period, 'evidence_retention_days', retention,
+    'retention_until', (now() + make_interval(days => retention))::text,
+    'forced', coalesce(p_force, false)))
+  RETURNING seq, entry_hash INTO new_seq, new_hash;
+  RETURN jsonb_build_object('anchored', true, 'seq', new_seq, 'entry_hash', new_hash,
+    'anchored_head_hash', verdict ->> 'head_hash', 'checked', (verdict ->> 'checked')::int,
+    'anchor_period_days', period, 'evidence_retention_days', retention,
+    'next_due_at', now() + make_interval(days => period));
 END $$;
 
 -- ---------------------------------------------------------------- item 2: scoped assurance policy
@@ -438,7 +493,14 @@ DECLARE actor uuid := public.app_actor(); pol jsonb; exp_at timestamptz; new_id 
         scope jsonb; second uuid := (p_input ->> 'second_approver_id')::uuid; second_required boolean; st text;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT public.trust_enabled() THEN PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.')); END IF;
+  IF NOT public.trust_enabled() THEN
+    -- The scheduled job asks daily; while trust is inert it answers quietly
+    -- (no failure alert). A manual System Admin call still gets feature_off.
+    IF public.app_ctx_get('job_name') IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
+      RETURN jsonb_build_object('anchored', false, 'reason', 'feature_off');
+    END IF;
+    PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.'));
+  END IF;
   PERFORM public.calc_require_reason(p_input ->> 'reason');
   IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
   IF kind NOT IN ('exception', 'override') THEN PERFORM public.wf_err('validation_failed'); END IF;
@@ -501,7 +563,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE actor uuid := public.app_actor(); e record; st text;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT public.trust_enabled() THEN PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.')); END IF;
+  IF NOT public.trust_enabled() THEN
+    -- The scheduled job asks daily; while trust is inert it answers quietly
+    -- (no failure alert). A manual System Admin call still gets feature_off.
+    IF public.app_ctx_get('job_name') IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
+      RETURN jsonb_build_object('anchored', false, 'reason', 'feature_off');
+    END IF;
+    PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.'));
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
   IF p_decision NOT IN ('approve', 'reject') THEN PERFORM public.wf_err('validation_failed'); END IF;
@@ -554,7 +623,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE actor uuid := public.app_actor(); s record; new_id uuid;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT public.trust_enabled() THEN PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.')); END IF;
+  IF NOT public.trust_enabled() THEN
+    -- The scheduled job asks daily; while trust is inert it answers quietly
+    -- (no failure alert). A manual System Admin call still gets feature_off.
+    IF public.app_ctx_get('job_name') IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
+      RETURN jsonb_build_object('anchored', false, 'reason', 'feature_off');
+    END IF;
+    PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Trust is not activated in Settings.'));
+  END IF;
   PERFORM public.calc_require_reason(p_input ->> 'reason');
   IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
   SELECT * INTO s FROM public.document_signoffs x WHERE x.id = (p_input ->> 'signoff_id')::uuid AND x.event = 'sign';
@@ -643,7 +719,7 @@ BEGIN
     'trust_settings_json()', 'admin_save_trust_settings(jsonb, text, integer)', 'trust_enabled()',
     'trust_actor_authorised(uuid, text, uuid)',
     'trust_key_purposes_list()', 'admin_set_key_purpose_status(text, text, text)',
-    'trust_evidence_guard()', 'trust_evidence_notify()', 'trust_evidence_export(integer)', 'trust_verify_chain()',
+    'trust_evidence_guard()', 'trust_evidence_notify()', 'trust_evidence_export(integer)', 'trust_verify_chain()', 'trust_anchor_chain(boolean)',
     'trust_resolve_policy(jsonb)', 'admin_save_trust_policy(jsonb, text)', 'trust_grant_exception(jsonb)',
     'trust_approve_exception(uuid, text, text)', 'trust_subject_link(jsonb)', 'trust_subject_state(text, uuid, text)'
   ] LOOP
@@ -654,7 +730,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION trust_settings_json(), admin_save_trust_settings(jsonb, text, integer),
       trust_key_purposes_list(), admin_set_key_purpose_status(text, text, text),
-      trust_evidence_export(integer), trust_verify_chain(), trust_resolve_policy(jsonb),
+      trust_evidence_export(integer), trust_verify_chain(), trust_anchor_chain(boolean), trust_resolve_policy(jsonb),
       admin_save_trust_policy(jsonb, text), trust_grant_exception(jsonb),
       trust_approve_exception(uuid, text, text), trust_subject_link(jsonb),
       trust_subject_state(text, uuid, text) TO pmis_app;
@@ -679,3 +755,9 @@ BEGIN
   END LOOP;
   EXECUTE def;
 END $$;
+
+-- Card 19: the periodic anchor rides the daily job (registry switch trust_anchor,
+-- daily, on by default; the SQL door decides due-ness and activation).
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
+  ('trust_anchor', 'Trust evidence chain anchor', 'ترسيخ سلسلة أدلة الثقة', 'daily')
+ON CONFLICT (code) DO NOTHING;

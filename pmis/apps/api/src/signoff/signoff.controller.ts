@@ -91,6 +91,12 @@ export class SignoffController {
     return this.svc.testTrustActivation(auth);
   }
 
+  @Post('settings/trust-activation/anchor')
+  @HttpCode(200)
+  anchorTrustChain(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.anchorTrustChain(auth, body);
+  }
+
   @Post('settings/trust-activation/wipe')
   @HttpCode(200)
   wipeTrustActivation(@Auth() auth: AuthContext, @Body() body: unknown) {

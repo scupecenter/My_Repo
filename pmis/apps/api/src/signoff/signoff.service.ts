@@ -558,18 +558,35 @@ export class SignoffService {
       SELECT admin_save_trust_settings(${JSON.stringify(inert)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     return { activation: rows[0]!.j, wiped: true, deactivated: true };
   }
+  /** POST /settings/trust-activation/anchor: anchor the verified evidence
+   * chain head now (card 19). The period/retention come from the activation
+   * settings; a broken chain is never anchored. Admin + step-up + reason. */
+  async anchorTrustChain(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      force: z.boolean().default(false),
+    }).strict(), raw);
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT trust_anchor_chain(${b.force}::boolean) AS j`);
+    return { anchor: rows[0]!.j, reason: b.reason };
+  }
   /** Live test: chain verification + effective policy + activation state, server-side. */
   async testTrustActivation(auth: AuthContext) {
     await this.requireSystemAdmin();
     const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     const policy = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy('{}'::jsonb) AS j`);
     const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`);
+    const anchor = await this.door.queryRows<Record<string, unknown>[]>(Prisma.sql`
+      SELECT seq::text AS seq, payload, created_at FROM trust_evidence_log
+      WHERE event_type = 'chain_anchored' ORDER BY seq DESC LIMIT 1`);
     const chainOk = (chain[0]?.j as { ok?: unknown })?.ok === true;
     const enabled = (activation[0]?.j as { enabled?: unknown })?.enabled === true;
     return {
       ok: chainOk && enabled,
       checks: { chain: chainOk, activated: enabled, policy_resolved: policy[0]?.j != null },
-      chain: chain[0]?.j ?? null, policy: policy[0]?.j ?? null,
+      chain: chain[0]?.j ?? null, anchor: anchor[0] ?? null, policy: policy[0]?.j ?? null,
       activation: activation[0]?.j ?? null, tested_at: new Date().toISOString(),
     };
   }

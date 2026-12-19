@@ -244,4 +244,5 @@ export const TRUST_EVENTS: TrustEventKind[] = [
   { event_type: 'policy_changed', notification_kind: 'trust_policy_changed', mandatory: false },
   { event_type: 'verification_failed', notification_kind: 'trust_verification_failed', mandatory: true },
   { event_type: 'subject_suspended', notification_kind: 'trust_subject_suspended', mandatory: true },
+  { event_type: 'chain_anchored', notification_kind: 'trust_chain_anchored', mandatory: false },
 ];

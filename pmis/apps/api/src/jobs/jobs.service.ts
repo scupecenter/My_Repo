@@ -60,6 +60,8 @@ export interface DailyJobResult {
   aiVisualExpired?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
+  /** 12312 (card 19): 1 when this run anchored the trust evidence chain head (anchor_period_days due). */
+  trustAnchored?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -207,6 +209,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const anchored = await this.trustAnchor();
+        if (anchored > 0) result.trustAnchored = anchored;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -593,6 +597,34 @@ Open the app or reply to this email to answer.
       this.log.warn('ai retention sweep failed');
       await this.syslog.write('error', 'ai retention sweep failed', {});
       return 0;
+    }
+    return n;
+  }
+
+
+  /**
+   * 12312 (card 19): the periodic trust evidence anchor. The daily pass asks the SQL door
+   * trust_anchor_chain(false) under the signed job context (job_name trust_anchor, registry
+   * switch of the same code); the door itself decides due-ness from anchor_period_days,
+   * never anchors a broken chain, and answers feature_off quietly while trust is not
+   * activated, so an inert installation writes no failure alert. Returns 1 when anchored.
+   */
+  private async trustAnchor(): Promise<number> {
+    if (!(await this.jobEnabled('trust_anchor'))) return 0;
+    let reason: string | undefined;
+    const n = await this.runs.run('trust_anchor', async (tx) => {
+      const r = (await tx.$queryRaw<{ r: { anchored?: boolean; reason?: string } }[]>`SELECT trust_anchor_chain(false) AS r`)[0]?.r;
+      reason = r?.reason;
+      return r?.anchored ? 1 : 0;
+    });
+    if (n === null) {
+      this.log.warn('trust anchor failed');
+      await this.syslog.write('error', 'trust anchor failed', {});
+      return 0;
+    }
+    if (reason === 'chain_broken') {
+      this.log.warn('trust anchor skipped: evidence chain broken');
+      await this.syslog.write('error', 'trust anchor skipped: evidence chain broken', {});
     }
     return n;
   }

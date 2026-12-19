@@ -20436,6 +20436,8 @@
   "signoff.trust_activation_save": "حفظ التفعيل",
   "signoff.trust_activation_test": "اختبار السلسلة والسياسة",
   "signoff.trust_activation_test_ok": "نجح اختبار سلسلة الثقة والسياسة.",
+  "signoff.trust_activation_anchor": "تثبيت رأس سلسلة الأدلة الآن",
+  "signoff.trust_activation_anchor_ok": "ثُبّت رأس سلسلة الأدلة داخل السلسلة.",
   "signoff.trust_activation_wipe": "مسح التفعيل وإيقافه",
   "signoff.trust_second_approver": "معرف المعتمد الثاني",
   "signoff.trust_exception_days": "أيام الاستثناء",

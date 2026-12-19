@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useGrantTrustException, useKeyPurposes, useSaveTrustActivation, useSaveTrustPolicy, useSetKeyPurposeStatus, useSetSignoffSetting, useSignoffSetting, useTestTrustActivation, useTrustPolicy, useWipeTrustActivation, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
+import { useGrantTrustException, useKeyPurposes, useSaveTrustActivation, useSaveTrustPolicy, useSetKeyPurposeStatus, useSetSignoffSetting, useSignoffSetting, useAnchorTrustChain, useTestTrustActivation, useTrustPolicy, useWipeTrustActivation, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -25,6 +25,7 @@ export function SignoffSettings() {
   const setPurpose = useSetKeyPurposeStatus();
   const saveActivation = useSaveTrustActivation();
   const testActivation = useTestTrustActivation();
+  const anchorActivation = useAnchorTrustChain();
   const wipeActivation = useWipeTrustActivation();
   const [policyEnabled, setPolicyEnabled] = useState(true);
   const [allowException, setAllowException] = useState(true);
@@ -156,13 +157,16 @@ export function SignoffSettings() {
             <button type="button" className="btn" data-testid="trust-activation-test" disabled={testActivation.isPending}
               onClick={() => testActivation.mutate(undefined, { onSuccess: () => toast(t('signoff.trust_activation_test_ok')) })}>
               {t('signoff.trust_activation_test')}</button>
+            <button type="button" className="btn" data-testid="trust-activation-anchor" disabled={anchorActivation.isPending || policyReason.trim().length < 3}
+              onClick={() => anchorActivation.mutate({ reason: policyReason.trim() }, { onSuccess: () => toast(t('signoff.trust_activation_anchor_ok')) })}>
+              {t('signoff.trust_activation_anchor')}</button>
             <button type="button" className="btn" data-testid="trust-activation-wipe" disabled={wipeActivation.isPending || policyReason.trim().length < 3}
               onClick={() => wipeActivation.mutate({ reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
               {t('signoff.trust_activation_wipe')}</button>
           </div>
-          {(saveActivation.isError || testActivation.isError || wipeActivation.isError) && (
+          {(saveActivation.isError || testActivation.isError || anchorActivation.isError || wipeActivation.isError) && (
             <p className="text-sm text-lateInk" role="alert" data-testid="trust-activation-error">
-              {errText((saveActivation.error || testActivation.error || wipeActivation.error) as ApiError, t)}</p>
+              {errText((saveActivation.error || testActivation.error || anchorActivation.error || wipeActivation.error) as ApiError, t)}</p>
           )}
         </div>
         {purposes.data && purposes.data.key_purposes.length > 0 && (

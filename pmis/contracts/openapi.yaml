@@ -60121,7 +60121,9 @@ paths:
       description: |
         Returns the hash-chained trust evidence entries of one document (by kind and
         reference) together with the whole-chain verification verdict, so a reader can
-        prove the evidence was not altered after it was recorded.
+        prove the evidence was not altered after it was recorded. Card 19: the verdict
+        is scoped — a non-admin reader gets ok alone; broken_seq, checked and head_hash
+        are System Admin or job only.
       x-db-path: trust_verify_chain
       parameters:
         - { name: kind, in: query, required: true, schema: { type: string, enum: [file, generated] } }
@@ -60259,6 +60261,23 @@ paths:
         '200': { description: 'The chain, policy and activation verdicts with the server test time.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/trust-activation/anchor:
+    post:
+      tags: [documents]
+      operationId: anchorTrustChain
+      summary: Anchor the verified trust evidence chain head (card 19)
+      description: '12312. System Admin, step-up, reason. Anchors the verified head hash into the evidence chain once per anchor_period_days from the activation settings (force overrides the period, never the verification: a broken chain is never anchored, reason chain_broken; not yet due answers anchored false, reason not_due, with next_due_at). The anchor payload records evidence_retention_days and retention_until; evidence rows are insert-only. A job may call trust_anchor_chain directly on the same terms.'
+      x-db-path: trust_anchor_chain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, force: { type: boolean } } }
+      responses:
+        '200': { description: 'The anchor verdict (anchored, or not_due / chain_broken with the chain state).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/trust-activation/wipe:
     post:
       tags: [documents]
