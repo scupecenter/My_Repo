@@ -90,6 +90,26 @@ describe('PMO assignment in the system (12431)', () => {
     const recordId = trip.body.site_requests[0].record_id as string;
     const base = `/field-trips/assignment/${recordId}`;
 
+    // One register, two perspectives, no leakage: an outsider with no PMO
+    // position and no permits_hse region view reads neither the record nor
+    // the central hub; the plan engineer reads their own record.
+    const outsider: Actor = await actor(app, db, { regions: [R], modules: null });
+    expect((await outsider.api.call('get', base)).status).toBe(403);
+    expect((await outsider.api.call('get', '/field-trips/assignment-hub')).status).toBe(403);
+    expect((await engineer.api.call('get', base)).status).toBe(200);
+    // Born closed / direct link-field edits are refused in the database:
+    // PMO alone closes, and the unified link is door-written only.
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, 2,
+         '{"request_kind": "assignment_letter", "assignment_state": "closed"}'::jsonb, $3, now())`,
+      [site.id, R, outsider.user.id],
+    )).rejects.toThrow();
+    await expect(db.query(
+      `UPDATE register_records SET data = data || '{"pmo_request_id": "00000000-0000-4000-8000-000000000099"}'::jsonb
+       WHERE id = $1`, [recordId],
+    )).rejects.toThrow();
+
     const got = await pmo.api.call('get', base);
     expect(got.status).toBe(200);
     expect(got.body.state).toBe('requested');

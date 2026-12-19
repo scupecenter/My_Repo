@@ -67,3 +67,21 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   and `unified_request`. Guarded no-op on a tree without `pmo_requests` yet;
   fully live in the merge sequence (#1399 before #3039) and on fresh install
   (12528 sorts after 12527).
+
+- Read perspective (audit fix, same carrier): one register, two perspectives,
+  no project leakage. The central PMO perspective is the agreed
+  issuer/executor positions; the project perspective is the record's own
+  people (requester, plan engineer, chosen executor, issuer/closer) or a
+  `permits_hse` viewer of the record's region. `pmo_assignment_json`,
+  `pmo_assignment_plan_json`, `pmo_assignment_link_json` and the Assignment
+  Hub counters/items all enforce it in the database (these SECURITY DEFINER
+  readings bypass `register_records` RLS); everyone else is refused (403).
+  The assignment record is born `requested` through the plan/link doors,
+  never born issued/closed, and the link fields (`pmo_request_id`,
+  `project_id`, `pmo_request_state`) are door-written only, so no direct
+  register create/edit can move or close the unified request. A signed copy
+  uploaded by a non-issuer only marks the record `uploaded`; PMO (issuer)
+  alone closes. A vehicle booking linked to a unified vehicle request must
+  belong to that request's site and project, and completes it only with a
+  vehicle actually allocated by the PMO Car Dispatcher; the fleet report's
+  booked days carry the same region filter as its by-project totals.

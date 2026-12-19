@@ -30122,12 +30122,14 @@ paths:
         The assignment lives in the system on the Site Requests record (request_kind assignment_letter): PMO chooses the
         executor from its agreed positions (settings `pmo.assignment.settings`), the chosen executor drafts in the system,
         PMO issues/uploads the assignment in the system and closes the request. The printed letter is a copy only.
-        `x-db-path`: `pmo_assignment_json(uuid)`.
+        Read by the agreed PMO issuer/executor positions, the record's own people, or a permits_hse viewer of its
+        region only (403 otherwise; no project leakage). `x-db-path`: `pmo_assignment_json(uuid)`.
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: The assignment state with settings and eligible executors.}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
   /field-trips/assignment/{record_id}/choose-executor:
     post:

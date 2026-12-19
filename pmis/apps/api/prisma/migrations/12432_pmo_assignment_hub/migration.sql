@@ -98,9 +98,31 @@ DECLARE
   sla int := coalesce((hub ->> 'sla_hours')::int, 24);
   esc int := coalesce((hub ->> 'escalation_hours')::int, 48);
   fleet jsonb;
+  v_actor uuid := public.app_actor();
+  v_codes text[];
+  v_central boolean;
+  v_regions int[];
 BEGIN
   IF coalesce((hub ->> 'enabled')::boolean, true) IS NOT TRUE THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The Assignment Hub is switched off in the settings.'));
+  END IF;
+  -- One register, two perspectives, no project leakage: agreed PMO
+  -- issuer/executor positions read the central inbox; anyone else reads
+  -- only their permits_hse regions (NULL = every region, PMO/admin), in
+  -- the counters and the items alike. No perspective at all is refused.
+  IF v_actor IS NULL AND NOT public.app_is_seeding() THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The Assignment Hub is read by PMO or a viewer of its regions only.'));
+  END IF;
+  SELECT array_agg(x) INTO v_codes FROM jsonb_array_elements_text(
+    coalesce(cfg -> 'issuer_position_codes', '[]'::jsonb)
+    || coalesce(cfg -> 'executor_position_codes', '[]'::jsonb)) x;
+  v_central := public.app_is_seeding()
+    OR public.pmo_position_codes(v_actor) && coalesce(v_codes, ARRAY[]::text[]);
+  v_regions := public.app_actor_region_filter('permits_hse', 'view');
+  IF NOT v_central AND v_regions IS NOT NULL AND cardinality(v_regions) = 0 THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The Assignment Hub is read by PMO or a viewer of its regions only.'));
   END IF;
   fleet := public.fleet_pmo_report(NULL, NULL);
   RETURN jsonb_build_object(
@@ -128,6 +150,7 @@ BEGIN
             FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records
                   WHERE register_key = 'permits_hse' AND state <> 'voided'
                     AND data ->> 'request_kind' = 'assignment_letter'
+                    AND (v_central OR v_regions IS NULL OR region_id = ANY (v_regions))
                   ORDER BY entity_id, version_no DESC) x) y),
     'items', coalesce((
       SELECT jsonb_agg(item ORDER BY (item ->> 'state') = 'closed', item ->> 'from_date', item ->> 'created_at')
@@ -174,6 +197,7 @@ BEGIN
         FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records
               WHERE register_key = 'permits_hse' AND state <> 'voided'
                 AND data ->> 'request_kind' = 'assignment_letter'
+                AND (v_central OR v_regions IS NULL OR region_id = ANY (v_regions))
               ORDER BY entity_id, version_no DESC) x
         LEFT JOIN public.sites s ON s.id = x.site_id
         LEFT JOIN public.projects p ON p.id = s.project_id

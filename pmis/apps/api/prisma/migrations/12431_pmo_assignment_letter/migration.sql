@@ -107,6 +107,37 @@ BEGIN
   RETURN r;
 END $$;
 
+-- One register, two perspectives, no project leakage: the central PMO
+-- perspective is the agreed issuer/executor positions; the project
+-- perspective is the record's own people (requester, plan engineer, chosen
+-- executor, issuer/closer) or a permits_hse viewer of the record's region
+-- (app_actor_region_filter: NULL = every region, PMO/admin). Everyone else
+-- is refused in the database door, not only on the screen, because these
+-- SECURITY DEFINER readings bypass register_records RLS.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_can_read(r public.register_records) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); cfg jsonb := public.pmo_assignment_settings();
+        regions int[]; codes text[];
+BEGIN
+  IF public.app_is_seeding() THEN RETURN true; END IF;
+  IF actor IS NULL THEN RETURN false; END IF;
+  IF actor IN (r.created_by,
+               nullif(r.data ->> 'engineer_user_id', '')::uuid,
+               nullif(r.data ->> 'assignment_executor_user_id', '')::uuid,
+               nullif(r.data ->> 'assignment_issued_by_user_id', '')::uuid,
+               nullif(r.data ->> 'assignment_closed_by_user_id', '')::uuid) THEN
+    RETURN true;
+  END IF;
+  SELECT array_agg(x) INTO codes FROM jsonb_array_elements_text(
+    coalesce(cfg -> 'issuer_position_codes', '[]'::jsonb)
+    || coalesce(cfg -> 'executor_position_codes', '[]'::jsonb)) x;
+  IF public.pmo_position_codes(actor) && coalesce(codes, ARRAY[]::text[]) THEN
+    RETURN true;
+  END IF;
+  regions := public.app_actor_region_filter('permits_hse', 'view');
+  RETURN regions IS NULL OR (r.region_id IS NOT NULL AND r.region_id = ANY (regions));
+END $$;
+
 CREATE OR REPLACE FUNCTION public.pmo_assignment_write(p_record uuid, p_patch jsonb, p_action text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.register_records%ROWTYPE; nd jsonb;
@@ -126,6 +157,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE r public.register_records%ROWTYPE; cfg jsonb := public.pmo_assignment_settings();
 BEGIN
   r := public.pmo_assignment_booking(p_record);
+  IF NOT public.pmo_assignment_can_read(r) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment is read by PMO, its own people, or a viewer of its region only.'));
+  END IF;
   RETURN jsonb_build_object(
     'record_id', r.id, 'entity_id', r.entity_id,
     'state', coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested'),
@@ -167,6 +202,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE r public.register_records%ROWTYPE; trip text; veh jsonb; adv jsonb; asg jsonb;
 BEGIN
   r := public.pmo_assignment_booking(p_record);
+  IF NOT public.pmo_assignment_can_read(r) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment is read by PMO, its own people, or a viewer of its region only.'));
+  END IF;
   trip := r.data ->> 'field_trip_ref';
   SELECT jsonb_build_object('exists', true, 'record_id', x.id, 'complete', x.state = 'approved')
     INTO veh FROM (SELECT DISTINCT ON (entity_id) * FROM public.register_records
@@ -358,7 +397,13 @@ BEGIN
           'assignment_uploaded_by_user_id', public.app_actor()::text),
         updated_at = now()
     WHERE id = r.id;
-    IF coalesce((public.pmo_assignment_settings() ->> 'auto_close_on_issue_upload')::boolean, true) THEN
+    -- PMO alone closes: a signed copy uploaded by anyone else only marks the
+    -- record uploaded; the issuer's upload (or the issuer close door) closes.
+    IF coalesce((public.pmo_assignment_settings() ->> 'auto_close_on_issue_upload')::boolean, true)
+       AND public.pmo_position_codes(public.app_actor()) && coalesce(
+             (SELECT array_agg(x) FROM jsonb_array_elements_text(
+                public.pmo_assignment_settings() -> 'issuer_position_codes') x),
+             ARRAY[]::text[]) THEN
       PERFORM public.pmo_assignment_auto_close(r.id, public.app_actor());
     END IF;
   END IF;
@@ -376,7 +421,10 @@ BEGIN
   IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
   FOREACH k IN ARRAY ARRAY['assignment_state','assignment_executor_user_id','assignment_executor_position',
     'assignment_draft_text','assignment_issued_by_user_id','assignment_issued_at','assignment_uploaded_at',
-    'assignment_closed_by_user_id','assignment_closed_at','assignment_stamp','assignment_returned_to_plan_at'] LOOP
+    'assignment_uploaded_by_user_id','assignment_auto_closed','assignment_chosen_by_user_id',
+    'assignment_chosen_at','assignment_draft_at',
+    'assignment_closed_by_user_id','assignment_closed_at','assignment_stamp','assignment_returned_to_plan_at',
+    'pmo_request_id','project_id','pmo_request_state'] LOOP
     IF (OLD.data -> k) IS DISTINCT FROM (NEW.data -> k) THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
         'The PMO assignment changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
@@ -388,6 +436,64 @@ DROP TRIGGER IF EXISTS a_pmo_assignment_guard ON public.register_records;
 CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE OF data ON public.register_records
   FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
   EXECUTE FUNCTION public.pmo_assignment_guard();
+
+-- A record is born requested through the plan/link doors, never born issued
+-- or closed: an INSERT carrying a door-written state, stamp or closer would
+-- otherwise move/close the unified request (12528 sync) with no PMO act.
+-- Linking at birth (pmo_request_id) is the link door / sync trigger /
+-- backfill / an issuer only, never a direct register create.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_insert_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE prev public.register_records%ROWTYPE;
+BEGIN
+  IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN
+    RETURN NEW;
+  END IF;
+  -- A new version of the same entity carrying the same door-written state
+  -- and link as its predecessor is versioning, not a birth.
+  SELECT * INTO prev FROM public.register_records
+  WHERE entity_id = NEW.entity_id AND register_key = 'permits_hse'
+    AND data ->> 'request_kind' = 'assignment_letter'
+  ORDER BY version_no DESC LIMIT 1;
+  IF FOUND
+     AND coalesce(nullif(prev.data ->> 'assignment_state', ''), 'requested')
+         = coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested')
+     AND nullif(prev.data ->> 'pmo_request_id', '')
+         IS NOT DISTINCT FROM nullif(NEW.data ->> 'pmo_request_id', '')
+     AND (prev.data -> 'assignment_stamp') IS NOT DISTINCT FROM (NEW.data -> 'assignment_stamp')
+     AND nullif(prev.data ->> 'assignment_issued_by_user_id', '')
+         IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_issued_by_user_id', '')
+     AND nullif(prev.data ->> 'assignment_closed_by_user_id', '')
+         IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_closed_by_user_id', '')
+     AND nullif(prev.data ->> 'assignment_returned_to_plan_at', '')
+         IS NOT DISTINCT FROM nullif(NEW.data ->> 'assignment_returned_to_plan_at', '') THEN
+    RETURN NEW;
+  END IF;
+  IF coalesce(nullif(NEW.data ->> 'assignment_state', ''), 'requested')
+       NOT IN ('requested', 'drafting')
+     OR NEW.data ? 'assignment_stamp'
+     OR nullif(NEW.data ->> 'assignment_issued_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_closed_by_user_id', '') IS NOT NULL
+     OR nullif(NEW.data ->> 'assignment_returned_to_plan_at', '') IS NOT NULL THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment is born requested and changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
+  END IF;
+  IF nullif(NEW.data ->> 'pmo_request_id', '') IS NOT NULL
+     AND pg_trigger_depth() = 0
+     AND coalesce(current_setting('pmo.assignment_link_backfill', true), '') <> '1'
+     AND NOT (public.pmo_position_codes(public.app_actor()) && coalesce(
+            (SELECT array_agg(x) FROM jsonb_array_elements_text(
+               public.pmo_assignment_settings() -> 'issuer_position_codes') x),
+            ARRAY[]::text[])) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The unified PMO request is linked to the one Assignment Hub record only through the PMO link door.'));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS a_pmo_assignment_insert_guard ON public.register_records;
+CREATE TRIGGER a_pmo_assignment_insert_guard BEFORE INSERT ON public.register_records
+  FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
+  EXECUTE FUNCTION public.pmo_assignment_insert_guard();
 
 -- 7. The plan-row dots (0825, patched in place like 1077): the assignment dot is green when
 --    PMO has issued, stamped, uploaded and closed it - returned to the site plan executed
@@ -430,7 +536,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_assignment_require(text)','pmo_assignment_booking(uuid)',
     'pmo_assignment_write(uuid, jsonb, text)','pmo_assignment_auto_close(uuid, uuid)',
-    'pmo_assignment_uploaded()','pmo_assignment_guard()'] LOOP
+    'pmo_assignment_uploaded()','pmo_assignment_guard()','pmo_assignment_insert_guard()',
+    'pmo_assignment_can_read(public.register_records)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
 END $$;

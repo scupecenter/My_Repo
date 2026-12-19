@@ -109,12 +109,38 @@ BEGIN
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
+  -- A booking linked to a unified vehicle request belongs to that request's
+  -- site and project: a cross-site or cross-project link is refused, never
+  -- completed against another project's plan. Guarded for carriers without
+  -- the request register.
+  IF NEW.record_type = 'booking'
+     AND nullif(NEW.data ->> 'pmo_request_id', '') IS NOT NULL
+     AND to_regclass('public.pmo_requests') IS NOT NULL THEN
+    DECLARE req jsonb;
+    BEGIN
+      EXECUTE 'SELECT to_jsonb(r) FROM public.pmo_requests r WHERE id = $1 AND kind = ''vehicle'''
+        INTO req USING (NEW.data ->> 'pmo_request_id')::uuid;
+      IF req IS NOT NULL AND (
+           (nullif(req ->> 'site_id', '') IS NOT NULL
+            AND nullif(NEW.data ->> 'site_id', '') IS NOT NULL
+            AND NEW.data ->> 'site_id' <> req ->> 'site_id')
+        OR (nullif(req ->> 'project_id', '') IS NOT NULL
+            AND nullif(NEW.data ->> 'project_id', '') IS NOT NULL
+            AND NEW.data ->> 'project_id' <> req ->> 'project_id')) THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+          public.reg_err_item('/data/pmo_request_id', 'project_mismatch',
+            'The vehicle booking belongs to the site and project of its PMO request: no cross-project completion.')));
+      END IF;
+    END;
+  END IF;
   -- The dispatcher's act closes the unified vehicle request by itself: allocating
   -- the vehicle (reserved / on trip) completes the PMO request that opened this
   -- booking (12527), so the plan reflects at once. Guarded for carriers without
-  -- the request register, and only for a FLEET_DISPATCHER actor.
+  -- the request register, only for a FLEET_DISPATCHER actor, and only with a
+  -- vehicle actually allocated.
   IF NEW.record_type = 'booking'
      AND coalesce(NEW.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
+     AND nullif(NEW.data ->> 'vehicle_id', '') IS NOT NULL
      AND nullif(NEW.data ->> 'pmo_request_id', '') IS NOT NULL
      AND to_regclass('public.pmo_requests') IS NOT NULL
      AND to_regprocedure('public.pmo_request_transition(uuid,text,text,text)') IS NOT NULL
@@ -173,10 +199,15 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to', 'invalid', 'from and to are dates, and to is not before from.')));
   END IF;
   SELECT count(*) INTO vehicles FROM public.fa_latest('car_dispatcher') v WHERE v.record_type = 'vehicle';
+  -- Booked days are project-derived, so the same region filter as
+  -- by_project/overdue/expenses applies: no other project's days in totals.
   SELECT coalesce(sum(least((b.data ->> 'to_date')::date, t) - greatest((b.data ->> 'from_date')::date, f) + 1), 0)
     INTO booked_days
   FROM public.fa_latest('car_dispatcher') b
+  LEFT JOIN public.sites s ON s.id::text = b.data ->> 'site_id'
+  LEFT JOIN public.projects p ON p.id = coalesce(nullif(b.data ->> 'project_id', '')::uuid, s.project_id)
   WHERE b.record_type = 'booking'
+    AND (regions IS NULL OR coalesce(p.region_id, s.region_id, b.region_id) = ANY (regions))
     AND coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip', 'returned')
     AND (b.data ->> 'from_date')::date <= t AND (b.data ->> 'to_date')::date >= f;
   RETURN jsonb_build_object(

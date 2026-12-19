@@ -197,6 +197,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE r public.register_records%ROWTYPE; req jsonb;
 BEGIN
   r := public.pmo_assignment_booking(p_record);
+  IF NOT public.pmo_assignment_can_read(r) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'The PMO assignment is read by PMO, its own people, or a viewer of its region only.'));
+  END IF;
   IF nullif(r.data ->> 'pmo_request_id', '') IS NOT NULL
      AND to_regclass('public.pmo_requests') IS NOT NULL THEN
     EXECUTE 'SELECT jsonb_build_object(''id'', id, ''state'', state, ''project_id'', project_id,'

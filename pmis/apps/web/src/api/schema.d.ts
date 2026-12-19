@@ -21846,7 +21846,8 @@ export interface paths {
          * @description The assignment lives in the system on the Site Requests record (request_kind assignment_letter): PMO chooses the
          *     executor from its agreed positions (settings `pmo.assignment.settings`), the chosen executor drafts in the system,
          *     PMO issues/uploads the assignment in the system and closes the request. The printed letter is a copy only.
-         *     `x-db-path`: `pmo_assignment_json(uuid)`.
+         *     Read by the agreed PMO issuer/executor positions, the record's own people, or a permits_hse viewer of its
+         *     region only (403 otherwise; no project leakage). `x-db-path`: `pmo_assignment_json(uuid)`.
          */
         get: operations["getPmoAssignment"];
         put?: never;
@@ -109953,6 +109954,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
