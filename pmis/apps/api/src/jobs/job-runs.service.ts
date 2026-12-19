@@ -89,6 +89,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** Runs one scheduled pass through the registry gate (the one gate in job-gate.ts), for loop services that reach the database through DbDoorService instead of injecting DbService itself. */
+  gatedPass(code: JobRegistryCode, pass: () => Promise<unknown>): Promise<void> {
+    return gated(this.db, code, pass);
+  }
+
   /** Marks the job's transaction: its audit rows carry via = job and the job name. */
   async context(tx: Tx, name: string): Promise<void> {
     await applyContext(tx, jobContext(name));
