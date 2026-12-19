@@ -187,6 +187,7 @@ migrations are documented exceptions below, not renames.
 | 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
 | 9949 | offline_conflict_inbox | main |
 | 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
+| 10121 | report_intelligence_core | #3949 |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
@@ -376,3 +377,4 @@ historical exceptions so the gate can run on any tree.
 | 9491 | pmo_unification_field_registers | #1577 (PMO register unification, Master decision 397, field registers and forms register; renumbered from 12620 on 2026-12-19 because lexicographic order replayed 12620 before 1496_field_forms and the guard silently skipped the linkage columns on a fresh database; 9491 sorts after 1496/9432/9487/9490, before 9496/9506; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 9997 | report_intelligence_registry_guard | #3949 (registry declaration for reports.intelligence seeded by 10121; 10121 replays before 9639 in lexical order) |

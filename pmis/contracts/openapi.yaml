@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10121 (2026-12-12): report intelligence core (migration 10121, mirror `db/sql/10121_report_intelligence_core.sql`; registry guard 9997). Additive. Computed portfolio/project health inputs, EVM and forecasting; the health score is read from the dashboard rollup, never recomputed. New paths: `GET`/`PUT /reports/intelligence/settings`, `POST /reports/intelligence/compute`, `GET /reports/intelligence/snapshot`, `GET /reports/intelligence/portfolio/{id}`.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
@@ -2459,6 +2460,64 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/intelligence/settings:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligenceSettings
+      summary: Report intelligence settings (0.15.10121)
+      description: 0.15.10121. The intelligence-core settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportIntelligenceSettings
+      summary: Save report intelligence settings (0.15.10121)
+      description: 0.15.10121. Guarded update with a reason and If-Match, enforced in the database.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/intelligence/compute:
+    post:
+      tags: [reports]
+      operationId: computeReportIntelligence
+      summary: Compute a report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. Computes and stores one snapshot for a scope (all, portfolio, project or site); the health score is read from the dashboard rollup, never recomputed.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/intelligence/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligenceSnapshot
+      summary: Latest report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. The latest stored snapshot for a scope.
+      parameters:
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 80}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/intelligence/portfolio/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportIntelligencePortfolio
+      summary: Portfolio section of the report intelligence snapshot (0.15.10121)
+      description: 0.15.10121. The portfolio section of the stored snapshot.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The portfolio section., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /reports/ask-presence:
     get:
       tags: [reports]
