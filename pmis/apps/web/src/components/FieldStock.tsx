@@ -6,7 +6,7 @@ import { Tip } from '@/components/Tip';
 import type { FieldMovementDraft } from '@/lib/fieldOutbox';
 
 export interface StockItem { id: string; code: string; name?: string | null }
-export interface StockSite { id: string; code: string }
+interface StockSite { id: string; code: string }
 const TYPES = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn'] as const;
 
 /** Match a scanned or typed text to an item: the code first (exact, then ignoring case), then the start of the code. */

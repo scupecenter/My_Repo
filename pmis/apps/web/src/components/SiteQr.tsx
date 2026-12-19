@@ -4,7 +4,7 @@ import { QrLabelButton } from '@/components/QrLabel';
 export interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
 
 /** The address a scan opens: the site page. A signed-out phone is sent to sign-in first and comes back to this page (?next=). */
-export const siteLink = (siteId: string, origin = window.location.origin) => `${origin}/sites/${siteId}`;
+const siteLink = (siteId: string, origin = window.location.origin) => `${origin}/sites/${siteId}`;
 
 /**
  * QR code per site (printable). One icon button on the site header opens a sheet with the code, the site code and names in both languages

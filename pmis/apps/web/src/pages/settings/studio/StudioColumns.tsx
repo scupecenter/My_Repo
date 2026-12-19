@@ -11,11 +11,11 @@ import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
-import { StudioCard } from './StudioForms';
+import { StudioCard } from './StudioCard';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
-export const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
+const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
 
 /** The column as people name it: the letter and the name of the language in use. */
 export const colName = (c: Pick<ColumnAdmin, 'name_en' | 'name_ar' | 'header'>, ar: boolean) => (ar && c.name_ar ? c.name_ar : c.name_en ?? c.header);
