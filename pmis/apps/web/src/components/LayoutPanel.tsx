@@ -25,7 +25,7 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table, grouped, cards, ranged, totals, formatCols }: {
+export function LayoutPanel({ testid, views, options, table, display, grouped, cards, ranged, totals, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
