@@ -16,6 +16,12 @@ const layoutSchema = z.object({
 
 export interface ReportLayoutColumn { code: string; width: number }
 export interface ReportLayout { columns: ReportLayoutColumn[]; print_columns: ReportLayoutColumn[] | null }
+/** PLAN14-07: a saved layout proves its version and date from the one stored row. */
+export interface SavedReportLayout { layout: ReportLayout | null; version: number | null; saved_at: string | null; source: string | null; definition_version: number | null }
+interface StoredLayout { layout: ReportLayout; version: number; saved_at: string; source: string; definition_version: number }
+const unwrap = (j: StoredLayout | null): SavedReportLayout =>
+  j ? { layout: j.layout, version: j.version, saved_at: j.saved_at, source: j.source, definition_version: j.definition_version }
+    : { layout: null, version: null, saved_at: null, source: null, definition_version: null };
 
 /**
  * R1-4 (migration 10101, items #828, #842): the caller's saved layout for a report.
@@ -29,22 +35,22 @@ export class ReportLayoutService {
   constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   /** GET /exports/layouts/:report_key */
-  async get(auth: AuthContext, reportKey: string): Promise<{ layout: ReportLayout | null }> {
+  async get(auth: AuthContext, reportKey: string): Promise<SavedReportLayout> {
     await this.access.requireModuleView(auth, 'reports');
-    const r = await this.door.queryRows<{ j: ReportLayout | null }[]>(Prisma.sql`SELECT report_layout_get(${this.key(reportKey)}::text) AS j`);
-    return { layout: r[0]?.j ?? null };
+    const r = await this.door.queryRows<{ j: StoredLayout | null }[]>(Prisma.sql`SELECT report_layout_get(${this.key(reportKey)}::text) AS j`);
+    return unwrap(r[0]?.j ?? null);
   }
 
   /** PUT /exports/layouts/:report_key */
-  async save(auth: AuthContext, reportKey: string, raw: unknown): Promise<{ layout: ReportLayout }> {
+  async save(auth: AuthContext, reportKey: string, raw: unknown): Promise<SavedReportLayout> {
     await this.access.requireModuleView(auth, 'reports');
     const key = this.key(reportKey);
     const layout = parse(layoutSchema, raw);
     await this.door.execute`SAVEPOINT report_layout_save`;
     try {
-      const r = await this.door.queryRows<{ j: ReportLayout }[]>(Prisma.sql`SELECT report_layout_save(${key}::text, ${JSON.stringify(layout)}::jsonb) AS j`);
+      const r = await this.door.queryRows<{ j: StoredLayout }[]>(Prisma.sql`SELECT report_layout_save(${key}::text, ${JSON.stringify(layout)}::jsonb) AS j`);
       await this.door.execute`RELEASE SAVEPOINT report_layout_save`;
-      return { layout: r[0]!.j };
+      return unwrap(r[0]!.j);
     } catch (e) {
       await this.door.execute`ROLLBACK TO SAVEPOINT report_layout_save`;
       if (e instanceof ProblemException) throw e;
@@ -55,10 +61,10 @@ export class ReportLayoutService {
   }
 
   /** DELETE /exports/layouts/:report_key */
-  async remove(auth: AuthContext, reportKey: string): Promise<{ layout: null }> {
+  async remove(auth: AuthContext, reportKey: string): Promise<SavedReportLayout> {
     await this.access.requireModuleView(auth, 'reports');
     await this.door.execute(Prisma.sql`SELECT report_layout_delete(${this.key(reportKey)}::text)`);
-    return { layout: null };
+    return unwrap(null);
   }
 
   private key(reportKey: string): string {

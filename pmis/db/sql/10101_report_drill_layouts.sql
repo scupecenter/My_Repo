@@ -23,6 +23,7 @@ CREATE TABLE public.report_layouts (
   user_id uuid NOT NULL REFERENCES public.users(id),
   report_key text NOT NULL,
   layout jsonb NOT NULL DEFAULT '{}'::jsonb,
+  version int NOT NULL DEFAULT 1 CHECK (version >= 1),
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, report_key)
 );
@@ -214,7 +215,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE me uuid := public.app_actor();
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN (SELECT layout FROM public.report_layouts WHERE user_id = me AND report_key = p_report_key);
+  -- PLAN14-07: a saved report layout proves its version and date, from the one stored row.
+  RETURN (SELECT jsonb_build_object('layout', layout, 'version', version, 'saved_at', updated_at,
+            'source', 'report_layouts', 'definition_version', 10101)
+          FROM public.report_layouts WHERE user_id = me AND report_key = p_report_key);
 END $$;
 
 -- Save the caller's layout for a report key. Columns are [{code, width 40..600}] in order; print_columns is the
@@ -271,10 +275,13 @@ BEGIN
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
-  INSERT INTO public.report_layouts (user_id, report_key, layout, updated_at)
-  VALUES (me, p_report_key, jsonb_build_object('columns', coalesce(cols, '[]'::jsonb), 'print_columns', pc), clock_timestamp())
-  ON CONFLICT (user_id, report_key) DO UPDATE SET layout = EXCLUDED.layout, updated_at = clock_timestamp();
-  RETURN (SELECT layout FROM public.report_layouts WHERE user_id = me AND report_key = p_report_key);
+  INSERT INTO public.report_layouts (user_id, report_key, layout, version, updated_at)
+  VALUES (me, p_report_key, jsonb_build_object('columns', coalesce(cols, '[]'::jsonb), 'print_columns', pc), 1, clock_timestamp())
+  ON CONFLICT (user_id, report_key) DO UPDATE
+    SET layout = EXCLUDED.layout, version = public.report_layouts.version + 1, updated_at = clock_timestamp();
+  RETURN (SELECT jsonb_build_object('layout', layout, 'version', version, 'saved_at', updated_at,
+            'source', 'report_layouts', 'definition_version', 10101)
+          FROM public.report_layouts WHERE user_id = me AND report_key = p_report_key);
 END $$;
 
 CREATE OR REPLACE FUNCTION report_layout_delete(p_report_key text) RETURNS void

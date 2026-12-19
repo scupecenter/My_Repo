@@ -33,6 +33,13 @@ describe('per-user report layouts (10101)', () => {
     const saved = await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, layout);
     expect(saved.status).toBe(200);
     expect(saved.body.layout).toEqual(layout);
+    // PLAN14-07: the saved layout proves its version and date from the one stored row.
+    expect(saved.body.version).toBe(1);
+    expect(saved.body.saved_at).toBeTruthy();
+    expect(saved.body.source).toBe('report_layouts');
+    const resaved = await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, layout);
+    expect(resaved.body.version).toBe(2);
+    expect(resaved.body.saved_at >= saved.body.saved_at).toBe(true);
     const got = await a.api.call('get', `/exports/layouts/by-key/${enc(KEY)}`);
     expect(got.status).toBe(200);
     expect(got.body.layout).toEqual(layout);
