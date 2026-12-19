@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12638
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12638 (2026-12-19, migration 12638, mirror `db/sql/12638_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.

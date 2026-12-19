@@ -104,7 +104,8 @@ export const attendanceHandlers = [
     const projectId = u.searchParams.get('project_id');
     if (perspective === 'project' && !projectId) return problem(404, 'not_found', 'The project does not exist.');
     const from = u.searchParams.get('from') ?? '1970-01-01', to = u.searchParams.get('to') ?? '9999-12-31';
-    const items = entries.filter((e) => e.local_date >= from && e.local_date <= to)
+    // Mock entries are unlinked (central-only), so a project perspective reads none of them.
+    const items = entries.filter((e) => perspective !== 'project' && e.local_date >= from && e.local_date <= to)
       .map((e) => ({ ...e, project_id: null, project_code: null, state: e.approval,
         linkage: { project_ref: null, plan_item_ref: null, pmo_request_ref: null, responsible_ref: null, due_date: null } }));
     return HttpResponse.json({ perspective, project_id: projectId, from, to,

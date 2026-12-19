@@ -19,7 +19,8 @@
 -- existing policies. The register door attendance_pmo_register enforces the same boundary for the
 -- definer path: PMO perspective = admin.settings or attendance.read region scope, project
 -- perspective = that scope plus project membership (or System Admin), filtered by the derived
--- project (linkage project, else the site's project) before rows, search, totals and timesheets are
+-- project (linkage project, else the site's project; a linked timesheet week belongs to its
+-- linkage project alone) before rows, search, totals and timesheets are
 -- computed, so nothing of another project leaks through any of them. Fail-closed: an unknown or
 -- unjoined project answers not_found, an unlinked off-site row never enters a project perspective.
 -- Additive and safe to repeat; a missing register table is an explicit failure, never a silent no-op.
@@ -246,12 +247,16 @@ BEGIN
                                        AND te.region_id = ANY (regs)))
        AND (p_perspective = 'pmo'
             OR nullif(w.project_ref, '')::uuid = p_project_id
-            OR EXISTS (SELECT 1 FROM public.time_entries te
+            OR (w.project_ref IS NULL AND EXISTS (SELECT 1 FROM public.time_entries te
                        JOIN public.task_instances ti ON ti.id = te.task_id
                        JOIN public.sites s ON s.id = ti.site_id
                         WHERE te.person_id = w.person_id
                           AND te.day >= w.week_start AND te.day < w.week_start + 7
-                          AND s.project_id = p_project_id))
+                          AND s.project_id = p_project_id)))
+       AND (p_perspective = 'project'
+            OR NOT public.app_project_isolation_on() OR public.app_is_seeding()
+            OR w.project_ref IS NULL
+            OR public.app_project_visible(w.project_ref::uuid))
        AND (q IS NULL OR u.display_name ILIKE '%' || q || '%'
             OR coalesce(w.pmo_request_ref, '') ILIKE '%' || q || '%')
   ), tot AS (
@@ -295,7 +300,7 @@ BEGIN
   END LOOP;
   -- The register door reads the linkage and project rows as the definer owner; no table grant widens.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT SELECT ON public.projects, public.project_members, public.time_entries, public.timesheet_weeks TO pmis_definer;
+    GRANT SELECT ON public.projects, public.project_members, public.sites, public.users, public.task_instances, public.time_entries, public.timesheet_weeks TO pmis_definer;
     GRANT SELECT, UPDATE ON public.attendance_entries, public.timesheet_weeks TO pmis_definer;
   END IF;
 END $$;

@@ -124,6 +124,20 @@ describe('PMO unification attendance and timesheets (12638)', () => {
     const member = await outApi.call('get', `/admin/attendance/register?perspective=project&project_id=${f.projectA}&${range}`);
     expect(member.status).toBe(200);
     expect(member.body.items.map((i: { id: string }) => i.id)).toEqual([f.entryA]);
+
+    // A week linked to project B leaves project A's perspective even though its time entries sit
+    // in A: the linkage project alone owns a linked week, so B linkage never leaks into A.
+    const linkWeek = await api.call('post', '/admin/attendance/linkage', {
+      kind: 'timesheet', id: f.weekA, project_id: f.projectB,
+      plan_item_id: f.b.task, pmo_request_ref: `REQ-${f.tag}`, responsible_id: f.personA.id, due_date: DAY,
+    });
+    expect(linkWeek.status).toBe(200);
+    const projAAfter = await api.call('get', `/admin/attendance/register?perspective=project&project_id=${f.projectA}&${range}`);
+    expect(projAAfter.body.timesheets.totals.weeks).toBe(0);
+    expect(projAAfter.body.timesheets.items).toEqual([]);
+    const projB = await api.call('get', `/admin/attendance/register?perspective=project&project_id=${f.projectB}&${range}`);
+    expect(projB.body.timesheets.totals.weeks).toBe(1);
+    expect(projB.body.items.map((i: { id: string }) => i.id)).toEqual([f.entryB]);
   });
 
   it('linkage is all-or-none: partial and fake refused, complete accepted and audited, direct partial write refused by CHECK', async () => {
