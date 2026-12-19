@@ -323,6 +323,8 @@ import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
 import { MediaController } from './media/media.controller';
+import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
+import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { MediaService } from './media/media.service';
 import { MediaAnnotationsController } from './media/media-annotations.controller';
 import { MediaAnnotationsService } from './media/media-annotations.service';
@@ -547,6 +549,7 @@ GuestAccessController,
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
+      WhInboundController, // 0.15.3240 (own line)
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
@@ -679,6 +682,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       DashboardFinanceService, // 0.15.206 (own line)
       VoiceService, // 0.15.2520
       MediaService, // 0.15.292
+      WhInboundService, // 0.15.3240 (own line)
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion

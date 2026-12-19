@@ -336,6 +336,7 @@ describe('hybrid mode list', () => {
       'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases',
       'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
+      'GET /warehouse/inbound/settings', 'PUT /warehouse/inbound/settings', 'GET /warehouse/inbound/report',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows',
       'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow',
       'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments',

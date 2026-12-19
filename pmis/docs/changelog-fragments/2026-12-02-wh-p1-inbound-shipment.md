@@ -1,0 +1,1 @@
+WH-P1: Inbound shipment fields on a warehouse receipt (Shipment No., Invoice No., B/L or AWB No., ship date, parent shipment, retro mark) and an incomplete report. All optional, ON by default; nothing is refused for missing data. Migration 3240, contract 0.15.3240.

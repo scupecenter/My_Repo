@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -15161,6 +15162,68 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ workflow (ADR 0010)
+  /warehouse/inbound/report:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundReport
+      summary: Receipts that miss a required shipment field (0.15.3240)
+      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
+      x-db-path: wh_inbound_report
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundSettings
+      summary: The inbound shipment setting (0.15.3240)
+      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
+      x-db-path: wh_inbound_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhInboundSettings
+      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
+      x-step-up: true
+      x-db-path: admin_set_wh_inbound
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInboundInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /workflow/versions:
     get:
       tags: [workflow]
@@ -62402,6 +62465,53 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WhInboundInput:
+      type: object
+      required: [enabled, required, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhInboundReport:
+      type: object
+      description: '0.15.3240. Receipts that miss a required shipment field.'
+      required: [enabled, required, total, incomplete, items]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        total: { type: integer }
+        incomplete: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, record_type, state, missing]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              record_type: { type: string }
+              state: { type: string }
+              site_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              invoice_no: { type: string }
+              bol_awb_no: { type: string }
+              parent_receipt_id: { type: string, format: uuid }
+              missing: { type: array, items: { type: string } }
+    WhInboundState:
+      type: object
+      description: '0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
+      required: [enabled, required, fields, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        fields: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
