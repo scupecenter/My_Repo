@@ -8,6 +8,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { PmoAssignmentPanel } from './PmoAssignmentPanel';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -61,6 +62,7 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
   const [letter, setLetter] = useState(false);
   const [why, setWhy] = useState<TripReason | ''>(reason ?? '');
   const [note, setNote] = useState('');
+  const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const req = useRequestTrip();
 
   const send = () => {
@@ -69,7 +71,8 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
       { site_id: siteId, task_id: taskId ?? null, engineer_user_ids: engineers.map((e) => e.id), from_date: from, to_date: to, vehicle, advance, letter, reason: why, note: note || null },
       {
         onSuccess: (r) => {
-          const opened = r.bookings.length + r.advances.length;
+          if (r.site_requests?.length) setAssignmentId(r.site_requests[0].record_id);
+          const opened = r.bookings.length + r.advances.length + (r.site_requests?.length ?? 0);
           toast(opened > 0 ? t('trip.sent', { count: opened }) : t('trip.sent_none'), 'ok');
           if (r.existing.length > 0) toast(t('trip.existing', { count: r.existing.length }), 'ok');
         },
@@ -124,6 +127,7 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
             )}
           </div>
           {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}
+          {assignmentId && <PmoAssignmentPanel recordId={assignmentId} />}
           {req.isError && <p role="alert" className="text-xs text-lateInk" data-testid="trip-error">{(req.error as ApiError).message}</p>}
         </div>
       )}

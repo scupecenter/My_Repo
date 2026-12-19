@@ -1,0 +1,1 @@
+- Assignment link: the unified assignment request (pmo_requests) generates/links exactly one Assignment Hub record (pmo_request_id + project_id, idempotent); PMO issue/stamp/upload/close in the hub completes and locks the request, reflects on the plan and notifies the plan engineer; the 12527 draft/approve/issue/close doors mirror onto the same record (12528).

@@ -30076,6 +30076,150 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /fleet/pmo-report:
+    get:
+      tags: [Fleet]
+      operationId: getFleetPmoReport
+      summary: PMO-central fleet report by project (12429)
+      description: 'Allocation by project, utilisation and overdue returns of the PMO-owned central fleet. `x-db-path`: `fleet_pmo_report(date,date)`.'
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The PMO fleet report.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/assignment-hub:
+    get:
+      tags: [Fleet]
+      operationId: getPmoAssignmentHub
+      summary: Assignment Hub inbox, counters, next owners and hub relations (12432)
+      description: PMO operational unit beside Financial/Car hubs; dashboard display-only, cards open this hub.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: { type: string, enum: [requested, drafting, ready, issued, uploaded, closed] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        '200':
+          description: Assignment Hub answer
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /field-trips/assignment/{record_id}:
+    get:
+      tags: [Fleet]
+      operationId: getPmoAssignment
+      summary: The PMO assignment state, settings and eligible executors (12431)
+      description: |
+        The assignment lives in the system on the Site Requests record (request_kind assignment_letter): PMO chooses the
+        executor from its agreed positions (settings `pmo.assignment.settings`), the chosen executor drafts in the system,
+        PMO issues/uploads the assignment in the system and closes the request. The printed letter is a copy only.
+        `x-db-path`: `pmo_assignment_json(uuid)`.
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The assignment state with settings and eligible executors.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-trips/assignment/{record_id}/choose-executor:
+    post:
+      tags: [Fleet]
+      operationId: choosePmoAssignmentExecutor
+      summary: PMO chooses the assignment executor from its agreed positions (12431)
+      description: 'Issuer positions only (settings); the executor must hold an agreed executor position. `x-db-path`: `pmo_assignment_choose_executor(uuid,uuid,text)`.'
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [executor_user_id, position_code]
+              properties:
+                executor_user_id: {type: string, format: uuid}
+                position_code: {type: string}
+      responses:
+        '200': {description: 'The assignment, now drafting with the chosen executor.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/assignment/{record_id}/draft:
+    post:
+      tags: [Fleet]
+      operationId: savePmoAssignmentDraft
+      summary: The chosen executor drafts the assignment in the system (12431)
+      description: 'Only the executor PMO chose. `x-db-path`: `pmo_assignment_save_draft(uuid,text)`.'
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [draft_text]
+              properties:
+                draft_text: {type: string, maxLength: 10000}
+      responses:
+        '200': {description: 'The assignment, now ready for PMO to issue.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-trips/assignment/{record_id}/issue:
+    post:
+      tags: [Fleet]
+      operationId: issuePmoAssignment
+      summary: PMO issues and uploads the assignment in the system (12431)
+      description: 'Issuer positions only, step-up; the printed letter is a copy only. `x-db-path`: `pmo_assignment_issue(uuid)`.'
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The issued assignment.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+  /field-trips/assignment/{record_id}/close:
+    post:
+      tags: [Fleet]
+      operationId: closePmoAssignment
+      summary: PMO closes the assignment request (12431)
+      description: 'Issuer positions only, step-up; after issue and, when the settings require it, the uploaded signed copy. `x-db-path`: `pmo_assignment_close(uuid)`.'
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The closed assignment.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+  /field-trips/assignment-link/{request_id}:
+    post:
+      tags: [Fleet]
+      operationId: linkPmoAssignmentRequest
+      summary: PMO links the unified assignment request to the one Assignment Hub record (12528)
+      description: 'Issuer positions only, step-up, idempotent: one unified assignment request, one assignment_letter record carrying pmo_request_id and project_id; the hub act closes the request, reflects on the plan and notifies the plan engineer. `x-db-path`: `pmo_assignment_link_door(uuid)`.'
+      parameters:
+      - {name: request_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The link, with the assignment when linked.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/procurement/records/{record_id}/readiness:
     get:
       tags: [registers]
