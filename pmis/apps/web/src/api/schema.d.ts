@@ -117816,7 +117816,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The domains the caller may view, with both perspectives each. */
+            /** @description The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -117840,6 +117840,36 @@ export interface operations {
                                 writes?: boolean;
                                 route?: string;
                             }[];
+                        }[];
+                        classification: {
+                            register_key: string;
+                            module_key: string;
+                            name_en: string | null;
+                            name_ar: string | null;
+                            /** @enum {string} */
+                            class: "pmo-central" | "project-site" | "global-master";
+                            class_name_en: string;
+                            class_name_ar: string;
+                            perspectives: {
+                                /** @enum {string} */
+                                perspective: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope: "portfolio" | "project-site";
+                                writes: boolean;
+                                route: string;
+                            }[];
+                            project_filtered: boolean;
+                        }[];
+                        dashboard_report_scope: {
+                            surface: ("dashboard" | "reports")[];
+                            /** @enum {string} */
+                            perspective: "pmo" | "pmis";
+                            /** @enum {string} */
+                            scope: "authorized-projects" | "one-project";
+                            name_en: string;
+                            name_ar: string;
+                            writes: boolean;
+                            project_id: string | null;
                         }[];
                     };
                 };

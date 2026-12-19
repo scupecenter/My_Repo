@@ -36015,16 +36015,16 @@ paths:
     get:
       tags: [registers]
       operationId: listRegisterPerspectives
-      summary: One register, two perspectives for the procurement group
-      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on those domains is refused 403, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of.'
+      summary: One register, two perspectives; every register classified once
+      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.'
       responses:
         '200':
-          description: The domains the caller may view, with both perspectives each.
+          description: The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope.
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, classification, dashboard_report_scope]
                 properties:
                   items:
                     type: array
@@ -36047,6 +36047,43 @@ paths:
                               scope: {type: string, enum: [portfolio, project-site]}
                               writes: {type: boolean}
                               route: {type: string}
+                  classification:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, module_key, name_en, name_ar, class, class_name_en, class_name_ar, perspectives, project_filtered]
+                      properties:
+                        register_key: {type: string}
+                        module_key: {type: string}
+                        name_en: {type: [string, 'null']}
+                        name_ar: {type: [string, 'null']}
+                        class: {type: string, enum: [pmo-central, project-site, global-master]}
+                        class_name_en: {type: string}
+                        class_name_ar: {type: string}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            required: [perspective, scope, writes, route]
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                        project_filtered: {type: boolean}
+                  dashboard_report_scope:
+                    type: array
+                    items:
+                      type: object
+                      required: [surface, perspective, scope, name_en, name_ar, writes, project_id]
+                      properties:
+                        surface: {type: array, items: {type: string, enum: [dashboard, reports]}}
+                        perspective: {type: string, enum: [pmo, pmis]}
+                        scope: {type: string, enum: [authorized-projects, one-project]}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        writes: {type: boolean}
+                        project_id: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /registers/{register_key}/fields:
     parameters:

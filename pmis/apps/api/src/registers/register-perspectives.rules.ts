@@ -13,6 +13,13 @@
  * Companies and contractors deliberately share the single `contractors`
  * register (record types company/team, migration 0025): two names, one
  * register, never two copies.
+ *
+ * Every active register is also classified exactly once from its single
+ * definition (below). Classification is descriptive only: it never creates
+ * collective ownership, a second register, or a second source. Each register
+ * keeps its one owner and its one existing door; the PMO perspective reads
+ * the authorized portfolio from that door and never writes, and Dashboard
+ * and Report summarise that same scope.
  */
 export interface RegisterPerspective {
   /** pmo = portfolio rollup (read only); pmis = project/site records. */
@@ -81,7 +88,8 @@ export function registerPerspectives(grantedModules: ReadonlySet<string>): Regis
  * Server enforcement of the PMO perspective (not a screen hint): the
  * perspective is part of the request (`?perspective=pmo|pmis` on the one
  * existing door), and a PMO request may only read. Any write method on a
- * door of the seven domains with `perspective=pmo` is refused before the
+ * classified register door (or a dashboard/report door) with
+ * `perspective=pmo` is refused before the
  * handler runs, whatever grants the caller holds; writes stay on the PMIS
  * perspective of the same door. A perspective read of a site-scoped record is
  * additionally narrowed to the projects the caller is a member of
@@ -112,20 +120,15 @@ export function perspectiveOf(value: unknown): Perspective | null | 'invalid' {
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * True when (method, path, perspective) is a PMO write on a door of the
- * seven domains and must be refused: every write under /warehouse, every
- * write under /companies (the companies/contractors door: onboarding,
- * import, contacts, documents, score), and every write under
- * /registers/{key} for a register of the group (records, transitions,
- * comments, locks, columns, versions — all of them). The API prefix, if
- * present, is ignored. Reads and PMIS writes pass.
- */
-/**
- * True when the path is a door of the seven domains, whatever the method:
- * every path under /warehouse or /companies, and /registers/{key} for a
- * register of the group. The API prefix, if present, is ignored. An
- * unknown perspective value on such a door is refused on reads too, never
- * a silent pass.
+ * True when the path is a classified door, whatever the method: every path
+ * under /warehouse or /companies, /registers/{key} for every classified
+ * register (records, transitions, comments, locks, columns, versions — all
+ * of them), and the dashboard/report doors that summarise the same scope.
+ * The API prefix, if present, is ignored. An unknown perspective value on
+ * such a door is refused on reads too, never a silent pass, and a write
+ * carrying `perspective=pmo` on such a door is refused (pmoWriteRefused).
+ * Classification grants no collective ownership: it only names the one
+ * existing door and its two perspectives.
  */
 export function isPmoDomainDoor(path: string): boolean {
   const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
@@ -145,12 +148,27 @@ export interface RegisterDefinitionLike {
   register_key: string;
   module_key: string;
   site_scoped: boolean;
+  name_en?: string | null;
+  name_ar?: string | null;
   rules?: { owner_unit?: string } | null;
 }
+
+/** Bilingual class labels, so the classification is never an untranslated code. */
+export const REGISTER_CLASS_NAMES: Record<RegisterClass, { name_en: string; name_ar: string }> = {
+  'pmo-central': { name_en: 'PMO central register', name_ar: 'سجل مركزي لدى PMO' },
+  'project-site': { name_en: 'Project/site register', name_ar: 'سجل مشروع/موقع' },
+  'global-master': { name_en: 'Global master register', name_ar: 'سجل رئيسي عام' },
+};
+
 export interface RegisterClassification {
   register_key: string;
   module_key: string;
+  /** The register's own names from its single definition (never a copy). */
+  name_en: string | null;
+  name_ar: string | null;
   class: RegisterClass;
+  class_name_en: string;
+  class_name_ar: string;
   /** PMO reads the authorized portfolio; PMIS writes inside its project/site. Same door, same source. */
   perspectives: RegisterPerspective[];
   project_filtered: boolean;
@@ -167,7 +185,11 @@ export function classifyRegister(def: RegisterDefinitionLike): RegisterClassific
   return {
     register_key: def.register_key,
     module_key: def.module_key,
+    name_en: def.name_en ?? null,
+    name_ar: def.name_ar ?? null,
     class: cls,
+    class_name_en: REGISTER_CLASS_NAMES[cls].name_en,
+    class_name_ar: REGISTER_CLASS_NAMES[cls].name_ar,
     perspectives: perspectivesOf(`/registers/${def.register_key}`),
     project_filtered: def.site_scoped || cls === 'pmo-central',
   };
@@ -193,8 +215,8 @@ export function classifyAllRegisters(defs: readonly RegisterDefinitionLike[]): R
  */
 export function dashboardReportScope(perspective: Perspective, projectId?: string | null) {
   return perspective === 'pmo'
-    ? { surface: ['dashboard', 'reports'] as const, perspective, scope: 'authorized-projects' as const, writes: false, project_id: null }
-    : { surface: ['dashboard', 'reports'] as const, perspective, scope: 'one-project' as const, writes: true, project_id: projectId ?? null };
+    ? { surface: ['dashboard', 'reports'] as const, perspective, scope: 'authorized-projects' as const, name_en: 'Authorized projects', name_ar: 'المشاريع المأذونة', writes: false, project_id: null }
+    : { surface: ['dashboard', 'reports'] as const, perspective, scope: 'one-project' as const, name_en: 'One project', name_ar: 'مشروع واحد', writes: true, project_id: projectId ?? null };
 }
 
 export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {

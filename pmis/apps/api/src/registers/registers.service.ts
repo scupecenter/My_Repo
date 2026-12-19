@@ -336,8 +336,13 @@ export class RegistersService {
    * seen from two perspectives (PMO portfolio rollup, read only; PMIS
    * project/site records through the existing doors). Read only, no new
    * register or permission: a domain appears only when the caller already
-   * holds `view` on its module. Enforcement lives in PmoReadOnlyGuard
-   * (writes) and in the PMO read scope below (authorized projects only).
+   * holds `view` on its module. The response also classifies every active
+   * register exactly once from its single definition and names the shared
+   * dashboard/report scope; classification is descriptive only and creates
+   * no collective ownership, second register or second source, and a
+   * register is named only when its module may be viewed. Enforcement lives
+   * in PmoReadOnlyGuard (writes) and in the PMO read scope below
+   * (authorized projects only).
    */
   async perspectives(auth: AuthContext): Promise<{ items: unknown[]; classification: unknown[]; dashboard_report_scope: unknown[] }> {
     const granted = new Set<string>();
@@ -348,8 +353,8 @@ export class RegistersService {
     for (const d of REGISTER_PERSPECTIVE_DOMAINS) await check(d.module_key);
     // Classify EVERY active register from its one definition (no second register,
     // no per-project copy); a register is named only when its module may be viewed.
-    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; site_scoped: boolean; rules: { owner_unit?: string } | null }[]>(Prisma.sql`
-      SELECT register_key, module_key, site_scoped, rules FROM register_definitions
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; site_scoped: boolean; name_en: string | null; name_ar: string | null; rules: { owner_unit?: string } | null }[]>(Prisma.sql`
+      SELECT register_key, module_key, site_scoped, name_en, name_ar, rules FROM register_definitions
       WHERE is_active AND enabled ORDER BY sort_order`);
     const classification = [];
     for (const c of classifyAllRegisters(defs)) {
@@ -362,8 +367,8 @@ export class RegistersService {
     };
   }
 
-  /** The perspective of a read on a register of the group; an unknown value is refused, never ignored. */
-  private perspectiveParam(key: string, value: unknown): Perspective | null {
+  /** The perspective of a read on a classified register; an unknown value is refused, never ignored. */
+  private perspectiveParam(_key: string, value: unknown): Perspective | null {
     const p = perspectiveOf(value);
     if (p === 'invalid') throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'perspective is pmo or pmis.' }]);
     return p; // every register is classified: both perspectives read the one source, project-scoped

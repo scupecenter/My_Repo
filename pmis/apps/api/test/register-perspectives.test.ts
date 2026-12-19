@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REGISTER_PERSPECTIVE_DOMAINS, classifyAllRegisters, dashboardReportScope, isPmoDomainDoor, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
+import { REGISTER_PERSPECTIVE_DOMAINS, classifyAllRegisters, classifyRegister, dashboardReportScope, isPmoDomainDoor, isPmoDomainRegister, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
 
 /** PMO register unification: procurement/warehouse/contracts/companies/contractors/tenders/tools — one register, two perspectives. */
 describe('register perspectives (procurement group)', () => {
@@ -103,12 +103,29 @@ describe('register perspectives (procurement group)', () => {
       expect(c.perspectives.map((x) => x.perspective)).toEqual(['pmo', 'pmis']);
       expect(c.perspectives[0].writes).toBe(false);
       expect(c.perspectives[0].route.split('?')[0]).toBe(c.perspectives[1].route.split('?')[0]);
+      expect(c.class_name_en.length).toBeGreaterThan(0);
+      expect(c.class_name_ar.length).toBeGreaterThan(0);
     }
+    // classification is descriptive only: names come from the one definition,
+    // project filtering follows site scope / PMO centrality, nothing is shared-owned
+    const named = classifyRegister({ register_key: 'issues', module_key: 'issues', site_scoped: true, name_en: 'Issues', name_ar: 'المشكلات' });
+    expect(named).toMatchObject({ name_en: 'Issues', name_ar: 'المشكلات', class: 'project-site', project_filtered: true });
+    expect(classifyRegister({ register_key: 'contractors', module_key: 'contractors', site_scoped: false }))
+      .toMatchObject({ name_en: null, name_ar: null, class: 'global-master', project_filtered: false });
+    expect(classifyRegister({ register_key: 'benefits_realization', module_key: 'pmo.benefits', site_scoped: false }))
+      .toMatchObject({ class: 'pmo-central', project_filtered: true });
+    expect(isPmoDomainRegister('procurement')).toBe(true);
+    expect(isPmoDomainRegister('issues')).toBe(false);
   });
 
   it('dashboard and report read the same scope, PMO read-only', () => {
-    expect(dashboardReportScope('pmo')).toMatchObject({ scope: 'authorized-projects', writes: false });
+    expect(dashboardReportScope('pmo')).toMatchObject({ scope: 'authorized-projects', writes: false, project_id: null });
     expect(dashboardReportScope('pmis', 'p1')).toMatchObject({ scope: 'one-project', writes: true, project_id: 'p1' });
+    for (const s of [dashboardReportScope('pmo'), dashboardReportScope('pmis')]) {
+      expect(s.surface).toEqual(['dashboard', 'reports']);
+      expect(s.name_en.length).toBeGreaterThan(0);
+      expect(s.name_ar.length).toBeGreaterThan(0);
+    }
     expect(pmoWriteRefused('POST', '/reports/definitions', 'pmo')).toBe(true);
     expect(pmoWriteRefused('PUT', '/dashboard/widgets', 'pmo')).toBe(true);
     expect(pmoWriteRefused('GET', '/dashboard', 'pmo')).toBe(false);
