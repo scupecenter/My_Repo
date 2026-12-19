@@ -1,26 +1,182 @@
--- PMO register unification (Master decision 397, item(s) 20): benefits stays ONE central register,
+-- PMO register unification (Master decision 397, item 20): benefits stays ONE central register,
 -- owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only its own
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
--- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
--- (site, state and audit trail already ride the existing tables). Additive only.
+-- Mandatory linkage on both registers: project + plan item + unified request + responsible + due date,
+-- required=true and shown in list; a record may sit incomplete only in entry (draft) and is refused by
+-- the database guard the moment it leaves entry without the full linkage (blank counts as missing).
+-- Project perspective is enforced, not declared: a restrictive RLS policy closes the site-less leak for
+-- these two registers, and pmo_benefits_register() filters rows, search and totals from one set.
 -- Mirror: pmis/db/sql/12636_pmo_unification_benefits.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
+DO $$ BEGIN
+  IF (SELECT count(*) FROM public.register_definitions
+      WHERE register_key IN ('benefits_realization','benefit_reviews')) <> 2 THEN
+    RAISE EXCEPTION '12636: benefits registers missing; refusing silent no-op';
+  END IF;
+END $$;
+
 UPDATE register_definitions
-SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true}}'::jsonb
+SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true,"mandatory_linkage":["project_ref","plan_item_ref","pmo_request_ref","responsible_user","due_date"]}}'::jsonb
 WHERE register_key IN ('benefits_realization','benefit_reviews');
 
+-- required=true, in_list=true; a prior wrong row is corrected, never silently kept (no DO NOTHING).
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
-  ('benefits_realization', 'project_ref', 'Project', 'المشروع', 'text', false, false, false, NULL, false, 'PMO unification', 901, NULL),
-  ('benefits_realization', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', false, false, false, NULL, false, 'PMO unification', 902, NULL),
-  ('benefits_realization', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', false, false, false, NULL, false, 'PMO unification', 903, NULL),
-  ('benefits_realization', 'responsible_user', 'Responsible', 'المسؤول', 'user', false, false, false, NULL, false, 'PMO unification', 904, NULL),
-  ('benefits_realization', 'due_date', 'Due Date', 'المهلة', 'date', false, false, false, NULL, false, 'PMO unification', 905, NULL),
-  ('benefit_reviews', 'project_ref', 'Project', 'المشروع', 'text', false, false, false, NULL, false, 'PMO unification', 901, NULL),
-  ('benefit_reviews', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', false, false, false, NULL, false, 'PMO unification', 902, NULL),
-  ('benefit_reviews', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', false, false, false, NULL, false, 'PMO unification', 903, NULL),
-  ('benefit_reviews', 'responsible_user', 'Responsible', 'المسؤول', 'user', false, false, false, NULL, false, 'PMO unification', 904, NULL),
-  ('benefit_reviews', 'due_date', 'Due Date', 'المهلة', 'date', false, false, false, NULL, false, 'PMO unification', 905, NULL)
-ON CONFLICT (register_key, code) DO NOTHING;
+  ('benefits_realization', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, true, 'PMO unification', 901, NULL),
+  ('benefits_realization', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, true, 'PMO unification', 902, NULL),
+  ('benefits_realization', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, true, 'PMO unification', 903, NULL),
+  ('benefits_realization', 'responsible_user', 'Responsible', 'المسؤول', 'user', true, false, false, NULL, true, 'PMO unification', 904, NULL),
+  ('benefits_realization', 'due_date', 'Due Date', 'المهلة', 'date', true, false, false, NULL, true, 'PMO unification', 905, NULL),
+  ('benefit_reviews', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, true, 'PMO unification', 901, NULL),
+  ('benefit_reviews', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, true, 'PMO unification', 902, NULL),
+  ('benefit_reviews', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, true, 'PMO unification', 903, NULL),
+  ('benefit_reviews', 'responsible_user', 'Responsible', 'المسؤول', 'user', true, false, false, NULL, true, 'PMO unification', 904, NULL),
+  ('benefit_reviews', 'due_date', 'Due Date', 'المهلة', 'date', true, false, false, NULL, true, 'PMO unification', 905, NULL)
+ON CONFLICT (register_key, code) DO UPDATE SET
+  label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar, field_type = EXCLUDED.field_type,
+  required = true, in_list = true, section = EXCLUDED.section, sort_order = EXCLUDED.sort_order,
+  is_active = true;
+
+-- Database guard: leaving entry (submit/review/approve) without the full linkage is refused on every
+-- write path, blank included; due_date must be a real date and responsible_user a real user when it
+-- carries a uuid. Entry drafts stay editable so a record can be completed before submission.
+CREATE OR REPLACE FUNCTION public.pmo_benefits_linkage_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE code text; v text;
+BEGIN
+  IF NEW.register_key NOT IN ('benefits_realization','benefit_reviews') THEN RETURN NEW; END IF;
+  IF NEW.state IN ('entry','voided') THEN RETURN NEW; END IF;
+  FOREACH code IN ARRAY ARRAY['project_ref','plan_item_ref','pmo_request_ref','responsible_user','due_date'] LOOP
+    v := btrim(coalesce(NEW.data ->> code, ''));
+    IF v = '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/' || code, 'required',
+          'Mandatory PMO linkage: ' || code || ' is required before the record leaves entry.'))));
+    END IF;
+  END LOOP;
+  BEGIN
+    PERFORM (NEW.data ->> 'due_date')::date;
+  EXCEPTION WHEN others THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/data/due_date', 'date_error', 'Due Date must be a date.'))));
+  END;
+  IF (NEW.data ->> 'responsible_user') ~ '^[0-9a-fA-F-]{36}$'
+     AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (NEW.data ->> 'responsible_user')::uuid) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/data/responsible_user', 'unknown', 'Responsible must be a user.'))));
+  END IF;
+  IF NEW.site_id IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/site_id', 'required',
+        'A benefits record belongs to a project site before it leaves entry.'))));
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS pmo_benefits_linkage_guard_tg ON public.register_records;
+CREATE TRIGGER pmo_benefits_linkage_guard_tg
+  BEFORE INSERT OR UPDATE OF data, state, site_id ON public.register_records
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_benefits_linkage_guard();
+
+-- Restrictive project isolation for these two registers only: when isolation is on, a benefits row is
+-- visible/writable only through a real project site the caller may see (member, System Admin, job or
+-- seed path). A site-less row no longer leaks to every project; other registers are untouched. This
+-- only narrows the existing region/project policies, it never widens them.
+ALTER TABLE public.register_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.register_records FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS pmo_benefits_project_isolation ON public.register_records;
+CREATE POLICY pmo_benefits_project_isolation ON public.register_records AS RESTRICTIVE FOR ALL
+  USING (
+    register_key NOT IN ('benefits_realization','benefit_reviews')
+    OR NOT (SELECT public.app_project_isolation_on())
+    OR public.app_is_seeding()
+    OR public.app_actor_is_system_admin()
+    OR public.app_project_job_context()
+    OR (site_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM public.sites s
+          WHERE s.id = register_records.site_id AND s.project_id IS NOT NULL
+            AND public.app_project_visible(s.project_id)))
+  )
+  WITH CHECK (
+    register_key NOT IN ('benefits_realization','benefit_reviews')
+    OR NOT (SELECT public.app_project_isolation_on())
+    OR public.app_is_seeding()
+    OR public.app_actor_is_system_admin()
+    OR public.app_project_job_context()
+    OR (site_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM public.sites s
+          WHERE s.id = register_records.site_id AND s.project_id IS NOT NULL
+            AND public.app_project_visible(s.project_id)))
+  );
+
+-- One register, two perspectives, one filtered set: 'project' + project id returns only that
+-- project's current benefits rows (member or System Admin; unknown or unjoined project answers
+-- not_found, fail-closed); 'pmo' returns every row the caller is allowed to see. Search and totals
+-- are computed from the same filtered set, so screen, search, links, export and totals cannot leak
+-- another project's rows or sums.
+CREATE OR REPLACE FUNCTION public.pmo_benefits_register(p_perspective text, p_project_id uuid DEFAULT NULL, p_search text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE rows_json jsonb; total int; target_sum numeric; realized_sum numeric;
+BEGIN
+  IF p_perspective NOT IN ('pmo','project') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'perspective must be pmo or project.'));
+  END IF;
+  IF p_perspective = 'project' THEN
+    IF p_project_id IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.projects p WHERE p.id = p_project_id)
+       OR NOT (public.app_actor_is_system_admin() OR public.app_project_job_context()
+               OR EXISTS (SELECT 1 FROM public.project_members m
+                          WHERE m.project_id = p_project_id AND m.user_id = public.app_actor())) THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
+  END IF;
+  WITH filtered AS (
+    SELECT r.id, r.entity_id, r.register_key, r.site_id, s.project_id, r.state, r.data
+    FROM public.register_records r
+    JOIN public.sites s ON s.id = r.site_id
+    WHERE r.register_key IN ('benefits_realization','benefit_reviews')
+      AND r.is_current AND r.state <> 'voided'
+      AND s.project_id IS NOT NULL
+      AND (CASE WHEN p_perspective = 'project' THEN s.project_id = p_project_id
+                ELSE public.app_actor_is_system_admin() OR public.app_project_job_context()
+                     OR EXISTS (SELECT 1 FROM public.project_members m
+                                WHERE m.project_id = s.project_id AND m.user_id = public.app_actor())
+           END)
+      AND (p_search IS NULL OR btrim(p_search) = ''
+           OR coalesce(r.data ->> 'title','') ILIKE '%' || btrim(p_search) || '%'
+           OR coalesce(r.data ->> 'benefit_code','') ILIKE '%' || btrim(p_search) || '%'
+           OR r.entity_id::text ILIKE '%' || btrim(p_search) || '%')
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'entity_id', entity_id, 'register_key', register_key,
+           'site_id', site_id, 'project_id', project_id, 'state', state, 'data', data)
+           ORDER BY register_key, entity_id), '[]'::jsonb),
+         count(*)::int,
+         coalesce(sum(nullif(data ->> 'target_value','')::numeric), 0),
+         coalesce(sum(nullif(data ->> 'realized_value','')::numeric), 0)
+    INTO rows_json, total, target_sum, realized_sum
+  FROM filtered;
+  RETURN jsonb_build_object('perspective', p_perspective, 'project_id', p_project_id,
+    'rows', rows_json, 'total', total,
+    'totals', jsonb_build_object('target_value', target_sum, 'realized_value', realized_sum));
+END $$;
+
+DO $$ DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['public.pmo_benefits_linkage_guard()',
+                           'public.pmo_benefits_register(text,uuid,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+      EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+END $$;
 
 SELECT tpl_sync_all();

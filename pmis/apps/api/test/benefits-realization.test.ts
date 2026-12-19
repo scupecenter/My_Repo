@@ -61,6 +61,11 @@ const benefitData = (t: Team, extra: Record<string, unknown> = {}) => ({
   target_date: "2027-06-30",
   status: "Planned",
   portfolio_code: "PF-01",
+  project_ref: "PF-01-PROJECT",
+  plan_item_ref: "PLAN-1",
+  pmo_request_ref: "REQ-1",
+  responsible_user: t.entry.user.id,
+  due_date: "2027-01-31",
   ...extra,
 });
 

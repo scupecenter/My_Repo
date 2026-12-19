@@ -196,6 +196,7 @@ migrations are documented exceptions below, not renames.
 | 10301 | report_settings_insights | #3941 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
+| 10423 | pmo_register_templates | #4011 |
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |

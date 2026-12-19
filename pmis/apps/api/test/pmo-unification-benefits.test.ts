@@ -1,29 +1,112 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { randomBytes } from "node:crypto";
+import type { Client as PgClient } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beginAs, makeAdmin, makeUser, superDb } from "./helpers";
+import { addAssignment } from "./wf-helpers";
 
-/** Migration 12636 (Master decision 397): benefits is one central PMO register, two perspectives,
- * mandatory project/plan/request/responsible/due linkage, no second register and no per-project copy. */
-let app: NestExpressApplication;
+/** Migration 12636 (Master decision 397, item 20): benefits is one central PMO register, two
+ * perspectives, mandatory project/plan/request/responsible/due linkage (required=true, refused by
+ * the database when incomplete), project-filtered rows/search/totals with no cross-project leak. */
+const TAG = randomBytes(3).toString("hex").toUpperCase();
 let db: PgClient;
-beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-});
-beforeEach(async () => {
-  await db.query('SELECT pg_advisory_lock(770114)');
-});
-afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(770114)');
-});
-afterAll(async () => {
-  await db.end();
-  await app.close();
+let lockDb: PgClient;
+let memberA: string;
+let memberB: string;
+let adminId: string;
+let projectA: string;
+let projectB: string;
+let siteA: string;
+let siteB: string;
+let before: { value: unknown; had: boolean };
+
+const linkage = (project: string, responsible: string) => ({
+  project_ref: project,
+  plan_item_ref: `PLAN-${TAG}`,
+  pmo_request_ref: `REQ-${TAG}`,
+  responsible_user: responsible,
+  due_date: "2027-01-31",
 });
 
-describe('PMO unification benefits (12636)', () => {
-  it('marks the register PMO-owned, one register, two perspectives', async () => {
+const writeConfig = async (v: Record<string, unknown> | null) => {
+  if (v === null) {
+    await db.query(`DELETE FROM settings WHERE key = 'multi_project.config'`);
+    return;
+  }
+  await db.query(
+    `INSERT INTO settings (key, value, description, updated_at) VALUES ('multi_project.config', $1::jsonb, 'test', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [JSON.stringify(v)],
+  );
+};
+
+/** Runs one statement as sham_app for a person, in a transaction that is always rolled back. */
+const asUser = async <T,>(userId: string, fn: () => Promise<T>): Promise<T> => {
+  await db.query("BEGIN");
+  try {
+    await beginAs(db, userId);
+    await db.query("SET LOCAL ROLE sham_app");
+    return await fn();
+  } finally {
+    await db.query("ROLLBACK");
+  }
+};
+
+const register = (userId: string, perspective: string, project: string | null, search: string | null = null) =>
+  asUser(userId, async () => {
+    const r = await db.query(`SELECT public.pmo_benefits_register($1, $2, $3) AS r`, [perspective, project, search]);
+    return r.rows[0].r as { rows: { data: Record<string, unknown> }[]; total: number; totals: { target_value: string } };
+  });
+
+beforeAll(async () => {
+  lockDb = await superDb();
+  await lockDb.query("SELECT pg_advisory_lock(770601)"); // multi_project.config serialisation (project-isolation suite)
+  db = await superDb();
+  memberA = (await makeUser(db)).id;
+  memberB = (await makeUser(db)).id;
+  await addAssignment(db, memberA, { grants: [["benefits_realization", "view"]] });
+  await addAssignment(db, memberB, { grants: [["benefits_realization", "view"]] });
+  adminId = (await makeAdmin(db)).id;
+  projectA = (await db.query(`INSERT INTO projects (code, name_en) VALUES ($1, 'benefits A') RETURNING id`, [`BA${TAG}`])).rows[0].id;
+  projectB = (await db.query(`INSERT INTO projects (code, name_en) VALUES ($1, 'benefits B') RETURNING id`, [`BB${TAG}`])).rows[0].id;
+  await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2), ($3, $4)`, [projectA, memberA, projectB, memberB]);
+  const mkSite = async (code: string, project: string) =>
+    (await db.query(
+      `INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_id, updated_at)
+       SELECT $1, $1, 1, id, $2, now() FROM workflow_definitions WHERE version = 1 RETURNING id`,
+      [`ZZ-BEN-${TAG}-${code}`, project],
+    )).rows[0].id as string;
+  siteA = await mkSite("A", projectA);
+  siteB = await mkSite("B", projectB);
+  const mkBenefit = async (site: string, project: string, code: string, target: number) => {
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, true, 'approved', $2::jsonb)`,
+      [site, JSON.stringify({
+        benefit_code: code, title: `Benefit ${code}`, category: "Operational",
+        business_owner: memberA, target_value: target, target_date: "2027-06-30", status: "Planned",
+        ...linkage(project, memberA),
+      })],
+    );
+  };
+  await mkBenefit(siteA, projectA, `BEN-A-${TAG}`, 100);
+  await mkBenefit(siteB, projectB, `BEN-B-${TAG}`, 700);
+  const prev = await db.query(`SELECT value FROM settings WHERE key = 'multi_project.config'`);
+  before = { value: prev.rows[0]?.value ?? null, had: prev.rowCount === 1 };
+});
+
+afterAll(async () => {
+  await db.query(`DELETE FROM register_records WHERE register_key IN ('benefits_realization','benefit_reviews') AND site_id = ANY($1::uuid[])`, [[siteA, siteB]]);
+  await db.query(`DELETE FROM sites WHERE id = ANY($1::uuid[])`, [[siteA, siteB]]);
+  await db.query(`DELETE FROM project_members WHERE project_id = ANY($1::uuid[])`, [[projectA, projectB]]);
+  await db.query(`DELETE FROM projects WHERE id = ANY($1::uuid[])`, [[projectA, projectB]]);
+  await writeConfig(before.had ? (before.value as Record<string, unknown>) : null);
+  await db.end();
+  await lockDb.query("SELECT pg_advisory_unlock(770601)");
+  await lockDb.end();
+});
+
+describe("PMO unification benefits (12636)", () => {
+  it("marks the register PMO-owned, one register, two perspectives", async () => {
     const d = await db.query(
       `SELECT register_key, rules->>'owner_unit' AS owner_unit,
               rules->'pmo_unification'->>'one_register' AS one_register,
@@ -32,18 +115,66 @@ describe('PMO unification benefits (12636)', () => {
     );
     expect(d.rows).toHaveLength(2);
     for (const r of d.rows) {
-      expect(r.owner_unit).toBe('PMO');
-      expect(r.one_register).toBe('true');
-      expect(r.filtered).toBe('true');
+      expect(r.owner_unit).toBe("PMO");
+      expect(r.one_register).toBe("true");
+      expect(r.filtered).toBe("true");
     }
   });
 
-  it('seeds the mandatory linkage fields on the one register', async () => {
+  it("seeds the ten linkage fields required=true and in list", async () => {
     const f = await db.query(
-      `SELECT register_key, code FROM register_fields
+      `SELECT register_key, code, required, in_list FROM register_fields
        WHERE register_key IN ('benefits_realization','benefit_reviews')
          AND code IN ('project_ref','plan_item_ref','pmo_request_ref','responsible_user','due_date')`,
     );
     expect(f.rows).toHaveLength(10);
+    for (const r of f.rows) {
+      expect(r.required).toBe(true);
+      expect(r.in_list).toBe(true);
+    }
+  });
+
+  it("refuses incomplete linkage leaving entry, accepts the full linkage", async () => {
+    const draft = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'entry', $2::jsonb) RETURNING id`,
+      [siteA, JSON.stringify({ benefit_code: `BEN-D-${TAG}`, title: "Draft", project_ref: projectA })],
+    )).rows[0].id as string;
+    await expect(db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [draft])).rejects.toThrow();
+    await db.query(`UPDATE register_records SET data = data || $2::jsonb WHERE id = $1`,
+      [draft, JSON.stringify(linkage(projectA, memberA))]);
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [draft]);
+    await db.query(`DELETE FROM register_records WHERE id = $1`, [draft]);
+  });
+
+  it("project perspective sees only its own rows, search and totals; PMO admin sees both", async () => {
+    const a = await register(memberA, "project", projectA);
+    expect(a.rows.map((r) => r.data.benefit_code)).toEqual([`BEN-A-${TAG}`]);
+    expect(Number(a.totals.target_value)).toBe(100);
+    const searchB = await register(memberA, "project", projectA, `BEN-B-${TAG}`);
+    expect(searchB.total).toBe(0);
+    await expect(register(memberA, "project", projectB)).rejects.toThrow();
+    const pmo = await register(adminId, "pmo", null, TAG);
+    expect(pmo.rows.map((r) => r.data.benefit_code).sort()).toEqual([`BEN-A-${TAG}`, `BEN-B-${TAG}`]);
+    expect(Number(pmo.totals.target_value)).toBe(800);
+    const pmoA = await register(memberA, "pmo", null, TAG);
+    expect(pmoA.rows.map((r) => r.data.benefit_code)).toEqual([`BEN-A-${TAG}`]);
+  });
+
+  it("RLS: with isolation on, a member cannot read the other project's rows directly", async () => {
+    await writeConfig({ enabled: true, isolation: true });
+    try {
+      const seen = await asUser(memberA, async () => {
+        const r = await db.query(
+          `SELECT data->>'benefit_code' AS code FROM register_records
+           WHERE register_key = 'benefits_realization' AND data->>'benefit_code' LIKE $1 ORDER BY 1`,
+          [`BEN-%-${TAG}`],
+        );
+        return r.rows.map((x) => x.code as string);
+      });
+      expect(seen).toEqual([`BEN-A-${TAG}`]);
+    } finally {
+      await writeConfig(before.had ? (before.value as Record<string, unknown>) : null);
+    }
   });
 });
