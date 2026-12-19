@@ -8,7 +8,7 @@ import type { AuthContext } from './auth.types';
 import { AllowIncomplete, Auth, Public } from './decorators';
 import { SessionService } from './session.service';
 import { PasswordResetService } from './password-reset.service';
-import { NewDeviceService } from '../security/new-device.service';
+import { NewDeviceService } from './new-device.service';
 
 @Controller('auth')
 export class AuthController {
