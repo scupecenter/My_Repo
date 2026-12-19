@@ -74,8 +74,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   });
   it('1097 seeds plus 8040 seeds plus the later seed migrations (9920, 1662, 4297, 9673, 9649, 9734, 9735, 12234, 9968, 9976, 9625) are exactly the canonical code list', () => {
     const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(migration9625)];
-    // pmo_ticks (9673+9920), client_setup_overdue (9920+9976) and jira_sync (9920 hourly/OFF, 9625 minutes/ON;
-    // ON CONFLICT DO NOTHING keeps the first row on an existing database): the three expected duplicates.
+    // pmo_ticks (9673+9920), client_setup_overdue (9920+9976) and jira_sync (9920 hourly/OFF placeholder,
+    // 9625 minutes/ON with DO UPDATE correcting it on an existing database): the three expected duplicates.
     expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue', 'jira_sync']);
     expect(new Set(JOB_REGISTRY_CODES).size).toBe(JOB_REGISTRY_CODES.length);
     expect([...new Set(all)].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
@@ -85,8 +85,9 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   });
   it('the 9625 migration and its db/sql mirror are byte-identical', () => {
     expect(mirror9625).toBe(migration9625);
-    expect(migration9625).toContain("('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes')");
-    expect(migration9625).not.toMatch(/is_active[^)]*false/);
+    expect(migration9625).toContain("('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes', true)");
+    expect(migration9625).toContain("'minutes', true)");
+    expect(migration9625).toContain('ON CONFLICT (code) DO UPDATE');
   });
   it('9649 seeds pmo_report_schedules and its db/sql mirror is byte-identical', () => {
     expect(mirror9649).toBe(migration9649);
