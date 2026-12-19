@@ -21542,6 +21542,128 @@ paths:
               schema: {$ref: '#/components/schemas/PmoReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/report:
+    get:
+      tags: [templates]
+      operationId: getPmoHubReport
+      summary: The central Financial Hub report (12323)
+      description: Migration 12323. Every signed-in user may read it. Caller rights (`is_advisor`, `can_disburse`, `can_edit`), per-project allocated/given/remaining per currency, per-currency totals (never summed across currencies), per-source received/allocated/given/balance (received and balance null when a rate is missing, `rates_missing` says so) and the allocations (at most 500, newest first).
+      responses:
+        '200':
+          description: The hub report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-finance/hub/allocations:
+    post:
+      tags: [templates]
+      operationId: createPmoHubAllocation
+      summary: Set an allocation cap for one project against one funding source (reason, audited)
+      description: |
+        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_create` door. The currency is the funding source currency (`currency_mismatch` otherwise); a closed source takes no new allocation (`closed`); one active allocation per funding source, project and currency (`duplicate` — update it instead). Audited as `pmo_hub_allocation_created`.
+      x-db-path: pmo_hub_allocation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAllocationInput'}
+      responses:
+        '200':
+          description: The created allocation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAllocation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/allocations/{id}:
+    patch:
+      tags: [templates]
+      operationId: updatePmoHubAllocation
+      summary: Change an allocation cap, or close or reopen it (reason, audited)
+      description: |
+        Migration 12323. The Financial Advisor, or a System Admin / all-regions delegate of `settings` edit, at the `pmo_hub_allocation_update` door. A null or absent `allocated_amount` or `status` keeps the current value; at least one of the two must be named. The cap never drops below what was already given (`below_given`); reopening is refused while another active allocation caps the same source, project and currency (`duplicate`). The source, project and currency never change. Audited as `pmo_hub_allocation_updated`.
+      x-db-path: pmo_hub_allocation_update
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAllocationUpdateInput'}
+      responses:
+        '200':
+          description: The allocation after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAllocation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/allocations/{id}/disburse:
+    post:
+      tags: [templates]
+      operationId: disbursePmoHubAllocation
+      summary: Give expense money out of an allocation (reason, audited)
+      description: |
+        Migration 12323. Only a user holding an active FINANCIAL_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
+      x-db-path: pmo_hub_disburse
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubDisburseInput'}
+      responses:
+        '200':
+          description: The disbursement, with the allocation and the source balance after it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubDisbursement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/hub/advisor:
+    get:
+      tags: [templates]
+      operationId: getPmoHubAdvisor
+      summary: The Financial Advisor position and who holds it (12323)
+      description: Migration 12323. Every signed-in user may read it. The FINANCIAL_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
+      responses:
+        '200':
+          description: The advisor position.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAdvisor'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [templates]
+      operationId: assignPmoHubAdvisor
+      summary: Assign the Financial Advisor position (reason, audited)
+      description: |
+        Migration 12323. System Admin, or a delegate of `settings` edit for all regions, at the `pmo_hub_advisor_assign` door; the assignment goes through the existing identity door with the scope named explicitly — all regions/modules, or the named ones, never a silent all-scope default. A user who already holds the position actively is 409 `invalid_transition`. Audited as `pmo_hub_advisor_assigned`.
+      x-db-path: pmo_hub_advisor_assign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoHubAdvisorAssignInput'}
+      responses:
+        '200':
+          description: The assignment, with the advisor position after it.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoHubAdvisorAssignResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/finance-budgets:
     get:
       tags: [settings]
@@ -70731,6 +70853,160 @@ components:
               entry_date: { type: string, format: date }
               amount: { type: number }
               currency: { type: string }
+    PmoHubAllocation:
+      type: object
+      required: [id, funding_source_id, funding_source_name, project_id, currency, allocated_amount, given, remaining, disbursements, status, reason, created_by, created_at, updated_by, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        funding_source_id: { type: string, format: uuid }
+        funding_source_name: { type: string }
+        project_id: { type: string, format: uuid }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Migration 12323. The funding source currency.' }
+        allocated_amount: { type: number, description: 'Migration 12323. The cap for this project against this source.' }
+        given: { type: number, description: 'Migration 12323. Money already given out of this allocation.' }
+        remaining: { type: number, description: 'Migration 12323. allocated_amount minus given.' }
+        disbursements: { type: integer }
+        status: { type: string, enum: [active, closed] }
+        reason: { type: string }
+        created_by: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+    PmoHubAllocationInput:
+      type: object
+      required: [reason, funding_source_id, project_id, currency, allocated_amount]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        funding_source_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        allocated_amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000 }
+    PmoHubAllocationUpdateInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        allocated_amount: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000000, description: 'Migration 12323. Null or absent keeps the current cap; at least one of allocated_amount or status must be named.' }
+        status: { type: [string, 'null'], enum: [active, closed, null], description: 'Migration 12323. Null or absent keeps the current status.' }
+    PmoHubDisburseInput:
+      type: object
+      required: [reason, amount, currency]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Migration 12323. The allocation currency.' }
+        advance_ref: { type: [string, 'null'], format: uuid }
+        invoice_ref: { type: [string, 'null'], format: uuid }
+    PmoHubDisbursement:
+      type: object
+      required: [id, allocation_id, funding_source_id, project_id, amount, currency, advance_ref, invoice_ref, given_by, allocation, source_received, source_given, source_balance]
+      properties:
+        id: { type: string, format: uuid }
+        allocation_id: { type: string, format: uuid }
+        funding_source_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        amount: { type: number }
+        currency: { type: string }
+        advance_ref: { type: [string, 'null'], format: uuid }
+        invoice_ref: { type: [string, 'null'], format: uuid }
+        given_by: { type: string, format: uuid, description: 'Migration 12323. The Financial Advisor who gave the money.' }
+        allocation: {$ref: '#/components/schemas/PmoHubAllocation'}
+        source_received: { type: number, description: 'Migration 12323. Received against the source, in the source currency.' }
+        source_given: { type: number, description: 'Migration 12323. Given from the source across all its allocations, after this disbursement.' }
+        source_balance: { type: number, description: 'Migration 12323. source_received minus source_given.' }
+    PmoHubProjectReport:
+      type: object
+      required: [project_id, currency, allocated, given, remaining, allocations, disbursements]
+      properties:
+        project_id: { type: string, format: uuid }
+        currency: { type: string }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only.' }
+        given: { type: number }
+        remaining: { type: number }
+        allocations: { type: integer }
+        disbursements: { type: integer }
+    PmoHubCurrencyTotal:
+      type: object
+      required: [currency, allocated, given, remaining, projects, allocations, disbursements]
+      properties:
+        currency: { type: string }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only; never summed across currencies.' }
+        given: { type: number }
+        remaining: { type: number }
+        projects: { type: integer }
+        allocations: { type: integer }
+        disbursements: { type: integer }
+    PmoHubSourceReport:
+      type: object
+      required: [id, name, currency, status, committed_amount, received, allocated, given, balance, rates_missing]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        currency: { type: string }
+        status: { type: string, enum: [active, closed] }
+        committed_amount: { type: number }
+        received: { type: [number, 'null'], description: 'Migration 12323. Null when a received amount has no rate into the source currency (rates_missing).' }
+        allocated: { type: number, description: 'Migration 12323. Active allocations only.' }
+        given: { type: number }
+        balance: { type: [number, 'null'], description: 'Migration 12323. received minus given; null when rates_missing.' }
+        rates_missing: { type: boolean }
+    PmoHubReport:
+      type: object
+      required: [is_advisor, can_disburse, can_edit, projects, totals, sources, allocations]
+      properties:
+        is_advisor: { type: boolean, description: 'Migration 12323. The caller holds an active FINANCIAL_ADVISOR assignment.' }
+        can_disburse: { type: boolean, description: 'Migration 12323. Only the Financial Advisor gives money out.' }
+        can_edit: { type: boolean, description: 'Migration 12323. The advisor, or a System Admin / all-regions settings delegate, sets allocations.' }
+        projects: { type: array, items: {$ref: '#/components/schemas/PmoHubProjectReport'} }
+        totals: { type: array, items: {$ref: '#/components/schemas/PmoHubCurrencyTotal'} }
+        sources: { type: array, items: {$ref: '#/components/schemas/PmoHubSourceReport'} }
+        allocations: { type: array, items: {$ref: '#/components/schemas/PmoHubAllocation'} }
+    PmoHubAdvisorAssignment:
+      type: object
+      required: [assignment_id, user_id, valid_from, valid_to, active]
+      properties:
+        assignment_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        valid_from: { type: string, format: date-time }
+        valid_to: { type: [string, 'null'], format: date-time }
+        active: { type: boolean }
+    PmoHubAdvisor:
+      type: object
+      required: [role, is_advisor, can_assign, advisors]
+      properties:
+        role:
+          anyOf:
+          - type: object
+            required: [id, code, name_en, name_ar, is_active]
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string, enum: [FINANCIAL_ADVISOR] }
+              name_en: { type: string }
+              name_ar: { type: string }
+              is_active: { type: boolean }
+          - type: 'null'
+        is_advisor: { type: boolean }
+        can_assign: { type: boolean, description: 'Migration 12323. True for a System Admin or an all-regions settings delegate.' }
+        advisors: { type: array, items: {$ref: '#/components/schemas/PmoHubAdvisorAssignment'} }
+    PmoHubAdvisorAssignInput:
+      type: object
+      required: [reason, user_id, all_regions, all_modules]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        user_id: { type: string, format: uuid }
+        all_regions: { type: boolean, description: 'Migration 12323. The scope is named explicitly, never defaulted.' }
+        region_ids: { type: array, items: { type: integer } }
+        all_modules: { type: boolean }
+        module_keys: { type: array, items: { type: string, minLength: 1, maxLength: 100 } }
+    PmoHubAdvisorAssignResult:
+      type: object
+      required: [assignment_id, user_id, role_id, role_code, advisors]
+      properties:
+        assignment_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        role_id: { type: string, format: uuid }
+        role_code: { type: string, enum: [FINANCIAL_ADVISOR] }
+        advisors: {$ref: '#/components/schemas/PmoHubAdvisor'}
     ContractorPerformanceThresholds:
       type: object
       required: [thresholds, version, can_edit]
