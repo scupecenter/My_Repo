@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: optional database backup with pgBackRest (owner answer Q196). Called by install-ubuntu.sh when the owner chooses it, and
+# PMO/PMIS: optional database backup with pgBackRest (owner answer Q196). Called by install-ubuntu.sh when the owner chooses it, and
 # runnable on its own:   sudo bash pmis/tools/install/install-db-backup.sh
 #
 # What it sets up: WAL archiving every 5 minutes (archive_timeout; the RPO is 15 minutes), a nightly full backup, repositories
@@ -8,7 +8,7 @@
 # raises a System Log alert when a backup or the WAL archive is late. Run with the RUNBOOK (infra/RUNBOOK.md, section 8).
 #
 # Answers, or the environment for a non-interactive run (an empty answer keeps the default; without a terminal the defaults are used):
-#   DB_BACKUP_REPO1          repository on another disk of this server: an absolute path (default /var/backups/gsdn-pmis/pgbackrest).
+#   DB_BACKUP_REPO1          repository on another disk of this server: an absolute path (default $SYSTEM_BACKUP_DIR/pgbackrest).
 #                            Put it on a disk that is not the database disk.
 #   DB_BACKUP_REPO2          copy in another building: sftp:user@host:/path or s3:https://endpoint[:port]/bucket (MinIO). Default: none.
 #   DB_BACKUP_WEEKLY_REPO    optional weekly copy (8 kept), same formats. Default: none.
@@ -26,9 +26,10 @@
 # The cipher keys are created ONCE and never regenerated: a new key cannot read the backups made with the old one. Keep an offline
 # copy of every key file (Q198 custody procedure, infra/RUNBOOK.md section 8.4).
 set -euo pipefail
+_install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-CONF=/etc/gsdn-pmis/pmis.env
+CONF=$SYSTEM_ENV_FILE
 DIR=/etc/pgbackrest
 CFG=$DIR/pgbackrest.conf
 SECRET=$DIR/conf.d/secret.conf
@@ -37,12 +38,15 @@ SECRET=$DIR/conf.d/secret.conf
 INC=$DIR/conf.d
 ENV_FILE=$DIR/db-backup.env
 DUMP_PASS=$DIR/restic-db.password
-STANZA=gsdn-pmis
+# An existing server keeps the pgBackRest stanza it already has (changing a stanza needs a new full backup); a new one gets the derived stanza.
+STANZA=$(sed -n 's/^DB_BACKUP_STANZA=//p' "$ENV_FILE" 2>/dev/null | head -n 1 | tr -d '"' || true)
+STANZA=${STANZA:-$SYSTEM_STANZA_DEFAULT}
 PG_VER=16
 PG_CLUSTER=main
-LIB=/usr/local/lib/gsdn-pmis
-PMIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC="$PMIS_DIR/infra/backup"
+LIB=$SYSTEM_LIB_DIR
+SYSTEM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$SYSTEM_DIR/tools/install/lib-render.sh"
+SRC="$SYSTEM_DIR/infra/backup"
 PSQL_OPTS=(-X -v ON_ERROR_STOP=1 -qAt)
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
@@ -51,13 +55,13 @@ for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; 
 done
 [[ -d /etc/postgresql/$PG_VER/$PG_CLUSTER ]] || { echo "PostgreSQL $PG_VER cluster '$PG_CLUSTER' not found." >&2; exit 1; }
 
-# Port and database name of GSDN Workspace, from DATABASE_URL.
+# Port and database name of PMO/PMIS, from DATABASE_URL.
 DB_URL=$(sed -n 's/^DATABASE_URL=//p' "$CONF")
-read -r PMIS_DB_PORT PMIS_DB_NAME < <(python3 -c '
+read -r SHAM_DB_PORT SHAM_DB_NAME < <(python3 -c '
 import sys, urllib.parse
 u = urllib.parse.urlparse(sys.argv[1])
 print(u.port or 5432, u.path.lstrip("/"))' "$DB_URL")
-[[ $PMIS_DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || { echo "Unexpected database name in $CONF" >&2; exit 1; }
+[[ $SHAM_DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || { echo "Unexpected database name in $CONF" >&2; exit 1; }
 
 prev() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | head -n 1 | tr -d '"'; }
 
@@ -77,7 +81,7 @@ ask() {
 
 echo "==> Answers (the last run is the default)"
 ask DB_BACKUP_REPO1 "Repository on another disk of this server (absolute path)" "$(prev DB_BACKUP_REPO1)"
-DB_BACKUP_REPO1=${DB_BACKUP_REPO1:-/var/backups/gsdn-pmis/pgbackrest}
+DB_BACKUP_REPO1=${DB_BACKUP_REPO1:-$SYSTEM_BACKUP_DIR/pgbackrest}
 ask DB_BACKUP_REPO2 "Copy in another building (sftp:user@host:/path, s3:https://host:port/bucket, or empty for none)" "$(prev DB_BACKUP_REPO2)"
 ask DB_BACKUP_WEEKLY_REPO "Weekly copy, 8 kept (same formats, or empty for none)" "$(prev DB_BACKUP_WEEKLY_REPO)"
 ask DB_BACKUP_MONTHLY_REPO "Monthly copy, 12 kept (same formats, or empty for none)" "$(prev DB_BACKUP_MONTHLY_REPO)"
@@ -111,19 +115,19 @@ echo "==> Directories and keys (created once, never printed)"
 install -d -m 750 -o root -g postgres "$DIR"
 install -d -m 750 -o root -g postgres "$DIR/conf.d"
 install -d -m 750 -o postgres -g postgres /var/log/pgbackrest
-# The data root /var/lib/gsdn-pmis also holds the document store and the log anchors of the API (service user gsdn-pmis): it stays root 0755.
+# The data root $SYSTEM_STATE_DIR also holds the document store and the log anchors of the API (service user $SYSTEM_USER): it stays root 0755.
 # An older version of this script made it postgres 0750, which locked the API out of its document store (EACCES on mkdir, owner report
 # 2026-11-11). The backup check state now lives in its own postgres folder below it; a state file at the old place is moved there.
-if [[ -d /var/lib/gsdn-pmis && ! -L /var/lib/gsdn-pmis ]]; then chown root:root /var/lib/gsdn-pmis; chmod 755 /var/lib/gsdn-pmis; fi
-(umask 022; install -d -m 755 -o root -g root /var/lib/gsdn-pmis)
+if [[ -d $SYSTEM_STATE_DIR && ! -L $SYSTEM_STATE_DIR ]]; then chown root:root $SYSTEM_STATE_DIR; chmod 755 $SYSTEM_STATE_DIR; fi
+(umask 022; install -d -m 755 -o root -g root $SYSTEM_STATE_DIR)
 # The parent was postgres-owned before: a link or a file planted at db-backup by then is removed, never followed (security review 2026-11-11).
-BKSTATE_DIR=/var/lib/gsdn-pmis/db-backup
+BKSTATE_DIR=$SYSTEM_STATE_DIR/db-backup
 if [[ -L $BKSTATE_DIR || ( -e $BKSTATE_DIR && ! -d $BKSTATE_DIR ) ]]; then rm -f -- "$BKSTATE_DIR"; fi
 [[ -d $BKSTATE_DIR ]] || mkdir -m 750 -- "$BKSTATE_DIR"
 [[ -d $BKSTATE_DIR && ! -L $BKSTATE_DIR ]] || { echo "$BKSTATE_DIR is not a plain directory" >&2; exit 1; }
 chown -h postgres:postgres "$BKSTATE_DIR"; chmod 750 "$BKSTATE_DIR"
-if [[ -f /var/lib/gsdn-pmis/db-backup-check.state && ! -L /var/lib/gsdn-pmis/db-backup-check.state && ! -e $BKSTATE_DIR/db-backup-check.state && ! -L $BKSTATE_DIR/db-backup-check.state ]]; then
-  mv -- /var/lib/gsdn-pmis/db-backup-check.state "$BKSTATE_DIR/db-backup-check.state"
+if [[ -f $SYSTEM_STATE_DIR/db-backup-check.state && ! -L $SYSTEM_STATE_DIR/db-backup-check.state && ! -e $BKSTATE_DIR/db-backup-check.state && ! -L $BKSTATE_DIR/db-backup-check.state ]]; then
+  mv -- $SYSTEM_STATE_DIR/db-backup-check.state "$BKSTATE_DIR/db-backup-check.state"
   chown -h postgres:postgres "$BKSTATE_DIR/db-backup-check.state"
 fi
 install -d -m 750 -o postgres -g postgres /var/lib/postgresql/.ssh 2>/dev/null || true
@@ -185,22 +189,12 @@ repo_block() {
 
 echo "==> Writing $CFG"
 {
-  cat <<EOF
-# Written by install-db-backup.sh on $(date -Is). No secret here: the keys are in conf.d/secret.conf.
-[global]
-log-path=/var/log/pgbackrest
-process-max=2
-EOF
+  render_template "$SYSTEM_DIR/infra/templates/pgbackrest-global.conf.tpl" - DATE="$(date -Is)"
   repo_block 1 "$DB_BACKUP_REPO1" 14
   [[ -n $DB_BACKUP_REPO2 ]] && repo_block 2 "$DB_BACKUP_REPO2" 14
   [[ -n $DB_BACKUP_WEEKLY_REPO ]] && repo_block 3 "$DB_BACKUP_WEEKLY_REPO" 8
   [[ -n $DB_BACKUP_MONTHLY_REPO ]] && repo_block 4 "$DB_BACKUP_MONTHLY_REPO" 12
-  cat <<EOF
-
-[$STANZA]
-pg1-path=/var/lib/postgresql/$PG_VER/$PG_CLUSTER
-pg1-port=$PMIS_DB_PORT
-EOF
+  render_template "$SYSTEM_DIR/infra/templates/pgbackrest-stanza.conf.tpl" - STANZA="$STANZA" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" DB_PORT="$SHAM_DB_PORT"
 } >"$CFG.new"
 chown root:postgres "$CFG.new"
 chmod 640 "$CFG.new"
@@ -230,10 +224,10 @@ echo "==> Settings in $ENV_FILE (no secret)"
   echo "DB_BACKUP_REPOS=\"$DB_BACKUP_REPOS\""
   echo "DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}"
   echo "DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-}"
-  echo "PMIS_DB_PORT=$PMIS_DB_PORT"
-  echo "PMIS_DB_NAME=$PMIS_DB_NAME"
+  echo "SHAM_DB_PORT=$SHAM_DB_PORT"
+  echo "SHAM_DB_NAME=$SHAM_DB_NAME"
   echo "DB_LIVE_PGDATA=/var/lib/postgresql/$PG_VER/$PG_CLUSTER"
-  echo "DB_CHECK_STATE=/var/lib/gsdn-pmis/db-backup/db-backup-check.state"
+  echo "DB_CHECK_STATE=$SYSTEM_STATE_DIR/db-backup/db-backup-check.state"
   echo "DB_BACKUP_REPO1=$DB_BACKUP_REPO1"
   echo "DB_BACKUP_REPO2=${DB_BACKUP_REPO2:-}"
   echo "DB_DUMP_RESTIC_REPOSITORY=${DB_DUMP_RESTIC_REPOSITORY:-}"
@@ -250,7 +244,7 @@ for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; 
 done
 
 echo "==> PostgreSQL: WAL archiving (archive_mode, wal_level, archive_timeout, archive_command)"
-psql_su() { sudo -u postgres psql -p "$PMIS_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
+psql_su() { sudo -u postgres psql -p "$SHAM_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
 psql_su <<SQL >/dev/null
 ALTER SYSTEM SET wal_level = 'replica';
 ALTER SYSTEM SET archive_mode = 'on';
@@ -280,52 +274,31 @@ pgbr check || { echo "check failed (see above)." >&2; exit 1; }
 
 echo "==> Timers"
 unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
-  cat >/etc/systemd/system/$1.service <<EOF
-[Unit]
-Description=GSDN Workspace: $3
-After=postgresql@$PG_VER-$PG_CLUSTER.service
-
-[Service]
-Type=oneshot
-User=postgres
-Group=postgres
-EnvironmentFile=$ENV_FILE
-ExecStart=/bin/bash $LIB/$4
-Nice=10
-IOSchedulingClass=idle
-EOF
-  cat >/etc/systemd/system/$1.timer <<EOF
-[Unit]
-Description=$3
-
-[Timer]
-OnCalendar=$2
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF
+  local t="$SYSTEM_DIR/infra/templates"
+  render_template "$t/db-job.service.tpl" "/etc/systemd/system/$1.service" DESCRIPTION="$3" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" \
+    ENV_FILE="$ENV_FILE" LIB="$LIB" EXEC="$4" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
+  render_template "$t/db-job.timer.tpl" "/etc/systemd/system/$1.timer" DESCRIPTION="$3" ONCALENDAR="$2"
 }
-unit_timer gsdn-pmis-db-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
-unit_timer gsdn-pmis-db-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
-sed -i 's/^Persistent=true$/Persistent=false/' /etc/systemd/system/gsdn-pmis-db-check.timer
+unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
+unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
+sed -i 's/^Persistent=true$/Persistent=false/' /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-check.timer
 if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
-  unit_timer gsdn-pmis-db-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
+  unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
 else
-  rm -f /etc/systemd/system/gsdn-pmis-db-basebackup-weekly.{service,timer}
+  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-weekly.{service,timer}
 fi
 if [[ -n $DB_BACKUP_MONTHLY_REPO ]]; then
-  unit_timer gsdn-pmis-db-basebackup-monthly '*-*-01 02:20:00' "monthly full copy of the database (pgBackRest)" "db-backup.sh monthly"
+  unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-monthly '*-*-01 02:20:00' "monthly full copy of the database (pgBackRest)" "db-backup.sh monthly"
 else
-  rm -f /etc/systemd/system/gsdn-pmis-db-basebackup-monthly.{service,timer}
+  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-monthly.{service,timer}
 fi
 if [[ -n $DB_DUMP_RESTIC_REPOSITORY ]]; then
-  unit_timer gsdn-pmis-db-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
+  unit_timer $SYSTEM_DB_JOB_PREFIX-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
 else
-  rm -f /etc/systemd/system/gsdn-pmis-db-dump.{service,timer}
+  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-dump.{service,timer}
 fi
 systemctl daemon-reload
-for t in gsdn-pmis-db-basebackup gsdn-pmis-db-check gsdn-pmis-db-basebackup-weekly gsdn-pmis-db-basebackup-monthly gsdn-pmis-db-dump; do
+for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do
   if [[ -f /etc/systemd/system/$t.timer ]]; then
     systemctl enable -q --now "$t.timer"
   else
@@ -338,8 +311,8 @@ cat <<EOF
 Database backup is set up (pgBackRest, stanza $STANZA).
   Repositories:       1 = $DB_BACKUP_REPO1${DB_BACKUP_REPO2:+, 2 = $DB_BACKUP_REPO2}${DB_BACKUP_WEEKLY_REPO:+, weekly = 3}${DB_BACKUP_MONTHLY_REPO:+, monthly = 4}
   Check now:          sudo -u postgres pgbackrest --config=$CFG --config-include-path=$INC --stanza=$STANZA info
-  First full backup:  sudo systemctl start gsdn-pmis-db-basebackup.service
-  Logs:               sudo journalctl -u gsdn-pmis-db-basebackup -n 30 --no-pager   (and Logs > Job runs)
-  Alerts:             Logs > System log (source backup), written by gsdn-pmis-db-check every 15 minutes
+  First full backup:  sudo systemctl start $SYSTEM_DB_JOB_PREFIX-basebackup.service
+  Logs:               sudo journalctl -u $SYSTEM_DB_JOB_PREFIX-basebackup -n 30 --no-pager   (and Logs > Job runs)
+  Alerts:             Logs > System log (source backup), written by $SYSTEM_DB_JOB_PREFIX-check every 15 minutes
 Open items for the owner: see infra/RUNBOOK.md, section 8 (names, destinations, key custody, first restore drill).
 EOF

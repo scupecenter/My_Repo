@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
+import { useRecycleBinDocuments, useRecycleBinSites, useRestoreFile, useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
-import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -28,14 +27,6 @@ export function RecycleBinScreen() {
   const regs = [...new Map(d.items.map((i) => [i.register_key, ar && i.register_name_ar ? i.register_name_ar : i.register_name_en])).entries()];
   const needle = text.trim().toLowerCase();
   const items = d.items.filter((i) => (!reg || i.register_key === reg) && (!needle || `${i.label} ${i.site_code ?? ''} ${i.void_reason ?? ''}`.toLowerCase().includes(needle)));
-  const cols: StdCol<RecycleBinItem>[] = [
-    { id: 'record', label: t('recycleBin.record'), w: 220, pinned: true, card: 'title', text: (i) => i.label, cell: (i) => i.label },
-    { id: 'voided', label: t('recycleBin.voided'), w: 190, card: 'line', text: (i) => `${new Date(i.voided_at).toLocaleDateString()}${i.voided_by_name ? ` · ${i.voided_by_name}` : ''}`, cell: (i) => `${new Date(i.voided_at).toLocaleDateString()}${i.voided_by_name ? ` · ${i.voided_by_name}` : ''}` },
-    { id: 'reason', label: t('recycleBin.reason'), w: 220, multi: true, card: 'line', text: (i) => i.void_reason ?? '', cell: (i) => i.void_reason },
-    { id: 'until', label: t('recycleBin.until'), w: 130, text: (i) => new Date(i.restorable_until).toLocaleDateString(), cell: (i) => new Date(i.restorable_until).toLocaleDateString() },
-    { id: 'act', label: '', w: 120, action: true, card: 'status', text: () => '', cell: (i) => (i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
-      : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>) },
-  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-recycle-bin">
       <h2 className="font-bold">{t('recycleBin.title')}</h2>
@@ -48,8 +39,26 @@ export function RecycleBinScreen() {
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
-        <StandardTable<RecycleBinItem> screen="recycle-bin" testid="rb-table" cols={cols} rows={items} rowId={(i) => i.id} rowTestId={(i) => `rb-row-${i.id}`} noun="items" exportName="recycle-bin" />
+        <table className="w-full text-sm" data-testid="rb-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} data-testid={`rb-row-${i.id}`}>
+                <td>{i.label}</td>
+                <td>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</td>
+                <td>{i.void_reason}</td>
+                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
+                <td className="text-end">
+                  {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
+                    : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
+      <Documents />
+      <MergedSites />
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
         busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}
@@ -64,5 +73,74 @@ export function RecycleBinScreen() {
         </label>
       </FormDialog>
     </section>
+  );
+}
+
+/** The withdrawn document files inside the same retention window. Read only: a file is never deleted, and its restore comes with the owner's decision. */
+function Documents() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useRecycleBinDocuments();
+  const restore = useRestoreFile();
+  const [target, setTarget] = useState<{ id: string; original_name: string } | null>(null);
+  if (!q.data) return null;
+  const ar = i18n.language.startsWith('ar');
+  const items = q.data.items;
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="rb-documents">
+      <h3 className="font-semibold" title={t('recycleBin.docs_hint')}>{t('recycleBin.docs_title')}</h3>
+      <p className="text-xs text-mute">{t('recycleBin.docs_note', { days: q.data.retention_days })}</p>
+      {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-docs-none">{t('recycleBin.docs_none')}</p> : (
+        <table className="w-full text-sm" data-testid="rb-docs-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.docs_file')}</th><th className="text-start">{t('recycleBin.docs_type')}</th><th className="text-start">{t('recycleBin.docs_site')}</th><th className="text-start">{t('recycleBin.docs_withdrawn')}</th><th className="text-start">{t('recycleBin.docs_until')}</th><th /></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} data-testid={`rb-doc-${i.id}`}>
+                <td>{i.original_name} <span className="text-xs text-mute">v{i.version}</span></td>
+                <td>{ar && i.doc_type_name_ar ? i.doc_type_name_ar : i.doc_type_name_en}</td>
+                <td>{i.site_code ?? ''}</td>
+                <td>{new Date(i.withdrawn_at).toLocaleDateString()}{i.withdrawn_by_name ? ` · ${i.withdrawn_by_name}` : ''}</td>
+                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
+                <td className="text-end"><button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-doc-restore-${i.id}`}>{t('recycleBin.restore')}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.docs_restore_title', { name: target?.original_name ?? '' })} testid="rb-doc-restore-dialog"
+        busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}
+        onSubmit={(reason) => target && restore.mutate({ id: target.id, reason }, { onSuccess: () => { toast(t('recycleBin.docs_restored')); setTarget(null); } })}>
+        <p className="text-sm">{t('recycleBin.docs_restore_note')}</p>
+      </FormDialog>
+    </div>
+  );
+}
+
+/** The sites hidden by a merge (question A, option 2): read only, with a link to the site that was kept. A merge re-points the data, so it is not undone from here. */
+function MergedSites() {
+  const { t, i18n } = useTranslation();
+  const q = useRecycleBinSites();
+  if (!q.data) return null;
+  const ar = i18n.language.startsWith('ar');
+  const items = q.data.items;
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="rb-sites">
+      <h3 className="font-semibold" title={t('recycleBin.sites_hint')}>{t('recycleBin.sites_title')}</h3>
+      <p className="text-xs text-mute">{t('recycleBin.sites_note', { days: q.data.retention_days })}</p>
+      {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-sites-none">{t('recycleBin.sites_none')}</p> : (
+        <table className="w-full text-sm" data-testid="rb-sites-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.sites_merged')}</th><th className="text-start">{t('recycleBin.sites_kept')}</th><th className="text-start">{t('recycleBin.sites_when')}</th></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} data-testid={`rb-site-${i.id}`}>
+                <td><span className="mono">{i.site_code}</span> {ar && i.name_ar ? i.name_ar : i.name}</td>
+                <td><Link className="link mono" to={`/sites/${i.kept_site_id}`} data-testid={`rb-site-kept-${i.id}`}>{i.kept_site_code}</Link> {ar && i.kept_name_ar ? i.kept_name_ar : i.kept_name}</td>
+                <td>{new Date(i.merged_at).toLocaleDateString()}{i.merged_by_name ? ` · ${i.merged_by_name}` : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }
