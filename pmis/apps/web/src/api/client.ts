@@ -152,13 +152,6 @@ export async function fetchBlob(path: string, query?: RequestOptions['query']): 
   return res.blob();
 }
 
-/** POST a JSON body and read the answer as a Blob (a PDF preview built from a form). */
-export async function postBlob(path: string, body: unknown): Promise<Blob> {
-  const res = await fetch(buildUrl(path, undefined), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: JSON.stringify(body) });
-  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
-  return res.blob();
-}
-
 /** POST a JSON body and hand the file answered (a report PDF) to the browser as a download. Returns the file name. */
 export async function postDownload(path: string, body: unknown): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -217,4 +210,11 @@ export async function downloadFile(path: string, query?: RequestOptions['query']
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
   return name;
+}
+
+/** POST a JSON body and read the answer as a Blob (a PDF preview built from a form). */
+export async function postBlob(path: string, body: unknown): Promise<Blob> {
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: JSON.stringify(body) });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  return res.blob();
 }

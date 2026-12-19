@@ -150,6 +150,32 @@ function attrsOut(tag: string, attrs: Attr[], removed: string[], template: boole
   return out.join('');
 }
 
+/**
+ * The first `</name>` (ASCII case-insensitive, spaces allowed before the `>`) at or after `from`, found by a linear scan with indexOf.
+ * It replaces a RegExp built per unclosed tag (L-4): that cost grew with the square of the input on a template full of unclosed tags.
+ */
+function findClose(s: string, name: string, from: number): { index: number; end: number } | null {
+  const n = name.length;
+  let p = s.indexOf('</', from);
+  while (p >= 0) {
+    let q = p + 2;
+    let k = 0;
+    while (k < n && q < s.length) {
+      let c = s.charCodeAt(q);
+      if (c >= 65 && c <= 90) c += 32;
+      if (c !== name.charCodeAt(k)) break;
+      k++;
+      q++;
+    }
+    if (k === n) {
+      while (q < s.length && /\s/.test(s[q] as string)) q++;
+      if (s[q] === '>') return { index: p, end: q + 1 };
+    }
+    p = s.indexOf('</', p + 2);
+  }
+  return null;
+}
+
 /** The allow-listed copy of a document (see the file comment). */
 export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): SanitizeResult {
   const s = input;
@@ -189,20 +215,16 @@ export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): 
     if (DROP_WITH_CONTENT.has(t.name)) {
       removed.push(`<${t.name}>`);
       if (!t.close && !t.selfClose) {
-        const re = new RegExp(`</${t.name}\\s*>`, 'ig');
-        re.lastIndex = i;
-        const m = re.exec(s);
-        i = m ? m.index + m[0].length : s.length;
+        const m = findClose(s, t.name, i);
+        i = m ? m.end : s.length;
       }
       continue;
     }
     if (t.name === 'style' || t.name === 'title') {
       if (t.close) continue;
-      const re = new RegExp(`</${t.name}\\s*>`, 'ig');
-      re.lastIndex = i;
-      const m = re.exec(s);
+      const m = findClose(s, t.name, i);
       const body = s.slice(i, m ? m.index : s.length);
-      i = m ? m.index + m[0].length : s.length;
+      i = m ? m.end : s.length;
       const okAttr = (a: Attr) => a.name.toLowerCase() === 'id' ? /^[A-Za-z][\w-]{0,60}$/.test(a.value ?? '') : t.name === 'style' && a.name.toLowerCase() === 'media' && /^(print|screen|all)$/i.test(a.value ?? '');
       if (t.attrs.some((a) => !okAttr(a))) removed.push(`${t.name}@attributes`);
       const keep = t.attrs.filter(okAttr).map((a) => ` ${a.name.toLowerCase()}="${escAttr(a.value ?? '')}"`).join('');
