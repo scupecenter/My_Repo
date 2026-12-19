@@ -2414,7 +2414,9 @@
     "type_page": "Page",
     "type_site": "Site",
     "recent_pages": "Recent pages",
-    "clear_pages": "Clear recent pages"
+    "clear_pages": "Clear recent pages",
+    "settings": "Settings",
+    "type_settings": "Settings"
   },
   "login": {
     "title": "Sign in to {{name}}",

@@ -2434,7 +2434,9 @@
     "type_page": "صفحة",
     "type_site": "موقع",
     "recent_pages": "الصفحات الأخيرة",
-    "clear_pages": "مسح الصفحات الأخيرة"
+    "clear_pages": "مسح الصفحات الأخيرة",
+    "settings": "الإعدادات",
+    "type_settings": "إعدادات"
   },
   "login": {
     "title": "تسجيل الدخول إلى {{name}}",
