@@ -23,7 +23,7 @@ import {
   buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
-import { aiCostSpentToday, aiPlatformCallerContext, estimateCallCost, hardCostRefusal, worstCaseCallEstimate } from "./ai-platform-context";
+import { aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
@@ -601,9 +601,10 @@ export class AiService {
     const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
     // The hard daily cost cap binds the write draft too, over every provider it may reach
     // (fallback included); the proposal row stays its audit, so no ai_calls row is stamped.
-    await this.hardCostGateAll(await this.platformSettings(),
-      normalizeGovernance((cfg as { governance?: unknown }).governance),
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    await this.hardCostGateAll(await this.platformSettings(), gov,
       order.filter((kind) => cfg.providers[kind]?.endpoint_url && providerModel(cfg.providers[kind])
+        && !registryRefusal(gov, providerModel(cfg.providers[kind]), kind)
         && (kind !== "external" || cfg.external_allowed))
         .map((kind) => ({ kind, model: providerModel(cfg.providers[kind]) })),
       Buffer.byteLength(clean), 32000);
@@ -612,6 +613,10 @@ export class AiService {
       const p = cfg.providers[kind];
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      // The model registry binds the write draft like a feature call: a blocked or
+      // unapproved model never drafts, fallback included.
+      const refused = registryRefusal(gov, model, kind);
+      if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
@@ -645,6 +650,7 @@ export class AiService {
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
     let attempted = 0;
+    const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
     for (const kind of order) {
@@ -653,19 +659,20 @@ export class AiService {
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       attempted += 1;
+      attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
       lastModel = model;
       try {
         const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
-        await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean), reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
+        await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
-    await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, lastKind, lastModel)));
+    await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
@@ -751,6 +758,7 @@ export class AiService {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
     for (const kind of order) {
@@ -761,6 +769,7 @@ export class AiService {
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       attempted += 1;
+      attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
       lastModel = model;
       try {
@@ -776,13 +785,12 @@ export class AiService {
             buildCitation({ metric: "ai.record_count", value, record_count: value, drilldown: "/ai/records/aggregate" })));
           if (!check.ok) {
             await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${reply.responseBytes}::int, ${"uncited_number"}::text, ${null}::text)`);
-            await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * attempted, reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
+            await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
             throw new ProblemException(422, "validation_failed", { detail: `Answer blocked: number(s) ${check.uncited.join(", ")} have no citation.` });
           }
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
-        const per1k = this.costPer1k(gov, platform, kind, model);
-        await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * attempted, reply.responseBytes, per1k));
+        await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
@@ -795,7 +803,7 @@ export class AiService {
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
-    await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, lastKind, lastModel)));
+    await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

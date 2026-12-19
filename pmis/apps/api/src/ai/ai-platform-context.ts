@@ -60,6 +60,17 @@ export function worstCaseCallEstimate(requestBytes: number, responseAllowanceByt
   return Math.max(...per1kPrices.map((per1k) => estimateCallCost(requestBytes * per1kPrices.length, responseAllowanceBytes, per1k)));
 }
 
+/** Settled estimated cost of a call that may have attempted several providers (fallback): the
+ * request is priced once per attempt at that attempt's own per-1k price, plus the response at
+ * the last attempt's price. Pricing every attempt at the last provider's price would drop a
+ * failed external attempt's spend from the durable ledger and let the hard cap under-count.
+ * Pure, so it is unit-provable. */
+export function settledCallCost(requestBytes: number, responseBytes: number, attemptPrices: number[]): number {
+  if (!attemptPrices.length) return 0;
+  return attemptPrices.reduce((sum, per1k) => sum + estimateCallCost(requestBytes, 0, per1k), 0)
+    + estimateCallCost(0, responseBytes, attemptPrices[attemptPrices.length - 1]!);
+}
+
 /** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
 export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
   if (costPer1kTokens <= 0) return 0;

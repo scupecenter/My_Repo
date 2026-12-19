@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knowledgeRefusal, normalizeGovernance, registryRefusal, routingDecision, validateGovernance } from '../src/ai/ai-governance';
 import { costBudget, normalizePlatform, platformGate } from '../src/ai/ai-platform';
-import { estimateCallCost, hardCostRefusal, worstCaseCallEstimate } from '../src/ai/ai-platform-context';
+import { estimateCallCost, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from '../src/ai/ai-platform-context';
 import { loadAiInterface } from '../src/ask/ai-interface';
 
 /**
@@ -26,6 +26,15 @@ describe('hard daily cost cap (durable ledger arithmetic)', () => {
     expect(worstCaseCallEstimate(4000, 4000, [])).toBe(0);
     // an unpriced reachable provider never lowers the estimate below the priced attempt
     expect(worstCaseCallEstimate(4000, 0, [2, 0])).toBe(estimateCallCost(8000, 0, 2));
+  });
+
+  it('settled cost prices every fallback attempt at its own price, never only the last', () => {
+    // external attempt (price 3) fails, local fallback (price 1) answers: both requests count
+    expect(settledCallCost(4000, 4000, [3, 1])).toBe(estimateCallCost(4000, 0, 3) + estimateCallCost(4000, 4000, 1));
+    expect(settledCallCost(4000, 4000, [3, 1])).toBeGreaterThan(estimateCallCost(8000, 4000, 1));
+    expect(settledCallCost(4000, 0, [3, 1])).toBe(estimateCallCost(4000, 0, 3) + estimateCallCost(4000, 0, 1));
+    expect(settledCallCost(4000, 4000, [2])).toBe(estimateCallCost(4000, 4000, 2));
+    expect(settledCallCost(4000, 4000, [])).toBe(0);
   });
 
   it('a configured cap binds even while the platform layer is off', () => {
