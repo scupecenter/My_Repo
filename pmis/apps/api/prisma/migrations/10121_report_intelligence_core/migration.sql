@@ -60,8 +60,12 @@
 --     entries due by date / all dated entries); EV/AC exist only at the
 --     ref_date (no history table stores them per date).
 --   Scope keys: 'all' | 'portfolio:<uuid>' | 'project:<uuid>' |
---     'site:<uuid>'. Visibility: System Admin, or a J-1 portfolio member
---     (when J-1 is present), or a region-visible site (app_region_check).
+--     'site:<uuid>'. Visibility: 'all' is System Admin only (its snapshot
+--     is one shared row for the whole estate, so a region-limited actor
+--     must neither read an admin-computed row nor overwrite it with a
+--     region-filtered one); a portfolio scope needs J-1 membership (when
+--     J-1 is present), a project scope pmo_can_view_project, and a site
+--     scope a region-visible site (app_region_check).
 --
 -- Settings: reports.intelligence (seeded below, OFF by default; the
 -- guarded setter is admin_set_reports_intelligence). R1-2 owns the
@@ -249,16 +253,19 @@ BEGIN
   RETURN '{}'::uuid[];
 END $$;
 
--- May the actor see this scope? System Admin sees all; a portfolio or
--- project member sees theirs (J-1, when present); a site is visible when
--- its region is visible to the actor.
+-- May the actor see this scope? System Admin sees all, and 'all' is
+-- System Admin only: the 'all' snapshot is one shared row computed over
+-- the whole estate, so letting a region-limited actor compute or read it
+-- would leak other regions' aggregates and let a partial compute
+-- overwrite the estate row. A portfolio or project member sees theirs
+-- (J-1, when present); a site is visible when its region is visible.
 CREATE OR REPLACE FUNCTION public.report_intel_can_view(p_scope_key text, p_actor uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE kind text; scope_id uuid; ok boolean := false;
 BEGIN
   IF p_actor IS NULL THEN RETURN false; END IF;
   IF public.app_user_is_system_admin(p_actor) THEN RETURN true; END IF;
-  IF p_scope_key = 'all' THEN RETURN true; END IF;
+  IF p_scope_key = 'all' THEN RETURN false; END IF;
   kind := split_part(p_scope_key, ':', 1);
   scope_id := (split_part(p_scope_key, ':', 2))::uuid;
   IF kind = 'site' THEN
@@ -507,7 +514,12 @@ BEGIN
         EXECUTE 'SELECT pp.portfolio_id FROM public.pmo_portfolio_projects pp WHERE pp.project_id = $1 LIMIT 1' INTO pid
           USING (split_part(p_scope_key, ':', 2))::uuid;
       EXCEPTION WHEN OTHERS THEN pid := NULL; END;
-      IF pid IS NOT NULL THEN mc := public.report_intel_monte_carlo(pid); END IF;
+      -- The portfolio Monte Carlo belongs to the portfolio scope: a
+      -- project viewer who is not a portfolio member must not read it
+      -- through the project snapshot.
+      IF pid IS NOT NULL AND public.report_intel_can_view('portfolio:' || pid::text, p_actor) THEN
+        mc := public.report_intel_monte_carlo(pid);
+      END IF;
     END IF;
   END IF;
   sources := jsonb_build_object(

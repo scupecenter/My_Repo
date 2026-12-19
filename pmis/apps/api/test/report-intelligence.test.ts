@@ -182,6 +182,24 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
+  it('refuses the shared all scope to a non-admin, for compute and for read', async () => {
+    await begin();
+    try {
+      await setKeyEnabled(true);
+      await beginAs(db, otherId);
+      await db.query('SAVEPOINT before_all_compute');
+      await expect(db.query(`SELECT report_intelligence_compute('all', CURRENT_DATE)`))
+        .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_all_compute');
+      await db.query('SAVEPOINT before_all_get');
+      await expect(db.query(`SELECT report_intelligence_get('all', CURRENT_DATE)`))
+        .rejects.toThrow(/not_found/);
+      await db.query('ROLLBACK TO SAVEPOINT before_all_get');
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
   it('purges snapshots older than the retention', async () => {
     await begin();
     try {
