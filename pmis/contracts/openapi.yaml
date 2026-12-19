@@ -14655,6 +14655,8 @@ paths:
         - { name: status, in: query, schema: { type: string, enum: [missing, pending, approved, expired, rejected, not_required, generatable, blocked, not_applicable] } }
         - { name: uploaded_from, in: query, schema: { type: string, format: date } }
         - { name: uploaded_to, in: query, schema: { type: string, format: date } }
+        - { name: perspective, in: query, schema: {type: string, enum: [pmo, pmis] }, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.' }
+        - { name: project_id, in: query, schema: {type: string, format: uuid }, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -14702,6 +14704,7 @@ paths:
                               slots: { type: integer }
                               files: { type: integer, description: 'Current files.' }
                   page: { $ref: '#/components/schemas/PageInfo' }
+                  perspective: { $ref: '#/components/schemas/DocumentsPerspective' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -40001,7 +40004,10 @@ paths:
       tags: [library]
       operationId: listLibraryForms
       summary: Library > Forms, every approved document form (0.15.70, W5)
-      description: '0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents).'
+      description: '0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents). 12618: `perspective=pmo` is the read-only portfolio view; `perspective=pmis&project_id=…` sees the central forms and that project''s linked forms only.'
+      parameters:
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Forms.
@@ -40015,6 +40021,7 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/LibraryForm'}
                   can_configure: {type: boolean}
+                  perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /library/forms/{template_id}/preview:
@@ -40069,6 +40076,18 @@ paths:
               properties:
                 site_id: {type: string, format: uuid}
                 remarks: {type: [string, 'null'], maxLength: 1000}
+                linkage:
+                  type: object
+                  description: '12618: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation.'
+                  additionalProperties: false
+                  required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
+                  properties:
+                    project_ref: {type: string, minLength: 1, maxLength: 200, description: 'The project code (or id).'}
+                    plan_item_ref: {type: string, minLength: 1, maxLength: 200}
+                    pmo_request_ref: {type: string, minLength: 1, maxLength: 200}
+                    responsible_ref: {type: string, minLength: 1, maxLength: 200}
+                    due_date: {type: string, format: date}
+                perspective: {type: string, enum: [pmo, pmis], description: 'A write declaring pmo is refused (403): the PMO perspective is read only.'}
       responses:
         '201':
           description: Generated.
@@ -40111,14 +40130,20 @@ paths:
       tags: [library]
       operationId: voidLibraryDocument
       summary: Void a wrong generated document with a reason (the number stays issued)
-      description: '0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after).'
+      description: '0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after). A write declaring `perspective: pmo` is refused (403, 12618).'
       x-step-up: true
       x-db-path: lib_generated_void
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+                perspective: {type: string, enum: [pmo, pmis]}
       responses:
         '200':
           description: Voided.
@@ -40135,7 +40160,10 @@ paths:
       tags: [library]
       operationId: getLibraryArchive
       summary: Library > Archive, one card per document type with a file or a generated document, grouped by stream
-      description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true.'
+      description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.'
+      parameters:
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Cards.
@@ -40157,6 +40185,8 @@ paths:
       - {name: include_superseded, in: query, schema: {type: boolean}}
       - {$ref: '#/components/parameters/SiteSearch'}
       - {name: filter, in: query, schema: {type: string}, description: 'JSON of the filter tree (`FilterTree`).'}
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '12618: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '12618: only the records of this project (required with perspective=pmis; row security still applies).'}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -40174,6 +40204,7 @@ paths:
                       type: array
                       items: {$ref: '#/components/schemas/LibraryArchiveRow'}
                     counts: {$ref: '#/components/schemas/ListCounts'}
+                    perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
                     search: {$ref: '#/components/schemas/PastedSearch'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -40200,6 +40231,8 @@ paths:
                 include_superseded: {type: boolean}
                 q: {type: string, maxLength: 20000}
                 filter: {type: string, maxLength: 8000}
+                perspective: {type: string, enum: [pmo, pmis]}
+                project_id: {type: string, format: uuid}
       responses:
         '202':
           description: Job started (`kind` `zip_export`).
@@ -63384,7 +63417,7 @@ components:
     LibraryForm:
       type: object
       additionalProperties: false
-      required: [id, kind, code, name_en, doc_code, doc_name_en]
+      required: [id, kind, code, name_en, doc_code, doc_name_en, linkage]
       properties:
         id: {type: string, description: 'The template id (kind `html`) or the document type id (kind `blank_form`).'}
         kind: {type: string, enum: [html, blank_form], description: '`html`: filled by the system (preview, generate, print). `blank_form`: an uploaded blank form of the Document Library, download only.'}
@@ -63401,8 +63434,28 @@ components:
         trigger_task_name_ar: {type: [string, 'null']}
         numbering_pattern: {type: [string, 'null']}
         blank_form_file_id: {type: [string, 'null'], format: uuid}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
         owner: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}], description: 'Who approved the version in force.'}
         updated_at: {type: [string, 'null'], format: date-time}
+    PmoLinkage:
+      type: [object, 'null']
+      description: '12618: the mandatory PMO linkage, all five together or null (unlinked central record).'
+      required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
+      properties:
+        project_ref: {type: string, description: 'The project code.'}
+        plan_item_ref: {type: string}
+        pmo_request_ref: {type: string}
+        responsible_ref: {type: string}
+        due_date: {type: [string, 'null'], format: date}
+    DocumentsPerspective:
+      type: object
+      description: '12618: one register, two perspectives. pmo never writes.'
+      required: [perspective, scope, writes, project_id]
+      properties:
+        perspective: {type: string, enum: [pmo, pmis]}
+        scope: {type: string, enum: [portfolio, project-site]}
+        writes: {type: boolean}
+        project_id: {type: [string, 'null'], format: uuid}
     LibraryFormTemplateInput:
       type: object
       description: 'The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text).'
@@ -63419,6 +63472,12 @@ components:
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
         bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
+        project_ref: {type: string, maxLength: 200, description: '12618 PMO linkage (all five together or none): the project code.'}
+        plan_item_ref: {type: string, maxLength: 200}
+        pmo_request_ref: {type: string, maxLength: 200}
+        responsible_ref: {type: string, maxLength: 200}
+        due_date: {type: string, format: date}
+        perspective: {type: string, enum: [pmo, pmis], description: 'A write declaring pmo is refused (403): the PMO perspective is read only.'}
     LibraryFormTemplate:
       type: object
       required: [id, code, version, name_en, doc_code, trigger_task_code, numbering_pattern, status]
@@ -63480,6 +63539,7 @@ components:
         voided_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         voided_at: {type: [string, 'null'], format: date-time}
         warnings: {type: array, items: {type: string}}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
     LibraryArchiveCard:
       type: object
       required: [doc_code, doc_type_id, name_en, counts, hidden]
@@ -63501,9 +63561,10 @@ components:
             files: {type: integer}
     LibraryArchive:
       type: object
-      required: [groups, can_configure]
+      required: [groups, can_configure, perspective]
       properties:
         can_configure: {type: boolean}
+        perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
         groups:
           type: array
           items:
@@ -63558,6 +63619,7 @@ components:
         needs_stamp: {type: boolean, description: '0.15.536: the document type needs a stamped copy. Informs only.'}
         generated_at: {type: [string, 'null'], format: date-time}
         form_id: {type: [string, 'null'], format: uuid, description: 'The approved form that produces this document type on this task, if any.'}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
     LibraryArchiveConfig:
       type: object
       additionalProperties: false
