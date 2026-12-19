@@ -164,8 +164,8 @@ function PolicySection() {
             allow_redelegate: v.allow_redelegate, notify_parties: v.notify_parties, version: q.data.version, reason },
             { onSuccess: () => { setDraft({}); toast(t('deleg.policy_saved')); }, onError: err })}>
           {t('deleg.policy_save')}</button>
-        <button type="button" className="btn" data-testid="deleg-policy-test" disabled={test.isPending}
-          onClick={() => test.mutate({ scope: 'full', allow_redelegate: true, days: v.max_days },
+        <button type="button" className="btn" data-testid="deleg-policy-test" disabled={test.isPending || Object.keys(draft).length > 0}
+          onClick={() => test.mutate({ scope: 'full', allow_redelegate: true, days: q.data.max_days },
             { onSuccess: (r) => setResult(r.ok ? t('deleg.policy_test_ok')
               : r.reasons.join(' ')), onError: err })}>
           {t('deleg.policy_test')}</button>

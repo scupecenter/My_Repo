@@ -18,8 +18,8 @@ export class DelegationsController {
   }
 
   @Put('policy')
-  savePolicy(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
-    return this.delegations.savePolicy(ifMatch, body);
+  savePolicy(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.delegations.savePolicy(auth, ifMatch, body);
   }
 
   @Post('policy/test')
@@ -30,8 +30,8 @@ export class DelegationsController {
 
   @Post('policy/reset')
   @HttpCode(200)
-  resetPolicy(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
-    return this.delegations.resetPolicy(ifMatch, body);
+  resetPolicy(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.delegations.resetPolicy(auth, ifMatch, body);
   }
 
   @Post()

@@ -48,6 +48,14 @@ describe('delegation policy (12431)', () => {
     expect(svc).toContain('delegation_policy_check');
     expect(svc.indexOf('delegation_policy_check')).toBeLessThan(svc.indexOf('idm_delegate'));
     expect(svc).toContain('delegation_notify');
+    // The policy check sees the effective scope and the actual re-delegation (parent), and
+    // saving or resetting the policy is a step-up action like creating or revoking.
+    expect(svc).toContain('b.allow_redelegate || parent !== null');
+    expect(svc).toContain("b.scope === 'full' && !byModules ? 'full' : 'partial'");
+    expect(svc.indexOf('parentFor')).toBeLessThan(svc.indexOf('delegation_policy_check'));
+    expect(svc).toContain('savePolicy(auth: AuthContext');
+    expect(svc).toContain('resetPolicy(auth: AuthContext');
+    expect(screen).toContain('Object.keys(draft).length > 0');
     expect(svc).toContain('notify_parties');
   });
 

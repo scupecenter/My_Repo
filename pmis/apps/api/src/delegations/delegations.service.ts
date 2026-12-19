@@ -147,18 +147,22 @@ export class DelegationsService {
     if (errors.length > 0 || !kind || !targetId) throw problems.validation(errors);
     await this.checkTarget(kind, targetId, byUser ? '/to_user_id' : '/target_id');
 
-    // Delegation policy (12431): disabled, forbidden full/re-delegation and over-long delegations refuse here.
-    const check = await this.db.tx.$queryRaw<{ j: { ok: boolean; reasons: string[]; notify_parties: boolean } }[]>(Prisma.sql`
-      SELECT delegation_policy_check(${b.scope}::text, ${b.allow_redelegate}::boolean,
-        ${validFrom}::timestamptz, ${validTo}::timestamptz) AS j`);
-    if (check[0]!.j.ok !== true) {
-      throw problems.validation(check[0]!.j.reasons.map((message) => ({ path: '/policy', code: 'policy', message })));
-    }
-
     const byModules = b.module_codes.length > 0;
     // Limited to modules: every action on those modules, stored as grants (not is_full), so deleg_covers and idm_delegate check it as any other grant set.
     const grants = byModules ? grantsFromModules(b.module_codes) : b.scope === 'partial' ? grantsFromRights(b.rights ?? []) : [];
     const parent = await this.parentFor(auth, b.scope === 'full' && !byModules, grants);
+
+    // Delegation policy (12431): disabled, forbidden full/re-delegation and over-long delegations
+    // refuse here. The check sees the effective scope (a module-limited delegation is not full)
+    // and the actual re-delegation (a parent delegation), not only the flag on the new row:
+    // forbidding re-delegation must stop a delegate passing theirs on, whatever flag they set.
+    const check = await this.db.tx.$queryRaw<{ j: { ok: boolean; reasons: string[]; notify_parties: boolean } }[]>(Prisma.sql`
+      SELECT delegation_policy_check(${b.scope === 'full' && !byModules ? 'full' : 'partial'}::text,
+        ${b.allow_redelegate || parent !== null}::boolean,
+        ${validFrom}::timestamptz, ${validTo}::timestamptz) AS j`);
+    if (check[0]!.j.ok !== true) {
+      throw problems.validation(check[0]!.j.reasons.map((message) => ({ path: '/policy', code: 'policy', message })));
+    }
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT idm_delegate(${kind}::"DelegationTarget", ${kind === 'user' ? targetId : null}::uuid,
       ${kind === 'role' ? targetId : null}::uuid, ${kind === 'group' ? targetId : null}::uuid, ${b.scope === 'full' && !byModules}::boolean,
       ${JSON.stringify(grants)}::jsonb, ${b.region_codes.length === 0}::boolean, ${b.region_codes}::int[], ${validFrom}::timestamptz, ${validTo}::timestamptz,
@@ -179,7 +183,8 @@ export class DelegationsService {
   }
 
   /** PUT /delegations/policy - reason, If-Match, audited in the door. */
-  async savePolicy(ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+  async savePolicy(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+    await this.stepUp.require(auth);
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(policySaveSchema, raw);
@@ -199,7 +204,8 @@ export class DelegationsService {
   }
 
   /** POST /delegations/policy/reset - back to today's behaviour. */
-  async resetPolicy(ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+  async resetPolicy(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DelegationPolicy> {
+    await this.stepUp.require(auth);
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(revokeSchema, raw ?? {});
