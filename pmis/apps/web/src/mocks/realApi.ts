@@ -14,6 +14,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/steering-committee/settings'],
   ['post', '/steering-committee/activation-wipe'],
   ['post', '/steering-committee/activation-test'],
+  ['post', '/steering-committee/committee-clear'],
   ['post', '/steering-committee/submissions'],
   ['post', '/steering-committee/submissions/:id/review'],
   ['post', '/steering-committee/submissions/:id/vote'],
