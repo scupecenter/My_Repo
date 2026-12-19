@@ -34747,6 +34747,171 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/framework:
+    put:
+      tags: [settings]
+      operationId: saveInboundSourceFramework
+      summary: Link an inbound source to a framework connection and set its limits (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Links the source to a webhook/api_key connection of the generic framework (9991; a disabled linked connection refuses pushes), sets the allowed events (empty = all, at most 40), the body cap (1024 to 1048576 bytes, over it 413) and the replay window (60 to 900 seconds); `reason` 3 to 1000 characters. Audited. A secret is never returned.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                connection_key:
+                  type: [string, 'null']
+                  pattern: ^[a-z][a-z0-9_-]{1,60}$
+                allowed_events:
+                  type: array
+                  maxItems: 40
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                max_body_bytes:
+                  type: integer
+                  minimum: 1024
+                  maximum: 1048576
+                  default: 262144
+                replay_window_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 900
+                  default: 300
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/sources/{id}/test-send:
+    post:
+      tags: [settings]
+      operationId: testSendInboundSource
+      summary: Send a signed test push through the receiver itself (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Builds a signed test body with an active key scoped `inbound:test` and runs it through the same receiver in dry-run; answers the outcome status and HTTP code. The secret is never returned or logged; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test outcome.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/inbound/keys/{keyId}:
+    put:
+      tags: [settings]
+      operationId: updateInboundKey
+      summary: Set one inbound API key's scopes and expiry (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. Scopes are a non-empty subset of `inbound:push`, `inbound:files`, `inbound:test`; a key without the needed scope is refused by the receiver. `expires_at` null clears the expiry. The secret is never read back; `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scopes
+              - reason
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: string
+                    enum:
+                    - inbound:push
+                    - inbound:files
+                    - inbound:test
+                expires_at:
+                  type: [string, 'null']
+                  format: date-time
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteInboundKey
+      summary: Delete a revoked or expired inbound API key (reason, audited)
+      description: |
+        0.15.9996. `admin.settings` edit. An active key cannot be deleted; revoke it first. `reason` 3 to 1000 characters. Audited.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, pattern: '^ik_[0-9a-f]{16}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /inbound/{code}/files:
     post:
       tags: [settings]
