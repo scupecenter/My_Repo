@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
+import { formatQuery, parseQuery, type QueryErrorCode } from '@/lib/filterQuery';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -186,6 +188,31 @@ function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: Filter
   );
 }
 
+/** FT-31: the same filter as one line of text. Apply reads the text into the tree (the server still checks the fields and values); Write it out shows the current tree as text. */
+function QueryBox({ tree, fields, onChange }: { tree: FilterTree; fields: FilterField[]; onChange: (t: FilterTree) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [err, setErr] = useState<{ code: QueryErrorCode; at: number; detail?: string } | null>(null);
+  const apply = () => {
+    const r = parseQuery(text, fields);
+    if (r.tree) { setErr(null); onChange(r.tree); } else setErr(r.error);
+  };
+  return (
+    <details className="rounded border border-line p-2" data-testid="fq-box">
+      <summary className="cursor-pointer text-sm font-semibold">{t('filterBuilder.query_title')}</summary>
+      <div className="mt-2 space-y-2">
+        <p className="text-xs text-mute">{t('filterBuilder.query_hint')}</p>
+        <textarea className="input w-full font-mono text-sm" rows={2} dir="ltr" maxLength={4000} aria-label={t('filterBuilder.query_title')} data-testid="fq-text" value={text} onChange={(e) => setText(e.target.value)} />
+        {err && <p role="alert" className="text-sm text-lateInk" data-testid="fq-error">{t(`filterBuilder.query_err.${err.code}`, { at: err.at + 1, detail: err.detail ?? '' })}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" data-testid="fq-apply" disabled={!text.trim()} onClick={apply}>{t('filterBuilder.query_apply')}</button>
+          <button type="button" className="btn" data-testid="fq-fill" onClick={() => { setText(formatQuery(tree)); setErr(null); }}>{t('filterBuilder.query_fill')}</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 /** The builder itself (the draft tree); exported for the dialog and the tests. */
 /** `screen` (the screen key of the filter fields) switches a truncated enum field to the server value search; without it the plain select is used. */
 export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: FilterTree; fields: FilterField[]; onChange: (t: FilterTree) => void; screen?: string }) {
@@ -197,6 +224,7 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
   const dropItem = (i: number) => onChange({ ...tree, items: tree.items.filter((_, j) => j !== i) });
   return (
     <div className="space-y-3" data-testid="filter-tree">
+      <QueryBox tree={tree} fields={fields} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>{t('filterBuilder.match_prefix')}</span>
         <OpToggle id="filter-root" value={tree.op} onChange={(op) => onChange({ ...tree, op })} />

@@ -1,0 +1,1 @@
+- Approvals inbox: the list shows a loading skeleton while it loads and an error card with a retry on failure. Before, a failed load read as an empty inbox. No contract change, no new table, grant or permission.
