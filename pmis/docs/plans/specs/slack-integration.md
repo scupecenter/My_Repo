@@ -1,6 +1,6 @@
 # Channel chat integration (Slack)
 
-Migration 9620, contract 0.15.9620. Kind code `slack`. Off by default; a System Admin
+Migration 12402, contract 0.15.12402. Kind code `slack`. Off by default; a System Admin
 enables it in Settings > Security > Integrations. No credentials, tokens or URLs are
 hardcoded anywhere: the secret is an admin-entered JSON envelope stored encrypted in
 `ext_integration_settings.secret_enc` and never returned (the read shows `has_secret` only).
@@ -70,8 +70,8 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Files
 
-- `pmis/db/sql/9620_external_integrations_slack.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/9620_external_integrations_slack/migration.sql`
+- `pmis/db/sql/12402_external_integrations_slack.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/12402_external_integrations_slack/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `slackNotify`, `slackMessages`, `requireSlackEvents`, `slackEvents`

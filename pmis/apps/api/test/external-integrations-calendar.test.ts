@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
-/** Calendar sync (migration 9621): off by default, admin-activated, links verify the local row, provider unreachable is 502. */
+/** Calendar sync (migration 12404): off by default, admin-activated, links verify the local row, provider unreachable is 502. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -26,7 +26,7 @@ async function viewer(): Promise<Api> {
   return loggedIn(app, u);
 }
 
-describe('calendar sync integration (9621)', () => {
+describe('calendar sync integration (12404)', () => {
   it('off refuses links; enabling needs a provider and a calendar id; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
@@ -68,5 +68,14 @@ describe('calendar sync integration (9621)', () => {
     expect(pull.status).toBe(502);
     const busy = await api.call('get', '/settings/integrations/external/calendar/freebusy?time_min=2026-12-11T00:00:00Z&time_max=2026-12-12T00:00:00Z');
     expect(busy.status).toBe(502);
+  });
+
+  it('connection test refuses a viewer and fails closed against the provider with a bad secret', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    expect((await v.call('post', '/settings/integrations/external/calendar/test-connection', { reason })).status).toBe(403);
+    const tested = await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason });
+    expect([502, 500]).toContain(tested.status);
+    expect(JSON.stringify(tested.body)).not.toContain(SECRET);
   });
 });

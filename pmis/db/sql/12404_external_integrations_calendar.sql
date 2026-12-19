@@ -1,5 +1,5 @@
--- 9621_external_integrations_calendar: calendar sync as an external integration kind (off by default).
--- Mirror: db/sql/9621_external_integrations_calendar.sql (kept identical to prisma/migrations/9621_external_integrations_calendar/migration.sql).
+-- 12404_external_integrations_calendar: calendar sync as an external integration kind (off by default).
+-- Mirror: db/sql/12404_external_integrations_calendar.sql (kept identical to prisma/migrations/12404_external_integrations_calendar/migration.sql).
 --
 -- WHAT THIS CHANGES. Calendar sync joins the external integrations (migration 4296) as kind 'calendar'.
 -- This closes the "calendar sync is not built" gap noted in HANDOVER (N-094).
@@ -30,7 +30,7 @@
 --     Output: outbound writes the provider event (Google Calendar events.insert/patch or Graph
 --     /calendars/{id}/events) and stores the provider event id on the link; inbound upserts links and
 --     writes calendar_events rows, flagging conflicts on the link.
--- Additive and safe to repeat, in any order with the other external-integration-kind migrations (9619-9622):
+-- Additive and safe to repeat, in any order with the other external-integration-kind migrations (12401-12404):
 -- the settings-kind CHECK is rebuilt additively from the kinds already present in the live constraint plus
 -- 'calendar', and ext_settings_json() / ext_setting_save() are patched from pg_get_functiondef() (9611 style),
 -- so no kind added by another migration is ever dropped.
@@ -179,7 +179,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public.calendar_link_save(p_json jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   row public.calendar_links%ROWTYPE;
   v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
@@ -227,7 +227,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.calendar_links_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
@@ -247,7 +247,7 @@ END $$;
 -- Outbound push record (System Admin): resolves the effective event from the link and the source task, so the
 -- API sends real dates. The API then calls the provider and marks the result.
 CREATE OR REPLACE FUNCTION public.calendar_event_outbound(p_link uuid, p_dedup text, p_reason text)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   link public.calendar_links%ROWTYPE; ev public.calendar_events%ROWTYPE;
   v_title text; v_start timestamptz; v_end timestamptz;
@@ -293,7 +293,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.calendar_event_mark(p_event uuid, p_status text, p_note text, p_external_event_id text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE ev public.calendar_events%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
@@ -317,7 +317,7 @@ END $$;
 -- Inbound apply (System Admin pull): a redelivery is a duplicate, never processed twice; an event whose dates
 -- differ from the linked task is a conflict, never silently applied.
 CREATE OR REPLACE FUNCTION public.calendar_event_inbound(p_json jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
   v_cal text := btrim(COALESCE(p_json->>'calendar_id', ''));
@@ -419,4 +419,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_calendar_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_calendar',
           'tables', jsonb_build_array('calendar_links', 'calendar_events')),
-        'External integration kind calendar (migration 9621).');
+        'External integration kind calendar (migration 12404).');

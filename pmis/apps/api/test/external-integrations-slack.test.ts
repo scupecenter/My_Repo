@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
-/** Channel chat (migration 9620): off by default, admin-activated, Slack-signed inbound, url_verification. */
+/** Channel chat (migration 12402): off by default, admin-activated, Slack-signed inbound, url_verification. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -40,7 +40,7 @@ function slackEvent(payload: Record<string, unknown>, secret: string | null = SI
   return req.send(raw);
 }
 
-describe('channel chat integration (9620)', () => {
+describe('channel chat integration (12402)', () => {
   it('off refuses notify; enabling needs a channel and a secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',
@@ -59,6 +59,20 @@ describe('channel chat integration (9620)', () => {
     expect(saved.body.enabled).toBe(true);
     expect(saved.body.has_secret).toBe(true);
     expect(JSON.stringify(saved.body)).not.toContain(SIGNING_SECRET);
+  });
+
+  it('connection test records a failed attempt against the refused provider URL; a viewer is refused', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    expect((await v.call('post', '/settings/integrations/external/slack/test-connection', { reason })).status).toBe(403);
+    const tested = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(false);
+    expect(tested.body.mode).toBe('webhook');
+    expect(JSON.stringify(tested.body)).not.toContain(SIGNING_SECRET);
+    const log = await api.call('get', '/settings/integrations/external/slack/messages');
+    expect(log.body.items.some((m: { event_type: string; status: string }) =>
+      m.event_type === 'connection_test' && m.status === 'failed')).toBe(true);
   });
 
   it('notify refuses an event outside notify_on; a refused provider URL is recorded failed', async () => {

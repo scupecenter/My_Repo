@@ -1,6 +1,6 @@
 # Calendar sync integration (Google / Outlook)
 
-Migration 9621, contract 0.15.9621. Kind code `calendar`. Off by default; a System Admin
+Migration 12404, contract 0.15.12404. Kind code `calendar`. Off by default; a System Admin
 enables it in Settings > Security > Integrations. No credentials, tokens or URLs are
 hardcoded anywhere: the secret is an admin-entered OAuth client secret or service-account
 JSON key stored encrypted in `ext_integration_settings.secret_enc` and never returned
@@ -77,8 +77,8 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Files
 
-- `pmis/db/sql/9621_external_integrations_calendar.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/9621_external_integrations_calendar/migration.sql`
+- `pmis/db/sql/12404_external_integrations_calendar.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/12404_external_integrations_calendar/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `calendarAccessToken`, `calendarSetting`, `saveCalendarLink`,
