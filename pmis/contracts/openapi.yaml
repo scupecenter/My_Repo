@@ -64069,7 +64069,7 @@ components:
               code: { type: string }
               message: { type: string }
         step_up_url: { type: string, description: 'Present with `step_up_required` on an M365 session.' }
-        step_up_method: { type: string, enum: [password, password_totp, m365, totp], description: '0.3.0. With `step_up_required`: `password` means call `POST /auth/local/step-up`; `password_totp` (0.5.0) means the same call with `code` (or `recovery_code`) as well.' }
+        step_up_method: { type: string, enum: [password, password_totp, m365, totp, passkey], description: '0.3.0. With `step_up_required`: `password` means call `POST /auth/local/step-up`; `password_totp` (0.5.0) means the same call with `code` (or `recovery_code`) as well; `passkey` means a fresh passkey step-up via `POST /me/passkeys/step-up/options` and `POST /me/passkeys/step-up/verify`.' }
         reason: { anyOf: [{ $ref: '#/components/schemas/TemplateRejectReason' }, { type: string }], description: 'Closed-list reason; for `template_rejected` a TemplateRejectReason.' }
         claimed_by: { $ref: '#/components/schemas/UserRef' }
         missing: { type: array, items: { type: string }, description: 'Missing slot or field names.' }

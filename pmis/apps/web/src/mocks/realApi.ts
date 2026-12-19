@@ -1556,6 +1556,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/passkeys/register/verify'],
   ['delete', '/me/passkeys/:id'],
   ['post', '/users/:id/passkeys/revoke'],
+  ['post', '/me/passkeys/step-up/options'],
+  ['post', '/me/passkeys/step-up/verify'],
   ['put', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo/display'],
