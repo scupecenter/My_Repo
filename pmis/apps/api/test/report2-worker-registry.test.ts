@@ -21,6 +21,8 @@ const seed9968 = readFileSync(join(root, 'db', 'sql', '9968_signed_license_prote
 const seed9976 = readFileSync(join(root, 'db', 'sql', '9976_client_setup_excel_registry_guard.sql'), 'utf8');
 const seed12234 = readFileSync(join(root, 'db', 'sql', '12234_ai_visual_inspection.sql'), 'utf8');
 const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sql'), 'utf8');
+const migration9625 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9625_external_integrations_jira_sync', 'migration.sql'), 'utf8');
+const mirror9625 = readFileSync(join(root, 'db', 'sql', '9625_external_integrations_jira_sync.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -70,15 +72,22 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976)];
-    // pmo_ticks is seeded by both 9673 and 9920 and client_setup_overdue by both 9920 and 9976 (ON CONFLICT DO NOTHING keeps the first row): the two expected duplicates.
-    expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue']);
+  it('1097 seeds plus 8040 seeds plus the later seed migrations (9920, 1662, 4297, 9673, 9649, 9734, 9735, 12234, 9968, 9976, 9625) are exactly the canonical code list', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(migration9625)];
+    // pmo_ticks (9673+9920), client_setup_overdue (9920+9976) and jira_sync (9920 hourly/OFF placeholder,
+    // 9625 minutes/ON with DO UPDATE correcting it on an existing database): the three expected duplicates.
+    expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue', 'jira_sync']);
     expect(new Set(JOB_REGISTRY_CODES).size).toBe(JOB_REGISTRY_CODES.length);
     expect([...new Set(all)].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(seeded(seed9968)).toEqual(['sales_readiness']);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(migration).toContain("'minutes'");
+  });
+  it('the 9625 migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror9625).toBe(migration9625);
+    expect(migration9625).toContain("('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes', true)");
+    expect(migration9625).toContain("'minutes', true)");
+    expect(migration9625).toContain('ON CONFLICT (code) DO UPDATE');
   });
   it('9649 seeds pmo_report_schedules and its db/sql mirror is byte-identical', () => {
     expect(mirror9649).toBe(migration9649);
@@ -88,6 +97,10 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
     for (const code of ['dashboard_snapshot', 'contractor_alerts', 'sla_escalation', 'export_schedules', 'data_reset_cooloff']) {
       expect(JOB_REGISTRY_CODES).toContain(code);
     }
+  });
+  it('the Jira sync tick (9625) is registered, minutes cadence, default ON', () => {
+    expect(JOB_REGISTRY_CODES).toContain('jira_sync');
+    expect(seeded(migration9625)).toEqual(['jira_sync']);
   });
 });
 

@@ -4,6 +4,8 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9625 (2026-12-11): Jira tracker sync mapping and the scheduled sync tick (migration 9625, mirror db/sql/9625_external_integrations_jira_sync.sql). Additive, off by default. The Jira kind gains issue_type_map and status_map in its config (PUT /settings/integrations/external/jira; unmapped values pass through unchanged). The stored direction, conflict_policy and sync_interval_minutes are now consumed: a tick every 5 minutes (registry code jira_sync) starts a pass only when the interval has elapsed, pushing due links and pulling Jira issues updated since the interval (JQL), honouring direction (two_way/outbound/inbound) and conflict_policy (manual/external_wins/local_wins); a per-link or per-issue failure never aborts the pass. POST /settings/integrations/external/jira/sync runs one pass now (reason, audited); GET .../jira/sync/runs lists the passes with counts. Table jira_sync_runs; guarded trigger, RLS definer-only, data-reset KEEP.
+    - 0.15.9625 (2026-12-19 completion): Jira direct activation completed in the same carrier: POST /settings/integrations/external/jira/test tests the draft or stored connection for real against the Jira project endpoint (pinned https, public-address check, secret never returned, ok:false with the reason on failure); Activation is gated server-side: PUT /settings/integrations/external/jira with enabled true is refused (422) unless a sealed secret exists and a successful connection test of the exact base_url, project_key and secret being saved completed less than 10 minutes earlier (the proof is server-only, never returned, and changing any of those three values invalidates it; other fields of an already-enabled unchanged connection save without a new test). DELETE /settings/integrations/external/jira/connection deletes the connection (disabled, config emptied, sealed secret wiped, reason audited); GET /settings/integrations/external/jira/import-template returns the system-generated jira-import v1 template with required/optional fields; POST /settings/integrations/external/jira/import imports only that template (wrong identity refused whole, valid rows imported, refused rows returned with row number and reason). No migration, no new table.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -3359,7 +3361,9 @@ paths:
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test of exactly those values less than 10 minutes
+        earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
@@ -3475,6 +3479,137 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/sync:
+    post:
+      tags: [settings]
+      operationId: jiraSyncNow
+      summary: Run one Jira sync pass now (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Synced.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/sync/runs:
+    get:
+      tags: [settings]
+      operationId: listJiraSyncRuns
+      summary: The Jira sync runs and whether a tick is due
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The Jira sync runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/test:
+    post:
+      tags: [settings]
+      operationId: jiraTestConnection
+      summary: Test the Jira connection before activation (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 16, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/connection:
+    delete:
+      tags: [settings]
+      operationId: jiraDeleteConnection
+      summary: Delete the Jira connection and wipe its secret (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Disables Jira, empties its config and wipes the sealed secret in one audited save; sync links and run history stay as records. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/import-template:
+    get:
+      tags: [settings]
+      operationId: jiraImportTemplate
+      summary: The system-generated Jira import template
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns template jira-import version 1 with the exact row structure and required/optional fields the import accepts.
+      responses:
+        '200':
+          description: The import template.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/import:
+    post:
+      tags: [settings]
+      operationId: jiraImportLinks
+      summary: Import Jira links from the system template (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template, version, rows, reason]
+              properties:
+                template: {type: string, enum: [jira-import]}
+                version: {type: integer, enum: [1]}
+                rows: {type: array, items: {type: object, additionalProperties: true}, minItems: 1, maxItems: 500}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Imported and rejected counts with per-row errors.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/teams/notify:
     post:

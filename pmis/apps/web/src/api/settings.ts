@@ -973,7 +973,7 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
-/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
+/** External integrations (migrations 4296, 9619, 9625): settings list + save, off by default. The secret is never returned, only whether one is stored. */
 export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
 type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
 export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
@@ -992,6 +992,58 @@ export const useTeamsNotify = () => {
   return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
     onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+
+
+
+/** Jira tracker sync (FT-42, migration 9625): generic sync links plus the scheduled/manual run-now and the run history. */
+type SyncLink = { id: string; system: string; entity_type: string; local_id: string; external_id: string; external_key: string | null; direction: string; status: string; local_version: string | null; external_version: string | null; last_synced_at: string | null; last_error: string | null; updated_at: string };
+type JiraSyncRun = { id: string; trigger: string; direction: string; status: string; counts: Record<string, number>; note: string | null; started_at: string; finished_at: string | null };
+export const useJiraLinks = () => useQuery({ queryKey: ['jira-links'], queryFn: () => api.get<{ items: SyncLink[]; events: unknown[] }>('/settings/integrations/external/jira/sync/links') });
+export const useSaveJiraLink = () => {
+  const qc = useQueryClient();
+  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync/links', { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const usePushJiraLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; payload?: Record<string, unknown>; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/external/jira/sync/links/${id}/push`, { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync/runs') });
+type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
+export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/jira/test', { body }),
+});
+export const useDeleteJiraConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting & { deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.del('/settings/integrations/external/jira/connection', { query: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+type JiraImportTemplate = { template: string; version: number; system: string; project_key: string | null; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
+export const useJiraImportTemplate = () => useMutation<JiraImportTemplate, ApiError, void>({
+  mutationFn: () => api.get('/settings/integrations/external/jira/import-template'),
+});
+export type JiraImportResult = { template: string; version: number; project_key: string; mode: string; status: string; imported: number; previewed: number; duplicates: number; conflicts: number; rejected: number; items: { row: number; status: string; id?: string | null; external_id: string }[]; errors: { row: number; status: string; error: string }[] };
+export const useImportJiraLinks = () => {
+  const qc = useQueryClient();
+  return useMutation<JiraImportResult, ApiError, { template: string; version: number; project_key: string; mode?: 'preview' | 'apply'; confirm?: boolean; rows: unknown[]; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/import', { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const useJiraSyncNow = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync', { body }),
+    onSettled: () => { refresh(qc, 'jira-sync-runs'); refresh(qc, 'jira-links'); },
   });
 };
 
