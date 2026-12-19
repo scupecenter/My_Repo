@@ -124,6 +124,9 @@ const jiraImportRow = z.object({
 const jiraImportBody = z.object({
   template: z.literal('jira-import'),
   version: z.literal(1),
+  // preview classifies every row (new / duplicate / conflict / rejected) and writes nothing;
+  // apply writes each new row once and never overwrites a conflicting link.
+  mode: z.enum(['preview', 'apply']).default('apply'),
   rows: z.array(z.unknown()).min(1).max(500),
   reason,
 }).strict();
@@ -938,37 +941,79 @@ export class ExternalIntegrationsService {
         { name: 'payload', required: false, type: 'object', default: {} },
       ],
       example_row: { entity_type: 'task', local_id: 'task-id', external_id: '10001', external_key: 'OPS-1', direction: 'two_way' },
+      modes: ['preview', 'apply'],
       rows: [],
     };
   }
 
   /** Imports Jira links from the system template only: a wrong template identity or version is
-   *  refused whole; every row is validated, valid rows are imported through the same link door,
-   *  and refused rows come back with their row number and reason — never a silent partial. */
+   *  refused whole. mode=preview classifies every row against the stored links and the file
+   *  itself (new / duplicate / conflict / rejected) and writes nothing. mode=apply (the default)
+   *  writes each new row once through the same link door, skips exact duplicates, refuses
+   *  conflicts instead of overwriting the stored link, and returns refused rows with their row
+   *  number and reason — never a silent partial, never a second copy on re-apply. */
   async jiraImport(raw: unknown): Promise<Json> {
     const b = parse(jiraImportBody, raw);
+    const existing = await this.door(Prisma.sql`SELECT sync_links_json('jira'::text) AS r`);
+    const stored = ((existing.items as Json[]) ?? []).map((l) => ({
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''),
+      external_id: String(l.external_id ?? ''),
+    }));
+    const seen = new Set<string>();
     const items: Json[] = [];
     const errors: Json[] = [];
+    let duplicates = 0;
+    let conflicts = 0;
     for (let i = 0; i < b.rows.length; i += 1) {
       const parsed = jiraImportRow.safeParse(b.rows[i]);
       if (!parsed.success) {
         errors.push({
-          row: i + 1,
+          row: i + 1, status: 'rejected',
           error: parsed.error.issues.map((x) => `${x.path.join('.') || 'row'}: ${x.message}`).join('; '),
         });
         continue;
       }
+      const d = parsed.data;
+      const key = `${d.entity_type}\u0000${d.local_id}\u0000${d.external_id}`;
+      const sameLocal = stored.find((l) => l.entity_type === d.entity_type && l.local_id === d.local_id);
+      const sameExternal = stored.find((l) => l.entity_type === d.entity_type && l.external_id === d.external_id);
+      if (seen.has(key) || (sameLocal && sameLocal.external_id === d.external_id)) {
+        duplicates += 1;
+        items.push({ row: i + 1, status: 'duplicate', external_id: d.external_id });
+        continue;
+      }
+      if ((sameLocal && sameLocal.external_id !== d.external_id)
+        || (sameExternal && sameExternal.local_id !== d.local_id)
+        || [...seen].some((k) => {
+          const [et, local, external] = k.split('\u0000');
+          return et === d.entity_type && (local === d.local_id || external === d.external_id);
+        })) {
+        conflicts += 1;
+        errors.push({
+          row: i + 1, status: 'conflict',
+          error: 'The row conflicts with a stored or earlier link (same local record or same Jira issue, different pairing); nothing was overwritten.',
+        });
+        continue;
+      }
+      seen.add(key);
+      if (b.mode === 'preview') {
+        items.push({ row: i + 1, status: 'new', external_id: d.external_id });
+        continue;
+      }
       try {
         const saved = await this.door(Prisma.sql`SELECT sync_link_save(
-          ${JSON.stringify({ ...parsed.data, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
-        items.push({ row: i + 1, id: saved.id ?? null, external_id: parsed.data.external_id });
+          ${JSON.stringify({ ...d, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
+        stored.push({ entity_type: d.entity_type, local_id: d.local_id, external_id: d.external_id });
+        items.push({ row: i + 1, status: 'imported', id: saved.id ?? null, external_id: d.external_id });
       } catch {
-        errors.push({ row: i + 1, error: 'The row was refused by the database.' });
+        errors.push({ row: i + 1, status: 'rejected', error: 'The row was refused by the database.' });
       }
     }
     return {
-      template: b.template, version: b.version,
-      imported: items.length, rejected: errors.length, items, errors,
+      template: b.template, version: b.version, mode: b.mode,
+      imported: b.mode === 'apply' ? items.filter((x) => x.status === 'imported').length : 0,
+      previewed: b.mode === 'preview' ? items.filter((x) => x.status === 'new').length : 0,
+      duplicates, conflicts, rejected: errors.length - conflicts, items, errors,
     };
   }
 

@@ -220,6 +220,43 @@ describe('jira sync (9625)', () => {
     expect(errors.map((e) => e.row)).toEqual([2, 3]);
     const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(true);
+
+    // Preview writes nothing and classifies new / duplicate / conflict / rejected; apply then
+    // writes the new row once, and a second apply of the same file creates no second copy.
+    const file = {
+      template: 'jira-import', version: 1,
+      rows: [
+        { entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` },
+        { entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` },
+        { entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10006-${TAG}` },
+        { entity_type: 'nope', local_id: 'x', external_id: 'y' },
+      ],
+      reason,
+    };
+    const preview = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'preview' });
+    expect(preview.status).toBe(201);
+    expect(preview.body.mode).toBe('preview');
+    expect(preview.body.imported).toBe(0);
+    expect(preview.body.previewed).toBe(1);
+    expect(preview.body.duplicates).toBe(1);
+    expect(preview.body.conflicts).toBe(1);
+    expect(preview.body.rejected).toBe(1);
+    const afterPreview = await api.call('get', '/settings/integrations/external/jira/sync/links');
+    expect((afterPreview.body.items as Record<string, unknown>[])
+      .some((l) => l.external_id === `10005-${TAG}`)).toBe(false);
+
+    const applied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply' });
+    expect(applied.body.imported).toBe(1);
+    expect(applied.body.duplicates).toBe(1);
+    expect(applied.body.conflicts).toBe(1);
+    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply' });
+    expect(reapplied.body.imported).toBe(0);
+    expect(reapplied.body.duplicates).toBe(2);
+    const finalLinks = await api.call('get', '/settings/integrations/external/jira/sync/links');
+    expect((finalLinks.body.items as Record<string, unknown>[])
+      .filter((l) => l.external_id === `10005-${TAG}`)).toHaveLength(1);
+    expect((finalLinks.body.items as Record<string, unknown>[])
+      .some((l) => l.external_id === `10006-${TAG}`)).toBe(false);
   });
 
   it('activation needs a sealed secret and a recent successful test of the exact connection', async () => {
