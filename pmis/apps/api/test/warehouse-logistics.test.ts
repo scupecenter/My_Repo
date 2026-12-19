@@ -48,6 +48,25 @@ describe("Reorder limits", () => {
   });
 });
 
+describe("Stores (1540)", () => {
+  it("an admin creates, changes and switches off a store; the code is unique; a viewer reads but cannot write", async () => {
+    const code = `T${Date.now().toString(36)}`.toUpperCase().slice(0, 12);
+    const made = await admin.api.call("post", "/warehouse/stores", { code, name_en: "Main store", region_id: 1, reason: "First store" });
+    expect(made.status).toBe(201);
+    expect(made.body.code).toBe(code);
+    expect((await admin.api.call("post", "/warehouse/stores", { code: code.toLowerCase(), name_en: "Again", region_id: 1, reason: "Duplicate" })).status).toBe(422);
+    expect((await admin.api.call("post", "/warehouse/stores", { code: "X-1", name_en: "No region", region_id: 999, reason: "Unknown region" })).status).toBe(422);
+    expect((await viewer.api.call("post", "/warehouse/stores", { code: "V1", name_en: "Viewer", region_id: 1, reason: "Not allowed" })).status).toBe(403);
+    const off = await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Main store", region_id: 1, is_active: false, reason: "Not used" });
+    expect(off.status).toBe(200);
+    expect(off.body.is_active).toBe(false);
+    expect(off.body.version).toBe(2);
+    expect((await viewer.api.call("get", "/warehouse/stores")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(false);
+    expect((await viewer.api.call("get", "/warehouse/stores?include_inactive=true")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(true);
+    expect((await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Stale", region_id: 1, reason: "Stale" }, { "If-Match": '"1"' })).status).toBe(412);
+  });
+});
+
 describe("Suppliers per item (1541)", () => {
   it("lists a supplier, prefers another (one preferred at most), removes one; only supplier parties; a viewer reads only", async () => {
     const mk = async (type: string) => (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Item sup ' || gen_random_uuid()::text, $1) RETURNING id::text AS id`, [type])).rows[0].id as string;
@@ -149,3 +168,15 @@ describe("Stock per store (1594)", () => {
   });
 });
 
+describe("Pick list (contract 0.15.1595)", () => {
+  it("is read-only, lists the lines that take stock out and is not found for an unknown document", async () => {
+    const made = await admin.api.call("post", "/warehouse/movements", { record_type: "adj", reason: "Count", lines: [{ item_id: itemId, qty: 1 }] });
+    expect(made.status).toBe(201);
+    const none = await admin.api.call("get", `/warehouse/movements/${made.body.id}/pick-list`);
+    expect(none.status).toBe(200);
+    expect(none.body.lines).toEqual([]);
+    expect(typeof none.body.bins_enabled).toBe("boolean");
+    expect((await admin.api.call("get", "/warehouse/movements/00000000-0000-4000-8000-000000000000/pick-list")).status).toBe(404);
+    expect((await viewer.api.call("get", `/warehouse/movements/${made.body.id}/pick-list`)).status).toBe(200);
+  });
+});

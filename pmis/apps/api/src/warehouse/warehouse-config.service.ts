@@ -67,6 +67,16 @@ const limitPut = z
     reason,
   })
   .strict();
+const storeBody = z
+  .object({
+    code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/),
+    name_en: z.string().trim().min(1).max(120),
+    name_ar: z.string().trim().min(1).max(120).nullable().optional(),
+    region_id: z.number().int().positive(),
+    is_active: z.boolean().optional(),
+    reason,
+  })
+  .strict();
 const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const storeBody = z
   .object({
@@ -211,6 +221,28 @@ export class WarehouseConfigService {
     );
   }
 
+  // ------------------------------------------------------------------ stores (contract 0.15.1540)
+  /** The stores the caller may read (by region). Needs the warehouse view. */
+  async listStores(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    const all = oneParam(q, "include_inactive") === "true";
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.id::text AS id, s.code, s.name_en, s.name_ar, s.region_id, s.is_active, s.version
+      FROM wh_stores s WHERE ${all ? Prisma.sql`true` : Prisma.sql`s.is_active`} ORDER BY s.code COLLATE "C"`);
+    return { items: rows };
+  }
+
+  /** Create (no id) or change a store: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async saveStore(rawId: string | null, ifMatch: string | undefined, raw: unknown): Promise<{ version: number } & Record<string, unknown>> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (rawId !== null && !uuidSchema.safeParse(rawId).success) throw problems.notFound("Unknown store.");
+    const b = parse(storeBody, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_store(${rawId}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.region_id}::int, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`,
+    );
+  }
+
   // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
   /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
   async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
@@ -262,7 +294,7 @@ export class WarehouseConfigService {
     await this.access.requireRegions("warehouse", "view");
     const below = oneParam(q, "below") === "true";
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty,
+      SELECT l.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty, l.max_level::float8 AS max_level,
         coalesce(s.available, 0)::float8 AS available, (coalesce(s.available, 0) <= l.reorder_level) AS below_reorder, l.version
       FROM warehouse_reorder_limits l JOIN warehouse_items i ON i.id = l.item_id LEFT JOIN wh_stock_levels(NULL::uuid, NULL::uuid) s ON s.item_id = l.item_id
       WHERE i.is_active ${below ? Prisma.sql`AND coalesce(s.available, 0) <= l.reorder_level` : Prisma.empty}

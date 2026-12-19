@@ -30,6 +30,20 @@ const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_t
 const notices = async (u: string): Promise<{ title: string; link: string; channel: string }[]> =>
   (await db.query(`SELECT title, link, channel::text AS channel FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1 ORDER BY created_at, title`, [u])).rows;
 
+/** Runs one statement in a signed job context, committed (the shape of the scheduled jobs). */
+async function asJob(c: Pick<PgClient, 'query'>, sql: string, jobName = 'test'): Promise<{ rows: Record<string, unknown>[] }> {
+  await c.query('BEGIN');
+  try {
+    await beginAs(c, null, { via: 'job', jobName });
+    const r = await c.query(sql);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  }
+}
+
 describe("warehouse item expiry date (1367)", () => {
   it("the item writer takes, shows, changes and clears the date, with an audit row", async () => {
     const d = await day(100);
@@ -70,7 +84,7 @@ describe("warehouse item expiry date (1367)", () => {
     await mk(`RAD-${U}-E`, 10, false);
     await mk(`RAD-${U}-F`, -3);
 
-    await db.query("SELECT expiry_radar_notify()");
+    await asJob(db, "SELECT expiry_radar_notify()", 'expiry_radar');
     const first = await notices(holder.id);
     const mine = first.filter((x) => x.title.includes(`RAD-${U}-`));
     expect(mine.map((x) => x.title).sort()).toEqual([
@@ -81,10 +95,10 @@ describe("warehouse item expiry date (1367)", () => {
     expect(await notices(other.id)).toEqual([]);
 
     // once per item, date and step; a date that changed is a new notice
-    await db.query("SELECT expiry_radar_notify()");
+    await asJob(db, "SELECT expiry_radar_notify()", 'expiry_radar');
     expect((await notices(holder.id)).filter((x) => x.title.includes(`RAD-${U}-`))).toHaveLength(2);
     await db.query(`UPDATE warehouse_items SET expiry_date = cal_today() + 12 WHERE id = $1`, [a]);
-    await db.query("SELECT expiry_radar_notify()");
+    await asJob(db, "SELECT expiry_radar_notify()", 'expiry_radar');
     expect((await notices(holder.id)).filter((x) => x.title.includes(`Expiry in 14 days or less: Warehouse item RAD-${U}-A`))).toHaveLength(1);
 
     // the radar changes no item

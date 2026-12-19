@@ -16,3 +16,13 @@ export function useSetDocumentSearchOcr() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['documentSearchIndex'] }),
   });
 }
+
+/** 0.15.1471: the OCR options (languages, pages, largest file, files per run); a reason and If-Match (`ocr_options_version`), audited. */
+export type DocumentSearchOcrOptions = components['schemas']['DocumentSearchOcrOptions'];
+export function useSaveDocumentOcrOptions() {
+  const qc = useQueryClient();
+  return useMutation<DocumentSearchOcrOptions, ApiError, { version: number; body: { langs?: string; max_pages?: number; max_mb?: number; batch?: number; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/document-search-index/ocr-options', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['documentSearchIndex'] }),
+  });
+}
