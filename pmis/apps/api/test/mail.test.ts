@@ -26,9 +26,16 @@ beforeAll(async () => {
     enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
     fromHeader: 'Sham EPM <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, appBaseUrl: 'https://pmis.sham.test' });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_P9M });
   await db.connect();
+  // SMTP activates only from Settings (12412): no server-environment fallback.
+  const { api } = await adminApi(app, db);
+  const saved = await api.call('put', '/admin/mail/transport', {
+    enabled: true, reason: 'activate smtp from settings in mail suite', secret: 'relay-secret-Pass-1',
+    config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'sham-relay', allow_plain_auth: true },
+  });
+  expect(saved.status).toBe(200);
 });
 afterAll(async () => {
   await db.end();
@@ -58,27 +65,14 @@ const BASE_ENV = {
   NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
-describe('SMTP settings from the environment', () => {
-  it('is off when SMTP_HOST is empty', () => {
-    const c = loadConfig({ ...BASE_ENV });
-    expect(c.mail?.enabled).toBe(false);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: '  ' }).mail?.enabled).toBe(false);
-  });
-
-  it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
+describe('SMTP settings: Settings only, no server-environment fallback (12412)', () => {
+  it('environment SMTP values are ignored: mail stays off (fail-closed)', () => {
     const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
-    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.sham.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
-      fromHeader: 'Sham EPM <pmis@example.test>', rejectUnauthorized: true });
+    expect(c.mail?.enabled).toBe(false);
+    expect(c.mail?.host).toBe('');
     expect(c.appBaseUrl).toBe('https://pmis.sham.local');
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
-  });
-
-  it('refuses a half or unsafe configuration with one readable error', () => {
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <sham@example.test>' })).toThrow(/SMTP_FROM/);
+    expect(loadConfig({ ...BASE_ENV }).mail?.enabled).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465' }).mail?.enabled).toBe(false);
   });
 });
 
@@ -332,7 +326,7 @@ describe('the admin endpoints and the health check', () => {
     const { admin, api } = await adminApi(app, db);
     let st = await api.call('get', '/admin/mail/status');
     expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'Sham EPM <pmis@sham.test>', auth: true } });
+    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', auth: true } });
     expect(JSON.stringify(st.body)).not.toContain('relay-secret');
     expect(['unverified', 'verified', 'failing']).toContain(st.body.state);
     const t = await api.call('post', '/admin/mail/test');

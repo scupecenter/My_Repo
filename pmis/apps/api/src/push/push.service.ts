@@ -31,7 +31,7 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
 /**
  * Web Push for field engineers (item 13, contract 0.15.156). The admin enters the VAPID public/private keys and subject in
  * Settings, switches them on and saves (migrations 12225/12412): web push then works at once, with no server environment
- * file and no restart; the environment keys remain a fallback while the Settings switch is off. A person manages only
+ * file and no restart; while the Settings switch is off it stays off (fail-closed, no environment fallback). A person manages only
  * their own browsers (definer doors, own rows). The sender timer runs when JOBS_ENABLED is on and checks the active
  * settings every cycle, so switching push on in Settings needs no restart. The bell and the e-mail are not touched.
  */
@@ -50,7 +50,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   private vapidNow: { subject: string; publicKey: string; privateKey: string } | null = null;
   private sendDefault(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string): Promise<{ statusCode: number }> {
-    const v = this.vapidNow ?? this.config.webPush;
+    const v = this.vapidNow;
+    if (!v) return Promise.reject(new Error('Web Push is not switched on in Settings.'));
     return webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey } });
   }
 
@@ -61,12 +62,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** The server-environment switch only; the active keys may come from Settings (effectiveVapid). */
-  get enabled(): boolean { return this.config.webPush.enabled; }
+  /** Always false synchronously: push is on only through the Settings switch (effectiveVapid). */
+  get enabled(): boolean { return false; }
 
   /**
-   * The VAPID keys push actually uses (migration 12412): the keys the admin entered and switched on in
-   * Settings win at once; while that switch is off the server environment is the fallback.
+   * The VAPID keys push actually uses (migration 12412): only the keys the admin entered and switched on
+   * in Settings. Off, incomplete, cleared or unreadable settings fail closed — never an environment fallback.
    */
   async effectiveVapid(): Promise<{ enabled: boolean; publicKey: string; privateKey: string; subject: string }> {
     const rt = await loadTransportRuntime(this.db, this.config, 'vapid');
@@ -75,7 +76,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       const subject = typeof rt.config.subject === 'string' ? rt.config.subject : '';
       if (publicKey && subject && rt.secret) return { enabled: true, publicKey, privateKey: rt.secret, subject };
     }
-    return this.config.webPush;
+    return { enabled: false, publicKey: '', privateKey: '', subject: '' };
   }
 
   onApplicationBootstrap(): void {

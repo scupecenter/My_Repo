@@ -58,7 +58,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * Both write into the caller's request transaction, so a change that rolls back sends nothing. Mails leave the server from the worker (every minute
  * when JOBS_ENABLED is on, `processQueue()` in tests), with retry and back-off (setting `mail.retry_minutes`), then `dead` and an in-app notice to the
  * System Admins. Security alerts are queued by the database itself (sec_alert_raise) to every active System Admin.
- * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
+ * With SMTP not switched on in Settings the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
  */
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
@@ -68,18 +68,20 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private readonly cfg: MailConfig;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
+    // Fail-closed: no server-environment SMTP fallback. The only active values
+    // are the ones an admin entered and switched on in Settings (effectiveCfg).
+    this.cfg = { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
-  /** The server-environment switch only; the active settings may come from Settings (effectiveCfg). */
+  /** Always false synchronously: mail is on only through the Settings switch (effectiveCfg). */
   get enabled(): boolean {
-    return this.cfg.enabled;
+    return false;
   }
 
   /**
-   * The settings mail actually sends with (migration 12412): the SMTP values the admin entered and switched
-   * on in Settings win at once, with no server file and no restart; while that switch is off the server
-   * environment is the fallback, and with neither mail is only logged.
+   * The settings mail actually sends with (migration 12412): only the SMTP values the admin entered and
+   * switched on in Settings, with no server file and no restart. Off, incomplete, cleared or unreadable
+   * settings fail closed (mail is only logged) — never a server-environment fallback.
    */
   async effectiveCfg(): Promise<MailConfig> {
     const rt = await loadTransportRuntime(this.db, this.config, 'smtp');
@@ -89,7 +91,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const port = typeof c.port === 'number' ? c.port : 0;
     const tls = c.tls === 'starttls' || c.tls === 'tls' || c.tls === 'none' ? c.tls : null;
     const from = typeof c.from === 'string' ? c.from : '';
-    if (!host || !port || !tls || !from) return this.cfg;
+    if (!host || !port || !tls || !from) return this.cfg; // incomplete Settings row: fail closed
     const user = typeof c.username === 'string' && c.username !== '' ? c.username : undefined;
     if (user && !rt.secret) return this.cfg;
     return {

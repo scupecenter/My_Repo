@@ -47,10 +47,10 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
-  VAPID_PUBLIC_KEY: z.string().optional(),
-  VAPID_PRIVATE_KEY: z.string().optional(),
-  VAPID_SUBJECT: z.string().optional(),
+  // Web Push (item 13, contract 0.15.156) and outbound mail activate only from
+  // Settings (migration 12412): there is no server-environment fallback, so
+  // VAPID_* / SMTP_* environment values are ignored and both channels stay
+  // off (fail-closed) until an admin enters and switches them on in Settings.
   // Push registration status (AUTO-ACT-SMTP-VAPID-JOBS, contract 0.15.9496): the Firebase project (its Web Push certificate is the VAPID key pair)
   // and the Supabase project registration, read for status only; each is off until its own set is complete and the values never leave the server.
   // Web Push itself activates from Settings (migration 12412); these slots only report the external registrations.
@@ -63,18 +63,6 @@ const schema = z.object({
   // database); these environment values are the fallback for installs that keep keys out of the database.
   APNS_PRIVATE_KEY: z.string().optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-  // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  SMTP_FROM: z.string().optional(),
-  SMTP_TLS: z.enum(['starttls', 'tls', 'none']).optional(),
-  SMTP_TLS_REJECT_UNAUTHORIZED: z.enum(['true', 'false']).optional(),
-  SMTP_CA_FILE: z.string().optional(),
-  SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
-  SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
-  SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
@@ -165,7 +153,7 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
-  /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
+  /** Outbound mail: always the fail-closed disabled default from the environment; the active SMTP values come only from Settings (12412). */
   mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
@@ -173,28 +161,12 @@ export interface AppConfig {
   anchorDir?: string;
 }
 
-const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-
-/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
-function parseFrom(v: string): { address: string; header: string } | null {
-  const t = v.trim();
-  const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
-  if (m) {
-    const name = (m[1] as string).trim();
-    const address = m[2] as string;
-    if (!ADDR_RE.test(address) || !/^[\p{L}\p{N} .,_()&'-]+$/u.test(name)) return null;
-    return { address, header: `${name} <${address}>` };
-  }
-  return ADDR_RE.test(t) ? { address: t, header: t } : null;
-}
-
-/** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
-function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
-  const e = (x: string | undefined): string => (x ?? '').trim();
-  const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
-  const ok = publicKey !== '' && privateKey !== '' && /^(mailto:|https:\/\/)/.test(subject);
-  return ok ? { enabled: true, publicKey, privateKey, subject } : { enabled: false, publicKey: '', privateKey: '', subject: '' };
-}
+/** Fail-closed defaults: mail and Web Push read their active values only from Settings (12412). */
+export const DISABLED_MAIL: MailConfig = {
+  enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
+  rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
+};
+export const DISABLED_WEB_PUSH: WebPushConfig = { enabled: false, publicKey: '', privateKey: '', subject: '' };
 
 /** The Firebase and Supabase registrations (AUTO-ACT). Each is registered only when its own set is complete; a half-set registration stays off. */
 function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig {
@@ -213,29 +185,6 @@ function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig
       ? { registered: true, url: supaUrl, anonKey }
       : { registered: false, url: '', anonKey: '' },
   };
-}
-
-function mailFrom(v: z.infer<typeof schema>): MailConfig {
-  const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
-  const host = e(v.SMTP_HOST);
-  const tls = v.SMTP_TLS ?? (v.SMTP_PORT === 465 ? 'tls' : 'starttls');
-  const base = {
-    host: host ?? '', port: v.SMTP_PORT ?? (tls === 'tls' ? 465 : 587), tls, rejectUnauthorized: v.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
-    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'sham.localdomain',
-  } as const;
-  if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
-  const problems: string[] = [];
-  const from = e(v.SMTP_FROM) ? parseFrom(v.SMTP_FROM as string) : null;
-  if (!from) problems.push('SMTP_FROM must be an address or "Name <address>" when SMTP_HOST is set');
-  const user = e(v.SMTP_USER);
-  const pass = v.SMTP_PASS && v.SMTP_PASS !== '' ? v.SMTP_PASS : undefined;
-  if ((user === undefined) !== (pass === undefined)) problems.push('SMTP_USER and SMTP_PASS go together (both or neither)');
-  if (user && tls === 'none' && v.SMTP_ALLOW_PLAIN_AUTH !== 'true') {
-    problems.push('SMTP_TLS=none would send the SMTP password in clear: use starttls or tls, or set SMTP_ALLOW_PLAIN_AUTH=true for a relay on the same host');
-  }
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(base.heloName)) problems.push('SMTP_HELO_NAME must be a host name');
-  if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
-  return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
@@ -298,8 +247,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
-    mail: mailFrom(v),
-    webPush: webPushFrom(v),
+    mail: DISABLED_MAIL,
+    webPush: DISABLED_WEB_PUSH,
     pushRegistration: pushRegistrationFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),

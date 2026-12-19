@@ -14,8 +14,8 @@ import { parse } from '../common/zod';
  * server environment file and no restart. The secret is sealed here (AES-256-GCM, the channel is the
  * authenticated data, the same pattern as outbound_channels.secret_enc) and is never returned to a screen
  * (has_secret only); the runtime reads it inside the server through the signed notification_transport job
- * door (loadTransportRuntime). Both rows start OFF; while a row is off the server environment remains a
- * fallback for installs that keep credentials there. JOBS is untouched.
+ * door (loadTransportRuntime). Both rows start OFF; while a row is off, incomplete or cleared the channel
+ * stays off (fail-closed) — there is no server-environment fallback. JOBS is untouched.
  */
 export type TransportChannel = 'smtp' | 'vapid';
 
@@ -99,8 +99,8 @@ export interface TransportRuntime {
 
 /**
  * Loads the channel settings when the admin switched them on in Settings (migration 12412), decrypting the
- * sealed secret in-process. Null when the row is off, incomplete or unreadable: the caller then falls back
- * to the server environment (or stays off). The read carries the signed notification_transport job context,
+ * sealed secret in-process. Null when the row is off, incomplete or unreadable: the caller then stays off
+ * (fail-closed, never a server-environment fallback). The read carries the signed notification_transport job context,
  * so no signed-in session can call the door; the secret never reaches a response or a log.
  */
 export async function loadTransportRuntime(db: DbService, config: AppConfig, channel: TransportChannel): Promise<TransportRuntime | null> {

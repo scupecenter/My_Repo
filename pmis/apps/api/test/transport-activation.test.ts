@@ -64,6 +64,16 @@ describe('transport activation from Settings (12412)', () => {
     expect(off.body.effective_enabled).toBe(false);
     expect((await admin.api.call('get', '/admin/mail/status')).body.enabled).toBe(false);
     expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
+
+    // Clearing the secret also fails closed: no server-environment fallback revives mail.
+    const cleared = await admin.api.call('put', '/admin/mail/transport', {
+      enabled: false, clear_secret: true, reason: 'clear smtp secret', version: off.body.version,
+      config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'settings-relay', allow_plain_auth: true },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.has_secret).toBe(false);
+    expect((await admin.api.call('get', '/admin/mail/status')).body).toMatchObject({ enabled: false, state: 'disabled', settings: null });
+    expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
   });
 
   it('VAPID: entered and switched on in Settings, browsers subscribe; off again refuses', async () => {
@@ -93,5 +103,17 @@ describe('transport activation from Settings (12412)', () => {
     });
     expect(off.status).toBe(200);
     expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
+
+    // Clearing the secret also fails closed: no server-environment fallback revives push.
+    const cleared = await admin.api.call('put', '/admin/web-push/transport', {
+      enabled: false, clear_secret: true, reason: 'clear vapid secret', version: off.body.version,
+      config: { public_key: PUBLIC_KEY, subject: 'mailto:ops@example.test' },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.has_secret).toBe(false);
+    expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
+    expect((await user.api.call('post', '/me/push/subscribe', {
+      endpoint: 'https://push.example.test/activation-12412-cleared', keys: { p256dh: 'BPublicKeyForTestingOnly1234567890', auth: 'authsecret12345' },
+    })).status).toBe(409);
   });
 });

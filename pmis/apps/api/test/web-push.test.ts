@@ -22,9 +22,15 @@ const sub = (n: string) => ({ endpoint: ep(n), keys: { p256dh: 'BPublicKeyForTes
 
 beforeAll(async () => {
   off = await startApp();
-  app = await startApp({ webPush: { enabled: true, publicKey: 'BTestPublicKey', privateKey: 'test-private', subject: 'mailto:ops@example.test' } });
+  app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
+  // Web Push activates only from Settings (12412): no server-environment fallback.
+  const saved = await admin.api.call('put', '/admin/web-push/transport', {
+    enabled: true, reason: 'activate web push from settings in push suite', secret: 'a'.repeat(43),
+    config: { public_key: 'B' + 'A'.repeat(86), subject: 'mailto:ops@example.test' },
+  });
+  expect(saved.status).toBe(200);
   a = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   b = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
 });
@@ -55,16 +61,14 @@ describe('push registration config (9496)', () => {
 });
 
 describe('web push', () => {
-  it('is off without keys: status says so and subscribing is refused', async () => {
-    const offUser = await actor(off, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
-    const st = await offUser.api.call('get', '/me/push');
-    expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ enabled: false, public_key: null, count: 0 });
-    expect((await offUser.api.call('post', '/me/push/subscribe', sub('x'))).status).toBe(409);
+  it('environment VAPID values are ignored: push stays off until Settings switch it on (fail-closed)', () => {
+    const c = loadConfig({ ...BASE_ENV, VAPID_PUBLIC_KEY: 'B' + 'A'.repeat(86), VAPID_PRIVATE_KEY: 'a'.repeat(43), VAPID_SUBJECT: 'mailto:ops@example.test' });
+    expect(c.webPush.enabled).toBe(false);
+    expect(c.webPush.publicKey).toBe('');
   });
 
   it('keeps browsers per person, refuses bad input and shows the admin counts to a System Admin only', async () => {
-    expect((await a.api.call('get', '/me/push')).body).toMatchObject({ enabled: true, public_key: 'BTestPublicKey' });
+    expect((await a.api.call('get', '/me/push')).body).toMatchObject({ enabled: true, public_key: 'B' + 'A'.repeat(86) });
     expect((await a.api.call('post', '/me/push/subscribe', { endpoint: 'http://insecure.example.test/x', keys: sub('y').keys })).status).toBe(422);
     expect((await a.api.call('post', '/me/push/subscribe', sub('a1'))).status).toBe(200);
     expect((await a.api.call('get', `/me/push?endpoint=${encodeURIComponent(ep('a1'))}`)).body).toMatchObject({ count: 1, this_browser: true });
@@ -94,7 +98,7 @@ describe('web push', () => {
       const regAdmin = await plainAdmin(reg, db);
       const r = await regAdmin.api.call('get', '/admin/push-providers');
       expect(r.status).toBe(200);
-      expect(r.body).toEqual({ webpush: { enabled: false }, firebase: { registered: true, project_id: 'sham-pmis-test' }, supabase: { registered: true, url: 'https://abc123.supabase.co' } });
+      expect(r.body).toEqual({ webpush: { enabled: true }, firebase: { registered: true, project_id: 'sham-pmis-test' }, supabase: { registered: true, url: 'https://abc123.supabase.co' } });
       expect(JSON.stringify(r.body)).not.toContain('SECRET');
     } finally {
       await reg.close();

@@ -27,7 +27,7 @@ Also: the test subject is `[Sham EPM] Test mail / رسالة اختبار` (old 
 
 Local-side registration of what Web Push delivery needs, each read from the environment, each off until its own set is complete, none of it stored or shown beyond its identity:
 
-- **VAPID** (as before, 0.15.156): `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`.
+- **VAPID**: entered and switched on in Settings only (section 5); `VAPID_*` environment values are ignored (fail-closed, no fallback).
 - **Firebase** (new): `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`. Firebase Cloud Messaging is the push service behind the browsers; its Web Push certificate is the VAPID key pair.
 - **Supabase** (new, the prerequisite registration): `SUPABASE_URL` / `SUPABASE_ANON_KEY`.
 
@@ -51,8 +51,9 @@ The sealed transport settings of migration 12225 are the runtime source when swi
 the complete SMTP values (host, port, TLS mode, from, username, write-only password, certificate check) in
 Settings > Alerts > Mail, or the VAPID public/private keys and subject in Settings > Alerts > Web push,
 switches the channel on and saves: mail sends and browsers subscribe at once, with no server environment
-file and no restart. The test mail and the push sender use the active settings; switching off returns the
-channel to the server-environment fallback or off. `effective_enabled` is the stored switch and
+file and no restart. The test mail and the push sender use the active settings; switching off or clearing
+the secret fails closed (channel off) — there is no server-environment fallback, and SMTP_*/VAPID_*
+environment values are ignored. `effective_enabled` is the stored switch and
 `activation_gate` is `settings`. The secret stays sealed write-only (has_secret only) and is read inside the
 server only, through the signed `notification_transport` job door; it never reaches a response or a log.
 Google Maps paid features were already settings-only (migration 9635: write-only key, google_enabled
