@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12316
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12316 (2026-12-19): FT-34, the ERP item-master mirror (migration 12316, mirror `db/sql/12316_erp_item_mirror.sql`). Additive, off by default, direct activation only: a System Admin enters the ERP base URL and secret in Settings > External integrations (kind `erp`, secret sealed and never returned), tests the connection and enables it; no environment variable and no restart. Doors need `admin.settings`: `GET /integrations/erp/status` and `GET /integrations/erp/items` (view), `POST /integrations/erp/test` (view, one read, nothing stored), `POST /integrations/erp/run` (edit, `reason` 3 to 1000). `DELETE /integrations/erp/connection` (edit, reason, audited) removes config and secret. The interval tick runs only while the `erp` integration is on and the configured interval has passed; the connection is pinned to validated public addresses, https only. Any ERP fits from the same screen: config `read_path`, `read_method` (GET or POST), `read_limit_param`, the field mapping `items_path` plus `field_item_code`/`field_name`/`field_unit`/`field_quantity_on_hand`/`field_erp_updated_at` (dotted ERP response field names), and `auth_type` (`bearer`, `api_key` with `auth_header`, `basic` with the secret as user:password, or `none`) with optional `auth_prefix`; unset keeps GET /api/v1/items?limit=N, the legacy field names and Bearer. The test read uses the same saved path, method, auth and mapping and answers the first mapped item as `sample`; status answers the applied read/auth/mapping (never the secret).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -1006,6 +1007,105 @@ tags:
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
+  /integrations/erp/status:
+    get:
+      tags: [settings]
+      operationId: getErpSyncStatus
+      summary: The ERP sync status
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/erp/items:
+    get:
+      tags: [settings]
+      operationId: getErpSyncItems
+      summary: The synced ERP items
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+      x-db-path: erp_items_json
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/erp/test:
+    post:
+      tags: [settings]
+      operationId: testErpSync
+      summary: Test the configured ERP connection (one read through the saved mapping, nothing stored)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/erp/run:
+    post:
+      tags: [settings]
+      operationId: runErpSync
+      summary: Run the ERP sync now (reason, audited)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
+        every admin write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The run result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/erp/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteErpConnection
+      summary: Delete the ERP connection (config and secret, reason, audited)
+      description: |
+        0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-integration/connectors:
     get:
       tags: [dashboard]
@@ -3358,7 +3458,7 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` also `read_path`, `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`, `field_erp_updated_at`, `auth_type`, `auth_header`, `auth_prefix`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:

@@ -1248,6 +1248,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-integration/wiring/checks'],
   ['get', '/pmo-integration/error-states'],
   ['get', '/bi/dictionary'],
+  // ERP item mirror (apps/api: erp-sync): status, items, connection test and the manual run.
+  ['get', '/integrations/erp/status'],
+  ['get', '/integrations/erp/items'],
+  ['post', '/integrations/erp/test'],
+  ['post', '/integrations/erp/run'],
+  ['delete', '/integrations/erp/connection'],
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:key'],
   ['get', '/bi/odata'],

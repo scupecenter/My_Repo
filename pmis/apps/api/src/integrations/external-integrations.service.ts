@@ -11,7 +11,8 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
+import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -25,11 +26,29 @@ const configSchema = z.object({
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  max_items_per_run: z.number().int().min(1).max(500).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
+  // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
+  // unset keeps the original contract (GET /api/v1/items?limit=N, legacy field names, Bearer).
+  read_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  read_method: z.enum(['GET', 'POST']).optional(),
+  read_limit_param: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/).optional(),
+  items_path: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_item_code: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_name: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
+    .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
+  auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -201,6 +220,40 @@ export class ExternalIntegrationsService {
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
   }
 
+  /**
+   * The ERP connection for the item-mirror sync (FT-34): the admin-entered base URL and sealed
+   * secret of the `erp` kind, decrypted here and never returned by any door. Signed-in callers
+   * read it in their request transaction; the scheduled tick passes verify=true and reads it
+   * under the ext_verify job proof, exactly like the SCIM/webhook checks.
+   */
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider }> {
+    const s = await this.setting('erp', verify);
+    const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+    return {
+      enabled: s.enabled,
+      baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      secret: s.secret,
+      syncIntervalMinutes: num(s.config.sync_interval_minutes, 60),
+      maxItemsPerRun: num(s.config.max_items_per_run, 100),
+      // The saved direction/conflict/push fields, applied by the sync job and the sync doors below.
+      // Unset keeps the original behaviour: inbound mirror, external wins, push to /sync.
+      direction: s.config.direction === 'two_way' || s.config.direction === 'outbound' ? s.config.direction : 'inbound',
+      conflictPolicy: s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins' ? s.config.conflict_policy : 'external_wins',
+      pushPath: typeof s.config.push_path === 'string' && /^\/[A-Za-z0-9/_-]{0,200}$/.test(s.config.push_path.trim()) ? s.config.push_path.trim() : '/sync',
+      companyCode: typeof s.config.company_code === 'string' && s.config.company_code.trim() ? s.config.company_code.trim() : null,
+      // The saved read path/method, field mapping and auth presentation, applied by every ERP
+      // read, push and connection test. Unset keeps the original contract.
+      readPath: erpReadPath(s.config.read_path),
+      readMethod: erpReadMethod(s.config.read_method),
+      readLimitParam: erpLimitParam(s.config.read_limit_param),
+      authType: erpAuthFromConfig(s.config).type,
+      authHeader: erpAuthFromConfig(s.config).header,
+      authPrefix: erpAuthFromConfig(s.config).prefix,
+      mapping: erpEffectiveMapping(s.config),
+      provider: erpProviderFromConfig(s.config),
+    };
+  }
+
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
@@ -211,6 +264,26 @@ export class ExternalIntegrationsService {
     const b = parse(settingBody, raw);
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'erp') {
+      let base: URL | null = null;
+      try { base = new URL(String(b.config.base_url)); } catch { base = null; }
+      if (!base || base.protocol !== 'https:' || base.username || base.password) {
+        throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' }]);
+      }
+      const authType = b.config.auth_type ?? 'bearer';
+      if (b.clear_secret && authType !== 'none') {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret cannot be cleared while this integration is enabled. Disable it first.' }]);
+      }
+      if (authType !== 'none') {
+        const effectiveSecret = b.secret ?? (await this.setting('erp')).secret;
+        if (!effectiveSecret) {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+        }
+        if (authType === 'basic' && !effectiveSecret.includes(':')) {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Basic auth needs the secret as user:password.' }]);
+        }
+      }
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
@@ -400,30 +473,40 @@ export class ExternalIntegrationsService {
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
+    const cfg = await this.setting(system);
+    if (!cfg.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. Enable it in Settings to push.' });
+    }
+    if (cfg.config.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
+    }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
-    const s = await this.setting(system);
+    const s = cfg;
     let error: string | null = null;
-    if (!s.secret || typeof s.config.base_url !== 'string') {
+    const authHeaders = system === 'erp'
+      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
+      : { authorization: `Bearer ${s.secret}` };
+    const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
+    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await fetch(url, {
+          const status = await requestPinnedHttps(resolved.target, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+            timeoutMs: 10_000,
+            headers: { 'content-type': 'application/json', ...authHeaders },
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (status < 200 || status >= 300) error = `provider answered ${status}`;
         } catch {
           error = 'provider request failed';
         }
@@ -449,6 +532,10 @@ export class ExternalIntegrationsService {
     delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const system = this.syncKind(rawKind);
     await this.requireWebhook(system, rawBody, signature, ip);
+    const cfg = await this.setting(system, true);
+    if (cfg.config.direction === 'outbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is outbound only. Change its direction in Settings to receive.' });
+    }
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',

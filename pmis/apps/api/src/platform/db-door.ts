@@ -8,6 +8,7 @@ import { oneParam, type Query } from '../common/query';
 import { ProblemException, problems } from '../common/problem';
 import { parseIfMatch } from '../common/etag';
 import { parse, uuidSchema } from '../common/zod';
+import { applyContext, jobContext } from '../common/context';
 import type { ZodTypeAny } from 'zod';
 
 /**
@@ -241,6 +242,29 @@ export class DbDoorService extends DoorService {
   async rawDoorResult<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ result: T }[]>(sql);
     return rows[0]!.result;
+  }
+
+  /**
+   * One `AS n` door statement in its own transaction under the verified
+   * context of a background job (the gate inside the database function
+   * sees via = job and the job name), for loop services that reach the
+   * database through this door instead of injecting DbService itself.
+   */
+  async jobDoorN(jobName: string, sql: Prisma.Sql): Promise<number> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      const rows = await tx.$queryRaw<{ n: number }[]>(sql);
+      return rows[0]!.n;
+    });
+  }
+
+  /** The `AS j` twin of jobDoorN: one jsonb door statement under the verified context of a background job. */
+  async jobDoorJ<T>(jobName: string, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
   }
 
   /**
