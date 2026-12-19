@@ -112,7 +112,16 @@ GRANT SELECT, INSERT ON pmo_hub_disbursements TO pmis_definer;
 -- The doors read the position and its assignments as pmis_definer; nothing wider.
 GRANT SELECT ON public.roles, public.user_role_assignments TO pmis_definer;
 -- The allocation/disburse doors read the real project and the advance register record.
-GRANT SELECT (id, region_id) ON public.projects TO pmis_definer;
+-- Guarded for lexicographic fresh order: 12323 sorts before the 9xxx migrations
+-- that create public.projects, so on an empty database the grant is skipped here
+-- and re-applied by db/sql/app_grants.sql after every migrate deploy (in numeric
+-- apply order projects exists and the grant lands exactly as written).
+DO $$
+BEGIN
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT (id, region_id) ON public.projects TO pmis_definer';
+  END IF;
+END $$;
 GRANT SELECT (register_key, entity_id, version_no, data) ON public.register_records TO pmis_definer;
 GRANT SELECT (id) ON public.users TO pmis_definer;
 
