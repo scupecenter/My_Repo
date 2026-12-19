@@ -1,5 +1,7 @@
 # Plan: On-Air board of the regions (N-115)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/on-air-board.controller.ts`.
+
 Scope (2026-11-29): region leaderboard of On-Air and a streak, switch in Settings, after the celebration (#603).
 
 Covered: ranking of the regions by sites On-Air this month, the streak in months, the card on the dashboard, a per-browser Settings switch (Screens > Motion).

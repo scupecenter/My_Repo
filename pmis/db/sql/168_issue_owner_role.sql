@@ -5,7 +5,7 @@
 --      It is a normal list: add, rename, reorder, merge or hide values in Settings > Registers > Lists. A role created or renamed later is added there by hand;
 --      the list is a copy, it does not follow Roles & Responsibilities, and it grants nothing.
 --   2. Field owner_role on the Issues register (list_code, optional, in the list and the filters), section Issue, next to the person owner.
---   3. The submit rule of an issue (Q70) says "an Aljeel person or an external party". It now says "a person, a role or an external party". Nothing else in the
+--   3. The submit rule of an issue (Q70) says "a Sham person or an external party". It now says "a person, a role or an external party". Nothing else in the
 --      validation changes. The function is patched in place from its stored definition (reg_validate_catalog_base, one condition and its message), so it keeps its owner and settings.
 -- A role owner sends no notification and gives nobody access or approval rights: it is a label for PMO. Existing issues are not changed.
 -- Not here (separate packages): the dashboard grouping by owner or category, the derived "stopped at" rows.
