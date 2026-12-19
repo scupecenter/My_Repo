@@ -174,7 +174,7 @@ function parsePreview(html: string, opts: FetcherOptions): FetchOutcome {
   const description = OG(html, 'description') ?? /<meta[^>]+name=["']description["'][^>]*>/i.exec(html)?.[0]?.match(/content=["']([^"']*)["']/i)?.[1]?.trim();
   if (description) out.description = description.slice(0, 500);
   const image = OG(html, 'image');
-  if (image && /^https?:\/\//i.test(image) && !refusedReason(image, opts.allowedSchemes, opts.ownHosts) && !isPrivateAddress(hostOf(image))) out.image_url = image.slice(0, 1000);
+  if (image && /^https?:\/\//i.test(image) && !refusedReason(image, opts.allowedSchemes, opts.ownHosts)) out.image_url = image.slice(0, 1000);
   const site = OG(html, 'site_name');
   if (site) out.site_name = site.slice(0, 120);
   return out;

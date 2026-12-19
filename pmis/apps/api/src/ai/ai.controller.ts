@@ -51,6 +51,7 @@ export class AiController {
   }
 
   @Post("settings/ai/test")
+  @HttpCode(200)
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
   }
