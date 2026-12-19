@@ -8,6 +8,7 @@ import { PROFILES, type MockProfile, type MockUser } from './adminData';
 import { O } from './orgState';
 import { find, guard, page, problem, stepUp, transition } from './handlers';
 import { byId, uid } from './ids';
+let delegPolicyState = { enabled: true, max_days: null as number | null, allow_full: true, allow_redelegate: true, notify_parties: true, version: 1, updated_at: null as string | null, updated_by: null as string | null };
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -447,6 +448,30 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ delegations (contract: user target only)
+  http.get(`${B}/delegations/policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(delegPolicyState); }),
+  http.put(`${B}/delegations/policy`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const r = noReason(b); if (r) return r;
+    delegPolicyState = { enabled: b.enabled !== false, max_days: (b.max_days as number | null) ?? null,
+      allow_full: b.allow_full !== false, allow_redelegate: b.allow_redelegate !== false,
+      notify_parties: b.notify_parties !== false, version: delegPolicyState.version + 1,
+      updated_at: now(), updated_by: null };
+    return HttpResponse.json(delegPolicyState); }),
+  http.post(`${B}/delegations/policy/test`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { scope?: string; allow_redelegate?: boolean; days?: number | null };
+    const reasons: string[] = [];
+    if (!delegPolicyState.enabled) reasons.push('Delegation is disabled in Settings.');
+    if (b.scope === 'full' && !delegPolicyState.allow_full) reasons.push('A full delegation is not allowed by the delegation policy.');
+    if (b.allow_redelegate && !delegPolicyState.allow_redelegate) reasons.push('Re-delegation is not allowed by the delegation policy.');
+    if (delegPolicyState.max_days !== null && (b.days === null || b.days === undefined || b.days > delegPolicyState.max_days)) {
+      reasons.push(`The delegation is longer than the policy maximum of ${delegPolicyState.max_days} days.`);
+    }
+    return HttpResponse.json({ ok: reasons.length === 0, reasons, notify_parties: delegPolicyState.notify_parties, dry_run: true }); }),
+  http.post(`${B}/delegations/policy/reset`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const r = noReason((await request.json()) as { reason?: string }); if (r) return r;
+    delegPolicyState = { enabled: true, max_days: null, allow_full: true, allow_redelegate: true,
+      notify_parties: true, version: delegPolicyState.version + 1, updated_at: now(), updated_by: null };
+    return HttpResponse.json(delegPolicyState); }),
   http.get(`${B}/delegations`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const st = new URL(request.url).searchParams.get('state') ?? 'active';
