@@ -208,10 +208,14 @@ function parseServiceAccount(apiKey: string | null): ServiceAccount | null {
 const b64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 /** The signed JWT a service account exchanges for a Vertex OAuth2 access token (RS256, cloud-platform scope). */
 function vertexJwt(sa: ServiceAccount, now: Date): string {
+  // Only a well-formed Google service-account address may become the issuer; it is
+  // rebuilt from the validated parts, never copied raw from the sealed credential.
+  const email = /^([a-z0-9._-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.gserviceaccount\.com)$/.exec(sa.client_email);
+  if (!email) throw new Error("vertex: service-account client_email is not a Google service account");
   const iat = Math.floor(now.getTime() / 1000);
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({
-    iss: sa.client_email, scope: "https://www.googleapis.com/auth/cloud-platform",
+    iss: `${email[1]}@${email[2]}`, scope: "https://www.googleapis.com/auth/cloud-platform",
     aud: sa.token_uri || "https://oauth2.googleapis.com/token", iat, exp: iat + 3600,
   }));
   const signer = createSign("RSA-SHA256");

@@ -29,7 +29,7 @@ export const useClearAiEmbeddingsKey = () => {
     mutationFn: (body) => api.post('/settings/ai/embeddings-key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-export interface AiEmbeddingsTestResult { ok: true; provider: 'local' | 'external'; model: string; source: string; dimensions: number; ms: number }
+interface AiEmbeddingsTestResult { ok: true; provider: 'local' | 'external'; model: string; source: string; dimensions: number; ms: number }
 export const useTestAiEmbeddings = () => useMutation<AiEmbeddingsTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/embeddings/test', { body }),
 });

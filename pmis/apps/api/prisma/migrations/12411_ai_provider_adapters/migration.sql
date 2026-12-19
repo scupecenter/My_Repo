@@ -56,7 +56,7 @@ BEGIN
       || ' OR (p ? ''embeddings_endpoint_url'' AND (jsonb_typeof(p -> ''embeddings_endpoint_url'') <> ''string'' OR char_length(p ->> ''embeddings_endpoint_url'') > 200'
       || ' OR ((p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') !~ ''^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._~/-]*)?$'')'
       || ' OR (prov = ''external'' AND (p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') NOT LIKE ''https://%''))'
-      || ' OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')');
+      || ') OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')');
     IF patched = def THEN
       RAISE EXCEPTION '12411: admin_set_ai_config embeddings_model anchor not found';
     END IF;
@@ -87,7 +87,7 @@ END $$;
 
 -- Set or replace the embeddings key of one provider (admin of ai edit, reason, audit without the value).
 CREATE OR REPLACE FUNCTION admin_set_ai_embeddings_key(p_provider text, p_enc text, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
@@ -107,7 +107,7 @@ END $$;
 -- Clear the embeddings key of one provider (admin of ai edit, reason, audit without the value).
 -- The sealed row is deleted; the next embeddings call follows the explicit fallback rule only.
 CREATE OR REPLACE FUNCTION admin_clear_ai_embeddings_key(p_provider text, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
@@ -126,7 +126,7 @@ END $$;
 -- The ciphertext of one embeddings key for one call (the API decrypts with the configured key,
 -- like ai_key_enc()). Presence is read from the same door; the value never leaves the API.
 CREATE OR REPLACE FUNCTION ai_embeddings_key_enc(p_provider text) RETURNS text
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
