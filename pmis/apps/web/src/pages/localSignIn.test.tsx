@@ -326,6 +326,7 @@ describe('hybrid mode list', () => {
       'POST /sites/:id/scope-exceptions/:exceptionId/revoke', 'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules',
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns', 'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id',
+      'GET /warehouse/inbound/asn', 'GET /warehouse/inbound/asn-settings', 'GET /warehouse/inbound/asn-variance', 'PUT /warehouse/inbound/asn-settings', 'PUT /warehouse/inbound/asn/:shipment_no',
       'GET /warehouse/pac-settings',
       'PUT /warehouse/pac-settings',
       'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id',
