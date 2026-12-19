@@ -454,13 +454,15 @@ BEGIN
   IF d IS NULL OR coalesce(d ->> 'pmo_request_id','') <> p_req.id::text THEN RETURN false; END IF;
   IF p_req.project_id IS NOT NULL AND coalesce(d ->> 'project_id','') <> p_req.project_id::text THEN RETURN false; END IF;
   IF p_req.kind = 'vehicle' THEN
-    IF p_req.site_id IS NOT NULL AND nullif(btrim(coalesce(d ->> 'site_id','')),'') IS NOT NULL
-       AND (d ->> 'site_id') <> p_req.site_id::text THEN RETURN false; END IF;
+    -- fail-closed: generation always writes site_id on the booking, so absence
+    -- is not this request's evidence, exactly like a different site.
+    IF p_req.site_id IS NOT NULL AND coalesce(d ->> 'site_id','') <> p_req.site_id::text THEN RETURN false; END IF;
     RETURN nullif(btrim(coalesce(d ->> 'vehicle_id','')),'') IS NOT NULL
        AND coalesce(d ->> 'booking_state','') IN ('reserved','on_trip','returned');
   END IF;
-  IF p_req.engineer_user_id IS NOT NULL AND nullif(btrim(coalesce(d ->> 'custodian_user_id','')),'') IS NOT NULL
-     AND (d ->> 'custodian_user_id') <> p_req.engineer_user_id::text THEN RETURN false; END IF;
+  -- fail-closed: generation always writes custodian_user_id (the named engineer)
+  -- on the advance, so absence is not this engineer's custody evidence either.
+  IF p_req.engineer_user_id IS NOT NULL AND coalesce(d ->> 'custodian_user_id','') <> p_req.engineer_user_id::text THEN RETURN false; END IF;
   RETURN coalesce(d ->> 'advance_state','') IN ('disbursed','settlement_in_progress','settled','closed');
 END $$;
 

@@ -110,6 +110,12 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     await db.query(`UPDATE register_records SET data = data || '{"vehicle_id":"veh-1","booking_state":"reserved","project_id":"00000000-0000-4000-8000-000000000001"}'::jsonb WHERE id = $1`, [vehicle.register_record_id]);
     expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).toBe(422);
     await db.query(`UPDATE register_records SET data = jsonb_set(data, '{project_id}', to_jsonb($2::text)) WHERE id = $1`, [vehicle.register_record_id, projectId]);
+    // evidence missing the site generation always writes is refused (fail-closed), as is another site
+    await db.query(`UPDATE register_records SET data = data - 'site_id' WHERE id = $1`, [vehicle.register_record_id]);
+    expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{site_id}', to_jsonb($2::text)) WHERE id = $1`, [vehicle.register_record_id, projectId]);
+    expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{site_id}', to_jsonb($2::text)) WHERE id = $1`, [vehicle.register_record_id, siteId]);
     const done = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' });
     expect(done.body.status).toBe('executed');
     const badClose = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
@@ -125,6 +131,9 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422); // not disbursed yet
     // disbursed to another custodian is not this engineer's custody evidence
     await db.query(`UPDATE register_records SET data = data || '{"advance_state":"disbursed"}'::jsonb || jsonb_build_object('custodian_user_id', $2::text) WHERE id = $1`, [advance.register_record_id, outsider.user.id]);
+    expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422);
+    // evidence missing the custodian generation always writes is refused too (fail-closed)
+    await db.query(`UPDATE register_records SET data = data - 'custodian_user_id' WHERE id = $1`, [advance.register_record_id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422);
     await db.query(`UPDATE register_records SET data = jsonb_set(data, '{custodian_user_id}', to_jsonb($2::text)) WHERE id = $1`, [advance.register_record_id, engineer.user.id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).body.status).toBe('executed');
