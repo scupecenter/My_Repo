@@ -20307,6 +20307,7 @@
   "signoff.trust_channel_email": "Notify by email",
   "signoff.trust_activation_anchor": "Anchor evidence chain head now",
   "signoff.trust_activation_anchor_ok": "Evidence chain head anchored in-chain.",
+  "signoff.trust_activation_anchor_failed": "Evidence chain head was not anchored: check activation, period and chain state.",
   "signoff.trust_activation_wipe": "Wipe activation and deactivate",
   "signoff.trust_second_approver": "Second approver id",
   "signoff.trust_exception_days": "Exception days",

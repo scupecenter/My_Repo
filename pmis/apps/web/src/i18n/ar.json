@@ -20441,6 +20441,7 @@
   "signoff.trust_channel_email": "إشعار بالبريد الإلكتروني",
   "signoff.trust_activation_anchor": "تثبيت رأس سلسلة الأدلة الآن",
   "signoff.trust_activation_anchor_ok": "ثُبّت رأس سلسلة الأدلة داخل السلسلة.",
+  "signoff.trust_activation_anchor_failed": "لم يُثبّت رأس سلسلة الأدلة: تحقق من التفعيل والفترة وحالة السلسلة.",
   "signoff.trust_activation_wipe": "مسح التفعيل وإيقافه",
   "signoff.trust_second_approver": "معرف المعتمد الثاني",
   "signoff.trust_exception_days": "أيام الاستثناء",

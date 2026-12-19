@@ -41,6 +41,9 @@ describe('document sign-off setting (off by default)', () => {
     expect(await screen.findByTestId('trust-channel-in-app')).toBeInTheDocument();
     expect(screen.getByTestId('trust-channel-email')).toBeInTheDocument();
     expect(screen.getByTestId('trust-activation-test')).toBeInTheDocument();
+    expect(screen.getByTestId('trust-activation-exception-days')).toBeInTheDocument();
+    expect(screen.getByTestId('trust-activation-anchor')).toBeInTheDocument();
+    expect(screen.getByTestId('trust-activation-wipe')).toBeInTheDocument();
   });
 });
 
