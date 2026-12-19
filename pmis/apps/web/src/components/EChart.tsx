@@ -2,17 +2,17 @@ import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { chartFileName, chartToPng, saveBlob } from '@/lib/chartPng';
 import { motionReduced } from '@/lib/motion';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 import { useExtra } from '@/lib/uiExtras';
 import { Tip } from './Tip';
+import { ChartSkeleton, type ChartShape } from './ChartSkeleton';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
-import { useLoadingPolish } from '@/lib/loadingPolish';
-import { LoadingSkeleton } from './States';
 
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
 
-export function readPalette(): Palette {
+function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const g = (n: string, d: string) => cs.getPropertyValue(`--${n}`).trim() || d;
   return {
@@ -43,23 +43,21 @@ function canPaintCanvas(): boolean {
   return canvasOk;
 }
 
-/** The structural signature of a built option: the series kinds and the coordinate pieces. A change means a merge cannot morph the old drawing. */
-function shapeOf(o: unknown): string {
-  const r = (o ?? {}) as { series?: { type?: string }[]; xAxis?: unknown; yAxis?: unknown; geo?: unknown; calendar?: unknown; visualMap?: unknown };
-  const list = Array.isArray(r.series) ? r.series : [r.series];
-  return JSON.stringify({ s: list.map((s) => s?.type ?? ''), x: !!r.xAxis, y: !!r.yAxis, g: !!r.geo, c: !!r.calendar, v: !!r.visualMap });
-}
-
 /**
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
- * 0.15.1940 (LP): while the chart engine is on its way a chart-shaped skeleton holds the space; on the first load the bars and lines draw up to
- * their values once, and a data refresh slides the values to their new ones (merge, never a redraw). Only a theme, direction or language change,
- * or a different chart shape (bars to ring, say), rebuilds. The motion follows the loading polish of Settings > Screens > Interface (off or the
- * reduced-motion choice: no animation; subtle: quick), like the count-up and the skeletons.
  */
-export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick }: {
+/** What the chart is drawn as, so the placeholder before the first draw has the same shape. */
+function shapeOf(option: unknown): string {
+  const s = (option as { series?: unknown })?.series;
+  const list = Array.isArray(s) ? s : s ? [s] : [];
+  return list.map((x) => (x as { type?: string })?.type ?? '').join(',');
+}
+
+export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick, kind = 'bar' }: {
   build: (p: Palette, rtl: boolean) => unknown; height?: number | string; label: string; testid?: string;
+  /** bar, line or pie (a ring or gauge): the shape of the placeholder shown until the first draw. Default bar. */
+  kind?: ChartShape;
   /** canvas for the site map (many animated marks); svg elsewhere */
   renderer?: 'svg' | 'canvas';
   /** a click on a mark: ECharts' event parameters (the site map opens the site card from `data`) */
@@ -67,6 +65,12 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
 }) {
   const { t } = useTranslation();
   const showPng = useExtra('chart_png');
+  const polish = useExtra('chart_polish');
+  const loading = useLoadingPolish();
+  // 0.15.1940 (LP): chart motion follows the loading polish (off/reduced: frozen, subtle: quick, full: draw up once then slide).
+  const motion = () => (!loading.charts || motionReduced() ? { animation: false as const } : loading.subtle ? { animationDuration: 300, animationDurationUpdate: 300 } : {});
+  const [ready, setReady] = useState(false);
+  const drawn = useRef<{ env: string; shape: string } | null>(null);
   const [pngFailed, setPngFailed] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle | null>(null);
@@ -74,55 +78,44 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   const click = useRef(onClick);
   useEffect(() => { click.current = onClick; });
   const env = useEnvKey();
+  const envRef = useRef(env);
+  useEffect(() => { envRef.current = env; });
   useEffect(() => { latest.current = build; });
-  const polish = useLoadingPolish();
-  const [ready, setReady] = useState(false);
-  const appliedEnv = useRef(env);
-  const appliedShape = useRef('');
-
-  /** The motion the loading polish level allows: off (or the reduced-motion choice) freezes the chart, subtle shortens it, full lets it draw. */
-  const motion = () => {
-    if (!polish.charts || motionReduced()) return { animation: false as const };
-    return polish.subtle ? { animationDuration: 300, animationDurationUpdate: 300 } : {};
-  };
 
   useEffect(() => {
     let dead = false;
     let ro: ResizeObserver | undefined;
-    // Wait for the fonts, so text is measured with Cairo and not with the fallback (legends and labels would overlap in Arabic otherwise).
-    const fonts = typeof document !== 'undefined' && document.fonts?.ready ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
+    // Wait for the fonts, so text is measured with IBM Plex and not with the fallback (legends and labels would overlap in Arabic otherwise).
+    const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
     void Promise.all([import('@/lib/echarts'), fonts]).then(([{ init }]) => {
       if (dead || !el.current) return;
-      if (renderer === 'canvas' && !canPaintCanvas()) { setReady(true); return; }
+      if (renderer === 'canvas' && !canPaintCanvas()) return;
       const c = init(el.current, renderer);
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
-      const first = Object.assign({}, latest.current(readPalette(), document.documentElement.dir === 'rtl'), motion());
-      appliedShape.current = shapeOf(first);
-      c.setOption(first, true);
+      const first = latest.current(readPalette(), document.documentElement.dir === 'rtl');
+      c.setOption(Object.assign({}, first, motion()), true);
+      drawn.current = { env: envRef.current, shape: shapeOf(first) };
       setReady(true);
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => c.resize());
         ro.observe(el.current);
       }
-    }).catch(() => { if (!dead) setReady(true); });
+    }).catch(() => undefined);
     return () => { dead = true; ro?.disconnect(); try { chart.current?.dispose(); } catch { /* canvas already gone (jsdom or a torn-down page) */ } chart.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the renderer is fixed for the life of the chart
   }, []);
 
   useEffect(() => {
-    const c = chart.current;
-    if (!c) { appliedEnv.current = env; return; }
-    const next = Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motion());
-    // A data refresh merges, so the values slide to their new ones without an entrance replay; a new theme/direction/language or a new chart
-    // shape (bars to ring, say) cannot morph, so only those rebuild.
-    const shape = shapeOf(next);
-    const rebuild = appliedEnv.current !== env || appliedShape.current !== shape;
-    appliedEnv.current = env;
-    appliedShape.current = shape;
-    c.setOption(next, rebuild);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- motion() reads only what is already in the dependency list
-  }, [build, env, polish.charts, polish.subtle]);
+    if (!chart.current) return;
+    const opt = build(readPalette(), document.documentElement.dir === 'rtl');
+    const shape = shapeOf(opt);
+    const same = !!drawn.current && drawn.current.env === env && drawn.current.shape === shape;
+    // Smooth updates (a device choice, off by default): a refresh of the same chart merges, so the values slide and nothing replays. A change of theme,
+    // direction, language or chart shape still rebuilds. Reduced motion turns every animation off.
+    chart.current.setOption(Object.assign({}, opt, motion()), !(polish && same));
+    drawn.current = { env, shape };
+  }, [build, env, polish]);
 
   const download = async () => {
     if (!el.current) return;
@@ -132,12 +125,8 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   const chartDiv = <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height: '100%', width: '100%', direction: 'ltr' }} />;
   return (
     <div className="group relative" style={{ height, width: '100%' }}>
-      {!ready && (
-        <div className="absolute inset-0">
-          <LoadingSkeleton variant="chart" testid={testid ? `${testid}-loading` : 'state-loading'} />
-        </div>
-      )}
       {chartDiv}
+      {!ready && <ChartSkeleton kind={kind} testid={testid ? `${testid}-skeleton` : 'chart-skeleton'} />}
       {showPng && (
         <Tip text={pngFailed ? t('chart.png_failed') : t('chart.png')}>
           <button type="button" className="btn absolute end-1 top-1 px-1.5 py-1 opacity-60 hover:opacity-100 focus-visible:opacity-100" aria-label={t('chart.png')} data-testid={testid ? `${testid}-png` : 'chart-png'} onClick={() => void download()}>

@@ -56,6 +56,7 @@ export function AutomationCentre() {
   const runs = useAlertRuleRuns();
   const create = useCreateAlertRule();
   const [pick, setPick] = useState<AlertRuleTemplate | null>(null);
+  if (!rules.data) return <section className="card p-4" data-testid="page-automation">
   if (!rules.data) return <section className="card p-4" data-testid="page-automation"><QueryFallback queries={[rules]} testid="au-loading" variant="table" /></section>;
   const { rules: list, catalogue } = rules.data;
   const ar = i18n.language === 'ar';

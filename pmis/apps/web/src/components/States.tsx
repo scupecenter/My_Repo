@@ -1,54 +1,86 @@
 import { Lock, SearchX, Inbox, CircleAlert, PlugZap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useState, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
-import { useLoadingPolish } from '@/lib/loadingPolish';
 import { errText } from './FormDialog';
+import { perfSettings } from '@/lib/perf';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
-export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
+/** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
+/** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
+export type SkeletonVariant = 'list' | 'table' | 'cards' | 'text' | 'chart';
 
 /**
- * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
- * 0.15.1940 (LP): the loading skeleton has four shapes - `list` (the bars it always drew, default), `table` (a header
- * row and grid rows), `text` (lines of mixed widths) and `chart` (a row of bars of mixed heights on a baseline, the shape
- * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
- * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
- * `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives.
+ * Fixed-size loading shape: every block has the height of the content it stands for, so the page does
+ * not shift when data arrives. Announced once (role=status, aria-busy); the blocks themselves are hidden.
  */
-export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
+export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
   const { t } = useTranslation();
   const { shimmer } = useLoadingPolish();
-  const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
+  const count = rows ?? perfSettings().skeletonRows;
+  const block = `rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} style={height ? { minHeight: height } : undefined} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
+    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} data-variant={variant}
+      style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
+      <span className="sr-only">{t('common.loading')}</span>
+      {variant === 'cards' && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+          {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}
+        </div>
+      )}
+      {variant === 'table' && <div className={`h-10 ${block}`} aria-hidden />}
       {variant === 'chart' && (
-        <div className="flex h-full min-h-24 items-end gap-2">
+        <div className="flex h-full min-h-24 items-end gap-2" aria-hidden>
           {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}
         </div>
       )}
-      {variant === 'text' &&
-        Array.from({ length: rows }, (_, i) => (
-          <div key={i} className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />
-        ))}
-      {variant === 'list' && Array.from({ length: rows }, (_, i) => <div key={i} className={`${block} h-8`} />)}
-      {variant === 'table' && (
-        <div className="space-y-2">
-          <div className={`${block} h-6 w-full`} />
-          {Array.from({ length: rows }, (_, i) => (
-            <div key={i} className="grid grid-cols-4 gap-2">
-              {Array.from({ length: 4 }, (_, c) => <div key={c} className={`${block} h-7`} />)}
-            </div>
-          ))}
-        </div>
-      )}
+      {variant === 'text' && Array.from({ length: count }, (_, i) => (
+        <div key={i} aria-hidden className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />
+      ))}
+      {variant !== 'text' && variant !== 'chart' && Array.from({ length: count }, (_, i) => <div key={i} aria-hidden style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
     </div>
   );
 }
 
-export function EmptyState({ title, hint, action, testid = 'state-empty' }: { title: string; hint?: string; action?: ReactNode; testid?: string }) {
-  return <div data-testid={testid} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
+/** The main-screen skeleton: header, key-number cards and list rows at their final sizes (route and gate fallback). */
+export function ScreenSkeleton({ testid = 'screen-loading' }: { testid?: string }) {
+  const { t } = useTranslation();
+  const block = 'motion-shimmer rounded-md bg-card2';
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} className="space-y-4 p-4" style={{ minHeight: 480 }}>
+      <span className="sr-only">{t('common.loading')}</span>
+      <div className="space-y-2" aria-hidden>
+        <div className={`h-8 w-56 max-w-full ${block}`} />
+        <div className={`h-4 w-96 max-w-full ${block}`} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+        {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}
+      </div>
+      <div className="space-y-2" aria-hidden>
+        {Array.from({ length: perfSettings().skeletonRows }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Safe fallback for a lazy route chunk that fails to load (slow network, or a deploy replaced the
+ * chunk while the page was open): the fixed-size error state with a retry that reloads the page,
+ * never a blank screen. React caches a failed lazy import, so a plain re-render cannot recover it.
+ */
+export class RouteErrorBoundary extends Component<{ children: ReactNode; testid?: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return <ErrorState testid={this.props.testid ?? 'route-error'} height={480} onRetry={() => window.location.reload()} />;
+  }
+}
+
+export function EmptyState({ title, hint, action, testid = 'state-empty', height }: { title: string; hint?: string; action?: ReactNode; testid?: string; height?: number }) {
+  return <div role="status" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
 }
 
 export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: () => void; testid?: string }) {
@@ -87,10 +119,10 @@ export function NoPermission({ testid = 'state-no-permission' }: { testid?: stri
   );
 }
 
-export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRetry?: () => void; message?: string; testid?: string }) {
+export function ErrorState({ onRetry, message, testid = 'state-error', height }: { onRetry?: () => void; message?: string; testid?: string; height?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" data-testid={testid} className={box}>
+    <div role="alert" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
       {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
     </div>
@@ -98,7 +130,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRet
 }
 
 /** 501 `not_available` (a route no controller serves yet, mocks/realApi.ts NOT_AVAILABLE): said plainly, nothing was read or saved. */
-export function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
+function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
   const { t } = useTranslation();
   return <div role="alert" data-testid={testid} className={box}><PlugZap size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.not_available')}</p><p className="text-sm">{t('states.not_available_hint')}</p></div>;
 }
@@ -118,12 +150,12 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * W4 of the 2026-11-23 plan: what a screen shows while one of its reads has no data yet. A failed read shows QueryError (403, 501, other); otherwise "Loading...".
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
-export function QueryFallback({ queries, testid = 'state-loading', variant = 'list', rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; rows?: number }) {
+export function QueryFallback({ queries, testid = 'state-loading', variant, height, rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; height?: number; rows?: number }) {
   const { t } = useTranslation();
   const { skeleton: enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  // 0.15.1940 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.
-  if (enabled) return <LoadingSkeleton rows={rows} variant={variant} testid={testid} />;
-  return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  // 0.15.1940 (LP): skeleton off in Settings > Screens > Interface means the plain loading line.
+  if (!enabled) return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  return <LoadingSkeleton rows={rows} variant={variant} height={height} testid={testid} />;
 }
