@@ -658,6 +658,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
+| report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
 
 ### MIXED
 
@@ -829,7 +830,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
-| hlc_records | HLC register. |
+| hlc_records | fiber register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
@@ -875,6 +876,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | pmo_report_runs | Runs of the scheduled PMO reports (migration 9649): report outputs, deleted with the sites part. |
+| pmo_pack_versions | Recorded versions and archive snapshots of the scheduled PMO packs (migration 10300, classified in 9983): project data, deleted with the sites part. |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |

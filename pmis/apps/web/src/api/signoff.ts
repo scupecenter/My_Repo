@@ -74,3 +74,27 @@ export const useTrustPolicy = (q: Record<string, string> = {}) =>
 export const useTrustEvidence = (kind: SignoffDocKind, ref: string | undefined, on: boolean) =>
   useQuery({ queryKey: ['trust-evidence', kind, ref], enabled: on && !!ref, retry: false, queryFn: () => api.get<TrustEvidenceView>('/documents/trust/evidence', { query: { kind, ref } }) });
 export const useKeyPurposes = () => useQuery({ queryKey: ['trust-key-purposes'], retry: false, queryFn: () => api.get<{ key_purposes: Record<string, unknown>[] }>('/documents/trust/key-purposes') });
+
+/** Trust policy editing from the admin screen (activation-only): save policy, grant exception, set key-purpose status. */
+export const useSaveTrustPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.put<unknown>('/settings/trust-policy', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-policy'] }),
+  });
+};
+export const useGrantTrustException = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.post<unknown>('/settings/trust-policy/exceptions', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-policy'] }),
+  });
+};
+export const useSetKeyPurposeStatus = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { purpose: string; status: string; reason: string }) =>
+      api.post<unknown>('/documents/trust/key-purposes/status', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-key-purposes'] }),
+  });
+};

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useKeyPurposes, useSetSignoffSetting, useSignoffSetting, useTrustPolicy, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
+import { useGrantTrustException, useKeyPurposes, useSaveTrustPolicy, useSetKeyPurposeStatus, useSetSignoffSetting, useSignoffSetting, useTrustPolicy, type SignoffCorner, type SignoffPage, type SignoffPublic } from '@/api/signoff';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -20,6 +20,14 @@ export function SignoffSettings() {
   const purposes = useKeyPurposes();
   const [draft, setDraft] = useState<{ enabled: boolean; steps: 1 | 2; corner: SignoffCorner; page: SignoffPage } | null>(null);
   const [open, setOpen] = useState(false);
+  const savePolicy = useSaveTrustPolicy();
+  const grantException = useGrantTrustException();
+  const setPurpose = useSetKeyPurposeStatus();
+  const [assurance, setAssurance] = useState(1);
+  const [requirement, setRequirement] = useState('mandatory');
+  const [policyReason, setPolicyReason] = useState('');
+  const [secondApprover, setSecondApprover] = useState('');
+  const [exceptionDays, setExceptionDays] = useState('7');
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="signoff-loading" />;
   const cur = q.data;
@@ -65,12 +73,42 @@ export function SignoffSettings() {
         {policy.data && policy.data.events.length > 0 && (
           <p className="text-xs text-mute">{t('signoff.trust_events')}: {policy.data.events.map((e) => e.event_type).join(', ')}</p>
         )}
+        <div className="space-y-2" data-testid="signoff-trust-policy-edit">
+          <label className="flex items-center gap-2 text-sm">{t('signoff.trust_assurance')}
+            <select className="input w-auto" data-testid="trust-assurance" value={assurance} onChange={(e) => setAssurance(Number(e.target.value))}>
+              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label className="flex items-center gap-2 text-sm">{t('signoff.trust_requirement')}
+            <select className="input w-auto" data-testid="trust-requirement" value={requirement} onChange={(e) => setRequirement(e.target.value)}>
+              {['mandatory', 'optional', 'conditional'].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label className="block text-sm font-semibold">{t('signoff.trust_reason')}
+            <input className="input mt-1 w-full font-normal" data-testid="trust-policy-reason" value={policyReason} onChange={(e) => setPolicyReason(e.target.value)} /></label>
+          <button type="button" className="btn btn-accent" data-testid="trust-policy-save" disabled={savePolicy.isPending || policyReason.trim().length < 3}
+            onClick={() => savePolicy.mutate({ assurance, requirement, enabled: true, allow_exception: true, allow_override: false, exception_max_days: 30, second_approver_required: true, settings: {}, reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+            {t('signoff.trust_policy_save')}</button>
+          <label className="block text-sm font-semibold">{t('signoff.trust_second_approver')}
+            <input className="input mt-1 w-full font-normal" data-testid="trust-second-approver" value={secondApprover} onChange={(e) => setSecondApprover(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('signoff.trust_exception_days')}
+            <input className="input mt-1 w-full font-normal" data-testid="trust-exception-days" value={exceptionDays} onChange={(e) => setExceptionDays(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="trust-exception-grant" disabled={grantException.isPending || !secondApprover.trim() || policyReason.trim().length < 3}
+            onClick={() => grantException.mutate({ kind: 'exception', second_approver_id: secondApprover.trim(), expires_at: new Date(Date.now() + Number(exceptionDays || 7) * 86400000).toISOString(), reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+            {t('signoff.trust_exception_grant')}</button>
+          {(savePolicy.isError || grantException.isError || setPurpose.isError) && (
+            <p className="text-sm text-lateInk" role="alert" data-testid="trust-policy-error">
+              {errText((savePolicy.error || grantException.error || setPurpose.error) as ApiError, t)}</p>
+          )}
+        </div>
         {purposes.data && purposes.data.key_purposes.length > 0 && (
           <div data-testid="signoff-key-purposes">
             <h4 className="text-xs font-bold">{t('signoff.key_purposes')}</h4>
             <ul className="space-y-1 text-xs">
               {purposes.data.key_purposes.map((k, i) => (
-                <li key={i} className="flex gap-2"><span className="mono">{String(k.purpose ?? '')}</span><span className="text-mute">{String(k.owner_module ?? '')} · {String(k.status ?? '')}</span></li>
+                <li key={i} className="flex flex-wrap items-center gap-2"><span className="mono">{String(k.purpose ?? '')}</span><span className="text-mute">{String(k.owner_module ?? '')} · {String(k.status ?? '')}</span>
+                  <select className="input w-auto" data-testid={`trust-purpose-status-${String(k.purpose ?? '')}`} defaultValue={String(k.status ?? 'active')}
+                    onChange={(e) => setPurpose.mutate({ purpose: String(k.purpose ?? ''), status: e.target.value, reason: policyReason.trim() || 'status change from trust settings' }, { onSuccess: () => toast(t('settings.audited')) })}>
+                    {['active', 'verify_only', 'revoked', 'compromised', 'disabled'].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select></li>
               ))}
             </ul>
           </div>

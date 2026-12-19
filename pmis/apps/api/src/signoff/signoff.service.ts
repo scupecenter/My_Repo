@@ -460,6 +460,20 @@ export class SignoffService {
   }
 
   /** GET /documents/trust/key-purposes: the separated purpose register (item 1; no key material). */
+  /** POST /documents/trust/key-purposes/status: admin changes a purpose status from the screen (activation audit). */
+  async setKeyPurposeStatus(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(z.object({
+      purpose: z.string().trim().min(1).max(80),
+      status: z.enum(['active', 'verify_only', 'revoked', 'compromised', 'disabled']),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_set_key_purpose_status(${b.purpose}::text, ${b.status}::text, ${b.reason}::text) AS j`);
+    return rows[0]!.j;
+  }
+
   async keyPurposes() {
     const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT trust_key_purposes_list() AS j`);
     return { key_purposes: rows[0]!.j };

@@ -46,7 +46,7 @@ html:has([data-sui-bar]) { scroll-padding-bottom: 8rem; }
 /*
  * Adapted simple-navigation presentation for the Settings shell: one clear grouped sidebar, underline
  * section tabs, a plain search menu and one sticky save bar. Presentation only: routes, rights, values,
- * status colours, the client accent/identity and the Cairo/Arabic RTL rendering are untouched, and every
+ * status colours, the client accent/identity and the IBM Plex Sans Arabic/Arabic RTL rendering are untouched, and every
  * directional rule uses logical properties so the layout mirrors in right-to-left. The existing density
  * preference (html[data-ui-density], lib/appearance) drives the nav/tab spacing here as well.
  */
@@ -82,10 +82,10 @@ html[data-motion='reduced'] .sui-card-link { transition: none; }
 
 /*
  * Colour/identity profiles and appearance defaults in Settings > Identity & themes, presented as
- * clear simple Primer-style menus: one bordered list, one row per setting with its name at the start
+ * clear simple Carbon-style menus: one bordered list, one row per setting with its name at the start
  * and its menu at the end, and profile cards that answer hover and keyboard focus. Presentation
- * only: every profile in BRANDS (Primer included, once the design foundation lists it), every
- * density/appearance value, the Cairo/Arabic right-to-left rendering and the status colours are
+ * only: every profile in BRANDS (Carbon included, once the design foundation lists it), every
+ * density/appearance value, the IBM Plex Sans Arabic/Arabic right-to-left rendering and the status colours are
  * unchanged; directional rules use logical properties so the rows mirror in right-to-left, and the
  * row spacing follows the existing density preference.
  */

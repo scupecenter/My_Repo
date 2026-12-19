@@ -1808,6 +1808,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/designer/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report layout designer switch, roles and templates (10280)
+         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+         */
+        get: operations["getReportDesignerSettings"];
+        /**
+         * Switch the report layout designer on or off (reason, If-Match, audited)
+         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+         */
+        put: operations["setReportDesignerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designer/{reportKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The layout of one report - shared default and the caller's own design (10280)
+         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+         */
+        get: operations["getReportLayoutDesign"];
+        /**
+         * Save the layout of one report (10280)
+         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+         */
+        put: operations["saveReportLayoutDesign"];
+        post?: never;
+        /**
+         * Delete the layout of one report (10280)
+         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+         */
+        delete: operations["deleteReportLayoutDesign"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/designs": {
         parameters: {
             query?: never;
@@ -8706,7 +8758,11 @@ export interface paths {
         get: operations["getRole"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a position (refused while assigned; disable via PATCH instead) (12311)
+         * @description 12311. Safe delete only: refused while assigned or referenced; disable via PATCH is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deleteRole"];
         options?: never;
         head?: never;
         /**
@@ -8890,7 +8946,11 @@ export interface paths {
          */
         put: operations["replacePermissionProfile"];
         post?: never;
-        delete?: never;
+        /**
+         * Safe-delete a permission profile (refused while referenced; disable via PUT instead) (12311)
+         * @description 12311. Safe delete only: refused while referenced; disable via PUT is_active=false instead. Reason and step-up required, audited.
+         */
+        delete: operations["deletePermissionProfile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10696,232 +10756,6 @@ export interface paths {
          * @description The slots go back to missing, or to uploaded when a current file exists. Audited with the reason.
          */
         post: operations["revertSiteDocumentOverride"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/signoff-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether electronic document sign-off is switched on
-         * @description 0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.
-         */
-        get: operations["getSignoffView"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/document-signoff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Settings > Documents > Electronic sign-off (the switch and the stamp)
-         * @description 0.15.1453 (migration 1453). System Admin.
-         */
-        get: operations["getDocumentSignoffSetting"];
-        /**
-         * Set the document sign-off switch and the stamp
-         * @description 0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).
-         */
-        put: operations["setDocumentSignoffSetting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/signoffs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Sign-offs of one document
-         * @description 0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.
-         */
-        get: operations["listDocumentSignoffs"];
-        put?: never;
-        /**
-         * Sign a document (level 1, then level 2 by another person)
-         * @description 0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).
-         */
-        post: operations["signDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/signoffs/revocations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke a sign-off (a new row; the table is insert-only)
-         * @description 0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).
-         */
-        post: operations["revokeDocumentSignoff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/signoffs/{signoff_id}/copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download the signed copy (a PDF)
-         * @description 0.15.1453 (migration 1453). The stamped copy or the certificate of one sign-off; the region rule of the sign-off row decides who reads it (404 outside). Always `Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`.
-         */
-        get: operations["downloadSignoffCopy"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/signoffs/lifecycle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Void, supersede or expire a sign-off (a new row, never erasure)
-         * @description 12310. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.
-         */
-        post: operations["lifecycleSignoff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/signoffs/{signoff_id}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-         * @description 12310. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).
-         */
-        get: operations["verifySignoff"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/trust-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The effective scoped assurance policy, with its visible source
-         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
-         */
-        get: operations["getTrustPolicy"];
-        /**
-         * Append a scoped assurance policy row (System Admin, step-up, reason)
-         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
-         */
-        put: operations["putTrustPolicy"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/trust-policy/exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Grant a visible, second-approved, expiring trust exception
-         * @description 12310. An expired exception never passes; an exception waives a level, never repairs invalid evidence.
-         */
-        post: operations["postTrustException"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/trust/key-purposes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The separated key-purpose register (purposes and status only, no key material) */
-        get: operations["listTrustKeyPurposes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/documents/trust/evidence": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Hash-chained trust evidence of one document, with whole-chain verification */
-        get: operations["listTrustEvidence"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20516,7 +20350,7 @@ export interface paths {
         /**
          * Move the legacy fiber requests into Procurement drafts (Q139, one-time)
          * @description 0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
-         *     reason and a recent step-up. Each legacy optical fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope optical_fiber with
+         *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
          *     only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
          *     instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
          */
@@ -42424,6 +42258,626 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roles/{role_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a position before delete or disable (12311)
+         * @description 12311. Assignment and user counts with can_delete/can_disable, read before deleting or disabling a position.
+         */
+        get: operations["getRoleImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permission-profiles/{profile_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a permission profile before delete or disable (12311)
+         * @description 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
+         */
+        get: operations["getPermissionProfileImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Responsibilities of a role (K-4)
+         * @description K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.
+         */
+        get: operations["getRoleResponsibilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-click grant of an access request (K-4)
+         * @description K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.
+         */
+        post: operations["grantAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/one-click-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One-click grant switch (K-4)
+         * @description K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.
+         */
+        get: operations["getOneClickGrant"];
+        /**
+         * Save the one-click grant switch (K-4)
+         * @description K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.
+         */
+        put: operations["putOneClickGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conditional trust slices status
+         * @description 0.15.12524. The key registry by purpose with rotation alerts and the
+         *     key-provider, verifiable-credential and OAuth service settings. Every
+         *     slice is off or inert until its condition is imposed in settings; no
+         *     private key material and no client secret or hash is ever returned.
+         */
+        get: operations["trustStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a trust key
+         * @description 0.15.12524. Revokes the active key of a purpose, or marks it
+         *     compromised. A revoked key keeps verifying through the verify-only
+         *     overlap when verify_days is given; a compromised key never verifies.
+         */
+        post: operations["trustRevokeKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an OAuth service client
+         * @description 0.15.12524. Creates a scoped client-credentials service client while
+         *     the OAuth service slice is on. The secret is shown once; only its
+         *     hash is stored, and the hash is never read back through the app role.
+         */
+        post: operations["trustCreateOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OAuth client-credentials token
+         * @description 0.15.12524. Public door. Exchanges a service client id and secret
+         *     for a scoped, short-lived token while the OAuth service slice is on;
+         *     refused while it is off, for a revoked or unknown client, a bad
+         *     secret, or a scope the client was not granted.
+         */
+        post: operations["trustOAuthToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a mobile device
+         * @description 0.15.12524. Revokes a mobile device; its sealed offline queue must
+         *     be wiped on next contact and the wipe reported back.
+         */
+        post: operations["trustRevokeDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/wipe-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a revoked device queue wipe
+         * @description 0.15.12524. Records how many sealed-queue entries and actions a
+         *     revoked device wiped. A device that is not revoked answers 404.
+         */
+        post: operations["trustDeviceWipeReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/key-provider/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+
+    "/pmo-ledger/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-ledger/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-ledger/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-ledger/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+
+    "/documents/signoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-offs of one document
+         * @description 0.15.1453 (migration 1453). The rows (sign and revoke) of one document in time order, with `steps` (the levels it needs: the setting capped by the approval levels of its task), `can_sign` and `next_level` for the caller. While the switch is off the answer is `enabled: false` only. A document the caller cannot see is 404.
+         */
+        get: operations["listDocumentSignoffs"];
+        put?: never;
+        /**
+         * Sign a document (level 1, then level 2 by another person)
+         * @description 0.15.1453 (migration 1453). `sign_documents` of the document module in the document region (403 `action_forbidden`), a password step-up (401 `step_up_required`), the switch on (409 `feature_off`). Signs a COPY: a PDF gains a stamp (the level, the signer, the time and the original SHA-256) on the configured corner and page, level 2 above level 1; a PDF that cannot be stamped and any other type gain a one-page PDF certificate beside the document; a photo is refused (422 `not_supported` on `/doc_ref`). The original file is never touched. The signer, the name and the employee id come from the session, never from the request. Level 1 first; level 2 by another person; a level is never signed twice while the first is active (409 `invalid_transition`). Audited (`document_signoff`).
+         */
+        post: operations["signDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void, supersede or expire a sign-off (a new row, never erasure)
+         * @description 12310. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.
+         */
+        post: operations["lifecycleSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a sign-off (a new row; the table is insert-only)
+         * @description 0.15.1453 (migration 1453). The signer or a System Admin (403 `action_forbidden`), a reason of 3 to 1000 characters, a password step-up. Level 1 is revoked only after level 2 is revoked (409 `invalid_transition`). Audited (`document_signoff_revoke`).
+         */
+        post: operations["revokeDocumentSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/signoffs/{signoff_id}/
+    "/documents/signoffs/{signoff_id}/
+    "/documents/trust/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hash-chained trust evidence of one document, with whole-chain verification */
+        get: operations["listTrustEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/trust/key-purposes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The separated key-purpose register (purposes and status only, no key material) */
+        get: operations["listTrustKeyPurposes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/document-signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Documents > Electronic sign-off (the switch and the stamp)
+         * @description 0.15.1453 (migration 1453). System Admin.
+         */
+        get: operations["getDocumentSignoffSetting"];
+        /**
+         * Set the document sign-off switch and the stamp
+         * @description 0.15.1453: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`, `steps` (1 or 2), `corner` (bottom_right or bottom_left), `page` (first or last); `unknown_key` at its path. Audited (`docs_signoff_settings_update`, before and after).
+         */
+        put: operations["setDocumentSignoffSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/trust-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective scoped assurance policy, with its visible source
+         * @description 12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.
+         */
+        get: operations["getTrustPolicy"];
+        /**
+         * Append a scoped assurance policy row (System Admin, step-up, reason)
+         * @description 12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.
+         */
+        put: operations["putTrustPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/trust-policy/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a visible, second-approved, expiring trust exception
+         * @description 12310. An expired exception never passes; an exception waives a level, never repairs invalid evidence.
+         */
+        post: operations["postTrustException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signoff-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether electronic document sign-off is switched on
+         * @description 0.15.1453 (migration 1453). Every signed-in user. While `enabled` is false the screens show no sign-off.
+         */
+        get: operations["getSignoffView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/trust/key-purposes/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The separated key-purpose register (purposes and status only, no key material) */
+        get: operations["listTrustKeyPurposes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -43229,6 +43683,72 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        ReportLayoutDesign: {
+            /** Format: uuid */
+            id: string;
+            report_key: string;
+            version: number;
+            elements: components["schemas"]["ReportDesignElement"][];
+            print_layout: components["schemas"]["ReportPrintLayout"];
+            shared: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ReportDesignElement: {
+            /** @enum {string} */
+            kind: "text" | "image" | "table" | "chart" | "header" | "logo" | "footer";
+            grid_row?: number;
+            grid_col?: number;
+            col_span?: number;
+            row_span?: number;
+            z_index?: number;
+            text?: string;
+            src?: string;
+            source?: string;
+        };
+        ReportPrintLayout: {
+            /** @enum {string} */
+            page?: "A4" | "A3" | "Letter";
+            /** @enum {string} */
+            orientation?: "portrait" | "landscape";
+            margins_mm?: number;
+        };
+        ReportLayoutDesignInput: {
+            elements: components["schemas"]["ReportDesignElement"][];
+            print_layout?: components["schemas"]["ReportPrintLayout"];
+            /** @description Save the shared default (System Admin only). */
+            shared?: boolean;
+        };
+        ReportsDesignerTemplate: {
+            key: string;
+            name_en: string;
+            name_ar: string;
+            elements: components["schemas"]["ReportDesignElement"][];
+        };
+        ReportsDesignerSettings: {
+            /** @description The ETag value. */
+            version: number;
+            enabled: boolean;
+            enabled_roles: string[];
+            default_template: string;
+            templates: components["schemas"]["ReportsDesignerTemplate"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        ReportsDesignerSettingsInput: {
+            enabled: boolean;
+            enabled_roles: string[];
+            default_template?: string;
+            reason: string;
+        };
+        ReportLayoutDesigns: {
+            report_key: string;
+            designer: components["schemas"]["ReportsDesignerSettings"];
+            shared: components["schemas"]["ReportLayoutDesign"] | null;
+            mine: components["schemas"]["ReportLayoutDesign"] | null;
         };
         ReportDesign: {
             /** Format: uuid */
@@ -46243,125 +46763,9 @@ export interface components {
             team_specialization?: string | null;
             /** @description 0.12.0. With `scope_scenario_conflict`: the tasks where the scenario and the scope flags disagree. */
             conflicts?: components["schemas"]["ScopeConflict"][];
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "feature_off";
-        /** @description 0.15.1453. The public view of the sign-off setting (GET /signoff-settings). */
         };
         /** @enum {string} */
         ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
-        SignoffView: {
-            /** @description The switch (Settings > Documents > Electronic sign-off). While false the screens show no sign-off. */
-            enabled: boolean;
-            /**
-             * @description The configured sign-off levels.
-             * @enum {integer}
-             */
-            steps: 1 | 2;
-        };
-        /** @description 0.15.1453. Settings > Documents > Electronic sign-off. */
-        SignoffSetting: {
-            /** @description The switch. Off by default; while off nobody signs (409 `feature_off`). */
-            enabled: boolean;
-            /**
-             * @description The sign-off levels, capped per document by the approval levels of its task.
-             * @enum {integer}
-             */
-            steps: 1 | 2;
-            /**
-             * @description The corner of the stamp.
-             * @enum {string}
-             */
-            corner: "bottom_right" | "bottom_left";
-            /**
-             * @description The page the stamp is drawn on.
-             * @enum {string}
-             */
-            page: "first" | "last";
-            /** @description For If-Match. */
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-            } | null;
-        };
-        SignoffSettingPut: {
-            reason: string;
-            enabled: boolean;
-            /** @enum {integer} */
-            steps: 1 | 2;
-            /** @enum {string} */
-            corner: "bottom_right" | "bottom_left";
-            /** @enum {string} */
-            page: "first" | "last";
-        };
-        /** @description 0.15.1453. One sign-off event (a sign or a revoke; the table is insert-only). */
-        Signoff: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            event: "sign" | "revoke";
-            /** @enum {integer} */
-            level: 1 | 2;
-            /**
-             * Format: uuid
-             * @description On a revoke: the sign-off it revokes.
-             */
-            revokes_id: string | null;
-            /** @description From the session, never from the request. */
-            signer_name: string;
-            signer_employee_id: string | null;
-            /** @description On a revoke. */
-            reason: string | null;
-            /**
-             * @description On a sign: the kind of the copy (a stamped PDF or a certificate).
-             * @enum {string|null}
-             */
-            copy_kind: "stamped" | "certificate" | null;
-            /** Format: date-time */
-            created_at: string;
-        };
-        SignoffListItem: components["schemas"]["Signoff"] & {
-            /** @description A revoke points at this sign-off. */
-            revoked: boolean;
-            /** @description The caller may revoke it (the signer or a System Admin; level 1 only after level 2 is revoked). */
-            may_revoke: boolean;
-        };
-        SignoffList: {
-            /** @description While false, the only member. */
-            enabled: boolean;
-            /** @description The levels this document needs: the setting capped by the approval levels of its task. */
-            steps?: number;
-            /** @description The caller holds `sign_documents` of the document module in its region. */
-            can_sign?: boolean;
-            /** @description False when the document can no longer be signed (an older or withdrawn version, a voided document): its sign-offs are listed read-only, a revoke stays possible. Absent or true otherwise. */
-            current?: boolean;
-            /**
-             * @description The level the caller may sign next (null: none).
-             * @enum {integer|null}
-             */
-            next_level?: 1 | 2 | null;
-            signoffs?: components["schemas"]["SignoffListItem"][];
-        };
-        SignoffSignInput: {
-            /**
-             * @description file: an uploaded file of a document slot; generated: a generated document of the Archive.
-             * @enum {string}
-             */
-            doc_kind: "file" | "generated";
-            /** Format: uuid */
-            doc_ref: string;
-            /** @enum {integer} */
-            level: 1 | 2;
-        };
-        SignoffRevokeInput: {
-            /** Format: uuid */
-            signoff_id: string;
-            reason: string;
-        };
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -46596,6 +47000,15 @@ export interface components {
             }[];
             skipped: components["schemas"]["BulkItemIssue"][];
             failed: components["schemas"]["BulkItemIssue"][];
+            /** @description Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success. */
+            counts: {
+                done: number;
+                skipped: number;
+                failed: number;
+                total: number;
+            };
+            /** @description True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200. */
+            partial: boolean;
         };
         BulkItemIssue: {
             /** @description The item id, or `user_id:role_id` for assign rows. */
@@ -46822,7 +47235,7 @@ export interface components {
          * @description `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
          * @enum {string}
          */
-        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log" | "sign_documents";
+        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log";
         /**
          * @description Ordered; each includes the lower ones. Decides matrix eligibility (ADR 0003 §2). Since 0.6.1 `entry` = L1 (Data Entry) and `approve` = L2
          *     (Data Reviewer & Approver); `review` (the old middle level) is folded into `approve`: it is still accepted on input and is stored and returned
@@ -55970,6 +56383,8 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /** @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only. */
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -56045,6 +56460,8 @@ export interface components {
             label_ar?: string | null;
             aliases: string[];
             groups: string[];
+            /** @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral. */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             sort_order: number;
             is_active: boolean;
             colour?: string | null;
@@ -56227,7 +56644,7 @@ export interface components {
             derived?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.90. Grid power and optical fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). Optical fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a grid power or optical fiber record stays what the approval rules use (the party the record itself is approved for). */
+            /** @description 0.15.90. power and fiber records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). fiber: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a power or fiber record stays what the approval rules use (the party the record itself is approved for). */
             procurement_contractor?: components["schemas"]["ExternalPartyRef"];
             /** @description 0.15.83. Read only. The evidence of the record: its mandatory document slots (the same rules as the Site Master cell `docs`). Absent when the record needs no document. */
             docs?: {
@@ -56348,7 +56765,7 @@ export interface components {
             /** @description ETag (If-Match). */
             version: number;
         };
-        /** @description 0.12.11 (Q150), optical fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every optical fiber request of the site the L1 may name. */
+        /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
         HlcPurchaseRequests: {
             linked_explicitly: boolean;
             /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
@@ -57537,10 +57954,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9731 (9731): `sapphire` (navy sidebar, orange marker) is the design name in the list; visual only, independent of the code identifier and the display name. 0.15.9982 (9982): `carbon` (IBM Carbon foundation and profile) replaces `primer` as the seventh design; stored primer values move to carbon and read as carbon. Visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` a navy sidebar with an orange marker; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "primer";
+        UiBrand: "current" | "sapphire" | "executive" | "field" | "obsidian" | "sahara" | "carbon";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -60242,14 +60659,14 @@ export interface components {
             available: boolean;
             /** @description The active, not cancelled sites with the scope. */
             in_scope: number | null;
-            /** @description Grid power only: power_on_date set; null in the optical fiber part. */
+            /** @description power only: power_on_date set; null in the fiber part. */
             powered: number | null;
             /** @description HLC only: in_service_date set; null in the GECOL part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
-            /** @description Grid power only: the CW PAC (task B13) is approved but the power is not on; null in the optical fiber part. */
+            /** @description power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
             civil_ready_no_power: number | null;
             /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
             installed_not_in_service: number | null;
@@ -75365,6 +75782,137 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs and the designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportLayoutDesignInput"];
+            };
+        };
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportLayoutDesign: {
+        parameters: {
+            query?: {
+                shared?: boolean;
+            };
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     saveReportDesign: {
         parameters: {
             query?: never;
@@ -86156,6 +86704,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
@@ -86184,6 +86741,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86228,6 +86794,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -86259,6 +86834,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86347,6 +86931,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -86759,6 +87372,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePermissionProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listGroups: {
@@ -90001,404 +90643,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSignoffView: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The public view of the sign-off setting. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffView"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getDocumentSignoffSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setDocumentSignoffSetting: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignoffSettingPut"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listDocumentSignoffs: {
-        parameters: {
-            query: {
-                kind: "file" | "generated";
-                ref: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sign-offs of the document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignoffList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    signDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignoffSignInput"];
-            };
-        };
-        responses: {
-            /** @description Signed. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Signoff"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            /** @description Off, or the level order forbids it (`feature_off`, `invalid_transition`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The file is too large to stamp (`file_too_large`). */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    revokeDocumentSignoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SignoffRevokeInput"];
-            };
-        };
-        responses: {
-            /** @description Revoked. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Signoff"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            /** @description Off, or level 2 is still active (`feature_off`, `invalid_transition`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    downloadSignoffCopy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                signoff_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The signed copy. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    lifecycleSignoff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    signoff_id: string;
-                    /** @enum {string} */
-                    event: "void" | "supersede" | "expire";
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The lifecycle row. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    verifySignoff: {
-        parameters: {
-            query?: {
-                presented_sha256?: string;
-                esign_valid?: "true" | "false";
-                floor?: number;
-            };
-            header?: never;
-            path: {
-                signoff_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The verification result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getTrustPolicy: {
-        parameters: {
-            query?: {
-                document_type?: string;
-                project?: string;
-                role?: string;
-                organization?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The resolved policy. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putTrustPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
-                    scope_key: string;
-                    assurance: number;
-                    /** @enum {string} */
-                    requirement: "mandatory" | "optional" | "conditional" | "off";
-                    enabled: boolean;
-                    channels: string[];
-                    settings: Record<string, never>;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The appended policy row id and source. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    postTrustException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
-                    scope_key: string;
-                    waived_to_assurance: number;
-                    /** Format: uuid */
-                    second_approver: string;
-                    /** Format: date-time */
-                    expires_at: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The exception. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    listTrustKeyPurposes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The key purposes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    listTrustEvidence: {
-        parameters: {
-            query: {
-                kind: "file" | "generated";
-                ref: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The evidence entries and chain verdict. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     moveDocumentFile: {
@@ -145296,6 +145540,722 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRoleImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment and user counts, can_delete and can_disable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPermissionProfileImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant, role-default, assignment, user and field-rule counts, and can_delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRoleResponsibilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role, default profile, responsibilities, rights, capabilities and dashboard tabs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    grantAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    profile_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Granted and marked granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOneClickGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled, notify_requester and version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOneClickGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    notify_requester: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved switch with its new version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustCreateOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustDeviceWipeReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceWipeReportInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceWipeReported"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustOAuthToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthToken"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRegisterKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRegisterInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+
+    getDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSignoffView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the sign-off setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTrustPolicy: {
+        parameters: {
+            query?: {
+                document_type?: string;
+                project?: string;
+                role?: string;
+                organization?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    lifecycleSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    signoff_id: string;
+                    /** @enum {string} */
+                    event: "void" | "supersede" | "expire";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The lifecycle row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDocumentSignoffs: {
+        parameters: {
+            query: {
+                kind: "file" | "generated";
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-offs of the document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listTrustEvidence: {
+        parameters: {
+            query: {
+                kind: "file" | "generated";
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The evidence entries and chain verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listTrustKeyPurposes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key purposes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postTrustException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
+                    scope_key: string;
+                    waived_to_assurance: number;
+                    /** Format: uuid */
+                    second_approver: string;
+                    /** Format: date-time */
+                    expires_at: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The exception. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putTrustPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope_kind: "global" | "organization" | "project" | "role" | "document_type";
+                    scope_key: string;
+                    assurance: number;
+                    /** @enum {string} */
+                    requirement: "mandatory" | "optional" | "conditional" | "off";
+                    enabled: boolean;
+                    channels: string[];
+                    settings: Record<string, never>;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The appended policy row id and source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeDocumentSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signoff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Off, or level 2 is still active (`feature_off`, `invalid_transition`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setDocumentSignoffSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffSettingPut"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignoffSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    signDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignoffSignInput"];
+            };
+        };
+        responses: {
+            /** @description Signed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signoff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Off, or the level order forbids it (`feature_off`, `invalid_transition`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The file is too large to stamp (`file_too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];

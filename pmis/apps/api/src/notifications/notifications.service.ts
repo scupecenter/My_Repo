@@ -32,6 +32,7 @@ const KINDS = new Set([
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
   'trust_signed', 'trust_revoked', 'trust_voided', 'trust_superseded', 'trust_expired', 'trust_re_requested', 'trust_exception',
   'trust_override', 'trust_policy_changed', 'trust_verification_failed', 'trust_subject_suspended',
+  'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule', 'report_embed_limit_reached', 'report_embed_locked',
 ]);
 
 const weightMap = z.record(z.string().min(1).max(80), z.number().int().min(-100).max(100));

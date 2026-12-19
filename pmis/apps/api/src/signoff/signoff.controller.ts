@@ -74,6 +74,12 @@ export class SignoffController {
     return this.svc.postTrustException(auth, body);
   }
 
+  @Post('documents/trust/key-purposes/status')
+  @HttpCode(200)
+  setKeyPurposeStatus(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setKeyPurposeStatus(auth, body);
+  }
+
   @Get('documents/trust/key-purposes')
   keyPurposes() {
     return this.svc.keyPurposes();

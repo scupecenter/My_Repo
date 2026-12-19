@@ -2,13 +2,13 @@
  * Switchable UI designs (owner decision 2026-11-19, migration 0130, contract 0.15.41). The tokens live in styles/tokens.css (`[data-brand=...]` blocks);
  * `current` is today's look and the default. The design is independent of the light/dark theme (users.theme) and never changes the status colours.
  */
-export const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
+export const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon'] as const;
 export type Brand = (typeof BRANDS)[number];
 
 export const isBrand = (b: unknown): b is Brand => typeof b === 'string' && (BRANDS as readonly string[]).includes(b);
 
 /** A design value stored by an earlier build of this browser or sent by an upgraded client; it reads as the same design. */
-export const normalizeBrand = (b: unknown): Brand | null => (b === 'sham' ? 'sapphire' : isBrand(b) ? b : null);
+export const normalizeBrand = (b: unknown): Brand | null => (b === 'carbon' || b === 'primer' ? 'carbon' : b === 'sham' ? 'sapphire' : isBrand(b) ? b : null);
 
 /** Sets data-brand on <html> (no attribute for `current`, so the base tokens apply exactly as before) and remembers it for the next load. */
 export function applyBrand(b: Brand | null | undefined): void {
@@ -62,9 +62,9 @@ export const BRAND_SWATCHES: Record<Brand, BrandSwatch> = {
     accent: '#0B6B4F', accentInk: '#FFFFFF', accentSoft: '#E3F2EB', accentText: '#0A4F3A',
     bg: '#FAF7F2', card: 'oklch(1 0 0)', line: 'oklch(0.913 0 0)', ink: 'oklch(0.205 0 0)', mute: 'oklch(0.439 0 0)',
   },
-  primer: {
-    side: '#F6F8FA', sideInk: '#1F2328', sideMute: '#59636E', sideSel: '#ddf4ff', sideActive: '#1F2328', sideMark: '#bc4c00',
-    accent: '#0969DA', accentInk: '#FFFFFF', accentSoft: '#DDF4FF', accentText: '#0969da',
-    bg: '#F6F8FA', card: '#FFFFFF', line: '#D1D9E0', ink: '#1F2328', mute: '#59636E',
+  carbon: {
+    side: '#161616', sideInk: '#F4F4F4', sideMute: '#C6C6C6', sideSel: '#393939', sideActive: '#FFFFFF', sideMark: '#4589FF',
+    accent: '#0F62FE', accentInk: '#FFFFFF', accentSoft: '#D0E2FF', accentText: '#0043CE',
+    bg: '#F4F4F4', card: '#FFFFFF', line: '#E0E0E0', ink: '#161616', mute: '#525252',
   },
 };

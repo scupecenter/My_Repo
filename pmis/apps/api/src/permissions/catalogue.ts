@@ -15,6 +15,7 @@ export interface ModuleDef {
 }
 
 const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'sign_documents'];
+const OPERATIONAL = ['view', 'create', 'edit', 'delete', 'approve', 'comment', 'recommend', 'export', 'import', 'download_documents', 'view_audit'];
 const READ_ONLY = ['view', 'export'];
 const CONFIG = ['view', 'create', 'edit', 'delete'];
 
@@ -23,7 +24,7 @@ export const MODULES: ModuleDef[] = [
   // W5 (0.15.70): Library > Forms. `create` on library.forms is "Documents: generate" (a filled document for a site of the region), besides the L1 holder of the task.
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }], actions: ['view', 'create', 'sign_documents'] },
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
-  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
+  { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'comment', 'recommend', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
   // 0.15.9416 (M4): attendance.read lets a person read the daily report and the payroll figures of the regions of the grant (approved by the owner 2026-12-02). Deciding and adjusting stay admin.settings.
   { key: 'attendance', name_en: 'Attendance', actions: ['view'] },
@@ -34,7 +35,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify'] }, // 11720 six report permissions; C1-14 reports.certify
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data', 'certify', 'share', 'design'] }, // 11720 six report permissions; C1-14 reports.certify, C1-5 (10280) reports.design
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
