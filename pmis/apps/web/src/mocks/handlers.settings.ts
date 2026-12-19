@@ -995,7 +995,7 @@ let insightState = { settings: { enabled: false, benchmark_min_sample: 3, capabi
 const insightView = () => ({ settings: { ...insightState.settings }, version: insightState.version, updated_at: insightState.updated_at });
 const insightGate = () => (insightState.settings.enabled ? null : problem(404, 'not_found', 'Portfolio insight is off.'));
 const PMO_ROLLUP = {
-  ref_date: '2026-11-19',
+  ref_date: '2026-11-19', partial: true, excluded: { sites: 3, regions: 1 },
   projects: [
     { project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' }, sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: 'amber' as const, regions: [
       { region_id: 1, code: 'TR', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 7, progress_pct: 58.0, planned_pct: 60.0, spi: 0.967 },

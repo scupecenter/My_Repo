@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9700 (2026-12-19): PMO register unification, projects and portfolios (migration 9700, mirror `db/sql/9700_pmo_unification_projects_portfolios.sql`; renumbered from 12626, which sorted before 9643_pmo_projects_portfolio and silently skipped pmo_portfolios on a fresh database). Mandatory project/plan/request/responsible/due linkage columns with all-or-nothing CHECK on projects and pmo_portfolios, one central PMO register read from two perspectives. No new path or operation; info.version stays 0.15.9982. Additive.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -80314,10 +80315,18 @@ components:
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object
-      required: [ref_date, projects]
+      required: [ref_date, partial, excluded, projects]
       properties:
         ref_date: { type: string, format: date }
         weight_set_id: { type: [string, 'null'], format: uuid }
+        partial: { type: boolean, description: 'P-03 (9395). True when at least one active, not cancelled site is left out of the figures (a region the caller may not view, or a project the caller is not a member of).' }
+        excluded:
+          type: object
+          description: 'P-03 (9395). Counts only of what is left out; no names, codes or figures.'
+          required: [sites, regions]
+          properties:
+            sites: { type: integer, minimum: 0 }
+            regions: { type: integer, minimum: 0 }
         projects:
           type: array
           items: { $ref: '#/components/schemas/PortfolioProject' }
