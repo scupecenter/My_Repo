@@ -159,6 +159,13 @@ export const useSetMfaGlobal = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/security-mfa', { version, body }), onSettled: () => refresh(qc, 'mfa-global'),
   });
 };
+/** 0.15.9633: delete the global MFA setting; the safe default (off) applies again. Reason, step-up and If-Match, audited setting_delete. */
+export const useDeleteMfaGlobal = () => {
+  const qc = useQueryClient();
+  return useMutation<MfaGlobal, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/security-mfa', { version, query: { reason } }), onSettled: () => refresh(qc, 'mfa-global'),
+  });
+};
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
   return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({

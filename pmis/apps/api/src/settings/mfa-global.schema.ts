@@ -7,3 +7,10 @@ export const mfaGlobalPutSchema = z
     reason: z.string().trim().min(3).max(1000),
   })
   .strict();
+
+/** DELETE /settings/security-mfa query (contract 0.15.9633): deleting the setting needs a reason; the database checks the right, the step-up and the version again. */
+export const mfaGlobalDeleteSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();

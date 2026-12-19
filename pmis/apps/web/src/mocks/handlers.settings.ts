@@ -3560,6 +3560,21 @@ export const settingsHandlers = [
     const j = mfaGlobalView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.delete(`${B}/settings/security-mfa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const reason = new URL(request.url).searchParams.get('reason') ?? '';
+    if (reason.trim().length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, mfaGlobal.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (!mfaGlobal.is_set) return problem(409, 'invalid_transition', 'The MFA requirement setting is already deleted; the safe default (off) applies.');
+    const v = viewer()!;
+    const by = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    Object.assign(mfaGlobal, { enabled: false, is_set: false, version: 0, updated_at: null, updated_by: null,
+      audit_trail: [{ at: new Date().toISOString(), actor: by, before: { require_mfa: mfaGlobal.enabled }, after: { require_mfa: false }, reason: reason.trim() }, ...mfaGlobal.audit_trail].slice(0, 20) });
+    const j = mfaGlobalView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;

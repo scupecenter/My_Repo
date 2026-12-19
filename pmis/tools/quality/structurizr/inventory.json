@@ -142,7 +142,7 @@
   "dbSqlFiles": 980,
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 1931,
-  "openapiOperations": 2433,
+  "openapiOperations": 2434,
   "settingsControllersOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",

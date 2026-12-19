@@ -35,6 +35,26 @@ describe('MFA global enforcement', () => {
     expect(await screen.findByTestId('mfaglobal-trail')).toBeInTheDocument();
   });
 
+  it('deleting the setting from the screen returns the safe default and audits it', async () => {
+    Object.assign(mfaGlobal, { enabled: true, is_set: true, version: 2, updated_at: new Date().toISOString(), updated_by: { id: 'u1', display_name: 'Admin', employee_id: '1' } });
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/mfa' });
+    await screen.findByTestId('page-mfa-global');
+    expect(screen.getByTestId('mfaglobal-delete')).toBeEnabled();
+    await u.click(screen.getByTestId('mfaglobal-delete'));
+    expect((await screen.findByTestId('mfaglobal-delete-dialog')).textContent).toContain('safe default');
+    await u.type(screen.getByTestId('mfaglobal-delete-dialog-reason'), 'Back to the default');
+    await u.click(screen.getByTestId('mfaglobal-delete-dialog-submit'));
+    await screen.findByTestId('toast');
+    const st = await api.get<{ enabled: boolean; is_set: boolean; version: number; audit_trail: { reason: string | null }[] }>('/settings/security-mfa');
+    expect(st.enabled).toBe(false);
+    expect(st.is_set).toBe(false);
+    expect(st.version).toBe(0);
+    expect(st.audit_trail[0]?.reason).toBe('Back to the default');
+  });
+
   it('is listed under the Security tab for a System Admin', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security' });

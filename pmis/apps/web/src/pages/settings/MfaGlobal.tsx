@@ -2,7 +2,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
-import { useMfaGlobal, useSetMfaGlobal } from '@/api/settings';
+import { useDeleteMfaGlobal, useMfaGlobal, useSetMfaGlobal } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -13,15 +13,17 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
  * Settings > Security > MFA (audit gap P10, Q621; migration 9633, contract 0.15.9633): the global MFA switch.
  * Off by default. Turning it on requires MFA of everyone at sign-in and step-up, except users with a per-user
  * exemption in force (0142); it does not enrol anyone and never touches MFA enforced by Entra Conditional Access.
- * An administrator of the settings changes it with a reason and a step-up (audited); the audit trail below lists
+ * An administrator of the settings changes it with a reason and a step-up (audited), or deletes the setting from
+ * this screen (reason, step-up, audited) so the safe default off applies again; the audit trail below lists
  * the last 20 changes.
  */
 export function MfaGlobalSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useMfaGlobal(), set = useSetMfaGlobal();
+  const q = useMfaGlobal(), set = useSetMfaGlobal(), del = useDeleteMfaGlobal();
   const [draft, setDraft] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="mfaglobal-loading" />;
   const cur = q.data;
   const v = draft ?? cur.enabled;
@@ -54,12 +56,24 @@ export function MfaGlobalSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="mfaglobal-readonly">{t('seclocks.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="mfaglobal-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-accent" data-testid="mfaglobal-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <button className="btn" data-testid="mfaglobal-delete" disabled={!cur.is_set} onClick={() => setDelOpen(true)}>{t('mfa_global.delete')}</button>
+            <span className="text-xs text-mute">{t('mfa_global.delete_note')}</span>
+          </div>
+        )}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('mfa_global.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="mfaglobal-dialog" title={t('mfa_global.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => save(reason)}>
           <p className="text-sm text-mute" data-testid="mfaglobal-confirm">{t(v ? 'mfa_global.confirm_on' : 'mfa_global.confirm_off')}</p>
+        </FormDialog>
+      )}
+      {delOpen && (
+        <FormDialog open onClose={() => setDelOpen(false)} testid="mfaglobal-delete-dialog" title={t('mfa_global.delete')} busy={del.isPending} error={del.isError ? errText(del.error, t) : null}
+          onSubmit={(reason) => del.mutate({ version: cur.version, reason }, { onSuccess: () => { toast(t('settings.audited')); setDelOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="mfaglobal-delete-confirm">{t('mfa_global.confirm_delete')}</p>
         </FormDialog>
       )}
       <div>

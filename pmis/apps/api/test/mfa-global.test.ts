@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mfaGlobalPutSchema } from '../src/settings/mfa-global.schema';
+import { mfaGlobalDeleteSchema, mfaGlobalPutSchema } from '../src/settings/mfa-global.schema';
 
 /** Audit gap P10 (Q621; migration 9633): the global MFA switch door. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
@@ -45,6 +45,24 @@ describe('mfa global enforcement', () => {
     expect(mig).toContain('mfa_global_state()');
     expect(mig).toContain('audit_trail');
     expect(mig).toContain('exemptions_in_force');
+  });
+
+  it('deleting the setting returns the safe default through the one engine delete door', () => {
+    expect(mig).toContain('admin_delete_require_mfa(p_reason text, p_version integer)');
+    expect(mig).toContain("admin_delete_setting('require_mfa', 'global', NULL::text, NULL::uuid, NULL::text, btrim(p_reason))");
+    expect(mig).not.toMatch(/DELETE FROM public\.settings/);
+    // No row = registry default false, reported unset with version 0; setting it again upserts through the engine.
+    expect(mig).toContain("'is_set', (s.key IS NOT NULL AND s.updated_by IS NOT NULL)");
+    expect(mig).toContain("'version', CASE WHEN s.key IS NULL THEN 0");
+    expect(mig).toContain('already deleted; the safe default (off) applies');
+    expect(mig).toContain("'admin_delete_require_mfa(text,integer)'");
+  });
+
+  it('the DELETE query is strict: a reason only', () => {
+    expect(mfaGlobalDeleteSchema.safeParse({ reason: 'Back to the default' }).success).toBe(true);
+    expect(mfaGlobalDeleteSchema.safeParse({ reason: '' }).success).toBe(false);
+    expect(mfaGlobalDeleteSchema.safeParse({}).success).toBe(false);
+    expect(mfaGlobalDeleteSchema.safeParse({ reason: 'Back to the default', extra: 1 }).success).toBe(false);
   });
 
   it('the PUT body is strict: a boolean and a reason', () => {

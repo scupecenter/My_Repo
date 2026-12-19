@@ -19290,7 +19290,7 @@ export interface paths {
         get: operations["getMfaGlobal"];
         put: operations["setMfaGlobal"];
         post?: never;
-        delete?: never;
+        delete: operations["deleteMfaGlobal"];
         options?: never;
         head?: never;
         patch?: never;
@@ -105476,6 +105476,38 @@ export interface operations {
         };
         responses: {
             /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaGlobal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deleteMfaGlobal: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the safe default state. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

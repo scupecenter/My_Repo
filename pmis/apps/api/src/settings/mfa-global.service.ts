@@ -6,7 +6,7 @@ import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { mfaGlobalPutSchema } from "./mfa-global.schema";
+import { mfaGlobalDeleteSchema, mfaGlobalPutSchema } from "./mfa-global.schema";
 
 export interface MfaGlobalAuditEntry {
   at: string;
@@ -35,7 +35,9 @@ export interface MfaGlobalDto {
  * (setting require_mfa, seeded by 0142). Reads need admin.settings view on a security settings page; the write
  * goes through admin_set_require_mfa (admin.settings edit for all regions, reason, step-up, If-Match, change-only),
  * which delegates the write to the settings engine's one write door admin_save_setting (9640) — the same door the
- * registry card in Settings > Security > Passkeys writes through (9642), audited setting_update. One writer only. Off by default; turning it on does not enrol anyone and never touches MFA enforced
+ * registry card in Settings > Security > Passkeys writes through (9642), audited setting_update. One writer only. Deleting the setting
+ * (DELETE, reason, step-up, If-Match) goes through the engine's one delete door admin_delete_setting (9640), audited setting_delete, and
+ * the key falls back to its registry default (false, the safe default). Off by default; turning it on does not enrol anyone and never touches MFA enforced
  * by Entra Conditional Access — auth_mfa_required keeps reading the key and skipping exempted users.
  */
 @Injectable()
@@ -66,5 +68,15 @@ export class MfaGlobalService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT admin_set_require_mfa(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** DELETE /settings/security-mfa: delete the setting; the safe default (off) applies again. */
+  async delete(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<MfaGlobalDto> {
+    const b = parse(mfaGlobalDeleteSchema, raw);
+    await this.access.requireSecuritySettingsView();
+    await this.access.requireAdmin("admin.settings", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_delete_require_mfa(${b.reason}::text, ${etag}::int) AS r`);
   }
 }
