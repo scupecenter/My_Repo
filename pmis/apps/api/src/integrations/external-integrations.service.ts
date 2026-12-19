@@ -208,7 +208,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -217,6 +217,12 @@ export class ExternalIntegrationsService {
       secret: s.secret,
       syncIntervalMinutes: num(s.config.sync_interval_minutes, 60),
       maxItemsPerRun: num(s.config.max_items_per_run, 100),
+      // The saved direction/conflict/push fields, applied by the sync job and the sync doors below.
+      // Unset keeps the original behaviour: inbound mirror, external wins, push to /sync.
+      direction: s.config.direction === 'two_way' || s.config.direction === 'outbound' ? s.config.direction : 'inbound',
+      conflictPolicy: s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins' ? s.config.conflict_policy : 'external_wins',
+      pushPath: typeof s.config.push_path === 'string' && /^\/[A-Za-z0-9/_-]{0,200}$/.test(s.config.push_path.trim()) ? s.config.push_path.trim() : '/sync',
+      companyCode: typeof s.config.company_code === 'string' && s.config.company_code.trim() ? s.config.company_code.trim() : null,
     };
   }
 
@@ -419,9 +425,13 @@ export class ExternalIntegrationsService {
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
+    const cfg = await this.setting(system);
+    if (cfg.config.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
+    }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
-    const s = await this.setting(system);
+    const s = cfg;
     let error: string | null = null;
     if (!s.secret || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
@@ -468,6 +478,10 @@ export class ExternalIntegrationsService {
     delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const system = this.syncKind(rawKind);
     await this.requireWebhook(system, rawBody, signature, ip);
+    const cfg = await this.setting(system, true);
+    if (cfg.config.direction === 'outbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is outbound only. Change its direction in Settings to receive.' });
+    }
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',

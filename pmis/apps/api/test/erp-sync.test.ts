@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { erpAuthHeader, erpItemsUrl, parseErpItems } from '../src/erp-sync/erp-sync.providers';
+import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpConflictPolicy, erpDirection, erpItemsUrl, erpPushPath, erpPushPayload, erpPushUrl, parseErpItems } from '../src/erp-sync/erp-sync.providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
@@ -62,6 +62,46 @@ describe('erp sync', () => {
     expect(bare[0]).toMatchObject({ item_code: 'A-1', unit: null, quantity_on_hand: null });
     expect(parseErpItems(null)).toEqual([]);
     expect(parseErpItems({})).toEqual([]);
+  });
+
+  it('the saved direction is applied, unset keeps the inbound mirror', () => {
+    expect(erpDirection('two_way')).toBe('two_way');
+    expect(erpDirection('outbound')).toBe('outbound');
+    expect(erpDirection('inbound')).toBe('inbound');
+    expect(erpDirection(undefined)).toBe('inbound');
+    expect(erpDirection('sideways')).toBe('inbound');
+    expect(erpAllowsInbound('outbound')).toBe(false);
+    expect(erpAllowsInbound('two_way')).toBe(true);
+    expect(erpAllowsOutbound('inbound')).toBe(false);
+    expect(erpAllowsOutbound('two_way')).toBe(true);
+  });
+
+  it('the saved conflict policy is applied, unset keeps external wins', () => {
+    expect(erpConflictPolicy('manual')).toBe('manual');
+    expect(erpConflictPolicy('local_wins')).toBe('local_wins');
+    expect(erpConflictPolicy('external_wins')).toBe('external_wins');
+    expect(erpConflictPolicy(undefined)).toBe('external_wins');
+    expect(mig).toContain('erp_mirror_apply');
+    expect(mig).toContain("p_policy = 'local_wins'");
+    expect(mig).toContain('v_conflicts := v_conflicts + 1');
+  });
+
+  it('the saved push path is applied, https only, with the mirror payload', () => {
+    expect(erpPushPath('/erp/items')).toBe('/erp/items');
+    expect(erpPushPath('https://evil.example/x')).toBe('/sync');
+    expect(erpPushPath(undefined)).toBe('/sync');
+    expect(erpPushUrl('https://erp.acme.example/base/', '/push/items')).toBe('https://erp.acme.example/base/push/items');
+    expect(erpPushUrl('http://erp.acme.example/', '/push')).toBeNull();
+    const payload = erpPushPayload([{ item_code: 'A-1', name: 'Bolt', unit: 'pc', quantity_on_hand: 2, erp_updated_at: '2026-12-05T10:00:00Z' }], 'ACME');
+    expect(payload).toMatchObject({ system: 'erp', company_code: 'ACME' });
+    expect(payload.items).toHaveLength(1);
+  });
+
+  it('the direction and conflict policy also bind the sync-link doors', () => {
+    expect(mig).toContain("v_direction = 'outbound'");
+    expect(mig).toContain("v_policy = 'local_wins'");
+    expect(mig).toContain('This integration is inbound only.');
+    expect(mig).toContain('this link is outbound only');
   });
 
   it('a manual run needs a reason', () => {

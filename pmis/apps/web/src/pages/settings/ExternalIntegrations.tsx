@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -180,8 +180,46 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function ErpActivity() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const status = useErpSyncStatus();
+  const test = useErpSyncTest();
+  const run = useErpSyncRun();
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const s = status.data;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-erp">
+      <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
+      {s && (
+        <p className="mt-1 text-sm text-mute">
+          {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {s.mirror.count}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
+          onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
+          onError: () => toast(t('extint.erp_test_fail')),
+        })}>{t('extint.erp_test')}</button>
+        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
+      </div>
+      {run.data && (
+        <p className="mt-2 text-sm" role="status">
+          {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}
+        </p>
+      )}
+      {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
+        await run.mutateAsync({ reason });
+        setReasonOpen(false);
+      }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'erp') return <ErpActivity />;
   // __MORE_ACTIVITIES__
   return null;
 }

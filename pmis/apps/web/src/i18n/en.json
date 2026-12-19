@@ -17472,6 +17472,7 @@
     "erp_run": "Run ERP sync now",
     "erp_test_ok": "ERP answered with {count} items.",
     "erp_test_fail": "The ERP did not answer. Check the base URL and secret.",
+    "erp_run_done": "Run done: fetched {fetched}, stored {stored}, skipped {skipped}, conflicts {conflicts}, pushed {pushed}.",
     "title": "External integrations",
     "event_title": "Title",
     "note": "All integrations are off by default. A System Admin enters the settings and flips the toggle to activate one. Secrets are stored encrypted and never shown.",

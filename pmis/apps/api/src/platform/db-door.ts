@@ -258,6 +258,15 @@ export class DbDoorService extends DoorService {
     });
   }
 
+  /** The `AS j` twin of jobDoorN: one jsonb door statement under the verified context of a background job. */
+  async jobDoorJ<T>(jobName: string, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
+  }
+
   /**
    * A gate check that must commit its refusal record even though the caller
    * then refuses: prepare (the verified context) and the `AS j` check run in

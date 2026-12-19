@@ -985,6 +985,21 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
+/** ERP item mirror (migration 12316): status with the applied direction/conflict/push, connection test, manual run. */
+export type ErpSyncStatus = { enabled: boolean; direction: string; conflict_policy: string; push_path: string; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
+export type ErpSyncRun = { direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
+export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
+export const useErpSyncTest = () => useMutation<{ ok: boolean; items: number; direction: string; conflict_policy: string; push_path: string }, ApiError, void>({
+  mutationFn: () => api.post('/integrations/erp/test', { body: {} }),
+});
+export const useErpSyncRun = () => {
+  const qc = useQueryClient();
+  return useMutation<ErpSyncRun, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/integrations/erp/run', { body }),
+    onSettled: () => refresh(qc, 'erp-sync-status'),
+  });
+};
+
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
 export const useTeamsNotify = () => {

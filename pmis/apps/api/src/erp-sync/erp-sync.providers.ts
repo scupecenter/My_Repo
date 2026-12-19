@@ -21,6 +21,50 @@ export function erpItemsUrl(baseUrl: string, maxItems: number): string | null {
   return `https://${u.host}${path}/api/v1/items?limit=${maxItems}`;
 }
 
+export type ErpDirection = "two_way" | "inbound" | "outbound";
+export type ErpConflictPolicy = "manual" | "external_wins" | "local_wins";
+
+/** The saved direction, applied: an unset or unknown value keeps the original one-way inbound mirror. */
+export function erpDirection(v: unknown): ErpDirection {
+  return v === "two_way" || v === "outbound" ? v : "inbound";
+}
+
+/** The saved conflict policy, applied: an unset or unknown value keeps the original overwrite (external wins). */
+export function erpConflictPolicy(v: unknown): ErpConflictPolicy {
+  return v === "manual" || v === "local_wins" ? v : "external_wins";
+}
+
+/** The saved push path, applied: only a plain absolute path is honoured, anything else falls back to /sync. */
+export function erpPushPath(v: unknown): string {
+  return typeof v === "string" && /^\/[A-Za-z0-9/_-]{0,200}$/.test(v.trim()) ? v.trim() : "/sync";
+}
+
+export function erpAllowsInbound(d: ErpDirection): boolean {
+  return d !== "outbound";
+}
+
+export function erpAllowsOutbound(d: ErpDirection): boolean {
+  return d !== "inbound";
+}
+
+/** The outbound push URL: the admin-entered base plus the saved push path. Https only, like the read. */
+export function erpPushUrl(baseUrl: string, pushPath: unknown): string | null {
+  let u: URL;
+  try {
+    u = new URL(baseUrl);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  const path = u.pathname.replace(/\/+$/, "");
+  return `https://${u.host}${path}${erpPushPath(pushPath)}`;
+}
+
+/** The outbound push body: the mirror state after the conflict policy was applied, never the raw fetch. */
+export function erpPushPayload(items: ErpItem[], companyCode: string | null): Record<string, unknown> {
+  return { system: "erp", company_code: companyCode, items };
+}
+
 /** The Bearer header of the ERP REST read. */
 export function erpAuthHeader(token: string): string {
   return `Bearer ${token}`;
