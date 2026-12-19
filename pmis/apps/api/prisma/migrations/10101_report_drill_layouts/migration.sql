@@ -27,6 +27,10 @@ CREATE TABLE public.report_layouts (
   PRIMARY KEY (user_id, report_key)
 );
 
+ALTER TABLE public.report_layouts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_layouts FORCE ROW LEVEL SECURITY;
+CREATE POLICY report_layouts_definer ON public.report_layouts TO pmis_definer USING (true) WITH CHECK (true);
+
 -- The label of a PMO row: the first of (name, name_en, title, code) that the table has.
 CREATE OR REPLACE FUNCTION report_drill_label(p_table text, p_id text) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

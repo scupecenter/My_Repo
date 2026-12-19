@@ -26,28 +26,28 @@ describe('per-user report layouts (10101)', () => {
     const a = await plainAdmin(app, db);
     const b = await plainAdmin(app, db);
     const layout = { columns: [{ code: 'name', width: 200 }, { code: 'code', width: 80 }], print_columns: [{ code: 'name', width: 120 }] };
-    expect((await a.api.call('put', `/exports/layouts/${enc('bad key!')}`, layout)).status).toBe(422);
-    expect((await a.api.call('put', `/exports/layouts/${enc(KEY)}`, { columns: [{ code: 'name', width: 10 }] })).status).toBe(422);
-    expect((await a.api.call('put', `/exports/layouts/${enc(KEY)}`, { columns: [{ code: 'name', width: 601 }] })).status).toBe(422);
-    expect((await a.api.call('put', `/exports/layouts/${enc(KEY)}`, { columns: [{ code: 'name', width: 200, extra: 1 }] })).status).toBe(422);
-    const saved = await a.api.call('put', `/exports/layouts/${enc(KEY)}`, layout);
+    expect((await a.api.call('put', `/exports/layouts/by-key/${enc('bad key!')}`, layout)).status).toBe(422);
+    expect((await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 10 }] })).status).toBe(422);
+    expect((await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 601 }] })).status).toBe(422);
+    expect((await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 200, extra: 1 }] })).status).toBe(422);
+    const saved = await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, layout);
     expect(saved.status).toBe(200);
     expect(saved.body.layout).toEqual(layout);
-    const got = await a.api.call('get', `/exports/layouts/${enc(KEY)}`);
+    const got = await a.api.call('get', `/exports/layouts/by-key/${enc(KEY)}`);
     expect(got.status).toBe(200);
     expect(got.body.layout).toEqual(layout);
-    expect((await b.api.call('get', `/exports/layouts/${enc(KEY)}`)).body.layout).toBeNull(); // another user's layout is invisible
-    const gone = await a.api.call('delete', `/exports/layouts/${enc(KEY)}`);
+    expect((await b.api.call('get', `/exports/layouts/by-key/${enc(KEY)}`)).body.layout).toBeNull(); // another user's layout is invisible
+    const gone = await a.api.call('delete', `/exports/layouts/by-key/${enc(KEY)}`);
     expect(gone.status).toBe(200);
-    expect((await a.api.call('get', `/exports/layouts/${enc(KEY)}`)).body.layout).toBeNull();
+    expect((await a.api.call('get', `/exports/layouts/by-key/${enc(KEY)}`)).body.layout).toBeNull();
   });
 
   it('a layout without a print layout prints like the screen', async () => {
     const a = await plainAdmin(app, db);
-    const saved = await a.api.call('put', `/exports/layouts/${enc(KEY)}`, { columns: [{ code: 'name', width: 150 }] });
+    const saved = await a.api.call('put', `/exports/layouts/by-key/${enc(KEY)}`, { columns: [{ code: 'name', width: 150 }] });
     expect(saved.status).toBe(200);
     expect(saved.body.layout.print_columns).toBeNull();
-    await a.api.call('delete', `/exports/layouts/${enc(KEY)}`);
+    await a.api.call('delete', `/exports/layouts/by-key/${enc(KEY)}`);
   });
 });
 

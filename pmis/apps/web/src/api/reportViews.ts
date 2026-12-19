@@ -14,17 +14,17 @@ export const useDrillDown = (kind: string, id: string) => useQuery({
   enabled: Boolean(kind && id),
 });
 
-/** GET /exports/layouts/:report_key (migration 10101): the caller's saved layout for a report. */
+/** GET /exports/layouts/by-key/by-key/:report_key (migration 10101): the caller's saved layout for a report. */
 export const useReportLayout = (reportKey: string) => useQuery({
   queryKey: ['reportLayout', reportKey],
-  queryFn: () => api.get<{ layout: ReportLayout | null }>(`/exports/layouts/${encodeURIComponent(reportKey)}`).then((r) => r.layout),
+  queryFn: () => api.get<{ layout: ReportLayout | null }>(`/exports/layouts/by-key/${encodeURIComponent(reportKey)}`).then((r) => r.layout),
   enabled: Boolean(reportKey),
 });
 
 export const useSaveReportLayout = () => {
   const qc = useQueryClient();
   return useMutation<{ layout: ReportLayout }, ApiError, { key: string; layout: ReportLayout }>({
-    mutationFn: ({ key, layout }) => api.put(`/exports/layouts/${encodeURIComponent(key)}`, { body: layout }),
+    mutationFn: ({ key, layout }) => api.put(`/exports/layouts/by-key/${encodeURIComponent(key)}`, { body: layout }),
     onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['reportLayout', v.key] }),
   });
 };
@@ -32,7 +32,7 @@ export const useSaveReportLayout = () => {
 export const useDeleteReportLayout = () => {
   const qc = useQueryClient();
   return useMutation<{ layout: null }, ApiError, string>({
-    mutationFn: (key) => api.del(`/exports/layouts/${encodeURIComponent(key)}`),
+    mutationFn: (key) => api.del(`/exports/layouts/by-key/${encodeURIComponent(key)}`),
     onSettled: (_d, _e, key) => void qc.invalidateQueries({ queryKey: ['reportLayout', key] }),
   });
 };

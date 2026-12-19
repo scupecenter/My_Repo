@@ -52,17 +52,17 @@ export class ExportsController {
   }
 
   /** R1-4: the caller's saved layout for a report (m-33..m-36). The key travels URL-encoded. */
-  @Get('layouts/:report_key')
+  @Get('layouts/by-key/:report_key')
   layout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
     return this.layouts.get(auth, reportKey);
   }
 
-  @Put('layouts/:report_key')
+  @Put('layouts/by-key/:report_key')
   saveLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string, @Body() body: unknown) {
     return this.layouts.save(auth, reportKey, body);
   }
 
-  @Delete('layouts/:report_key')
+  @Delete('layouts/by-key/:report_key')
   deleteLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
     return this.layouts.remove(auth, reportKey);
   }
