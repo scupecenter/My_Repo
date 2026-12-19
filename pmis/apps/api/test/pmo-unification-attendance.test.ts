@@ -32,8 +32,8 @@ async function fixture() {
   const seed = await db.query('SELECT region_id, workflow_version_id FROM sites LIMIT 1');
   const taskDef = await db.query('SELECT id FROM task_definitions LIMIT 1');
   const mkProject = async (suffix: string) => (await db.query(
-    'INSERT INTO projects (code, name_en, status, updated_at) VALUES ($1, $2, $3, now()) RETURNING id',
-    [`ATT9490-${tag}-${suffix}`, `Attendance register ${suffix} ${tag}`, 'active'],
+    'INSERT INTO projects (code, name_en, updated_at) VALUES ($1, $2, now()) RETURNING id',
+    [`ATT9490-${tag}-${suffix}`, `Attendance register ${suffix} ${tag}`],
   )).rows[0].id as string;
   const projectA = await mkProject('A');
   const projectB = await mkProject('B');
