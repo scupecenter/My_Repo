@@ -19606,7 +19606,7 @@ paths:
               type: object
               required: [project_id, reason]
               properties:
-                project_id: { type: string, format: uuid, nullable: true }
+                project_id: { type: [string, 'null'], format: uuid }
                 exception_report_key: { type: string }
                 notification_type: { type: string }
                 reason: { type: string }
@@ -19660,12 +19660,12 @@ paths:
               type: object
               required: [code, name_en, endpoint_url, reason]
               properties:
-                id: { type: string, format: uuid, nullable: true }
+                id: { type: [string, 'null'], format: uuid }
                 code: { type: string }
                 name_en: { type: string }
                 name_ar: { type: string }
-                project_id: { type: string, format: uuid, nullable: true }
-                region_id: { type: integer, nullable: true }
+                project_id: { type: [string, 'null'], format: uuid }
+                region_id: { type: [integer, 'null'] }
                 endpoint_url: { type: string }
                 auth_header: { type: string }
                 secret: { type: string, writeOnly: true }
@@ -19674,7 +19674,7 @@ paths:
                 refresh_minutes: { type: integer, minimum: 1, maximum: 1440 }
                 reason: { type: string }
       responses:
-        '200': { description: The saved source, secret-free., content: { application/json: { schema: { type: object } } } }
+        '200': { description: 'The saved source, secret-free.', content: { application/json: { schema: { type: object } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
