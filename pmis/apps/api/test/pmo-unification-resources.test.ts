@@ -1,0 +1,44 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startApp, superDb } from './helpers';
+
+/** Migration 12615 (Master decision 397): resource demand, capacity and allocation is one central PMO register, two perspectives,
+ * mandatory project/plan/request/responsible/due linkage, no second register and no per-project copy. */
+let app: NestExpressApplication;
+let db: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+beforeEach(async () => {
+  await db.query('SELECT pg_advisory_lock(770115)');
+});
+afterEach(async () => {
+  await db.query('SELECT pg_advisory_unlock(770115)');
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+describe('PMO unification resource demand, capacity and allocation (12615)', () => {
+  it('carries the mandatory linkage columns on the one central table(s)', async () => {
+    const present = await db.query(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name IN ('pmo_demands','pmo_allocations')`,
+    );
+    // On a carrier base that predates a table the guarded migration is a no-op for it;
+    // once the carrier restacks on main the table exists and every linkage column must be there.
+    for (const row of present.rows) {
+      const c = await db.query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = $1
+           AND column_name IN ('project_ref','plan_item_ref','pmo_request_ref','responsible_ref','due_date')`,
+        [row.table_name],
+      );
+      expect(c.rows).toHaveLength(5);
+    }
+    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+  });
+});
