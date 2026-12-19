@@ -191,7 +191,7 @@ describe('GET /matrix', () => {
   it('seeds the default holders of the registers and Dismantle (Q85, Q90, migration 0035): L1 the owning team, L2 the Team Lead of the stream, the Project Manager for three rows; never overwrites an admin choice', async () => {
     // Built on a scratch database of its own: the shared one is rewritten by the warehouse and register suites while this file runs.
     const adminUrl = process.env.TEST_PG_ADMIN_URL as string;
-    const name = `sham_mx_seed_${Date.now().toString(36)}`;
+    const name = `pmis_mx_seed_${Date.now().toString(36)}`;
     const admin = new PgClient({ connectionString: adminUrl });
     await admin.connect();
     await admin.query(`CREATE DATABASE ${name}`);
@@ -876,7 +876,7 @@ describe('the seed of the register rows', () => {
       await calc.query(seed);
 
       const rows = await calc.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = ANY($1::text[])`, [[...REGISTER_CODES, 'dismantle']]);
-      expect(rows.rows[0].n).toBe(34); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests
+      expect(rows.rows[0].n).toBe(33); // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; GR-5: Material Reconciliation
       const back = await calc.query(`SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id WHERE c.register_key = 'deliverables'`);
       expect(back.rows[0].n).toBeGreaterThanOrEqual(3);
       const kept = await calc.query(`SELECT (SELECT count(*)::int FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.register_key = 'warehouse' AND c.level = 1) AS emptied,
@@ -890,7 +890,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
-      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(34); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(33); // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
     } finally {
       await calc.end();
     }

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve as path } from 'node:path';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
 import { Shell } from '@/components/Shell';
 import {
   addMain, addSub, defaultLayout, dropOn, headRef, itemRef, keyMove, NAV_SIDE, OTHER_ID, removeHeading, resolveLayout, type Layout,
@@ -29,7 +28,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings[0]!.children).toEqual(['dashboard']); // Dashboard is the first main entry on its own (owner, 2026-11-25)
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
 
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'mail', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'messages', 'capacity', 'absence', 'timesheet', 'field']);
 
     expect(resolveLayout(null)).toEqual(d);
   });
@@ -95,7 +94,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(l.headings[3]!.children).not.toContain('gecol');
     expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['gecol'] });
     l = dropOn(l, itemRef('my_work'), itemRef('approvals'))!; // the same list: takes the place of the target
-    expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'mail', 'approvals']);
+    expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'approvals', 'my_work']);
     l = dropOn(l, itemRef('templates'), itemRef('sites'))!; // another list: before the target
     expect(l.headings[2]!.children).toEqual(['templates', 'sites']);
     l = dropOn(l, headRef(sub), headRef('logs'))!;
@@ -210,16 +209,15 @@ describe('the side menu with a shared layout', () => {
     app();
     await u.click(await screen.findByTestId('nav-edit'));
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
-    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'mail']);
+    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 5 of 12 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 4 of 11 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 12 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 11 in Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 12 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 11 in Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
