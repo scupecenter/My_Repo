@@ -1,8 +1,8 @@
 -- 12412_notification_transport_activation (contract 0.15.12412): SMTP and Web Push activate directly from
 -- Settings. The sealed transport settings of migration 12225 stop being dormant: when the admin enters the
 -- complete values in Settings, switches the channel on and saves, the runtime sends with those values at
--- once, with no server environment file and no restart. For SMTP, an off, cleared, incomplete or
--- unreadable row fails closed with no server-environment fallback. Mirror: db/sql/12412_notification_transport_activation.sql
+-- once, with no server environment file and no restart. An off, cleared, incomplete or unreadable
+-- row fails closed with no server-environment fallback. Mirror: db/sql/12412_notification_transport_activation.sql
 -- (kept byte-identical).
 --
 -- What changes: notification_transport_json reports effective_enabled = the stored switch and
