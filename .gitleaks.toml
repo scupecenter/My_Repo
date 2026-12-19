@@ -11,5 +11,4 @@ paths = [
 ]
 regexes = [
   '''gsdn-pmis-sizing-scenarios-v1''',
-  '''sham-sizing-scenarios-v1''',
 ]
