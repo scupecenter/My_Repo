@@ -33,7 +33,7 @@ BEGIN
   END IF;
   m := (v ->> 'max_records')::integer;
   IF m < 1 OR m > 10000 THEN RETURN 'null'::jsonb; END IF;
-  RETURN jsonb_build_object('max_records', m);
+  RETURN jsonb_build_object('max_records', m, 'platform', coalesce(v -> 'platform', '{"enabled": false}'::jsonb));
 END $$;
 
 -- The cap one call reads, on every call: a signed-in person or a signed job. NULL means not configured.
@@ -50,7 +50,7 @@ DECLARE s public.settings%ROWTYPE; c jsonb := public.ai_reader_cfg();
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   SELECT * INTO s FROM public.settings WHERE key = 'ai.reader';
-  RETURN jsonb_build_object('max_records', c -> 'max_records',
+  RETURN jsonb_build_object('max_records', c -> 'max_records', 'platform', c -> 'platform',
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
     'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
     'version', public.settings_etag('ai.reader'), 'can_edit', true);
@@ -73,23 +73,50 @@ BEGIN
   cur := public.ai_reader_state();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF (cur ->> 'max_records')::integer = p_max_records THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the record cap in force.')); END IF;
-  UPDATE public.settings SET value = jsonb_build_object('max_records', p_max_records), updated_by = public.app_actor(), updated_at = clock_timestamp()
+  UPDATE public.settings SET value = value || jsonb_build_object('max_records', p_max_records), updated_by = public.app_actor(), updated_at = clock_timestamp()
    WHERE key = 'ai.reader';
   res := public.ai_reader_state();
   PERFORM public.log_audit_write('ai_reader_update', 'setting', 'ai.reader', cur -> 'max_records', res -> 'max_records', btrim(p_reason));
   RETURN res;
 END $$;
 
+-- AI platform settings (AI-01/AI-02/AI-12/SYS/SEC): ai.reader.platform, every switch OFF by default.
+-- One audited door (admin, reason, If-Match version); the cap door above preserves the platform object.
+CREATE OR REPLACE FUNCTION admin_set_ai_platform(p_platform jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; res jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_platform IS NULL OR jsonb_typeof(p_platform) <> 'object'
+     OR jsonb_typeof(p_platform -> 'enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/platform', 'invalid', 'The AI platform settings are one object with an enabled boolean (all switches off by default).');
+  END IF;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('ai.reader', '{"max_records": 20, "platform": {"enabled": false}}'::jsonb,
+          'AI reader (9587): the per-call record cap of the multi-record path. Changed only through admin_set_ai_reader.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'ai.reader' FOR UPDATE;
+  cur := public.ai_reader_state();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF cur -> 'platform' = p_platform THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the AI platform settings.')); END IF;
+  UPDATE public.settings SET value = value || jsonb_build_object('platform', p_platform),
+    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.reader';
+  res := public.ai_reader_state();
+  PERFORM public.log_audit_write('ai_platform_update', 'setting', 'ai.reader.platform', cur -> 'platform', res -> 'platform', btrim(p_reason));
+  RETURN res;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['ai_reader_cfg()', 'ai_reader_max_records()', 'ai_reader_state()', 'admin_set_ai_reader(integer,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['ai_reader_cfg()', 'ai_reader_max_records()', 'ai_reader_state()', 'admin_set_ai_reader(integer,text,integer)', 'admin_set_ai_platform(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION ai_reader_max_records(), ai_reader_state(), admin_set_ai_reader(integer, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION ai_reader_cfg(), ai_reader_max_records(), ai_reader_state(), admin_set_ai_reader(integer, text, integer), admin_set_ai_platform(jsonb, text, integer) TO pmis_app;
   END IF;
 END $$;
 

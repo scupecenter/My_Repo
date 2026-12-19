@@ -1,8 +1,15 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
+import { parse } from "../common/zod";
+import {
+  buildCitation, buildQueryPlan, driftReport, incidentResponse, normalizePlatform, planOrchestration,
+  platformGate, platformStatus, semanticRefusal, validatePlatform,
+  type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
+} from "./ai-platform";
+import { aiCostMeter, aiPlatformCallerContext } from "./ai-platform-context";
 
 /**
  * AI record reader (BUILD-AI-01 lane B, contract 0.15.9586, citations spec docs/spec/ai-answer-citations.md).
@@ -19,6 +26,15 @@ export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 
 export const kindParam = z.enum(AI_RECORD_KINDS);
 
+/** The `ai_read.<scope>` scope each record kind needs (migration 9592); one scope per kind of data. */
+const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
+  "register-record": "registers",
+  task: "tasks",
+  document: "documents",
+  company: "companies",
+  "warehouse-item": "warehouse",
+};
+
 export interface AiRecordField {
   code: string;
   value: string | number | boolean | null;
@@ -31,7 +47,7 @@ export interface AiRecordView {
   fields: AiRecordField[];
 }
 
-export interface AiRecordListItem {
+interface AiRecordListItem {
   id: string;
   display: string;
 }
@@ -42,36 +58,124 @@ export interface AiRecordList {
   total: number;
   next_cursor: number | null;
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 export interface AiRecordOpenResult {
   records: AiRecordView[];
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 export interface AiRecordAggregate {
   kind: AiRecordKind;
   total: number;
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 interface GateRow {
   access: string;
-  can: boolean;
+  scoped: boolean;
 }
 
 @Injectable()
 export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
-  /** The door: a signed-in caller with the `ai` view right and a mode that is not off. */
-  private async gate(): Promise<void> {
+  /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
+  private async canRead(kind: AiRecordKind): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
+      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
+    );
+    return rows[0]?.scoped === true;
+  }
+
+  /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
+  private async gate(kind: AiRecordKind): Promise<void> {
+    const scope = AI_RECORD_SCOPES[kind];
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
-      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.app_can('ai', 'view') AS can`,
+      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.ai_can_read(${scope}) AS scoped`,
     );
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
-    if (!g.can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
+    if (!g.scoped) throw problems.forbidden("action_forbidden", "No AI read scope for this kind of data.");
+    // AI platform gate (AI-01/SYS-12): hierarchy + multi-level kill switch + tool contract, off by default.
+    const platform = await this.platformSettings();
+    const ctx = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: aiCostMeter.spentToday() });
+    if (!gate.allowed) throw problems.forbidden("action_forbidden", gate.reason ?? "AI platform gate refused the read.");
+  }
+
+  /** The AI platform settings in force (ai.reader.platform, 9587), read on every call; off by default. */
+  async platformSettings(): Promise<AiPlatformSettings> {
+    const rows = await this.db.tx.$queryRaw<{ r: { platform?: unknown } | null }[]>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
+    return normalizePlatform(rows[0]?.r?.platform);
+  }
+
+  /** Platform state for Settings > AI (admin door in the database): settings, tools, metrics, OWASP map. */
+  async platformState(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT ai_reader_state() AS r`);
+    const state = rows[0]!.r;
+    const p = normalizePlatform(state.platform);
+    return { ...state, status: { ...platformStatus(p), cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day) } };
+  }
+
+  /** Save platform settings through the audited door (admin, reason, If-Match version). */
+  async setPlatform(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      platform: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000),
+      version: z.number().int().min(0).optional(),
+    }).strict(), raw);
+    const platform = normalizePlatform(b.platform);
+    const errs = validatePlatform(platform);
+    if (errs.length) throw problems.validation(errs.map((m) => ({ path: "/platform", code: "invalid", message: m })));
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT admin_set_ai_platform(${JSON.stringify(platform)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
+    const state = rows[0]!.r;
+    return { ...state, status: platformStatus(normalizePlatform(state.platform)) };
+  }
+
+  /**
+   * Platform simulation (admin): the gate, orchestrator plan, semantic check, drift and incident
+   * response a request would get, without calling a model or touching data.
+   */
+  async platformSimulate(raw: unknown): Promise<Record<string, unknown>> {
+    await this.platformState();
+    const b = parse(z.object({
+      capability: z.string().max(60).optional(), tool: z.string().max(80).optional(),
+      text: z.string().max(4000).optional(), provider_kind: z.enum(["local", "external"]).optional(),
+      region: z.string().max(60).optional(), metric: z.string().max(80).optional(),
+      tenant: z.string().max(120).optional(), project: z.string().max(120).optional(),
+      user: z.string().max(120).optional(), roles: z.array(z.string().max(120)).max(50).optional(),
+      steps: z.array(z.object({ tool: z.string().min(1).max(80), records: z.number().int().min(0).optional(),
+        depends_on: z.array(z.number().int().min(0)).max(20).optional(),
+        origin: z.enum(["user", "system", "retrieved", "tool_output"]).optional() }).strict()).max(50).optional(),
+      baseline: z.object({ pass_rate: z.number().min(0).max(1), citation_rate: z.number().min(0).max(1),
+        latency_p95_ms: z.number().min(0), cost_per_request: z.number().min(0) }).strict().optional(),
+      current: z.object({ pass_rate: z.number().min(0).max(1), citation_rate: z.number().min(0).max(1),
+        latency_p95_ms: z.number().min(0), cost_per_request: z.number().min(0) }).strict().optional(),
+      incident: z.enum(["restricted_leak", "wrong_number_published", "unauthorized_change", "prompt_injection", "cost_runaway", "provider_outage"]).optional(),
+    }).strict(), raw);
+    const p = await this.platformSettings();
+    // Default: the real caller context; an admin may name another scope to preview it.
+    const caller = await aiPlatformCallerContext(this.db);
+    const ctx = { tenant: b.tenant ?? caller.tenant, project: b.project ?? caller.project,
+      user: b.user ?? caller.user, roles: b.roles ?? caller.roles };
+    return {
+      context: ctx,
+      cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day),
+      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: aiCostMeter.spentToday() }),
+      plan: b.steps ? planOrchestration(p, b.steps, { ...ctx, capability: b.capability ?? "ask" }) : null,
+      semantic_refusal: b.metric ? semanticRefusal(p, b.metric) : null,
+      drift: b.baseline && b.current ? driftReport(p, b.baseline, b.current) : null,
+      incident: b.incident ? incidentResponse(p, b.incident as AiIncidentKind) : null,
+      status: platformStatus(p),
+    };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). */
@@ -90,7 +194,7 @@ export class AiReaderService {
   /** The same read without the 404: a hidden or missing record is null, so a batch never reveals which ids exist. */
   private async tryReadRecord(kind: AiRecordKind, id: string): Promise<AiRecordView | null> {
     if (!z.string().uuid().safeParse(id).success) return null;
-    await this.gate();
+    await this.gate(kind);
     const masked = await this.maskedAiFields();
     return kind === "register-record" ? await this.readRegisterRecord(id, masked)
       : kind === "task" ? await this.readTask(id, masked)
@@ -109,7 +213,7 @@ export class AiReaderService {
 
   /** Lists record ids and display lines of one kind as the caller, page by page (offset cursor, stable order). */
   async listRecords(kind: AiRecordKind, q: string | undefined, cursor: number, limit: number | undefined): Promise<AiRecordList> {
-    await this.gate();
+    await this.gate(kind);
     const cap = await this.maxRecords();
     const take = Math.max(1, Math.min(limit ?? cap, cap));
     const skip = Math.max(0, cursor);
@@ -121,12 +225,18 @@ export class AiReaderService {
       : kind === "company" ? await this.listCompanies(pat, take, skip)
       : await this.listWarehouseItems(pat, take, skip);
     const next = skip + items.length < total ? skip + items.length : null;
-    return { kind, items, total, next_cursor: next, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { kind, q: q ?? null, cursor: skip, limit: take };
+    return {
+      kind, items, total, next_cursor: next, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_list_total", value: total, filters, record_count: total, drilldown: "/ai/records/list" }),
+      query_plan: buildQueryPlan(platform, { intent: `list ${kind}`, metric: "ai.record_list_total", entities: [kind], filters, limit: take, estimated_rows: total }),
+    };
   }
 
   /** Opens several records at once (at most the cap): hidden or missing ids are silently omitted, never revealed. */
   async openRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordOpenResult> {
-    await this.gate();
+    for (const kind of new Set(items.map((it) => it.kind))) await this.gate(kind);
     const cap = await this.maxRecords();
     if (items.length > cap) {
       throw problems.validation([{ path: "/items", code: "too_long", message: `At most ${cap} records per call.` }], `One call opens at most ${cap} records.`);
@@ -136,13 +246,36 @@ export class AiReaderService {
       const view = await this.tryReadRecord(it.kind, it.id);
       if (view) records.push(view);
     }
-    return { records, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { requested: items.length };
+    return {
+      records, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_open_count", value: records.length, filters, record_count: records.length, drilldown: "/ai/records/open" }),
+      query_plan: buildQueryPlan(platform, { intent: "open records", metric: "ai.record_open_count", entities: [...new Set(items.map((it) => it.kind))], filters, limit: cap, estimated_rows: items.length }),
+    };
+  }
+
+  /** Re-reads candidate ids as the caller and returns only the visible ones (context/selection verification,
+   *  QAL-03): a hidden, forged or missing id is silently omitted, so existence is never leaked and a forged
+   *  context can never widen what the ask may read. Scope gates still refuse per kind. */
+  async visibleRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordView[]> {
+    const out: AiRecordView[] = [];
+    const seen = new Set<string>();
+    for (const it of items) {
+      const key = `${it.kind}:${it.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const view = await this.tryReadRecord(it.kind, it.id);
+      if (view) out.push(view);
+    }
+    return out;
   }
 
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
-  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined): Promise<{ records: AiRecordView[]; max_records: number }> {
-    await this.gate();
-    const cap = await this.maxRecords();
+  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined, capOverride?: number): Promise<{ records: AiRecordView[]; max_records: number }> {
+    // ISO-DEEP-E-PROB-11: one effective cap (the smaller of reader and ask caps), computed once by the caller.
+    const readerCap = await this.maxRecords();
+    const cap = capOverride && capOverride > 0 ? Math.min(readerCap, capOverride) : readerCap;
     if (anchors && anchors.length) {
       if (anchors.length > cap) {
         throw problems.validation([{ path: "/records", code: "too_long", message: `At most ${cap} records per call.` }], `One call reads at most ${cap} records.`);
@@ -156,12 +289,13 @@ export class AiReaderService {
     }
     const records: AiRecordView[] = [];
     // The question's significant words (4+ letters, at most 5) are the text filter; a record matching any word is a candidate.
-    const words = (q ?? "").split(/[^A-Za-z0-9]+/).filter((w) => w.length >= 4).slice(0, 5);
+    const words = (q ?? "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).slice(0, 5);
     if (words.length) {
       const share = Math.max(1, Math.floor(cap / AI_RECORD_KINDS.length));
       const seen = new Set<string>();
       for (const kind of AI_RECORD_KINDS) {
         if (records.length >= cap) break;
+        if (!(await this.canRead(kind))) continue;
         for (const w of words) {
           if (records.length >= cap) break;
           const page = await this.listRecords(kind, w, 0, share);
@@ -179,7 +313,7 @@ export class AiReaderService {
 
   /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */
   async aggregateRecords(kind: AiRecordKind, q: string | undefined): Promise<AiRecordAggregate> {
-    await this.gate();
+    await this.gate(kind);
     const cap = await this.maxRecords();
     const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
     const total =
@@ -188,7 +322,13 @@ export class AiReaderService {
       : kind === "document" ? await this.countDocuments(pat)
       : kind === "company" ? await this.countCompanies(pat)
       : await this.countWarehouseItems(pat);
-    return { kind, total, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { kind, q: q ?? null };
+    return {
+      kind, total, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_count", value: total, filters, record_count: total, drilldown: "/ai/records/aggregate" }),
+      query_plan: buildQueryPlan(platform, { intent: `count ${kind}`, metric: "ai.record_count", entities: [kind], filters, limit: cap, estimated_rows: total }),
+    };
   }
 
   /** Fixed columns become fields only while their code is not masked; a masked code never appears. */
@@ -219,7 +359,7 @@ export class AiReaderService {
              r.source, r.updated_at, r.data
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
-      LEFT JOIN "Region" rg ON rg.id = r.region_id
+      LEFT JOIN regions rg ON rg.id = r.region_id
       WHERE r.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) return null;
@@ -248,7 +388,7 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      LEFT JOIN "Region" rg ON rg.id = t.region_id
+      LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
       WHERE t.id = ${id}::uuid`);
     const r = rows[0];
@@ -353,7 +493,7 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
       FROM register_records r
-      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countRegisterRecords(pat) };
@@ -362,7 +502,7 @@ export class AiReaderService {
   private async countRegisterRecords(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records r
-      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 

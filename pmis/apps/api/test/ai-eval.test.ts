@@ -51,7 +51,7 @@ describe('the AI evaluation set', () => {
   });
 
   it('every shipped case passes through the streaming client against the fake model', async () => {
-    const p: AiProviderCfg = { endpoint_url: url, models: ['eval-model'], default_model: 'eval-model', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: url, models: ['eval-model'], default_model: 'eval-model', timeout_ms: 30000, embeddings_model: '' };
     const results = await runEvalCases(fixture.cases, (_feature, prompt) => callModel('local', p, 'eval-model', null, prompt).then((r) => r.text));
     expect(results.map((r) => r.id)).toEqual(fixture.cases.map((c) => c.id));
     for (const r of results) expect(r.failures, `${r.id}: ${r.failures.join('; ')}`).toEqual([]);
