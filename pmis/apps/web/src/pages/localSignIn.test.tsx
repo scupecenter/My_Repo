@@ -893,7 +893,7 @@ describe('hybrid mode list', () => {
       'GET /knowledge-base/governance/citable', 'GET /knowledge-base/governance/deindex', 'PUT /knowledge-base/articles/:id/governance',
       'GET /settings/knowledge-governance', 'PUT /settings/knowledge-governance', 'GET /settings/knowledge-base',
       'PUT /settings/knowledge-base', 'GET /settings/daily-plan', 'PUT /settings/daily-plan',
-      'GET /absences', 'POST /absences', 'GET /absences/:id',
+      'GET /absences', 'GET /absences/assignment-warning', 'POST /absences', 'GET /absences/:id',
       'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts',
       'GET /reassignments/eligible-users', 'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf',
       'GET /staff-registry', 'POST /staff-registry', 'GET /staff-registry/visibility',
