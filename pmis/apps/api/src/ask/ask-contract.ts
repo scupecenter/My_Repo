@@ -80,3 +80,100 @@ export function askAuditContext(
 ): Record<string, unknown> {
   return caps.audit_all ? { door, engine, ...extra } : { door, engine };
 }
+
+/**
+ * Project scope (PMO39): a question may name one project
+ * (`context.project_id` on POST /ask and POST /ai/ask, `project_id` on
+ * POST /connect/ask/questions). The scope is enforced on the server on
+ * every door, never by the screen: the caller must be a member of that
+ * project (project_members) or a System Admin, and only records whose
+ * site belongs to that project may be read, cited or counted. Global
+ * master records (companies, warehouse items, people, contractors,
+ * knowledge) belong to no project, so under a project scope they are
+ * excluded fail-closed; the deterministic portfolio engines (KPI,
+ * counts, checks, views) never run under a project scope at all.
+ */
+export interface AskProjectScopedRecord { kind: string; id: string }
+
+/** Record kind -> the one source table that ties it to a site/project. Kinds absent here have no project and never pass a project scope. */
+export const ASK_PROJECT_RECORD_SOURCES: Record<string, string> = {
+  sites: 'site',
+  registers: 'register', risks: 'register', issues: 'register', invoices: 'register',
+  meetings: 'register', linked: 'register', 'register-record': 'register',
+  documents: 'document', document: 'document',
+  tasks: 'task', task: 'task',
+  snags: 'snag',
+};
+
+/** The one membership refusal, identical on every door. */
+export function assertAskProjectMember(ok: boolean): void {
+  if (!ok) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: 'Ask project scope needs membership in that project.',
+    });
+  }
+}
+
+/** Keep only the records proven inside the project (`source:id` keys from askProjectScopeQuery). */
+export function filterToAskProjectScope<T extends AskProjectScopedRecord>(
+  records: readonly T[],
+  inProject: ReadonlySet<string>,
+): T[] {
+  return records.filter((r) => {
+    const source = ASK_PROJECT_RECORD_SOURCES[r.kind];
+    return source !== undefined && inProject.has(`${source}:${r.id}`);
+  });
+}
+
+/** Membership probe: the project exists and the caller is a System Admin or a project member. */
+export function askProjectMemberQuery(projectId: string): { text: string; values: unknown[] } {
+  return {
+    text: `SELECT EXISTS (
+             SELECT 1 FROM projects p
+             WHERE p.id = $1::uuid
+               AND (public.app_actor_is_system_admin()
+                    OR EXISTS (SELECT 1 FROM project_members pm
+                               WHERE pm.project_id = p.id AND pm.user_id = public.app_actor()))
+           ) AS ok`,
+    values: [projectId],
+  };
+}
+
+/**
+ * Which of the given record ids belong to the project, as `source:id`
+ * keys. A record reaches the answer only through its site's project;
+ * register records answer to both their row id and their entity id
+ * (the meetings group names the entity). Row security still applies
+ * beneath: this only narrows what the caller could already read.
+ */
+export function askProjectScopeQuery(
+  projectId: string,
+  ids: readonly string[],
+): { text: string; values: unknown[] } {
+  return {
+    text: `SELECT 'site:' || s.id::text AS k FROM sites s
+             WHERE s.project_id = $1::uuid AND s.id::text = ANY($2::text[])
+           UNION
+           SELECT 'register:' || r.id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             WHERE s.project_id = $1::uuid AND r.id::text = ANY($2::text[])
+           UNION
+           SELECT 'register:' || r.entity_id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             WHERE s.project_id = $1::uuid AND r.entity_id::text = ANY($2::text[])
+           UNION
+           SELECT 'document:' || f.id::text FROM document_files f
+             JOIN document_slots sl ON sl.id = f.slot_id
+             JOIN sites s ON s.id = sl.site_id
+             WHERE s.project_id = $1::uuid AND f.id::text = ANY($2::text[])
+           UNION
+           SELECT 'task:' || t.id::text FROM task_instances t
+             JOIN sites s ON s.id = t.site_id
+             WHERE s.project_id = $1::uuid AND t.id::text = ANY($2::text[])
+           UNION
+           SELECT 'snag:' || sg.id::text FROM snags sg
+             JOIN sites s ON s.id = sg.site_id
+             WHERE s.project_id = $1::uuid AND sg.id::text = ANY($2::text[])`,
+    values: [projectId, [...ids]],
+  };
+}

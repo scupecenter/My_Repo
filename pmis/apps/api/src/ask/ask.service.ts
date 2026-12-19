@@ -15,7 +15,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps } from './ask-contract';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -49,6 +49,7 @@ const askContextSchema = z.object({
   filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
   period: z.string().max(60).optional(),
   locale: z.string().max(10).optional(),
+  project_id: z.string().uuid().optional(),
 }).strict();
 const askStateSchema = z.object({
   engine: z.string().min(1).max(40),
@@ -204,14 +205,29 @@ export class AskService extends DoorService {
    * selected/context records when given. A record the search cannot see is
    * not read and can never be cited.
    */
-  private async ai(auth: AuthContext): Promise<AiInterface | null> {
+  /** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403. */
+  private async assertProjectScope(projectId: string): Promise<void> {
+    const q = askProjectMemberQuery(projectId);
+    const rows = await this.db.tx.$queryRawUnsafe<{ ok: boolean }[]>(q.text, ...q.values);
+    assertAskProjectMember(rows[0]?.ok === true);
+  }
+
+  /** PMO39: the `source:id` keys of these records that belong to the project. */
+  private async projectRecordKeys(projectId: string, records: { kind: string; id: string }[]): Promise<Set<string>> {
+    if (!records.length) return new Set();
+    const q = askProjectScopeQuery(projectId, records.map((r) => r.id));
+    const rows = await this.db.tx.$queryRawUnsafe<{ k: string }[]>(q.text, ...q.values);
+    return new Set(rows.map((r) => r.k));
+  }
+
+  private async ai(auth: AuthContext, projectId?: string): Promise<AiInterface | null> {
     return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
       const r = await this.search.search(auth, { q: terms, limit: String(cap) } as Query);
       const wanted = new Set((anchors ?? []).map((a) => a.id));
-      const records = r.groups.flatMap((g) =>
+      const found = r.groups.flatMap((g) =>
         g.items
           .filter((h) => wanted.size === 0 || wanted.has(h.id) || [...wanted].some((id) => h.href.includes(id)))
           .map((h) => ({
@@ -223,7 +239,12 @@ export class AskService extends DoorService {
               { code: 'href', value: h.href },
             ],
           })),
-      ).slice(0, cap);
+      );
+      // PMO39: under a project scope only that project's records are read;
+      // global kinds and other projects' records never reach the prompt.
+      const records = (projectId
+        ? filterToAskProjectScope(found, await this.projectRecordKeys(projectId, found))
+        : found).slice(0, cap);
       return { records, max_records: cap };
     });
   }
@@ -514,7 +535,9 @@ export class AskService extends DoorService {
       };
     }
     // Anchored ("Ask about this record") and surface questions take the one answer path below.
-    if (anchors?.length && !confirmed) {
+    // PMO39: a project-scoped question takes it too - the deterministic
+    // portfolio engines never answer across projects under a scope.
+    if ((anchors?.length || ctx?.project_id) && !confirmed) {
       const a = await this.answerQuestion(auth, { question, records: anchors, context: ctx, history }, f);
       return {
         engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
@@ -707,11 +730,13 @@ export class AskService extends DoorService {
       daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
     };
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const projectId = input.context?.project_id;
     const audit = async (engine: string, sources: number) => {
-      await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources }), auth.user.id);
+      await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources, ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
+    if (projectId) await this.assertProjectScope(projectId);
     const intent = resolveAsk(question);
-    if (!input.records?.length && intent.engine !== 'none') {
+    if (!projectId && !input.records?.length && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
       const links = ((out.links as { href: string }[] | undefined) ?? []).map((l) => ({ entity: 'screen', id: l.href, display: l.href, href: l.href }));
       const sample = ((out.count as { sample?: { title: string; href: string }[] } | undefined)?.sample ?? []).map((s) => ({ entity: 'site', id: s.href, display: s.title, href: s.href }));
@@ -720,7 +745,7 @@ export class AskService extends DoorService {
       await audit(intent.engine, sources.length);
       return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
     }
-    const ai = await this.ai(auth);
+    const ai = await this.ai(auth, projectId);
     if (!ai) {
       const text = lang === 'ar'
         ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
@@ -1062,7 +1087,7 @@ export class AskService extends DoorService {
    */
   async answerConnectThread(
     auth: AuthContext,
-    body: { thread_id: string; question: string },
+    body: { thread_id: string; question: string; project_id?: string },
   ): Promise<{ written: boolean; reason?: string; id?: string }> {
     const threadId = z.string().uuid().parse(body.thread_id);
     const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
@@ -1079,7 +1104,7 @@ export class AskService extends DoorService {
     }));
     const answer = await this.answerQuestion(auth, {
       question,
-      context: { surface: 'connect', screen: 'connect/ask' },
+      context: { surface: 'connect', screen: 'connect/ask', ...(body.project_id ? { project_id: z.string().uuid().parse(body.project_id) } : {}) },
       history,
     });
     const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(

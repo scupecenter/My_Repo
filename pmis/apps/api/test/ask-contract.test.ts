@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASK_DOORS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps,
+  ASK_DOORS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskEnabled, assertAskProjectMember,
+  assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps,
 } from '../src/ask/ask-contract';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 
@@ -66,5 +67,50 @@ describe('the Connect Ask door spends the shared daily allowance', () => {
     expect(audits).toHaveLength(1);
     const values = (audits[0] as { values: unknown[] }).values;
     expect(JSON.parse(String(values[0]))).toEqual({ door: 'connect-ask', engine: 'connect', question: 'Where is site X?' });
+  });
+});
+
+describe('PMO39: Ask project scope, one rule on every door', () => {
+  it('membership refusal is the same 403; members and admins pass', () => {
+    expect(() => assertAskProjectMember(false))
+      .toThrowError(expect.objectContaining({ code: 'action_forbidden' }));
+    expect(() => assertAskProjectMember(true)).not.toThrow();
+    const q = askProjectMemberQuery('11111111-1111-4111-8111-111111111111');
+    expect(q.text).toContain('project_members');
+    expect(q.text).toContain('app_actor_is_system_admin()');
+    expect(q.values).toEqual(['11111111-1111-4111-8111-111111111111']);
+  });
+
+  it('only records proven inside the project pass; global kinds never do', () => {
+    const records = [
+      { kind: 'sites', id: 's1' },
+      { kind: 'registers', id: 'r1' },
+      { kind: 'meetings', id: 'e1' },
+      { kind: 'register-record', id: 'r2' },
+      { kind: 'document', id: 'd1' },
+      { kind: 'task', id: 't1' },
+      { kind: 'snags', id: 'g1' },
+      { kind: 'company', id: 'c1' },
+      { kind: 'warehouse-item', id: 'w1' },
+      { kind: 'people', id: 'u1' },
+      { kind: 'sites', id: 's-other-project' },
+    ];
+    const inProject = new Set([
+      'site:s1', 'register:r1', 'register:e1', 'register:r2',
+      'document:d1', 'task:t1', 'snag:g1',
+      // even a proven key cannot admit a global kind
+      'company:c1', 'warehouse-item:w1', 'people:u1',
+    ]);
+    expect(filterToAskProjectScope(records, inProject).map((r) => r.id))
+      .toEqual(['s1', 'r1', 'e1', 'r2', 'd1', 't1', 'g1']);
+  });
+
+  it('the scope query ties every source to the site project and binds its values', () => {
+    const q = askProjectScopeQuery('11111111-1111-4111-8111-111111111111', ['a', 'b']);
+    for (const src of ['sites', 'register_records', 'document_files', 'task_instances', 'snags']) {
+      expect(q.text).toContain(src);
+    }
+    expect(q.text.match(/project_id = \$1::uuid/g)).toHaveLength(6);
+    expect(q.values).toEqual(['11111111-1111-4111-8111-111111111111', ['a', 'b']]);
   });
 });
