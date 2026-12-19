@@ -40,9 +40,12 @@ BEGIN
   RETURN jsonb_build_object('ok', coalesce(p_ok, false));
 END $$;
 
--- PLAN14-10 activation gate state: the latest connection-test outcome for one provider, stale
--- ('none') once the key was replaced or cleared after that test, so a failed test never activates
--- and an external provider activates only on a current successful test (API side enforces).
+-- PLAN14-10 activation gate state: the latest connection-test outcome for one provider. A
+-- successful test goes stale ('none') once the key was replaced or cleared or the AI config was
+-- saved after that test (endpoint, model or any other setting may have moved), so an external
+-- provider activates only on a current successful test of the saved endpoint, model and sealed
+-- key. A failed test stays 'failed' through key and config changes until a fresh test passes,
+-- so a failure can never be laundered into an activation (API side enforces).
 CREATE OR REPLACE FUNCTION ai_connection_test_state(p_provider text) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v_test_id bigint; v_ok boolean; v_key_id bigint;
@@ -57,9 +60,11 @@ BEGIN
    WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' AND after->>'provider' = p_provider
    ORDER BY id DESC LIMIT 1;
   IF v_test_id IS NULL THEN RETURN 'none'; END IF;
+  IF NOT v_ok THEN RETURN 'failed'; END IF;
   SELECT max(id) INTO v_key_id FROM public.audit_log
-   WHERE entity_id = 'ai.config' AND action IN ('ai_key_update', 'ai_key_clear')
-     AND after->>'provider' = p_provider;
+   WHERE entity_id = 'ai.config'
+     AND (action = 'ai_config_update'
+          OR (action IN ('ai_key_update', 'ai_key_clear') AND after->>'provider' = p_provider));
   IF v_key_id IS NOT NULL AND v_key_id > v_test_id THEN RETURN 'none'; END IF;
   RETURN CASE WHEN v_ok THEN 'ok' ELSE 'failed' END;
 END $$;

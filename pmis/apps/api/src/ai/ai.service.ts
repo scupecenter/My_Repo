@@ -314,7 +314,14 @@ export class AiService {
       const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${body.provider}::text) AS r`);
       if (state === "failed")
         throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${body.provider} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
-      if (body.provider === "external" && state !== "ok")
+      // The test state judges the saved config: an endpoint/model change riding in this same
+      // activating save was never tested, so it cannot ride a successful test of the old one.
+      const curP = cur.providers?.[body.provider];
+      const candP = body.providers[body.provider];
+      const candidateChanged = !curP || candP.endpoint_url !== curP.endpoint_url
+        || providerModel(candP) !== providerModel(curP)
+        || (candP.embeddings_model ?? curP.embeddings_model ?? "") !== (curP.embeddings_model ?? "");
+      if (body.provider === "external" && (state !== "ok" || candidateChanged))
         throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection)." });
     }
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the

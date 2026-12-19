@@ -232,6 +232,13 @@ describe('clear key and audited connection test (9981)', () => {
     await new Promise((r) => fake.close(r));
     // Restore the plain CFG for the suites below (already on, same provider: no new activation).
     expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // The successful test is stale once the config was saved after it (the activation save and
+    // the restore above), so it can no longer carry an external activation.
+    await db.query('BEGIN');
+    await beginAs(db, admin.user.id);
+    const stale = await db.query(`SELECT ai_connection_test_state('local') AS s`);
+    await db.query('ROLLBACK');
+    expect(stale.rows[0]?.s).toBe('none');
   });
 
   it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
