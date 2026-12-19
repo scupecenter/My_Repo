@@ -296,7 +296,6 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
     let started = 0;
-    const all = await this.deliveries();
     for (const s of due) {
       const gos: (() => void)[] = [];
       try {
@@ -307,6 +306,9 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             if (lock[0]?.on) return false;
             // no session: the worker and the start path read only the user id of the actor
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            // FT-16: the delivery list is read inside the owner's transaction (app_actor = the owner);
+            // outside it there is no actor and the read would silently return no deliveries.
+            const all = await this.deliveries();
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
               // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
