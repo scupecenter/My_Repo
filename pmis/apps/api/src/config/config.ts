@@ -98,6 +98,8 @@ export interface MailConfig {
   fromAddress: string;
   fromHeader: string;
   rejectUnauthorized: boolean;
+  /** Explicit admin consent (Settings allow_plain_auth) to send AUTH over an unencrypted tls:'none' connection; without it mail fails closed. */
+  allowPlainAuth?: boolean;
   caFile?: string;
   timeoutMs: number;
   heloName: string;

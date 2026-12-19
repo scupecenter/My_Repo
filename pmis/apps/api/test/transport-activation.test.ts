@@ -115,6 +115,26 @@ describe('transport activation from Settings (12412)', () => {
     expect(fake.received).toHaveLength(receivedBeforeOff);
   });
 
+  it('SMTP plain auth: tls none with a username fails closed without allow_plain_auth consent', async () => {
+    const cur = await admin.api.call('get', '/admin/mail/transport');
+    const saved = await admin.api.call('put', '/admin/mail/transport', {
+      enabled: true, reason: 'plain auth without consent must stay off', secret: 'settings-secret-Pass-1',
+      version: cur.body.version,
+      config: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'pmis@sham.test', username: 'settings-relay' },
+    });
+    expect(saved.status).toBe(200);
+    const receivedBefore = fake.received.length;
+    expect((await admin.api.call('get', '/admin/mail/status')).body)
+      .toMatchObject({ enabled: false, state: 'disabled', settings: null });
+    expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
+    expect(fake.received).toHaveLength(receivedBefore);
+    const deleted = await admin.api.call('put', '/admin/mail/transport', {
+      enabled: false, clear_secret: true, reason: 'delete plain-auth probe settings', version: saved.body.version, config: {},
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ enabled: false, has_secret: false, config: {} });
+  });
+
   it('VAPID: entered and switched on in Settings, browsers subscribe; off again refuses', async () => {
     expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
 

@@ -28,6 +28,7 @@ export function EmailChannelSettings() {
   const [password, setPassword] = useState('');
   const [from, setFrom] = useState('');
   const [verifyCert, setVerifyCert] = useState(true);
+  const [allowPlainAuth, setAllowPlainAuth] = useState(false);
   const [checked, setChecked] = useState(false);
   const [seeded, setSeeded] = useState(false);
   const [enabled, setEnabled] = useState(false);
@@ -40,6 +41,7 @@ export function EmailChannelSettings() {
     setSeeded(true);
     setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
     setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
+    setAllowPlainAuth(c.allow_plain_auth === true);
     setEnabled(stored.data.enabled);
   } else if (!seeded && s) {
     setSeeded(true);
@@ -121,6 +123,12 @@ export function EmailChannelSettings() {
           <input type="checkbox" data-testid="emailchan-verify-cert" checked={verifyCert} onChange={(e) => setVerifyCert(e.target.checked)} />
           {t('emailchan.verify_cert')}
         </label>
+        {tls === 'none' && username.trim() && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="emailchan-allow-plain-auth" checked={allowPlainAuth} onChange={(e) => setAllowPlainAuth(e.target.checked)} />
+            {t('emailchan.allow_plain_auth')}
+          </label>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="emailchan-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t('emailchan.enabled')}
@@ -139,6 +147,7 @@ export function EmailChannelSettings() {
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
               ...(password ? { secret: password } : {}),
               config: { host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
+                allow_plain_auth: tls === 'none' && allowPlainAuth,
                 ...(username.trim() ? { username: username.trim() } : {}) } },
             { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
               onError: (err) => toast(errText(err, t)) })}>
@@ -152,7 +161,7 @@ export function EmailChannelSettings() {
               { enabled: false, reason: reason.trim(), version: stored.data?.version, clear_secret: true, config: {} },
               { onSuccess: () => {
                   setHost(''); setPort(''); setTls('starttls'); setUsername(''); setPassword(''); setFrom('');
-                  setVerifyCert(true); setEnabled(false); setClearSecret(false); setChecked(false);
+                  setVerifyCert(true); setAllowPlainAuth(false); setEnabled(false); setClearSecret(false); setChecked(false);
                   toast(t('emailchan.deleted'));
                 },
                 onError: (err) => toast(errText(err, t)) });

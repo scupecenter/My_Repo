@@ -4262,6 +4262,7 @@
     "auth_yes": "Username and password set",
     "auth_no": "No authentication",
     "verify_cert": "Verify the server certificate",
+    "allow_plain_auth": "Allow sending the username and password unencrypted (TLS none)",
     "yes": "Yes",
     "no": "No",
     "unconfigured": "SMTP is not switched on yet. Enter the values below, switch them on and save; the channel activates at once.",

@@ -16800,7 +16800,7 @@ paths:
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback.
+      description: 0.15.12412. The secret is sealed write-only; clear_secret removes it. Saving with enabled=true activates at once; switching off or clearing the secret fails closed; the server environment is never a fallback. With tls none and a username, config.allow_plain_auth must be true (the admin's explicit consent in Settings) or mail fails closed and the sealed password is never sent unencrypted.
       requestBody:
         required: true
         content:

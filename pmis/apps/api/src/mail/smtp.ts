@@ -225,6 +225,10 @@ const ehloCaps = (r: Reply): Set<string> => new Set(r.lines.slice(1).map((l) => 
 /** Sends one mail. Resolves with the Message-ID; rejects with SmtpError (`permanent` for a 5xx refusal, which is not retried). */
 export async function smtpSend(cfg: MailConfig, m: OutgoingMail): Promise<{ messageId: string }> {
   if (!cfg.enabled) throw new SmtpError('SMTP is not configured', null, true);
+  // Defence in depth: AUTH PLAIN/LOGIN over tls 'none' only with the admin's explicit allow_plain_auth consent.
+  if (cfg.tls === 'none' && cfg.user && cfg.pass !== undefined && !cfg.allowPlainAuth) {
+    throw new SmtpError('SMTP authentication over an unencrypted connection needs allow_plain_auth consent in Settings > Alerts > Mail', null, true);
+  }
   const { data, messageId } = buildMessage(cfg, m);
   if (NO_BREAK.test(m.to) || !/^[^\s<>@]+@[^\s<>@]+$/.test(m.to)) throw new SmtpError('not a valid recipient', null, true);
   const ca = cfg.caFile ? readFileSync(cfg.caFile) : undefined;

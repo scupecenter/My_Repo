@@ -91,10 +91,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!host || !port || !tls || !from) { this.lastEnabled = false; return DISABLED_MAIL; }
     const user = typeof c.username === 'string' && c.username !== '' ? c.username : undefined;
     if (user && !rt.secret) { this.lastEnabled = false; return DISABLED_MAIL; }
+    // The sealed password never crosses an unencrypted connection without the admin's explicit
+    // allow_plain_auth consent in Settings: tls 'none' with a username and no consent fails closed.
+    if (user && tls === 'none' && c.allow_plain_auth !== true) { this.lastEnabled = false; return DISABLED_MAIL; }
     this.lastEnabled = true;
     return {
       enabled: true, host, port, tls, user, pass: user ? (rt.secret ?? undefined) : undefined,
       fromAddress: from, fromHeader: from, rejectUnauthorized: c.verify_certificate !== false,
+      allowPlainAuth: c.allow_plain_auth === true,
       timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
       heloName: typeof c.helo_name === 'string' && c.helo_name !== '' ? c.helo_name : 'sham.localdomain',
     };
