@@ -35,14 +35,13 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
   const [to, setTo] = useState<UserPickerItem[]>([]);
   const [scope, setScope] = useState<'full' | 'partial'>('partial');
   const [rights, setRights] = useState<DelegableRight[]>([]);
-  const [mods, setMods] = useState<string[]>([]);
   const [from, setFrom] = useState('2026-10-25');
   const [until, setUntil] = useState('');
   const self = kind === 'user' && to[0]?.id === me.data?.user.id;
   const bad = (kind === 'user' ? !to.length : !targetId) || self || (reg !== 'all' && !reg.length) || (scope === 'partial' && !rights.length) || !from || (!!until && until < from);
   return (
     <FormDialog open onClose={onClose} wide testid="delegation-dialog" title={t('deleg.grant')} disabled={bad} busy={create.isPending} error={create.isError ? errText(create.error, t) : null}
-      onSubmit={(reason) => create.mutate({ target_kind: kind, target_id: kind === 'user' ? to[0].id : targetId, region_codes: reg === 'all' ? [] : reg, module_codes: scope === 'full' ? mods : [], allow_redelegate: redeleg, scope, ...(scope === 'partial' ? { rights } : {}), valid_from: `${from}T00:00:00Z`, valid_to: until ? `${until}T23:59:59Z` : null, reason }, { onSuccess: () => { toast(t('deleg.saved')); onClose(); } })}>
+      onSubmit={(reason) => create.mutate({ target_kind: kind, target_id: kind === 'user' ? to[0].id : targetId, region_codes: reg === 'all' ? [] : reg, module_codes: [], allow_redelegate: redeleg, scope, ...(scope === 'partial' ? { rights } : {}), valid_from: `${from}T00:00:00Z`, valid_to: until ? `${until}T23:59:59Z` : null, reason }, { onSuccess: () => { toast(t('deleg.saved')); onClose(); } })}>
       <div className="flex gap-3 text-sm" data-testid="deleg-kind">
         {(['user', 'role', 'group'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="radio" name="deleg-kind" data-testid={`deleg-kind-${k}`} checked={kind === k} onChange={() => { setKind(k); setTargetId(''); }} />{t(`deleg.kind_${k}`)}</label>)}
       </div>
@@ -104,7 +103,7 @@ export function Delegation() {
             <tr key={d.id} className="border-b border-line" data-testid={`deleg-row-${key(d)}`}>
               <td className="p-2">{d.to_user ? <PersonTag name={d.to_user.display_name} employeeId={d.to_user.employee_id} /> : <span className="chip bg-card2">{t(`deleg.kind_${d.target_kind}`)}: {d.target?.label}</span>}</td>
               <td className="p-2">{d.scope === 'full' ? t('deleg.scope_full') : (d.rights ?? []).map((r) => t(`right.${r}`)).join(', ')}
-                <div className="text-xs text-mute" data-testid={`deleg-scope-${key(d)}`}>{d.region_codes?.length ? t('deleg.n_regions', { count: d.region_codes.length }) : t('deleg.all_regions')}{d.module_codes?.length ? ` · ${d.module_codes.join(', ')}` : ''}{d.allow_redelegate ? ` · ${t('deleg.redelegate_on')}` : ''}</div></td>
+                <div className="text-xs text-mute" data-testid={`deleg-scope-${key(d)}`}>{d.region_codes?.length ? t('deleg.n_regions', { count: d.region_codes.length }) : t('deleg.all_regions')}{d.allow_redelegate ? ` · ${t('deleg.redelegate_on')}` : ''}</div></td>
               <td className="mono p-2 text-xs">{d.valid_from.slice(0, 10)} → {d.valid_to ? d.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
               <td className="p-2"><span className={`chip ${TONE[d.state]}`}>{t(`deleg.state_${d.state}`)}</span></td>
               <td className="p-2 text-mute">{d.reason}</td>
