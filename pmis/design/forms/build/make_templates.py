@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds templates/GSDN_CW_*.tpl.html from the owner's approved forms in source/.
+"""Builds templates/PMIS_CW_*.tpl.html from the owner's approved forms in source/.
 Head (CSS, fonts, logo) is copied verbatim; the body inputs are replaced in document order
 by placeholders; item tables become repeating blocks. Re-run after any change to a source form.
 Usage: python3 -I build/make_templates.py   (from pmis/design/forms)"""
@@ -37,7 +37,7 @@ table.t tr, table.kv tr, .sig td{ break-inside:avoid; page-break-inside:avoid; }
 def foot(label):
     return ""
 
-LABELS = {'DN':'GSDN CW DN','RN':'GSDN CW RN','PAC':'GSDN CW PAC','FAC':'GSDN CW FAC'}
+LABELS = {'DN':'PMIS CW DN','RN':'PMIS CW RN','PAC':'PMIS CW PAC','FAC':'PMIS CW FAC'}
 def V(x): return ('v', x)
 SIG = ('blank',)
 def CB(x): return ('cb', x)
@@ -95,7 +95,7 @@ REG_PAC = ['Tripoli', 'Middle', 'Zawia', 'WM', 'Sebha', 'Benghazi', 'GM']      #
 region_cbs = [CB('site.region_is.' + c) for c in REG]
 
 def split_src(name):
-    s = (SRC / ('GSDN_CW_%s.html' % name)).read_text(encoding='utf-8')
+    s = (SRC / ('PMIS_CW_%s.html' % name)).read_text(encoding='utf-8')
     head, body = s.split('</head>', 1)
     body = body.split('<body>', 1)[1].rsplit('</body>', 1)[0]
     return head, body
@@ -103,7 +103,7 @@ def split_src(name):
 def write(name, head, body):
     html = head + OVERRIDES.replace('%%LABEL%%', LABELS[name]) + '</head>\n<body>\n' + body.strip() + '\n</body>\n</html>\n'
     html = html.replace('<title>', '<title>', 1)
-    (OUT / ('GSDN_CW_%s.tpl.html' % name)).write_text(html, encoding='utf-8')
+    (OUT / ('PMIS_CW_%s.tpl.html' % name)).write_text(html, encoding='utf-8')
     print(name, len(html))
 
 def cut(s, a, b=None):
@@ -151,7 +151,7 @@ def build_move(name, ref_label):
     tail = fill_all(tail, tq)
     # keep remarks+signatures together
     tail = '<div class="keep">' + tail + '</div>'
-    body = pre + sec2 + tail + foot('GSDN CW &middot; %s' % name)
+    body = pre + sec2 + tail + foot('PMIS CW &middot; %s' % name)
     # sheet wrapper: pre starts with <div class="sheet">; close it
     body += '</div>'
     write(name, head, body)
@@ -190,7 +190,7 @@ def build_pac():
       '{{#each boq}}<tr><td class="c">{{no}}</td><td>{{item_code}}</td><td>{{description}}</td><td class="c">{{uom}}</td><td class="c">{{qty}}</td><td>{{remark}}</td></tr>{{/each}}'
       '{{#each blank_rows}}<tr class="blank"><td class="c">{{no}}</td><td></td><td></td><td></td><td></td><td></td></tr>{{/each}}</tbody></table>')
     rem = '<div class="keep"><div style="margin-top:8px;font-size:11px"><b style="color:#005088">Remarks:</b></div><div class="fta v-box" style="min-height:120px" dir="auto">{{pac.final_remarks}}</div></div>'
-    body = a + chk + snag + boq + rem + foot('GSDN CW Acceptance &middot; PAC') + '</div>'
+    body = a + chk + snag + boq + rem + foot('PMIS CW Acceptance &middot; PAC') + '</div>'
     write('PAC', head, body)
 
 # ---------------------------------------------------------------- FAC
@@ -204,7 +204,7 @@ def build_fac():
          V('signatories.project_manager.name'), V('signatories.project_manager.date'), SIG]
     body = fill_all(body, q)
     i = body.index('<div class="keep">\n<div class="foot">')
-    body = body[:i] + foot('GSDN CW Acceptance &middot; FAC')
+    body = body[:i] + foot('PMIS CW Acceptance &middot; FAC')
     body = body.rstrip() + '</div>'
     write('FAC', head, body)
 
