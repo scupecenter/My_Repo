@@ -975,7 +975,7 @@ export class SitesService {
     return this.siteHealthWeightsDto(await this.siteHealthOne<Record<string, unknown>>(Prisma.sql`SELECT site_health_weights_json() AS r`));
   }
 
-  async saveSiteHealthWeights(b: { tasks: number; docs: number; snags: number; delay: number; reason: string }, version: number) {
+  async saveSiteHealthWeights(b: { tasks: number; docs: number; snags: number; delay: number; reason: string }, version: number | null) {
     return this.siteHealthWeightsDto(
       await this.siteHealthOne<Record<string, unknown>>(
         Prisma.sql`SELECT admin_save_site_health_weights(${b.tasks}::int, ${b.docs}::int, ${b.snags}::int, ${b.delay}::int, ${b.reason}::text, ${version}::int) AS r`,
