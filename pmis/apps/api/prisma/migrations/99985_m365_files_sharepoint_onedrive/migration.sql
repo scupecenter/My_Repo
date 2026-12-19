@@ -191,6 +191,19 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Explicit ENABLE/FORCE per table: the static RLS coverage guard reads literal ALTER TABLE
+-- statements (a bare EXECUTE-format loop marks ENABLE only). Idempotent; same end state as above.
+ALTER TABLE public.m365_file_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_file_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_file_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_file_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_connection_tests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_connection_tests FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_decision_queue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_decision_queue FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_oauth_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.m365_oauth_states FORCE ROW LEVEL SECURITY;
+
 -- Trigger: a new meeting decision queues a decision-document upload for every enabled
 -- SharePoint/OneDrive kind whose admin turned auto_link_decisions on. Off kinds queue nothing.
 CREATE OR REPLACE FUNCTION public.m365_decision_enqueue() RETURNS trigger
