@@ -24,7 +24,9 @@ type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null }
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string; filter?: string };
 
 /** Q1 / Q211 (contract 0.12.8): the legacy Master import runs (System Admin or a delegate of templates administer). */
-export const useMasterRuns = () => useQuery({ queryKey: ['master-runs'], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50 } }) });
+/** 12621: the mandatory PMO linkage of a reconciliation run. */
+export type PmoLinkage = { project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string };
+export const useMasterRuns = (projectRef?: string) => useQuery({ queryKey: ['master-runs', projectRef ?? ''], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50, ...(projectRef ? { project_ref: projectRef } : {}) } }) });
 export type MasterImportRunProgress = S['MasterImportRunProgress'];
 /** 0.14.6: how often an applied run whose batches are sent in the background is read again. */
 export const RUN_POLL = { ms: 3000 };
@@ -69,8 +71,8 @@ export const useMasterDiffs = (id: string | undefined, f: DiffFilters) =>
 
 export function useUploadLegacyMaster() {
   const qc = useQueryClient();
-  return useMutation<MasterImportRun, ApiError, File>({
-    mutationFn: (file) => { const fd = new FormData(); fd.append('file', file); return api.post('/master-import/runs', { body: fd }); },
+  return useMutation<MasterImportRun, ApiError, { file: File; linkage: PmoLinkage }>({
+    mutationFn: ({ file, linkage }) => { const fd = new FormData(); fd.append('file', file); for (const [k, v] of Object.entries(linkage)) fd.append(k, v); return api.post('/master-import/runs', { body: fd }); },
     onSuccess: (r) => { qc.setQueryData(['master-run', r.id], r); void qc.invalidateQueries({ queryKey: ['master-runs'] }); },
   });
 }
@@ -135,5 +137,14 @@ export function useDecideIntake() {
   return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
     mutationFn: (body) => api.post('/import-intake/decide', { body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
+  });
+}
+
+/** 12621: set or correct the mandatory PMO linkage of a run. */
+export function useSetRunLinkage() {
+  const qc = useQueryClient();
+  return useMutation<MasterImportRun, ApiError, { id: string; linkage: PmoLinkage }>({
+    mutationFn: ({ id, linkage }) => api.patch(`/master-import/runs/${id}/linkage`, { body: linkage }),
+    onSuccess: (r) => { qc.setQueryData(['master-run', r.id], r); void qc.invalidateQueries({ queryKey: ['master-runs'] }); },
   });
 }

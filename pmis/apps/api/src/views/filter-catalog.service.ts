@@ -553,6 +553,12 @@ export class FilterCatalogService {
         field('reason', 'Reason', 'السبب', 'text', Prisma.sql`d.reason`, undefined, g),
         field('resolution', 'Resolution', 'القرار', 'enum', Prisma.sql`d.resolution`, opts(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']), g),
         field('applicable', 'Can be applied', 'قابل للتطبيق', 'bool', Prisma.sql`d.applicable`, undefined, g),
+        // 12621: the mandatory PMO linkage of the run (master_reconciliation_runs), filterable on its diffs
+        field('project_ref', 'Project', 'المشروع', 'text', Prisma.sql`(SELECT r.project_ref FROM master_reconciliation_runs r WHERE r.id = d.run_id)`, undefined, g),
+        field('plan_item_ref', 'Plan item', 'بند الخطة', 'text', Prisma.sql`(SELECT r.plan_item_ref FROM master_reconciliation_runs r WHERE r.id = d.run_id)`, undefined, g),
+        field('pmo_request_ref', 'PMO request', 'طلب PMO', 'text', Prisma.sql`(SELECT r.pmo_request_ref FROM master_reconciliation_runs r WHERE r.id = d.run_id)`, undefined, g),
+        field('responsible_ref', 'Responsible', 'المسؤول', 'text', Prisma.sql`(SELECT r.responsible_ref FROM master_reconciliation_runs r WHERE r.id = d.run_id)`, undefined, g),
+        field('due_date', 'Due date', 'تاريخ الاستحقاق', 'date', Prisma.sql`(SELECT r.due_date FROM master_reconciliation_runs r WHERE r.id = d.run_id)`, undefined, g),
       ],
     };
   }
@@ -569,6 +575,13 @@ export class FilterCatalogService {
         field('weight', 'Weight', 'الوزن', 'number', Prisma.sql`c.weight::numeric`, undefined, g),
         field('has_value', 'Has a manual value', 'له قيمة يدوية', 'bool', Prisma.sql`EXISTS (SELECT 1 FROM ps_manual_values v WHERE v.item_code = c.item_code)`, undefined, g),
         field('has_plan', 'Has a plan', 'له خطة', 'bool', Prisma.sql`EXISTS (SELECT 1 FROM ps_manual_plans p WHERE p.item_code = c.item_code)`, undefined, g),
+        // 12621: the mandatory PMO linkage of the item's latest manual value, else its latest plan
+        // (the same one-record perspective as the plain linkage filters in ProjectStatusService.manualItems)
+        field('project_ref', 'Project', 'المشروع', 'text', Prisma.sql`COALESCE((SELECT v.project_ref FROM ps_manual_values v WHERE v.item_code = c.item_code ORDER BY v.version DESC LIMIT 1), (SELECT p.project_ref FROM ps_manual_plans p WHERE p.item_code = c.item_code ORDER BY p.version DESC LIMIT 1))`, undefined, g),
+        field('plan_item_ref', 'Plan item', 'بند الخطة', 'text', Prisma.sql`COALESCE((SELECT v.plan_item_ref FROM ps_manual_values v WHERE v.item_code = c.item_code ORDER BY v.version DESC LIMIT 1), (SELECT p.plan_item_ref FROM ps_manual_plans p WHERE p.item_code = c.item_code ORDER BY p.version DESC LIMIT 1))`, undefined, g),
+        field('pmo_request_ref', 'PMO request', 'طلب PMO', 'text', Prisma.sql`COALESCE((SELECT v.pmo_request_ref FROM ps_manual_values v WHERE v.item_code = c.item_code ORDER BY v.version DESC LIMIT 1), (SELECT p.pmo_request_ref FROM ps_manual_plans p WHERE p.item_code = c.item_code ORDER BY p.version DESC LIMIT 1))`, undefined, g),
+        field('responsible_ref', 'Responsible', 'المسؤول', 'text', Prisma.sql`COALESCE((SELECT v.responsible_ref FROM ps_manual_values v WHERE v.item_code = c.item_code ORDER BY v.version DESC LIMIT 1), (SELECT p.responsible_ref FROM ps_manual_plans p WHERE p.item_code = c.item_code ORDER BY p.version DESC LIMIT 1))`, undefined, g),
+        field('due_date', 'Due date', 'تاريخ الاستحقاق', 'date', Prisma.sql`COALESCE((SELECT v.due_date FROM ps_manual_values v WHERE v.item_code = c.item_code ORDER BY v.version DESC LIMIT 1), (SELECT p.due_date FROM ps_manual_plans p WHERE p.item_code = c.item_code ORDER BY p.version DESC LIMIT 1))`, undefined, g),
       ],
     };
   }

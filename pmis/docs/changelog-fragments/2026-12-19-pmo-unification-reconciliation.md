@@ -1,1 +1,1 @@
-- PMO register unification (decision 397, item(s) 32+34): manual items and reconciliation is one central PMO-owned register read from two perspectives, with mandatory project/plan/request/responsible/due linkage and no per-project copy (migration 12621).
+- توحيد سجل PMO للمطابقة والبنود اليدوية: ربط إلزامي (مشروع، بند خطة، طلب PMO، مسؤول، تاريخ استحقاق) على جدول الشاشة نفسه، يُكتب ويُقرأ ويُفلتر، ولا يُطبَّق تشغيل دون ربط كامل (هجرة 12621).

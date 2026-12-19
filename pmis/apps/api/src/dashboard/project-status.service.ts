@@ -13,7 +13,16 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 
 type Json = Record<string, unknown>;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// 12621 (decision 397): the mandatory PMO linkage every manual value and plan carries.
+const pmoLinkage = {
+  project_ref: z.string().trim().min(1).max(200),
+  plan_item_ref: z.string().trim().min(1).max(200),
+  pmo_request_ref: z.string().trim().min(1).max(200),
+  responsible_ref: z.string().trim().min(1).max(200),
+  due_date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.'),
+};
 const manualSchema = z.object({
+  ...pmoLinkage,
   value_pct: z.number().min(0).max(100).refine((n) => Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6, 'At most 3 decimals.'),
   effective_date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.'),
   reason: z.string().trim().min(3).max(1000),
@@ -23,6 +32,7 @@ const manualSchema = z.object({
 const threeDecimals = (n: number): boolean => Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6;
 /** Q177: a plan is 1..120 points (date, planned %), or a target date (100% on that date, from 0% on an optional start date). */
 const planSchema = z.object({
+  ...pmoLinkage,
   points: z.array(z.object({
     date: z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.'),
     planned_pct: z.number().min(0).max(100).refine(threeDecimals, 'At most 3 decimals.'),
@@ -149,40 +159,64 @@ export class ProjectStatusService {
     const items = await this.db.tx.$queryRaw<{ item_code: string; name_en: string; name_ar: string | null; weight: string; activity_code: string; activity_name_en: string; activity_name_ar: string | null }[]>`
       SELECT item_code, name_en, name_ar, weight::text AS weight, activity_code, activity_name_en, activity_name_ar FROM ps_central_items(cal_today()) ORDER BY sort`;
     const hist = await this.db.tx.$queryRaw<{ id: string; item_code: string; version: number; value_pct: string; effective_date: string; reason: string; created_at: Date;
-      by_id: string; by_name: string | null; by_emp: string | null; in_force: boolean; source: string; corr: boolean }[]>`
+      by_id: string; by_name: string | null; by_emp: string | null; in_force: boolean; source: string; corr: boolean;
+      project_ref: string | null; plan_item_ref: string | null; pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | null }[]>`
       SELECT v.id::text AS id, v.item_code, v.version, v.value_pct::text AS value_pct, v.effective_date::text AS effective_date, v.reason, v.created_at,
-        v.source, v.historical_correction AS corr,
+        v.source, v.historical_correction AS corr, v.project_ref, v.plan_item_ref, v.pmo_request_ref, v.responsible_ref, v.due_date::text AS due_date,
         v.entered_by::text AS by_id, u.display_name AS by_name, u.employee_id AS by_emp,
         (v.id = (SELECT x.id FROM ps_manual_values x WHERE x.item_code = v.item_code AND x.effective_date <= cal_today() ORDER BY x.effective_date DESC, x.version DESC LIMIT 1)) AS in_force
       FROM ps_manual_values v LEFT JOIN users u ON u.id = v.entered_by
       ORDER BY v.item_code, v.version DESC`;
     const plans = await this.db.tx.$queryRaw<{ id: string; item_code: string; version: number; points: { date: string; planned_pct: number }[]; reason: string; source: string;
-      created_at: Date; by_id: string; by_name: string | null; by_emp: string | null; today_pct: string }[]>`
+      created_at: Date; by_id: string; by_name: string | null; by_emp: string | null; today_pct: string;
+      project_ref: string | null; plan_item_ref: string | null; pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | null }[]>`
       SELECT DISTINCT ON (p.item_code) p.id::text AS id, p.item_code, p.version, p.points, p.reason, p.source, p.created_at, p.entered_by::text AS by_id,
-        u.display_name AS by_name, u.employee_id AS by_emp, round(ps_plan_pct(p.points, cal_today()), 3)::text AS today_pct
+        u.display_name AS by_name, u.employee_id AS by_emp, round(ps_plan_pct(p.points, cal_today()), 3)::text AS today_pct,
+        p.project_ref, p.plan_item_ref, p.pmo_request_ref, p.responsible_ref, p.due_date::text AS due_date
       FROM ps_manual_plans p LEFT JOIN users u ON u.id = p.entered_by ORDER BY p.item_code, p.version DESC`;
     const can = await this.db.tx.$queryRaw<{ ok: boolean; corr: boolean; today: string; month: string }[]>`
       SELECT ps_manual_can_edit() AS ok, ps_manual_can_correct() AS corr, cal_today()::text AS today, date_trunc('month', cal_today())::date::text AS month`;
     // the + Filter tree of the screen manual-items: it keeps only the items it selects among those the caller may already read
     const adv = await this.filters.fromQuery('manual-items', q);
     const keep = adv ? new Set((await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`SELECT c.item_code AS k FROM ps_central_items(cal_today()) c WHERE (${adv})`)).map((r) => r.k)) : null;
-    const out = items.filter((i) => !keep || keep.has(i.item_code)).map((i) => {
-      const h = hist.filter((x) => x.item_code === i.item_code).map((x) => ({
+    // 12621: plain linkage filters beside the unified tree (project perspective = project_ref)
+    const linkFilters = (['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date'] as const)
+      .map((k) => [k, oneParam(q, k)] as const).filter(([, v]) => v !== undefined);
+    // One linkage perspective, identical to the unified-filter fields of this screen
+    // (filter-catalog manualItems): the item's latest manual value, else its latest plan.
+    // A plain filter matches that one record on every field together (never a mix of
+    // records), and the rows returned under a filter are only rows matching it, so a
+    // project perspective never carries another project's history or plan.
+    const matches = (x: Record<string, unknown>): boolean =>
+      linkFilters.every(([k, v]) => String(x[k] ?? '') === v);
+    const linked = (code: string): boolean => {
+      if (linkFilters.length === 0) return true;
+      const latest = hist.find((x) => x.item_code === code) ?? plans.find((x) => x.item_code === code);
+      return latest !== undefined && matches(latest);
+    };
+    const out = items.filter((i) => (!keep || keep.has(i.item_code)) && linked(i.item_code)).map((i) => {
+      const h = hist.filter((x) => x.item_code === i.item_code && matches(x)).map((x) => ({
         id: x.id, version: x.version, value_pct: Number(x.value_pct), effective_date: x.effective_date, reason: x.reason, created_at: x.created_at.toISOString(), in_force: x.in_force,
         entered_by: { id: x.by_id, display_name: x.by_name ?? '', employee_id: x.by_emp?.trim() ?? null },
         source: x.source, historical_correction: x.corr,
+        project_ref: x.project_ref, plan_item_ref: x.plan_item_ref, pmo_request_ref: x.pmo_request_ref,
+        responsible_ref: x.responsible_ref, due_date: x.due_date,
       }));
       const cur = h.find((x) => x.in_force);
-      const pl = plans.find((x) => x.item_code === i.item_code);
+      const pl = plans.find((x) => x.item_code === i.item_code && matches(x));
       return {
         item_code: i.item_code, name_en: i.name_en, name_ar: i.name_ar, weight: Number(i.weight), activity_code: i.activity_code,
         activity_name_en: i.activity_name_en, activity_name_ar: i.activity_name_ar,
-        current: cur ? { value_pct: cur.value_pct, effective_date: cur.effective_date, version: cur.version, source: cur.source } : null,
+        current: cur ? { value_pct: cur.value_pct, effective_date: cur.effective_date, version: cur.version, source: cur.source,
+          project_ref: cur.project_ref, plan_item_ref: cur.plan_item_ref, pmo_request_ref: cur.pmo_request_ref,
+          responsible_ref: cur.responsible_ref, due_date: cur.due_date } : null,
         history: h,
         plan: pl ? {
           id: pl.id, version: pl.version, points: pl.points.map((p) => ({ date: p.date, planned_pct: Number(p.planned_pct) })), reason: pl.reason, source: pl.source,
           created_at: pl.created_at.toISOString(), planned_pct_today: Number(pl.today_pct),
           entered_by: { id: pl.by_id, display_name: pl.by_name ?? '', employee_id: pl.by_emp?.trim() ?? null },
+          project_ref: pl.project_ref, plan_item_ref: pl.plan_item_ref, pmo_request_ref: pl.pmo_request_ref,
+          responsible_ref: pl.responsible_ref, due_date: pl.due_date,
         } : null,
       };
     });
@@ -208,7 +242,11 @@ export class ProjectStatusService {
     const r = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT ps_manual_set(${item}::text, ${b.value_pct}::numeric, ${b.effective_date}::date, ${b.reason}::text, ${b.source}::text) AS r`);
     const v = r[0]!.r;
-    return { ...v, value_pct: Number(v.value_pct) };
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT ps_manual_value_linkage_set(${String(v.id)}::uuid, ${b.project_ref}::text, ${b.plan_item_ref}::text,
+        ${b.pmo_request_ref}::text, ${b.responsible_ref}::text, ${b.due_date}::date) AS r`);
+    return { ...v, value_pct: Number(v.value_pct), project_ref: b.project_ref, plan_item_ref: b.plan_item_ref,
+      pmo_request_ref: b.pmo_request_ref, responsible_ref: b.responsible_ref, due_date: b.due_date };
   }
 
   /** POST /project-status/manual-items/{item_code}/plan (Q177): a new version of the item's plan. The database checks who may, the points and audits it. */
@@ -222,7 +260,11 @@ export class ProjectStatusService {
     const r = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT ps_manual_plan_set(${item}::text, ${JSON.stringify(points)}::jsonb, ${b.reason}::text, ${b.source}::text) AS r`);
     const v = r[0]!.r;
-    return { ...v, points: ((v.points ?? []) as { date: string; planned_pct: number }[]).map((p) => ({ date: p.date, planned_pct: Number(p.planned_pct) })) };
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT ps_manual_plan_linkage_set(${String(v.id)}::uuid, ${b.project_ref}::text, ${b.plan_item_ref}::text,
+        ${b.pmo_request_ref}::text, ${b.responsible_ref}::text, ${b.due_date}::date) AS r`);
+    return { ...v, project_ref: b.project_ref, plan_item_ref: b.plan_item_ref,
+      pmo_request_ref: b.pmo_request_ref, responsible_ref: b.responsible_ref, due_date: b.due_date, points: ((v.points ?? []) as { date: string; planned_pct: number }[]).map((p) => ({ date: p.date, planned_pct: Number(p.planned_pct) })) };
   }
 
   // ------------------------------------------------------------------ GET /project-status/snapshots

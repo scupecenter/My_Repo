@@ -150,11 +150,21 @@ const MASTER_DIFF_FIELDS: FF[] = [
   { key: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع', type: 'text' },
   { key: 'kind', label_en: 'Kind', label_ar: 'النوع', type: 'enum', options: en(['diff', 'missing_in_pmis', 'missing_in_master', 'exception']) },
   { key: 'resolution', label_en: 'Resolution', label_ar: 'القرار', type: 'enum', options: en(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']) },
+  { key: 'project_ref', label_en: 'Project', label_ar: 'المشروع', type: 'text' },
+  { key: 'plan_item_ref', label_en: 'Plan item', label_ar: 'بند الخطة', type: 'text' },
+  { key: 'pmo_request_ref', label_en: 'PMO request', label_ar: 'طلب PMO', type: 'text' },
+  { key: 'responsible_ref', label_en: 'Responsible', label_ar: 'المسؤول', type: 'text' },
+  { key: 'due_date', label_en: 'Due date', label_ar: 'تاريخ الاستحقاق', type: 'date' },
 ];
 const MANUAL_ITEM_FIELDS: FF[] = [
   { key: 'item_code', label_en: 'Item code', label_ar: 'رمز البند', type: 'text' },
   { key: 'name_en', label_en: 'Name', label_ar: 'الاسم', type: 'text' },
   { key: 'has_value', label_en: 'Has a manual value', label_ar: 'له قيمة يدوية', type: 'bool' },
+  { key: 'project_ref', label_en: 'Project', label_ar: 'المشروع', type: 'text' },
+  { key: 'plan_item_ref', label_en: 'Plan item', label_ar: 'بند الخطة', type: 'text' },
+  { key: 'pmo_request_ref', label_en: 'PMO request', label_ar: 'طلب PMO', type: 'text' },
+  { key: 'responsible_ref', label_en: 'Responsible', label_ar: 'المسؤول', type: 'text' },
+  { key: 'due_date', label_en: 'Due date', label_ar: 'تاريخ الاستحقاق', type: 'date' },
 ];
 const SECURITY_FILTER_FIELDS: FF[] = [
   { key: 'at', label_en: 'Date', label_ar: 'التاريخ', type: 'date' },

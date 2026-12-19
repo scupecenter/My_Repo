@@ -12,6 +12,28 @@ import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
 
+/** 12621: the mandatory PMO linkage fields, shared by the value and plan forms. */
+type Linkage = { project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string };
+const EMPTY_LINKAGE: Linkage = { project_ref: '', plan_item_ref: '', pmo_request_ref: '', responsible_ref: '', due_date: '' };
+const linkageOk = (l: Linkage): boolean => Object.values(l).every((v) => v.trim() !== '');
+function LinkageFields({ value, onChange, prefix }: { value: Linkage; onChange: (l: Linkage) => void; prefix: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-2 sm:grid-cols-5 sm:col-span-5" data-testid={`${prefix}-linkage`}>
+      {(['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref'] as const).map((k) => (
+        <label key={k} className="text-sm">{t(`manual.link_${k}`)}
+          <input className="input" data-testid={`${prefix}-link-${k}`} value={value[k]} required
+            onChange={(e) => onChange({ ...value, [k]: e.target.value })} />
+        </label>
+      ))}
+      <label className="text-sm">{t('manual.link_due_date')}
+        <DateInput className="input mono" data-testid={`${prefix}-link-due_date`} value={value.due_date}
+          onChange={(e) => onChange({ ...value, due_date: e.target.value })} />
+      </label>
+    </div>
+  );
+}
+
 /**
  * The form of one new value (Q118): a percentage, an effective date (today or earlier), a reason and its source (Q176). A date before the current
  * month is a historical correction (Q178): only offered to a holder of the historical-correction right.
@@ -25,10 +47,11 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
   const [date, setDate] = useState(today);
   const [reason, setReason] = useState('');
   const [source, setSource] = useState('');
+  const [linkage, setLinkage] = useState<Linkage>(EMPTY_LINKAGE);
   const n = Number(value);
   const minDate = canCorrect ? undefined : openFrom;
-  const ok = value !== '' && Number.isFinite(n) && n >= 0 && n <= 100 && !!date && date <= today && (!minDate || date >= minDate) && reason.trim().length >= 3 && source.trim().length >= 2;
-  const save = () => add.mutate({ code: item.item_code, value_pct: n, effective_date: date, reason: reason.trim(), source: source.trim() }, {
+  const ok = value !== '' && Number.isFinite(n) && n >= 0 && n <= 100 && !!date && date <= today && (!minDate || date >= minDate) && reason.trim().length >= 3 && source.trim().length >= 2 && linkageOk(linkage);
+  const save = () => add.mutate({ code: item.item_code, value_pct: n, effective_date: date, reason: reason.trim(), source: source.trim(), ...linkage }, {
     onSuccess: () => { toast(t('manual.saved')); onDone(); },
   });
   return (
@@ -46,6 +69,7 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
       <label className="text-sm">{t('manual.source')}
         <input className="input" data-testid="manual-source" value={source} minLength={2} maxLength={500} placeholder={t('manual.source_hint')} onChange={(e) => setSource(e.target.value)} required />
       </label>
+      <LinkageFields value={linkage} onChange={setLinkage} prefix="manual" />
       <div className="flex items-end gap-2">
         <button type="submit" className="btn btn-primary" data-testid="manual-save" disabled={!ok || add.isPending}>{t('manual.save')}</button>
         <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
@@ -67,14 +91,15 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
   const [points, setPoints] = useState<{ date: string; pct: string }[]>([{ date: '', pct: '' }]);
   const [reason, setReason] = useState('');
   const [source, setSource] = useState('');
+  const [linkage, setLinkage] = useState<Linkage>(EMPTY_LINKAGE);
   const pts: ManualPlanPoint[] = points.filter((x) => x.date && x.pct !== '').map((x) => ({ date: x.date, planned_pct: Number(x.pct) }));
   const sorted = [...pts].sort((a, b) => a.date.localeCompare(b.date));
   const cumulative = sorted.every((x, i) => i === 0 || x.planned_pct >= sorted[i - 1]!.planned_pct) && new Set(pts.map((x) => x.date)).size === pts.length;
   const pointsOk = pts.length > 0 && pts.length === points.length && pts.every((x) => x.planned_pct >= 0 && x.planned_pct <= 100) && cumulative;
-  const ok = reason.trim().length >= 3 && source.trim().length >= 2 && (mode === 'target' ? !!target && (!start || start < target) : pointsOk);
+  const ok = reason.trim().length >= 3 && source.trim().length >= 2 && linkageOk(linkage) && (mode === 'target' ? !!target && (!start || start < target) : pointsOk);
   const submit = () => save.mutate(
-    mode === 'target' ? { code: item.item_code, target_date: target, ...(start ? { start_date: start } : {}), reason: reason.trim(), source: source.trim() }
-      : { code: item.item_code, points: pts, reason: reason.trim(), source: source.trim() },
+    mode === 'target' ? { code: item.item_code, target_date: target, ...(start ? { start_date: start } : {}), reason: reason.trim(), source: source.trim(), ...linkage }
+      : { code: item.item_code, points: pts, reason: reason.trim(), source: source.trim(), ...linkage },
     { onSuccess: () => { toast(t('manual.plan_saved')); onDone(); } });
   return (
     <form className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-3" data-testid={`plan-form-${item.item_code}`} onSubmit={(e) => { e.preventDefault(); if (ok) submit(); }}>
@@ -105,6 +130,7 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
         <label className="text-sm">{t('manual.reason')}<input className="input" data-testid="plan-reason" value={reason} minLength={3} maxLength={1000} onChange={(e) => setReason(e.target.value)} required /></label>
         <label className="text-sm">{t('manual.source')}<input className="input" data-testid="plan-source" value={source} minLength={2} maxLength={500} onChange={(e) => setSource(e.target.value)} required /></label>
       </div>
+      <LinkageFields value={linkage} onChange={setLinkage} prefix="plan" />
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary" data-testid="plan-save" disabled={!ok || save.isPending}>{t('manual.plan_save')}</button>
         <button type="button" className="btn" onClick={onDone}>{t('manual.cancel')}</button>
@@ -158,7 +184,8 @@ export function ManualItems() {
                     <td className="p-2">{ar && i.activity_name_ar ? i.activity_name_ar : i.activity_name_en}</td>
                     <td className="p-2 text-end tnum">{i.weight > 0 ? `${Number(i.weight.toFixed(2))}%` : <span className="text-mute">{t('manual.not_weighted')}</span>}</td>
                     <td className="p-2" data-testid={`manual-current-${i.item_code}`}>
-                      {i.current ? <><b className="tnum">{Number(i.current.value_pct.toFixed(3))}%</b> <span className="text-mute">{t('manual.effective', { date: i.current.effective_date })} · {t('manual.version', { n: i.current.version })}</span></> : <span className="text-mute">{t('manual.none')}</span>}
+                      {i.current ? <><b className="tnum">{Number(i.current.value_pct.toFixed(3))}%</b> <span className="text-mute">{t('manual.effective', { date: i.current.effective_date })} · {t('manual.version', { n: i.current.version })}</span>
+                        {i.current.project_ref && <div className="text-xs text-mute">{t('manual.link_project_ref')}: {i.current.project_ref} · {t('manual.link_plan_item_ref')}: {i.current.plan_item_ref} · {t('manual.link_pmo_request_ref')}: {i.current.pmo_request_ref} · {t('manual.link_responsible_ref')}: {i.current.responsible_ref} · {t('manual.link_due_date')}: {i.current.due_date}</div>}</> : <span className="text-mute">{t('manual.none')}</span>}
                       {open === i.item_code && <AddValue item={i} onDone={() => setOpen(null)} openFrom={q.data.open_period_from} canCorrect={q.data.can_correct_history} />}
                       {hist === i.item_code && (
                         <ol className="mt-2 space-y-1 border-s-2 border-line ps-3" data-testid={`manual-history-${i.item_code}`}>
@@ -167,7 +194,8 @@ export function ManualItems() {
                               <span className="mono">{t('manual.version', { n: h.version })}</span> · <b className="tnum">{h.value_pct}%</b> · {t('manual.effective', { date: h.effective_date })}
                               {h.in_force && <span className="chip ms-1 bg-doneBg text-doneInk">{t('manual.in_force')}</span>}
                               {h.historical_correction && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`manual-correction-${h.id}`}>{t('manual.correction')}</span>}
-                              <div className="text-mute">{h.reason}{h.source && <> · {t('manual.source')}: {h.source}</>} · {t('manual.by', { name: h.entered_by.display_name })}</div>
+                              <div className="text-mute">{h.reason}{h.source && <> · {t('manual.source')}: {h.source}</>} · {t('manual.by', { name: h.entered_by.display_name })}
+                                {h.project_ref && <> · {t('manual.link_project_ref')}: {h.project_ref} · {t('manual.link_plan_item_ref')}: {h.plan_item_ref} · {t('manual.link_pmo_request_ref')}: {h.pmo_request_ref} · {t('manual.link_responsible_ref')}: {h.responsible_ref} · {t('manual.link_due_date')}: {h.due_date}</>}</div>
                             </li>
                           ))}
                         </ol>
@@ -175,7 +203,8 @@ export function ManualItems() {
                     </td>
                     <td className="p-2" data-testid={`manual-plan-${i.item_code}`}>
                       {i.plan ? <><span className="mono">{t('manual.version', { n: i.plan.version })}</span> · {t('manual.plan_today', { pct: Number(i.plan.planned_pct_today.toFixed(1)) })}
-                        <div className="text-xs text-mute">{i.plan.points.map((x) => `${x.date} ${x.planned_pct}%`).join(' → ')}</div></>
+                        <div className="text-xs text-mute">{i.plan.points.map((x) => `${x.date} ${x.planned_pct}%`).join(' → ')}</div>
+                        {i.plan.project_ref && <div className="text-xs text-mute">{t('manual.link_project_ref')}: {i.plan.project_ref} · {t('manual.link_plan_item_ref')}: {i.plan.plan_item_ref} · {t('manual.link_pmo_request_ref')}: {i.plan.pmo_request_ref} · {t('manual.link_responsible_ref')}: {i.plan.responsible_ref} · {t('manual.link_due_date')}: {i.plan.due_date}</div>}</>
                         : <span className="text-mute">{t('manual.plan_none')}</span>}
                       {planOpen === i.item_code && <SetPlan item={i} onDone={() => setPlanOpen(null)} />}
                     </td>
