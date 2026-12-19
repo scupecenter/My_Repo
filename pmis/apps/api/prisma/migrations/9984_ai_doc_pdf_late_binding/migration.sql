@@ -158,22 +158,6 @@ BEGIN
   RETURN res;
 END $$;
 
--- Central notification catalogue kinds (12234): wrap the catalogue as it stands here unless
--- it already carries the visual kinds, de-duplicated by code, and normalise every row to
--- the eight channels of 9623 (the six extra channels off unless a row switches one on), so
--- a kind added by a later carrier can never drop the matrix channels. Dynamic SQL because the wrapped
--- core only exists once the rename below has run.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
-  IF position('notif_catalogue_extra_12234' IN def) = 0 THEN
-    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_core_9970' AND pronamespace = 'public'::regnamespace) THEN
-      DROP FUNCTION public.notif_catalogue_core_9970();
-    END IF;
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_core_9970;
-    EXECUTE $fn$
-
 CREATE OR REPLACE FUNCTION public.ai_call_begin(p_feature text, p_provider text, p_model text, p_request_bytes integer, p_prompt text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); c jsonb := public.ai_cfg(); keep boolean; v uuid;
