@@ -173,6 +173,16 @@ BEGIN
   END IF;
   SELECT * INTO cur FROM public.intfw_connections WHERE key = v_key FOR UPDATE;
   before := CASE WHEN cur.id IS NULL THEN NULL ELSE public.intfw_connection_json(cur) END;
+  -- PLAN14-10: a failed connection test never shows enabled. Re-enabling the same config, auth
+  -- type and stored secret after a failed test is refused; changing the config or entering a new
+  -- secret (or a fresh successful test) is the way back, so the failure stays visible until fixed.
+  IF v_enabled AND cur.id IS NOT NULL AND cur.last_test_status IS NOT NULL
+     AND cur.last_test_status <> 'ok' AND p_secret_enc IS NULL AND NOT COALESCE(p_clear_secret, false)
+     AND v_auth = cur.auth_type
+     AND COALESCE(p_json->'config', '{}'::jsonb) = cur.config THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail',
+      'The last connection test failed; fix the connection or its secret, test again, and only then enable it.'));
+  END IF;
   IF v_enabled AND v_auth IN ('api_key', 'webhook')
      AND COALESCE(p_secret_enc, CASE WHEN p_clear_secret THEN NULL ELSE cur.secret_enc END) IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A secret is required before this connection can be enabled.'));

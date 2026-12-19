@@ -313,6 +313,24 @@ describe('integration framework doors (9991, database)', () => {
     expect((events.body.items as { event_type: string }[]).map((e) => e.event_type)).toContain('connection_tested');
   });
 
+  it('PLAN14-10: a failed connection test never shows enabled until the config or secret changes', async () => {
+    const { api } = await adminApi(app, db);
+    const body = {
+      key: KEY, provider: 'generic', display_name: 'Framework test', enabled: true, auth_type: 'api_key',
+      config: { base_url: 'https://provider.example', test_path: '/me' }, reason,
+    };
+    // The previous case tested this connection against an unreachable provider.
+    const row = await db.query('SELECT last_test_status FROM intfw_connections WHERE key = $1', [KEY]);
+    expect(row.rows[0].last_test_status).not.toBe('ok');
+    expect((await api.call('put', '/settings/integrations/connections', body)).status).toBe(422);
+    // A new secret is a fix the admin may enable on; the sealed value is never returned.
+    const fixed = await api.call('put', '/settings/integrations/connections',
+      { ...body, secret: 'framework-secret-9876543210' });
+    expect(fixed.status).toBe(200);
+    expect(fixed.body.enabled).toBe(true);
+    expect(JSON.stringify(fixed.body)).not.toContain('framework-secret-9876543210');
+  });
+
   it('rotation rewraps under the active key and audits without secret material', async () => {
     const { api } = await adminApi(app, db);
     const before = await db.query('SELECT secret_enc, secret_rotated_at FROM intfw_connections WHERE key = $1', [KEY]);
