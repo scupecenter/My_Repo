@@ -125,10 +125,12 @@ BEGIN
     o := $q$next_attempt_at = CASE WHEN st = 'retry' THEN now() + (interval '1 minute' * power(3, least(attempts, 3))) END WHERE id = r.id;$q$;
     IF position(o IN d) = 0 THEN RAISE EXCEPTION '9901: inbound_ingest backoff line changed, patch not applied'; END IF;
     d := replace(d, o, $q$payload = CASE WHEN st = 'rejected' THEN NULL ELSE payload END, next_attempt_at = CASE WHEN st = 'retry' THEN now() + make_interval(secs => greatest((public.inbound_retry_plan(s.id, attempts) ->> 'delay_seconds')::numeric * (1 + (random() * 2 - 1) * coalesce((public.inbound_retry_plan(s.id, attempts) ->> 'jitter_percent')::numeric, 0) / 100), 1)) END WHERE id = r.id;$q$);
-    o := $q$    RETURN st;$q$;
+    o := $q$END WHERE id = r.id;
+      RETURN st;$q$;
     IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION '9901: inbound_ingest return line is not unique, patch not applied'; END IF;
-    d := replace(d, o, $q$    IF coalesce((public.inbound_retry_plan(s.id, r.attempts) ->> 'alert')::boolean, false) THEN PERFORM public.inbound_retry_alert(s.id, r.id, st, why); END IF;
-    RETURN st;$q$);
+    d := replace(d, o, $q$END WHERE id = r.id;
+      IF coalesce((public.inbound_retry_plan(s.id, r.attempts) ->> 'alert')::boolean, false) THEN PERFORM public.inbound_retry_alert(s.id, r.id, st, why); END IF;
+      RETURN st;$q$);
     EXECUTE d;
   END IF;
   d := pg_get_functiondef('public.admin_inbound_retry(uuid,text)'::regprocedure);
