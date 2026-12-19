@@ -165,8 +165,8 @@ export class PasskeyService {
     const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT admin_passkey_revoke(${userId}::uuid, ${b.reason}::text) AS n`);
     if (rows[0]!.n > 0) {
       // A removed passkey never leaves a live session or an unused step-up grant behind it.
-      await this.db.tx.$executeRaw(Prisma.sql`UPDATE user_sessions SET revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = 'passkey removed'
-        WHERE user_id = ${userId}::uuid AND revoked_at IS NULL`);
+      await this.db.tx.$queryRaw(Prisma.sql`UPDATE user_sessions SET revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = 'passkey removed'
+        WHERE user_id = ${userId}::uuid AND revoked_at IS NULL RETURNING id`);
       await this.db.tx.$queryRaw(Prisma.sql`SELECT passkey_stepup_grants_revoke(${userId}::uuid) AS n`);
     }
     if (rows[0]!.n > 0 && (await this.policy()).notify_on_revoke) {
@@ -251,8 +251,8 @@ export class PasskeyService {
     if (!rows[0]!.r) throw problems.notFound();
     // Sessions carry no credential id, so every other live session of the account ends (the current
     // one just proved a step-up and stays), and no unused step-up grant survives the removal.
-    await this.db.tx.$executeRaw(Prisma.sql`UPDATE user_sessions SET revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = 'passkey removed'
-      WHERE user_id = ${auth.user.id}::uuid AND id <> ${auth.session.id}::uuid AND revoked_at IS NULL`);
+    await this.db.tx.$queryRaw(Prisma.sql`UPDATE user_sessions SET revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = 'passkey removed'
+      WHERE user_id = ${auth.user.id}::uuid AND id <> ${auth.session.id}::uuid AND revoked_at IS NULL RETURNING id`);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT passkey_stepup_grants_revoke(${auth.user.id}::uuid) AS n`);
     if ((await this.policy()).notify_on_revoke) await this.notify(auth.user.id, 'passkey_revoked', 'Passkey revoked', 'A passkey on your account was revoked.');
   }
