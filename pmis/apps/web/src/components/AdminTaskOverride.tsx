@@ -6,6 +6,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
@@ -52,7 +53,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
             <label className="flex flex-col gap-1"><span className="text-mute">{t('adminOverride.new_date')}</span>
               <DateInput className="input mono" data-testid="admin-override-date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           </div>
-          <input className="input w-full" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="text" code="admin-override-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-full", 'aria-label': t('adminOverride.reason'), placeholder: t('adminOverride.reason'), testid: "admin-override-reason" }} />
           <p className="text-xs text-mute">{t('adminOverride.note')}</p>
           <div className="flex gap-2">
             <button className="btn btn-primary" data-testid="admin-override-apply" disabled={reason.trim().length < 3 || (date || null) === (current(field) || null) || create.isPending} onClick={apply}>{t('adminOverride.apply')}</button>
@@ -73,7 +74,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
       </ul>
       {rev && (
         <div className="flex flex-wrap items-center gap-2" data-testid="admin-override-revert-form">
-          <input className="input min-w-[16rem] flex-1" aria-label={t('adminOverride.reason')} placeholder={t('adminOverride.reason')} data-testid="admin-override-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
+          <PlainInput type="text" code="admin-override-revert-reason" value={rev.reason} onChange={(nv) => setRev({ ...rev, reason: nv })} extra={{ className: "input min-w-[16rem] flex-1", 'aria-label': t('adminOverride.reason'), placeholder: t('adminOverride.reason'), testid: "admin-override-revert-reason" }} />
           <button className="btn btn-primary" data-testid="admin-override-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
           <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
         </div>

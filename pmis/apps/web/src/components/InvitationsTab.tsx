@@ -5,6 +5,7 @@ import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
 
@@ -31,7 +32,7 @@ export function InvitationsTab() {
   return (
     <div data-testid="invitations-tab">
       <div className="mb-3 flex flex-wrap gap-2">
-        <input className="input max-w-64" data-testid="invitations-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+        <PlainInput type="text" code="invitations-search" value={f.q} onChange={(nv) => setF({ ...f, q: nv })} extra={{ className: "input max-w-64", testid: "invitations-search", 'aria-label': t('users.search'), placeholder: t('users.search') }} />
         <select className="input w-auto" data-testid="invitations-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['pending', 'accepted', 'revoked', 'expired'].map((s) => <option key={s} value={s}>{t(`invite.status.${s}`)}</option>)}

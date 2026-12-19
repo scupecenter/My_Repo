@@ -7,6 +7,7 @@ import { errText } from './FormDialog';
 import { ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const STATUS_TONE: Record<string, string> = { proposed: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk' };
 const NEEDS_PARTY: DelayParty[] = ['contractor', 'external'];
@@ -33,7 +34,7 @@ function Decide({ taskId, p, parties }: { taskId: string; p: DelayPeriod; partie
           <span className="text-xs text-mute">{t('delayp.external_required')}</span>
         </label>
       )}
-      <label className="sm:col-span-2">{t('delayp.note')}<input className="input" data-testid="delayp-decide-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} /></label>
+      <label className="sm:col-span-2">{t('delayp.note')}<PlainInput type="text" code="delayp-decide-note" value={note} onChange={(nv) => setNote(nv)} extra={{ className: "input", testid: "delayp-decide-note", maxLength: 1000 }} /></label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="button" className="btn btn-primary" data-testid="delayp-approve" disabled={decide.isPending || (needsParty && !ext)} onClick={() => go('approve')}><Check size={14} />{t('delayp.approve')}</button>
         <button type="button" className="btn btn-danger" data-testid="delayp-reject" disabled={decide.isPending || note.trim().length < 3} title={t('delayp.note_required')} onClick={() => go('reject')}><X size={14} />{t('delayp.reject')}</button>
@@ -104,7 +105,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
                 {voiding === p.id && (
                   <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (voidReason.trim().length >= 3) doVoid(p.id); }}>
                     <label className="min-w-0 flex-1">{t('delayp.void_reason')}
-                      <input className="input" data-testid="delayp-void-reason" value={voidReason} minLength={3} onChange={(e) => setVoidReason(e.target.value)} required />
+                      <PlainInput type="text" code="delayp-void-reason" value={voidReason} onChange={(nv) => setVoidReason(nv)} extra={{ className: "input", testid: "delayp-void-reason", minLength: 3, required: true }} />
                     </label>
                     <button type="submit" className="btn btn-danger" data-testid="delayp-void-confirm" disabled={voidReason.trim().length < 3 || voidP.isPending}>{t('delayp.void_confirm')}</button>
                   </form>
@@ -132,8 +133,8 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
               {d.parties.map((p) => <option key={p} value={p}>{t(`delayp.parties.${p}`)}</option>)}
             </select>
           </label>
-          <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
-          <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>
+          <label className="col-span-2">{t('delayp.reason')}<PlainInput type="text" code="delayp-reason" value={form.reason} onChange={(nv) => setForm((f) => ({ ...f, reason: nv }))} extra={{ className: "input", testid: "delayp-reason", minLength: 3, maxLength: 1000, required: true }} /></label>
+          <label className="col-span-2">{t('delayp.evidence')}<PlainInput type="text" code="delayp-evidence" value={form.evidence} onChange={(nv) => setForm((f) => ({ ...f, evidence: nv }))} extra={{ className: "input", testid: "delayp-evidence", maxLength: 2000 }} /></label>
           <div className="col-span-2"><button type="submit" className="btn btn-primary" data-testid="delayp-add" disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>
           {add.isError && <p role="alert" className="col-span-2 text-lateInk" data-testid="delayp-add-error">{errText(add.error, t)}</p>}
         </form>

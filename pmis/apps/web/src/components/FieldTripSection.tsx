@@ -8,6 +8,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -89,9 +90,9 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <PeoplePicker id="trip-engineers" value={engineers} onChange={setEngineers} />
           {engineers.map((e) => <OpenItems key={e.id} siteId={siteId} engineer={e} />)}
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-vehicle" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} />{t('trip.vehicle')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-advance" checked={advance} onChange={(e) => setAdvance(e.target.checked)} />{t('trip.advance')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid="trip-letter-check" checked={letter} onChange={(e) => setLetter(e.target.checked)} />{t('trip.letter')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="trip-vehicle" value={(vehicle) ? 'true' : ''} onChange={(nv) => setVehicle((nv === 'true'))} extra={{ testid: "trip-vehicle" }} />{t('trip.vehicle')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="trip-advance" value={(advance) ? 'true' : ''} onChange={(nv) => setAdvance((nv === 'true'))} extra={{ testid: "trip-advance" }} />{t('trip.advance')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="yes_no" code="trip-letter-check" value={(letter) ? 'true' : ''} onChange={(nv) => setLetter((nv === 'true'))} extra={{ testid: "trip-letter-check" }} />{t('trip.letter')}</label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />
@@ -101,7 +102,7 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
               {REASONS.map((r) => <option key={r} value={r}>{t(`trip.reason_${r}`)}</option>)}
             </select>
           </div>
-          <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+          <PlainInput type="text" code="trip-note" value={note} onChange={(nv) => setNote(nv)} extra={{ className: "input", testid: "trip-note", 'aria-label': t('trip.note'), placeholder: t('trip.note') }} />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn" data-testid="trip-send" disabled={req.isPending || !why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)} onClick={send}>
               {t('trip.send')}
