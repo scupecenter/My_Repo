@@ -1,3 +1,4 @@
+-- Renumbered from 12621 to 9704 on 2026-12-19 (migration-chain coordination): lexicographic order ran 12621 before its dependencies; its tables ps_manual_values (0046), ps_manual_plans (0059) and master_reconciliation_runs plus mi_can_use (0060) are created early in main, so 9704 applies after them on a fresh database and before the 9887/9899 registry guards and 9979 blanket FORCE.
 -- PMO register unification (Master decision 397, items 32+34): manual items and reconciliation stay ONE central register,
 -- owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only its own
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
@@ -7,7 +8,7 @@
 -- (never a parallel pmo_reconciliation_runs register). The write doors below are the only linkage
 -- writers: each re-checks the same right as its screen, requires all five fields, and updates the
 -- one central row in place.
--- Mirror: pmis/db/sql/12621_pmo_unification_reconciliation.sql (byte-identical).
+-- Mirror: pmis/db/sql/9704_pmo_unification_reconciliation.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
@@ -16,7 +17,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY['ps_manual_values', 'ps_manual_plans', 'master_reconciliation_runs'] LOOP
     IF to_regclass('public.' || t) IS NULL THEN
-      RAISE EXCEPTION '12621: required central register table % is missing', t;
+      RAISE EXCEPTION '9704: required central register table % is missing', t;
     END IF;
     EXECUTE format(
       'ALTER TABLE public.%I
@@ -32,7 +33,7 @@ BEGIN
     EXECUTE format(
       'CREATE INDEX IF NOT EXISTS %I ON public.%I (due_date)', t || '_pmo_due_date_idx', t);
     -- Mandatory linkage is all-or-none at the database: a partially linked record can never be
-    -- written. Rows that predate 12621 stay all-NULL (legacy) and are refused at apply/use time
+    -- written. Rows that predate 9704 stay all-NULL (legacy) and are refused at apply/use time
     -- by the service until the linkage door fills all five fields.
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint

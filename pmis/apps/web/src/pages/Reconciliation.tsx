@@ -41,7 +41,7 @@ export function ReconciliationPage() {
   const runs = useMasterRuns(projectFilter.trim() || undefined);
   const upload = useUploadLegacyMaster();
   const [file, setFile] = useState<File | null>(null);
-  // 12621: the mandatory PMO linkage, required before a run can be created or applied
+  // 9704: the mandatory PMO linkage, required before a run can be created or applied
   const [linkage, setLinkage] = useState<PmoLinkage>({ project_ref: '', plan_item_ref: '', pmo_request_ref: '', responsible_ref: '', due_date: '' });
   const linkageOk = Object.values(linkage).every((v) => v.trim() !== '');
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string } | null>(null);
@@ -141,7 +141,7 @@ export function ReconciliationPage() {
   );
 }
 
-/** 12621: a legacy run without the mandatory linkage sets it here; apply stays refused until then. */
+/** 9704: a legacy run without the mandatory linkage sets it here; apply stays refused until then. */
 function LinkageForm({ run }: { run: MasterImportRun }) {
   const { t } = useTranslation();
   const toast = useToast();

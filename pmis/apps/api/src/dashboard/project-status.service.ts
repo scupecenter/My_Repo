@@ -13,7 +13,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 
 type Json = Record<string, unknown>;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// 12621 (decision 397): the mandatory PMO linkage every manual value and plan carries.
+// 9704 (decision 397): the mandatory PMO linkage every manual value and plan carries.
 const pmoLinkage = {
   project_ref: z.string().trim().min(1).max(200),
   plan_item_ref: z.string().trim().min(1).max(200),
@@ -179,7 +179,7 @@ export class ProjectStatusService {
     // the + Filter tree of the screen manual-items: it keeps only the items it selects among those the caller may already read
     const adv = await this.filters.fromQuery('manual-items', q);
     const keep = adv ? new Set((await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`SELECT c.item_code AS k FROM ps_central_items(cal_today()) c WHERE (${adv})`)).map((r) => r.k)) : null;
-    // 12621: plain linkage filters beside the unified tree (project perspective = project_ref)
+    // 9704: plain linkage filters beside the unified tree (project perspective = project_ref)
     const linkFilters = (['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date'] as const)
       .map((k) => [k, oneParam(q, k)] as const).filter(([, v]) => v !== undefined);
     // One linkage perspective, identical to the unified-filter fields of this screen

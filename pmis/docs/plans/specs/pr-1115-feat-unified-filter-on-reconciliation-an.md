@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 24 files changed
 - Class: Behavior-changing: touches apps/api, apps/web
-- Migration: 12621_pmo_unification_reconciliation (PMO linkage columns on the one central register)
+- Migration: 9704_pmo_unification_reconciliation (PMO linkage columns on the one central register)
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 

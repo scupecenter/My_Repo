@@ -47,7 +47,7 @@ export class MasterImportController {
     return this.locks.statusPage({ kind: 'run', id, groupId: (run.group_id as string | null) ?? null }, q);
   }
 
-  /** 12621: set or correct the mandatory PMO linkage of a run (project/plan/request/responsible/due). */
+  /** 9704: set or correct the mandatory PMO linkage of a run (project/plan/request/responsible/due). */
   @Patch('runs/:id/linkage')
   async linkage(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const dto = await this.mi.setLinkage(auth, id, body);

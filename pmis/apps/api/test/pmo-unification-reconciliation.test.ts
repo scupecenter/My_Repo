@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** Migration 12621 (Master decision 397): manual items and reconciliation is one central PMO register, two perspectives,
+/** Migration 9704 (Master decision 397): manual items and reconciliation is one central PMO register, two perspectives,
  * mandatory project/plan/request/responsible/due linkage on the screen's own table
  * master_reconciliation_runs (never a parallel pmo_reconciliation_runs), written, read and
  * filtered through the API, with no leakage between two projects. */
@@ -25,8 +25,8 @@ afterAll(async () => {
   await app.close();
 });
 
-const LINK_A = { project_ref: 'PRJ-12621-A', plan_item_ref: 'PLAN-A-1', pmo_request_ref: 'REQ-A-1', responsible_ref: 'RESP-A-1', due_date: '2027-02-01' };
-const LINK_B = { project_ref: 'PRJ-12621-B', plan_item_ref: 'PLAN-B-1', pmo_request_ref: 'REQ-B-1', responsible_ref: 'RESP-B-1', due_date: '2027-03-01' };
+const LINK_A = { project_ref: 'PRJ-9704-A', plan_item_ref: 'PLAN-A-1', pmo_request_ref: 'REQ-A-1', responsible_ref: 'RESP-A-1', due_date: '2027-02-01' };
+const LINK_B = { project_ref: 'PRJ-9704-B', plan_item_ref: 'PLAN-B-1', pmo_request_ref: 'REQ-B-1', responsible_ref: 'RESP-B-1', due_date: '2027-03-01' };
 
 async function seedRun(createdBy: string, sha: string): Promise<string> {
   const r = await db.query<{ id: string }>(
@@ -37,7 +37,7 @@ async function seedRun(createdBy: string, sha: string): Promise<string> {
   return r.rows[0]!.id;
 }
 
-describe('PMO unification manual items and reconciliation (12621)', () => {
+describe('PMO unification manual items and reconciliation (9704)', () => {
   it('carries the mandatory linkage columns on the one central table(s), not a parallel register', async () => {
     const present = await db.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -72,7 +72,7 @@ describe('PMO unification manual items and reconciliation (12621)', () => {
     expect(patchedB.body).toMatchObject(LINK_B);
 
     // mandatory: a partial linkage is refused and writes nothing
-    const partial = await admin.api.call('patch', `/master-import/runs/${legacy}/linkage`, { project_ref: 'PRJ-12621-C' });
+    const partial = await admin.api.call('patch', `/master-import/runs/${legacy}/linkage`, { project_ref: 'PRJ-9704-C' });
     expect(partial.status).toBe(422);
     const legacyRead = await admin.api.call('get', `/master-import/runs/${legacy}`);
     expect(legacyRead.body.project_ref).toBeNull();

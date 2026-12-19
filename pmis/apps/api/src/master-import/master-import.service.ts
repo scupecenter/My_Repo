@@ -60,7 +60,7 @@ const applyBody = z.object({
 });
 const resolveBody = z.object({ resolution: z.enum(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']), note: z.string().max(1000).optional() }).strict();
 
-/** 12621 (decision 397): the mandatory PMO linkage of a reconciliation run, on the screen's own
+/** 9704 (decision 397): the mandatory PMO linkage of a reconciliation run, on the screen's own
  * table master_reconciliation_runs. All five fields are required together; a run without the
  * full linkage cannot be created through the upload and cannot be applied. */
 export const pmoLinkageBody = z.object({
@@ -284,7 +284,7 @@ export class MasterImportService extends DoorService {
     return out.sort((a, b) => a.row_no - b.row_no).slice(0, 2000);
   }
 
-  /** 12621: write the mandatory linkage through the database door (mi_can_use re-checked there), audited. */
+  /** 9704: write the mandatory linkage through the database door (mi_can_use re-checked there), audited. */
   private async writeLinkage(auth: AuthContext, runId: string, linkage: PmoLinkage): Promise<void> {
     await this.call<Record<string, unknown>>(auth, Prisma.sql`
       SELECT mi_set_run_linkage(${runId}::uuid, ${linkage.project_ref}::text, ${linkage.plan_item_ref}::text,
@@ -343,7 +343,7 @@ export class MasterImportService extends DoorService {
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
       // 0155: whether the caller may create the sites of the file that are not in Sham EPM (the reason when not)
       create_sites_offer: offer,
-      // 12621: the mandatory PMO linkage (null only on a run that predates it; such a run cannot be applied)
+      // 9704: the mandatory PMO linkage (null only on a run that predates it; such a run cannot be applied)
       project_ref: r.project_ref, plan_item_ref: r.plan_item_ref, pmo_request_ref: r.pmo_request_ref,
       responsible_ref: r.responsible_ref, due_date: r.due_date,
     }));
@@ -361,7 +361,7 @@ export class MasterImportService extends DoorService {
     await this.requireUse();
     const { limit, cursor } = this.pageOf(q, 2);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
-    // 12621: filter the one central register by its mandatory linkage (project perspective = project_ref)
+    // 9704: filter the one central register by its mandatory linkage (project perspective = project_ref)
     for (const k of ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref'] as const) {
       const v = this.param(q, k);
       if (v !== undefined) conds.push(Prisma.sql`r.${Prisma.raw(k)} = ${v.slice(0, 200)}`);
@@ -450,7 +450,7 @@ export class MasterImportService extends DoorService {
     const version = this.versionOf(ifMatch);
     const body = this.parseBody(applyBody, raw);
     const run = await this.getRun(auth, id);
-    // 12621: no apply without the full mandatory PMO linkage (legacy runs set it via PATCH linkage first)
+    // 9704: no apply without the full mandatory PMO linkage (legacy runs set it via PATCH linkage first)
     if (!run.project_ref || !run.plan_item_ref || !run.pmo_request_ref || !run.responsible_ref || !run.due_date) {
       throw this.problems.validation([{ path: '/project_ref', code: 'pmo_linkage_required', message: 'Set the PMO linkage (project, plan item, unified request, responsible, due date) before applying this run.' }]);
     }

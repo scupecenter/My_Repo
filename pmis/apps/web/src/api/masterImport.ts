@@ -24,7 +24,7 @@ type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null }
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string; filter?: string };
 
 /** Q1 / Q211 (contract 0.12.8): the legacy Master import runs (System Admin or a delegate of templates administer). */
-/** 12621: the mandatory PMO linkage of a reconciliation run. */
+/** 9704: the mandatory PMO linkage of a reconciliation run. */
 export type PmoLinkage = { project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string };
 export const useMasterRuns = (projectRef?: string) => useQuery({ queryKey: ['master-runs', projectRef ?? ''], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50, ...(projectRef ? { project_ref: projectRef } : {}) } }) });
 export type MasterImportRunProgress = S['MasterImportRunProgress'];
@@ -140,7 +140,7 @@ export function useDecideIntake() {
   });
 }
 
-/** 12621: set or correct the mandatory PMO linkage of a run. */
+/** 9704: set or correct the mandatory PMO linkage of a run. */
 export function useSetRunLinkage() {
   const qc = useQueryClient();
   return useMutation<MasterImportRun, ApiError, { id: string; linkage: PmoLinkage }>({

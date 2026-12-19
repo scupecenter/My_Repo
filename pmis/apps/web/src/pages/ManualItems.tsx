@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
 
-/** 12621: the mandatory PMO linkage fields, shared by the value and plan forms. */
+/** 9704: the mandatory PMO linkage fields, shared by the value and plan forms. */
 type Linkage = { project_ref: string; plan_item_ref: string; pmo_request_ref: string; responsible_ref: string; due_date: string };
 const EMPTY_LINKAGE: Linkage = { project_ref: '', plan_item_ref: '', pmo_request_ref: '', responsible_ref: '', due_date: '' };
 const linkageOk = (l: Linkage): boolean => Object.values(l).every((v) => v.trim() !== '');

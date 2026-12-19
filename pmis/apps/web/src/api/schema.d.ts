@@ -29127,7 +29127,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Set or correct the mandatory PMO linkage of a reconciliation run (12621)
+         * Set or correct the mandatory PMO linkage of a reconciliation run (9704)
          * @description System Admin or a delegate of `administer` on `templates` (403 otherwise). All five linkage fields are required together (422 otherwise); written through mi_set_run_linkage on master_reconciliation_runs and audited. A run without the full linkage cannot be applied.
          */
         patch: operations["setMasterImportRunLinkage"];
@@ -42384,6 +42384,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/site-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site health, one colour per site, worst first (0.15.9999)
+         * @description 0.15.9999. Needs `dashboard.view`; only sites of the caller's dashboard regions. `health` is the shared site health of the
+         *     thresholds store (Settings > RAG thresholds): the worst colour of the enabled `site_tasks_late_pct`, `site_open_snags`,
+         *     `site_docs_missing_pct` and `site_sla_breach_pct` contexts over the site's open current-stage tasks and open snags, the same
+         *     health the sites board chip and the dashboard region rollup show. Null while every context is off or nothing colours the
+         *     site, and for completed sites. Worst first (red, amber, green, no colour), then site code. `counts` counts the sites the
+         *     search and region filters keep, before the `health` filter; `total` counts after it.
+         */
+        get: operations["listSiteHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -52184,17 +52209,17 @@ export interface components {
             applying?: components["schemas"]["MasterImportApplyProgress"] | null;
             /** @description 0.15.73: whether the caller may use `create_sites` (decided by the database). */
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
-            /** @description 12621: mandatory PMO linkage, the project; null only on a run that predates 12621 (it cannot be applied until set). */
+            /** @description 9704: mandatory PMO linkage, the project; null only on a run that predates 9704 (it cannot be applied until set). */
             project_ref: string | null;
-            /** @description 12621: mandatory PMO linkage, the plan item. */
+            /** @description 9704: mandatory PMO linkage, the plan item. */
             plan_item_ref: string | null;
-            /** @description 12621: mandatory PMO linkage, the unified PMO request. */
+            /** @description 9704: mandatory PMO linkage, the unified PMO request. */
             pmo_request_ref: string | null;
-            /** @description 12621: mandatory PMO linkage, the responsible. */
+            /** @description 9704: mandatory PMO linkage, the responsible. */
             responsible_ref: string | null;
             /**
              * Format: date
-             * @description 12621: mandatory PMO linkage, the due date.
+             * @description 9704: mandatory PMO linkage, the due date.
              */
             due_date: string | null;
             version: number;
@@ -66220,7 +66245,7 @@ export interface components {
             source?: string;
             /** @description 0.12.7 (Q178): dated before the current month. */
             historical_correction?: boolean;
-            /** @description 12621: mandatory PMO linkage; null only on a pre-12621 row. */
+            /** @description 9704: mandatory PMO linkage; null only on a pre-9704 row. */
             project_ref?: string | null;
             plan_item_ref?: string | null;
             pmo_request_ref?: string | null;
@@ -66249,7 +66274,7 @@ export interface components {
             source?: string;
             /** @description 0.12.7 (Q178). */
             historical_correction?: boolean;
-            /** @description 12621: mandatory PMO linkage; null only on a pre-12621 row. */
+            /** @description 9704: mandatory PMO linkage; null only on a pre-9704 row. */
             project_ref?: string | null;
             plan_item_ref?: string | null;
             pmo_request_ref?: string | null;
@@ -72122,6 +72147,32 @@ export interface components {
             };
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
+        };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
+        SiteHealthItem: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            /**
+             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
+             * @enum {string|null}
+             */
+            health: "green" | "amber" | "red" | "null" | null;
+        };
+        SiteHealthList: {
+            /** @description Sites after every filter, before paging. */
+            total: number;
+            counts: {
+                green: number;
+                amber: number;
+                red: number;
+                /** @description Sites with no colour. */
+                unscored: number;
+            };
+            items: components["schemas"]["SiteHealthItem"][];
         };
     };
     responses: {
@@ -95348,17 +95399,17 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
-                    /** @description 12621: mandatory PMO linkage, the project. */
+                    /** @description 9704: mandatory PMO linkage, the project. */
                     project_ref: string;
-                    /** @description 12621: mandatory PMO linkage, the plan item. */
+                    /** @description 9704: mandatory PMO linkage, the plan item. */
                     plan_item_ref: string;
-                    /** @description 12621: mandatory PMO linkage, the unified PMO request. */
+                    /** @description 9704: mandatory PMO linkage, the unified PMO request. */
                     pmo_request_ref: string;
-                    /** @description 12621: mandatory PMO linkage, the responsible. */
+                    /** @description 9704: mandatory PMO linkage, the responsible. */
                     responsible_ref: string;
                     /**
                      * Format: date
-                     * @description 12621: mandatory PMO linkage, the due date.
+                     * @description 9704: mandatory PMO linkage, the due date.
                      */
                     due_date: string;
                     /**
@@ -122007,7 +122058,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description 12621: only runs of this project (the project perspective of the one central register). */
+                /** @description 9704: only runs of this project (the project perspective of the one central register). */
                 project_ref?: string;
                 plan_item_ref?: string;
                 pmo_request_ref?: string;
@@ -128962,7 +129013,7 @@ export interface operations {
     listManualProjectStatusItems: {
         parameters: {
             query?: {
-                /** @description 12621: only items whose manual value or plan carries this project linkage. */
+                /** @description 9704: only items whose manual value or plan carries this project linkage. */
                 project_ref?: string;
                 plan_item_ref?: string;
                 pmo_request_ref?: string;
@@ -129006,7 +129057,7 @@ export interface operations {
                     reason: components["schemas"]["Reason"];
                     /** @description 0.12.7 (Q176): where the value comes from, for example a report or a log. */
                     source: string;
-                    /** @description 12621: mandatory PMO linkage, the project. */
+                    /** @description 9704: mandatory PMO linkage, the project. */
                     project_ref: string;
                     plan_item_ref: string;
                     pmo_request_ref: string;
@@ -129054,7 +129105,7 @@ export interface operations {
                     start_date?: string;
                     reason: components["schemas"]["Reason"];
                     source: string;
-                    /** @description 12621: mandatory PMO linkage, the project. */
+                    /** @description 9704: mandatory PMO linkage, the project. */
                     project_ref: string;
                     plan_item_ref: string;
                     pmo_request_ref: string;
@@ -145360,6 +145411,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSiteHealth: {
+        parameters: {
+            query?: {
+                /** @description Only this region. */
+                region_id?: number;
+                /** @description Only sites of this colour. */
+                health?: components["schemas"]["SiteHealthBand"];
+                /** @description Search in the site code and name. */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

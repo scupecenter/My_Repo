@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12621
+  version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.12621 (2026-12-19): PMO register unification, manual items and reconciliation (migration 12621, mirror `db/sql/12621_pmo_unification_reconciliation.sql`; decision 397). The mandatory PMO linkage (project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date) is written on the screen's own table master_reconciliation_runs (and ps_manual_values/ps_manual_plans): POST /master-import/runs requires all five form fields, PATCH /master-import/runs/{run_id}/linkage sets or corrects them, apply is refused without them, GET /master-import/runs filters by them, the master-diffs and manual-items unified filters expose them, and manual value/plan creation requires them. MasterImportRun and the manual item shapes carry them (null only on pre-12621 rows).
+    - 0.15.9704 (2026-12-19): PMO register unification, manual items and reconciliation (migration 9704, mirror `db/sql/9704_pmo_unification_reconciliation.sql`; decision 397). The mandatory PMO linkage (project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date) is written on the screen's own table master_reconciliation_runs (and ps_manual_values/ps_manual_plans): POST /master-import/runs requires all five form fields, PATCH /master-import/runs/{run_id}/linkage sets or corrects them, apply is refused without them, GET /master-import/runs filters by them, the master-diffs and manual-items unified filters expose them, and manual value/plan creation requires them. MasterImportRun and the manual item shapes carry them (null only on pre-9704 rows).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -19124,11 +19125,11 @@ paths:
               required: [file, project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
               properties:
                 file: {type: string, format: binary}
-                project_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the project.'}
-                plan_item_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the plan item.'}
-                pmo_request_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the unified PMO request.'}
-                responsible_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the responsible.'}
-                due_date: {type: string, format: date, description: '12621: mandatory PMO linkage, the due date.'}
+                project_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the project.'}
+                plan_item_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the plan item.'}
+                pmo_request_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the unified PMO request.'}
+                responsible_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the responsible.'}
+                due_date: {type: string, format: date, description: '9704: mandatory PMO linkage, the due date.'}
                 mode: {type: string, enum: [preview, apply], default: preview}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
@@ -39324,7 +39325,7 @@ paths:
       parameters:
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
-      - {name: project_ref, in: query, required: false, schema: {type: string, maxLength: 200}, description: '12621: only runs of this project (the project perspective of the one central register).'}
+      - {name: project_ref, in: query, required: false, schema: {type: string, maxLength: 200}, description: '9704: only runs of this project (the project perspective of the one central register).'}
       - {name: plan_item_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
       - {name: pmo_request_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
       - {name: responsible_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
@@ -39409,7 +39410,7 @@ paths:
     patch:
       tags: [templates]
       operationId: setMasterImportRunLinkage
-      summary: Set or correct the mandatory PMO linkage of a reconciliation run (12621)
+      summary: Set or correct the mandatory PMO linkage of a reconciliation run (9704)
       description: System Admin or a delegate of `administer` on `templates` (403 otherwise). All five linkage fields are required together (422 otherwise); written through mi_set_run_linkage on master_reconciliation_runs and audited. A run without the full linkage cannot be applied.
       x-db-path: mi_set_run_linkage
       requestBody:
@@ -45051,7 +45052,7 @@ paths:
       tags: [project-status]
       operationId: listManualProjectStatusItems
       parameters:
-      - {name: project_ref, in: query, required: false, schema: {type: string, maxLength: 200}, description: '12621: only items whose manual value or plan carries this project linkage.'}
+      - {name: project_ref, in: query, required: false, schema: {type: string, maxLength: 200}, description: '9704: only items whose manual value or plan carries this project linkage.'}
       - {name: plan_item_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
       - {name: pmo_request_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
       - {name: responsible_ref, in: query, required: false, schema: {type: string, maxLength: 200}}
@@ -45090,7 +45091,7 @@ paths:
                 effective_date: {type: string, format: date}
                 reason: {$ref: '#/components/schemas/Reason'}
                 source: {type: string, minLength: 2, maxLength: 500, description: '0.12.7 (Q176): where the value comes from, for example a report or a log.'}
-                project_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the project.'}
+                project_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the project.'}
                 plan_item_ref: {type: string, minLength: 1, maxLength: 200}
                 pmo_request_ref: {type: string, minLength: 1, maxLength: 200}
                 responsible_ref: {type: string, minLength: 1, maxLength: 200}
@@ -45133,7 +45134,7 @@ paths:
                 start_date: {type: string, format: date, description: 'Only with target_date, before it.'}
                 reason: {$ref: '#/components/schemas/Reason'}
                 source: {type: string, minLength: 2, maxLength: 500}
-                project_ref: {type: string, minLength: 1, maxLength: 200, description: '12621: mandatory PMO linkage, the project.'}
+                project_ref: {type: string, minLength: 1, maxLength: 200, description: '9704: mandatory PMO linkage, the project.'}
                 plan_item_ref: {type: string, minLength: 1, maxLength: 200}
                 pmo_request_ref: {type: string, minLength: 1, maxLength: 200}
                 responsible_ref: {type: string, minLength: 1, maxLength: 200}
@@ -60036,6 +60037,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/site-health:
+    get:
+      tags: [dashboard]
+      operationId: listSiteHealth
+      summary: Site health, one colour per site, worst first (0.15.9999)
+      description: |
+        0.15.9999. Needs `dashboard.view`; only sites of the caller's dashboard regions. `health` is the shared site health of the
+        thresholds store (Settings > RAG thresholds): the worst colour of the enabled `site_tasks_late_pct`, `site_open_snags`,
+        `site_docs_missing_pct` and `site_sla_breach_pct` contexts over the site's open current-stage tasks and open snags, the same
+        health the sites board chip and the dashboard region rollup show. Null while every context is off or nothing colours the
+        site, and for completed sites. Worst first (red, amber, green, no colour), then site code. `counts` counts the sites the
+        search and region filters keep, before the `health` filter; `total` counts after it.
+      parameters:
+      - {name: region_id, in: query, description: 'Only this region.', schema: {type: integer, minimum: 1}}
+      - {name: health, in: query, description: 'Only sites of this colour.', schema: {$ref: '#/components/schemas/SiteHealthBand'}}
+      - {name: q, in: query, description: 'Search in the site code and name.', schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -64526,6 +64554,34 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    SiteHealthBand:
+      type: string
+      enum: [green, amber, red]
+    SiteHealthItem:
+      type: object
+      required: [site_id, site_code, site_name, region_id, health]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        site_name: {type: string}
+        region_id: {type: integer}
+        health: {type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.'}
+    SiteHealthList:
+      type: object
+      required: [total, counts, items]
+      properties:
+        total: {type: integer, description: 'Sites after every filter, before paging.'}
+        counts:
+          type: object
+          required: [green, amber, red, unscored]
+          properties:
+            green: {type: integer}
+            amber: {type: integer}
+            red: {type: integer}
+            unscored: {type: integer, description: 'Sites with no colour.'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SiteHealthItem'}
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]
@@ -69694,11 +69750,11 @@ components:
         staging: { oneOf: [{ $ref: '#/components/schemas/MasterImportStagingProgress' }, { type: 'null' }], description: '0.15.3: the comparison of a big file in the background; null when the file was compared in the request.' }
         applying: { oneOf: [{ $ref: '#/components/schemas/MasterImportApplyProgress' }, { type: 'null' }], description: '0.15.5: the latest apply of the file in the background; null when it was never applied in the background.' }
         create_sites_offer: { oneOf: [{ $ref: '#/components/schemas/MasterImportCreateSitesOffer' }, { type: 'null' }], description: '0.15.73: whether the caller may use `create_sites` (decided by the database).' }
-        project_ref: { type: [string, 'null'], description: '12621: mandatory PMO linkage, the project; null only on a run that predates 12621 (it cannot be applied until set).' }
-        plan_item_ref: { type: [string, 'null'], description: '12621: mandatory PMO linkage, the plan item.' }
-        pmo_request_ref: { type: [string, 'null'], description: '12621: mandatory PMO linkage, the unified PMO request.' }
-        responsible_ref: { type: [string, 'null'], description: '12621: mandatory PMO linkage, the responsible.' }
-        due_date: { type: [string, 'null'], format: date, description: '12621: mandatory PMO linkage, the due date.' }
+        project_ref: { type: [string, 'null'], description: '9704: mandatory PMO linkage, the project; null only on a run that predates 9704 (it cannot be applied until set).' }
+        plan_item_ref: { type: [string, 'null'], description: '9704: mandatory PMO linkage, the plan item.' }
+        pmo_request_ref: { type: [string, 'null'], description: '9704: mandatory PMO linkage, the unified PMO request.' }
+        responsible_ref: { type: [string, 'null'], description: '9704: mandatory PMO linkage, the responsible.' }
+        due_date: { type: [string, 'null'], format: date, description: '9704: mandatory PMO linkage, the due date.' }
         version: { type: integer }
     MasterImportCreateSitesOffer:
       type: object
@@ -83845,7 +83901,7 @@ components:
         reason: {type: string}
         source: {type: string, description: '0.12.7 (Q176).'}
         historical_correction: {type: boolean, description: '0.12.7 (Q178): dated before the current month.'}
-        project_ref: {type: [string, 'null'], description: '12621: mandatory PMO linkage; null only on a pre-12621 row.'}
+        project_ref: {type: [string, 'null'], description: '9704: mandatory PMO linkage; null only on a pre-9704 row.'}
         plan_item_ref: {type: [string, 'null']}
         pmo_request_ref: {type: [string, 'null']}
         responsible_ref: {type: [string, 'null']}
@@ -83866,7 +83922,7 @@ components:
         entered_by: {$ref: '#/components/schemas/UserRef'}
         source: {type: string, description: '0.12.7 (Q176). Entries before migration 0059 read "not recorded (entered before 0059)".'}
         historical_correction: {type: boolean, description: '0.12.7 (Q178).'}
-        project_ref: {type: [string, 'null'], description: '12621: mandatory PMO linkage; null only on a pre-12621 row.'}
+        project_ref: {type: [string, 'null'], description: '9704: mandatory PMO linkage; null only on a pre-9704 row.'}
         plan_item_ref: {type: [string, 'null']}
         pmo_request_ref: {type: [string, 'null']}
         responsible_ref: {type: [string, 'null']}
