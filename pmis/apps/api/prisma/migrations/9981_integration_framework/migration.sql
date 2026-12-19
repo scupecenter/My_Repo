@@ -380,3 +380,25 @@ ALTER TABLE public.intfw_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.intfw_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.intfw_oauth_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.intfw_oauth_states FORCE ROW LEVEL SECURITY;
+
+-- Data-reset classification (legal-hold gate): connections are organisation configuration with
+-- encrypted secrets (KEEP, like ext_integration_settings), events are a journal (LOG), and OAuth
+-- states are single-use transient rows (DELETE). Plan patched in place (0361 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''intfw_connections''' IN def) = 0 THEN
+    IF position('''region_aliases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: region_aliases anchor was not found'; END IF;
+    def := replace(def, '''region_aliases''', '''region_aliases'', ''intfw_connections''');
+  END IF;
+  IF position('''intfw_events''' IN def) = 0 THEN
+    IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
+    def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''intfw_events''');
+  END IF;
+  IF position('''intfw_oauth_states''' IN def) = 0 THEN
+    IF position('''ai_ask_sessions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: ai_ask_sessions anchor was not found'; END IF;
+    def := replace(def, '''ai_ask_sessions''', '''ai_ask_sessions'', ''intfw_oauth_states''');
+  END IF;
+  EXECUTE def;
+END $$;

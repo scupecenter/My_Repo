@@ -300,6 +300,9 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| intfw_connections | KEEP | Generic integration connections (migration 9981): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
+| intfw_events | LOG | Integration framework event journal (migration 9981): connection test, rotation and enable/disable outcomes. |
+| intfw_oauth_states | DELETE | Single-use OAuth state rows (migration 9981): transient, hashed, short-lived; wiped with a reset. |
 | map_google_key | KEEP | The Google Maps API key, encrypted, one row (migration 9635): a service credential with no site data, kept like the other integration secrets so the map keeps working after a reset. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |

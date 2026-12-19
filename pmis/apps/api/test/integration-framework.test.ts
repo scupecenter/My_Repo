@@ -210,5 +210,10 @@ describe('integration framework doors (9981, database)', () => {
     expect(after.rows[0].secret_enc).toMatch(/^v2:/);
     expect(after.rows[0].secret_enc).not.toBe(row.rows[0].secret_enc);
     expect(JSON.stringify(rotated.body)).not.toContain('adoption-secret');
+    // Restore the shared-database default so sibling suites see scim off with no secret.
+    const off = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: false, config: {}, clear_secret: true, reason,
+    });
+    expect(off.status).toBe(200);
   });
 });

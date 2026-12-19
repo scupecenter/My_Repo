@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { Public } from '../../auth/decorators';
 import { IntegrationFrameworkService } from './integration-framework.service';
 
@@ -30,21 +30,25 @@ export class IntegrationFrameworkController {
   }
 
   @Post(':key/test')
+  @HttpCode(200)
   test(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.test(key, body);
   }
 
   @Post(':key/rotate-secret')
+  @HttpCode(200)
   rotate(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.rotate(key, body);
   }
 
   @Post(':key/oauth/start')
+  @HttpCode(200)
   oauthStart(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.oauthStart(key, body);
   }
 
   @Post(':key/oauth/refresh')
+  @HttpCode(200)
   oauthRefresh(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.oauthRefresh(key, body);
   }
