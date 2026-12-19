@@ -25,7 +25,9 @@ describe('Settings, Matrix coverage', () => {
     expect(screen.getByTestId('mc-row-gecol-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
     expect(screen.getByTestId('mc-open-matrix')).toHaveAttribute('href', '/admin/matrix');
-    expect(screen.getByTestId('page-matrix-coverage').querySelectorAll('button')).toHaveLength(0);
+    // the screen changes no data: the only buttons are the shared table's own view controls (search, columns, layout, export)
+    const tbl = screen.getByTestId('mc');
+    expect([...screen.getByTestId('page-matrix-coverage').querySelectorAll('button')].every((b) => tbl.contains(b))).toBe(true);
   });
 
   it('is in Arabic too', async () => {
