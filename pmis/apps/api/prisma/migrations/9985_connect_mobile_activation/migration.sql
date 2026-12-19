@@ -240,6 +240,8 @@ CREATE OR REPLACE FUNCTION public.mobile_build_inventory(p_token_hash text, p_pl
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_platform text;
 BEGIN
+  -- grant-gate: the one-time build token hash is the caller proof (30 minutes, one platform, single use is
+  -- atomic); a wrong, expired, reused or wrong-platform token answers the same refusal and reveals nothing.
   UPDATE public.connect_mobile_build_tokens SET used_at = now()
    WHERE token_hash = p_token_hash AND used_at IS NULL AND expires_at > now()
   RETURNING platform INTO v_platform;
