@@ -422,7 +422,7 @@ export class MarketplaceService {
   async listPackages() {
     await this.requireSystemAdmin();
     const reg = await this.packages();
-    return { items: reg.items.map(({ payload, ...rest }) => rest), version: reg.version };
+    return { items: reg.items.map((x) => { const { payload, ...rest } = x; void payload; return rest; }), version: reg.version };
   }
 
   /** PUT /settings/marketplace/packages/:key/enabled - enable or disable an installed package. */
@@ -465,10 +465,17 @@ export class MarketplaceService {
   }
 }
 
+interface PackagePayload {
+  name_en?: string | undefined; name_ar?: string | null | undefined;
+  site_scoped?: boolean | undefined; multiple_per_site?: boolean | undefined;
+  code?: string | undefined; name?: string | undefined; dir?: 'ltr' | 'rtl' | undefined;
+  translations?: Record<string, string> | undefined;
+}
+
 interface PackageRecord {
   key: string; kind: 'custom_register' | 'language_pack'; name_en: string; name_ar: string | null;
   version: string; enabled: boolean; register_key: string | null;
-  payload: Record<string, any>; installed_at: string;
+  payload: PackagePayload; installed_at: string;
 }
 
 const packageSchema = z.object({
@@ -523,7 +530,7 @@ export function parsePackage(
     });
   }
   const signatureBytes = Buffer.from(pkg.signature, 'base64');
-  let signatureOk = false;
+  let signatureOk: boolean;
   try {
     // Ed25519 verification itself is the only gate: a signature of any other
     // length simply does not verify (or throws, caught below) and is refused
@@ -541,7 +548,7 @@ export function parsePackage(
       name_en: z.string().trim().min(2).max(80), name_ar: z.string().trim().min(2).max(80).nullable().optional(),
       site_scoped: z.boolean().default(true), multiple_per_site: z.boolean().default(true),
     }).strict(), pkg.payload);
-    return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
+    return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p };
   }
   const p = parse(z.object({
     code: z.string().trim().regex(/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/),
@@ -563,5 +570,5 @@ export function parsePackage(
   if (badPlaceholder) {
     throw new ProblemException(422, 'validation_failed', { detail: `Unbalanced {{placeholders}} in: ${badPlaceholder}` });
   }
-  return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
+  return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p };
 }
