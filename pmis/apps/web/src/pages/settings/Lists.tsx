@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,10 +15,13 @@ import {
 import { useRegisterColumns, useUpdateColumn } from "@/api/registerColumns";
 import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
+import { QueryError } from "@/components/States";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { Switch } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 import { PlainInput, PlainFile, type FieldExtra } from '@/components/fieldTypeLibrary';
 
 const split = (s: string) =>
@@ -105,6 +110,7 @@ export function Lists() {
     <section className="space-y-3" data-testid="page-lists">
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t("lists.title")}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t("lists.note")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <PlainInput type="text" code="lists-filter" value={filter} onChange={(nv) => setFilter(nv)} extra={{ className: "input max-w-64", testid: "lists-filter", 'aria-label': t("lists.filter"), placeholder: t("lists.filter") }} />
@@ -118,7 +124,8 @@ export function Lists() {
             {t("lists.new")}
           </button>
         </div>
-        {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
+        {q.isError && <QueryError error={q.error} onRetry={() => void q.refetch()} testid="lists-error" />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">
@@ -358,6 +365,8 @@ export function Lists() {
                   <td className="p-2 text-end whitespace-nowrap">
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
+                        <SwitchRow label={t("lists.active")} checked={rowEd.is_active} testid={`lists-row-active-${v.code}`} onChange={(on) => setRowEd({ ...rowEd, is_active: on })} />
+                        <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
                         <label className="text-xs"><PlainInput type="yes_no" code="field" value={(rowEd.is_active) ? 'true' : ''} onChange={(nv) => setRowEd({ ...rowEd, is_active: (nv === 'true') })} extra={{ testid: `lists-row-active-${v.code}` }} /> {t("lists.active")}</label>
                         <PlainInput type="text" code="field" value={rowEd.reason} onChange={(nv) => setRowEd({ ...rowEd, reason: nv })} extra={{ className: "input w-40", testid: `lists-row-reason-${v.code}`, 'aria-label': t("common.reason"), placeholder: t("common.reason") }} />
                         <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
@@ -722,6 +731,7 @@ function ListDialog({
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
+    <Switch label={label} data-testid={`lists-in-${k}`} checked={f[k] === true} onChange={(e) => set(k)(e.target.checked)} />
     <label className="flex items-center gap-2 text-sm">
       <PlainInput type="yes_no" code="field" value={(f[k] === true) ? 'true' : ''} onChange={(nv) => set(k)((nv === 'true'))} extra={{ testid: `lists-in-${k}` }} />
       {label}

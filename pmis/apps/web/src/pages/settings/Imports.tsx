@@ -1,7 +1,9 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, useExcelSecuritySettings, useSetExcelSecuritySettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -23,6 +25,7 @@ export function Imports() {
       <UploadPolicy />
       <MatchSettings />
       <MergeSettings />
+      <ExcelSecurity />
     </div>
   );
 }
@@ -47,6 +50,8 @@ function UploadPolicy() {
       <p className="text-sm text-mute">{t('importsSettings.policy_note')}</p>
       <fieldset className="space-y-2" disabled={!cur.can_edit}>
         {cur.policies.map((p) => (
+          <label key={p} aria-label={t(`importsSettings.policy_${p}`)} className="flex items-start gap-2 text-sm">
+            <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
           <label key={p} className="flex items-start gap-2 text-sm">
             <PlainInput type="radio" code="field" value={(pick === p) ? 'true' : ''} onChange={() => setDraft(p)} extra={{ name: "upload-policy", className: "mt-1", testid: `upload-policy-${p}` }} />
             <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
@@ -83,7 +88,7 @@ function MatchSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
   const cur = q.data;
   const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
-  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : Number.NaN);
   const a = num(v.auto), r = num(v.review), g = num(v.gap);
   const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
   const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);
@@ -171,7 +176,7 @@ function ImportsThreshold() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="imports-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button className="btn btn-accent" data-testid="imports-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="imports-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
@@ -202,7 +207,9 @@ export function TemplateNoticeCard() {
   return (
     <section className="card mt-4 space-y-3 p-4" data-testid="page-tplnotice-settings">
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
+      <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
       <label className="flex items-center gap-2 text-sm font-semibold">
         <PlainInput type="yes_no" code="tplnotice-enabled" value={(enabled) ? 'true' : ''} onChange={(nv) => setOn((nv === 'true'))} disabled={!cur.can_edit} extra={{ testid: "tplnotice-enabled" }} />
         {t('tplNoticeSettings.enabled')}
@@ -268,6 +275,97 @@ function MergeSettings() {
           ))}
           {log.data && !log.data.items.length && <p className="text-sm text-mute">{t('importsSettings.merge_log_none')}</p>}
         </div>
+      )}
+    </section>
+  );
+}
+
+const EXCEL_TOGGLES = ['enabled', 'require_signed_template', 'allow_legacy_unsigned', 'accept_compatible_versions', 'worker_enabled', 'virus_scan_required', 'audit_rejections', 'audit_acceptances'] as const;
+const EXCEL_NUMBERS: { key: string; min: number; max: number }[] = [
+  { key: 'max_file_bytes', min: 1024, max: 52428800 },
+  { key: 'max_uncompressed_bytes', min: 1024, max: 209715200 },
+  { key: 'max_entries', min: 10, max: 2000 },
+  { key: 'max_sheets', min: 1, max: 512 },
+  { key: 'max_rows_per_sheet', min: 100, max: 1048576 },
+  { key: 'max_columns_per_sheet', min: 10, max: 16384 },
+  { key: 'max_cell_chars', min: 100, max: 32767 },
+  { key: 'max_cells_total', min: 1000, max: 20000000 },
+  { key: 'worker_timeout_ms', min: 1000, max: 120000 },
+  { key: 'worker_cpu_ms', min: 100, max: 120000 },
+  { key: 'worker_memory_mb', min: 64, max: 2048 },
+  { key: 'worker_rss_mb', min: 128, max: 4096 },
+  { key: 'worker_max_concurrent', min: 1, max: 16 },
+  { key: 'worker_queue_max', min: 0, max: 256 },
+  { key: 'worker_queue_timeout_ms', min: 0, max: 120000 },
+  { key: 'rate_limit_per_minute', min: 0, max: 600 },
+  { key: 'download_rate_limit_per_minute', min: 0, max: 600 },
+  { key: 'retention_days', min: 1, max: 3650 },
+  { key: 'compatible_version_lag', min: 0, max: 100 },
+];
+
+/**
+ * Settings, Imports / Excel security (migration 10910, items 4-9): activation, signed-template
+ * requirement, every size/sheet/row/column/cell limit, the isolated worker, the virus scan and its
+ * failure mode, the upload rate limit, retention and audit. Read by every signed-in user; changed by
+ * a System Admin or a settings-edit delegate for all regions, with a reason and If-Match, audited.
+ * The same bounds are checked again by the API and the database door.
+ */
+function ExcelSecurity() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useExcelSecuritySettings(), set = useSetExcelSecuritySettings();
+  const [draft, setDraft] = useState<Record<string, string | boolean> | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="excel-security-loading" />;
+  const cur = q.data;
+  const val = (key: string): string | boolean => draft?.[key] ?? (cur as unknown as Record<string, string | boolean>)[key]!;
+  const patch = (key: string, v: string | boolean) => setDraft({ ...(draft ?? {}), [key]: v });
+  const num = (key: string) => Number(val(key));
+  const invalid = EXCEL_NUMBERS.some(({ key, min, max }) => !Number.isInteger(num(key)) || num(key) < min || num(key) > max);
+  const dirty = draft !== null && Object.entries(draft).some(([k, v]) => String(v) !== String((cur as unknown as Record<string, unknown>)[k]));
+  const submit = (reason: string) => {
+    const body = { version: cur.version, reason } as Record<string, unknown>;
+    for (const k of EXCEL_TOGGLES) body[k] = val(k) === true;
+    for (const { key } of EXCEL_NUMBERS) body[key] = num(key);
+    body.scan_failure = val('scan_failure');
+    set.mutate(body as never, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } });
+  };
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-excel-security">
+      <h2 className="font-bold">{t('importsSettings.excel_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.excel_note')}</p>
+      <fieldset className="grid gap-2 sm:grid-cols-2" disabled={!cur.can_edit}>
+        {EXCEL_TOGGLES.map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid={`excel-${k}`} checked={val(k) === true} onChange={(e) => patch(k, e.target.checked)} />
+            <span>{t(`importsSettings.excel_${k}`)}</span>
+          </label>
+        ))}
+        <label className="text-sm">{t('importsSettings.excel_scan_failure')}
+          <select className="input mt-1 block" data-testid="excel-scan_failure" value={String(val('scan_failure'))} onChange={(e) => patch('scan_failure', e.target.value)}>
+            <option value="fail_closed">{t('importsSettings.excel_fail_closed')}</option>
+            <option value="fail_open">{t('importsSettings.excel_fail_open')}</option>
+          </select>
+        </label>
+      </fieldset>
+      <div className="flex flex-wrap gap-3">
+        {EXCEL_NUMBERS.map(({ key, min, max }) => (
+          <label key={key} className="text-sm">{t(`importsSettings.excel_${key}`)}
+            <input className="input mt-1 block w-36" type="number" inputMode="numeric" min={min} max={max} step={1} dir="ltr"
+              data-testid={`excel-${key}`} value={String(val(key))} disabled={!cur.can_edit}
+              onChange={(e) => patch(key, e.target.value)} />
+          </label>
+        ))}
+      </div>
+      {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="excel-error">{t('importsSettings.excel_range')}</p>}
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="excel-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="excel-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="excel-dialog" title={t('importsSettings.excel_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={submit}>
+          <p className="text-sm text-mute">{t('importsSettings.excel_confirm')}</p>
+        </FormDialog>
       )}
     </section>
   );

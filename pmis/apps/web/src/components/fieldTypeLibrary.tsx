@@ -1,5 +1,7 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ReactElement } from 'react';
+import { EntitySearch, usePeopleSearch } from './EntityPicker';
+import type { KeyboardEvent, ReactElement, Ref } from 'react';
 import type { FocusEvent, FocusEventHandler, KeyboardEvent, ReactElement, Ref } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
@@ -15,23 +17,11 @@ export type Person = { id: string; display_name: string; employee_id?: string | 
 
 function UserField({ id, value, onChange, disabled }: { id: string; value: Person | null; onChange: (v: Person | null) => void; disabled?: boolean }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
-  const res = usePicker(q);
   if (value) return (
     <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</span>
       {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</button>}</span>
   );
-  return (
-    <div className="relative">
-      <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
-      {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
-          {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
-          {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
-        </ul>
-      )}
-    </div>
-  );
+  return <EntitySearch id={id} useSearch={usePeopleSearch} disabled={disabled} onPick={(h) => onChange({ id: h.id, display_name: h.label, employee_id: h.hint })} />;
 }
 
 
@@ -137,6 +127,7 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
 /** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; accept?: string; tabIndex?: number; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void;
 export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; accept?: string; tabIndex?: number; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void; autoFocus?: boolean; readOnly?: boolean; lang?: string; role?: string; onFocus?: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onBlur?: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   /** a number control keeps the text as typed (a screen that holds the text, so a half-typed 0.0 is not turned into 0) */
   raw?: boolean };
@@ -163,6 +154,15 @@ function PlainOptions({ options }: { options: PlainOption[] }) {
   const groups = [...new Set(options.filter((o) => o.group).map((o) => o.group as string))];
   return <>{options.filter((o) => !o.group).map(optionEl)}{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map(optionEl)}</optgroup>)}</>;
 }
+type PlainKind = 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list' | 'radio' | 'time' | 'search';
+export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: PlainKind; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
+  if (type === 'longtext' || type === 'yes_no' || type === 'list' || type === 'radio' || type === 'time' || type === 'search') {
+    const e = extra ?? {};
+    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, title: e.title, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'aria-required': e['aria-required'], 'aria-describedby': e['aria-describedby'], 'data-input': e['data-input'], autoComplete: e.autoComplete, onKeyDown: e.onKeyDown };
+    if (type === 'yes_no') return <input type="checkbox" {...attrs} className={e.className} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
+    if (type === 'radio') return <input type="radio" {...attrs} className={e.className} name={e.name} checked={value === 'true'} onChange={(ev) => { if (ev.target.checked) onChange('true'); }} />;
+    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
+    if (type === 'time' || type === 'search') return <input type={type} className={e.className ?? 'input'} {...attrs} placeholder={e.placeholder} maxLength={e.maxLength} list={e.list} value={value} onChange={(ev) => onChange(ev.target.value)} />;
 type PlainKind = 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list' | 'radio' | 'time' | 'search' | 'month' | 'color' | 'range' | 'datetime-local';
 export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: PlainKind; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
   if (type === 'longtext' || type === 'yes_no' || type === 'list' || type === 'radio' || type === 'time' || type === 'search' || type === 'month' || type === 'color' || type === 'range' || type === 'datetime-local') {

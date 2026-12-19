@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -38,6 +39,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
             ))}
             {tasks.map((x) => (
               <li key={x.code}>
+                <Switch label={<><span className="mono">{x.code}</span><span className="truncate">{ar && x.name_ar ? x.name_ar : x.name_en}</span></>} checked={rule.tasks.includes(x.code)} disabled={disabled} onChange={(e) => set({ tasks: e.target.checked ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} />
                 <label className="flex items-center gap-2 px-2 py-1 hover:bg-hover">
                   <PlainInput type="yes_no" code="field" value={(rule.tasks.includes(x.code)) ? 'true' : ''} onChange={(nv) => set({ tasks: (nv === 'true') ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} disabled={disabled} />
                   <span className="mono">{x.code}</span><span className="truncate">{ar && x.name_ar ? x.name_ar : x.name_en}</span>
@@ -57,6 +59,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
         <PlainInput type="text" code="field" value={rule.register} onChange={(nv) => set({ register: nv })} disabled={disabled} extra={{ className: "input py-1", 'aria-label': label('register'), placeholder: label('register') }} />
       )}
       {rule && rule.method !== 'tasks' && (
+        <Switch label={label('central')} checked={rule.central} disabled={disabled} onChange={(e) => set({ central: e.target.checked })} />
         <label className="flex items-center gap-2 text-xs"><PlainInput type="yes_no" code="field" value={(rule.central) ? 'true' : ''} onChange={(nv) => set({ central: (nv === 'true') })} disabled={disabled} />{label('central')}</label>
       )}
       {errs.filter((e) => e !== 'legacy').map((e) => <p key={e} className="text-xs text-late" role="alert" data-testid={`weights-item-rule-err-${code}-${e}`}>{label(e)}</p>)}

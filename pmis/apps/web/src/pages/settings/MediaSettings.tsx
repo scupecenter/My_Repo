@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['photo', 'scanned_document', 'email', 'report', 'excel_template'] as const;
@@ -30,6 +31,7 @@ export function MediaSettingsScreen() {
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
   const th = (p: Partial<Draft['thumbnails']>) => patch({ thumbnails: { ...v.thumbnails, ...p } });
   const bool = (id: string, label: string, note: string, val: boolean, on: (b: boolean) => void) => (
+    <Switch label={label} description={note} data-testid={id} checked={val} disabled={ro} onChange={(e) => on(e.target.checked)} />);
     <label className="flex items-start gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(val) ? 'true' : ''} onChange={(nv) => on((nv === 'true'))} disabled={ro} extra={{ className: "mt-1", testid: id }} />
       <span><span className="font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span></label>);
   const num = (id: string, label: string, val: number, on: (n: number) => void, min: number, max: number) => (
@@ -81,7 +83,7 @@ export function MediaSettingsScreen() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="ms-readonly">{t('mediaSet.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="ms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="ms-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ms-dialog" title={t('mediaSet.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setRegs(null); setExcl(null); } })}>

@@ -1,4 +1,5 @@
-import { ImagePlus, RotateCcw } from 'lucide-react';
+import { SwitchRow } from '@/components/SwitchRow';
+import { ImagePlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { usePutLoginBackground, useSetLoginBackgroundEnabled } from '@/api/settings';
@@ -114,6 +115,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
       <fieldset className="space-y-2" data-testid="lp-frozen">
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.frozen')}</legend>
         <p className="text-xs text-mute">{t('loginPage.frozen_note')}</p>
+        <SwitchRow label={t('loginPage.frozen_on')} checked={v.frozen} disabled={ro} testid="lp-frozen-on" onChange={(on) => patch({ frozen: on })} />
         <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="lp-frozen-on" value={(v.frozen) ? 'true' : ''} onChange={(nv) => patch({ frozen: (nv === 'true') })} disabled={ro} extra={{ testid: "lp-frozen-on" }} />{t('loginPage.frozen_on')}</label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
@@ -211,4 +213,3 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
   );
 }
 
-export { RotateCcw };

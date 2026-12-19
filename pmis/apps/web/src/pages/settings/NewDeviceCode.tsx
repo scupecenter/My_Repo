@@ -47,6 +47,8 @@ export function NewDeviceCode() {
       </div>
 
       <div className="space-y-2">
+        <label aria-label={t('newdevice.enable')} className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="newdevice-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
         <label className="flex items-start gap-2 text-sm">
           <PlainInput type="yes_no" code="newdevice-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} extra={{ className: "mt-1", testid: "newdevice-enabled" }} />
           <span><span className="font-semibold">{t('newdevice.enable')}</span><span className="block text-xs text-mute">{t('newdevice.enable_note')}</span></span>

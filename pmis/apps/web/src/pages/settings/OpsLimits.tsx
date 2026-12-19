@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
-const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers'] as const;
+const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers', 'system'] as const;
 const id = (key: string): string => key.replace(/\./g, '_');
 
 /**
@@ -83,7 +83,7 @@ export function OpsLimits() {
         ? <p className="text-sm text-mute" data-testid="oplimits-readonly">{t('oplimits.readonly')}</p>
         : (
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-accent" data-testid="oplimits-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <button className="btn btn-accent" data-testid="oplimits-save" data-sui-save="" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="oplimits-reset-all" onClick={() => setDraft(Object.fromEntries(cur.items.map((i) => [i.key, String(i.default)])))}>{t('oplimits.reset_all')}</button>
           </div>
         )}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useFinanceReaders, useSetFinanceReaders } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -20,7 +21,7 @@ export function FinanceReadersPanel() {
   if (!q.data) return null;
   const cur = q.data;
   const v = draft ?? { enabled: cur.enabled, roles: cur.role_codes };
-  const same = v.enabled === cur.enabled && [...v.roles].sort().join(",") === [...cur.role_codes].sort().join(",");
+  const same = v.enabled === cur.enabled && [...v.roles].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(",") === [...cur.role_codes].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(",");
   const ro = !cur.can_edit;
   const toggle = (code: string) =>
     setDraft({ ...v, roles: v.roles.includes(code) ? v.roles.filter((c) => c !== code) : [...v.roles, code] });
@@ -28,6 +29,7 @@ export function FinanceReadersPanel() {
     <fieldset className="rounded-md border border-line p-3" data-testid="dsettings-finance">
       <legend className="px-1 text-sm font-semibold">{t("dashSettings.fr_title")}</legend>
       <p className="mb-2 text-sm text-mute">{t("dashSettings.fr_note")}</p>
+      <Switch label={t("dashSettings.fr_enabled")} className="mb-2" data-testid="dsettings-finance-enabled" checked={v.enabled} disabled={ro} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
       <label className="mb-2 flex items-center gap-2 text-sm">
         <PlainInput type="yes_no" code="dsettings-finance-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} disabled={ro} extra={{ testid: "dsettings-finance-enabled" }} />
         {t("dashSettings.fr_enabled")}
@@ -36,6 +38,7 @@ export function FinanceReadersPanel() {
       <ul className="mb-3 flex flex-wrap gap-3 text-sm">
         {cur.roles.map((r) => (
           <li key={r.code}>
+            <Switch label={i18n.language === "ar" && r.name_ar ? r.name_ar : r.name_en} data-testid={`dsettings-finance-role-${r.code}`} checked={v.roles.includes(r.code)} disabled={ro} onChange={() => toggle(r.code)} />
             <label className="flex items-center gap-1">
               <PlainInput type="yes_no" code="field" value={(v.roles.includes(r.code)) ? 'true' : ''} onChange={() => toggle(r.code)} disabled={ro} extra={{ testid: `dsettings-finance-role-${r.code}` }} />
               {i18n.language === "ar" && r.name_ar ? r.name_ar : r.name_en}

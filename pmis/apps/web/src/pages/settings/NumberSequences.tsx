@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
@@ -43,6 +45,7 @@ export function NumberSequences() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-number-sequences">
       <h2 className="font-bold">{t('seq.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -85,6 +88,7 @@ export function NumberSequences() {
             <label className="text-sm font-semibold">{t('seq.region_code')}
               <PlainInput type="text" code="seq-region" value={f.region_code} onChange={(nv) => setF({ ...f, region_code: nv })} extra={{ className: "input mono mt-1", dir: "ltr", testid: "seq-region" }} />
             </label>
+            <SwitchRow label={t('seq.col_active')} checked={f.is_active} testid="seq-active" onChange={(on) => setF({ ...f, is_active: on })} />
             <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="seq-active" value={(f.is_active) ? 'true' : ''} onChange={(nv) => setF({ ...f, is_active: (nv === 'true') })} extra={{ testid: "seq-active" }} />{t('seq.col_active')}</label>
           </div>
         </InlinePanel>

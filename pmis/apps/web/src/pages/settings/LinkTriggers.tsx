@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
@@ -34,6 +36,7 @@ export function LinkTriggers() {
     <section className="space-y-4" data-testid="link-triggers">
       <header>
         <h2 className="text-lg font-semibold">{t('linkTriggers.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('linkTriggers.intro')}</p>
       </header>
       {q.data.triggers.length === 0 ? <p className="text-sm text-mute" data-testid="lt-empty">{t('linkTriggers.empty')}</p> : (
@@ -44,6 +47,10 @@ export function LinkTriggers() {
                 <span className="font-semibold" dir="ltr">{x.register_key}.{x.field_code} → {x.target_register}</span>
                 <span className="text-mute" dir="ltr">{x.source_field} → {x.target_field}</span>
                 <span className="text-mute">{t('linkTriggers.open', { n: x.open_proposals })}</span>
+                <SwitchRow label={t('linkTriggers.enabled')} checked={x.enabled} disabled={save.isPending} testid={`lt-enabled-${x.id}`} onChange={(on) => {
+                      const r = window.prompt(t('linkTriggers.reason'));
+                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, enabled: on, reason: r.trim() } }, { onError: fail });
+                    }} />
                 <label className="ms-auto flex items-center gap-2">
                   <PlainInput type="yes_no" code="field" value={(x.enabled) ? 'true' : ''} onChange={(nv) => {
                       const r = window.prompt(t('linkTriggers.reason'));

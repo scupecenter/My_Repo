@@ -6,6 +6,7 @@ import type { IssueTaskMapItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -79,6 +80,8 @@ export function IssueTaskMap() {
                 {values('BlockerReason').map((v) => <option key={v.code} value={v.code}>{label('BlockerReason', v.code)}</option>)}
               </select>
             </label>
+            <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
+            <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} />{t('issueMap.active')}</label>
             <label className="block text-sm">{t('issueMap.why')}<PlainInput type="text" code="issue-map-why" value={why} onChange={(nv) => setWhy(nv)} extra={{ className: "input mt-1 w-full", testid: "issue-map-why" }} /></label>
             <div className="flex justify-end gap-2">
