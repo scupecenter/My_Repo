@@ -769,7 +769,11 @@ export class ConnectMobileService {
     try { return openPushKey(this.config.totpEncKey, provider, sealed); } catch { return null; }
   }
 
-  private featureSettings(features: Record<string, unknown>): Record<string, Record<string, unknown>> {
+  private featureSettings(features: Record<string, unknown>): {
+    notifications: Record<string, unknown>;
+    release: Record<string, unknown>;
+    distribution: Record<string, unknown>;
+  } {
     const s = (features.settings ?? {}) as Record<string, unknown>;
     const sec = (k: string) => (s[k] ?? {}) as Record<string, unknown>;
     return { notifications: sec('notifications'), release: sec('release'), distribution: sec('distribution') };
