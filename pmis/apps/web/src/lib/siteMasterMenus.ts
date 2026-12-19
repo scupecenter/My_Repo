@@ -56,3 +56,17 @@ export function siteHubSubmenus(names: readonly SiteHubName[] | undefined): Site
 export function isSiteHubBuiltin(key: string): boolean {
   return SITE_MASTER_SUBMENUS.some((m) => m.key === key);
 }
+
+/**
+ * PLAN14-08 settings catalogue for the Site Hub section of `ui.features` (Settings > Screens > Interface):
+ * every option declares its owner, scope, its actual reader and the effect of disabling/removing it.
+ * Dismantle is a sub-menu inside the project Site Hub like CW/TE — never a PMO register of its own.
+ */
+export type SiteHubSettingDecl = { key: string; owner: string; scope: string; reader: string; disable_effect: string };
+export const SITE_HUB_SETTINGS_CATALOGUE: SiteHubSettingDecl[] = [
+  { key: 'site_hub.names', owner: 'System Admin', scope: 'system', reader: 'Sidebar + SiteHub via siteHubSubmenus()/siteHubName()', disable_effect: 'deleting a sub-menu row removes its sidebar entry and Hub scope only; its data, direct route and grants stay; the hub row itself cannot be deleted' },
+  { key: 'site_hub.pinned', owner: 'System Admin', scope: 'system', reader: 'SiteHub table', disable_effect: '0 pins no column; presentation only, never changes what a person may see' },
+  { key: 'site_hub.scopes', owner: 'System Admin', scope: 'system', reader: 'SiteHub scope filter order', disable_effect: 'empty list falls back to the built-in sub-menu order (Dismantle seventh, inside the project)' },
+  { key: 'site_hub.default_scopes', owner: 'System Admin', scope: 'system', reader: 'SiteHub initial scope selection', disable_effect: 'empty list shows every column; no scope is hidden from an authorised reader' },
+  { key: 'site_hub.hidden_cols', owner: 'System Admin', scope: 'system', reader: 'SiteHub Master columns', disable_effect: 'empty list hides nothing; a listed column is presentation-hidden in the Hub only, its data and grants stay' },
+];

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SiteHub } from './SiteHub';
 import { SiteHubEditor } from './SiteHubEditor';
+import { SITE_HUB_SETTINGS_CATALOGUE, SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 
 describe('Site Hub (0997)', () => {
   it('shows one table, the scope filter picks the columns in the order chosen, and none chosen shows all', async () => {
@@ -43,5 +44,22 @@ describe('Site Hub (0997)', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.arrayContaining([expect.objectContaining({ key: 'dismantle', en: 'Dismantle' }), expect.objectContaining({ key: 'om', en: 'O&M' })]), scopes: [], default_scopes: [] }));
     await u.click(screen.getByTestId('ui-site-hub-default-cw'));
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle'], default_scopes: ['cw'] }));
+  });
+});
+
+describe('PLAN14-08 Site Hub settings catalogue', () => {
+  it('every Site Hub option declares owner, scope, actual reader and disable effect', () => {
+    expect(SITE_HUB_SETTINGS_CATALOGUE.map((d) => d.key)).toEqual([
+      'site_hub.names', 'site_hub.pinned', 'site_hub.scopes', 'site_hub.default_scopes', 'site_hub.hidden_cols',
+    ]);
+    for (const d of SITE_HUB_SETTINGS_CATALOGUE) {
+      expect(d.owner).toBeTruthy();
+      expect(d.scope).toBe('system');
+      expect(d.reader).toBeTruthy();
+      expect(d.disable_effect).toBeTruthy();
+    }
+  });
+  it('Dismantle is the seventh sub-menu inside the project Site Hub, not a PMO register', () => {
+    expect(SITE_MASTER_SUBMENUS.map((m) => m.key)).toEqual(['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle']);
   });
 });
