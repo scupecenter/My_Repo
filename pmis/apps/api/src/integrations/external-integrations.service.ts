@@ -35,7 +35,7 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
-  // Microsoft 365 files (migration 9984): SharePoint / OneDrive through Microsoft Graph.
+  // Microsoft 365 files (migration 99985): SharePoint / OneDrive through Microsoft Graph.
   tenant_id: z.string().trim().min(1).max(200).optional(),
   client_id: z.string().trim().min(1).max(200).optional(),
   auth_mode: z.enum(['client_credentials', 'delegated_refresh']).optional(),
@@ -221,7 +221,7 @@ export class ExternalIntegrationsService {
     }
   }
 
-  /** Framework access for sibling connectors (Microsoft 365 files, migration 9984): the stored
+  /** Framework access for sibling connectors (Microsoft 365 files, migration 99985): the stored
    *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
   integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     return this.setting(kind);
@@ -231,7 +231,7 @@ export class ExternalIntegrationsService {
     return this.door(sql);
   }
 
-  /** Scheduled-job access (migration 9984): the signed m365_files job reads the setting
+  /** Scheduled-job access (migration 99985): the signed m365_files job reads the setting
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
