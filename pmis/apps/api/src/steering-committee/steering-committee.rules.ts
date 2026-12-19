@@ -623,3 +623,24 @@ export function decisionAlertPayload(input: {
     dedupe_key: `steering_decision:${input.decision_id}`,
   };
 }
+
+/**
+ * The one decision reference (decision 429): 'SC-' + the decision id, derived
+ * in the database as steering_decisions.decision_ref. Downstream readers
+ * (committee-policy report, project links, condition tasks) read this exact
+ * reference; nobody mints a second number or types one by hand.
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function decisionReference(decisionId: string): string {
+  if (!UUID_RE.test(decisionId)) throw new Error("decision id is a uuid");
+  return `SC-${decisionId.toLowerCase()}`;
+}
+export function parseDecisionReference(ref: string): string | null {
+  const m = /^SC-([0-9a-f-]{36})$/i.exec((ref ?? "").trim());
+  return m && UUID_RE.test(m[1]) ? m[1].toLowerCase() : null;
+}
+/** Conditions become exactly one task each: the effect key is the dedupe door. */
+export function conditionTaskKeys(decisionId: string, conditionCount: number): string[] {
+  if (!Number.isInteger(conditionCount) || conditionCount < 0) throw new Error("condition count");
+  return Array.from({ length: conditionCount }, (_, i) => `${decisionReference(decisionId)}:${conditionEffectKind("condition", i)}`);
+}

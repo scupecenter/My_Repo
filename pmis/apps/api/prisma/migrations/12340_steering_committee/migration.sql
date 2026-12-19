@@ -245,6 +245,11 @@ ALTER TABLE steering_decisions ADD COLUMN IF NOT EXISTS break_glass jsonb;
 ALTER TABLE steering_decisions ADD COLUMN IF NOT EXISTS effect_status text NOT NULL DEFAULT 'none';
 ALTER TABLE steering_decisions ADD COLUMN IF NOT EXISTS ack_deadline timestamptz;
 CREATE INDEX IF NOT EXISTS steering_decisions_submission ON steering_decisions (submission_id, status);
+-- The ONE decision reference every downstream reader uses (reports, links, tasks):
+-- derived from the decision row itself, never typed by hand, never a second number.
+ALTER TABLE steering_decisions ADD COLUMN IF NOT EXISTS decision_ref text
+  GENERATED ALWAYS AS ('SC-' || id::text) STORED;
+CREATE UNIQUE INDEX IF NOT EXISTS steering_decisions_decision_ref ON steering_decisions (decision_ref);
 CREATE TABLE IF NOT EXISTS steering_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   decision_id uuid NOT NULL REFERENCES steering_decisions (id) ON DELETE CASCADE,

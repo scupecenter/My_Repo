@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  actionEscalation, completenessDeficiencies, decisionErrors, delegationCalc, loosenedKeys,
+  actionEscalation, completenessDeficiencies, conditionTaskKeys, decisionErrors, decisionReference, delegationCalc, loosenedKeys, parseDecisionReference,
   nextStage, resolveSteeringSettings, supportedOutcome, tallyVotes, verifyEventChain,
   voteEligibility, votingBlockedError, type Member,
 } from "../src/steering-committee/steering-committee.rules";
@@ -151,5 +151,18 @@ describe("steering rules negatives (item 11)", () => {
     expect(votingBlockedError(cfg, false)).toBe("committee_disabled");
     expect(votingBlockedError(resolveSteeringSettings([{ enabled: false }]), true))
       .toBe("committee_disabled");
+  });
+
+  it("one decision reference, derived once; conditions map to exactly one task key each", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(decisionReference(id)).toBe(`SC-${id}`);
+    expect(parseDecisionReference(`SC-${id}`)).toBe(id);
+    expect(parseDecisionReference("SC-typed-by-hand")).toBeNull();
+    expect(parseDecisionReference(id)).toBeNull(); // bare id is not the reference
+    expect(() => decisionReference("not-a-uuid")).toThrow();
+    const keys = conditionTaskKeys(id, 3);
+    expect(new Set(keys).size).toBe(3);
+    expect(conditionTaskKeys(id, 3)).toEqual(keys); // repeated event: same keys, no second task
+    expect(conditionTaskKeys(id, 0)).toEqual([]);
   });
 });
