@@ -46,6 +46,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
+  // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
+  // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
+  app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));
   app.use(requestIdMiddleware);
   app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)

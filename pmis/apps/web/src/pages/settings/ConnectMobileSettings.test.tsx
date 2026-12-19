@@ -43,6 +43,25 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).toBeDisabled();
     expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
+    // Push keys, google-services.json and iOS signing are entered from this screen, OFF by default.
+    expect(screen.getByTestId('cmset-pushkeys')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-apns-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-fcm-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-google-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-notifications-googleServices-configured')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-notifications-googleServices-configured')).toBeDisabled();
+    expect(screen.getByTestId('cmset-iossign')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-iossign-cert-file')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-iossign-profile-file')).toBeInTheDocument();
+    expect(await screen.findByTestId('cmset-build')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-build-token')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-apns')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-build')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-signingStyle')).toHaveValue('manual');
+    expect(screen.getByTestId('cmset-f-release-ios-certificate-configured')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-certificate-configured')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-ios-provisioningProfile-configured')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
     expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
     expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');

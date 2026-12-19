@@ -115,10 +115,21 @@ export interface ConnectMobileSettings {
   };
   notifications: {
     pushEnabled: boolean;
-    /** FCM (Android) sender placeholder. OFF by default; needs google-services.json sealed as a CI secret and the admin-entered FCM key. */
+    /** FCM (Android) sender. OFF by default; the admin enters the FCM service-account key and google-services.json from Settings > Connect > Mobile, sealed server-side. */
     fcmEnabled: boolean;
     fcmProjectId: string;
-    /** APNs (iOS) sender placeholder. OFF by default; needs the Apple account, APNs key and entitlements. */
+    /** google-services.json entered once from the settings screen and stored sealed on the server; only non-secret metadata lives here. */
+    googleServices: {
+      /** A google-services.json is stored sealed on the server and reused for every Android build. */
+      configured: boolean;
+      /** Firebase project id read from the stored file (metadata only). Empty = none stored. */
+      projectId: string;
+      /** Android package name read from the stored file (metadata only). Empty = none stored. */
+      packageName: string;
+      /** When the file was last entered (ISO, server-recorded). Empty = never. */
+      uploadedAt: string;
+    };
+    /** APNs (iOS) sender. OFF by default; the admin enters the APNs key from Settings > Connect > Mobile, sealed server-side. */
     apnsEnabled: boolean;
     apnsSandbox: boolean;
     apnsTeamId: string;
@@ -195,7 +206,7 @@ export interface ConnectMobileSettings {
      * downloadable app files in the system's own App Marketplace. Signing is
      * OFF by default. Secret material (keystore, passwords) is never stored
      * in these settings or in the repository; only the non-secret state and
-     * metadata live here. The iOS file is the unsigned build file. */
+     * metadata live here. The iOS file is signed only when release.ios signing is enabled with a stored certificate and profile; otherwise it is the unsigned test build file. */
     android: {
       /** Android release signing with the admin keystore. OFF: debug/test signing only. */
       signingEnabled: boolean;
@@ -229,6 +240,31 @@ export interface ConnectMobileSettings {
         persisted: boolean;
         /** When the signing key was persisted (ISO, server-recorded). Empty = none. */
         persistedAt: string;
+      };
+    };
+    ios: {
+      /** iOS release signing with the admin certificate and provisioning profile. OFF: unsigned test build only. */
+      signingEnabled: boolean;
+      /** Apple Developer team id (metadata only, never the certificate or its password). */
+      teamId: string;
+      /** Signing style the release build uses when signing is enabled. */
+      signingStyle: 'manual' | 'automatic';
+      /** Distribution certificate entered once from the settings screen, stored sealed; metadata only here. */
+      certificate: {
+        configured: boolean;
+        /** SHA-256 fingerprint of the stored certificate (metadata only). Empty = none stored. */
+        fingerprint: string;
+        /** Certificate expiry (ISO, server-recorded). Empty = none stored. */
+        expiresAt: string;
+        uploadedAt: string;
+      };
+      /** Provisioning profile entered once from the settings screen, stored sealed; metadata only here. */
+      provisioningProfile: {
+        configured: boolean;
+        /** Profile name read from the stored file (metadata only). Empty = none stored. */
+        name: string;
+        expiresAt: string;
+        uploadedAt: string;
       };
     };
     version: {
@@ -334,6 +370,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     pushEnabled: true,
     fcmEnabled: false,
     fcmProjectId: '',
+    googleServices: { configured: false, projectId: '', packageName: '', uploadedAt: '' },
     apnsEnabled: false,
     apnsSandbox: false,
     apnsTeamId: '',
@@ -410,6 +447,13 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
         persistedAt: '',
       },
     },
+    ios: {
+      signingEnabled: false,
+      teamId: '',
+      signingStyle: 'manual',
+      certificate: { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' },
+      provisioningProfile: { configured: false, name: '', expiresAt: '', uploadedAt: '' },
+    },
     version: {
       versionName: '1.0.0',
       versionCode: 1,
@@ -464,6 +508,22 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const relKeyGen = (
     relAndroid.keyGeneration !== null && typeof relAndroid.keyGeneration === 'object'
       ? (relAndroid.keyGeneration as Record<string, unknown>)
+      : {}
+  );
+  const relIos = (release.ios ?? {}) as Record<string, unknown>;
+  const relIosCert = (
+    relIos.certificate !== null && typeof relIos.certificate === 'object'
+      ? (relIos.certificate as Record<string, unknown>)
+      : {}
+  );
+  const relIosProfile = (
+    relIos.provisioningProfile !== null && typeof relIos.provisioningProfile === 'object'
+      ? (relIos.provisioningProfile as Record<string, unknown>)
+      : {}
+  );
+  const notifGoogle = (
+    notifications.googleServices !== null && typeof notifications.googleServices === 'object'
+      ? (notifications.googleServices as Record<string, unknown>)
       : {}
   );
   const relVersion = (release.version ?? {}) as Record<string, unknown>;
@@ -585,6 +645,12 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       pushEnabled: bool(notifications.pushEnabled, d.notifications.pushEnabled),
       fcmEnabled: bool(notifications.fcmEnabled, d.notifications.fcmEnabled),
       fcmProjectId: optText(notifications.fcmProjectId).slice(0, 64),
+      googleServices: {
+        configured: bool(notifGoogle.configured, d.notifications.googleServices.configured),
+        projectId: optText(notifGoogle.projectId).slice(0, 64),
+        packageName: optText(notifGoogle.packageName).slice(0, 128),
+        uploadedAt: optText(notifGoogle.uploadedAt),
+      },
       apnsEnabled: bool(notifications.apnsEnabled, d.notifications.apnsEnabled),
       apnsSandbox: bool(notifications.apnsSandbox, d.notifications.apnsSandbox),
       apnsTeamId: optText(notifications.apnsTeamId).slice(0, 32),
@@ -670,6 +736,23 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
           source: relKeyGen.source === 'generated' || relKeyGen.source === 'imported' ? relKeyGen.source : '',
           persisted: bool(relKeyGen.persisted, d.release.android.keyGeneration.persisted),
           persistedAt: optText(relKeyGen.persistedAt),
+        },
+      },
+      ios: {
+        signingEnabled: bool(relIos.signingEnabled, d.release.ios.signingEnabled),
+        teamId: optText(relIos.teamId).slice(0, 32),
+        signingStyle: relIos.signingStyle === 'automatic' ? 'automatic' : 'manual',
+        certificate: {
+          configured: bool(relIosCert.configured, d.release.ios.certificate.configured),
+          fingerprint: optText(relIosCert.fingerprint),
+          expiresAt: optText(relIosCert.expiresAt),
+          uploadedAt: optText(relIosCert.uploadedAt),
+        },
+        provisioningProfile: {
+          configured: bool(relIosProfile.configured, d.release.ios.provisioningProfile.configured),
+          name: optText(relIosProfile.name).slice(0, 256),
+          expiresAt: optText(relIosProfile.expiresAt),
+          uploadedAt: optText(relIosProfile.uploadedAt),
         },
       },
       version: {

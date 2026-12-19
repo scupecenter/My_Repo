@@ -5,22 +5,27 @@
 # Release signing: the keystore is never committed. The admin enters the one
 # signing key once in Settings > Connect > Mobile (generated there or an
 # existing PKCS#12 keystore imported), it persists sealed in the system, and
-# its export is sealed into the CI secrets CONNECT_KEYSTORE_BASE64,
-# CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD. Every
-# build then signs with that same key, so updates install over earlier
-# builds. When CONNECT_SIGNING_CERT_SHA256 (secret or variable) carries the
-# persisted certificate fingerprint, this workflow prints the decoded
-# keystore's fingerprint and fails the build on any mismatch, so a swapped
-# keystore can never silently sign a build. Without the keystore secret it
-# builds the debug-signed test APK/AAB, clearly logged as such. The
-# mobile.features release settings hold only the non-secret state/metadata.
+# Build from Settings > Connect > Mobile dispatches this workflow with a one-time token and the
+# runner exchanges it for the sealed inventory (google-services.json + keystore). The sealed
+# inventory is the only source: no CI secret or variable is read as a fallback, so clearing or
+# switching off an item in the settings screen removes it from every later build. Every build
+# then signs with that same key, so updates install over earlier builds. The persisted
+# certificate fingerprint from the inventory is verified and a mismatch fails the build, so a
+# swapped keystore can never silently sign a build. Without a sealed keystore it builds the
+# debug-signed test APK/AAB, clearly logged as such. A dispatched build registers its file
+# automatically in the system's own App Marketplace; the mobile.features release settings
+# hold only the non-secret state/metadata.
 name: Connect Mobile Android
 
 on:
   workflow_dispatch:
     inputs:
       server_url:
-        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = no production server, test build)'
+        required: false
+        type: string
+      build_token:
+        description: 'One-time build token from Settings > Connect > Mobile (sealed inventory exchange)'
         required: false
         type: string
   push:
@@ -31,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # the runner proves itself to the system with a GitHub OIDC token
 
 concurrency:
   group: mobile-android-${{ github.ref }}
@@ -64,9 +70,8 @@ jobs:
       - name: Resolve production server address (admin setting, never coded)
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
-          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
         run: |
-          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          SERVER_URL="$INPUT_SERVER_URL"
           if [ -n "$SERVER_URL" ]; then
             case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
             echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
@@ -81,34 +86,68 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Decode google-services.json for FCM (only when sealed secret exists)
+
+      - name: Fetch the sealed inventory (one-time build token plus this runner's OIDC identity)
+        if: ${{ inputs.build_token != '' }}
         env:
-          CONNECT_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.CONNECT_GOOGLE_SERVICES_JSON_BASE64 }}
+          BUILD_TOKEN: ${{ inputs.build_token }}
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
         run: |
-          if [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > pmis/apps/web/android/app/google-services.json
-            echo "FCM: google-services.json present, push plugin applies"
+          test -n "$INPUT_SERVER_URL" || { echo "sealed inventory: server_url is required with build_token"; exit 1; }
+          # The one-time token travels as a visible dispatch input, so it is never sufficient
+          # alone: this runner also proves itself with a GitHub OIDC token for the system's
+          # audience, matched server-side against the entered repository/workflow/ref/run.
+          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$OIDC_TOKEN"
+          export OIDC_TOKEN
+          python3 -c 'import json,os; json.dump({"token":os.environ["BUILD_TOKEN"],"platform":"android","oidc_token":os.environ["OIDC_TOKEN"]}, open(os.environ["RUNNER_TEMP"]+"/exchange.json","w"))'
+          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-inventory" \
+            -H 'content-type: application/json' \
+            --data @"$RUNNER_TEMP/exchange.json" > "$RUNNER_TEMP/inventory.json"
+          rm -f "$RUNNER_TEMP/exchange.json"
+          python3 - <<'PYEOF'
+          import json, os
+          inv = json.load(open(os.environ["RUNNER_TEMP"] + "/inventory.json"))
+          env = open(os.environ["GITHUB_ENV"], "a")
+          if inv.get("version_name"):
+              env.write("CONNECT_RELEASE_VERSION=" + str(inv["version_name"]) + "\n")
+          if inv.get("google_services_json"):
+              open("pmis/apps/web/android/app/google-services.json", "w").write(inv["google_services_json"])
+              print("FCM: google-services.json injected from the sealed inventory")
+          if inv.get("android_signing_enabled") and inv.get("android_keystore_base64"):
+              import base64
+              path = os.environ["RUNNER_TEMP"] + "/connect-release.keystore"
+              open(path, "wb").write(base64.b64decode(inv["android_keystore_base64"]))
+              for k, v in [("CONNECT_KEYSTORE_PATH", path),
+                           ("CONNECT_STORE_PASSWORD", inv.get("android_keystore_password", "")),
+                           ("CONNECT_KEY_ALIAS", inv.get("android_key_alias", "")),
+                           ("CONNECT_KEY_PASSWORD", inv.get("android_keystore_password", "")),
+                           ("CONNECT_SIGNING_CERT_SHA256", inv.get("android_signing_cert_sha256", ""))]:
+                  print(f"::add-mask::{v}")
+                  env.write(f"{k}={v}\n")
+              print("release signing: keystore injected from the sealed inventory")
+          PYEOF
+          rm -f "$RUNNER_TEMP/inventory.json"
+
+      - name: Report google-services.json for FCM (sealed inventory only)
+        run: |
+          if [ -f pmis/apps/web/android/app/google-services.json ]; then
+            echo "FCM: google-services.json injected from the sealed inventory"
           else
-            echo "FCM: no google-services secret, push stays off (placeholder)"
+            echo "FCM: no google-services.json in the sealed inventory, push stays off (enter it in Settings > Connect > Mobile)"
           fi
 
-      - name: Decode release keystore (only when sealed secrets exist)
-        env:
-          CONNECT_KEYSTORE_BASE64: ${{ secrets.CONNECT_KEYSTORE_BASE64 }}
+      - name: Report release keystore (sealed inventory only)
         run: |
-          if [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
-            echo "$CONNECT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/connect-release.keystore"
-            echo "CONNECT_KEYSTORE_PATH=$RUNNER_TEMP/connect-release.keystore" >> "$GITHUB_ENV"
-            echo "release signing: official keystore present"
+          if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
+            echo "release signing: keystore injected from the sealed inventory"
           else
-            echo "release signing: WARNING no CONNECT_KEYSTORE_BASE64 secret, debug-signed TEST build only (not an update for installed apps)"
+            echo "release signing: WARNING no signing key in the sealed inventory, debug-signed TEST build only (not an update for installed apps)"
           fi
 
       - name: Verify the persisted signing certificate fingerprint
-        env:
-          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
-          EXPECTED_SECRET: ${{ secrets.CONNECT_SIGNING_CERT_SHA256 }}
-          EXPECTED_VAR: ${{ vars.CONNECT_SIGNING_CERT_SHA256 }}
         run: |
           if [ -z "$CONNECT_KEYSTORE_PATH" ]; then
             echo "signing fingerprint: no release keystore, debug-signed test build, nothing to verify"
@@ -121,25 +160,21 @@ jobs:
             | openssl x509 -noout -fingerprint -sha256 | sed 's/^[^=]*=//')"
           [ -n "$ACTUAL" ] || { echo "signing fingerprint: could not read the keystore certificate (PKCS#12 keystore and matching store password required)"; exit 1; }
           echo "signing certificate SHA-256: $ACTUAL"
-          EXPECTED="${EXPECTED_SECRET:-$EXPECTED_VAR}"
+          EXPECTED="$CONNECT_SIGNING_CERT_SHA256"
           if [ -n "$EXPECTED" ]; then
             NORM_ACTUAL="$(printf '%s' "$ACTUAL" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
             NORM_EXPECTED="$(printf '%s' "$EXPECTED" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
             if [ "$NORM_ACTUAL" != "$NORM_EXPECTED" ]; then
-              echo "signing fingerprint MISMATCH: keystore certificate $ACTUAL does not match the persisted CONNECT_SIGNING_CERT_SHA256; refusing to build, a different signing key breaks updates"
+              echo "signing fingerprint MISMATCH: keystore certificate $ACTUAL does not match the persisted fingerprint from the sealed inventory; refusing to build, a different signing key breaks updates"
               exit 1
             fi
-            echo "signing fingerprint: matches the persisted CONNECT_SIGNING_CERT_SHA256"
+            echo "signing fingerprint: matches the persisted fingerprint from the sealed inventory"
           else
-            echo "signing fingerprint: CONNECT_SIGNING_CERT_SHA256 not set, fingerprint printed above is not enforced"
+            echo "signing fingerprint: no persisted fingerprint in the sealed inventory, fingerprint printed above is not enforced"
           fi
 
       - name: Build APK and AAB
         working-directory: pmis/apps/web/android
-        env:
-          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
-          CONNECT_KEY_ALIAS: ${{ secrets.CONNECT_KEY_ALIAS }}
-          CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD }}
         run: |
           if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
             [ -n "$CONNECT_STORE_PASSWORD" ] && [ -n "$CONNECT_KEY_ALIAS" ] && [ -n "$CONNECT_KEY_PASSWORD" ] || { echo "release signing: CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD must be sealed with the keystore"; exit 1; }
@@ -160,3 +195,28 @@ jobs:
             pmis/apps/web/android/app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
           retention-days: 30
+
+      - name: Register the build file in the system App Marketplace
+        if: ${{ inputs.build_token != '' }}
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: |
+          test -n "$INPUT_SERVER_URL" || { echo "marketplace registration: server_url is required"; exit 1; }
+          APK="$(find pmis/apps/web/android/app/build/outputs/apk -name '*.apk' | sort | head -n 1)"
+          test -n "$APK" || { echo "marketplace registration: no APK output found"; exit 1; }
+          SIGNED=false
+          [ -n "$CONNECT_KEYSTORE_PATH" ] && SIGNED=true
+          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$OIDC_TOKEN"
+          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-release" \
+            -H 'content-type: application/octet-stream' \
+            -H "x-build-platform: android" \
+            -H "x-build-oidc-token: $OIDC_TOKEN" \
+            -H "x-build-file-name: $(basename "$APK")" \
+            -H "x-build-signed: $SIGNED" \
+            -H "x-build-version: ${CONNECT_RELEASE_VERSION:-0.0.0}" \
+            --data-binary "@$APK"
+          echo
+          echo "marketplace registration: build file registered in the system App Marketplace (signed=$SIGNED)"

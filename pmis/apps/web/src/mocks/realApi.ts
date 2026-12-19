@@ -938,6 +938,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/connect-mobile-features'],
   ['get', '/settings/connect-mobile-push-keys'],
   ['put', '/settings/connect-mobile-push-keys'],
+  ['post', '/settings/connect-mobile-test-send'],
   ['post', '/settings/connect-mobile-signing-key/generate'],
   ['post', '/settings/connect-mobile-signing-key/import'],
   ['get', '/settings/connect-mobile-signing-key/state'],

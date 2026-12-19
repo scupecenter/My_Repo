@@ -488,7 +488,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature', 'GET /field-forms/:id/photos/:key', 'GET /field-forms/:id/qc', 'POST /field-forms/:id/qc-decision', 'GET /sites/:id/field-forms/qc-report', 'POST /field-forms/:id/qc-ai-draft',
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/connect-mobile-features', 'PUT /settings/connect-mobile-features',
-      'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-signing-key/generate',
+      'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-test-send', 'POST /settings/connect-mobile-signing-key/generate',
       'POST /settings/connect-mobile-signing-key/import', 'GET /settings/connect-mobile-signing-key/state',
       'POST /settings/connect-mobile-signing-key/export', 'GET /connect-mobile/app-releases', 'GET /connect-mobile/devices',
       'POST /connect-mobile/push/register', 'POST /connect-mobile/push/unregister', 'POST /connect-mobile/sync/actions',

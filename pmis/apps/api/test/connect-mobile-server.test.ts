@@ -6,6 +6,7 @@ import { startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
+import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount, sealPushKey,
 } from '../src/connect-mobile/push-crypto';
@@ -100,7 +101,9 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
     },
     server: { productionUrl: '', apiPath: '/api/v1', runtimeOverrideEnabled: false },
     notifications: {
-      pushEnabled: true, fcmEnabled: false, fcmProjectId: '', apnsEnabled: false, apnsSandbox: false,
+      pushEnabled: true, fcmEnabled: false, fcmProjectId: '',
+      googleServices: { configured: false, projectId: '', packageName: '', uploadedAt: '' },
+      apnsEnabled: false, apnsSandbox: false,
       apnsTeamId: '', apnsKeyId: '', pushPayloadIdsOnly: true, centralUnitTopics: true,
       quietHoursEnabled: true, dndEscalationBypass: true,
     },
@@ -126,6 +129,11 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
           enabled: false, keySizeBits: 4096, validityYears: 25, notifyOnGenerate: false,
           lastGeneratedAt: '', lastFingerprint: '', lastSerial: '', source: '', persisted: false, persistedAt: '',
         },
+      },
+      ios: {
+        signingEnabled: false, teamId: '', signingStyle: 'manual',
+        certificate: { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' },
+        provisioningProfile: { configured: false, name: '', expiresAt: '', uploadedAt: '' },
       },
       version: {
         versionName: '1.0.0', versionCode: 1, autoIncrementBuildNumber: false, updateCheckEnabled: true,
@@ -256,6 +264,53 @@ describe('connect mobile server (9732)', () => {
     expect(fcmCalls.filter((c) => c.token === androidToken)).toHaveLength(0);
   });
 
+  it('sends one real test push to the admin own devices only, sealed keys only (41)', async () => {
+    const svc = app.get(MobilePushService);
+    const apnsCalls: { token: string; payload: string }[] = [];
+    const fcmCalls: { token: string; data: unknown }[] = [];
+    svc.apnsSend = async (args) => { apnsCalls.push(args); return 'ok'; };
+    svc.fcmSend = async (args) => { fcmCalls.push(args); return 'ok'; };
+    svc.fcmTokenExchange = async () => 'fake-access-token';
+    const adminIos = 'c'.repeat(64);
+    const adminAndroid = `fcm-admin-${U}-abcdefghijklmnopqrstuvwxyz0123456789`;
+    expect((await admin.api.call('post', '/connect-mobile/push/register',
+      { device_id: `admin-ios-${U}`, platform: 'ios', push_token: adminIos })).status).toBe(200);
+    expect((await admin.api.call('post', '/connect-mobile/push/register',
+      { device_id: `admin-android-${U}`, platform: 'android', push_token: adminAndroid })).status).toBe(200);
+    const before = await db.query(
+      `SELECT last_notification_at FROM connect_mobile_devices WHERE device_id = $1`, [`admin-ios-${U}`]);
+    // A non-admin is refused and nothing is sent.
+    expect((await a.api.call('post', '/settings/connect-mobile-test-send', {})).status).toBe(403);
+    expect(apnsCalls).toHaveLength(0);
+    const r = await admin.api.call('post', '/settings/connect-mobile-test-send', {});
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+    expect(r.body.apns).toMatchObject({ devices: 1, sent: 1, failed: 0 });
+    expect(r.body.fcm).toMatchObject({ devices: 1, sent: 1, failed: 0 });
+    expect(JSON.stringify(r.body)).not.toContain(adminIos);
+    expect(apnsCalls.map((c) => c.token)).toEqual([adminIos]);
+    expect(fcmCalls.map((c) => c.token)).toEqual([adminAndroid]);
+    expect(JSON.parse(apnsCalls[0]!.payload)).toMatchObject({ type: 'test', entityId: 'test', routeId: 'notifications' });
+    expect(fcmCalls[0]!.data).toMatchObject({ type: 'test', entityId: 'test', routeId: 'notifications' });
+    // The test send never moves the notification cursor.
+    const after = await db.query(
+      `SELECT last_notification_at FROM connect_mobile_devices WHERE device_id = $1`, [`admin-ios-${U}`]);
+    expect(String(after.rows[0].last_notification_at)).toBe(String(before.rows[0].last_notification_at));
+    // No sealed key entered = fail closed, even with a device registered; no env fallback.
+    await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: null, reason: 'connect mobile test-send env check' });
+    apnsCalls.length = 0;
+    const r2 = await admin.api.call('post', '/settings/connect-mobile-test-send', {});
+    expect(r2.body.apns.sent).toBe(0);
+    expect(r2.body.apns.detail).toContain('no APNs key is entered');
+    expect(apnsCalls).toHaveLength(0);
+    const state = await admin.api.call('get', '/settings/connect-mobile-push-keys');
+    expect(state.body).not.toHaveProperty('apns_env_configured');
+    expect(state.body).not.toHaveProperty('fcm_env_configured');
+    await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: apnsFakeKey, reason: 'connect mobile test-send restore' });
+  });
+
   it('answers queued offline actions from the ledger, idempotently, approvals online-only', async () => {
     const n = await db.query(
       `INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'assigned', 'x') RETURNING id`, [a.user.id]);
@@ -288,6 +343,226 @@ describe('connect mobile server (9732)', () => {
     const mine = await a.api.call('get', '/connect-mobile/devices');
     expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
     await setMobile({ settings: { killSwitch: false } });
+  });
+
+
+  it('tests entered items and builds from the sealed inventory with a one-time token (9985)', async () => {
+    const svc = app.get(ConnectMobileService);
+    await setMobile({ flat: { push_fcm_enabled: true } });
+    const gs = JSON.stringify({
+      project_info: { project_id: 'connect-mobile-test' },
+      client: [{ client_info: { android_client_info: { package_name: 'app.sham.connect' } } }],
+    });
+    expect((await admin.api.call('put', '/settings/connect-mobile-google-services',
+      { google_services_json: gs, reason: 'connect mobile build test' })).status).toBe(200);
+    const gsTest = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'google_services' });
+    expect(gsTest.body).toMatchObject({ provider: 'google_services', ok: true, project_id: 'connect-mobile-test' });
+    // FCM test exchanges the sealed service account; the network answer is faked at the service seam.
+    const realFetch = svc.fetchImpl;
+    svc.fetchImpl = (async () => new Response(JSON.stringify({ access_token: 'fake' }), { status: 200 })) as typeof fetch;
+    const fcmTest = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'fcm' });
+    expect(fcmTest.body).toMatchObject({ provider: 'fcm', ok: true });
+    // Build configuration: token write-only and sealed, never returned.
+    const cfg = await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890', reason: 'connect mobile build test',
+    });
+    expect(cfg.status).toBe(200);
+    expect(cfg.body).toMatchObject({ enabled: true, token_configured: true });
+    expect(JSON.stringify(cfg.body)).not.toContain('fake-build-token');
+    // Dispatch mints a one-time token and hands it to the workflow; capture it at the seam.
+    let dispatched: { inputs?: { build_token?: string; server_url?: string } } = {};
+    svc.fetchImpl = (async (_url: unknown, init?: { body?: string }) => {
+      dispatched = JSON.parse(init?.body ?? '{}') as typeof dispatched;
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    const disp = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+      { platform: 'android', reason: 'connect mobile build test' });
+    expect(disp.body).toMatchObject({ platform: 'android', dispatched: true });
+    const oneTime = dispatched.inputs?.build_token ?? '';
+    expect(oneTime.length).toBeGreaterThan(20);
+    expect(dispatched.inputs?.server_url).toBe('https://pmis.example.com');
+    // The one-time token alone proves nothing (it is a visible dispatch input): the runner
+    // must also prove itself with a GitHub OIDC identity matching the entered build
+    // configuration. Every refusal below leaves the token unconsumed for the real runner.
+    const realOidc = svc.oidcVerifyImpl;
+    const claims = (over: Record<string, string> = {}) => ({
+      repository: 'scupecenter/My_Repo',
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
+      ref: 'refs/heads/main', run_id: '9985-run-1', event_name: 'workflow_dispatch', ...over,
+    });
+    const exchange = (platform: string) => admin.api.call('post', '/connect-mobile/build-inventory',
+      { token: oneTime, platform, oidc_token: 'fake-oidc-token-1234567890' });
+    expect((await admin.api.call('post', '/connect-mobile/build-inventory',
+      { token: oneTime, platform: 'android' })).status).not.toBe(200);
+    svc.oidcVerifyImpl = async () => null;
+    expect((await exchange('android')).status).toBe(403);
+    svc.oidcVerifyImpl = async () => claims({ repository: 'other/Repo',
+      workflow_ref: 'other/Repo/.github/workflows/mobile-android.yml@refs/heads/main' });
+    expect((await exchange('android')).status).toBe(403);
+    svc.oidcVerifyImpl = async () => claims({
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-ios.yml@refs/heads/main' });
+    expect((await exchange('ios')).status).toBe(403);
+    // Wrong platform with the correct iOS runner identity also refuses (the token was
+    // minted for android) and still leaves the token unconsumed.
+    svc.oidcVerifyImpl = async () => claims({ run_id: '9985-run-ios',
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-ios.yml@refs/heads/main' });
+    expect((await exchange('ios')).status).toBe(403);
+    // The real runner exchanges it once for the sealed inventory; reuse refuses, and the
+    // same run identity cannot redeem a second exchange.
+    svc.oidcVerifyImpl = async () => claims();
+    const inv = await exchange('android');
+    expect(inv.status).toBe(200);
+    expect(inv.body.google_services_json).toContain('connect-mobile-test');
+    expect(inv.body.android_keystore_base64).toBeUndefined();
+    expect((await exchange('android')).status).toBe(403);
+    // Expiry, FCM switched off, and the build switched off after dispatch each refuse or
+    // withhold, on fresh one-time tokens from fresh dispatches.
+    const dispatchAgain = async (): Promise<string> => {
+      const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+        { platform: 'android', reason: 'connect mobile build test' });
+      expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
+      return dispatched.inputs?.build_token ?? '';
+    };
+    const exchangeWith = (token: string, runId: string) => {
+      svc.oidcVerifyImpl = async () => claims({ run_id: runId });
+      return admin.api.call('post', '/connect-mobile/build-inventory',
+        { token, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    };
+    const expired = await dispatchAgain();
+    await db.query(`UPDATE connect_mobile_build_tokens SET expires_at = now() - interval '1 minute'
+                     WHERE used_at IS NULL`);
+    expect((await exchangeWith(expired, '9985-run-expired')).status).toBe(403);
+    await setMobile({ flat: { push_fcm_enabled: false } });
+    const fcmOff = await dispatchAgain();
+    const fcmOffInv = await exchangeWith(fcmOff, '9985-run-fcm-off');
+    expect(fcmOffInv.status).toBe(200);
+    expect(fcmOffInv.body.google_services_json).toBeNull();
+    const buildOff = await dispatchAgain();
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+      reason: 'connect mobile build test off after dispatch',
+    })).status).toBe(200);
+    expect((await exchangeWith(buildOff, '9985-run-build-off')).status).toBe(403);
+    svc.oidcVerifyImpl = realOidc;
+    svc.fetchImpl = realFetch;
+    await setMobile({ flat: { push_fcm_enabled: false } });
+    // Switching the build off and clearing the token stops later builds.
+    const off = await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: null, reason: 'connect mobile build test cleanup',
+    });
+    expect(off.body).toMatchObject({ enabled: false, token_configured: false });
+    await admin.api.call('put', '/settings/connect-mobile-google-services',
+      { google_services_json: null, reason: 'connect mobile build test cleanup' });
+  });
+
+  it('registers a finished build in the marketplace, tests both workflows, and deletes the signing key (prev51)', async () => {
+    const svc = app.get(ConnectMobileService);
+    const realFetch = svc.fetchImpl;
+    const realOidc = svc.oidcVerifyImpl;
+    // Build configuration on, both workflows entered.
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+      reason: 'prev51 build registration test',
+    })).status).toBe(200);
+    // The build test checks BOTH workflows and names the missing one.
+    svc.fetchImpl = (async (url: unknown) => new Response(null,
+      { status: String(url).includes('mobile-ios.yml') ? 404 : 200 })) as typeof fetch;
+    const missingIos = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'build' });
+    expect(missingIos.body).toMatchObject({ provider: 'build', ok: false });
+    expect(String(missingIos.body.detail)).toContain('iOS workflow (mobile-ios.yml)');
+    svc.fetchImpl = (async () => new Response(null, { status: 200 })) as typeof fetch;
+    const bothOk = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'build' });
+    expect(bothOk.body).toMatchObject({ provider: 'build', ok: true });
+    expect(String(bothOk.body.detail)).toContain('both workflows');
+    // An empty public server address fails the build test and is refused at dispatch:
+    // the runner could neither exchange the sealed inventory nor register its file.
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: '', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', reason: 'prev51 empty server_url test',
+    })).status).toBe(200);
+    const noServerUrl = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'build' });
+    expect(noServerUrl.body).toMatchObject({ provider: 'build', ok: false });
+    expect(String(noServerUrl.body.detail)).toContain('public server address');
+    expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+      { platform: 'ios', reason: 'prev51 empty server_url test' })).status).toBe(422);
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', reason: 'prev51 server_url restored',
+    })).status).toBe(200);
+    // Dispatch + inventory exchange, then the runner registers its finished file.
+    let dispatched: { inputs?: { build_token?: string } } = {};
+    svc.fetchImpl = (async (_url: unknown, init?: { body?: string }) => {
+      dispatched = JSON.parse(init?.body ?? '{}') as typeof dispatched;
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+      { platform: 'android', reason: 'prev51 build registration test' })).body)
+      .toMatchObject({ dispatched: true });
+    const runId = `prev51-run-${U}`;
+    svc.oidcVerifyImpl = async () => ({
+      repository: 'scupecenter/My_Repo',
+      workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
+      ref: 'refs/heads/main', run_id: runId, event_name: 'workflow_dispatch',
+    });
+    const inv = await admin.api.call('post', '/connect-mobile/build-inventory',
+      { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    expect(inv.status).toBe(200);
+    const apk = Buffer.from(`fake-apk-${U}`);
+    const registered = await svc.buildRelease({
+      'x-build-platform': 'android', 'x-build-oidc-token': 'fake-oidc-token-1234567890',
+      'x-build-file-name': 'connect-mobile.apk', 'x-build-signed': 'true', 'x-build-version': '1.0.0',
+    }, apk);
+    expect(registered).toMatchObject({ registered: true, enabled: true, signed: true,
+      card_key: 'mobile:connect-mobile-android' });
+    // The same run cannot register twice.
+    await expect(svc.buildRelease({
+      'x-build-platform': 'android', 'x-build-oidc-token': 'fake-oidc-token-1234567890',
+      'x-build-file-name': 'connect-mobile.apk', 'x-build-signed': 'true', 'x-build-version': '1.0.0',
+    }, apk)).rejects.toThrow();
+    // The enabled release is listed and its stored file downloads byte-identical.
+    const releases = await admin.api.call('get', '/connect-mobile/app-releases');
+    const android = (releases.body.items as Record<string, unknown>[])
+      .find((r) => r.card_key === 'mobile:connect-mobile-android');
+    expect(android).toMatchObject({ enabled: true, scan_status: 'scan_pass' });
+    expect(String(android?.changelog_en)).toContain('/api/v1/connect-mobile/app-releases/android/download');
+    const dl = await svc.appReleaseDownload('android');
+    const chunks: Buffer[] = [];
+    for await (const c of dl.stream as AsyncIterable<Buffer>) chunks.push(Buffer.from(c));
+    expect(Buffer.concat(chunks).equals(apk)).toBe(true);
+    expect(dl.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // Deleting the signing key removes the sealed store; the test then fails closed.
+    await db.query(
+      `INSERT INTO connect_mobile_signing_secret (id, sealed, alias, fingerprint, serial, source)
+       VALUES (true, $1, 'connect-mobile', $2, '01AB', 'imported')
+       ON CONFLICT (id) DO UPDATE SET sealed = EXCLUDED.sealed, fingerprint = EXCLUDED.fingerprint`,
+      ['v1:fake-sealed-signing-key-for-prev51-test', Array(32).fill('AB').join(':')]);
+    const del = await admin.api.call('post', '/settings/connect-mobile-signing-key/delete',
+      { reason: 'prev51 signing key delete test' });
+    expect(del.status).toBe(200);
+    expect(del.body).toMatchObject({ persisted: false });
+    const left = await db.query('SELECT count(*)::int AS n FROM connect_mobile_signing_secret');
+    expect(left.rows[0].n).toBe(0);
+    const signTest = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'android_signing' });
+    expect(signTest.body).toMatchObject({ provider: 'android_signing', ok: false });
+    expect((await admin.api.call('post', '/settings/connect-mobile-signing-key/delete',
+      { reason: 'prev51 signing key delete again' })).status).toBe(422);
+    svc.oidcVerifyImpl = realOidc;
+    svc.fetchImpl = realFetch;
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: null, reason: 'prev51 build registration cleanup',
+    })).status).toBe(200);
   });
 
   it('the bearer write scope is exact-path only', () => {
