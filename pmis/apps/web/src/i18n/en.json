@@ -15707,7 +15707,15 @@
     "last_active": "Last active",
     "sign_out": "Sign out",
     "sign_out_others": "Sign out of all other devices",
-    "ended": "Signed out."
+    "ended": "Signed out.",
+    "trusted_title": "Trusted devices",
+    "trusted_note": "Browsers this account recognises at sign-in. Forget any you no longer use; it will be asked for a code again.",
+    "trusted_first_seen": "First seen",
+    "trusted_expires": "Trust expires",
+    "trusted_expired": "Expired",
+    "trusted_forget": "Forget this device",
+    "trusted_forget_all": "Forget all trusted devices",
+    "trusted_forgotten": "Device forgotten."
   },
   "matrixSimulate": {
     "title": "Who approves?",

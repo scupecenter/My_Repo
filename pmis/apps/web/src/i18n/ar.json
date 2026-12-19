@@ -15831,7 +15831,15 @@
     "last_active": "آخر نشاط",
     "sign_out": "تسجيل الخروج",
     "sign_out_others": "تسجيل الخروج من كل الأجهزة الأخرى",
-    "ended": "تم تسجيل الخروج."
+    "ended": "تم تسجيل الخروج.",
+    "trusted_title": "الأجهزة الموثوقة",
+    "trusted_note": "المتصفحات التي يعرفها حسابك عند تسجيل الدخول. انسَ أي جهاز لم تعد تستخدمه؛ وسيُطلب منه رمز من جديد.",
+    "trusted_first_seen": "أول ظهور",
+    "trusted_expires": "ينتهي التوثيق",
+    "trusted_expired": "منتهٍ",
+    "trusted_forget": "نسيان هذا الجهاز",
+    "trusted_forget_all": "نسيان كل الأجهزة الموثوقة",
+    "trusted_forgotten": "تم نسيان الجهاز."
   },
   "matrixSimulate": {
     "title": "من يعتمد؟",
