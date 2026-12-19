@@ -377,3 +377,4 @@ historical exceptions so the gate can run on any tree.
 | 12430 | fleet_pmo_central | #3039 (PMO-central fleet report by project, utilisation and overdue returns) |
 | 12431 | pmo_assignment_letter | #3039 (PMO assignment in the system: choose executor, draft, issue, stamp, upload, close; printed letter copy only) |
 | 12432 | pmo_assignment_hub | #3039 (Assignment Hub operational unit beside Financial/Car hubs; own inbox and screen, dashboard display-only) |
+| 9997 | pmo_assignment_registry_guard | #3039 (registry declarations for pmo.assignment.settings and pmo.assignment.hub.settings seeded by 12431/12432, which replay before 9640 creates settings_registry in lexical order) |
