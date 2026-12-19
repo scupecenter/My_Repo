@@ -26,6 +26,8 @@ export type JoinSpec = z.infer<typeof joinSchema>;
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
+  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
+  register?: string | null;
   params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
