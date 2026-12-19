@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12340
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.12340 (2026-12-17, migration 12340, item 11): the steering committee as the highest approval authority within its delegation, two-way with the PMO; reports and alerts are one-way (notification plus link only, the unified screen at /pmo/steering-committee is the sole decision place). Members are registered users (chair, vice chair, member, sponsor, PMO secretary, presenter, observer) with term, alternate, time-boxed delegation and conflict-of-interest declaration; an expired membership cannot vote. Submissions arrive from Business Case onward (charter, plans, reports, risks, changes, PMBOK/PRINCE2 gates, documents) pinned by version and SHA-256 fingerprint; levels run presenter, PMO, sponsor, committee with the approval stamp visible below on the exact document version. Outcomes are approved, approved with conditions, rejected, returned, advice (non-binding, never activates a project) and deferred; quorum, delegation, alternate, reason and evidence version are enforced in the SQL doors, the signed decision and minutes are bound to the evidence-pack fingerprint, and a repeated decision event creates one decision and one set of tasks. Conditions, tasks and directions carry owner, due date, central notifications, reminders, escalation and closure with evidence visible back in the PMO; evidence changed after a decision suspends it and re-presents the submission. Settings are flexible per committee, project, party and decision kind over global defaults, including the Connect meeting bridge (voting and deciding never require a meeting; minutes are evidence only; the external decision alert is alert and link only). New paths: `GET`/`PUT /steering-committee`, `PUT /steering-committee/settings`, `POST /steering-committee/submissions`, `POST /steering-committee/submissions/{id}/review`, `POST /steering-committee/submissions/{id}/vote`, `POST /steering-committee/submissions/{id}/decide`, `POST /steering-committee/submissions/{id}/evidence`, `GET /steering-committee/submissions/{id}/verify`, `GET /steering-committee/submissions/{id}/export`, `POST /steering-committee/actions/{id}/close`, `POST /steering-committee/submissions/{id}/acknowledge`, `POST /steering-committee/submissions/{id}/escalate`, `POST /steering-committee/submissions/{id}/respond`, `POST /steering-committee/submissions/{id}/meeting`, `POST /steering-committee/submissions/{id}/connect-meeting`, `POST /steering-committee/submissions/{id}/connect-meeting/minutes-capture`, `POST /steering-committee/submissions/{id}/effects/retry`, `POST /steering-committee/tick`. Additive.
+    - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -59896,6 +59896,85 @@ paths:
       x-db-path: access_request_grant
       parameters:
         - { name: request_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [profile_id, reason]
+              properties:
+                profile_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '204': { description: Granted and marked granted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/one-click-grant:
+    get:
+      tags: [settings]
+      operationId: getOneClickGrant
+      description: 'K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.'
+      summary: One-click grant switch (K-4)
+      responses:
+        '200':
+          description: Enabled, notify_requester and version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: putOneClickGrant
+      description: 'K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.'
+      summary: Save the one-click grant switch (K-4)
+      x-step-up: true
+      x-db-path: admin_set_one_click_grant
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, notify_requester, reason]
+              properties:
+                enabled: { type: boolean }
+                notify_requester: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved switch with its new version; ETag carries the version.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, notify_requester, version]
+                properties:
+                  enabled: { type: boolean }
+                  notify_requester: { type: boolean }
+                  version: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /steering-committee:
     get:
       tags: [pmo]
@@ -60135,48 +60214,6 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [profile_id, reason]
-              properties:
-                profile_id: { type: string, format: uuid }
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-      responses:
-        '204': { description: Granted and marked granted. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /settings/one-click-grant:
-    get:
-      tags: [settings]
-      operationId: getOneClickGrant
-      description: 'K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.'
-      summary: One-click grant switch (K-4)
-      responses:
-        '200':
-          description: Enabled, notify_requester and version; ETag carries the version.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [enabled, notify_requester, version]
-                properties:
-                  enabled: { type: boolean }
-                  notify_requester: { type: boolean }
-                  version: { type: integer }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [settings]
-      operationId: putOneClickGrant
-      description: 'K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.'
-      summary: Save the one-click grant switch (K-4)
-      x-step-up: true
-      x-db-path: admin_set_one_click_grant
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
               required: [reason, evidence_note]
               properties: {reason: {type: string, minLength: 3, maxLength: 1000}, evidence_note: {type: string, minLength: 3, maxLength: 4000}}
       responses:
@@ -60200,29 +60237,6 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, notify_requester, reason]
-              properties:
-                enabled: { type: boolean }
-                notify_requester: { type: boolean }
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-      responses:
-        '200':
-          description: Saved switch with its new version; ETag carries the version.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [enabled, notify_requester, version]
-                properties:
-                  enabled: { type: boolean }
-                  notify_requester: { type: boolean }
-                  version: { type: integer }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
               required: [reason]
               properties: {reason: {type: string, minLength: 3, maxLength: 1000}}
       responses:

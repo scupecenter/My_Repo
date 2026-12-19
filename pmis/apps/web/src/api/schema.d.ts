@@ -42259,7 +42259,6 @@ export interface paths {
         trace?: never;
     };
     "/roles/{role_id}/impact": {
-    "/steering-committee": {
         parameters: {
             query?: never;
             header?: never;
@@ -42272,6 +42271,105 @@ export interface paths {
          */
         get: operations["getRoleImpact"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permission-profiles/{profile_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impact preview of a permission profile before delete or disable (12311)
+         * @description 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
+         */
+        get: operations["getPermissionProfileImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Responsibilities of a role (K-4)
+         * @description K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.
+         */
+        get: operations["getRoleResponsibilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access-requests/{request_id}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-click grant of an access request (K-4)
+         * @description K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.
+         */
+        post: operations["grantAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/one-click-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One-click grant switch (K-4)
+         * @description K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.
+         */
+        get: operations["getOneClickGrant"];
+        /**
+         * Save the one-click grant switch (K-4)
+         * @description K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.
+         */
+        put: operations["putOneClickGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The steering committee unified screen (committees, members, settings, submission inbox)
          * @description 0.15.12340. One screen payload: committees with members and resolved settings, and submissions with evidence, reviews, votes, signed decisions, actions, effects, notifications and the approval stamp. The optional submission query selects one submission. Needs view on dashboard or reports.
          */
@@ -42288,27 +42386,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/permission-profiles/{profile_id}/impact": {
-    "/steering-committee/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
-         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, automation switches and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
-         */
-        put: operations["putSteeringCommitteeSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/steering-committee/activation-test": {
         parameters: {
             query?: never;
@@ -42317,12 +42394,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Save steering committee settings at one layer over the global defaults (admin, step-up, reason)
-         * @description 0.15.12340. Flexible per committee, project, party, decision kind and role over global defaults: quorum, delegation and alternate rules, deadlines, signing, meeting mode, assurance, self-approval and conflict-of-interest blocks, automation switches and the Connect bridge (meeting_required stays false and the external alert stays alert and link only). Settings admin edit plus step-up; the answer is the refreshed screen.
+         * Committee activation test
+         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings.
          */
-        put: operations["putSteeringCommitteeSettings"];
-        post?: never;
+        post: operations["steeringActivationTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42330,6 +42407,26 @@ export interface paths {
         trace?: never;
     };
     "/steering-committee/activation-wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wipe external alert configuration and deactivate
+         * @description Quota 3: internal committee above PMO; external secret stays in outbound settings.
+         */
+        post: operations["steeringActivationWipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -42457,10 +42554,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Impact preview of a permission profile before delete or disable (12311)
-         * @description 12311. Grant, role-default, assignment, user and field-rule counts with can_delete, read before deleting or disabling a profile.
-         */
-        get: operations["getPermissionProfileImpact"];
          * Verify the signed decision and minutes against the current evidence pack
          * @description 0.15.12340. Recomputes the evidence-pack fingerprint and checks the signed decision and minutes bound to it; a tampered or changed pack answers invalid. Read only.
          */
@@ -42473,7 +42566,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/roles/{role_id}/responsibilities": {
     "/steering-committee/submissions/{id}/export": {
         parameters: {
             query?: never;
@@ -42482,10 +42574,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Responsibilities of a role (K-4)
-         * @description K-4 (DAY1-18, migration 10600). The responsibilities of one role: its default profile grants, each with its module, actions, screens and owning role. A role without a default profile carries none.
-         */
-        get: operations["getRoleResponsibilities"];
          * Export the hash-chained event register of one submission
          * @description 0.15.12340. The ordered events of the submission with their hash chain, for audit export. Read only.
          */
@@ -42498,7 +42586,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/access-requests/{request_id}/grant": {
     "/steering-committee/actions/{id}/close": {
         parameters: {
             query?: never;
@@ -42509,10 +42596,6 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * One-click grant of an access request (K-4)
-         * @description K-4 (N-045, migration 10600). One server step grants View on the request module to the chosen profile and marks the request granted, behind the one-click-grant switch (off by default). Needs permission_profiles edit for all regions and step-up; nobody grants their own request.
-         */
-        post: operations["grantAccessRequest"];
          * Close a condition, task or direction with closure evidence
          * @description 0.15.12340. Closure evidence is required and stays visible back in the PMO; the committee does not manage execution. The answer is the refreshed screen.
          */
@@ -42523,7 +42606,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/one-click-grant": {
     "/steering-committee/submissions/{id}/acknowledge": {
         parameters: {
             query?: never;
@@ -42531,17 +42613,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One-click grant switch (K-4)
-         * @description K-4 (migration 10600). The one-click grant switch, off by default; System Admin only.
-         */
-        get: operations["getOneClickGrant"];
-        /**
-         * Save the one-click grant switch (K-4)
-         * @description K-4 (migration 10600). Saves the one-click grant switch; System Admin only, reason, step-up and If-Match, audited.
-         */
-        put: operations["putOneClickGrant"];
-        post?: never;
         get?: never;
         put?: never;
         /**
@@ -42695,6 +42766,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+}
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -145358,6 +145430,186 @@ export interface operations {
         };
     };
     getRoleImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignment and user counts, can_delete and can_disable. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPermissionProfileImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant, role-default, assignment, user and field-rule counts, and can_delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRoleResponsibilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role, default profile, responsibilities, rights, capabilities and dashboard tabs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    grantAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    profile_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Granted and marked granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOneClickGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled, notify_requester and version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOneClickGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    notify_requester: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved switch with its new version; ETag carries the version. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        notify_requester: boolean;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSteeringCommittee: {
         parameters: {
             query?: {
@@ -145454,6 +145706,56 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    steeringActivationTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    steeringActivationWipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     putSteeringCommitteeSettings: {
@@ -145598,13 +145900,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Assignment and user counts, can_delete and can_disable. */
                 id: string;
             };
             cookie?: never;
@@ -145635,9 +145930,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    getPermissionProfileImpact: {
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -145646,7 +145938,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
                 id: string;
             };
             cookie?: never;
@@ -145802,7 +146093,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Grant, role-default, assignment, user and field-rule counts, and can_delete. */
             /** @description Done. */
             200: {
                 headers: {
@@ -145817,9 +146107,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    getRoleResponsibilities: {
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -145828,14 +146115,12 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                role_id: string;
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Role, default profile, responsibilities, rights, capabilities and dashboard tabs. */
             /** @description Done. */
             200: {
                 headers: {
@@ -145850,9 +146135,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    grantAccessRequest: {
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -146010,7 +146292,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                request_id: string;
                 id: string;
             };
             cookie?: never;
@@ -146018,9 +146299,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: uuid */
-                    profile_id: string;
-                    reason: string;
                     reason: string;
                     /** @enum {string} */
                     mode?: "async" | "virtual" | "hybrid" | "physical";
@@ -146082,12 +146360,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Granted and marked granted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             /** @description Done. */
             201: {
                 headers: {
@@ -146102,23 +146374,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getOneClickGrant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Enabled, notify_requester and version; ETag carries the version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -146146,25 +146401,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        enabled: boolean;
-                        notify_requester: boolean;
-                        version: number;
                         [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    putOneClickGrant: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
@@ -146181,17 +146423,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
-                    notify_requester: boolean;
                     reason: string;
                 };
             };
         };
         responses: {
-            /** @description Saved switch with its new version; ETag carries the version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
             /** @description Done. */
             200: {
                 headers: {
@@ -146199,16 +146435,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        enabled: boolean;
-                        notify_requester: boolean;
-                        version: number;
                         [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
@@ -146238,8 +146470,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
-    };
-}
+    };}
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
 };
