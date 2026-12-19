@@ -5,7 +5,7 @@ import { estimateCallCost, hardCostRefusal } from '../src/ai/ai-platform-context
 import { loadAiInterface } from '../src/ask/ai-interface';
 
 /**
- * AI governance / Ask activation (9981): the hard durable cost cap, the enforced
+ * AI governance / Ask activation (9986): the hard durable cost cap, the enforced
  * source allowlist and approved-model registry, the restricted sensitivity
  * level, and ai.config.ask governing the /ask path through the one AiInterface.
  * Pure/unit level; the /ai/ask door behaviour is proven in ai-ask.test.ts.

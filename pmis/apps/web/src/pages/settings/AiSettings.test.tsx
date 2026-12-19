@@ -51,7 +51,7 @@ describe('Settings > AI', () => {
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
   });
 
-  it('report feature switches and structured governance editors render instead of JSON (9980)', async () => {
+  it('report feature switches and structured governance editors render instead of JSON (9986)', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     renderSettings();

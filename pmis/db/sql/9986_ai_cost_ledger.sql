@@ -1,7 +1,7 @@
--- 9981_ai_cost_ledger: the daily AI cost cap becomes a hard, durable cap.
--- Mirror: db/sql/9981_ai_cost_ledger.sql (kept identical to prisma/migrations/9981_ai_cost_ledger/migration.sql).
--- Numbered 9981 (9980 is ui_brand_constraint_cleanup on main) so it sorts after 9980 in
--- lexicographic migration order and applies after it.
+-- 9986_ai_cost_ledger: the daily AI cost cap becomes a hard, durable cap.
+-- Mirror: db/sql/9986_ai_cost_ledger.sql (kept identical to prisma/migrations/9986_ai_cost_ledger/migration.sql).
+-- Numbered 9986 (9980 is ui_brand_constraint_cleanup on main and 9981 is
+-- ai_key_clear_test_audit in #4057) so it sorts after both in lexicographic migration order.
 --
 -- Before: the estimated daily spend lived in one process's memory and re-zeroed on every restart
 -- (and each replica counted alone), so limits.max_cost_per_day was a soft, resettable stop.

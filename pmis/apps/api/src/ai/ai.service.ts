@@ -340,7 +340,7 @@ export class AiService {
     const model = providerModel(p);
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
     if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
-    // The hard daily cost cap binds the connection ping too (9981): a configured cap is never
+    // The hard daily cost cap binds the connection ping too (9986): a configured cap is never
     // bypassed by testing, and an external ping with a cap but no price is refused like any call.
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
@@ -372,7 +372,7 @@ export class AiService {
   }
 
   /**
-   * The hard daily cost cap (9981), checked before a model call starts against the durable
+   * The hard daily cost cap (9986), checked before a model call starts against the durable
    * ai_calls cost ledger (never an in-process counter): spend + this call's estimate (request
    * bytes + the response allowance) may not pass limits.max_cost_per_day. An external call with
    * a cap set but no price configured is refused, because the cap could not be enforced.

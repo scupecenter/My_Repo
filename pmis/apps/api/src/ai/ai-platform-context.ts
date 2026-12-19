@@ -33,7 +33,7 @@ export async function aiPlatformCallerContext(db: DbService): Promise<AiPlatform
 }
 
 /**
- * Durable estimated-cost ledger (9980): every completed model call stamps its estimated cost on
+ * Durable estimated-cost ledger (9986): every completed model call stamps its estimated cost on
  * its ai_calls row (est_cost), and the day's spend is the sum of those rows. The counter therefore
  * survives restarts and is shared by every process - it never re-zeroes. The gate refuses a new
  * call before it starts when the spend plus this call's estimate would pass the daily hard cap.

@@ -374,4 +374,4 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
-| 9981 | ai_cost_ledger | #4059 (renumbered from 9980: that number is ui_brand_constraint_cleanup on main) |
+| 9986 | ai_cost_ledger | #4059 (renumbered from 9981: that number is ai_key_clear_test_audit in #4057; 9980 is ui_brand_constraint_cleanup on main) |
