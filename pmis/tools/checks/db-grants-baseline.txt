@@ -46,7 +46,6 @@ function:doc_job_fail_stale
 function:doc_record_reject
 function:doc_sync_record_slots_core
 function:doc_sync_task_slots_core
-function:document_ocr_put
 function:document_text_put
 function:dp_freeze
 function:dp_tick
@@ -155,8 +154,5 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
-table:inbound_keys
-table:inbound_requests
-table:inbound_sources
 table:register_column_locks
 table:register_record_locks
