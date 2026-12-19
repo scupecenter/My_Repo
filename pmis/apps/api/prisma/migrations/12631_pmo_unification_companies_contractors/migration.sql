@@ -19,14 +19,14 @@ DO $$ BEGIN
   END IF;
 END $$;
 
-UPDATE register_definitions
-SET rules = rules || jsonb_build_object(
+UPDATE public.register_definitions
+SET rules = coalesce(rules, '{}'::jsonb) || jsonb_build_object(
       'owner_unit', 'PMO',
       'pmo_unification', coalesce(rules -> 'pmo_unification', '{}'::jsonb)
         || '{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true}'::jsonb)
 WHERE register_key = 'contractors';
 
-INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
+INSERT INTO public.register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('contractors', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, false, 'PMO unification', 901, NULL),
   ('contractors', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, false, 'PMO unification', 902, NULL),
   ('contractors', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, false, 'PMO unification', 903, NULL),
@@ -42,6 +42,26 @@ ON CONFLICT (register_key, code) DO UPDATE SET
   section = EXCLUDED.section,
   sort_order = EXCLUDED.sort_order,
   is_active = true;
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.register_definitions
+    WHERE register_key = 'contractors'
+      AND rules ->> 'owner_unit' = 'PMO'
+      AND rules -> 'pmo_unification' ->> 'decision' = '397'
+      AND rules -> 'pmo_unification' ->> 'one_register' = 'true'
+      AND rules -> 'pmo_unification' ->> 'two_perspectives' = 'true'
+      AND rules -> 'pmo_unification' ->> 'project_filtered_view' = 'true'
+  ) THEN
+    RAISE EXCEPTION '12631: contractors PMO stamp was not applied';
+  END IF;
+  IF (SELECT count(*) FROM public.register_fields
+      WHERE register_key = 'contractors'
+        AND code IN ('project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_user', 'due_date')
+        AND required) <> 5 THEN
+    RAISE EXCEPTION '12631: mandatory linkage fields are not all required';
+  END IF;
+END $$;
 
 DROP POLICY IF EXISTS pmo_contractors_project_isolation ON public.register_records;
 CREATE POLICY pmo_contractors_project_isolation ON public.register_records AS RESTRICTIVE FOR ALL
@@ -70,4 +90,4 @@ CREATE POLICY pmo_contractors_project_isolation ON public.register_records AS RE
     )
   );
 
-SELECT tpl_sync_all();
+SELECT public.tpl_sync_all();
