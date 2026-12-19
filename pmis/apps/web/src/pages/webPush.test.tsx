@@ -25,7 +25,10 @@ describe('Web Push', () => {
     server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })));
     await signIn('pm');
     const first = settings();
-    expect(await screen.findByTestId('wps-off')).toHaveTextContent('VAPID_PUBLIC_KEY');
+    const off = await screen.findByTestId('wps-off');
+    expect(off).toHaveTextContent('Web push is off. Enter the VAPID keys below, switch them on and save');
+    expect(off).toHaveTextContent('no server file and no restart');
+    expect(off).not.toHaveTextContent('VAPID_PUBLIC_KEY');
     first.unmount();
     server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: true, subscriptions: 5, users: 3, last_pushed_at: null })));
     settings('ar');
