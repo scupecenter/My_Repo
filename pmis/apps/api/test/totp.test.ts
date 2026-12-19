@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   base32Decode, base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, hashEnrolCode, hashRecoveryCode, hotp, matchStep,
   normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, stepOf, totpCode,
-} from '../src/auth/totp';
+} from '../src/common/totp';
 
 // RFC 6238 Appendix B, HMAC-SHA-1, secret "12345678901234567890" (ASCII), 8 digits.
 const SECRET = Buffer.from('12345678901234567890', 'ascii');
