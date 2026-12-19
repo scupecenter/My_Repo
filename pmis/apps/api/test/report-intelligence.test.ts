@@ -238,6 +238,19 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
+  it('names snapshot policy roles explicitly, never PUBLIC', async () => {
+    const r = await db.query(
+      `SELECT policyname, roles FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'report_intelligence_snapshots'
+        ORDER BY policyname`);
+    expect(r.rows.map((x: { policyname: string }) => x.policyname))
+      .toEqual(['rls_seed_write', 'rls_select']);
+    for (const row of r.rows as { roles: string[] }[]) {
+      expect(row.roles.length).toBeGreaterThan(0);
+      expect(row.roles).not.toContain('public');
+    }
+  });
+
   it('purges snapshots older than the retention', async () => {
     await begin();
     try {

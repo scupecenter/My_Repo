@@ -97,10 +97,30 @@ COMMENT ON TABLE public.report_intelligence_snapshots IS
 
 ALTER TABLE public.report_intelligence_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_intelligence_snapshots FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_select ON public.report_intelligence_snapshots;
-CREATE POLICY rls_select ON public.report_intelligence_snapshots FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON public.report_intelligence_snapshots;
-CREATE POLICY rls_seed_write ON public.report_intelligence_snapshots FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+-- Policies name their roles explicitly, never PUBLIC (the 9997 rule in
+-- #4065): a CREATE POLICY without TO binds every present and future role.
+-- The role list is built from pg_roles because at this point of lexical
+-- migration order the sham_* spellings may not exist yet on a fresh
+-- database (8853 renames keep the OID, so a policy naming pmis_* follows
+-- the rename). Predicates and grants are unchanged: PUBLIC narrows to the
+-- named application/migrator/reset/door-owner roles, nothing widens.
+DO $$
+DECLARE
+  roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION '10121: no application/owner role exists; refusing to create snapshot policies';
+  END IF;
+  EXECUTE 'DROP POLICY IF EXISTS rls_select ON public.report_intelligence_snapshots';
+  EXECUTE format('CREATE POLICY rls_select ON public.report_intelligence_snapshots FOR SELECT TO %s USING (true)', roles);
+  EXECUTE 'DROP POLICY IF EXISTS rls_seed_write ON public.report_intelligence_snapshots';
+  EXECUTE format('CREATE POLICY rls_seed_write ON public.report_intelligence_snapshots FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
+END $$;
 
 -- 2. Settings key (guarded, OFF by default) ----------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
