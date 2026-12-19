@@ -1,6 +1,6 @@
 # Workspace: Handover to the implementation developer
 
-> **Generic Connect framework (2026-12-18, migration 9981, contract 0.15.9981):** one secret vault with key rotation, one OAuth 2.0 + PKCE engine and one connection test for every external program, activation-only in Settings > Integrations > Connections (off by default; secrets/tokens vault-encrypted, never returned; forced RLS, definer doors, audited). Spec `docs/plans/specs/integration-framework.md`; tests `integration-framework.test.ts`.
+> **Generic Connect framework (2026-12-18, migration 9991, contract 0.15.9991):** one secret vault with key rotation, one OAuth 2.0 + PKCE engine and one connection test for every external program, activation-only in Settings > Integrations > Connections (off by default; secrets/tokens vault-encrypted, never returned; forced RLS, definer doors, audited). Spec `docs/plans/specs/integration-framework.md`; tests `integration-framework.test.ts`.
 >
 > **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
 

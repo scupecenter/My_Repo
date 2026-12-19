@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { parseEncKey } from '../common/totp';
-import { makeVault } from './framework/secret-vault'; // 9981: one vault for every connector secret (own line)
+import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
@@ -194,7 +194,7 @@ export class ExternalIntegrationsService {
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
       try {
-        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9981 vault; legacy v1 readable
+        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
       } catch {
         throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
       }
@@ -219,7 +219,7 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    const enc = b.secret ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, b.secret) : null; // 9981 vault envelope
+    const enc = b.secret ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, b.secret) : null; // 9991 vault envelope
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }

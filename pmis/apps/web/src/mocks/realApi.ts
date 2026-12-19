@@ -1895,7 +1895,7 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
-  // Generic Connect framework (migration 9981).
+  // Generic Connect framework (migration 9991).
   ['get', '/settings/integrations/connections'],
   ['put', '/settings/integrations/connections'],
   ['get', '/settings/integrations/connections/:key/events'],

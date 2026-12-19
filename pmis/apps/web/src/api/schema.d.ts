@@ -2457,12 +2457,12 @@ export interface paths {
         };
         /**
          * The generic integration connections
-         * @description 0.15.9981. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
+         * @description 0.15.9991. System Admin (403 `action_forbidden` otherwise). Connections are off by default; secrets and tokens are vault-encrypted and never returned. `Cache-Control: no-store`.
          */
         get: operations["listIntegrationConnections"];
         /**
          * Create or save one integration connection (reason, audited)
-         * @description 0.15.9981. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
+         * @description 0.15.9991. System Admin. `key`, `provider`, `display_name`, `enabled`, `auth_type` (api_key, oauth2, webhook or none), a `config` object (https URLs only), an optional write-only `secret` (8 to 4000 characters; leaving it out keeps the stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). Enabling a non-none connection needs `config.base_url`.
          */
         put: operations["saveIntegrationConnection"];
         post?: never;
@@ -2481,7 +2481,7 @@ export interface paths {
         };
         /**
          * The event log of one integration connection
-         * @description 0.15.9981. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
+         * @description 0.15.9991. System Admin. 404 `not_found` for an unknown key. `Cache-Control: no-store`.
          */
         get: operations["listIntegrationConnectionEvents"];
         put?: never;
@@ -2503,7 +2503,7 @@ export interface paths {
         put?: never;
         /**
          * Test one integration connection now (reason, audited)
-         * @description 0.15.9981. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
          */
         post: operations["testIntegrationConnection"];
         delete?: never;
@@ -2523,7 +2523,7 @@ export interface paths {
         put?: never;
         /**
          * Rewrap the stored secret and tokens under the active vault key (reason, audited)
-         * @description 0.15.9981. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Rotation without re-entry; `reason` 3 to 1000 characters.
          */
         post: operations["rotateIntegrationConnectionSecret"];
         delete?: never;
@@ -2543,7 +2543,7 @@ export interface paths {
         put?: never;
         /**
          * Clear the stored secret and stop the connection (reason, audited)
-         * @description 0.15.9981. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
          */
         post: operations["clearIntegrationConnectionSecret"];
         delete?: never;
@@ -2563,7 +2563,7 @@ export interface paths {
         put?: never;
         /**
          * Stop the connection now (reason, audited)
-         * @description 0.15.9981. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
          */
         post: operations["disableIntegrationConnection"];
         delete?: never;
@@ -2583,7 +2583,7 @@ export interface paths {
         put?: never;
         /**
          * Start OAuth 2.0 + PKCE for one connection (reason, audited)
-         * @description 0.15.9981. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. The connection must be enabled with `auth_type` oauth2 and a complete OAuth config; answers the provider authorize URL, the single-use state expires in 600 seconds. `reason` 3 to 1000 characters.
          */
         post: operations["startIntegrationConnectionOauth"];
         delete?: never;
@@ -2603,7 +2603,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the stored OAuth access token (reason, audited)
-         * @description 0.15.9981. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. A missing or refused refresh token is a clean 422; reconnect the connection. `reason` 3 to 1000 characters.
          */
         post: operations["refreshIntegrationConnectionOauth"];
         delete?: never;
@@ -2623,7 +2623,7 @@ export interface paths {
         put?: never;
         /**
          * OAuth callback for a generic connection (public, single-use state)
-         * @description 0.15.9981. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
+         * @description 0.15.9991. Public. The single-use hashed `state` is the proof; the `code` is exchanged and the tokens are vault-stored, never returned.
          */
         post: operations["integrationOauthCallback"];
         delete?: never;

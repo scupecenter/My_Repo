@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Generic Connect framework settings (migration 9981): admin data entry +
+ * Generic Connect framework settings (migration 9991): admin data entry +
  * activation only. One card for every external program: secret vault with
  * rotation, OAuth 2.0 + PKCE connect, and a connection test. Secrets are
  * write-only here; the API never returns them.

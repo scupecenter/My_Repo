@@ -47,7 +47,7 @@ const callbackBody = z.object({
 }).strict();
 
 /**
- * Generic Connect framework (migration 9981): one secret vault with key
+ * Generic Connect framework (migration 9991): one secret vault with key
  * rotation, one OAuth 2.0 + PKCE engine and one connection test for every
  * external program. Admin activation only — the admin enters data in
  * Settings and enables; connections are OFF by default, secrets/tokens are

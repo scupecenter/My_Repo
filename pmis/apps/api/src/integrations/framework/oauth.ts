@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 /**
- * Generic OAuth 2.0 authorization-code + PKCE engine (migration 9981), shared
+ * Generic OAuth 2.0 authorization-code + PKCE engine (migration 9991), shared
  * by every connector instead of one flow per provider. The admin enters only
  * data in Settings: authorize/token URLs, client id, client secret (vault),
  * scopes and the redirect URI. State is single-use, hashed at rest and

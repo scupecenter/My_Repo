@@ -3,14 +3,14 @@ import { authorizeUrl, hashState, newPkce, newState, tokenExpired } from '../src
 import { makeVault } from '../src/integrations/framework/secret-vault';
 
 /**
- * Generic Connect framework, negative paths (9981): PKCE/state are fresh per
+ * Generic Connect framework, negative paths (9991): PKCE/state are fresh per
  * flow, expiry is judged inside the skew window, and the vault refuses a
  * missing active key or a malformed envelope. Split from
  * integration-framework.test.ts so the pure engine carries its own file.
  */
 const key = (hex: string) => Buffer.from(hex.repeat(32), 'hex');
 
-describe('oauth negatives (9981)', () => {
+describe('oauth negatives (9991)', () => {
   it('pkce and state are fresh per flow and the challenge is not the verifier', () => {
     const a = newPkce();
     const b = newPkce();

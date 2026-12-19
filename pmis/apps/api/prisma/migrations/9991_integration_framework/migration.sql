@@ -1,7 +1,8 @@
--- 9981_integration_framework: the generic Connect framework every external
+-- 9991_integration_framework: the generic Connect framework every external
 -- program sits on — one encrypted secret vault with key rotation, one OAuth
 -- 2.0 (authorization code + PKCE) engine, and one connection test.
--- Mirror: apps/api/prisma/migrations/9981_integration_framework/migration.sql (kept identical).
+-- Mirror: apps/api/prisma/migrations/9991_integration_framework/migration.sql (kept identical).
+-- Renumbered from 9981 (keeper: ai_key_clear_test_audit, #4057).
 --
 -- Admin activation only: a connection row exists only after a System Admin
 -- saves it in Settings (data entry + enable), it is OFF by default, and no
@@ -383,7 +384,7 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('integration_framework_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'integration_framework',
           'tables', jsonb_build_array('intfw_connections', 'intfw_oauth_states', 'intfw_events')),
-        'Generic integration framework: secret vault with rotation, OAuth2+PKCE, connection test (migration 9981).');
+        'Generic integration framework: secret vault with rotation, OAuth2+PKCE, connection test (migration 9991).');
 
 -- Explicit forced RLS (static coverage gate reads these lines; the loop above applies the same at runtime).
 ALTER TABLE public.intfw_connections ENABLE ROW LEVEL SECURITY;
