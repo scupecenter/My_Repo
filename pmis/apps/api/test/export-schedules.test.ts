@@ -105,13 +105,16 @@ describe('scheduled Master export', () => {
     expect(await svc.runUnattended()).toBe(0);
   });
 
-  it('an unattended schedule runs without its owner, as the owner, only while the switch is ON, mails the owner, and runs once', async () => {
+  it('an unattended schedule runs without its owner, as the owner, only while the switch is ON, mails the owner and its delivery list, and runs once', async () => {
     const a = await plainAdmin(app, db);
+    const b = await plainAdmin(app, db);
     const svc = app.get(ExportSchedulesService);
     const made = await a.api.call('put', '/exports/schedules', { name: 'Nightly sites', cadence: 'daily', spec: { parts: ['sites'] }, mail: true, unattended: true });
     expect(made.status).toBe(200);
     const id = (made.body.items as (Item & { mail?: boolean; unattended?: boolean })[]).find((i) => i.name === 'Nightly sites')?.id as string;
     expect(((made.body.items as { id: string; mail?: boolean; unattended?: boolean }[]).find((i) => i.id === id))?.unattended).toBe(true);
+    // FT-16 (4251): a delivery recipient with push on is mailed and notified by the unattended run too
+    expect((await a.api.call('put', `/exports/schedules/${id}/delivery`, { emails: [], user_ids: [b.user.id], push: true })).status).toBe(200);
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
     await svc.runUnattended();
@@ -130,6 +133,8 @@ describe('scheduled Master export', () => {
     const mail = await db.query(`SELECT subject, body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [a.user.id]);
     expect(mail.rows[0].subject).toContain('export ready');
     expect(mail.rows[0].body_text).toContain('/templates?tab=exports');
+    expect((await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(1);
+    expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'export_ready'`, [b.user.id])).rows[0].n).toBe(1);
     await svc.runUnattended();                                                                    // not due any more: nothing more starts
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
