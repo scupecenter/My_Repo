@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -274,7 +274,75 @@ function JiraActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function TeamsActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useTeamsMessages();
+  const notify = useTeamsNotify();
+  const [event, setEvent] = useState<string>('task_created');
+  const [entity, setEntity] = useState<string>('task');
+  const [localId, setLocalId] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
+      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event')}</span>
+          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
+          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
+          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <div className="sm:col-span-2 flex justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
+        </div>
+      </form>
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
+        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {list.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {list.data.items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
+  if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'schedule') return <ScheduleActivity ar={ar} />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   // __MORE_ACTIVITIES__

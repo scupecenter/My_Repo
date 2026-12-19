@@ -14,6 +14,7 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
+import { LinkDerivePanel } from './LinkDerivePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
@@ -88,6 +89,7 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
+      <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
