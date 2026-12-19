@@ -317,6 +317,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| oidc_states | KEEP | OIDC sign-in attempts (10 minutes, single use); identity, expires by itself (0906, N-065). |
+||||||| 8577a68e922
 | rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | oidc_states | KEEP | OIDC sign-in attempts (10 minutes, single use); identity, expires by itself (0906, N-065). |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
@@ -496,6 +498,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| saml_idps | KEEP | SAML identity providers (4264): organisation configuration, like the API tokens. |
+| saml_sp_config | KEEP | The SAML service-provider row (4264). |
+| saml_used_assertions | KEEP | Accepted assertion ids (4264): replay-protection probes; expired rows are pruned by the ACS door. |
 
 ### Logs (KEEP, append-only)
 

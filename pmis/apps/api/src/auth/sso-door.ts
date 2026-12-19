@@ -1,6 +1,6 @@
 import type { Tx } from '../db/db.service';
 import type { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../common/context';
+import { applyContext, jobContext } from '../logs/context';
 
 /**
  * The SSO doors (oidc_state_create, oidc_state_load/consume/finish, oidc_user_upsert, saml_link_user) open only inside a signed job context that names the callback
