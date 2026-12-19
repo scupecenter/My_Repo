@@ -176,7 +176,7 @@ const PUBLIC_LIMIT = 120;
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Teams (9619), Slack (9620) and calendar (9621) are connector registrations only here: kind,
+ * Teams (9619), Slack (9615) and calendar (9621) are connector registrations only here: kind,
  * config and secret in the shared settings, registered in the one connector registry (#3862).
  * They own no message/calendar store in this carrier; delivery/inbound belong to the
  * notifications/calendar engines.

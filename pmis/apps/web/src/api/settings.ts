@@ -973,7 +973,7 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
-/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
+/** External integrations (migrations 4296, 9615, 9619, 9621, 9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
 export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
 type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
 export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
@@ -995,13 +995,11 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
-export type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
 
 
 /** Project schedule sync (migration 9622): links, import, export, runs. */
-export type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
-export type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
+type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
+type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
 export const useScheduleLinks = () => useQuery({ queryKey: ['schedule-links'], queryFn: () => api.get<{ items: ScheduleLink[]; runs: ScheduleRun[] }>('/settings/integrations/external/schedule/links') });
 export const useSaveScheduleLink = () => {
   const qc = useQueryClient();
@@ -1026,8 +1024,8 @@ export const useExportSchedule = () => {
 };
 
 /** Jira tracker sync (FT-42, migration 9625): generic sync links plus the scheduled/manual run-now and the run history. */
-export type SyncLink = { id: string; system: string; entity_type: string; local_id: string; external_id: string; external_key: string | null; direction: string; status: string; local_version: string | null; external_version: string | null; last_synced_at: string | null; last_error: string | null; updated_at: string };
-export type JiraSyncRun = { id: string; trigger: string; direction: string; status: string; counts: Record<string, number>; note: string | null; started_at: string; finished_at: string | null };
+type SyncLink = { id: string; system: string; entity_type: string; local_id: string; external_id: string; external_key: string | null; direction: string; status: string; local_version: string | null; external_version: string | null; last_synced_at: string | null; last_error: string | null; updated_at: string };
+type JiraSyncRun = { id: string; trigger: string; direction: string; status: string; counts: Record<string, number>; note: string | null; started_at: string; finished_at: string | null };
 export const useJiraLinks = () => useQuery({ queryKey: ['jira-links'], queryFn: () => api.get<{ items: SyncLink[]; events: unknown[] }>('/settings/integrations/external/jira/sync/links') });
 export const useSaveJiraLink = () => {
   const qc = useQueryClient();

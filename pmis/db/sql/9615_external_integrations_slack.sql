@@ -1,5 +1,5 @@
--- 9620_external_integrations_slack: slack registers as a connector kind (off by default).
--- Mirror: db/sql/9620_external_integrations_slack.sql (kept identical to prisma/migrations/9620_external_integrations_slack/migration.sql).
+-- 9615_external_integrations_slack: slack registers as a connector kind (off by default).
+-- Mirror: db/sql/9615_external_integrations_slack.sql (kept identical to prisma/migrations/9615_external_integrations_slack/migration.sql).
 --
 -- One integration engine: slack is a connector registration only in this carrier — kind, config
 -- and secret in the shared external-integrations settings, registered in the connector registry
@@ -66,4 +66,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_slack_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_slack', 'registration_only', true, 'owner_engine', 'notifications'),
-        'External integration kind slack registered, no own store (migration 9620).');
+        'External integration kind slack registered, no own store (migration 9615).');

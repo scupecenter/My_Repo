@@ -60,10 +60,14 @@ migrations are documented exceptions below, not renames.
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
+| 9615 | external_integrations_slack | #3908 (renumbered from 9620; 9620 keeper is #3885) |
 | 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
+| 9621 | external_integrations_calendar | #3908 |
+| 9622 | external_integrations_schedule | #3908 |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
+| 9625 | external_integrations_jira_sync | #3908 |
 | 9626 | outbound_test_whatsapp_template | #2819 |
 | 9627 | custom_channel_dispatch | #2819 |
 | 9628 | benefits_realization | #3864 (keeper) |

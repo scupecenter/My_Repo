@@ -60480,6 +60480,11 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
+    InternalServerError:
+      description: The external provider could not be reached or answered with an error (`provider_unavailable`); nothing was applied.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     AiAskTurn:
       type: object

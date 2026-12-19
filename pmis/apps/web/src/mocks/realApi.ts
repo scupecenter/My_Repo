@@ -1904,7 +1904,7 @@ export const REAL_API_AUTH_USERS = [
   // Jira tracker sync (migration 9625): manual run-now and the run history.
   ['post', '/settings/integrations/external/jira/sync'],
   ['get', '/settings/integrations/external/jira/sync/runs'],
-  // Channel chat (migration 9620).
+  // Channel chat (migration 9615).
   // Team chat (migration 9619).
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
