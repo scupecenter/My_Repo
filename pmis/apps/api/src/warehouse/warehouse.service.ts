@@ -1,3 +1,4 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import { ProblemException, problems } from "../common/problem";
 import { TS_TEXT, boolParam, oneParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { TaskViewService } from "../workflow/task-view.service";
+import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 
 const reason = z.string().trim().min(3).max(1000);
@@ -399,8 +400,7 @@ export class WarehouseService {
     page: { limit: number; next_cursor: string | null };
   }> {
     await this.access.requireModuleView(auth, "warehouse");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const text = oneParam(q, "q");
     if (text)
@@ -809,7 +809,9 @@ export class WarehouseService {
 
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
-   * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
+   * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
+   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from the app roles by 8932,
+   * P7-12), needs a signed-in actor and keeps the region check of each site.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -824,17 +826,17 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
-      for (const l of lines) {
-        const key = `${l.need_unit}|${l.need_group}`;
-        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
-        g.sites += 1;
-        if (l.need !== null) g.needed += Number(l.need);
-        if (l.short !== null) g.short += Number(l.short);
-        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
-        byGroup.set(key, g);
-      }
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list; the batch door wraps wh_site_need_lines (8079) and keeps the region check
+    const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
+      SELECT * FROM wh_site_need_lines_batch(${sites.map((x) => x.id)}::uuid[])`);
+    for (const l of lines) {
+      const key = `${l.need_unit}|${l.need_group}`;
+      const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+      g.sites += 1;
+      if (l.need !== null) g.needed += Number(l.need);
+      if (l.short !== null) g.short += Number(l.short);
+      if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+      byGroup.set(key, g);
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
     return { days, planned_sites: sites.length, items };

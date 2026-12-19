@@ -22,7 +22,7 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
     const C = ctor();
     if (!C) return;
     let stop = false; let stream: MediaStream | null = null; let timer = 0;
-    (async () => {
+    void (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
         if (stop) { stream.getTracks().forEach((x) => x.stop()); return; }
