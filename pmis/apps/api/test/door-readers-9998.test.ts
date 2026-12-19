@@ -176,10 +176,12 @@ describe('reader doors (9998)', () => {
   });
 
   it('negative: a bare application-role session is refused by a user door and by a signed helper', async () => {
+    // session_user stays the migration login under SET ROLE, so app_ctx_legacy() still holds and
+    // attendance_daily's own scope check is what refuses; the signed helper refuses on its door.
     await db.query(`SELECT set_config('app.ctx', '', false), set_config('app.ctx_mac', '', false), set_config('app.user_id', '', false), set_config('app.via', '', false), set_config('app.job_name', '', false)`);
     await db.query(`SET ROLE sham_app`);
     try {
-      await expect(db.query(`SELECT attendance_daily(current_date) AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
+      await expect(db.query(`SELECT attendance_daily(current_date) AS j`)).rejects.toThrow(/sign in or job context required|permission denied|action_forbidden/);
       await expect(db.query(`SELECT * FROM notify_admin_ids()`)).rejects.toThrow(/signed context required|permission denied/);
     } finally {
       await db.query(`RESET ROLE`);
