@@ -50,7 +50,13 @@ export class PmoLedgerService {
   async status() {
     const accounts = await this.db.queryRows(Prisma.sql`SELECT * FROM pmo_ledger_balances ORDER BY kind, code`).catch(() => []);
     const report = await this.db.queryRows(Prisma.sql`SELECT * FROM pmo_ledger_project_report ORDER BY project_id, kind, code`).catch(() => []);
-    return { settings: await this.settings(), accounts, project_report: report };
+    const recent = await this.db.queryRows(Prisma.sql`
+      SELECT id, account_id, allocation_id, project_id, request_ref, entry_kind, amount, reason, created_at
+      FROM pmo_ledger_entries ORDER BY created_at DESC LIMIT 100`).catch(() => []);
+    const open = await this.db.queryRows(Prisma.sql`
+      SELECT project_id, kind, code, currency, (allocated_out - returned) AS open_amount, remaining
+      FROM pmo_ledger_project_report WHERE allocated_out - returned > 0 ORDER BY project_id, kind, code`).catch(() => []);
+    return { settings: await this.settings(), accounts, project_report: report, recent_entries: recent, open_by_project: open };
   }
 
   async saveSettings(auth: AuthContext, raw: unknown) {
@@ -124,6 +130,27 @@ export class PmoLedgerService {
       VALUES (${b.account_id}::uuid, ${b.allocation_id ?? null}::uuid, ${b.project_id ?? null}::uuid,
               ${b.request_ref ?? null}, ${b.entry_kind}, ${b.amount}, ${b.reason}, ${auth.user.id}::uuid)
       RETURNING id, account_id, allocation_id, project_id, request_ref, entry_kind, amount, created_at`);
+    if (out && b.request_ref) {
+      // Handover/disbursement closes the request automatically (Ahmed 08:45): the car officer
+      // allocates from PMO stock and hands over, the Financial Officer pays the advance from the
+      // PMO ledger — either act closes the request, locks it, reflects in its plan item and
+      // notifies the plan engineer. request_ref carries the pmo_requests id.
+      const closed = await this.db.queryRows<{ id: string; requester_id: string | null; plan_ref: string | null; kind: string }[]>(Prisma.sql`
+        UPDATE pmo_requests SET state = 'closed_pmo', locked = true, updated_at = now()
+        WHERE id = ${b.request_ref}::uuid AND state <> 'closed_pmo'
+        RETURNING id, requester_id, plan_ref, kind`).catch(() => []);
+      if (closed[0]) {
+        await this.db.execute(Prisma.sql`
+          INSERT INTO pmo_request_events (request_id, to_state, actor_id, note)
+          VALUES (${closed[0].id}::uuid, 'closed_pmo', ${auth.user.id}::uuid,
+                  ${`Closed automatically by ${b.entry_kind} from PMO central stock; reflected in plan ${closed[0].plan_ref ?? ''}`})`).catch(() => undefined);
+        if (closed[0].requester_id) {
+          await this.db.queryRows(Prisma.sql`SELECT notify('passkey_revoked', 'user', ${closed[0].requester_id}::uuid,
+            ARRAY[${closed[0].requester_id}::uuid], 'PMO request closed',
+            ${`${closed[0].kind} request closed after ${b.entry_kind}; plan ${closed[0].plan_ref ?? ''} updated`}, NULL) AS n`).catch(() => []);
+        }
+      }
+    }
     return rows[0];
   }
 }

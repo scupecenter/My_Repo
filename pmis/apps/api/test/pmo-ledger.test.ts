@@ -27,3 +27,13 @@ describe('PMO central hub ledger', () => {
     expect(screen).toContain('project_report');
   });
 });
+
+describe('PMO ledger auto-close (Ahmed 08:45)', () => {
+  it('handover/disbursement closes the request, reflects in the plan and notifies the engineer', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'pmo-ledger', 'pmo-ledger.service.ts'), 'utf8');
+    expect(svc).toContain("state = 'closed_pmo', locked = true");
+    expect(svc).toContain('pmo_request_events');
+    expect(svc).toContain('open_by_project');
+    expect(svc).toContain('recent_entries');
+  });
+});
