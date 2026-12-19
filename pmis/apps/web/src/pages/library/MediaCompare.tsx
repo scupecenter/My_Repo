@@ -14,7 +14,7 @@ import { loadPref, savePref } from '@/lib/localPref';
 const MODE_KEY = 'media.compare.mode';
 type Mode = 'slider' | 'side';
 
-export const compareOrder = (a: MediaItem, b: MediaItem): [MediaItem, MediaItem] => (a.uploaded_at <= b.uploaded_at ? [a, b] : [b, a]);
+const compareOrder = (a: MediaItem, b: MediaItem): [MediaItem, MediaItem] => (a.uploaded_at <= b.uploaded_at ? [a, b] : [b, a]);
 
 function Shot({ it, label, ar }: { it: MediaItem; label: string; ar: boolean }) {
   const { t } = useTranslation();
