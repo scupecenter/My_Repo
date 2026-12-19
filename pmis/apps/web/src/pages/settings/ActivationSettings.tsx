@@ -5,7 +5,7 @@ import {
   useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
-import i18n from '@/i18n';
+import { applyLanguagePack } from '@/i18n';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -135,9 +135,7 @@ function LanguageSection() {
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
   const apply = async (code: string, dir: 'ltr' | 'rtl') => {
     const data = await api.get<{ translations: Record<string, string> }>(`/settings/languages/${code}`);
-    i18n.addResourceBundle(code, 'translation', data.translations, true, true);
-    await i18n.changeLanguage(code);
-    document.documentElement.dir = dir; document.documentElement.lang = code;
+    await applyLanguagePack(code, dir, data.translations);
     toast(t('activation.lang_applied'));
   };
   return (

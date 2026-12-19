@@ -19,6 +19,19 @@ export function applyLocale(l: Locale) {
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   void i18n.changeLanguage(l);
 }
+/** An added language pack (Settings > Data > Activation): applied now and saved in sham.locale, so the next start loads the same pack again (main.tsx). */
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
+  i18n.addResourceBundle(code, 'translation', translations, true, true);
+  localStorage.setItem('sham.locale', code);
+  document.documentElement.lang = code;
+  document.documentElement.dir = dir;
+  await i18n.changeLanguage(code);
+}
+/** The saved added-language code at start, or null for the built-in Arabic/English. */
+export const savedLanguageCode = (): string | null => {
+  const code = localStorage.getItem('sham.locale') ?? '';
+  return code !== 'en' && code !== 'ar' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : null;
+};
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'sham.theme.system';
 const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;

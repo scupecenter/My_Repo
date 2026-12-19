@@ -163,6 +163,8 @@ export class ActivationService {
       provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
       currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
     });
+    const blocked = await checkWebhookUrl(c.base_url);
+    if (blocked) throw problems.badRequest(`The payment gateway address was refused: ${blocked}`);
     const currency = (b.currency ?? c.currency).toUpperCase();
     let res: Response;
     if (c.provider === 'stripe') {
@@ -273,6 +275,9 @@ export class ActivationService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const pack = parse(packSchema, (raw as Json)?.pack ?? raw);
     const keys = Object.keys(pack.translations);
+    if (pack.code === 'en' || pack.code === 'ar') {
+      return { ok: false, detail: 'Arabic and English are built in; an added pack needs another code.', keys: keys.length };
+    }
     if (keys.length === 0 || keys.length > 20000) {
       return { ok: false, detail: 'A language pack needs from 1 to 20000 translations.', keys: keys.length };
     }

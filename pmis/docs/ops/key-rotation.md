@@ -4,8 +4,8 @@ Every secret the admin enters in Settings — storage S3 keys, the backup destin
 payment-gateway secret, integration credentials, TOTP seeds — is **sealed**: AES-256-GCM with a
 fresh random nonce per secret and an additional-authenticated-data (AAD) string naming its
 setting (for example `payment:gateway`, `backup:s3`). The sealed text is all that is stored in
-the database; the API never returns a secret, only `has_secret: true/false`. Wiping a secret in
-Settings deletes the sealed text. A sealed value copied into another setting does not open,
+the database; the API never returns a secret, only whether one is stored (`has_secret`).
+Wiping a secret in Settings deletes the sealed text. A sealed value copied into another setting does not open,
 because the AAD differs.
 
 ## The master keys (server environment, never in the database)
