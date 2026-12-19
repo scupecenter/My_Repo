@@ -17269,7 +17269,7 @@ export interface paths {
         };
         /**
          * The global external kill switch (FT-32)
-         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7221; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7225; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
          *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
          */
         get: operations["getExternalSuspended"];
