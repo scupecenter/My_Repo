@@ -1,7 +1,7 @@
 import { PDFParse } from "pdf-parse";
 import { pdfPageRenders } from "../documents/ocr-extract";
 import { EXTRACT_TIMEOUT_MS, withTimeout } from "../documents/text-extract";
-import { loadSharp } from "../media/thumbs";
+import { loadSharp } from "../common/thumbs";
 
 /**
  * PDF reading for the AI document reader (feature doc_pdf, migration 9733). It reuses the two readers the document index
