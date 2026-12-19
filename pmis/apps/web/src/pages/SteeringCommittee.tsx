@@ -261,7 +261,9 @@ export function SteeringCommittee() {
               </div>
               <button type="button" className="btn btn-accent" data-testid="steering-settings-save"
                 onClick={() => needReason() && void run(ops.saveSettings.mutateAsync({
-                  reason, committee_id: committee?.id ?? null, config: cfgd,
+                  reason, committee_id: committee?.id ?? null,
+                  // Resolved settings echo the global version stamp; it is not a setting.
+                  config: Object.fromEntries(Object.entries(cfgd).filter(([k]) => k !== 'version')),
                 }), L('Committee settings saved.', 'حُفظت إعدادات اللجنة.'))}>
                 {L('Save settings', 'حفظ الإعدادات')}
               </button>

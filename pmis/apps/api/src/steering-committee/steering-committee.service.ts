@@ -45,6 +45,9 @@ const committeeBody = z.object({
 }).strict();
 const channelList = z.array(z.enum(["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"])).max(8);
 const configShape = z.object({
+  // Resolved settings echo the global version stamp back from the screen;
+  // accepted here and stripped in saveSettings, never stored as a setting.
+  version: z.number().int().optional(),
   enabled: z.boolean().optional(), quorum_pct: z.number().min(1).max(100).optional(),
   quorum_min: z.number().int().min(1).max(100).optional(),
   require_chair_for_quorum: z.boolean().optional(), sponsor_votes: z.boolean().optional(),
@@ -254,6 +257,7 @@ export class SteeringCommitteeService {
     await this.access.requireAdmin("settings", "edit");
     await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(settingsBody, raw);
+    delete body.config.version;
     return this.door(Prisma.sql`SELECT steering_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async submit(auth: AuthContext, raw: unknown) {

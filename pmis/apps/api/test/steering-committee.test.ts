@@ -351,6 +351,26 @@ describe("steering connect bridge (batch E, grafted)", () => {
     })).rejects.toBeTruthy();
   });
 
+  it("activation settings save accepts the echoed resolved settings and strips the version stamp", async () => {
+    const seen: string[] = [];
+    const svc = new SteeringCommitteeService(
+      { tx: { $queryRaw: async (sql: { strings?: string[]; values?: unknown[] }) => {
+        seen.push((sql.strings ?? []).join("?"), JSON.stringify(sql.values ?? []));
+        return [{ j: { ok: true } }]; } } } as never,
+      { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
+      { require: async () => undefined } as never);
+    const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
+    // The screen echoes the resolved settings (with the global version stamp)
+    // back on save: accepted, and the stamp never reaches the SQL door.
+    await svc.saveSettings(auth, {
+      reason: "activation settings", committee_id: "00000000-0000-4000-8000-0000000000aa",
+      config: { version: 0, quorum_pct: 60, escalate_after_days: 2 },
+    });
+    expect(seen.join(" ")).toContain("steering_settings_save");
+    expect(seen.join(" ")).toContain("escalate_after_days");
+    expect(seen.join(" ")).not.toContain("version");
+  });
+
   it("connect bridge tables are closed: forced RLS, no public grant, guards and one dedup identity", () => {
     const sql = readFileSync(new URL(
       "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");

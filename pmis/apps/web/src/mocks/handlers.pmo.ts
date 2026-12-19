@@ -426,4 +426,26 @@ export const pmoHandlers = [
   })),
   http.post(`${B}/steering-committee/tick`, () =>
     HttpResponse.json({ reminders: 0, escalations: 0, effect_retries: 0, ack_escalations: 0 })),
+  http.post(`${B}/steering-committee/activation-test`, () => {
+    const enabled = steeringCommittees.filter((c) => c.enabled !== false);
+    const chairs = enabled.filter((c) => ((c.members as SteeringRow[] | undefined) ?? [])
+      .some((m) => m.role === "chair" && m.status === "active")).length;
+    return HttpResponse.json({
+      ok: enabled.length > 0 && chairs >= enabled.length,
+      committees: steeringCommittees.length, enabled_committees: enabled.length,
+      active_chairs: chairs,
+      pending_at_committee: steeringSubmissions.filter((s) => s.stage === "committee").length,
+      settings: steeringSettings, tested_at: steeringNow(),
+    });
+  }),
+  http.post(`${B}/steering-committee/activation-wipe`, async ({ request }) => {
+    const b = (await request.json().catch(() => ({}))) as SteeringRow;
+    const bad = steeringReason(b); if (bad) return bad;
+    steeringSettings = { ...steeringSettings, connect_bridge: {
+      enabled: false, external_alert_enabled: false,
+      decision_alert_enabled: false, alert_channels: [] } };
+    for (const c of steeringCommittees) c.settings = steeringSettings;
+    return HttpResponse.json({ wiped: true, deactivated: true, settings_rows: 1,
+      note: "External alert configuration cleared; committee, decisions and evidence are kept." });
+  }),
 ];
