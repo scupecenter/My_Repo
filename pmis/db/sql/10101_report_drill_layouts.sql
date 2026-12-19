@@ -31,6 +31,15 @@ ALTER TABLE public.report_layouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_layouts FORCE ROW LEVEL SECURITY;
 CREATE POLICY report_layouts_definer ON public.report_layouts TO pmis_definer USING (true) WITH CHECK (true);
 
+-- Internal helpers (definer only, no grant to the application role): existence and label of a PMO row.
+CREATE OR REPLACE FUNCTION report_drill_exists(p_table text, p_id text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v boolean;
+BEGIN
+  EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE id::text = $1)', p_table) INTO v USING p_id;
+  RETURN coalesce(v, false);
+END $$;
+
 -- The label of a PMO row: the first of (name, name_en, title, code) that the table has.
 CREATE OR REPLACE FUNCTION report_drill_label(p_table text, p_id text) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -107,11 +116,13 @@ BEGIN
       IF proj IS NOT NULL AND to_regclass('public.projects') IS NOT NULL THEN
         IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
           EXECUTE 'SELECT portfolio_id::text FROM public.pmo_portfolio_projects WHERE project_id::text = $1 LIMIT 1' INTO port USING proj;
-          IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL THEN
+          IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port) THEN
             trail := trail || public.report_drill_step(public.report_drill_label('pmo_portfolios', port), '/reports/drill/portfolio/' || port);
           END IF;
         END IF;
-        trail := trail || public.report_drill_step(public.report_drill_label('projects', proj), '/reports/drill/project/' || proj);
+        IF public.report_drill_exists('projects', proj) THEN
+          trail := trail || public.report_drill_step(public.report_drill_label('projects', proj), '/reports/drill/project/' || proj);
+        END IF;
       END IF;
     END IF;
     trail := trail || public.report_drill_step(title, path);
@@ -129,6 +140,7 @@ BEGIN
     IF NOT public.app_has_permission(me, 'reports', 'view'::"PermissionAction") THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
+    IF NOT public.report_drill_exists('pmo_risks', p_id) THEN PERFORM public.wf_err('not_found'); END IF;
     title := public.report_drill_label('pmo_risks', p_id);
     path := '/reports/drill/risk/' || p_id;
     trail := trail || public.report_drill_step(title, path);
@@ -146,6 +158,7 @@ BEGIN
     IF NOT public.app_has_permission(me, 'reports', 'view'::"PermissionAction") THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
+    IF NOT public.report_drill_exists('pmo_cost_items', p_id) THEN PERFORM public.wf_err('not_found'); END IF;
     title := public.report_drill_label('pmo_cost_items', p_id);
     path := '/reports/drill/cost/' || p_id;
     trail := trail || public.report_drill_step(title, path);
@@ -164,6 +177,11 @@ BEGIN
     IF NOT public.app_has_permission(me, 'reports', 'view'::"PermissionAction") THEN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
+    IF (p_kind = 'portfolio' AND NOT public.report_drill_exists('pmo_portfolios', p_id))
+       OR (p_kind = 'programme' AND NOT public.report_drill_exists('pmo_programmes', p_id))
+       OR (p_kind = 'project' AND NOT public.report_drill_exists('projects', p_id)) THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
     IF p_kind = 'portfolio' THEN
       title := public.report_drill_label('pmo_portfolios', p_id);
       path := '/reports/drill/portfolio/' || p_id;
@@ -177,7 +195,7 @@ BEGIN
       path := '/reports/drill/project/' || p_id;
       IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
         EXECUTE 'SELECT portfolio_id::text FROM public.pmo_portfolio_projects WHERE project_id::text = $1 LIMIT 1' INTO port USING p_id;
-        IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL THEN
+        IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port) THEN
           trail := trail || public.report_drill_step(public.report_drill_label('pmo_portfolios', port), '/reports/drill/portfolio/' || port);
         END IF;
       END IF;
@@ -275,9 +293,9 @@ BEGIN
   IF position('''report_layouts''' IN def) = 0 THEN
     a := '''saved_views'',';
     IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
-      RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found';
+      RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found exactly once';
     END IF;
-    def := replace(def, a, '''saved_views'', ''report_layouts'', ''saved_view_versions'',');
+    def := replace(def, a, '''saved_views'', ''report_layouts'',');
     EXECUTE def;
   END IF;
 END $$;
@@ -289,7 +307,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_layouts TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['report_drill_label(text,text)', 'report_drill_step(text,text)',
+  FOREACH f IN ARRAY ARRAY['report_drill_exists(text,text)', 'report_drill_label(text,text)', 'report_drill_step(text,text)',
     'report_drill_resolve(text,text)', 'report_layout_get(text)',
     'report_layout_save(text,jsonb)', 'report_layout_delete(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -297,8 +315,8 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION report_drill_label(text, text), report_drill_step(text, text),
-      report_drill_resolve(text, text), report_layout_get(text),
+    -- Internal helpers (report_drill_exists/label/step) stay definer-only: no application grant.
+    GRANT EXECUTE ON FUNCTION report_drill_resolve(text, text), report_layout_get(text),
       report_layout_save(text, jsonb), report_layout_delete(text) TO pmis_app;
   END IF;
 END $$;

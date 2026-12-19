@@ -52,7 +52,7 @@ describe('per-user report layouts (10101)', () => {
 });
 
 describe('drill-down (10101)', () => {
-  it('an unknown kind, a PMO kind without its content and an unknown site are 404', async () => {
+  it('an unknown kind, a ghost PMO/risk/cost id (table present or not) and an unknown site are 404', async () => {
     const a = await plainAdmin(app, db);
     const id = randomUUID();
     expect((await a.api.call('get', `/exports/drill/no_such_kind/${id}`)).status).toBe(404);

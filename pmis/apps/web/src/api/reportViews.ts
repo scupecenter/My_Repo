@@ -14,7 +14,7 @@ export const useDrillDown = (kind: string, id: string) => useQuery({
   enabled: Boolean(kind && id),
 });
 
-/** GET /exports/layouts/by-key/by-key/:report_key (migration 10101): the caller's saved layout for a report. */
+/** GET /exports/layouts/by-key/:report_key (migration 10101): the caller's saved layout for a report. */
 export const useReportLayout = (reportKey: string) => useQuery({
   queryKey: ['reportLayout', reportKey],
   queryFn: () => api.get<{ layout: ReportLayout | null }>(`/exports/layouts/by-key/${encodeURIComponent(reportKey)}`).then((r) => r.layout),
