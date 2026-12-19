@@ -86,6 +86,7 @@ export function ReportBuilderPage() {
   return (
     <div data-testid="page-reports" className="space-y-4">
       <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} />
+      <p><Link className="underline" to="/reports/center" data-testid="reports-center-link">{t('reportCenter.open_link')}</Link></p>
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <aside className="card space-y-3 p-4" aria-label={t('reports.saved_title')}>
           <label className="block text-sm font-semibold">{t('reports.source')}
@@ -150,7 +151,7 @@ export function ReportBuilderPage() {
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
           </div>
-          <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link></p>
+          <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link> <Link to={`/reports/designer/${open?.id || 'register-' + source}`} className="text-link" data-testid="reports-design-layout">{t('reports.design_layout')}</Link></p>
         </section>
       </div>
     </div>
