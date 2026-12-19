@@ -21,7 +21,7 @@ Why: the API already sends a test inside its own request and marks a failure `re
 
 Every other kind keeps the back-off ladder unchanged. Covered by a test: a failed `mail.test` ends `dead` after one attempt while an ordinary failed mail of the same age is re-queued.
 
-Also: the test subject is `[Sham PMIS] Test mail / رسالة اختبار` (old name removed).
+Also: the test subject is `[Sham EPM] Test mail / رسالة اختبار` (old name removed).
 
 ## 3. Push registration (VAPID + Firebase + Supabase)
 
