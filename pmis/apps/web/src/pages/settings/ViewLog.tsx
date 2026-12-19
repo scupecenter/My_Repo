@@ -64,9 +64,9 @@ export function ViewLogSettingsPage() {
       <div className="space-y-2 border-t border-line pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{t('viewlog.rows')}</h3>
-          <button className={`btn ${type === null ? 'btn-accent' : ''}`} data-testid="viewlog-filter-all" onClick={() => setType(null)}>{t('viewlog.all')}</button>
+          <button type="button" className={`btn ${type === null ? 'btn-accent' : ''}`} data-testid="viewlog-filter-all" onClick={() => setType(null)}>{t('viewlog.all')}</button>
           {TYPE_KEYS.map((k) => (
-            <button key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} data-testid={`viewlog-filter-${k}`} onClick={() => setType(k)}>{t(`viewlog.type_${k}`)}</button>
+            <button type="button" key={k} className={`btn ${type === k ? 'btn-accent' : ''}`} data-testid={`viewlog-filter-${k}`} onClick={() => setType(k)}>{t(`viewlog.type_${k}`)}</button>
           ))}
         </div>
         {!log.data && <QueryFallback queries={[log]} testid="viewlog-rows-loading" />}
