@@ -120,8 +120,8 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 <!-- architecture-snapshot: {"migrations": 980, "mirrors": 979, "models": 237, "enums": 35, "paths": 1937, "operations": 2438, "apiDirs": 128, "webPages": 446, "apiTests": 806, "webTests": 688} -->
 | Fact | Value on 2026-12-19 | Recount |
 |---|---|---|
-| Prisma migrations | 980 folders, highest `12311` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 979 files, highest `12311` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 980 folders, highest `99986` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 979 files, highest `99986` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 1937 and 2438 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
