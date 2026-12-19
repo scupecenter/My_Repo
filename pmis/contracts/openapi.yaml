@@ -65445,7 +65445,7 @@ components:
             - type: array
               items: { $ref: '#/components/schemas/ModuleKey' }
         project_ids:
-          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), a list = those projects only (one or several), an empty list = no project (fail closed).'
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio''s projects (portfolio membership required), a list = those projects only (one or several), an empty list = no project (fail closed).'
           oneOf:
             - type: string
               const: all
@@ -65486,7 +65486,7 @@ components:
               minItems: 1
               items: { $ref: '#/components/schemas/ModuleKey' }
         project_ids:
-          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign).'
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio''s projects (portfolio membership required), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign).'
           oneOf:
             - type: string
               const: all
