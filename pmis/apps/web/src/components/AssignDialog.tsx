@@ -28,7 +28,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const [team, setTeam] = useState<(typeof TEAMS)[number]>('none');
   const [reg, setReg] = useState<'all' | number[]>('all');
   const [mods, setMods] = useState<'all' | string[]>('all');
-  // Project scope (12312): one project, several named projects, or 'all' (PMO central positions only).
+  // Project scope (12312): one project, several named projects, or 'all' = explicit delegated portfolio authority (portfolio membership enforced by the server; refused for anyone without that delegation, whatever their role).
   // Starts on the current project; an empty pick is refused below, never sent (fail closed).
   const [proj, setProj] = useState<'all' | string[]>([]);
   const projTouched = useRef(false);
@@ -125,7 +125,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       </div>
       <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="assign-modules" label={t('assign.modules')} options={modules} value={mods} onChange={setMods} />
-      <ScopePicker id="assign-projects" label={t('assign.projects')} options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${(ar && x.name_ar) || x.name_en}`])} value={proj} onChange={(v) => { projTouched.current = true; setProj(v); }} />
+      <ScopePicker id="assign-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')} options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${(ar && x.name_ar) || x.name_en}`])} value={proj} onChange={(v) => { projTouched.current = true; setProj(v); }} />
       <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
       {proj !== 'all' && !proj.length && <p className="text-sm text-lateInk" role="alert" data-testid="assign-projects-needed">{t('assign.projects_needed')}</p>}
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}

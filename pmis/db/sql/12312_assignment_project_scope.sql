@@ -16,28 +16,54 @@ CREATE TABLE user_role_assignment_projects (
 );
 CREATE INDEX user_role_assignment_projects_project_idx ON user_role_assignment_projects (project_id);
 
--- Session value, mirroring app_resolve_region_ids: '*' = every project (a PMO-central
--- all_projects assignment), 'uuid,uuid' = the named projects of the active assignments
--- intersected with project membership (decision 429: membership AND scoped assignment,
--- the same intersection app_actor_project_filter applies, so the session value can never
--- widen what the filter door allows), '' = none (the caller sees no project-scoped record).
--- Usage by the API, once per transaction: SELECT set_config('app.project_ids', app_resolve_project_ids($1), true);
-CREATE OR REPLACE FUNCTION app_resolve_project_ids(p_user uuid) RETURNS text
-LANGUAGE sql STABLE AS $$
+-- The project a notification points at (same dimension as region_id/module_key, 0040):
+-- the inbox hides it when the caller no longer holds that project for its module, so an
+-- excluded project leaks neither the notice nor its unread count. NULL = personal /
+-- no project, visible as before.
+ALTER TABLE notifications ADD COLUMN project_id uuid REFERENCES projects(id) ON DELETE SET NULL;
+CREATE INDEX notifications_project_idx ON notifications (project_id) WHERE project_id IS NOT NULL;
+
+-- Session value, mirroring app_resolve_region_ids, but tuple-bound: the caller names the
+-- (module, action) and only assignments granting that exact pair count (profile grant, module
+-- scope and project scope of the SAME assignment row; rights never union across assignments).
+-- There is deliberately no module-less form: a general session value would leak an action
+-- granted on one project into another. '*' = System Admin only; 'uuid,uuid' = named projects
+-- intersected with project membership, plus -- for an all_projects assignment -- the projects
+-- of the portfolios the person is an explicit member of (pmo_portfolio_members: the delegated
+-- portfolio exception, bounded by that portfolio, never every project and never inferred from
+-- a role name); '' = none (fail closed).
+-- Usage by the API, once per transaction and module:
+--   SELECT set_config('app.project_ids', app_resolve_project_ids($1, $2, $3), true);
+CREATE OR REPLACE FUNCTION app_resolve_project_ids(p_user uuid, p_module text, p_action "PermissionAction") RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE projs uuid[];
+BEGIN
+  IF public.app_user_is_system_admin(p_user) THEN RETURN '*'; END IF;
   WITH act AS (
     SELECT a.id, a.all_projects
-    FROM user_role_assignments a
-    JOIN users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL
-    JOIN roles r ON r.id = a.role_id AND r.is_active
+    FROM public.user_role_assignments a
+    JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+    JOIN public.roles r ON r.id = a.role_id AND r.is_active
     WHERE a.user_id = p_user AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+      AND EXISTS (SELECT 1 FROM public.user_role_assignment_profiles ap
+                  JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
+                  JOIN public.permission_grants g ON g.profile_id = pp.id AND g.action = p_action
+                  WHERE ap.assignment_id = a.id AND (p_module = g.module_key OR p_module LIKE g.module_key || '.%')
+                    AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
+                                                   WHERE m.assignment_id = a.id AND m.module_key = split_part(g.module_key, '.', 1))))
   )
-  SELECT CASE
-    WHEN EXISTS (SELECT 1 FROM act WHERE all_projects) THEN '*'
-    ELSE coalesce((SELECT string_agg(DISTINCT p.project_id::text, ',')
-                   FROM user_role_assignment_projects p JOIN act ON act.id = p.assignment_id
-                   JOIN project_members pm ON pm.project_id = p.project_id AND pm.user_id = p_user), '')
-  END
-$$;
+  SELECT coalesce(array_agg(DISTINCT pid), ARRAY[]::uuid[]) INTO projs FROM (
+    SELECT p.project_id AS pid FROM public.user_role_assignment_projects p
+      JOIN act ON act.id = p.assignment_id
+      JOIN public.project_members pm ON pm.project_id = p.project_id AND pm.user_id = p_user
+    UNION
+    SELECT pp.project_id FROM act
+      JOIN public.pmo_portfolio_members m ON m.user_id = p_user
+      JOIN public.pmo_portfolio_projects pp ON pp.portfolio_id = m.portfolio_id
+      WHERE act.all_projects
+  ) s;
+  RETURN coalesce((SELECT string_agg(x::text, ',') FROM unnest(projs) x), '');
+END $$;
 
 -- Deferred scope check, extended with the project dimension (regions/modules rules unchanged from 0004).
 CREATE OR REPLACE FUNCTION assignment_scope_check() RETURNS trigger
@@ -70,12 +96,15 @@ CREATE CONSTRAINT TRIGGER user_role_assignment_projects_scope AFTER DELETE OR UP
 -- project_members with the assignment's named projects, never either alone.
 -- Tuple rule (decision B3) extended to projects: an assignment counts only for its own modules, profile grants
 -- and projects together; rights never union across assignments (edit on project A never leaks to project B).
--- NULL = every project (System Admin, or an assignment granting (module, action) with all_projects);
--- empty array = none. A delegation carries no project dimension, so it never widens the project filter:
+-- NULL = every project (System Admin only); empty array = none. An all_projects assignment
+-- is the explicit delegated portfolio exception: it adds exactly the projects of the
+-- portfolios the person is an explicit member of (pmo_portfolio_members), bounded by those
+-- portfolios -- never every project, never inferred from a role name, and membership of a
+-- project outside the portfolio grants nothing through it. A delegation carries no project dimension, so it never widens the project filter:
 -- the delegate's own assignment projects are the intersection ceiling.
 CREATE OR REPLACE FUNCTION app_actor_project_filter(p_module text, p_action "PermissionAction") RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); allp boolean; projs uuid[];
+DECLARE a uuid := public.app_actor(); projs uuid[];
 BEGIN
   IF a IS NULL THEN RETURN ARRAY[]::uuid[]; END IF;
   IF public.app_user_is_system_admin(a) THEN RETURN NULL; END IF;
@@ -91,15 +120,20 @@ BEGIN
                     AND (ua.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
                                                    WHERE m.assignment_id = ua.id AND m.module_key = split_part(g.module_key, '.', 1))))
   )
-  SELECT EXISTS (SELECT 1 FROM act WHERE act.all_projects),
-         coalesce((SELECT array_agg(DISTINCT p.project_id) FROM public.user_role_assignment_projects p
-                   JOIN act ON act.id = p.assignment_id
-                   -- membership AND scoped assignment: naming a project the person is not a
-                   -- member of grants nothing there; membership alone grants no module right.
-                   JOIN public.project_members pm ON pm.project_id = p.project_id AND pm.user_id = a),
-                  ARRAY[]::uuid[])
-  INTO allp, projs;
-  IF allp THEN RETURN NULL; END IF;
+  SELECT coalesce(array_agg(DISTINCT pid), ARRAY[]::uuid[]) INTO projs FROM (
+    SELECT p.project_id AS pid FROM public.user_role_assignment_projects p
+      JOIN act ON act.id = p.assignment_id
+      -- membership AND scoped assignment: naming a project the person is not a
+      -- member of grants nothing there; membership alone grants no module right.
+      JOIN public.project_members pm ON pm.project_id = p.project_id AND pm.user_id = a
+    UNION
+    -- explicit delegated portfolio authority: bounded to the projects of the
+    -- portfolios this person was explicitly made a member of.
+    SELECT pp.project_id FROM act
+      JOIN public.pmo_portfolio_members m ON m.user_id = a
+      JOIN public.pmo_portfolio_projects pp ON pp.portfolio_id = m.portfolio_id
+      WHERE act.all_projects
+  ) s;
   RETURN projs;
 END $$;
 
@@ -112,16 +146,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
           OR p_project = ANY (public.app_actor_project_filter(p_module, p_action)))
 $$;
 
--- all_projects is a PMO-central privilege: only PMO positions (PMO_* codes, the Financial Advisor and the
--- Car Dispatcher) may hold it; a project position naming every project is refused in the database.
-CREATE OR REPLACE FUNCTION app_assert_all_projects_role(p_role uuid, p_all_projects boolean) RETURNS void
+-- all_projects is explicit delegated portfolio authority, never inferred from a role
+-- name/code: it may be set only for a person who is an explicit member of at least one
+-- portfolio (pmo_portfolio_members), and it then reaches exactly that portfolio's
+-- projects. A PMO-titled role without the delegation is refused, and so is any other
+-- role with it missing; the delegation row is the authority, not the position name.
+CREATE OR REPLACE FUNCTION app_assert_all_projects_portfolio(p_user uuid, p_all_projects boolean) RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE c text;
 BEGIN
   IF NOT coalesce(p_all_projects, false) THEN RETURN; END IF;
-  SELECT code INTO c FROM public.roles WHERE id = p_role;
-  IF c IS NULL OR NOT (c LIKE 'PMO\_%' OR c IN ('FIN_ADVISOR', 'FLEET_DISPATCHER')) THEN
-    RAISE EXCEPTION 'all_projects is only for PMO central positions' USING ERRCODE = 'insufficient_privilege';
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_members WHERE user_id = p_user) THEN
+    RAISE EXCEPTION 'all_projects needs an explicit portfolio delegation (portfolio membership) for this person'
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
 END $$;
 
@@ -154,7 +190,7 @@ BEGIN
   IF p_user = a THEN RAISE EXCEPTION 'you cannot assign roles to yourself' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.idm_assert_user_change_allowed(p_user);
   IF NOT EXISTS (SELECT 1 FROM public.roles WHERE id = p_role AND is_active) THEN RAISE EXCEPTION 'role not found or inactive'; END IF;
-  PERFORM public.app_assert_all_projects_role(p_role, p_all_projects);
+  PERFORM public.app_assert_all_projects_portfolio(p_user, p_all_projects);
   PERFORM public.app_assert_project_grant_within_actor(p_all_projects, p_projects, 'create');
   INSERT INTO public.user_role_assignments (user_id, role_id, permission_level, team, valid_from, valid_to, is_primary, all_regions, all_modules,
                                             all_projects, project_scope_enforced, assigned_by)
@@ -185,11 +221,14 @@ BEGIN
     PERFORM public.idm_assert_user_change_allowed(o.user_id);
     PERFORM public.idm_assignment_in_scope(p_id, 'assignments', 'edit');
     PERFORM public.idm_assert_assignment_within_actor(p_id, 'edit');
-    IF o.valid_to IS NOT NULL AND o.valid_to <= now() AND p_valid_to IS DISTINCT FROM o.valid_to THEN
-      RAISE EXCEPTION 'an assignment that has already ended cannot be given a new end date' USING ERRCODE = 'insufficient_privilege';
-    END IF;
   END IF;
-  PERFORM public.app_assert_all_projects_role(o.role_id, coalesce(p_all_projects, o.all_projects));
+  -- An ended assignment is history: nobody, System Admin included, may revive it by
+  -- moving its end date. A new grant is a new assignment row; the ended row and its
+  -- audit trail stay exactly as they were.
+  IF o.valid_to IS NOT NULL AND o.valid_to <= now() AND p_valid_to IS DISTINCT FROM o.valid_to THEN
+    RAISE EXCEPTION 'an assignment that has already ended cannot be given a new end date; create a new assignment' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.app_assert_all_projects_portfolio(o.user_id, coalesce(p_all_projects, o.all_projects));
   PERFORM public.app_assert_project_grant_within_actor(coalesce(p_all_projects, o.all_projects),
     CASE WHEN p_projects IS NOT NULL THEN p_projects
          ELSE (SELECT coalesce(array_agg(project_id), ARRAY[]::uuid[]) FROM public.user_role_assignment_projects WHERE assignment_id = p_id) END, 'edit');
@@ -225,7 +264,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
-    'app_assert_all_projects_role(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
+    'app_resolve_project_ids(uuid,text,"PermissionAction")',
+    'app_assert_all_projects_portfolio(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
     'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
     'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)'
   ] LOOP
@@ -234,6 +274,8 @@ BEGIN
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_role_assignment_projects TO pmis_identity_owner;
 GRANT SELECT ON projects TO pmis_identity_owner;
+GRANT SELECT ON project_members TO pmis_identity_owner;
+GRANT SELECT ON pmo_portfolio_members, pmo_portfolio_projects TO pmis_identity_owner;
 
 -- Identity child like user_role_assignment_regions/modules: no RLS by design
 -- (0003_region_rls), classified in tools/rls-allowlist.txt and the
@@ -258,10 +300,10 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
-    'app_assert_all_projects_role(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
+    'app_assert_all_projects_portfolio(uuid,boolean)','app_assert_project_grant_within_actor(boolean,uuid[],"PermissionAction")',
     'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
     'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
-    'app_resolve_project_ids(uuid)'
+    'app_resolve_project_ids(uuid,text,"PermissionAction")'
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -270,7 +312,7 @@ BEGIN
       'app_actor_project_filter(text,"PermissionAction")','app_project_visible(uuid,text,"PermissionAction")',
       'idm_assign(uuid,uuid,"PermissionLevel","TeamKind",timestamptz,timestamptz,boolean,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
       'idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)',
-      'app_resolve_project_ids(uuid)'
+      'app_resolve_project_ids(uuid,text,"PermissionAction")'
     ] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
@@ -293,9 +335,17 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                                    WHERE rg.assignment_id = a.id AND rg.region_id = p.region_id))
     AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
                                    WHERE m.assignment_id = a.id AND m.module_key = 'financial_advances'))
-    AND (NOT a.project_scope_enforced OR a.all_projects
-         OR EXISTS (SELECT 1 FROM public.user_role_assignment_projects ap
-                     WHERE ap.assignment_id = a.id AND ap.project_id = p_project))
+    AND (NOT a.project_scope_enforced
+         -- membership AND scoped assignment, or the explicit delegated portfolio
+         -- exception bounded to that portfolio's projects; all_projects alone,
+         -- without the portfolio delegation covering this project, grants nothing.
+         OR (EXISTS (SELECT 1 FROM public.user_role_assignment_projects ap
+                     WHERE ap.assignment_id = a.id AND ap.project_id = p_project)
+             AND EXISTS (SELECT 1 FROM public.project_members pm
+                         WHERE pm.project_id = p_project AND pm.user_id = a.user_id))
+         OR (a.all_projects AND EXISTS (SELECT 1 FROM public.pmo_portfolio_members m
+                     JOIN public.pmo_portfolio_projects pp ON pp.portfolio_id = m.portfolio_id
+                     WHERE m.user_id = a.user_id AND pp.project_id = p_project)))
 $$;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids(uuid) FROM PUBLIC;
 DO $$ BEGIN
@@ -303,10 +353,12 @@ DO $$ BEGIN
     ALTER FUNCTION public.pmo_financial_advisor_ids(uuid) OWNER TO pmis_definer;
     GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO pmis_definer;
     GRANT SELECT ON public.user_role_assignment_projects TO pmis_definer;
+    GRANT SELECT ON public.project_members, public.pmo_portfolio_members, public.pmo_portfolio_projects TO pmis_definer;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO sham_definer;
     GRANT SELECT ON public.user_role_assignment_projects TO sham_definer;
+    GRANT SELECT ON public.project_members, public.pmo_portfolio_members, public.pmo_portfolio_projects TO sham_definer;
   END IF;
 END $$;
 

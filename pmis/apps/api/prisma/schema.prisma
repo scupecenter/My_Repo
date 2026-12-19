@@ -596,7 +596,7 @@ model UserRoleAssignment {
   valid_to         DateTime?       @db.Timestamptz(6) // null = until removed
   all_regions      Boolean         @default(false) // explicit opt-in to every region; false + no region rows = no regions
   all_modules      Boolean         @default(false) // explicit opt-in to every module
-  all_projects     Boolean         @default(false) // explicit opt-in to every project (PMO central positions only, migration 12312); false + no project rows = no projects
+  all_projects     Boolean         @default(false) // explicit delegated portfolio authority (migration 12312): reaches exactly the projects of the portfolios the person is an explicit member of, never every project and never inferred from a role name; false + no project rows = no projects
   project_scope_enforced Boolean   @default(false) // project scope was set through idm_assign/idm_update_assignment: deferred check refuses an active row with none
   is_primary       Boolean         @default(false) // at most one per user (partial unique index, migration 0004)
   assigned_by      String?         @db.Uuid
@@ -2177,6 +2177,7 @@ model Notification {
   snoozed_until DateTime?  @db.Timestamptz(6) // X1 (migration 0031): hidden from the inbox until then
   region_id  Int? // 0040: where it points (task region or record region); the inbox hides it when the caller can no longer read that
   module_key String? // 0040: sites, or the register's module
+  project_id String? @db.Uuid // 12312: the project it points at; the inbox hides it (and its unread count) outside the caller's project scope
   sent_at    DateTime?     @db.Timestamptz(6)
   created_at DateTime      @default(now()) @db.Timestamptz(6)
 

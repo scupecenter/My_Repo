@@ -70,9 +70,12 @@ export class AccessService {
   /**
    * Projects in which the caller holds (module, action), tuple by tuple (migration 12312): every assignment
    * counts for its own modules, profile grants and projects only, so edit on project A never leaks to B.
-   * null = every project (System Admin or all-projects assignment); [] = none (fail closed).
-   * List, totals, export and search of a central register all filter by this one value, so an excluded
-   * project is absent from counts and files too, not merely hidden on screen.
+   * null = every project (System Admin only); [] = none (fail closed). An all-projects assignment
+   * resolves to exactly its explicit portfolio's projects, never to null.
+   * List, totals, export, search, notifications and direct links all filter by this one value, so an
+   * excluded project is absent from counts and files too, not merely hidden on screen. Callers:
+   * RegistersService (list/counts/detail/export through listRecords), SearchService,
+   * NotificationsService.visible -- the central surfaces share this door, none re-derives it.
    */
   async projects(module: string, action: DbAction): Promise<string[] | null> {
     const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>`SELECT app_actor_project_filter(${module}, ${action}::"PermissionAction")::text[] AS p`;

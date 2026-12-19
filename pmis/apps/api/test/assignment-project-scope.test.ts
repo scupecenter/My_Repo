@@ -47,17 +47,20 @@ describe("project scope rules (pure)", () => {
     expect(visible).toHaveLength(2);
     expect(visible.reduce((s, r) => s + r.amount, 0)).toBe(15); // B is absent from the total, not hidden after it
     expect(inProjectScope(B, [A])).toBe(false); // direct link / search hit on B: absent (404)
-    expect(filterByProjectScope(rows, null)).toHaveLength(3); // PMO central: every project
+    expect(filterByProjectScope(rows, null)).toHaveLength(3); // System Admin only: every project
     expect(filterByProjectScope(rows, [])).toHaveLength(0); // no scope: nothing
   });
-});
 
-  it("authority is membership AND scoped assignment, never either alone", () => {
+  it("authority is membership AND scoped assignment, never either alone; all = explicit portfolio only", () => {
     // assignment names A, member of B only: nothing on A (no membership), nothing on B (no assignment)
     expect(authorityProjects([A], [B], false)).toEqual([]);
     expect(authorityProjects([A, B], [B], false)).toEqual([B]);
     expect(authorityProjects([], [A, B], false)).toEqual([]); // membership alone: no module right
-    expect(authorityProjects([A], [], true)).toBeNull(); // PMO central all-projects: unrestricted
+    // all-projects without an explicit portfolio delegation grants nothing extra, whatever the role;
+    // with one it is bounded to that portfolio's projects (A in, B out), never unrestricted.
+    expect(authorityProjects([A], [], true)).toEqual([]);
+    expect(authorityProjects([], [], true, [A])).toEqual([A]);
+    expect(authorityProjects([B], [B], true, [A])).toEqual([B, A]);
   });
 });
 
@@ -96,6 +99,7 @@ describe("project scope in the database (12312)", () => {
       )).rows[0].id;
       await db.query(`INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, 'financial_advances')`, [aid]);
       await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, projA]);
+      await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [projA, advisor.id]);
       await db.query("COMMIT");
       const idsA = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projA])).rows.map((x) => x.id);
       const idsB = (await db.query(`SELECT pmo_financial_advisor_ids($1::uuid) AS id`, [projB])).rows.map((x) => x.id);
@@ -105,47 +109,94 @@ describe("project scope in the database (12312)", () => {
         /only the PMO Financial Advisor for this project/,
       );
     } finally {
+      await db.query(`DELETE FROM project_members WHERE user_id = $1`, [advisor.id]);
       await db.query(`DELETE FROM user_role_assignments WHERE user_id = $1`, [advisor.id]);
       await db.query(`DELETE FROM users WHERE id = $1`, [advisor.id]);
       await db.query(`DELETE FROM projects WHERE id = ANY($1::uuid[])`, [[projA, projB]]);
     }
   });
 
-  it("the session project value is membership AND assignment, never either alone (decision 429)", async () => {
+  it("crossed projects, explicit portfolio bound, tuple-bound resolve, ended stays ended", async () => {
     const role = (await db.query(`SELECT id FROM roles WHERE is_active ORDER BY code LIMIT 1`)).rows[0]?.id;
     if (!role) return;
     const person = await makeUser(db, { assigned: false, status: "active" });
     const tag = Date.now().toString(36).toUpperCase();
-    const proj = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'resolve scope', 1) RETURNING id`, [`RS${tag}`])).rows[0].id;
-    try {
+    const projA = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'scope A', 1) RETURNING id`, [`XA${tag}`])).rows[0].id;
+    const projB = (await db.query(`INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'scope B', 1) RETURNING id`, [`XB${tag}`])).rows[0].id;
+    const portfolio = (await db.query(`INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, 'scope portfolio') RETURNING id`, [`PF${tag}`])).rows[0].id;
+    const profile = (await db.query(`INSERT INTO permission_profiles (code, name_en) VALUES ($1, $1) RETURNING id`, [`PS_${tag}`])).rows[0].id;
+    await db.query(`INSERT INTO permission_grants (profile_id, module_key, action) VALUES ($1, 'procurement', 'edit'), ($1, 'procurement', 'view')`, [profile]);
+    const mk = async (allProjects: boolean, projects: string[], validTo: string | null = null) => {
       await db.query("BEGIN");
       const aid = (await db.query(
-        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, project_scope_enforced, valid_from)
-         VALUES ($1, $2, 'view', true, true, true, now() - interval '1 day') RETURNING id`,
-        [person.id, role],
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, all_regions, all_modules, all_projects, project_scope_enforced, valid_from, valid_to)
+         VALUES ($1, $2, 'view', true, true, $3, true, now() - interval '1 day', $4) RETURNING id`,
+        [person.id, role, allProjects, validTo],
       )).rows[0].id;
-      await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, proj]);
+      await db.query(`INSERT INTO user_role_assignment_profiles (assignment_id, profile_id) VALUES ($1, $2)`, [aid, profile]);
+      for (const pr of projects) await db.query(`INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2)`, [aid, pr]);
       await db.query("COMMIT");
-      // named by the assignment but not a member: the session value grants nothing there
-      const before = (await db.query(`SELECT app_resolve_project_ids($1::uuid) AS v`, [person.id])).rows[0].v;
-      expect(before).toBe("");
-      await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [proj, person.id]);
-      const after = (await db.query(`SELECT app_resolve_project_ids($1::uuid) AS v`, [person.id])).rows[0].v;
-      expect(after).toBe(proj);
+      return aid;
+    };
+    try {
+      // No portfolio delegation yet: all_projects is refused for this person whatever the role name.
+      await expect(db.query(`SELECT app_assert_all_projects_portfolio($1::uuid, true)`, [person.id])).rejects.toThrow(
+        /explicit portfolio delegation/,
+      );
+      // Named A + membership of A only: filter and resolve give A, never B; wrong action/module gives nothing.
+      await mk(false, [projA]);
+      await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [projA, person.id]);
+      await db.query(`SELECT set_config('app.user_id', $1, false)`, [person.id]);
+      const f = (await db.query(`SELECT app_actor_project_filter('procurement', 'edit') AS f,
+        app_project_visible($1::uuid, 'procurement', 'edit') AS va,
+        app_project_visible($2::uuid, 'procurement', 'edit') AS vb`, [projA, projB])).rows[0];
+      expect(f.f).toEqual([projA]);
+      expect(f.va).toBe(true);
+      expect(f.vb).toBe(false); // direct link to B: absent (404 at the API door)
+      expect((await db.query(`SELECT app_resolve_project_ids($1::uuid, 'procurement', 'edit') AS v`, [person.id])).rows[0].v).toBe(projA);
+      expect((await db.query(`SELECT app_resolve_project_ids($1::uuid, 'procurement', 'delete') AS v`, [person.id])).rows[0].v).toBe("");
+      expect((await db.query(`SELECT app_resolve_project_ids($1::uuid, 'warehouse', 'edit') AS v`, [person.id])).rows[0].v).toBe("");
+      // Explicit portfolio delegation covering B only + all_projects: B joins, bounded to the portfolio.
+      await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [portfolio, projB]);
+      await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level) VALUES ($1, $2, 'pmo')`, [portfolio, person.id]);
+      await db.query(`SELECT app_assert_all_projects_portfolio($1::uuid, true)`, [person.id]); // now allowed
+      await mk(true, []);
+      const f2 = (await db.query(`SELECT app_actor_project_filter('procurement', 'edit') AS f`)).rows[0].f as string[];
+      expect(new Set(f2)).toEqual(new Set([projA, projB])); // A by membership+name, B by portfolio; nothing else, never null
+      // Ending the named assignment withdraws A at once; the row and its history stay.
+      await db.query(`UPDATE user_role_assignments SET valid_to = now() - interval '1 hour' WHERE user_id = $1 AND NOT all_projects`, [person.id]);
+      const f3 = (await db.query(`SELECT app_actor_project_filter('procurement', 'edit') AS f`)).rows[0].f as string[];
+      expect(f3).toEqual([projB]);
+      const kept = (await db.query(`SELECT count(*)::int AS n FROM user_role_assignments WHERE user_id = $1 AND valid_to <= now()`, [person.id])).rows[0].n;
+      expect(kept).toBe(1);
+      // Revival is refused in the update door for everyone, System Admin included (no sysadmin carve-out in the text).
+      const def = (await db.query(`SELECT pg_get_functiondef('public.idm_update_assignment(uuid,"PermissionLevel","TeamKind",timestamptz,boolean,int[],boolean,text[],uuid[],boolean,uuid[],text)'::regprocedure) AS d`)).rows[0].d as string;
+      expect(def).toContain("create a new assignment");
+      expect(def.indexOf("already ended")).toBeGreaterThan(def.indexOf("app_actor_is_system_admin"));
+      await db.query(`SELECT set_config('app.user_id', '', false)`);
     } finally {
+      await db.query(`SELECT set_config('app.user_id', '', false)`);
+      await db.query(`DELETE FROM pmo_portfolio_members WHERE user_id = $1`, [person.id]);
+      await db.query(`DELETE FROM pmo_portfolios WHERE id = $1`, [portfolio]);
       await db.query(`DELETE FROM project_members WHERE user_id = $1`, [person.id]);
       await db.query(`DELETE FROM user_role_assignments WHERE user_id = $1`, [person.id]);
+      await db.query(`DELETE FROM permission_profiles WHERE id = $1`, [profile]);
       await db.query(`DELETE FROM users WHERE id = $1`, [person.id]);
-      await db.query(`DELETE FROM projects WHERE id = $1`, [proj]);
+      await db.query(`DELETE FROM projects WHERE id = ANY($1::uuid[])`, [[projA, projB]]);
     }
   });
 
-  it("all_projects is refused for a non-PMO position in the database", async () => {
-    const role = (await db.query(`SELECT id FROM roles WHERE code = 'SITE_ENG' LIMIT 1`)).rows[0];
-    if (!role) return; // catalogue renamed: the guard is covered by the migration contract below
-    await expect(db.query(`SELECT app_assert_all_projects_role($1::uuid, true)`, [role.id])).rejects.toThrow(
-      /only for PMO central positions/,
-    );
+  it("the central surfaces call the one project door (detail/search/count/export/notification/link)", () => {
+    const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+    const registers = read("../src/registers/registers.service.ts"); // list, counts, in-register search, detail; export pages listRecords
+    expect(registers).toContain("this.access.projects(def.module_key, 'view')");
+    expect(registers).toContain("this.visibility(regs, projs)");
+    const search = read("../src/search/search.service.ts");
+    expect(search).toContain("siteProjectReach");
+    expect(search).toContain("this.access.projects(d.module_key, 'view')");
+    const notifications = read("../src/notifications/notifications.service.ts"); // list + unread count + change doors share visible()
+    expect(notifications).toContain("this.access.projects(m, 'view')");
+    expect(notifications).toContain("n.project_id");
   });
 });
 

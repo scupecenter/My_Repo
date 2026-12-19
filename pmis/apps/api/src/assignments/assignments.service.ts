@@ -36,7 +36,7 @@ const patchShape = {
   team: z.enum(TEAMS).optional(),
   region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(99)]).optional(),
   module_keys: z.union([z.literal('all'), z.array(z.string().min(1).max(60)).min(1).max(100)]).optional(),
-  // Project scope (12312): one project, several named projects, or 'all' (PMO central positions only, enforced in the database). Omitted on assign = no projects (fail closed).
+  // Project scope (12312): one project, several named projects, or 'all' = explicit delegated portfolio authority (portfolio membership enforced in the database, bounded to that portfolio's projects, never inferred from a role name). Omitted on assign = no projects (fail closed).
   project_ids: z.union([z.literal('all'), z.array(z.guid()).min(1).max(500)]).optional(),
   profile_ids: z.array(z.guid()).min(1).max(50).optional(),
   valid_from: instant.optional(),

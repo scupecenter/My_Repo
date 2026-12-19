@@ -2,7 +2,8 @@ import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { UserPlus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BulkError, useAssignments, useEndByRole, useRoles, useUnknownAssignmentModules } from '@/api/admin';
+import { BulkError, useAssignments, useEditAssignments, useEndByRole, useRoles, useUnknownAssignmentModules } from '@/api/admin';
+import { ScopePicker } from '@/components/ScopePicker';
 import { useRegions } from '@/api/sites';
 import { useProjectDirectory } from '@/api/projects';
 import { AccessGuide } from '@/components/AccessGuide';
@@ -28,6 +29,11 @@ export function Assignments() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dlg, setDlg] = useState<null | 'assign' | 'end'>(null);
   const rows = (list.data?.pages ?? []).flatMap((p) => p.items);
+  // Edit the project scope of an existing assignment (12312): named projects, or 'all' =
+  // explicit delegated portfolio authority (server refuses without portfolio membership).
+  const [editRow, setEditRow] = useState<(typeof rows)[number] | null>(null);
+  const [editProj, setEditProj] = useState<'all' | string[]>([]);
+  const edit = useEditAssignments(editRow?.user.id ?? '');
   const total = list.data?.pages[0]?.page.total ?? 0;
   const rname = (r: { name_en: string; name_ar?: string | null }) => (ar && r.name_ar) || r.name_en;
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return r ? rname(r) : String(id); };
@@ -65,7 +71,7 @@ export function Assignments() {
       <div className="card overflow-x-auto"><table className="w-full text-sm">
         <thead className="border-b border-line bg-card2 text-mute"><tr>
           <th className="w-8 p-2" /><th className="p-2 text-start">{t('assign.person')}</th><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th>
-          <th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.projects')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('users.status')}</th>
+          <th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.projects')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" />
         </tr></thead>
         <tbody data-testid="assignments-list">
           {rows.map((a) => (
@@ -79,13 +85,27 @@ export function Assignments() {
               <td className="p-2">{a.module_keys === 'all' ? t('common.all') : t('deleg.n_modules', { count: a.module_keys.length })}</td>
               <td className="mono p-2 text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
               <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
+              <td className="p-2">{a.is_active_now && <button type="button" className="btn" data-testid={`assignment-edit-projects-${a.user.employee_id}-${a.role.code}`} onClick={() => { setEditRow(a); setEditProj(a.project_ids); edit.reset(); }}>{t('assign.edit_projects')}</button>}</td>
             </tr>
           ))}
-          {list.isSuccess && !rows.length && <tr><td colSpan={9} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
+          {list.isSuccess && !rows.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
         </tbody>
       </table></div>
       {list.hasNextPage && <button className="btn mt-3" data-testid="assignments-more" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('assign.load_more')}</button>}
       {dlg === 'assign' && <AssignDialog open onClose={() => setDlg(null)} initialMode="role" initialRoleIds={[roleId]} />}
+      {editRow && (
+        <FormDialog open onClose={() => setEditRow(null)} testid="edit-projects-dialog" title={t('assign.edit_projects_title')}
+          submitLabel={t('assign.edit_projects')} busy={edit.isPending}
+          disabled={editProj !== 'all' && !editProj.length}
+          error={edit.isError ? errText(edit.error, t) : null}
+          onSubmit={(reason) => edit.mutate({ rows: [editRow], patch: { project_ids: editProj }, reason }, { onSuccess: () => setEditRow(null) })}>
+          <ScopePicker id="edit-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')}
+            options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${rname(x)}`])}
+            value={editProj} onChange={setEditProj} />
+          <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
+          {editProj !== 'all' && !editProj.length && <p className="text-sm text-lateInk" role="alert" data-testid="edit-projects-needed">{t('assign.projects_needed')}</p>}
+        </FormDialog>
+      )}
       {dlg === 'end' && (
         <FormDialog open onClose={() => setDlg(null)} testid="end-dialog" title={t('assign.end_title', { count: chosen.length })} submitLabel={t('assign.end_submit')} busy={end.isPending}
           error={end.isError ? (bulkErr ? `${errText(end.error, t)} (${bulkErr.result.failed.length})` : errText(end.error, t)) : null}

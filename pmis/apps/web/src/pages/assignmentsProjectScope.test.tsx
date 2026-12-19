@@ -79,5 +79,34 @@ describe('assignment project scope (12312)', () => {
     await u.click(within(dlg).getByTestId('assign-preview'));
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1].defaults.project_ids).toBe('all');
+    // 'all' is labelled as explicit portfolio delegation, never as a role privilege.
+    expect(within(dlg).getByTestId('assign-projects-all').closest('label')).toHaveTextContent(/portfolio/i);
+  });
+
+  it('existing assignment: project scope is editable in Settings, empty refused, B sent alone', async () => {
+    const bodies: { patch: { project_ids: unknown } }[] = [];
+    server.use(
+      http.get(`${API_BASE}/assignments`, () => HttpResponse.json({
+        items: [row('a1', '1001', [A])], page: { total: 1, next_cursor: null },
+      })),
+      http.post(`${API_BASE}/assignments/bulk-update`, async ({ request }) => {
+        bodies.push((await request.json()) as { patch: { project_ids: unknown } });
+        return HttpResponse.json({ bulk_action_id: 'b2', dry_run: false, done: [{ id: 'a1' }], skipped: [], failed: [], counts: { done: 1, skipped: 0, failed: 0, total: 1 }, partial: false });
+      }),
+    );
+    renderApp(<Assignments />);
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('assignment-edit-projects-1001-SITE_ENG'));
+    const dlg = await screen.findByTestId('edit-projects-dialog');
+    const boxA = await within(dlg).findByTestId(`edit-projects-${A}`);
+    await waitFor(() => expect(boxA).toBeChecked());
+    await u.click(boxA); // empty scope refused
+    expect(await within(dlg).findByTestId('edit-projects-needed')).toBeInTheDocument();
+    expect(within(dlg).getByTestId('edit-projects-dialog-submit')).toBeDisabled();
+    await u.click(within(dlg).getByTestId(`edit-projects-${B}`));
+    await u.type(within(dlg).getByTestId('edit-projects-dialog-reason'), 'move to project B');
+    await u.click(within(dlg).getByTestId('edit-projects-dialog-submit'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].patch.project_ids).toEqual([B]);
   });
 });
