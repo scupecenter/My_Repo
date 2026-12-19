@@ -121,15 +121,27 @@ export function parseNominatim(json: unknown, fallback: string): GooglePlace[] {
   return out;
 }
 
-/** OSRM-compatible route answer, trimmed to distance and duration. */
-export function parseOsrmRoute(json: unknown): { found: boolean; distance_m?: number; duration_s?: number } {
+/** OSRM-compatible route answer, trimmed to distance, duration and the overview
+ * geometry (GeoJSON [lon, lat] pairs) the screens draw as the road line. Bad
+ * points are dropped; the line is capped so a huge answer cannot flood a screen. */
+export function parseOsrmRoute(json: unknown): { found: boolean; distance_m?: number; duration_s?: number; geometry?: { lat: number; lon: number }[] } {
   const routes = (json as { routes?: unknown } | null)?.routes;
   const first = Array.isArray(routes) ? (routes[0] as Record<string, unknown> | undefined) : undefined;
   if (!first) return { found: false };
+  const coords = (first.geometry as { coordinates?: unknown } | undefined)?.coordinates;
+  const geometry: { lat: number; lon: number }[] = [];
+  if (Array.isArray(coords)) {
+    for (const pair of coords.slice(0, 2000)) {
+      if (!Array.isArray(pair)) continue;
+      const lon = Number(pair[0]), lat = Number(pair[1]);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -85 && lat <= 85 && lon >= -180 && lon <= 180) geometry.push({ lat, lon });
+    }
+  }
   return {
     found: true,
     distance_m: typeof first.distance === "number" ? first.distance : undefined,
     duration_s: typeof first.duration === "number" ? first.duration : undefined,
+    geometry: geometry.length > 1 ? geometry : undefined,
   };
 }
 
@@ -723,23 +735,80 @@ export class MapsGoogleService {
     if (!u.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly cap for the alternative maps provider is reached.", headers: { "Retry-After": "3600" } });
   }
 
-  /** POST /settings/map-alternative-provider/test: one real geocoding call, entered or stored values. */
-  async testAlt(auth: AuthContext, raw: unknown): Promise<{ ok: boolean; detail: string }> {
+  /** One tile picture from a template (the tile door and the connection test share it). Null on any refusal. */
+  private async altTileFetch(template: string, key: string | null, z: number, x: number, y: number): Promise<GoogleTile | null> {
+    const url = template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
+    if (!isPublicHttpsUrl(url)) return null;
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        headers: { "User-Agent": USER_AGENT, Accept: "image/*", ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
+        redirect: "manual",
+        signal: AbortSignal.timeout(TILE_TIMEOUT_MS),
+      });
+      if (res.status !== 200) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length === 0 || buf.length > 2_000_000) return null;
+      return { body: buf, contentType: res.headers.get("content-type") ?? "image/png" };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * POST /settings/map-alternative-provider/test: one real call to EVERY configured
+   * service (geocoding, routes, tiles), entered values over the stored ones, so the
+   * admin proves each enabled service before enabling. A service with no address is
+   * not tested and not reported; ok only when at least one service was tested and
+   * every tested service answered. The key is never returned or logged.
+   */
+  async testAlt(auth: AuthContext, raw: unknown): Promise<{ ok: boolean; detail: string; services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] }> {
     const b = parse(mapAlternativeTestSchema, raw ?? {});
     if (!(await this.access.isSystemAdmin())) {
       throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin tests the alternative maps provider." });
     }
     await this.stepUp.require(auth);
     const c = await this.altCfg(auth);
-    const base = (b.geocode_base_url || c.geocode_base_url || "").replace(/\/+$/, "");
-    if (!base) return { ok: false, detail: "No geocoding address to test: enter one, or save the provider first." };
     const key = b.key ?? (await this.altSecret(auth));
-    const r = await this.altGet(`${base}/reverse?format=jsonv2&lat=0&lon=0`, key);
-    if ("error" in r) return { ok: false, detail: "The provider did not answer. Check the address and the server internet connection." };
-    if (r.status === 200) return { ok: true, detail: "Connected: the provider answered the test call." };
-    if (r.status === 401 || r.status === 403) return { ok: false, detail: "The provider refused the key. Check the key and its restrictions." };
-    if (r.status === 429) return { ok: false, detail: "The provider reports its quota is used up." };
-    return { ok: false, detail: "The provider did not accept the test call. Check the address and the key." };
+    const geocodeBase = (b.geocode_base_url !== undefined ? b.geocode_base_url : c.geocode_base_url).replace(/\/+$/, "");
+    const routeBase = (b.route_base_url !== undefined ? b.route_base_url : c.route_base_url).replace(/\/+$/, "");
+    const tileTemplate = b.tile_url_template !== undefined ? b.tile_url_template : c.tile_url_template;
+    const services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] = [];
+    const judge = (service: "geocoding" | "routes", r: { status: number; json: unknown } | { error: string }, answered: boolean) => {
+      if ("error" in r) services.push({ service, ok: false, detail: "The provider did not answer. Check the address and the server internet connection." });
+      else if (r.status === 200 && answered) services.push({ service, ok: true, detail: "Connected: the provider answered the test call." });
+      else if (r.status === 401 || r.status === 403) services.push({ service, ok: false, detail: "The provider refused the key. Check the key and its restrictions." });
+      else if (r.status === 429) services.push({ service, ok: false, detail: "The provider reports its quota is used up." });
+      else services.push({ service, ok: false, detail: "The provider did not accept the test call. Check the address and the key." });
+    };
+    if (geocodeBase) {
+      const r = await this.altGet(`${geocodeBase}/reverse?format=jsonv2&lat=0&lon=0`, key);
+      judge("geocoding", r, true);
+    }
+    if (routeBase) {
+      const r = await this.altGet(`${routeBase}/route/v1/driving/0,0;0.01,0.01?overview=false`, key);
+      // OSRM answers code Ok, or NoRoute when the test points have no road: both prove the service and key.
+      const code = "error" in r ? "" : ((r.json as { code?: unknown } | null)?.code as string | undefined) ?? "";
+      if (!("error" in r) && code === "NoRoute") services.push({ service: "routes", ok: true, detail: "Connected: the provider answered the test call." });
+      else judge("routes", r, code === "Ok" || code === "");
+    }
+    if (tileTemplate) {
+      const tile = await this.altTileFetch(tileTemplate, key, 1, 1, 1);
+      services.push(tile && /^image\//.test(tile.contentType)
+        ? { service: "tiles", ok: true, detail: "Connected: the provider answered the test call." }
+        : { service: "tiles", ok: false, detail: "The provider did not return a tile picture. Check the tile template and the key." });
+    }
+    if (services.length === 0) {
+      return { ok: false, detail: "No service address to test: enter one, or save the provider first.", services };
+    }
+    const ok = services.every((x) => x.ok);
+    return {
+      ok,
+      detail: ok
+        ? `Connected: all ${services.length} configured service(s) answered the test call.`
+        : `Not connected: ${services.filter((x) => !x.ok).map((x) => x.service).join(", ")} did not answer the test call.`,
+      services,
+    };
   }
 
   /** GET /maps/alternative/geocode?q=... : address -> coordinates (Nominatim-compatible /search). */
@@ -790,15 +859,15 @@ export class MapsGoogleService {
     return { ...found, place_id: id, name: found.label };
   }
 
-  /** GET /maps/alternative/route?points=lat,lon;... : road distance and time (OSRM-compatible). */
-  async altRoute(auth: AuthContext, raw: unknown): Promise<{ found: boolean; distance_m?: number; duration_s?: number }> {
+  /** GET /maps/alternative/route?points=lat,lon;... : road distance, time and overview line (OSRM-compatible). */
+  async altRoute(auth: AuthContext, raw: unknown): Promise<{ found: boolean; distance_m?: number; duration_s?: number; geometry?: { lat: number; lon: number }[] }> {
     const { points } = parse(routeQuerySchema, raw);
     const pts = points.split(";").map((part) => { const [lat, lon] = part.split(",").map(Number); return { lat: lat!, lon: lon! }; });
     const { c, key } = await this.altGate(auth, "route");
     await this.altSpend(auth, "routes");
     const base = c.route_base_url.replace(/\/+$/, "");
     const coords = pts.map((p) => `${p.lon},${p.lat}`).join(";");
-    const r = await this.altGet(`${base}/route/v1/driving/${coords}?overview=false`, key);
+    const r = await this.altGet(`${base}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`, key);
     if ("error" in r || r.status !== 200) throw this.altFail();
     return parseOsrmRoute(r.json);
   }
@@ -808,22 +877,8 @@ export class MapsGoogleService {
     const p = parse(altTileParamsSchema, raw);
     const { c, key } = await this.altGate(auth, "tile");
     await this.altSpend(auth, "tiles");
-    const url = c.tile_url_template.replace("{z}", String(p.z)).replace("{x}", String(p.x)).replace("{y}", String(p.y));
-    if (!isPublicHttpsUrl(url)) throw this.altFail();
-    try {
-      const res = await fetch(url, {
-        method: "GET",
-        headers: { "User-Agent": USER_AGENT, Accept: "image/*", ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
-        redirect: "manual",
-        signal: AbortSignal.timeout(TILE_TIMEOUT_MS),
-      });
-      if (res.status !== 200) throw this.altFail();
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length > 2_000_000) throw this.altFail();
-      return { body: buf, contentType: res.headers.get("content-type") ?? "image/png" };
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      throw this.altFail();
-    }
+    const tile = await this.altTileFetch(c.tile_url_template, key, p.z, p.x, p.y);
+    if (!tile) throw this.altFail();
+    return tile;
   }
 }

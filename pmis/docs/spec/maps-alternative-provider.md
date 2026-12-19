@@ -16,8 +16,16 @@
   for map users (sites or dashboard view, or the map settings admin), and
   `GET|PUT /settings/map-alternative-provider` plus
   `POST /settings/map-alternative-provider/test` for the admin. The test makes
-  one real geocoding call with the entered or stored values and returns only
-  `ok` and `detail`.
+  one real call to every configured service (geocoding, routes, tiles) with the
+  entered or stored values and returns `ok`, `detail` and a per-service
+  `services` list; a service with no address is not tested.
+- **Consumption**: while the provider is enabled, the screens actually use it:
+  SiteMap draws its tiles as the first base (named by the editable provider
+  name) and click-to-pin reverse-geocodes through it, PlaceSearch suggests and
+  searches through it, and the RoutePlanner road route comes from it with the
+  OSRM overview geometry drawn as the road line. A service the provider does
+  not offer keeps its previous source; a failing chosen provider shows an
+  error, never a silent fall-back.
 - **Fail closed**: disabled, no address, a refused address (non-https, private
   or loopback host, credentials), a wrong or removed key, or a silent provider
   answers an error with no secret in it and no silent fall-back to Google or

@@ -131,6 +131,8 @@ export const mapAlternativePutSchema = z
 export const mapAlternativeTestSchema = z
   .object({
     geocode_base_url: httpsUrl.optional(),
+    route_base_url: httpsUrl.optional(),
+    tile_url_template: tileTemplate.optional(),
     key: z.string().trim().min(8).max(200).optional(),
   })
   .strict();

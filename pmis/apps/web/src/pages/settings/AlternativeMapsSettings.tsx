@@ -26,11 +26,11 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
     || (v.tile_url_template !== '' && (!/^https:\/\/[^\s]+$/.test(v.tile_url_template) || !v.tile_url_template.includes('{z}') || !v.tile_url_template.includes('{x}') || !v.tile_url_template.includes('{y}')));
   const needsAddress = v.enabled && v.geocode_base_url === '' && v.route_base_url === '' && v.tile_url_template === '';
   const bad = urlBad || needsAddress || v.cap_monthly < 0;
-  const field = (label: string, testid: string, value: string, onChange: (x: string) => void, placeholder = '') => (
+  const field = (label: string, testid: string, value: string, onChange: (x: string) => void, placeholder = '', opts: { trim?: boolean; dir?: string; max?: number } = {}) => (
     <label className="block text-sm">
       <span className="font-semibold">{label}</span>
-      <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={500} placeholder={placeholder}
-        data-testid={testid} value={value} onChange={(e) => onChange(e.target.value.trim())} />
+      <input type="text" dir={opts.dir ?? 'ltr'} className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={opts.max ?? 500} placeholder={placeholder}
+        data-testid={testid} value={value} onChange={(e) => onChange(opts.trim === false ? e.target.value : e.target.value.trim())} />
     </label>
   );
   return (
@@ -41,7 +41,7 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
           onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
         {t('maps.alt_enabled')}
       </label>
-      {field(t('maps.alt_name'), 'maps-alt-name', v.provider_name, (x) => setF({ ...v, provider_name: x }))}
+      {field(t('maps.alt_name'), 'maps-alt-name', v.provider_name, (x) => setF({ ...v, provider_name: x }), '', { trim: false, dir: 'auto', max: 100 })}
       {field(t('maps.alt_geocode_url'), 'maps-alt-geocode-url', v.geocode_base_url, (x) => setF({ ...v, geocode_base_url: x }), 'https://nominatim.example.com')}
       {field(t('maps.alt_route_url'), 'maps-alt-route-url', v.route_base_url, (x) => setF({ ...v, route_base_url: x }), 'https://router.example.com')}
       {field(t('maps.alt_tile_url'), 'maps-alt-tile-url', v.tile_url_template, (x) => setF({ ...v, tile_url_template: x }), 'https://tiles.example.com/{z}/{x}/{y}.png')}
@@ -78,11 +78,23 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn" data-testid="maps-alt-test"
-          disabled={!can || test.isPending || (v.geocode_base_url === '' && saved.geocode_base_url === '')}
-          onClick={() => test.mutate({ geocode_base_url: v.geocode_base_url || undefined, key: keyInput.trim() || undefined })}>
+          disabled={!can || test.isPending || (v.geocode_base_url === '' && v.route_base_url === '' && v.tile_url_template === '')}
+          onClick={() => test.mutate({
+            geocode_base_url: v.geocode_base_url, route_base_url: v.route_base_url,
+            tile_url_template: v.tile_url_template, key: keyInput.trim() || undefined,
+          })}>
           {t('maps.alt_test')}
         </button>
         {test.data && <span role="status" className={`text-xs ${test.data.ok ? 'text-okInk' : 'text-lateInk'}`} data-testid="maps-alt-test-result">{test.data.detail}</span>}
+        {test.data && test.data.services.length > 0 && (
+          <ul className="w-full space-y-0.5 text-xs" data-testid="maps-alt-test-services">
+            {test.data.services.map((s) => (
+              <li key={s.service} data-testid={`maps-alt-test-${s.service}`} className={s.ok ? 'text-okInk' : 'text-lateInk'}>
+                {t(`maps.alt_service_${s.service}`)}: {s.detail}
+              </li>
+            ))}
+          </ul>
+        )}
         {test.isError && <span role="alert" className="text-xs text-lateInk" data-testid="maps-alt-test-error">{errText(test.error, t)}</span>}
         <button type="button" className="btn btn-accent" data-testid="maps-alt-save" disabled={!can || !dirty || bad || !q.data}
           onClick={() => setOpen(true)}>{t('common.save')}</button>
@@ -99,7 +111,7 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
             const deleting = v.enabled === false && v.geocode_base_url === '' && v.route_base_url === '' && v.tile_url_template === '' && keyInput.trim() === '';
             try {
               await save.mutateAsync({
-                enabled: v.enabled, provider_name: v.provider_name, geocode_base_url: v.geocode_base_url,
+                enabled: v.enabled, provider_name: v.provider_name.trim(), geocode_base_url: v.geocode_base_url,
                 route_base_url: v.route_base_url, tile_url_template: v.tile_url_template,
                 cap_monthly: v.cap_monthly, hard_stop: v.hard_stop,
                 key: keyInput.trim() || undefined, clear_key: clearKey, clear: deleting,

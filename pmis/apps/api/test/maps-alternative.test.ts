@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isPublicHttpsUrl, mapAlternativePutSchema } from '../src/maps/maps-google.schema';
+import { isPublicHttpsUrl, mapAlternativePutSchema, mapAlternativeTestSchema } from '../src/maps/maps-google.schema';
 import { parseNominatim, parseOsrmRoute } from '../src/maps/maps-google.service';
 
 /** Migration 9994, contract 0.15.9994: the generic alternative maps provider. */
@@ -37,9 +37,19 @@ describe('alternative maps provider (0.15.9994)', () => {
       'junk',
     ], 'Tripoli');
     expect(places).toEqual([{ lat: 32.8966, lon: 13.18, label: 'Tripoli, Libya', place_id: 'N123' }]);
-    expect(parseOsrmRoute({ routes: [{ distance: 1200, duration: 300 }] })).toEqual({ found: true, distance_m: 1200, duration_s: 300 });
+    expect(parseOsrmRoute({ routes: [{ distance: 1200, duration: 300 }] })).toEqual({ found: true, distance_m: 1200, duration_s: 300, geometry: undefined });
+    // the overview geometry (GeoJSON [lon, lat]) becomes the drawn road line; bad points drop
+    expect(parseOsrmRoute({ routes: [{ distance: 1200, duration: 300, geometry: { type: 'LineString', coordinates: [[13.2, 32.9], [999, 0], [13.21, 32.91]] } }] }))
+      .toEqual({ found: true, distance_m: 1200, duration_s: 300, geometry: [{ lat: 32.9, lon: 13.2 }, { lat: 32.91, lon: 13.21 }] });
     expect(parseOsrmRoute({ routes: [] })).toEqual({ found: false });
     expect(parseOsrmRoute(null)).toEqual({ found: false });
+  });
+
+  it('the connection test accepts every service address and refuses private ones', () => {
+    expect(mapAlternativeTestSchema.safeParse({ geocode_base_url: 'https://nominatim.example.com', route_base_url: 'https://router.example.com', tile_url_template: 'https://tiles.example.com/{z}/{x}/{y}.png' }).success).toBe(true);
+    expect(mapAlternativeTestSchema.safeParse({ route_base_url: 'https://127.0.0.1' }).success).toBe(false);
+    expect(mapAlternativeTestSchema.safeParse({ tile_url_template: 'https://tiles.example.com/{z}/{x}.png' }).success).toBe(false);
+    expect(mapAlternativeTestSchema.safeParse({}).success).toBe(true); // stored configuration
   });
 
   it('keeps the migration mirror byte-identical, sealed key and hard-stop door inside', () => {

@@ -640,7 +640,10 @@
     "alt_key": "Provider key (optional)",
     "alt_key_note": "Write-only: stored sealed on the server and never shown again. Leave empty to keep the stored key.",
     "alt_test": "Test connection",
-    "alt_delete": "Delete provider"
+    "alt_delete": "Delete provider",
+    "alt_service_geocoding": "Geocoding and places",
+    "alt_service_routes": "Routes",
+    "alt_service_tiles": "Tiles"
   },
   "field": {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
@@ -20360,6 +20363,7 @@
     "base_osm": "Local tiles (OpenStreetMap)",
     "base_g_road": "Online road map",
     "base_g_sat": "Online satellite",
+    "base_alt": "Alternative provider tiles",
     "street_view": "Street View",
     "pin_title": "Pinned point",
     "pin_no_address": "No address found",

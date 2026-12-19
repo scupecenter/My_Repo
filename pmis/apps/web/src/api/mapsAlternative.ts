@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './client';
+import { api, API_BASE } from './client';
 import type { GooglePlace, GoogleSuggestion } from './mapsGoogle';
 import type { LatLon } from '@/lib/googleMaps';
 
@@ -29,14 +29,42 @@ export function useSaveAltProvider() {
       const { version, ...body } = v;
       return api.put<AltProviderCfg>('/settings/map-alternative-provider', { body, version });
     },
-    onSuccess: (r) => { qc.setQueryData(['mapAlternativeProvider'], r); },
+    onSuccess: (r) => {
+      qc.setQueryData(['mapAlternativeProvider'], r);
+      void qc.invalidateQueries({ queryKey: ['alternativeMapsStatus'] });
+    },
   });
 }
 
+/** What the screens may offer of the alternative provider (no key, no addresses). */
+export interface AltStatus {
+  available: boolean; enabled: boolean; provider_name: string; key_configured: boolean;
+  features: { geocoding: boolean; places: boolean; routing: boolean; tiles: boolean };
+}
+export const ALT_STATUS_OFF: AltStatus = {
+  available: false, enabled: false, provider_name: '', key_configured: false,
+  features: { geocoding: false, places: false, routing: false, tiles: false },
+};
+
+/** While it loads, or when the call fails, nothing of the alternative provider is offered. */
+export function useAltStatus(): AltStatus {
+  const q = useQuery({ queryKey: ['alternativeMapsStatus'], queryFn: () => api.get<AltStatus>('/maps/alternative/status'), staleTime: 60_000, retry: false });
+  return q.data ?? ALT_STATUS_OFF;
+}
+
+/** The tile template of the alternative provider: a path on this server (the API passes the picture through). */
+export const altTileTemplate = (): string => `${API_BASE}/maps/alternative/tiles/{z}/{x}/{y}`;
+
+export interface AltTestResult {
+  ok: boolean; detail: string;
+  services: { service: 'geocoding' | 'routes' | 'tiles'; ok: boolean; detail: string }[];
+}
+
+/** One real test call to every configured service (geocoding, routes, tiles), entered or stored values. */
 export function useTestAltProvider() {
   return useMutation({
-    mutationFn: (v: { geocode_base_url?: string; key?: string }) =>
-      api.post<{ ok: boolean; detail: string }>('/settings/map-alternative-provider/test', { body: v }),
+    mutationFn: (v: { geocode_base_url?: string; route_base_url?: string; tile_url_template?: string; key?: string }) =>
+      api.post<AltTestResult>('/settings/map-alternative-provider/test', { body: v }),
   });
 }
 
@@ -45,6 +73,6 @@ export const altReverse = (p: LatLon) => api.get<{ results: GooglePlace[] }>('/m
 export const altSuggest = (q: string) => api.get<{ results: GoogleSuggestion[] }>('/maps/alternative/places/autocomplete', { query: { q } });
 export const altPlace = (id: string) => api.get<GooglePlace & { name?: string }>(`/maps/alternative/places/${encodeURIComponent(id)}`);
 export const altRoute = (points: LatLon[]) =>
-  api.get<{ found: boolean; distance_m?: number; duration_s?: number }>('/maps/alternative/route', {
+  api.get<{ found: boolean; distance_m?: number; duration_s?: number; geometry?: LatLon[] }>('/maps/alternative/route', {
     query: { points: points.map((p) => `${p.lat},${p.lon}`).join(';') },
   });
