@@ -38,6 +38,7 @@ function DeriveRulesForm({ data }: { data: NonNullable<ReturnType<typeof useDeri
       <h2 className="font-bold">{t('deriveRules.title')}</h2>
       <p className="text-sm text-mute">{t('deriveRules.note')}</p>
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
+      {cur.length === 0 && <p className="text-sm text-mute" data-testid="derive-empty">{t('deriveRules.none')}</p>}
       {cur.map((r, i) => (
         <fieldset key={i} className="grid gap-2 rounded-md border border-line p-2 md:grid-cols-3" data-testid={`derive-rule-${i}`}>
           <label className="flex items-center gap-2 text-sm font-semibold">
