@@ -230,3 +230,23 @@ SELECT 'generic_flat_fixed', 'Generic fixed-width flat file', 'in', 'fixed', jso
       jsonb_build_object('name', 'uom', 'start', 95, 'length', 6))),
   'generate', jsonb_build_object('pad', 'space', 'align_numbers', 'right'))
 WHERE NOT EXISTS (SELECT 1 FROM public.integration_edi_templates t WHERE t.code = 'generic_flat_fixed');
+
+-- Company identity per certified provider pack: a link applied from one of these packs must
+-- carry the provider's own company field, and an inbound record whose company value does not
+-- match the link's configured company is refused before anything is applied (preview shows
+-- the mismatch, apply writes nothing for that record). Idempotent merge into the seed spec,
+-- so replaying this migration never duplicates a pack and never drops an admin's other keys.
+UPDATE public.integration_edi_templates t
+SET spec = t.spec || jsonb_build_object(
+  'company_identity', jsonb_build_object(
+    'required', true,
+    'field', CASE t.code
+      WHEN 'sap_s4hana' THEN 'CompanyCode'
+      WHEN 'oracle_fusion' THEN 'BusinessUnitId'
+      WHEN 'dynamics365_fno' THEN 'dataAreaId'
+      WHEN 'odoo' THEN 'company_id'
+    END,
+    'mismatch', 'refuse_before_apply',
+    'preview', 'classify_new_duplicate_conflict_without_writing',
+    'apply', 'once_per_external_id'))
+WHERE t.code IN ('sap_s4hana', 'oracle_fusion', 'dynamics365_fno', 'odoo');
