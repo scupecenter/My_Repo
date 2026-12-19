@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.10121 (2026-12-12): report intelligence core (migration 10121, mirror `db/sql/10121_report_intelligence_core.sql`). Additive. Computed portfolio/project health inputs, EVM and forecasting; the health score is read from the dashboard rollup, never recomputed. New paths: `GET`/`PUT /reports/intelligence/settings`, `POST /reports/intelligence/compute`, `GET /reports/intelligence/snapshot`, `GET /reports/intelligence/portfolio/{id}`.
+    - 0.15.10122 (2026-12-19): report intelligence governance (migration 10122, mirror `db/sql/10122_report_intelligence_governance.sql`; registry guard 9990; PMO gates/PLC unification 12633). Additive, OFF by default. Risk, benefits, stage-gate and resource governance snapshots per scope; gate decisions read-only here. New paths: `GET`/`PUT /reports/governance/settings`, `POST /reports/governance/compute`, `GET /reports/governance/snapshot`.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -2511,6 +2512,54 @@ paths:
       - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
       responses:
         '200': {description: The portfolio section., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report intelligence governance settings (0.15.10122)
+      description: 0.15.10122. The intelligence-governance settings, with the version for If-Match. System Admin or a delegation covering admin.settings, enforced in the database.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report intelligence governance settings (0.15.10122)
+      description: 0.15.10122. Guarded update with a reason, If-Match and step-up, enforced in the database (admin_set_reports_intelligence_governance).
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/governance/compute:
+    post:
+      tags: [reports]
+      operationId: computeReportGovernance
+      summary: Compute a report intelligence governance snapshot (0.15.10122)
+      description: 0.15.10122. Computes and stores one governance snapshot (risk, benefits, gates, resources) for a scope (all, portfolio, project or site). Gate decisions are read-only here; they are made only through the PMO gate workflow.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/governance/snapshot:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSnapshot
+      summary: Latest report intelligence governance snapshot (0.15.10122)
+      description: 0.15.10122. The latest stored governance snapshot for a scope.
+      parameters:
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 80}}
+      - {name: ref_date, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The snapshot., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /reports/ask-presence:

@@ -361,3 +361,6 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 10122 | report_intelligence_governance | #3983 (R1-7 governance snapshots; stacked on R1-6 #3949) |
+| 12633 | pmo_unification_gates_plc | #3983 (PMO gates/PLC unification, decision 397 item 21; first-pushed keeper) |
+| 9990 | report_intelligence_governance_registry_guard | #3983 (registry declaration for reports.intelligence_governance seeded by 10122; 10122 replays before 9639 in lexical order) |
