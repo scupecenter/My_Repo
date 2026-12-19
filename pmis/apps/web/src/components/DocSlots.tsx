@@ -14,6 +14,8 @@ import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 import { Select } from '@/components/Select';
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);

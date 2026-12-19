@@ -8,6 +8,9 @@ import type { CapacityCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { Select } from '@/components/Select';
+import { LayoutPanel } from '@/components/LayoutPanel';
+import { loadPref, savePref } from '@/lib/localPref';
+import { DENSITIES, type Density } from '@/lib/tablePrefs';
 
 const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
 
@@ -76,7 +79,10 @@ export function Capacity() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </Select>
-      } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
+      } tools={<>
+        <LayoutPanel testid="capacity-layout" display={{ density: { value: density, options: DENSITIES, onChange: (v) => setDensity(v as Density) }, onReset: () => setDensity('normal') }} />
+        <Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>
+      </>} />
       {body()}
     </div>
   );
