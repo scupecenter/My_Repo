@@ -75,6 +75,17 @@ describe('transport activation from Settings (12412)', () => {
     expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
     expect(fake.received).toHaveLength(receivedBeforeOff);
     expect(fake.received.some((r) => r.auth === 'PLAIN env-relay')).toBe(false);
+
+    // Complete delete from Settings: config and secret both go; nothing revives the channel.
+    const deleted = await admin.api.call('put', '/admin/mail/transport', {
+      enabled: false, clear_secret: true, reason: 'delete smtp settings completely', version: off.body.version, config: {},
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ enabled: false, effective_enabled: false, has_secret: false, config: {} });
+    expect((await admin.api.call('get', '/admin/mail/status')).body)
+      .toMatchObject({ enabled: false, state: 'disabled', settings: null });
+    expect((await admin.api.call('post', '/admin/mail/test')).status).toBe(422);
+    expect(fake.received).toHaveLength(receivedBeforeOff);
   });
 
   it('VAPID: entered and switched on in Settings, browsers subscribe; off again refuses', async () => {
@@ -116,5 +127,15 @@ describe('transport activation from Settings (12412)', () => {
     expect((await user.api.call('post', '/me/push/subscribe', {
       endpoint: 'https://push.example.test/activation-12412-cleared', keys: { p256dh: 'BPublicKeyForTestingOnly1234567890', auth: 'authsecret12345' },
     })).status).toBe(409);
+
+    // Complete delete from Settings: public key, subject and private key all go; no resurrection.
+    const deleted = await admin.api.call('put', '/admin/web-push/transport', {
+      enabled: false, clear_secret: true, reason: 'delete vapid settings completely', version: cleared.body.version, config: {},
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ enabled: false, effective_enabled: false, has_secret: false, config: {} });
+    expect((await user.api.call('get', '/me/push')).body).toMatchObject({ enabled: false, public_key: null });
+    expect((await admin.api.call('post', '/admin/web-push/test-send')).body)
+      .toMatchObject({ ok: false, browsers: 0, sent: 0, failed: 0 });
   });
 });

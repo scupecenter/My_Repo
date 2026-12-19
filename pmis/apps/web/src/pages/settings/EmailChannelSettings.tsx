@@ -145,6 +145,18 @@ export function EmailChannelSettings() {
           {t('emailchan.save')}
         </button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="emailchan-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn" data-testid="emailchan-delete" disabled={reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => {
+            if (!window.confirm(t('emailchan.delete_confirm'))) return;
+            saveStored.mutate(
+              { enabled: false, reason: reason.trim(), version: stored.data?.version, clear_secret: true, config: {} },
+              { onSuccess: () => {
+                  setHost(''); setPort(''); setTls('starttls'); setUsername(''); setPassword(''); setFrom('');
+                  setVerifyCert(true); setEnabled(false); setClearSecret(false); setChecked(false);
+                  toast(t('emailchan.deleted'));
+                },
+                onError: (err) => toast(errText(err, t)) });
+          }}>{t('emailchan.delete')}</button>
         {checked && !bad && (
           <div className="text-sm" data-testid="emailchan-checked">
             <p className="font-semibold">{t('emailchan.checked_ok')}</p>

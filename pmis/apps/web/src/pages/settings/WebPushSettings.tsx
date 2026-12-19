@@ -110,6 +110,18 @@ export function WebPushSettings() {
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn" data-testid="wps-delete" disabled={reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => {
+            if (!window.confirm(t('wps.delete_confirm'))) return;
+            saveStored.mutate(
+              { enabled: false, reason: reason.trim(), version: stored.data?.version, clear_secret: true, config: {} },
+              { onSuccess: () => {
+                  setPublicKey(''); setPrivateKey(''); setSubject('');
+                  setEnabled(false); setClearSecret(false); setChecked(false);
+                  toast(t('wps.deleted'));
+                },
+                onError: (err) => toast(errText(err, t)) });
+          }}>{t('wps.delete')}</button>
         <button className="btn" data-testid="wps-test-send" disabled={testSend.isPending}
           onClick={() => testSend.mutate(undefined, {
             onSuccess: (r) => setTestResult(`${r.ok ? '✓' : '✗'} ${r.detail}`),

@@ -18,8 +18,32 @@ const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
+/** A browser push endpoint is a public push service: https only, no URL credentials, and never a
+ *  loopback/private/link-local/metadata literal or a local/internal name (SSRF guard; the fixed
+ *  payload carries no record data). DNS names still resolve in the web-push client. */
+export function pushEndpointAllowed(raw: string): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password) return false;
+  const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return false;
+  const v4 = host.split('.').map(Number);
+  if (v4.length === 4 && v4.every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) {
+    return !(v4[0] === 10 || v4[0] === 127 || v4[0] === 0
+      || (v4[0] === 172 && v4[1]! >= 16 && v4[1]! <= 31)
+      || (v4[0] === 192 && v4[1] === 168) || (v4[0] === 169 && v4[1] === 254)
+      || (v4[0] === 100 && v4[1]! >= 64 && v4[1]! <= 127) || v4[0]! >= 224);
+  }
+  if (host.includes(':')) {
+    return !(host === '::1' || host === '::' || host.startsWith('fe8') || host.startsWith('fe9')
+      || host.startsWith('fea') || host.startsWith('feb') || host.startsWith('fc') || host.startsWith('fd')
+      || host.startsWith('ff') || host.startsWith('::ffff:'));
+  }
+  return true;
+}
+
 const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https'),
+  endpoint: z.string().url().max(2048).refine(pushEndpointAllowed, 'must be a public https push endpoint'),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }).strict(),
   user_agent: z.string().max(300).optional(),
 }).strict();
@@ -49,9 +73,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     this.sendCustom = fn;
   }
   private vapidNow: { subject: string; publicKey: string; privateKey: string } | null = null;
+  private lastEnabled = false;
   private sendDefault(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string): Promise<{ statusCode: number }> {
     const v = this.vapidNow;
     if (!v) return Promise.reject(new Error('Web Push is not switched on in Settings.'));
+    if (!pushEndpointAllowed(sub.endpoint)) return Promise.reject(new Error('Web Push endpoint is not a public https push service.'));
     return webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey } });
   }
 
@@ -62,8 +88,9 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** Always false synchronously: push is on only through the Settings switch (effectiveVapid). */
-  get enabled(): boolean { return false; }
+  /** Last effective Settings switch read by effectiveVapid(); false until the first read (fail closed).
+   *  Decisions that must be current call effectiveVapid() itself, never this snapshot. */
+  get enabled(): boolean { return this.lastEnabled; }
 
   /**
    * The VAPID keys push actually uses (migration 12412): only the keys the admin entered and switched on
@@ -74,8 +101,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (rt) {
       const publicKey = typeof rt.config.public_key === 'string' ? rt.config.public_key : '';
       const subject = typeof rt.config.subject === 'string' ? rt.config.subject : '';
-      if (publicKey && subject && rt.secret) return { enabled: true, publicKey, privateKey: rt.secret, subject };
+      if (publicKey && subject && rt.secret) {
+        this.lastEnabled = true;
+        return { enabled: true, publicKey, privateKey: rt.secret, subject };
+      }
     }
+    this.lastEnabled = false;
     return { enabled: false, publicKey: '', privateKey: '', subject: '' };
   }
 
