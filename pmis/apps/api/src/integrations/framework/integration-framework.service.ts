@@ -222,19 +222,23 @@ export class IntegrationFrameworkService {
     }
   }
 
-  /** Start OAuth: returns the provider authorize URL; state is single-use and expires in 10 minutes. */
-  async oauthStart(rawKey: string, raw: unknown): Promise<Json> {
+  private async oauthConnection(rawKey: string, raw: unknown): Promise<{ key: string; reason: string; c: Json; cfg: OAuthProviderConfig }> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const c = await this.connectionFor(key);
     if (c.enabled !== true || c.auth_type !== 'oauth2') {
       throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
     }
-    const cfg = this.oauthConfig(c);
+    return { key, reason: b.reason, c, cfg: this.oauthConfig(c) };
+  }
+
+  /** Start OAuth: returns the provider authorize URL; state is single-use and expires in 10 minutes. */
+  async oauthStart(rawKey: string, raw: unknown): Promise<Json> {
+    const { key, reason, cfg } = await this.oauthConnection(rawKey, raw);
     const { verifier, challenge } = newPkce();
     const { state, stateHash } = newState();
     await this.door(Prisma.sql`SELECT intfw_oauth_state_save(${key}::text, ${stateHash}::text,
-      ${this.vault().encrypt(key, verifier)}::text, ${cfg.redirectUri}::text, ${b.reason}::text) AS j`);
+      ${this.vault().encrypt(key, verifier)}::text, ${cfg.redirectUri}::text, ${reason}::text) AS j`);
     return { key, authorize_url: authorizeUrl(cfg, state, challenge), expires_in_seconds: 600 };
   }
 
@@ -266,13 +270,7 @@ export class IntegrationFrameworkService {
 
   /** Refresh an expired/expiring OAuth access token before use; wrong/expired refresh token is a clean failure. */
   async oauthRefresh(rawKey: string, raw: unknown): Promise<Json> {
-    const key = parse(keySchema, rawKey);
-    const b = parse(reasonBody, raw);
-    const c = await this.connectionFor(key);
-    if (c.enabled !== true || c.auth_type !== 'oauth2') {
-      throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
-    }
-    const cfg = this.oauthConfig(c);
+    const { key, reason, c, cfg } = await this.oauthConnection(rawKey, raw);
     const clientSecret = this.decrypt(key, c.secret_enc);
     const refresh = this.decrypt(key, c.oauth_refresh_enc);
     if (!clientSecret || !refresh) {
@@ -289,7 +287,7 @@ export class IntegrationFrameworkService {
     return this.door(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${b.reason}::text) AS j`);
+      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text) AS j`);
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
