@@ -24,6 +24,16 @@ describe('marketplace package file', () => {
     const tampered = { ...pkg, payload: { ...pkg.payload, translations: { 'nav.home': 'Hacked' } } };
     expect(() => parsePackage(fileOf(tampered))).toThrow(/checksum/);
   });
+  it('refuses a pack that would replace a built-in language, a dangerous key, or unbalanced placeholders', () => {
+    const builtin = signed({ payload: { code: 'ar', name: 'Arabic', dir: 'rtl', translations: { 'nav.home': 'x' } } });
+    expect(() => parsePackage(fileOf(builtin))).toThrow(/built in/);
+    const proto = signed({ payload: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { constructor: 'x' } } });
+    expect(() => parsePackage(fileOf(proto))).toThrow(/not allowed/);
+    const unbalanced = signed({ payload: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { 'nav.home': 'Accueil {{name}' } } });
+    expect(() => parsePackage(fileOf(unbalanced))).toThrow(/Unbalanced/);
+  });
   it('refuses tampered metadata even with the original payload', () => {
     const pkg = signed();
     expect(() => parsePackage(fileOf({ ...pkg, version: '9.9.9' }))).toThrow(/checksum/);

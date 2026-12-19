@@ -1,5 +1,7 @@
 -- 12423_marketplace_packages (activation quota 4): packages installed from a file in the App
--- Marketplace. Setting marketplace.packages = {items:[...]}; changed only through
+-- Marketplace. Setting marketplace.packages = {items:[...], version:<counter>}; the version is a
+-- stored counter incremented on every save (never wall-clock seconds, so two saves inside one
+-- second still change the If-Match value); changed only through
 -- admin_save_marketplace_packages: admin.settings edit, reason, If-Match, audited as
 -- marketplace_packages_update. No code from a package file is ever executed.
 -- Mirror: db/sql/12423_marketplace_packages.sql (kept identical).
@@ -12,7 +14,8 @@ BEGIN
   v := coalesce(s.value, '{}'::jsonb);
   RETURN jsonb_build_object(
     'items', coalesce(v -> 'items', '[]'::jsonb),
-    'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END);
+    'version', coalesce((v ->> 'version')::int,
+      CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END));
 END
 $$;
 
@@ -31,7 +34,7 @@ BEGIN
   cur := public.marketplace_packages_json();
   v := (cur ->> 'version')::int;
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  UPDATE public.settings SET value = jsonb_build_object('items', p_items),
+  UPDATE public.settings SET value = jsonb_build_object('items', p_items, 'version', v + 1),
     updated_by = public.app_actor(), updated_at = clock_timestamp()
    WHERE key = 'marketplace.packages';
   after := public.marketplace_packages_json();

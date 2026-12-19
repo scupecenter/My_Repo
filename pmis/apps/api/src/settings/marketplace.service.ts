@@ -489,5 +489,18 @@ export function parsePackage(file: { buffer: Buffer; size: number } | undefined)
   }).strict(), pkg.payload);
   const count = Object.keys(p.translations).length;
   if (count === 0 || count > 20000) throw new ProblemException(422, 'validation_failed', { detail: 'A language pack needs from 1 to 20000 translations.' });
+  // Acceptance parity with the Activation language packs: Arabic and English are built in and
+  // cannot be replaced by a file, prototype-polluting keys never reach the web bundle, and a
+  // translation with unbalanced {{placeholders}} is refused before install, not at render time.
+  if (p.code === 'en' || p.code === 'ar') {
+    throw new ProblemException(422, 'validation_failed', { detail: 'Arabic and English are built in; a language pack needs another code.' });
+  }
+  const badKey = Object.keys(p.translations).find((k) => k === '__proto__' || k === 'constructor' || k === 'prototype');
+  if (badKey) throw new ProblemException(422, 'validation_failed', { detail: `The translation key ${badKey} is not allowed.` });
+  const badPlaceholder = Object.keys(p.translations).find(
+    (k) => (p.translations[k]!.match(/\{\{/g) ?? []).length !== (p.translations[k]!.match(/\}\}/g) ?? []).length);
+  if (badPlaceholder) {
+    throw new ProblemException(422, 'validation_failed', { detail: `Unbalanced {{placeholders}} in: ${badPlaceholder}` });
+  }
   return { ...pkg, name_ar: pkg.name_ar ?? null, payload: p as Record<string, any> };
 
