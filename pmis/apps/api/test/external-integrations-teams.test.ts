@@ -188,7 +188,7 @@ describe('team chat integration (9619)', () => {
       const method = init?.method ?? 'GET';
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
         { status, headers: { 'Content-Type': 'application/json' } });
-      if (url.includes('login.microsoftonline.com')) {
+      if (new URL(url).hostname === 'login.microsoftonline.com') {
         return tokenOk ? json({ access_token: 'fake-token', expires_in: 3600 }) : json({ error: 'invalid_client' }, 401);
       }
       if (url.includes('/channels/chan-1/messages') && method === 'POST') { channelPosts += 1; return json({ id: 'msg-1' }); }
