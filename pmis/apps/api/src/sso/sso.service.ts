@@ -13,9 +13,9 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcLogoutUrl, checkDiscovery, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
+import { checkDiscovery, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
-import { ldapAuthenticate, ldapBindTest } from './ldap';
+import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
@@ -248,8 +248,6 @@ export class SsoService {
       scim_users: `${base}/api/v1/scim/v2/Users`,
       scim_groups: `${base}/api/v1/scim/v2/Groups`,
       oidc_logout: `${base}/api/v1/auth/sso/oidc/logout`,
-      oidc_rp_logout: `${base}/api/v1/auth/sso/oidc/rp-logout`,
-      oidc_post_logout: `${base}/login`,
       saml_slo: `${base}/api/v1/auth/sso/saml/slo`,
       saml_logout: `${base}/api/v1/auth/sso/saml/logout`,
     };
@@ -766,7 +764,10 @@ export class SsoService {
         throw new ProblemException(502, 'internal_error', { detail: 'The LDAP directory cannot be reached. Try again later.' });
       }
       const attr = (name: string): string => (result.attributes[name.toLowerCase()]?.[0] ?? '').trim();
-      const externalId = (attr(cfg.ldap_username_attribute || 'sAMAccountName') || username).toLowerCase();
+      // Keyed by the stable directory id (entryUUID/objectGUID) when the directory returns
+      // one; the username attribute is only the fallback for directories that return neither.
+      const externalId = ldapStableId(result.attributes)
+        || (attr(cfg.ldap_username_attribute || 'sAMAccountName') || username).toLowerCase();
       const email = (attr(cfg.ldap_email_attribute || 'mail') || (username.includes('@') ? username : '')).toLowerCase();
       const displayName = attr(cfg.ldap_display_name_attribute || 'displayName') || username;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
@@ -1046,34 +1047,6 @@ export class SsoService {
       Prisma.sql`SELECT sso_logout_revoke(${'oidc'}::text, ${''}::text, ${sid}::text) AS r`, 'sso_verify');
   }
 
-
-  /**
-   * GET /auth/sso/oidc/rp-logout (signed-in): RP-initiated single logout. The person's local
-   * sessions are revoked first, then the browser is sent to the provider end-session endpoint
-   * from discovery (client_id + the post-logout redirect the admin registered, shown in
-   * Settings). Without OIDC, a stored OIDC identity or an end-session endpoint it answers the
-   * plain signed-out redirect; a provider that cannot be reached never keeps a local session
-   * alive, because the revocation happens before the redirect either way.
-   */
-  async oidcRpLogout(): Promise<{ url: string }> {
-    const cfg = await this.settingsForJob('sso_verify');
-    const rows = await this.doorSvc.doorRows<{ r: Json }>(
-      Prisma.sql`SELECT sso_oidc_identity_for_actor() AS r`);
-    const externalId = typeof rows[0]?.r?.external_id === 'string' ? rows[0].r.external_id : '';
-    const sid = typeof rows[0]?.r?.sid === 'string' ? rows[0].r.sid : '';
-    if (!cfg.enabled || !cfg.oidc_enabled || !externalId) {
-      return { url: '/login' };
-    }
-    let endSession = '';
-    try {
-      endSession = (await this.discovery(cfg)).end_session_endpoint ?? '';
-    } catch { endSession = ''; }
-    await this.doorJob(
-      Prisma.sql`SELECT sso_logout_revoke(${'oidc'}::text, ${externalId}::text, ${sid}::text) AS r`, 'sso_verify');
-    if (!endSession || !cfg.oidc_client_id) return { url: '/login' };
-    const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
-    return { url: buildOidcLogoutUrl(endSession, cfg.oidc_client_id, base ? `${base}/login` : '/login') };
-  }
 
   /**
    * GET /auth/sso/saml/logout (signed-in): SP-initiated single logout. The person's local

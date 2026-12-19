@@ -112,11 +112,7 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   provisioned counts and `checked_at`. Every test result (all carriers) is
   recorded in the audit log (`sso_test_connection`).
 - Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/logout`,
-  issuer + sid stored at sign-in), OIDC RP-initiated logout
-  (`GET /auth/sso/oidc/rp-logout`, signed-in: local sessions are revoked
-  first, then the browser is sent to the provider end-session endpoint from
-  discovery with the client id and the post-logout redirect URI shown in
-  Settings for registration at the provider), SAML IdP-initiated SLO
+  issuer + sid stored at sign-in), SAML IdP-initiated SLO
   (`POST /auth/sso/saml/slo`, signed LogoutRequest verified against the IdP
   certificate; the SLO URL is imported from IdP metadata and the SP
   metadata advertises the SLO endpoint) and SAML SP-initiated logout
@@ -140,3 +136,12 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
 - Deprovisioning: SCIM `active=false` / DELETE disables the account and
   the 8109 trigger revokes its live sessions; group deactivation empties
   membership and never deletes rows.
+- Identity acceptance hardening: the OIDC id token is verified only against
+  the key its `kid` names (an unknown kid refetches the JWKS once for key
+  rotation, then refuses), `nbf` and the multi-audience `azp` are checked,
+  and the post-sign-in destination of the OIDC and SAML doors is an internal
+  path only (external, protocol-relative and backslash destinations fall
+  back to `/`). The LDAP identity link is keyed by the stable directory id
+  (`entryUUID` on OpenLDAP, `objectGUID` on Active Directory) when the
+  directory returns one, so a renamed login name neither breaks the link
+  nor moves it; the configured username attribute is only the fallback.

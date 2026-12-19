@@ -200,9 +200,44 @@ export function parseLdapMessage(buf: Buffer): LdapMessage | null {
       if (!name) continue;
       attributes[name] = (attr.children[1]?.children ?? []).map((v) => v.value.toString('utf8'));
     }
+    // objectGUID is binary: store its canonical GUID text, never lossy utf8.
+    if (attributes['objectguid']) {
+      attributes['objectguid'] = (attrValues(op, 'objectguid')).map((v) => ldapObjectGuidText(v)).filter(Boolean) as string[];
+    }
     entry = { dn: op.children[0]!.value.toString('utf8'), attributes };
   }
   return { id, opTag: op.tag, children: op.children, entry, totalLength: parsed.next };
+}
+
+function attrValues(op: BerNode, wanted: string): Buffer[] {
+  for (const attr of op.children[1]?.children ?? []) {
+    if (attr.children[0]?.value.toString('utf8').toLowerCase() === wanted) {
+      return (attr.children[1]?.children ?? []).map((v) => v.value);
+    }
+  }
+  return [];
+}
+
+/** An Active Directory objectGUID (16 bytes, first three fields little-endian) as canonical GUID text, or '' when malformed. */
+export function ldapObjectGuidText(raw: Buffer): string {
+  if (raw.length !== 16) return '';
+  const hex = (b: Buffer): string => b.toString('hex');
+  const le = (from: number, to: number): string => hex(Buffer.from(raw.subarray(from, to)).reverse());
+  return `${le(0, 4)}-${le(4, 6)}-${le(6, 8)}-${hex(raw.subarray(8, 10))}-${hex(raw.subarray(10, 16))}`;
+}
+
+/**
+ * The stable directory identifier an identity link is keyed by: entryUUID (OpenLDAP) or
+ * objectGUID (Active Directory), so a renamed login name neither breaks the link nor moves
+ * it to another account. '' when the directory returns neither (the caller falls back to
+ * the configured username attribute).
+ */
+export function ldapStableId(attributes: Record<string, string[]>): string {
+  const uuid = (attributes['entryuuid']?.[0] ?? '').trim().toLowerCase();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid)) return `entryuuid:${uuid}`;
+  const guid = (attributes['objectguid']?.[0] ?? '').trim().toLowerCase();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(guid)) return `objectguid:${guid}`;
+  return '';
 }
 
 const BLOCKED_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', 'metadata.google']);
@@ -412,7 +447,7 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
   if (!user || !password) return { ok: false, reason: 'invalid', detail: 'A user name and a password are required.' };
   const t = ldapTarget(cfg);
   if ('error' in t) return { ok: false, reason: 'unavailable', detail: t.error.detail };
-  const wanted = [...new Set([cfg.username_attribute, cfg.email_attribute, cfg.display_name_attribute, 'memberOf']
+  const wanted = [...new Set([cfg.username_attribute, cfg.email_attribute, cfg.display_name_attribute, 'memberOf', 'entryUUID', 'objectGUID']
     .map((a) => (a || '').trim()).filter(Boolean))];
   let dn = '';
   let entry: LdapEntry | null = null;

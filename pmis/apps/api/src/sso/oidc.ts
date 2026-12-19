@@ -21,7 +21,6 @@ export interface OidcDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
   jwks_uri: string;
-  end_session_endpoint?: string;
 }
 
 interface Jwk {
@@ -86,8 +85,7 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
   const doc = await fetchJson(`${ENTRA_ISSUER(tenant)}/.well-known/openid-configuration`);
   const issuer = doc.issuer;
   if (issuer !== ENTRA_ISSUER(tenant)) throw new Error('The issuer does not match the tenant.');
-  if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)
-      || (doc.end_session_endpoint !== undefined && !isEntraUrl(doc.end_session_endpoint))) {
+  if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)) {
     throw new Error('The discovery document names an endpoint outside login.microsoftonline.com.');
   }
   const challenges = doc.code_challenge_methods_supported;
@@ -99,7 +97,6 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
     authorization_endpoint: doc.authorization_endpoint as string,
     token_endpoint: doc.token_endpoint as string,
     jwks_uri: doc.jwks_uri as string,
-    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
   };
 }
 
@@ -113,8 +110,7 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
   const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`);
   if (doc.issuer !== issuer) throw new Error('The discovery issuer does not match the entered issuer URL.');
   if (!isHttpsPublicUrl(doc.authorization_endpoint) || !isHttpsPublicUrl(doc.token_endpoint)
-      || !isHttpsPublicUrl(doc.jwks_uri)
-      || (doc.end_session_endpoint !== undefined && !isHttpsPublicUrl(doc.end_session_endpoint))) {
+      || !isHttpsPublicUrl(doc.jwks_uri)) {
     throw new Error('The discovery document names an endpoint that is not an https public address.');
   }
   const challenges = doc.code_challenge_methods_supported;
@@ -126,21 +122,7 @@ export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDisc
     authorization_endpoint: doc.authorization_endpoint as string,
     token_endpoint: doc.token_endpoint as string,
     jwks_uri: doc.jwks_uri as string,
-    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
   };
-}
-
-/**
- * RP-initiated logout (OpenID Connect RP-Initiated Logout 1.0): the provider end-session URL
- * for the signed-in person. No id_token is stored, so the client_id names this application and
- * post_logout_redirect_uri (registered by the admin at the provider, shown in Settings) brings
- * the browser back to the sign-in page; the local sessions are revoked before this redirect.
- */
-export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string, postLogoutRedirectUri: string): string {
-  const u = new URL(endSessionEndpoint);
-  u.searchParams.set('client_id', clientId);
-  u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
-  return u.toString();
 }
 
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
@@ -156,9 +138,9 @@ export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ 
   return { issuer: d.issuer, jwksOk };
 }
 
-async function fetchJwks(uri: string): Promise<Jwk[]> {
+async function fetchJwks(uri: string, force = false): Promise<Jwk[]> {
   const cached = jwksCache.get(uri);
-  if (cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
+  if (!force && cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
   const doc = await fetchJson(uri);
   const keys = doc.keys;
   if (!Array.isArray(keys)) throw new Error('The key set has no keys.');
@@ -172,6 +154,16 @@ function b64urlDecode(s: string): Buffer {
   return Buffer.from(s, 'base64url');
 }
 
+/**
+ * The only post-sign-in destinations the identity doors accept: an internal path.
+ * A backslash path (/\host) is refused too: browsers normalise it to a protocol-relative
+ * URL, which would turn the sign-in return into an open redirect.
+ */
+export function safeRedirectAfter(value: string | undefined): string {
+  if (!value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
+  return value === '/' || /^\/[^/]/.test(value) ? value : '/';
+}
+
 export interface VerifiedIdToken {
   sub: string;
   email: string;
@@ -182,8 +174,25 @@ export interface VerifiedIdToken {
   groupsOverage: boolean;
 }
 
+export interface IdTokenOpts { issuer: string; clientId: string; tenantId: string; nonce: string; jwksUri: string }
+
 /** Verifies the RS256 id_token (signature, issuer, audience, expiry, nonce, tenant) and reads the verified email. */
-export async function verifyIdToken(idToken: string, opts: { issuer: string; clientId: string; tenantId: string; nonce: string; jwksUri: string }): Promise<VerifiedIdToken> {
+export async function verifyIdToken(idToken: string, opts: IdTokenOpts): Promise<VerifiedIdToken> {
+  if (!isHttpsPublicUrl(opts.jwksUri)) throw new Error('The key set URL is not an https public address.');
+  let keys = await fetchJwks(opts.jwksUri);
+  try {
+    return verifyIdTokenWithKeys(idToken, opts, keys);
+  } catch (e) {
+    // Key rotation: an unknown kid may mean the provider rotated keys inside the cache
+    // window. Refetch the key set once, then refuse for real.
+    if (!(e instanceof Error) || e.message !== 'No signing key matches the id token.') throw e;
+    keys = await fetchJwks(opts.jwksUri, true);
+    return verifyIdTokenWithKeys(idToken, opts, keys);
+  }
+}
+
+/** The pure half of verifyIdToken: the same checks against an already-fetched key set. */
+export function verifyIdTokenWithKeys(idToken: string, opts: IdTokenOpts, keys: Jwk[]): VerifiedIdToken {
   const parts = idToken.split('.');
   if (parts.length !== 3) throw new Error('The id token has three parts.');
   const [h, p, s] = parts as [string, string, string];
@@ -196,9 +205,10 @@ export async function verifyIdToken(idToken: string, opts: { issuer: string; cli
     throw new Error('The id token is not JSON.');
   }
   if (header.alg !== 'RS256') throw new Error('The id token is not RS256.');
-  if (!isHttpsPublicUrl(opts.jwksUri)) throw new Error('The key set URL is not an https public address.');
-  const keys = await fetchJwks(opts.jwksUri);
-  const key = (typeof header.kid === 'string' ? keys.find((k) => k.kid === header.kid) : undefined) ?? keys[0];
+  // An unknown kid is refused, never silently verified against another key.
+  const key = typeof header.kid === 'string' && header.kid
+    ? keys.find((k) => k.kid === header.kid)
+    : (keys.length === 1 ? keys[0] : undefined);
   if (!key?.n || !key.e) throw new Error('No signing key matches the id token.');
   let ok = false;
   try {
@@ -214,6 +224,8 @@ export async function verifyIdToken(idToken: string, opts: { issuer: string; cli
   const now = Math.floor(Date.now() / 1000);
   if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('The id token is expired.');
   if (typeof claims.iat !== 'number' || claims.iat > now + 300) throw new Error('The id token was issued in the future.');
+  if (typeof claims.nbf === 'number' && claims.nbf > now + 300) throw new Error('The id token is not yet valid.');
+  if (Array.isArray(aud) && aud.length > 1 && claims.azp !== opts.clientId) throw new Error('The id token authorized party does not match.');
   if (claims.nonce !== opts.nonce) throw new Error('The id token nonce does not match.');
   if (opts.tenantId && claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('The id token has no subject.');

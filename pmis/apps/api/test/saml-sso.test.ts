@@ -9,7 +9,6 @@ import {
   buildAuthnRedirectUrl, buildSamlLogoutRedirectUrl, canonicalizeExclusive, mapSamlGroups, parseIdpMetadata, parseXml,
   verifySamlLogoutRequest, verifySamlResponse, withoutSignature, type XmlElement,
 } from '../src/sso/saml';
-import { buildOidcLogoutUrl } from '../src/sso/oidc';
 
 /**
  * Migration 9632 SAML 2.0 carrier: the assertion validation the ACS runs, against a TEST-ONLY self-signed IdP
@@ -83,6 +82,21 @@ describe('SAML 2.0 assertion validation (9632)', () => {
     expect(() => verify(signedResponse({ sign: false }))).toThrow(/signature/);
   });
 
+  it('rejects XXE / DOCTYPE and a second (wrapping) assertion', () => {
+    const xxe = `<?xml version="1.0"?><!DOCTYPE samlp:Response [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>`
+      + signedResponse().replace('saml.user@example.invalid', '&xxe;');
+    expect(() => verify(xxe)).toThrow();
+    const signed = signedResponse();
+    const assertion = signed.slice(signed.indexOf('<saml:Assertion'), signed.indexOf('</saml:Assertion>') + '</saml:Assertion>'.length);
+    const wrapped = signed.replace('</samlp:Response>', `${assertion.replace('_assert-1', '_assert-2')}</samlp:Response>`);
+    expect(() => verify(wrapped)).toThrow(/Exactly one Assertion|more than one element/);
+  });
+
+  it('rejects an assertion tampered with after signing', () => {
+    const tampered = signedResponse().replaceAll('saml.user@example.invalid', 'attacker@example.invalid');
+    expect(() => verify(tampered)).toThrow(/digest|signature/);
+  });
+
   it('rejects an expired assertion', () => {
     expect(() => verify(signedResponse({ notOnOrAfter: new Date(Date.now() - 60 * 60_000) }))).toThrow(/expired/);
   });
@@ -119,15 +133,6 @@ describe('SAML 2.0 assertion validation (9632)', () => {
     expect(xml).toContain('ID="_req-9"');
     expect(xml).toContain(`AssertionConsumerServiceURL="${SP_ACS}"`);
     expect(new URL(url).searchParams.get('RelayState')).toBe('/');
-  });
-
-  it('builds the RP-initiated OIDC end-session URL (9632)', () => {
-    const url = new URL(buildOidcLogoutUrl(
-      'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout',
-      '22222222-2222-2222-2222-222222222222', 'https://app.example.invalid/login'));
-    expect(url.origin + url.pathname).toBe('https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/oauth2/v2.0/logout');
-    expect(url.searchParams.get('client_id')).toBe('22222222-2222-2222-2222-222222222222');
-    expect(url.searchParams.get('post_logout_redirect_uri')).toBe('https://app.example.invalid/login');
   });
 
   it('builds the SP-initiated HTTP-Redirect LogoutRequest', () => {

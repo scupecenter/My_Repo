@@ -6,6 +6,7 @@ import { parseCookie } from '../auth/session.service';
 import { SessionService } from '../auth/session.service';
 import { etagHeader } from '../common/etag';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { safeRedirectAfter } from './oidc';
 import { SAML_STATE_COOKIE, SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
 
 /**
@@ -61,7 +62,7 @@ export class SsoAuthController {
   @Public()
   @Get('oidc/login')
   async oidcLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
-    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
+    const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.oidcLogin(req.ip ?? null, after);
     res.cookie(SSO_STATE_COOKIE, state, {
       httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: '/api', maxAge: 600_000,
@@ -85,14 +86,6 @@ export class SsoAuthController {
   @Get('oidc/logout')
   async oidcLogout(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.svc.oidcFrontChannelLogout(req.ip ?? null, { iss: query.iss, sid: query.sid });
-  }
-
-  /** GET /auth/sso/oidc/rp-logout: RP-initiated OIDC single logout for the signed-in person. */
-  @Get('oidc/rp-logout')
-  async oidcRpLogout(@Res() res: Response): Promise<void> {
-    const r = await this.svc.oidcRpLogout();
-    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
-    res.redirect(r.url);
   }
 
   /** GET /auth/sso/saml/logout: SP-initiated SAML single logout for the signed-in person. */
@@ -126,7 +119,7 @@ export class SsoAuthController {
   @Public()
   @Get('saml/login')
   async samlLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
-    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
+    const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.samlLogin(req.ip ?? null, after);
     res.cookie(SAML_STATE_COOKIE, state, {
       httpOnly: true, secure: this.config.cookieSecure,

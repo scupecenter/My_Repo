@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ldapAuthenticate, ldapBindTest, ldapEncodeFilter, ldapEscapeDn, ldapEscapeFilter,
-  ldapGroupNamesFromMemberOf, parseLdapMessage, type LdapAuthConfig,
+  ldapGroupNamesFromMemberOf, ldapObjectGuidText, ldapStableId, parseLdapMessage, type LdapAuthConfig,
 } from '../src/sso/ldap';
 
 /**
@@ -31,6 +31,19 @@ describe('LDAP encoding helpers (9632)', () => {
     expect(ldapEncodeFilter('(cn=jo*n)')).not.toBeNull();
     expect(ldapEncodeFilter('(member:1.2.3.4:=cn=x)')).toBeNull();
     expect(ldapEncodeFilter('not-a-filter')).toBeNull();
+  });
+
+  it('keys the identity link by entryUUID or objectGUID, never the login name alone', () => {
+    expect(ldapStableId({ entryuuid: ['123E4567-E89B-12D3-A456-426614174000'] }))
+      .toBe('entryuuid:123e4567-e89b-12d3-a456-426614174000');
+    expect(ldapStableId({ objectguid: ['123e4567-e89b-12d3-a456-426614174000'] }))
+      .toBe('objectguid:123e4567-e89b-12d3-a456-426614174000');
+    expect(ldapStableId({ samaccountname: ['john'] })).toBe('');
+    expect(ldapStableId({ entryuuid: ['not-a-uuid'] })).toBe('');
+    // AD stores objectGUID with the first three fields little-endian.
+    const raw = Buffer.from('67452301b9e8d312a456426614174000', 'hex');
+    expect(ldapObjectGuidText(raw)).toBe('01234567-e8b9-12d3-a456-426614174000');
+    expect(ldapObjectGuidText(Buffer.from('short'))).toBe('');
   });
 
   it('reads group names out of memberOf DNs', () => {
@@ -104,6 +117,7 @@ beforeAll(async () => {
           } else {
             sock.write(entry(p.id, 'cn=John Doe,ou=people,dc=x', {
               sAMAccountName: ['john'], mail: ['john@example.ly'], displayName: ['John Doe'],
+              entryUUID: ['123e4567-e89b-12d3-a456-426614174000'],
               memberOf: ['CN=Dev,OU=Groups,DC=x'],
             }));
           }
@@ -135,6 +149,7 @@ describe('LDAP sign-in flows against a fake directory (9632)', () => {
       expect(r.dn).toBe('cn=John Doe,ou=people,dc=x');
       expect(r.attributes['mail']).toEqual(['john@example.ly']);
       expect(r.attributes['displayname']).toEqual(['John Doe']);
+      expect(ldapStableId(r.attributes)).toBe('entryuuid:123e4567-e89b-12d3-a456-426614174000');
       expect(r.groups.sort()).toEqual(['Dev', 'Ops']);
     }
   });

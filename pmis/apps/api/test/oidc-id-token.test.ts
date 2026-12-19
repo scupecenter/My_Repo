@@ -1,0 +1,80 @@
+import { createSign, generateKeyPairSync } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { safeRedirectAfter, verifyIdTokenWithKeys, type IdTokenOpts } from '../src/sso/oidc';
+
+/**
+ * Migration 9632 OIDC acceptance: the id_token rejection cases, against a TEST-ONLY RSA
+ * key generated when the suite starts (no private key in the repository), plus the
+ * post-sign-in redirect guard shared by the OIDC and SAML doors.
+ */
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: 'jwk' }) as { kty: string; n: string; e: string }), kid: 'test-key-1' };
+const ISSUER = 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0';
+const opts: IdTokenOpts = {
+  issuer: ISSUER, clientId: 'client-abc', tenantId: '11111111-2222-3333-4444-555555555555',
+  nonce: 'nonce-1', jwksUri: 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
+};
+const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+function token(claims: Record<string, unknown> = {}, header: Record<string, unknown> = {}, sign = true): string {
+  const now = Math.floor(Date.now() / 1000);
+  const h = b64({ alg: 'RS256', kid: 'test-key-1', typ: 'JWT', ...header });
+  const p = b64({
+    iss: ISSUER, aud: 'client-abc', exp: now + 600, iat: now, nonce: 'nonce-1',
+    tid: opts.tenantId, sub: 'subject-1', email: 'person@example.ly', email_verified: true,
+    name: 'Person One', ...claims,
+  });
+  const sig = sign ? createSign('RSA-SHA256').update(`${h}.${p}`).sign(privateKey).toString('base64url') : 'AAAA';
+  return `${h}.${p}.${sig}`;
+}
+
+describe('OIDC id_token validation (9632)', () => {
+  it('accepts a valid RS256 token and reads sub and the verified email', () => {
+    const v = verifyIdTokenWithKeys(token(), opts, [jwk]);
+    expect(v.sub).toBe('subject-1');
+    expect(v.email).toBe('person@example.ly');
+  });
+
+  it('rejects a forged signature, alg none and an HS256 header', () => {
+    expect(() => verifyIdTokenWithKeys(token({}, {}, false), opts, [jwk])).toThrow(/signature/);
+    expect(() => verifyIdTokenWithKeys(token({}, { alg: 'none' }), opts, [jwk])).toThrow(/RS256/);
+    expect(() => verifyIdTokenWithKeys(token({}, { alg: 'HS256' }), opts, [jwk])).toThrow(/RS256/);
+  });
+
+  it('rejects an unknown kid instead of verifying against another key', () => {
+    expect(() => verifyIdTokenWithKeys(token({}, { kid: 'rotated-away' }), opts, [jwk]))
+      .toThrow(/No signing key/);
+  });
+
+  it('rejects wrong audience, issuer, tenant and nonce', () => {
+    expect(() => verifyIdTokenWithKeys(token({ aud: 'other-client' }), opts, [jwk])).toThrow(/audience/);
+    expect(() => verifyIdTokenWithKeys(token({ iss: 'https://evil.example.invalid' }), opts, [jwk])).toThrow(/issuer/);
+    expect(() => verifyIdTokenWithKeys(token({ tid: '99999999-8888-7777-6666-555555555555' }), opts, [jwk])).toThrow(/tenant/);
+    expect(() => verifyIdTokenWithKeys(token({ nonce: 'other-nonce' }), opts, [jwk])).toThrow(/nonce/);
+  });
+
+  it('rejects an expired token, a future nbf and a multi-audience token without azp', () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(() => verifyIdTokenWithKeys(token({ exp: now - 60 }), opts, [jwk])).toThrow(/expired/);
+    expect(() => verifyIdTokenWithKeys(token({ nbf: now + 3600 }), opts, [jwk])).toThrow(/not yet valid/);
+    expect(() => verifyIdTokenWithKeys(token({ aud: ['client-abc', 'other'] }), opts, [jwk])).toThrow(/authorized party/);
+    expect(verifyIdTokenWithKeys(token({ aud: ['client-abc', 'other'], azp: 'client-abc' }), opts, [jwk]).sub)
+      .toBe('subject-1');
+  });
+
+  it('rejects an unverified email', () => {
+    expect(() => verifyIdTokenWithKeys(token({ email_verified: false }), opts, [jwk])).toThrow(/not verified/);
+  });
+});
+
+describe('post-sign-in redirect guard (9632)', () => {
+  it('keeps internal paths and refuses external, protocol-relative and backslash destinations', () => {
+    expect(safeRedirectAfter('/projects/1?tab=risks')).toBe('/projects/1?tab=risks');
+    expect(safeRedirectAfter('/')).toBe('/');
+    expect(safeRedirectAfter(undefined)).toBe('/');
+    expect(safeRedirectAfter('https://evil.example.invalid')).toBe('/');
+    expect(safeRedirectAfter('//evil.example.invalid')).toBe('/');
+    expect(safeRedirectAfter('/\\evil.example.invalid')).toBe('/');
+    expect(safeRedirectAfter('/ok path')).toBe('/');
+  });
+});
