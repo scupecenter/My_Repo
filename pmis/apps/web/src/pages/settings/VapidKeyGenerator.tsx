@@ -9,9 +9,10 @@ import { generateVapidKeyPair, type VapidKeyPair } from './vapidKeygen';
  * the admin's browser with Web Crypto and handed to the entry fields below through onGenerated: the public
  * key fills its field and the private key fills the write-only field, so saving stores it sealed. Nothing
  * is copied to a server file and no restart is needed; entering the subject, switching on and saving
- * activates web push.
+ * activates web push. The caller keeps it disabled until the stored settings have loaded, so a stored
+ * pair can never be replaced without the confirmation below during the load race.
  */
-export function VapidKeyGenerator({ onGenerated, hasExisting }: { onGenerated: (pair: VapidKeyPair) => void; hasExisting: boolean }) {
+export function VapidKeyGenerator({ onGenerated, hasExisting, disabled = false }: { onGenerated: (pair: VapidKeyPair) => void; hasExisting: boolean; disabled?: boolean }) {
   const { t } = useTranslation();
 
   const [generated, setGenerated] = useState(false);
@@ -44,8 +45,8 @@ export function VapidKeyGenerator({ onGenerated, hasExisting }: { onGenerated: (
 
       {confirming && <p className="text-xs text-danger" data-testid="wps-generate-confirm">{t('vapidgen.replace_note')}</p>}
 
-      <button className="btn" data-testid="wps-generate-btn" disabled={busy}
-        onClick={() => { if ((generated || hasExisting) && !confirming) { setConfirming(true); return; } void generate(); }}>
+      <button className="btn" data-testid="wps-generate-btn" disabled={busy || disabled}
+        onClick={() => { if (disabled) return; if ((generated || hasExisting) && !confirming) { setConfirming(true); return; } void generate(); }}>
         {busy ? t('vapidgen.generating') : generated || confirming ? t('vapidgen.regenerate') : t('vapidgen.generate')}
       </button>
 

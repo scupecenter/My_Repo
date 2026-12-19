@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
 
@@ -78,6 +78,8 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
 
     const u = userEvent.setup();
 
+    // The generator stays disabled until the stored settings have loaded.
+    await waitFor(() => expect(within(sec).getByTestId('wps-generate-btn')).toBeEnabled());
     await u.click(within(sec).getByTestId('wps-generate-btn'));
 
     await within(sec).findByTestId('wps-generated');
@@ -133,5 +135,46 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
     await within(sec).findByTestId('wps-generated');
     expect(within(form).getByTestId('wps-public-key')).toHaveValue(PUB_B64);
     expect(within(form).getByTestId('wps-private-key')).toHaveValue(PRIV_D);
+  });
+
+  it('keeps the generator disabled until stored settings load, so replacement confirmation cannot be bypassed in the load race', async () => {
+    vi.stubGlobal('crypto', { subtle: fakeSubtle });
+    const oldPublic = 'B'.repeat(87);
+    let releaseStored!: () => void;
+    const storedGate = new Promise<void>((resolve) => { releaseStored = resolve; });
+    server.use(
+      http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: true, subscriptions: 1, users: 1, last_pushed_at: null })),
+      http.get(`${API_BASE}/admin/web-push/transport`, async () => {
+        await storedGate;
+        return HttpResponse.json({
+          channel: 'vapid', enabled: true, config: { public_key: oldPublic, subject: 'mailto:old@example.com' },
+          has_secret: true, version: 3, updated_at: null, effective_enabled: true, activation_gate: 'open',
+        });
+      }),
+    );
+
+    await signIn('pm');
+
+    push();
+
+    // The page renders from the admin query while stored settings are still in flight:
+    // the generator must be disabled, so no pair can be generated before hasExisting is known.
+    const sec = await screen.findByTestId('wps-generate');
+    expect(within(sec).getByTestId('wps-generate-btn')).toBeDisabled();
+    expect(within(sec).queryByTestId('wps-generated')).not.toBeInTheDocument();
+
+    releaseStored();
+
+    const form = await screen.findByTestId('wps-vapid');
+    expect(await within(form).findByDisplayValue(oldPublic)).toBeInTheDocument();
+    await waitFor(() => expect(within(sec).getByTestId('wps-generate-btn')).toBeEnabled());
+
+    // Once stored keys are known, the first click only arms the replacement warning.
+    const u = userEvent.setup();
+    await u.click(within(sec).getByTestId('wps-generate-btn'));
+    expect(await within(sec).findByTestId('wps-generate-confirm')).toBeInTheDocument();
+    expect(within(sec).queryByTestId('wps-generated')).not.toBeInTheDocument();
+    expect(within(form).getByTestId('wps-public-key')).toHaveValue(oldPublic);
+    expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
   });
 });
