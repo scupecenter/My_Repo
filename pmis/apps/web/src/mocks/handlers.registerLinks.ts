@@ -12,14 +12,40 @@ const SEED: RegisterLinkEntry[] = [
 ];
 let links: RegisterLinkEntry[] = SEED.map((l) => ({ ...l }));
 let version = 1;
-export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); version = 1; resetRepoint(); };
+let deriveRules: { register_key: string; field: string; from_field: string; to_field: string; enabled?: boolean }[] = [];
+let deriveVersion = 0;
+export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); version = 1; deriveRules = []; deriveVersion = 0; resetRepoint(); };
 const isAdmin = () => viewer()?.key === 'pm';
 
 export const registerLinksHandlers = [
+  // L1 (0.15.8020): the auto-fill rules of the links
+  http.get(`${B}/settings/register-link-derive`, () => {
+    const g = guard();
+    if (g) return g;
+    return HttpResponse.json({ version: deriveVersion, rules: deriveRules, updated_at: null, updated_by: null }, { headers: { ETag: `"${deriveVersion}"` } });
+  }),
+  http.put(`${B}/settings/register-link-derive`, async ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const b = (await request.json()) as { rules?: typeof deriveRules; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    deriveRules = (b.rules ?? []).map((r) => ({ ...r, enabled: r.enabled !== false }));
+    deriveVersion += 1;
+    return HttpResponse.json({ version: deriveVersion, rules: deriveRules, updated_at: null, updated_by: null }, { headers: { ETag: `"${deriveVersion}"` } });
+  }),
   http.get(`${B}/settings/register-links`, () => {
     const g = guard();
     if (g) return g;
     return HttpResponse.json({ links, version, can_edit: isAdmin() }, { headers: { ETag: `"${version}"` } });
+  }),
+  http.get(`${B}/settings/register-links/check`, ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    const u = new URL(request.url);
+    const l = links.find((x) => x.from_register === u.searchParams.get('register') && x.field === u.searchParams.get('field'));
+    if (!l) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ register: l.from_register, field: l.field, target_register: l.to_register, rows_with_value: 12, orphan_rows: 2, other_site_rows: 1 });
   }),
   http.put(`${B}/settings/register-links`, async ({ request }) => {
     const g = guard();

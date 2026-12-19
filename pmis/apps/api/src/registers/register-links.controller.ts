@@ -17,6 +17,11 @@ export class RegisterLinksController {
     return r;
   }
 
+  @Get('check')
+  check(@Query('register') register: string | undefined, @Query('field') field: string | undefined): Promise<Json> {
+    return this.links.check(register, field);
+  }
+
   @Put()
   async save(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     const r = await this.links.save(ifMatch, body);
