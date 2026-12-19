@@ -21,6 +21,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { CardList, PhoneCard, useCardMode } from '@/components/PhoneCards';
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
@@ -288,6 +289,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
+  const pasted = useRef(new Map<string, RegisterRecord>());
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
@@ -352,6 +354,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
+  const cm = useCardMode(`register-${key}`, []);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
@@ -1206,6 +1209,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]}
           cell={cell}
           onOpen={setRecord}
+          text={(cid, r) => {
+            const fc = inlineField(cid);
+            const v = fc ? r.data[fc.code] : undefined;
+            return v === undefined || v === null ? "" : String(v);
+          }}
+          paste={(cid, r) => {
+            const fc = inlineField(cid);
+            const ok = !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only && (admin || (!fc.locked && !r.locked)) && !!r.allowed_actions?.includes("edit");
+            if (!fc || !ok) return { edit: null, save: () => undefined };
+            const cur = r.data[fc.code];
+            return {
+              edit: {
+                input: fc.type === "list" ? "list" : fc.type === "number" ? "number" : fc.type === "date" ? "date" : "text",
+                initial: cur === undefined || cur === null ? "" : String(cur),
+                options: fc.type === "list" ? (fc.options ?? []).map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) : undefined,
+              },
+              // one row can take several pasted cells: the next save uses the version the last one returned
+              save: async (v) => {
+                const base = pasted.current.get(r.id);
+                const rec = base && base.version > r.version ? base : r;
+                const saved = await save.mutateAsync({ record: rec, patch: { data: { [fc.code]: v } } });
+                pasted.current.set(r.id, saved);
+              },
+            };
+          }}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
             return (
@@ -1351,8 +1379,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
           )}
-          {layout === "list" && (
-          <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
+          {layout === "list" && cm.cards && (
+            // DS-3: on a phone each record is a card: the first column as title, the state as status, two key columns (Settings > Screens > Interface can choose them)
+            <>{cm.toggle}<CardList testid="register-cards">
+              {items.map((r) => {
+                const vis = tbl.cols.map((c) => c.id).filter((id) => id !== "rowno");
+                const titleId = vis[0];
+                const statusId = vis.includes("state") ? "state" : null;
+                const rest = vis.filter((id) => id !== titleId && id !== statusId);
+                const chosen = cm.lines.filter((id) => rest.includes(id));
+                const pick = (chosen.length ? chosen : rest).slice(0, 2);
+                const tmp = r.id.startsWith("tmp-");
+                return (
+                  <PhoneCard key={r.id} testid={`reg-row-${r.id}`} active={recordId === r.id} attrs={{ "data-state": r.state, "data-locked": r.locked ? "1" : undefined }}
+                    onOpen={tmp ? undefined : () => setRecord(r.id)}
+                    title={titleId ? cell(titleId, r) : r.id} status={statusId ? cell(statusId, r) : undefined}
+                    lines={pick.map((id) => ({ id, label: label(id), node: cell(id, r) }))} />
+                );
+              })}
+              {list.isLoading && <LoadingSkeleton />}
+            </CardList></>
+          )}
+          {layout === "list" && !cm.cards && (
+          <>{cm.toggle}<div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
             <div
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
@@ -1469,7 +1518,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
             </div>
-          </div>
+          </div></>
           )}
           {layout !== "list" && list.isError && (
             <ErrorState onRetry={() => void list.refetch()} />

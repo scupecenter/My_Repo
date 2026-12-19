@@ -8797,7 +8797,8 @@
     "ev_closed": "closed",
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
-    "no_events": "No gate change recorded yet."
+    "no_events": "No gate change recorded yet.",
+    "rfi_pmis": "Workspace (scenario, then flags)"
   },
   "dueDates": {
     "title": "Due dates",
@@ -13204,7 +13205,20 @@
     "since": "Since",
     "export_view": "Export current view",
     "noun_documents": "documents",
-    "display_pin": "Freeze the first columns"
+    "display_pin": "Freeze the first columns",
+    "show_cards": "Show as cards",
+    "show_full": "Show the full table",
+    "summary": "Summary",
+    "aggregate": "Aggregate for this column",
+    "agg_sum": "Sum",
+    "agg_avg": "Average",
+    "agg_min": "Min",
+    "agg_max": "Max",
+    "agg_count": "Count",
+    "group_by": "Group by",
+    "group_none": "No grouping",
+    "group_hint": "Group the rows by a column; each group can be folded and shows its count and sums",
+    "group_blank": "(blank)"
   },
   "riskmx": {
     "title": "Risk matrix",
@@ -14765,7 +14779,9 @@
     "assignees": "named",
     "holders": "active",
     "none": "No gaps in this view.",
-    "open_matrix": "Open the Responsibility Matrix"
+    "open_matrix": "Open the Responsibility Matrix",
+    "source_col": "Source",
+    "status_col": "Status"
   },
   "sd": {
     "title": "Time in each state",
@@ -15567,7 +15583,11 @@
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
     "ce_title": "Shared comment engine",
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
-    "ce_enabled": "Use the shared comment engine"
+    "ce_enabled": "Use the shared comment engine",
+    "cards": "Phone cards",
+    "cards_hint": "On a phone, lists show cards. Per screen, turn the cards off (the full table stays) or type up to two column ids to show as the key lines. Empty means the screen's own lines.",
+    "cards_off": "Keep the table",
+    "cards_line": "Line {{n}}"
   },
   "scan": {
     "button": "Scan",
@@ -20218,5 +20238,24 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "tablePaste": {
+    "title": "Paste into the table",
+    "title_fill": "Fill down",
+    "summary": "{{ok}} cells will change, {{bad}} cannot be written, {{same}} are already the same.",
+    "too_many": "More than {{max}} cells. Select a smaller range.",
+    "ok": "OK",
+    "apply": "Apply {{n}} cells",
+    "saving": "Saving {{done}} of {{total}}",
+    "err_read_only": "Cannot be edited",
+    "err_bad_number": "Not a number",
+    "err_bad_date": "Not a date",
+    "err_bad_list": "Not in the list",
+    "err_bad_boolean": "Not yes or no"
+  },
+  "pasteLimit": {
+    "title": "Table paste limit",
+    "note": "The most cells one paste or fill in a table may write at once (50 to 5000, default 500). A larger paste is refused with a message, nothing is partly written. Own save, reason and audit row.",
+    "max_cells": "Most cells per paste"
   }
 }

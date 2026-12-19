@@ -962,6 +962,9 @@ const rag2View = () => ({
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
+/** The most cells one table paste may write (contract 0.15.1721): the setting ui.paste_max_cells, default 500, version 0 until the first save. */
+let plState = { version: 0, max_cells: 500, updated_at: null as string | null, updated_by: null as null };
+const plView = () => ({ ...plState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
@@ -2163,6 +2166,20 @@ export const settingsHandlers = [
       items: [{ id: 2, at: '2026-11-27T10:00:00Z', action: scope === 'goals' ? 'goals_update' : 'dashboard_settings_update', setting: scope === 'goals' ? 'dashboard.goals' : 'dashboard.settings',
         reason: 'Quarterly review', actor: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Admin', employee_id: '0001' }, changes: [{ field: 'target', before: 10, after: 12 }] }],
     });
+  }),
+  // ------------------------------------------------------------------ paste limit (contract 0.15.1721, R3-4)
+  http.get(`${B}/settings/paste-limit`, () => HttpResponse.json(plView(), tag(plState.version))),
+  http.put(`${B}/settings/paste-limit`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, plState.version); if (p) return p;
+    const b = (await request.json()) as { max_cells?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!Number.isInteger(b.max_cells) || b.max_cells! < 50 || b.max_cells! > 5000) errs.push({ path: '/max_cells', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    plState = { ...plState, version: plState.version + 1, max_cells: b.max_cells!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(plView(), tag(plState.version));
   }),
   // ------------------------------------------------------------------ forecast window (contract 0.15.431, settings review gap 4)
   http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(fcState.version)); }),
@@ -4753,6 +4770,17 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) if (!['mode', 'width', 'show_tabs'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         oneOf(o, path, 'mode', ['popover', 'side_panel']); oneOf(o, path, 'width', ['narrow', 'medium', 'wide']);
         if (typeof o.show_tabs !== 'boolean') errs.push({ path: `${path}/show_tabs`, code: 'invalid' });
+      } else if (name === 'cards') {
+        for (const k of Object.keys(o)) if (k !== 'off' && k !== 'lines') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.off !== undefined) {
+          if (!Array.isArray(o.off) || o.off.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_.-]{0,60}$/.test(x))) errs.push({ path: `${path}/off`, code: 'invalid' });
+          else if (o.off.length > 100) errs.push({ path: `${path}/off`, code: 'out_of_range' });
+        }
+        if (o.lines !== undefined) {
+          const ln = o.lines as Record<string, unknown>;
+          if (typeof ln !== 'object' || ln === null || Array.isArray(ln) || Object.entries(ln).some(([k, v]) => !/^[a-z][a-z0-9_.-]{0,60}$/.test(k) || !Array.isArray(v) || v.some((c) => typeof c !== 'string' || !/^[A-Za-z0-9_.:-]{1,60}$/.test(c)))) errs.push({ path: `${path}/lines`, code: 'invalid' });
+          else if (Object.keys(ln).length > 100 || Object.values(ln).some((v) => (v as unknown[]).length > 2)) errs.push({ path: `${path}/lines`, code: 'out_of_range' });
+        }
       } else if (name === 'view_pills') {
         for (const k of Object.keys(o)) if (k !== 'enabled') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
