@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiDataQuality, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
+import { AiWriteTab } from './AiWriteTab';
+import { AiVisualTab } from './AiVisualTab';
+import { useAiDataQuality, useAiDocReading, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
 import { useSites } from '@/api/sites';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY_FILTERS = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
-const TABS = ['draft', 'summarize', 'search', 'quality'] as const;
+const TABS = ['draft', 'summarize', 'search', 'quality', 'doc', 'visual', 'write'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -24,7 +26,7 @@ export function AiPage() {
       <h1 className="text-xl font-bold">{t('ai.title')}</h1>
       <div className="flex gap-2" role="tablist">
         {TABS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{t(`ai.tab.${k}`)}</button>
+          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : t(`ai.tab.${k}`)}</button>
         ))}
       </div>
       <QueryFallback queries={[state]} />
@@ -33,6 +35,9 @@ export function AiPage() {
       {state.data?.enabled && tab === 'summarize' && <SummarizeTab />}
       {state.data?.enabled && tab === 'search' && <SearchTab />}
       {state.data?.enabled && tab === 'quality' && <QualityTab />}
+      {state.data?.enabled && tab === 'doc' && <DocTab />}
+      {state.data?.enabled && tab === 'visual' && <AiVisualTab />}
+      {state.data?.enabled && tab === 'write' && <AiWriteTab />}
     </main>
   );
 }
@@ -93,7 +98,7 @@ function DraftTab() {
       <button className="btn" data-testid="ai-draft-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.draft.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-draft-answer" />}
     </section>
@@ -115,7 +120,7 @@ function SummarizeTab() {
       <button className="btn" data-testid="ai-summarize-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.summarize.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-summarize-answer" />}
     </section>
@@ -135,7 +140,7 @@ function SearchTab() {
       <button className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
         onClick={() => run.mutate({ question: question.trim() }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.search.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-search-answer" />}
     </section>
@@ -154,9 +159,41 @@ function QualityTab() {
       <button className="btn" data-testid="ai-quality-run" disabled={run.isPending}
         onClick={() => run.mutate({ scope: 'sites' }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.quality.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-quality-answer" />}
+    </section>
+  );
+}
+
+/** Document reading: pick one photo of a note or label; the model reads its fields; the upload is the source. */
+function DocTab() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [file, setFile] = useState<{ filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string } | null>(null);
+  const [instruction, setInstruction] = useState('');
+  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const run = useAiDocReading();
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp') : null;
+    if (!mime) { toast(t('ai.doc.bad_type'), 'err'); return; }
+    const rd = new FileReader();
+    rd.onload = () => setFile({ filename: f.name, mime, content_base64: String(rd.result).split(',')[1] ?? '' });
+    rd.readAsDataURL(f);
+  };
+  return (
+    <section className="card space-y-3 p-3" data-testid="ai-doc">
+      <p className="text-sm text-mute">{t('ai.doc.note')}</p>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="ai-doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
+      {file && <p className="text-sm" data-testid="ai-doc-picked">{file.filename}</p>}
+      <textarea className="input w-full" rows={2} data-testid="ai-doc-instruction" placeholder={t('ai.doc.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+      <button className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}
+        onClick={() => file && run.mutate({ ...file, instruction: instruction || undefined }, {
+          onSuccess: setAnswer,
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
+        })}>{t('ai.doc.run')}</button>
+      {answer && <AnswerCard answer={answer} testid="ai-doc-answer" />}
     </section>
   );
 }
