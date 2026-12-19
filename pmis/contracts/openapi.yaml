@@ -60028,13 +60028,13 @@ paths:
       tags: [documents]
       operationId: lifecycleSignoff
       summary: Void, supersede or expire a sign-off (a new row, never erasure)
-      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.'
+      description: '12312. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede names a newer active replacement of the same document and level and re-requests signing; expire only when due. Audited and delivered as a trust event through central notifications.'
       x-db-path: document_signoffs_guard
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [signoff_id, event, reason], additionalProperties: false, properties: { signoff_id: { type: string, format: uuid }, event: { type: string, enum: [void, supersede, expire] }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+            schema: { type: object, required: [signoff_id, event, reason], additionalProperties: false, properties: { signoff_id: { type: string, format: uuid }, event: { type: string, enum: [void, supersede, expire] }, replacement_id: { type: string, format: uuid, description: 'Required for supersede, refused otherwise.' }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
         '201': { description: The lifecycle row. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -60087,13 +60087,30 @@ paths:
       tags: [documents]
       operationId: verifySignoff
       summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-      description: '12312. Always re-hashes the stored frozen copy server-side; a presented SHA-256 is only compared, never trusted. One changed character fails. `digitally_signed` only with provider assurance (2+) at or above the policy floor and a live state (steering rule); no caller-supplied esign or floor value is accepted.'
+      description: '12312. Read-only: always re-hashes the stored signed copy server-side; a presented SHA-256 is compared with the copy hash, never trusted, and nothing is recorded on a GET. `valid` needs integrity, a live state and a passing gate at the document-derived scope; `digitally_signed` only with provider assurance (2+) at or above the policy floor. No caller-supplied esign or floor value is accepted.'
       x-db-path: trust_gate
       parameters:
         - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: presented_sha256, in: query, required: false, schema: { type: string } }
+        - { name: presented_sha256, in: query, required: false, schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' } }
       responses:
         '200': { description: The verification result. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [documents]
+      operationId: recordSignoffVerification
+      summary: Verify and record a failure as trust evidence (step-up, deduplicated)
+      description: '12312. The explicit recording door: same server verdict as the GET, and a failure is written to the hash-chained evidence once per sign-off and presented hash per day, so repeats cannot flood the chain or the notifications.'
+      x-db-path: trust_record_verification
+      parameters:
+        - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { presented_sha256: { type: string, pattern: '^[0-9a-fA-F]{64}$' } } }
+      responses:
+        '200': { description: The verification result and whether a failure was recorded. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /documents/trust/evidence:
@@ -60199,17 +60216,21 @@ paths:
     post:
       tags: [documents]
       operationId: postTrustException
-      summary: Grant a visible, second-approved, expiring trust exception
-      description: '12312. An expired exception never passes; an exception waives a level, never repairs invalid evidence.'
+      summary: Grant a bounded trust exception, or decide one as its second approver
+      description: '12312. The grantor must hold authority (System Admin, or the document sign_documents right; scope-wide is System Admin only) and must name a document or a scope key, never a global waiver. With a second approver required the exception is pending and counts for nothing until that designated, authorised approver approves in person with step-up (action approve/reject). An expired or rejected exception never passes; an exception waives a level, never repairs invalid evidence.'
       x-db-path: trust_grant_exception
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [kind, second_approver_id, expires_at, reason], additionalProperties: false, properties: { kind: { type: string, enum: [exception, override] }, doc_kind: { type: string, enum: [file, generated] }, doc_ref: { type: string, format: uuid }, scope: { type: object }, second_approver_id: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+            schema:
+              anyOf:
+                - { type: object, required: [kind, expires_at, reason], additionalProperties: false, properties: { kind: { type: string, enum: [exception, override] }, doc_kind: { type: string, enum: [file, generated] }, doc_ref: { type: string, format: uuid }, scope: { type: object, additionalProperties: false, properties: { entity_key: { type: [string, 'null'] }, project_key: { type: [string, 'null'] }, doc_type_code: { type: [string, 'null'] }, role_code: { type: [string, 'null'] } } }, second_approver_id: { type: string, format: uuid }, expires_at: { type: string, format: date-time }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
+                - { type: object, required: [action, exception_id, reason], additionalProperties: false, properties: { action: { type: string, enum: [approve, reject] }, exception_id: { type: string, format: uuid }, reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
-        '201': { description: The exception. }
+        '201': { description: The granted (pending or active) or decided exception. }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/trust-activation:
     put:
       tags: [documents]
@@ -60232,7 +60253,7 @@ paths:
       tags: [documents]
       operationId: testTrustActivation
       summary: Live trust chain and policy test
-      description: '12312 live server-side test of the trust evidence chain, the effective policy and the activation state.'
+      description: '12312 live server-side test: ok only when the evidence chain verifies AND trust is activated; checks name each part. Mandatory trust doors fail closed while activation is off.'
       x-db-path: trust_verify_chain
       responses:
         '200': { description: 'The chain, policy and activation verdicts with the server test time.' }
@@ -60279,7 +60300,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, verify_only, revoked, compromised, disabled] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
+            schema: { type: object, required: [purpose, status, reason], additionalProperties: false, properties: { purpose: { type: string, minLength: 1, maxLength: 80 }, status: { type: string, enum: [active, rotating, retired, compromised] }, reason: { type: string, minLength: 3, maxLength: 500 } } }
       responses:
         '200': { description: The updated key purpose. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -60690,6 +60711,7 @@ components:
         doc_ref: { type: string, format: uuid }
         level: { type: integer, enum: [1, 2] }
         expires_at: { type: string, format: date-time }
+        supersedes_id: { type: string, format: uuid, description: 'The active sign-off of the same document and level this signing replaces; the supersede lifecycle row then ends it.' }
     SignoffRevokeInput:
       type: object
       required: [signoff_id, reason]
