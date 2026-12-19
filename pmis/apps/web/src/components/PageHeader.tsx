@@ -99,7 +99,7 @@ export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: Sc
           ) : (
             <>
           {all.map((i) => (
-            <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid} className={`${i.id === 'screen-settings' ? 'sm:hidden ' : ''}flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover disabled:opacity-50`} onClick={() => { setOpen(false); i.onSelect(); }}>{i.icon}{i.label}</button>
+            <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid} title={i.label} className={`${i.id === 'screen-settings' ? 'sm:hidden ' : ''}flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover disabled:opacity-50`} onClick={() => { setOpen(false); i.onSelect(); }}>{i.icon}{i.label}</button>
           ))}
             </>
           )}
