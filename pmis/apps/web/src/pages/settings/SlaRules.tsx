@@ -29,7 +29,6 @@ import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
-import { Switch } from '@/components/ui/Switch';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -451,7 +450,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
-                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (

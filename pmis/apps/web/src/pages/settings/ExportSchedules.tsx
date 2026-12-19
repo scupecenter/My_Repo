@@ -1,3 +1,4 @@
+import { ChooserSelect } from "@/components/ui";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
@@ -6,7 +7,6 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
-import { Switch } from '@/components/ui/Switch';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -81,13 +81,11 @@ export function ExportSchedulesScreen() {
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
-          <label className="flex items-center gap-2">{t('exportSchedules.when')}
-            <select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
-              <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
-            </select>
-            {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
+          <div className="flex items-center gap-2">{t('exportSchedules.when')}
+            <span className="w-40"><ChooserSelect testid="es-cadence" label={t('exportSchedules.when')} value={f.cadence} options={[{ value: 'daily', label: t('exportSchedules.cad_daily') }, { value: 'weekly', label: t('exportSchedules.cad_weekly') }, { value: 'monthly', label: t('exportSchedules.cad_monthly') }]} onChange={(v) => setF({ ...f, cadence: v as ExportScheduleInput['cadence'] })} /></span>
+            {f.cadence === 'weekly' && <span className="w-40"><ChooserSelect testid="es-weekday" label={t('exportSchedules.when')} value={String(f.weekday)} options={[0, 1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: wd(n) }))} onChange={(v) => setF({ ...f, weekday: Number(v) })} /></span>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
-          </label>
+          </div>
           <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
             <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
               onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}

@@ -1,3 +1,4 @@
+import { ChooserSelect } from "@/components/ui";
 import { X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -23,9 +24,9 @@ function Assignees({ id, list, onChange }: { id: string; list: MatrixAssigneeT[]
     <div className="space-y-1" data-testid={id}>
       <div className="flex flex-wrap gap-1">{list.map((a) => <span key={a.ref_id} className="chip gap-1 bg-openBg text-openInk" data-testid={`${id}-chip-${a.label}`}>{t(`holder.${a.kind}`)}: {a.label}<button type="button" aria-label={t('common.remove')} onClick={() => onChange(list.filter((x) => x.ref_id !== a.ref_id))}><X size={12} /></button></span>)}</div>
       <div className="flex gap-1">
-        <select className="input w-auto" aria-label={t('sv.kind')} data-testid={`${id}-kind`} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{(['role', 'group', 'user'] as const).map((k) => <option key={k} value={k}>{t(`holder.${k}`)}</option>)}</select>
-        {kind === 'role' && <select className="input" aria-label={t('holder.role')} data-testid={`${id}-role`} value="" onChange={(e) => { const r = roles.data?.find((x) => x.id === e.target.value); if (r) add({ kind: 'role', ref_id: r.id, label: r.name_en }); }}><option value="">—</option>{(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}</select>}
-        {kind === 'group' && <select className="input" aria-label={t('holder.group')} data-testid={`${id}-group`} value="" onChange={(e) => { const g = groups.data?.find((x) => x.id === e.target.value); if (g) add({ kind: 'group', ref_id: g.id, label: g.name }); }}><option value="">—</option>{(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
+        <span className="w-32"><ChooserSelect testid={`${id}-kind`} label={t('sv.kind')} value={kind} options={(['role', 'group', 'user'] as const).map((k) => ({ value: k, label: t(`holder.${k}`) }))} onChange={(v) => setKind(v as typeof kind)} /></span>
+        {kind === 'role' && <span className="w-48"><ChooserSelect testid={`${id}-role`} label={t('holder.role')} value="" placeholder="—" options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name_en }))} onChange={(v) => { const r = roles.data?.find((x) => x.id === v); if (r) add({ kind: 'role', ref_id: r.id, label: r.name_en }); }} /></span>}
+        {kind === 'group' && <span className="w-48"><ChooserSelect testid={`${id}-group`} label={t('holder.group')} value="" placeholder="—" options={(groups.data ?? []).map((g) => ({ value: g.id, label: g.name }))} onChange={(v) => { const g = groups.data?.find((x) => x.id === v); if (g) add({ kind: 'group', ref_id: g.id, label: g.name }); }} /></span>}
       </div>
       {kind === 'user' && <PeoplePicker id={`${id}-people`} single value={people} onChange={(v) => { setPeople([]); if (v[0]) add({ kind: 'user', ref_id: v[0].id, label: v[0].display_name, employee_id: v[0].employee_id, user_id: v[0].id }); }} />}
     </div>
