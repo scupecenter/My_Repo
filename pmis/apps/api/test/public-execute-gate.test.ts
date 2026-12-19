@@ -78,7 +78,7 @@ describe("PUBLIC EXECUTE gate (has_function_privilege)", () => {
     const identityByDesign = new Set([
       'users', 'groups', 'group_members', 'delegations', 'delegation_grants', 'delegation_regions',
       'user_role_assignments', 'user_role_assignment_modules', 'user_role_assignment_profiles',
-      'user_role_assignment_regions',
+      'user_role_assignment_regions', 'user_role_assignment_projects',
     ]);
     const unclassified = rows.filter((name) => !allow.has(name) && !identityByDesign.has(name));
     expect(unclassified, `tables without RLS and not in tools/rls-allowlist.txt: ${unclassified.join(", ")}`).toEqual([]);

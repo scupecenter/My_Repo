@@ -131,11 +131,12 @@ export class SearchService {
     }
     const keys = tokens.map((t) => t.toUpperCase());
     const regions = await this.access.regions('sites', 'view');
+    const projReach = await this.siteProjectReach('sites');
     const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
     const rows = regions !== null && regions.length === 0 ? [] : await this.db.tx.$queryRaw<
       { id: string; site_code: string; name: string; region_id: number }[]
     >(Prisma.sql`SELECT s.id::text AS id, s.site_code, s.name, s.region_id FROM sites s
-      WHERE s.is_active AND upper(s.site_code) = ANY(${keys}::text[]) ${reach}`);
+      WHERE s.is_active AND upper(s.site_code) = ANY(${keys}::text[]) ${reach} ${projReach}`);
     const bySite = new Map(rows.map((r) => [r.site_code.toUpperCase(), r]));
     const found = tokens.filter((t) => bySite.has(t.toUpperCase())).map((t) => {
       const r = bySite.get(t.toUpperCase())!;
@@ -170,20 +171,11 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT s.id::text AS id, s.site_code || ' - ' || s.name || coalesce(' - ' || nullif(s.name_ar, ''), '') AS title, NULL::text AS subtitle, s.region_id,
           concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total
-        FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) % ${norm} ${reach}
+        FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) % ${norm} ${reach} ${await this.siteProjectReach('sites')}
         ORDER BY similarity(search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar), ${norm}) DESC, s.site_code LIMIT ${limit}`);
     }
     if (type === 'registers') {
-      const defs = await tx.$queryRaw<{ register_key: string; module_key: string }[]>(
-        Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
-      const clauses: Prisma.Sql[] = [];
-      for (const d of defs) {
-        const regions = await this.access.regions(d.module_key, 'view');
-        if (regions !== null && regions.length === 0) continue;
-        clauses.push(regions === null
-          ? Prisma.sql`r.register_key = ${d.register_key}`
-          : Prisma.sql`(r.register_key = ${d.register_key} AND (r.is_global OR r.region_id = ANY(${regions}::int[])))`);
-      }
+      const clauses = await this.registerReach(null) ?? [];
       if (clauses.length === 0) return [];
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT r.id::text AS id,
           coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'name', ''), r.record_type, rd.name_en) AS title,
@@ -206,7 +198,7 @@ export class SearchService {
             ELSE '...' || left(dt.text_norm, 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status IN ('done', 'ocr') AND sl.register_key IS NULL ${contentReach} AND dt.text_norm % ${norm}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')}
         ORDER BY greatest(similarity(search_document_text(f.original_name), ${norm}), coalesce(similarity(dt.text_norm, ${norm}), 0)) DESC, f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {
@@ -215,7 +207,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach} ${await this.recordProjectReach('meetings', 'm')}
         ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -234,7 +226,25 @@ export class SearchService {
     }
     return []; // tasks, warehouse_items, snags: no trigram index, exact search only
   }
-  /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
+  /**
+   * Project scope (12312) for a site alias: a site of a project outside the caller's
+   * (module, view) project filter never appears in search (nor in its total); a site with
+   * no project stays visible. Empty fragment = System Admin (filter null).
+   */
+  private async siteProjectReach(module: string, alias = 's'): Promise<Prisma.Sql> {
+    const projs = await this.access.projects(module, 'view');
+    if (projs === null) return Prisma.empty;
+    return Prisma.sql`AND (${Prisma.raw(alias)}.project_id IS NULL OR ${Prisma.raw(alias)}.project_id = ANY(${projs}::uuid[]))`;
+  }
+
+  /** Project scope (12312) for a register-record alias carrying site_id (meetings search). */
+  private async recordProjectReach(module: string, alias = 'r'): Promise<Prisma.Sql> {
+    const projs = await this.access.projects(module, 'view');
+    if (projs === null) return Prisma.empty;
+    return Prisma.sql`AND (${Prisma.raw(alias)}.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${Prisma.raw(alias)}.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+  }
+
+  /** The OR-clauses that say which register records the caller may read (module right, region and project, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(
       Prisma.sql`SELECT register_key, module_key FROM register_definitions WHERE is_active`);
@@ -244,9 +254,12 @@ export class SearchService {
       if (only && d.register_key !== only) continue;
       const regions = await this.access.regions(d.module_key, 'view');
       if (regions !== null && regions.length === 0) continue;
+      const projs = await this.access.projects(d.module_key, 'view');
+      const project = projs === null ? Prisma.sql`true`
+        : Prisma.sql`(${col('site_id')} IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${col('site_id')} AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
       clauses.push(regions === null
-        ? Prisma.sql`${col('register_key')} = ${d.register_key}`
-        : Prisma.sql`(${col('register_key')} = ${d.register_key} AND (${col('is_global')} OR ${col('region_id')} = ANY(${regions}::int[])))`);
+        ? Prisma.sql`(${col('register_key')} = ${d.register_key} AND ${project})`
+        : Prisma.sql`(${col('register_key')} = ${d.register_key} AND (${col('is_global')} OR ${col('region_id')} = ANY(${regions}::int[])) AND ${project})`);
     }
     return clauses.length === 0 ? null : clauses;
   }
@@ -260,7 +273,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT s.id::text AS id, s.site_code || ' - ' || s.name || coalesce(' - ' || nullif(s.name_ar, ''), '') AS title, NULL::text AS subtitle, s.region_id,
           concat('/sites/', s.id::text) AS href, (COUNT(*) OVER())::int AS total
-        FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) LIKE ${pattern} ${reach}
+        FROM sites s WHERE s.is_active AND search_sites_text(s.site_code, s.owner_site_id, s.name, s.name_ar) LIKE ${pattern} ${reach} ${await this.siteProjectReach('sites')}
         ORDER BY s.site_code LIMIT ${limit}`);
     }
     if (type === 'registers' || (OWN_GROUP_REGISTERS as readonly string[]).includes(type)) {
@@ -320,7 +333,7 @@ export class SearchService {
             ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')}
         ORDER BY f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {
@@ -329,7 +342,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach} ${await this.recordProjectReach('meetings', 'm')}
         ORDER BY m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -349,7 +362,7 @@ export class SearchService {
       return tx.$queryRaw<Row[]>(Prisma.sql`WITH d AS MATERIALIZED (
           SELECT id, code, name_en, sort_order, search_norm(code || ' ' || name_en || ' ' || coalesce(name_ar, '')) AS nt FROM task_definitions WHERE is_active),
         s AS MATERIALIZED (
-          SELECT s.id, s.site_code, s.name, s.region_id, search_norm(s.site_code) AS nc FROM sites s WHERE s.is_active ${reach})
+          SELECT s.id, s.site_code, s.name, s.region_id, search_norm(s.site_code) AS nc FROM sites s WHERE s.is_active ${reach} ${await this.siteProjectReach('sites')})
         SELECT t.id::text AS id, d.code || ' - ' || d.name_en AS title, s.site_code || ' - ' || s.name AS subtitle, s.region_id,
           concat('/sites/', s.id::text, '?task=', t.id::text) AS href, (COUNT(*) OVER())::int AS total
         FROM task_instances t JOIN d ON d.id = t.task_def_id JOIN s ON s.id = t.site_id
@@ -376,7 +389,7 @@ export class SearchService {
           si.site_code || ' - ' || sg.status::text AS subtitle, sg.region_id, concat('/sites/', sg.site_id::text, '?tab=snags') AS href, (COUNT(*) OVER())::int AS total
         FROM snags sg JOIN snag_types st ON st.id = sg.snag_type_id JOIN sites si ON si.id = sg.site_id
         WHERE si.is_active AND search_norm(st.code || ' ' || st.name_en || ' ' || coalesce(st.name_ar, '') || ' ' || sg.description || ' ' || coalesce(sg.severity, '') || ' ' || sg.scope || ' ' || sg.status::text || ' ' || si.site_code) LIKE ${pattern}
-          ${reach.length ? Prisma.join(reach, ' ') : Prisma.empty}
+          ${reach.length ? Prisma.join(reach, ' ') : Prisma.empty} ${await this.siteProjectReach('quality', 'si')}
         ORDER BY sg.raised_at DESC, sg.id LIMIT ${limit}`);
     }
     // contractors

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
 import { regionChoice, useRegions } from '@/api/sites';
+import { useProjectDirectory } from '@/api/projects';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
@@ -18,7 +19,7 @@ export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 'role', initialRoleIds = [] }: { open: boolean; onClose: () => void; initialPeople?: UserPickerItem[]; initialMode?: 'role' | 'person'; initialRoleIds?: string[] }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const roles = useRoles(), regions = useRegions(), profiles = useProfiles();
+  const roles = useRoles(), regions = useRegions(), profiles = useProfiles(), directory = useProjectDirectory();
   const assign = useBulkAssign();
   const [mode, setMode] = useState<'role' | 'person'>(initialMode);
   const [people, setPeople] = useState<UserPickerItem[]>(initialPeople);
@@ -27,6 +28,15 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const [team, setTeam] = useState<(typeof TEAMS)[number]>('none');
   const [reg, setReg] = useState<'all' | number[]>('all');
   const [mods, setMods] = useState<'all' | string[]>('all');
+  // Project scope (12312): one project, several named projects, or 'all' = explicit delegated portfolio authority (portfolio membership enforced by the server; refused for anyone without that delegation, whatever their role).
+  // Starts on the current project; an empty pick is refused below, never sent (fail closed).
+  const [proj, setProj] = useState<'all' | string[]>([]);
+  const projTouched = useRef(false);
+  useEffect(() => {
+    if (projTouched.current || !directory.data) return;
+    const current = directory.data.projects.find((x) => x.code === directory.data.current_project_code && x.is_active);
+    if (current) setProj([current.id]);
+  }, [directory.data]);
   const [profile, setProfile] = useState('');
   const [to, setTo] = useState('');
   const [preview, setPreview] = useState<{ result: BulkResult; key: string } | null>(null);
@@ -36,14 +46,14 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const activeRoles = (roles.data ?? []).filter((r) => r.is_active);
   const body = (reason: string, dry_run: boolean): BulkAssignRequest => ({
     user_ids: people.map((p) => p.id), role_ids: roleIds, reason, dry_run,
-    defaults: ({ permission_level: level, team, region_ids: reg, module_keys: mods, ...(profile ? { profile_ids: [profile] } : {}), ...(to ? { valid_to: `${to}T23:59:59Z` } : {}) }) as unknown as BulkAssignRequest['defaults'],
+    defaults: ({ permission_level: level, team, region_ids: reg, module_keys: mods, project_ids: proj, ...(profile ? { profile_ids: [profile] } : {}), ...(to ? { valid_to: `${to}T23:59:59Z` } : {}) }) as unknown as BulkAssignRequest['defaults'],
   });
-  const key = JSON.stringify([people.map((p) => p.id), roleIds, level, team, reg, mods, profile, to]);
+  const key = JSON.stringify([people.map((p) => p.id), roleIds, level, team, reg, mods, proj, profile, to]);
   const fresh = preview?.key === key ? preview.result : null;
   // Rows are created with the role's default profile unless one is picked; a role without a default and no pick would be refused row by row.
   const needsProfile = !profile && roleIds.some((id) => !roles.data?.find((r) => r.id === id)?.default_profile_id);
   const tooMany = people.length > 500;
-  const bad = needsProfile || tooMany || !people.length || !roleIds.length || (reg !== 'all' && !reg.length) || (mods !== 'all' && !mods.length) || (mode === 'person' && people.length !== 1) || (mode === 'role' && roleIds.length !== 1);
+  const bad = needsProfile || tooMany || !people.length || !roleIds.length || (reg !== 'all' && !reg.length) || (mods !== 'all' && !mods.length) || (proj !== 'all' && !proj.length) || (mode === 'person' && people.length !== 1) || (mode === 'role' && roleIds.length !== 1);
   const run = (reason: string, dry: boolean) => assign.mutate(body(reason, dry), {
     onSuccess: (r) => {
       if (dry) return setPreview({ result: r, key });
@@ -115,6 +125,9 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       </div>
       <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="assign-modules" label={t('assign.modules')} options={modules} value={mods} onChange={setMods} />
+      <ScopePicker id="assign-projects" allLabel={t('assign.projects_all_portfolio')} label={t('assign.projects')} options={(directory.data?.projects ?? []).filter((x) => x.is_active).map((x): [string, string] => [x.id, `${x.code} · ${(ar && x.name_ar) || x.name_en}`])} value={proj} onChange={(v) => { projTouched.current = true; setProj(v); }} />
+      <p className="text-sm text-mute">{t('assign.projects_hint')}</p>
+      {proj !== 'all' && !proj.length && <p className="text-sm text-lateInk" role="alert" data-testid="assign-projects-needed">{t('assign.projects_needed')}</p>}
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
       {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}
       <div className="flex flex-wrap items-center gap-2">

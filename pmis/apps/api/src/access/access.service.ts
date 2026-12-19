@@ -67,6 +67,51 @@ export class AccessService {
     return rows[0]?.r ?? null;
   }
 
+  /**
+   * Projects in which the caller holds (module, action), tuple by tuple (migration 12312): every assignment
+   * counts for its own modules, profile grants and projects only, so edit on project A never leaks to B.
+   * null = every project (System Admin only); [] = none (fail closed). An all-projects assignment
+   * resolves to exactly its explicit portfolio's projects, never to null.
+   * List, totals, export, search, notifications and direct links all filter by this one value, so an
+   * excluded project is absent from counts and files too, not merely hidden on screen. Callers:
+   * RegistersService (list/counts/detail/export through listRecords), SearchService,
+   * NotificationsService.visible -- the central surfaces share this door, none re-derives it.
+   */
+  async projects(module: string, action: DbAction): Promise<string[] | null> {
+    // Also stamp the transaction-local session value app.project_ids (12312) from the same
+    // tuple-bound resolver: '*' = System Admin only, 'uuid,uuid' = the named projects,
+    // '' = none (fail closed); never a value from the client. The stamp is bound to the
+    // LAST (module, action) asked in this transaction, so any RLS policy or definer door
+    // that reads current_setting('app.project_ids', true) must call projects() for its own
+    // (module, action) immediately before its query and never inherit an earlier pair's set.
+    const rows = await this.db.tx.$queryRaw<{ p: string[] | null }[]>`
+      WITH stamp AS (
+        SELECT set_config('app.project_ids', app_resolve_project_ids(app_actor(), ${module}, ${action}::"PermissionAction"), true) AS v
+      )
+      SELECT app_actor_project_filter(${module}, ${action}::"PermissionAction")::text[] AS p FROM stamp`;
+    return rows[0]?.p ?? [];
+  }
+
+  /** Like projects(), but a module the caller cannot use at all answers 403 module_forbidden. */
+  async requireProjects(module: string, action: DbAction = 'view'): Promise<string[] | null> {
+    const p = await this.projects(module, action);
+    if (p !== null && p.length === 0) throw new ProblemException(403, 'module_forbidden', { detail: `You cannot use ${module}.` });
+    return p;
+  }
+
+  /** Direct-link door: is this project inside the caller's (module, action) project scope? */
+  async projectVisible(projectId: string, module: string, action: DbAction = 'view'): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT app_project_visible(${projectId}::uuid, ${module}, ${action}::"PermissionAction") AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /** An excluded project's record answers 404 (never a 403 that reveals it exists). */
+  async requireProjectVisible(projectId: string, module: string, action: DbAction = 'view'): Promise<void> {
+    if (!(await this.projectVisible(projectId, module, action))) {
+      throw new ProblemException(404, 'not_found', { detail: 'No such record.' });
+    }
+  }
+
   /** Like regions(), but a module the caller cannot use at all answers 403 module_forbidden. */
   async requireRegions(module: string, action: DbAction = 'view'): Promise<number[] | null> {
     const r = await this.regions(module, action);

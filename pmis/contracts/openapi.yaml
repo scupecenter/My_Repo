@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12312
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -65424,7 +65425,7 @@ components:
       description: '`audit_full_reader` reads the whole Audit Log (seed: PM); `team_lead` reads the Audit Log of the modules and regions of its assignments while they are valid (seed: RFD_ACQ_TL, CW_TL, TE_TL). Neither gives the security log.'
     Assignment:
       type: object
-      required: [id, user, role, permission_level, region_ids, module_keys, profile_ids, valid_from, version]
+      required: [id, user, role, permission_level, region_ids, module_keys, project_ids, profile_ids, valid_from, version]
       properties:
         id: { type: string, format: uuid }
         user: { $ref: '#/components/schemas/UserRef' }
@@ -65443,6 +65444,19 @@ components:
               const: all
             - type: array
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), a list = those projects only (one or several), an empty list = no project (fail closed).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              maxItems: 500
+              items: { type: string, format: uuid }
+        member_project_ids:
+          description: 'Projects the person is a member of (12312). Authority is membership AND the scoped assignment, so a named project outside this list grants nothing until membership is added; Settings previews that intersection before saving.'
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
         profile_ids: { type: array, items: { type: string, format: uuid } }
         is_primary: { type: boolean }
         valid_from: { type: string, format: date-time }
@@ -65471,6 +65485,15 @@ components:
             - type: array
               minItems: 1
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = explicit delegated portfolio authority, bounded to that portfolio's projects (portfolio membership required), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              minItems: 1
+              maxItems: 500
+              items: { type: string, format: uuid }
         profile_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time }
@@ -65482,10 +65505,20 @@ components:
         user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
         role_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
         defaults:
+          description: 'Defaults for every created row. `project_ids` names the project scope of the new rows: `all` (explicit portfolio delegation only), one project, or several named projects; an empty list is refused.'
           allOf:
             - $ref: '#/components/schemas/AssignmentPatch'
             - type: object
               required: [permission_level]
+              properties:
+                project_ids:
+                  oneOf:
+                    - type: string
+                      const: all
+                    - type: array
+                      minItems: 1
+                      maxItems: 500
+                      items: { type: string, format: uuid }
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
     PermissionCatalogue:

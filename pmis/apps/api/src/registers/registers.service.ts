@@ -279,10 +279,11 @@ export class RegistersService {
     void auth; // region scope is read from the request context by requireRegions
     const def = await this.definition('corrective_work_orders');
     const regs = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
     const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
       SELECT r.data FROM register_records r
        WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
-         AND ${this.visibility(regs)}`);
+         AND ${this.visibility(regs, projs)}`);
     const ruleRows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10), workOrderSettings(ruleRows[0]?.rules)) };
@@ -343,12 +344,13 @@ export class RegistersService {
       const fields = await this.fieldsOf(d.register_key);
       if (!regionsOf.has(d.module_key)) regionsOf.set(d.module_key, await this.access.regions(d.module_key, 'view'));
       const regs = regionsOf.get(d.module_key)!;
+      const projs = await this.access.projects(d.module_key, 'view');
       // 0042: a register whose scopes have their own Matrix rows (Procurement, scope HLC) tells the caller which scopes they may enter
       const scopes = await this.db.tx.$queryRaw<{ s: string[] | null }[]>(Prisma.sql`SELECT reg_entry_scopes(${d.register_key}::text) AS s`);
       const cnt = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
         SELECT count(*) AS n FROM register_records r WHERE r.register_key = ${d.register_key} AND r.state <> 'voided'
           AND NOT EXISTS (SELECT 1 FROM register_records x WHERE x.entity_id = r.entity_id AND x.version_no > r.version_no)
-          ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}`);
+          AND ${this.visibility(regs, projs)}`);
       items.push({
         register_key: d.register_key,
         name_en: d.name_en,
@@ -508,16 +510,34 @@ export class RegistersService {
       ${tail}`;
   }
 
-  /** Rows visible to the caller in the module of the register (404 for others). */
-  private visibility(regs: number[] | null): Prisma.Sql {
-    return regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+  /**
+   * Rows visible to the caller in the module of the register (404 for others): region scope
+   * AND project scope (12312). A record whose site belongs to a project outside the caller's
+   * (module, view) project filter is absent from list, counts, search, export and detail
+   * alike; a record with no site or a site with no project is global and stays visible.
+   * projs = null is System Admin only; [] excludes every project-scoped record.
+   */
+  private visibility(regs: number[] | null, projs: string[] | null = null): Prisma.Sql {
+    const region = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+    if (projs === null) return region;
+    const project = Prisma.sql`(r.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = r.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+    return Prisma.sql`(${region} AND ${project})`;
   }
 
-  private async rowFor(auth: AuthContext, key: string, id: string): Promise<{ row: RecordRow; def: DefRow }> {
+  /**
+   * The one record door. Reads pass action 'view'; every write passes its own action
+   * (create/edit/approve/delete/administer), so the project scope of the WRITE right --
+   * not view alone -- decides: a person who may view project B but edit only project A
+   * gets 404 on a B write, never a 403 that reveals the record. Region visibility stays
+   * the view rule; the database doors still decide holder, state and version again.
+   */
+  private async rowFor(auth: AuthContext, key: string, id: string, action: DbAction = 'view'): Promise<{ row: RecordRow; def: DefRow }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
+    const writeProjs = action === 'view' ? projs : await this.access.projects(def.module_key, action);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs)}`));
+    const rows = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.id = ${id}::uuid AND r.register_key = ${key} AND ${this.visibility(regs, projs)} AND ${this.visibility(null, writeProjs)}`));
     const row = rows[0];
     if (!row) throw problems.notFound('The record does not exist or is not visible to you.');
     return { row, def };
@@ -526,9 +546,10 @@ export class RegistersService {
   async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
+    const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
       if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
@@ -561,7 +582,7 @@ export class RegistersService {
     if (search.kind === 'contains') conds.push(Prisma.sql`(s.site_code ILIKE ${likePattern(search.text)} OR reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)::text ILIKE ${likePattern(search.text)})`);
     else if (search.kind === 'list') conds.push(Prisma.sql`(upper(s.site_code) = ANY(${search.codes}::text[]) OR upper(s.owner_site_id) = ANY(${search.codes}::text[]))`);
     // the screen: the latest version of each record of the register the caller may see (W8 item 6: the total counts these)
-    const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
+    const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
     if (oneParam(q, 'all_versions') !== 'true' && entity === undefined) {
       const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
       conds.push(latest);
@@ -575,7 +596,7 @@ export class RegistersService {
     const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
     const cn = (await this.db.tx.$queryRaw<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${Prisma.join(scope, ' AND ')}) AS total, count(*) FILTER (WHERE ${Prisma.join(conds, ' AND ')}) AS filtered
-      ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs)}`))[0];
+      ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs, projs)}`))[0];
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
@@ -603,8 +624,9 @@ export class RegistersService {
   async versions(auth: AuthContext, key: string, id: string): Promise<{ items: unknown[] }> {
     const { row, def } = await this.rowFor(auth, key, id);
     const regs = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
     const rows = await this.db.tx.$queryRaw<RecordRow[]>(
-      this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs)}`, Prisma.sql`ORDER BY r.version_no DESC`));
+      this.baseSelect(auth, Prisma.sql`r.entity_id = ${row.entity_id}::uuid AND ${this.visibility(regs, projs)}`, Prisma.sql`ORDER BY r.version_no DESC`));
     return { items: await this.dtos(auth, rows) };
   }
 
@@ -696,13 +718,14 @@ export class RegistersService {
     const invoiced = new Map<string, number>();
     if (orderRows.length) {
       const invRegs = await this.access.regions('invoices', 'view');
+      const invProjs = await this.access.projects('invoices', 'view');
       if (invRegs === null || invRegs.length > 0) {
         const keys = orderRows.flatMap((r) => [r.id, r.entity_id]);
         const sums = await this.db.tx.$queryRaw<{ k: string; total: string }[]>(Prisma.sql`
           SELECT r.data ->> 'procurement_record_id' AS k, sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> 'amount')::numeric END)::text AS total
           FROM register_records r
           WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
-            AND r.data ->> 'procurement_record_id' = ANY(${keys}::text[]) AND ${this.visibility(invRegs)}
+            AND r.data ->> 'procurement_record_id' = ANY(${keys}::text[]) AND ${this.visibility(invRegs, invProjs)}
           GROUP BY 1`);
         const byKey = new Map(sums.map((x) => [x.k, Number(x.total)]));
         for (const r of orderRows) {
@@ -984,13 +1007,23 @@ export class RegistersService {
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const def = await this.definition(key);
     const body = parse(createSchema, rawBody);
+    // Project door for the create right itself (12312): a new record on a site of a
+    // project outside the caller's (module, create) scope answers 404, exactly like a
+    // direct link; a site with no project (or no site) is global, as in visibility().
+    if (body.site_id) {
+      const projs = await this.access.projects(def.module_key, 'create');
+      if (projs !== null) {
+        const site = (await this.db.tx.$queryRaw<{ project_id: string | null }[]>(Prisma.sql`
+          SELECT project_id::text AS project_id FROM sites WHERE id = ${body.site_id}::uuid`))[0];
+        if (site?.project_id && !projs.includes(site.project_id)) throw problems.notFound('The record does not exist or is not visible to you.');
+      }
+    }
     const data = await this.workOrderData(key, body.data);
     const id = await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
-    void def;
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
     await this.workOrderGuard(key, made);
@@ -1002,7 +1035,7 @@ export class RegistersService {
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
-    const { row } = await this.rowFor(auth, key, id);
+    const { row } = await this.rowFor(auth, key, id, 'edit');
     const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
     await this.call<string>(
       auth,
@@ -1054,7 +1087,7 @@ export class RegistersService {
 
   async newVersion(auth: AuthContext, key: string, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
-    await this.rowFor(auth, key, id);
+    await this.rowFor(auth, key, id, 'edit');
     const rid = await this.call<string>(auth, Prisma.sql`SELECT reg_new_version(${id}::uuid, ${version}::int)::text AS r`);
     return this.get(auth, key, rid);
   }
@@ -1065,7 +1098,9 @@ export class RegistersService {
     if (action === 'reject' && (!body.note || body.note.trim() === '')) {
       throw new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
     }
-    const { row } = await this.rowFor(auth, key, id);
+    // submit is the entry holder's edit right, approve the approver's; review/reject at
+    // the review level ride on view (the database decides the holder again).
+    const { row } = await this.rowFor(auth, key, id, action === 'submit' ? 'edit' : action === 'approve' ? 'approve' : 'view');
     if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && row.site_id) {
       const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(row.site_id));
       if (blockers.length) throw new ProblemException(409, 'conflict', {
@@ -1139,7 +1174,7 @@ export class RegistersService {
   async void(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(reasonSchema, rawBody ?? {});
-    await this.rowFor(auth, key, id);
+    await this.rowFor(auth, key, id, 'delete');
     await this.stepUp.require(auth);
     await this.call<boolean>(auth, Prisma.sql`SELECT true AS r FROM (SELECT reg_void_record(${id}::uuid, ${version}::int, ${body.reason}::text)) v`);
     return this.get(auth, key, id);
@@ -1149,7 +1184,7 @@ export class RegistersService {
   async setRecordLock(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown, locked: boolean): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(lockReasonSchema, rawBody ?? {});
-    await this.rowFor(auth, key, id);
+    await this.rowFor(auth, key, id, 'administer');
     await this.stepUp.require(auth);
     await this.call<boolean>(auth, Prisma.sql`SELECT true AS r FROM (SELECT reg_record_lock_set(${id}::uuid, ${version}::int, ${locked}::boolean, ${body.reason}::text)) v`);
     return this.get(auth, key, id);
@@ -1171,7 +1206,7 @@ export class RegistersService {
   async cancelSnagRecord(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(cancelSnagSchema, rawBody ?? {});
-    await this.rowFor(auth, 'quality', id);
+    await this.rowFor(auth, 'quality', id, 'administer');
     if (!auth.state.isAdmin) throw problems.forbidden('action_forbidden', 'Only a System Admin cancels an approved Quality snag record.');
     await this.stepUp.require(auth);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
@@ -1186,7 +1221,7 @@ export class RegistersService {
    * Only the approved version in force is re-inspected. One open re-inspection per failed record: a second call while the first is still Pending answers 409.
    */
   async reinspect(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    const { row } = await this.rowFor(auth, 'quality', id);
+    const { row } = await this.rowFor(auth, 'quality', id, 'create');
     const d = row.data;
     const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
     if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection is re-inspected.' }]);
@@ -1239,7 +1274,7 @@ export class RegistersService {
    * transitions notify the holders. No parallel register or engine.
    */
   async raiseNcr(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    const { row } = await this.rowFor(auth, 'quality', id);
+    const { row } = await this.rowFor(auth, 'quality', id, 'create');
     const d = row.data;
     const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
     if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection raises a non-conformance.' }]);
@@ -1271,7 +1306,7 @@ export class RegistersService {
    * closes an NCR: a notification or an Ask answer never writes this state.
    */
   async closeCapa(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    const { row } = await this.rowFor(auth, 'quality', id);
+    const { row } = await this.rowFor(auth, 'quality', id, 'approve');
     if (row.record_type !== 'ncr') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a non-conformance record closes through the CAPA door.' }]);
     const d = row.data;
     const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
@@ -1456,7 +1491,7 @@ export class RegistersService {
     if (key !== 'meetings') throw problems.notFound('Only a meeting has old text to convert.');
     const version = parseIfMatch(ifMatch);
     const body = parse(convertSchema, rawBody);
-    await this.rowFor(auth, key, id);
+    await this.rowFor(auth, key, id, 'edit');
     await this.call<string>(auth, Prisma.sql`SELECT reg_meeting_convert(${id}::uuid, ${version}::int, ${JSON.stringify(body.values)}::jsonb, ${body.reason}::text)::text AS r`);
     return this.get(auth, key, id);
   }
