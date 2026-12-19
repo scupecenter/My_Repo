@@ -374,4 +374,8 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
+| 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
+| 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
+| 9992 | pmo_dashboards_registry_guard | #3977 (registry declarations for the four pmo dashboard settings keys seeded by 10285/10286/12413 and data-reset KEEP classification of pmo_dashboards/pmo_user_prefs, moved out of 12413; 1xxxx replays before 9639 in lexical order; 9984 taken by #4053, 9985 by #4066; renumbered from 9986, ai_cost_ledger in #4059 is the keeper) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
