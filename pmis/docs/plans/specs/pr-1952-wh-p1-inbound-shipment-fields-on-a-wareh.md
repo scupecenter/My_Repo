@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 22 files changed, 1008 insertions(+), 1 deletion(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 3240_wh_inbound_shipment.sql
+- Migration: 3241_wh_inbound_shipment.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -48,7 +48,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/3240_wh_inbound_shipment/migration.sql`
+- `apps/api/prisma/migrations/3241_wh_inbound_shipment/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/warehouse-inbound/wh-inbound.controller.ts`
 - `apps/api/src/warehouse-inbound/wh-inbound.service.ts`
@@ -61,7 +61,7 @@ Code:
 - `apps/web/src/pages/settings/RegisterColumns.tsx`
 - `apps/web/src/pages/settings/WhInboundSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/3240_wh_inbound_shipment.sql`
+- `db/sql/3241_wh_inbound_shipment.sql`
 Tests:
 - `apps/api/test/wh-inbound.test.ts`
 - `apps/web/src/pages/localSignIn.test.tsx`

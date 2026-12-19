@@ -33,6 +33,11 @@ folding them into an existing trigger would mix two registers' rules in one func
 
 4136 (Permit to Work, ISDP-06, #3030) adds two row triggers on `register_records`, both `WHEN (NEW.register_key = 'permit_to_work')` so other registers pay only the WHEN test: `b_ehs_ptw_guard` (BEFORE INSERT OR UPDATE, the separation/validity/checks guard) and `z_ehs_ptw_notify` (AFTER UPDATE, the central notifications). Folding them into an existing trigger would mix the PTW rules into another register's function, so the budget rises: total 56 -> 58, insert 37 -> 38, update 49 -> 51, data_save 38 -> 40; delete stays 3.
 
+3241 (warehouse inbound shipment fields, #1952) adds one row trigger on `register_records`, `b_wh_inbound_rules` (BEFORE INSERT OR UPDATE OF data, state,
+`WHEN (NEW.register_key = 'warehouse')`, so other registers pay only the WHEN test): it validates the shipment fields of a receipt, enforces the one-level
+parent-shipment rule and derives `inbound_status`. Folding it into an existing trigger would mix the warehouse receipt rules into another register's
+function, so the budget rises: total 58 -> 59, insert 38 -> 39, update 51 -> 52, data_save 40 -> 41; delete stays 3.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)

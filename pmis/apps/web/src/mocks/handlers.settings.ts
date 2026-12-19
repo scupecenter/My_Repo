@@ -1117,7 +1117,7 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
-/** Warehouse inbound chain P1 (contract 0.15.3240): the setting warehouse.inbound (on by default) and an empty completeness report. */
+/** Warehouse inbound chain P1 (contract 0.15.3241): the setting warehouse.inbound (on by default) and an empty completeness report. */
 let whiState = { version: 0, enabled: true, required: ['shipment_no', 'invoice_no', 'bol_awb_no'] as string[] };
 const whiView = () => ({ ...whiState, fields: ['shipment_no', 'invoice_no', 'bol_awb_no', 'ship_date'], updated_at: null, updated_by: null, can_edit: isAdmin() });
 
@@ -1493,10 +1493,9 @@ const srStatus = () => {
 };
 
 export const settingsHandlers = [
-  // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
+  // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3241)
   http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
   http.put(`${B}/warehouse/inbound/settings`, async ({ request }) => {
-  // Engine package H (9930-9934): settings screen status and registries, off by default.
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, whiState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; required?: string[]; reason?: string };
@@ -1507,6 +1506,8 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     whiState = { version: whiState.version + 1, enabled: b.enabled!, required: b.required! };
     return HttpResponse.json(whiView(), tag(whiState.version));
+  }),
+  // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
   http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/engines/search/corpora`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),

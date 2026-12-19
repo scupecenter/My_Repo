@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Warehouse inbound P1 (migration 3240): the setting is on by default, the fields exist, the missing-field helper works and the writer validates. */
+/** Warehouse inbound P1 (migration 3241): the setting is on by default, the fields exist, the missing-field helper works and the writer validates. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });

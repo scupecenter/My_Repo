@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import type { Query as Q } from '../common/query';
 import { WhInboundService, WhInboundState } from './wh-inbound.service';
 
-/** Contract `warehouse` (0.15.3240, migration 3240): the inbound shipment setting and the completeness report. */
+/** Contract `warehouse` (0.15.3241, migration 3241): the inbound shipment setting and the completeness report. */
 @Controller('warehouse/inbound')
 export class WhInboundController {
   constructor(private readonly svc: WhInboundService) {}

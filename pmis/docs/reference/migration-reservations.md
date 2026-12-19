@@ -370,3 +370,5 @@ historical exceptions so the gate can run on any tree.
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
+| 3241 | wh_inbound_shipment | #1952 (renumbered from 3240: 3240_ask_extensions is on main; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9990 | wh_inbound_registry_guard | #1952 (registry declaration for warehouse.inbound seeded by 3241; 3241 replays before 9639 in lexical order) |

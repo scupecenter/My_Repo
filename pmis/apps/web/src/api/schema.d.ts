@@ -11027,7 +11027,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Receipts that miss a required shipment field (0.15.3240)
+         * Receipts that miss a required shipment field (0.15.3241)
          * @description Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
          */
         get: operations["getWhInboundReport"];
@@ -11047,12 +11047,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The inbound shipment setting (0.15.3240)
+         * The inbound shipment setting (0.15.3241)
          * @description Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
          */
         get: operations["getWhInboundSettings"];
         /**
-         * Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+         * Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3241)
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
          */
         put: operations["setWhInboundSettings"];
@@ -44517,7 +44517,7 @@ export interface components {
             required: ("shipment_no" | "invoice_no" | "bol_awb_no" | "ship_date")[];
             reason: string;
         };
-        /** @description 0.15.3240. Receipts that miss a required shipment field. */
+        /** @description 0.15.3241. Receipts that miss a required shipment field. */
         WhInboundReport: {
             enabled: boolean;
             required: string[];
@@ -44542,7 +44542,7 @@ export interface components {
                 missing: string[];
             }[];
         };
-        /** @description 0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default. */
+        /** @description 0.15.3241. Setting `warehouse.inbound` (migration 3241). `enabled` is true by default. */
         WhInboundState: {
             enabled: boolean;
             required: string[];

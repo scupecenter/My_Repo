@@ -1,6 +1,6 @@
--- 3240_wh_inbound_shipment: warehouse inbound chain P1. A receipt (PL / OPEN) carries its shipment identity: Shipment No., Invoice No., B/L or AWB No., Ship date,
+-- 3241_wh_inbound_shipment: warehouse inbound chain P1. A receipt (PL / OPEN) carries its shipment identity: Shipment No., Invoice No., B/L or AWB No., Ship date,
 -- and the parent shipment when one shipment arrives in several parts.
--- Mirror: db/sql/3240_wh_inbound_shipment.sql (kept identical to apps/api/prisma/migrations/3240_wh_inbound_shipment/migration.sql).
+-- Mirror: db/sql/3241_wh_inbound_shipment.sql (kept identical to apps/api/prisma/migrations/3241_wh_inbound_shipment/migration.sql).
 --
 -- Pattern of 0181 (procurement link): optional register fields, one row trigger, readers. No new table. No permission, role or grant of a table changes.
 --   * Fields are optional. A receipt with empty fields still saves, submits and enters stock: incomplete data must be able to enter. The derived field
@@ -32,7 +32,7 @@ ON CONFLICT (register_key, code) DO NOTHING;
 
 -- The setting with its defaults filled in. Never raises: a missing or damaged row reads as the default.
 CREATE OR REPLACE FUNCTION wh_inbound_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
     'enabled', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END FROM public.settings s WHERE s.key = 'warehouse.inbound'), true),
     'required', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'required') = 'array' THEN s.value -> 'required' END FROM public.settings s WHERE s.key = 'warehouse.inbound'),
@@ -103,7 +103,7 @@ CREATE TRIGGER b_wh_inbound_rules BEFORE INSERT OR UPDATE OF data, state ON regi
   FOR EACH ROW WHEN (NEW.register_key = 'warehouse') EXECUTE FUNCTION wh_inbound_rules();
 
 CREATE OR REPLACE FUNCTION wh_inbound_state() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s public.settings%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -118,7 +118,7 @@ END $$;
 
 -- Body: {enabled, required: [shipment_no | invoice_no | bol_awb_no | ship_date, ...]}.
 CREATE OR REPLACE FUNCTION admin_set_wh_inbound(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cur jsonb; nxt jsonb; k text; c text; seen text[] := ARRAY[]::text[];
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -181,5 +181,23 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION wh_inbound_state(), admin_set_wh_inbound(jsonb, text, integer), wh_inbound_report(uuid, integer) TO pmis_app;
+  END IF;
+END $$;
+
+-- The key is declared in the central settings registry (9639), so completeness stays empty.
+-- Guarded: on a fresh install this migration runs before the registry (9639) in lexical
+-- order, so 9990_wh_inbound_registry_guard declares the key there; on an existing
+-- install the insert below runs. Same row, same default; ON CONFLICT keeps the first.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
+SELECT set_config('app.region_ids', '*', true);
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('warehouse.inbound', 'warehouse', 'object', '{"enabled": true, "required": ["shipment_no", "invoice_no", "bol_awb_no"]}'::jsonb, 'admin_set_wh_inbound', '/settings/registry', 'Warehouse inbound chain: shipment fields on a receipt (on by default, all optional) and which ones count as complete. Changed only through admin_set_wh_inbound (migration 3241).',
+   'warehouse inbound shipment fields (3241): key seeded by its own migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled","required"]}'::jsonb, '{"control":"json","section":"warehouse/inbound","label_en":"Warehouse inbound shipment fields","label_ar":"حقول شحنة الاستلام بالمخزن","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+$reg$;
   END IF;
 END $$;

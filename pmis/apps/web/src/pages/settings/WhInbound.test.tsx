@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { signIn } from '@/test/utils';
 
-/** Warehouse inbound P1 (contract 0.15.3240): on by default, a required list that can be empty, an audited change with the version and a reason. */
+/** Warehouse inbound P1 (contract 0.15.3241): on by default, a required list that can be empty, an audited change with the version and a reason. */
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
 describe('warehouse inbound settings', () => {

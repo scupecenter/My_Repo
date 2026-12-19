@@ -3,7 +3,7 @@ import { api, ApiError } from './client';
 import type { components } from './schema';
 
 type S = components['schemas'];
-// Warehouse inbound chain P1 (contract 0.15.3240)
+// Warehouse inbound chain P1 (contract 0.15.3241)
 export type WhInboundState = S['WhInboundState'];
 export type WhInboundInput = S['WhInboundInput'];
 export type WhInboundReport = S['WhInboundReport'];

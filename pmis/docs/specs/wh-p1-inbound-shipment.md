@@ -1,6 +1,6 @@
 # Warehouse inbound chain P1: shipment fields on a receipt
 
-Contract 0.15.3240, migration 3240 (mirror db/sql/3240_wh_inbound_shipment.sql, same number and name). Setting `warehouse.inbound`, ON by default
+Contract 0.15.3241, migration 3241 (mirror db/sql/3241_wh_inbound_shipment.sql, same number and name). Setting `warehouse.inbound`, ON by default
 (warehouse exception: optional additive fields). Nothing was run locally. CI is the gate. The structure follows the usual inbound chain (shipment, invoice,
 transport document, parts of a shipment), not any sample file.
 

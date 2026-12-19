@@ -299,7 +299,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)",
+          "description" : "sites, site-master, workflow (17), registers (32), contractors, warehouse, warehouse-inbound, gis, maps, qc, sla, schedules, templates, master-import (15)",
           "documentation" : { },
           "id" : "25",
           "name" : "PMIS Execution",
@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "267 controllers, 325 services, 128 module folders, 1 app.module.ts (499 imports)",
+        "description" : "268 controllers, 326 services, 129 module folders, 1 app.module.ts (499 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",

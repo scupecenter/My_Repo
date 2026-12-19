@@ -26,10 +26,10 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "267 controllers, 325 services, 128 module folders, 1 app.module.ts (499 imports)" "NestJS, TypeScript" {
+            api = container "API" "268 controllers, 326 services, 129 module folders, 1 app.module.ts (499 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
-                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, warehouse-inbound, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
