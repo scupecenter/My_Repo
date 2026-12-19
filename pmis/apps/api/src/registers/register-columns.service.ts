@@ -10,10 +10,11 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { ListCataloguesService } from './list-catalogues.service';
+import { columnToFieldDef } from '../template-engine/template-engine';
 
 type Json = Record<string, unknown>;
 
-export const COLUMN_TYPES = [
+const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
   'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'child_list',
 ] as const;
@@ -23,11 +24,14 @@ const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
-type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round'; args: ExprNode[]; digits?: number };
+type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } }
+  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'length' | 'add_days' | 'date_add' | 'date_diff' | 'concat' | 'lower' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'year' | 'month' | 'day' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if'; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: 'number' | 'text' | 'date' | 'bool' };
 const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
   z.object({ field: code }).strict(),
-  z.object({ const: z.number().finite() }).strict(),
-  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+  z.object({ const: z.union([z.number().finite(), z.string().max(200)]) }).strict(),
+  z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  z.object({ link: z.object({ field: z.string().min(1), source: z.string().min(1) }).strict() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs', 'days_between', 'date_part', 'len', 'length', 'add_days', 'date_add', 'date_diff', 'concat', 'lower', 'upper', 'trim', 'left', 'right', 'substr', 'today', 'year', 'month', 'day', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'and', 'or', 'not', 'if']), args: z.array(exprNode).min(0).max(8), digits: z.number().int().min(0).max(6).optional(), part: z.enum(['year', 'month', 'day', 'dow']).optional(), as: z.enum(['number', 'text', 'date', 'bool']).optional() }).strict(),
 ]));
 // The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
 const formula = z.union([
@@ -95,7 +99,32 @@ export class RegisterColumnsService {
 
   async screen(key: string): Promise<Json> {
     await this.access.requireAdmin('fields', 'edit');
-    return this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    const screen = await this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    // One template/form engine (10900): every column also reads in the shared field-def model (additive).
+    for (const listKey of ['fields', 'columns']) {
+      const list = screen[listKey];
+      if (!Array.isArray(list)) continue;
+      screen[listKey] = list.map((col) => {
+        if (!col || typeof col !== 'object') return col;
+        const c = col as Record<string, unknown>;
+        const typeWord = String(c['field_type'] ?? c['type'] ?? c['data_type'] ?? 'text');
+        return {
+          ...c,
+          field_def: columnToFieldDef({
+            code: String(c['code'] ?? c['key'] ?? ''),
+            label_en: String(c['label_en'] ?? c['title_en'] ?? c['label'] ?? c['code'] ?? ''),
+            label_ar: String(c['label_ar'] ?? c['title_ar'] ?? ''),
+            type: typeWord === 'long_text' ? 'longtext' : typeWord === 'currency' ? 'money' : typeWord === 'percentage' ? 'percent'
+              : typeWord === 'yes_no' ? 'yesno' : typeWord === 'list' ? 'choice' : typeWord === 'multi_list' ? 'multi_choice' : typeWord,
+            required: c['required'] === true || c['is_required'] === true,
+            options: Array.isArray(c['options']) ? (c['options'] as string[]) : [],
+            hidden: c['hidden'] === true || c['is_hidden'] === true,
+            personal: c['personal'] === true || c['is_personal'] === true,
+          }),
+        };
+      });
+    }
+    return screen;
   }
 
   /** The list of the new column: an existing catalogue, or a new one with its values (created in the same transaction). */
