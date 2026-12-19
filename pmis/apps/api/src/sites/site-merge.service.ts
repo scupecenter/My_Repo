@@ -30,6 +30,17 @@ function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> 
  * Extra item 6 (migration 0823): merge a duplicate site into the site that stays. The preview is read only (counts of what moves and what stays, and the conflicts that
  * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin, or a holder of templates edit while imports.merge allows it (0935).
  */
+const duplicateMergeInput = z.object({ enabled: z.boolean(), similarity_threshold: z.number().min(0).max(1), candidate_threshold: z.number().min(0).max(1),
+  require_preview: z.boolean(), require_reason: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict()
+  .refine((b) => b.candidate_threshold <= b.similarity_threshold, { path: ['candidate_threshold'], message: 'candidate_threshold is not above similarity_threshold.' });
+
+/** If-Match carries the settings version (quoted, as the ETag); missing is 428, unreadable is 412. */
+function parseIfMatch(ifMatch: string | undefined): number {
+  if (!ifMatch) throw new ProblemException(428, 'precondition_required', { detail: 'Send If-Match with the version you read.' });
+  const v = Number(ifMatch.replace(/"/g, '').trim());
+  if (!Number.isInteger(v) || v < 1) throw new ProblemException(412, 'precondition_failed', { detail: 'The duplicate-merge settings changed since you read them.' });
+  return v;
+}
 @Injectable()
 export class SiteMergeService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
@@ -100,6 +111,19 @@ export class SiteMergeService {
     const b = parse(cbody, raw);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT admin_merge_contractors(${keep}::uuid, ${duplicate}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  async contractorMergeSettings(): Promise<Json> {
+    await this.allow();
+    return this.door(Prisma.sql`SELECT duplicate_merge_settings_json() AS r`);
+  }
+
+  /** PUT /settings/contractor-merge/settings: reason + If-Match, audited in the database door. */
+  async setContractorMergeSettings(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    await this.allow();
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...cfg } = parse(duplicateMergeInput, raw);
+    return this.door(Prisma.sql`SELECT admin_set_duplicate_merge_settings(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
   }
 
   async contractorLog(): Promise<Json> {

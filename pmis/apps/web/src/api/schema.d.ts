@@ -13037,6 +13037,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/contractor-merge/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getContractorMergeSettings"];
+        put: operations["setContractorMergeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/contractor-merge/log": {
         parameters: {
             query?: never;
@@ -21622,6 +21638,22 @@ export interface paths {
          *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
          */
         get: operations["listEntityRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEntityPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -56850,17 +56882,40 @@ export interface components {
                 rows: number;
             }[];
             aliases?: number;
+            similarity?: number;
+            duplicate_merge?: components["schemas"]["DuplicateMergeSettings"];
+            is_candidate?: boolean;
+            meets_similarity_threshold?: boolean;
+            auto_suggested?: boolean;
             conflicts: {
                 code: string;
                 table?: string;
                 column?: string;
             }[];
         };
+        DuplicateMergeSettings: {
+            enabled: boolean;
+            similarity_threshold: number;
+            candidate_threshold: number;
+            require_preview: boolean;
+            require_reason: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
+        DuplicateMergeSettingsInput: {
+            enabled: boolean;
+            similarity_threshold: number;
+            candidate_threshold: number;
+            require_preview: boolean;
+            require_reason: boolean;
+            reason: string;
+        };
         ContractorMergeInput: {
             /** @description An exact contractor name or id. */
             keep: string;
             duplicate: string;
-            reason: string;
+            reason?: string;
         };
         ContractorMergeResult: {
             ok: boolean;
@@ -94021,6 +94076,86 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractorMergeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateMergeSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setContractorMergeSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateMergeSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateMergeSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getEntityPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

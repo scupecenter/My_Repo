@@ -25,6 +25,7 @@ import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsigh
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { Pending } from '@/pages/Pending';
+import { EntityPage } from '@/pages/EntityPage';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
@@ -197,7 +198,7 @@ function gated(session: Session) {
  * trees are mutually exclusive (GuestOrStaff renders exactly one), so the
  * path is owned once here and reused, never declared twice.
  */
-const changePasswordRoute = <Route path="change-password" element={<ChangePassword />} />;
+const changePasswordRoute = (<><Route path="entities/:kind/:id" element={<EntityPage />} /><Route path="change-password" element={<ChangePassword />} /></>);
 const wildcardRoute = (element: ReactNode) => <Route path="*" element={element} />;
 
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
