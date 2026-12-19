@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 export interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'; kind: string; widget_code?: string; metric_key?: string | null }
-export interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_board: 'portfolio' | 'intelligence' | 'project'; enabled: boolean; scopes: string[]; tiles: PmoTile[] }
-export interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
+interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_board: 'portfolio' | 'intelligence' | 'project'; enabled: boolean; scopes: string[]; tiles: PmoTile[] }
+interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 export interface PmoDashboard { id: string; key: string; template_key: string; scope: string; definition: Record<string, unknown>; owner_id: string; created_at: string; updated_at: string }
 export interface PmoBoardRead { key: string; kind: 'base' | 'created'; base_board?: string; template_key?: string; scope?: string; definition?: Record<string, unknown>; filter: Record<string, unknown>; filter_applied: boolean; visible: boolean }
-export interface PmoDefaults { executive: string; pmo: string; delivery: string; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
-export interface PmoCrossFilter { enabled: boolean; boards: string[]; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
-export interface PmoPrefs { favourite_dashboard: string | null; pmo_role: 'executive' | 'pmo' | 'delivery'; last_filter: Record<string, unknown>; updated_at: string | null }
+interface PmoDefaults { executive: string; pmo: string; delivery: string; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
+interface PmoCrossFilter { enabled: boolean; boards: string[]; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
+interface PmoPrefs { favourite_dashboard: string | null; pmo_role: 'executive' | 'pmo' | 'delivery'; last_filter: Record<string, unknown>; updated_at: string | null }
 export interface CrossFilter { project?: string; program?: string; portfolio?: string; from?: string; to?: string }
 
 /** C1-8 (10285-10286): extra PMO dashboard templates, cross-filtering and a default dashboard per role. */
@@ -69,8 +69,8 @@ export interface PmoHubDashboard {
   requests: Record<string, unknown> | null;
 }
 export type HubTabKey = 'finance' | 'cars' | 'requests';
-export interface HubTabSettings { enabled: boolean; positions: string[] }
-export interface PmoHubSettings {
+interface HubTabSettings { enabled: boolean; positions: string[] }
+interface PmoHubSettings {
   version: number; settle_warn_days: number;
   tabs: Record<HubTabKey, HubTabSettings>;
   positions: string[]; updated_at: string | null; updated_by: string | null; can_edit: boolean;
