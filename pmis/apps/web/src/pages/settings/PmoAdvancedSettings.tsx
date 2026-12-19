@@ -4,6 +4,7 @@ import { usePmoSettings, useSavePmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /**
  * Settings, PMO, Rounding and metrics (contract 0.15.9643): the rounding,
@@ -145,6 +146,7 @@ export function PmoAdvancedSettings() {
           {t("common.save")}
         </button>
       </div>
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { reason, rounding: { deviation_bound: row.deviation_bound }, reconciliation: { enabled: row.reconciliation_enabled }, strategy: { fit_weight: row.fit_weight }, contracts: { contractor_freshness_days: row.contractor_freshness_days }, metrics: { scope_default: row.scope_default }, portfolio: { operator_enabled: row.operator_enabled, operator_can_manage_members: row.operator_can_manage_members, operator_can_assign_projects: row.operator_can_assign_projects, operator_can_assign_sites: row.operator_can_assign_sites } } }, { onSuccess: () => { toast(t("pmo.advanced_saved")); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
       <FormDialog
         open={open}
         onClose={() => setOpen(false)}

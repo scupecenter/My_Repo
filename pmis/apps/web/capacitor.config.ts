@@ -26,8 +26,15 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   plugins: {
+    // Capacitor 8 removed android.adjustMarginsForEdgeToEdge in favour of the
+    // System Bars core plugin; Capacitor 9 defaults insetsHandling to
+    // 'native', which stops injecting the --safe-area-inset-* CSS variables.
+    // Keep 'css' so the existing safe-area layout keeps working unchanged.
+    SystemBars: {
+      insetsHandling: 'css',
+    },
     PushNotifications: {
-      presentationOptions: ['badge', 'sound', 'alert'],
+      presentationOptions: ['badge', 'sound', 'banner', 'list'],
     },
   },
 };

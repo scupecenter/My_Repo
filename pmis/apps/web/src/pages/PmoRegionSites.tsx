@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { usePmoRegionSites } from "@/api/pmoFoundation";
 import { QueryFallback } from "@/components/States";
+import { PmoSitesTable } from "./PmoSitesTable";
 
 /** The sites of one region (contract 0.15.9643, item 1k): the rows of the region the dashboard linked from, with a return link to /pmo. */
 export function PmoRegionSites() {
@@ -28,26 +29,7 @@ export function PmoRegionSites() {
       <p className="text-sm text-mute" data-testid="pmo-region-sites-total">
         {t("pmo.region_sites_total", { total: r.total, unassigned: r.unassigned })}
       </p>
-      <ul className="divide-y divide-line rounded border border-line text-sm">
-        <li className="grid grid-cols-4 gap-2 px-3 py-2 font-semibold text-mute">
-          <span>{t("pmo.site_code")}</span>
-          <span>{t("pmo.site_name")}</span>
-          <span>{t("pmo.site_status")}</span>
-          <span>{t("pmo.site_project")}</span>
-        </li>
-        {r.sites.map((s) => (
-          <li key={s.site_id} data-testid="pmo-region-site-row" className="grid grid-cols-4 gap-2 px-3 py-2">
-            <span>
-              <Link className="text-accent hover:underline" to={`/sites/${s.site_id}?from=pmo`}>
-                {s.site_code}
-              </Link>
-            </span>
-            <span>{s.name}</span>
-            <span>{t(`pmo.status_${s.overall_status}`)}</span>
-            <span>{s.project_code ?? t("pmo.unassigned")}</span>
-          </li>
-        ))}
-      </ul>
+      <PmoSitesTable rowTestid="pmo-region-site-row" sites={r.sites.map((s) => ({ ...s, project: s.project_code ?? t("pmo.unassigned") }))} />
     </main>
   );
 }

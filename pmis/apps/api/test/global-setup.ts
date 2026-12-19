@@ -81,7 +81,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       try {
         await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
       } catch (e) {
-        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
@@ -119,7 +119,13 @@ let templateName = '';
 
 async function cloneDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
   assertName(dbName);
-  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword);
+  // A failed template build must not stay cached: buildDatabase retries a deadlock (for example an autovacuum
+  // ANALYZE on settings meeting a CREATE TRIGGER while the migrations replay), and a cached rejected promise
+  // would make every retry rethrow that same failure instantly instead of rebuilding the template from scratch.
+  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword).catch((e: unknown) => {
+    templatePromise = undefined;
+    throw e;
+  });
   await templatePromise;
   const step = cloneQueue.then(async () => {
     const admin = new Client({ connectionString: adminUrl });
@@ -319,6 +325,12 @@ async function setupInner(): Promise<() => Promise<void>> {
   const pfDb = await buildDatabase(adminUrl, pf, appPassword);
   process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
   process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
+  // The portfolios database (migration 9343, P-03): the suite rolls every site of its database one layer up into portfolios
+  // and moves projects between portfolios, so it shares no database.
+  const pf2 = `${dbName}_pf2`;
+  const pf2Db = await buildDatabase(adminUrl, pf2, appPassword);
+  process.env.TEST_DATABASE_URL_PF2 = pf2Db.appUrl;
+  process.env.TEST_SUPER_URL_PF2 = pf2Db.superUrl;
   // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
   // which every other suite reads, so it shares no database.
   const cale = `${dbName}_cale`;
@@ -403,6 +415,11 @@ async function setupInner(): Promise<() => Promise<void>> {
   const ssaDb = await buildDatabase(adminUrl, ssa, appPassword);
   process.env.TEST_DATABASE_URL_SSA = ssaDb.appUrl;
   process.env.TEST_SUPER_URL_SSA = ssaDb.superUrl;
+  // The Knowledge Base database (migrations 2730 to 2732, N-135): the suite switches the module on and off, so no other suite may share it.
+  const kbn = `${dbName}_kbn`;
+  const kbnDb = await buildDatabase(adminUrl, kbn, appPassword);
+  process.env.TEST_DATABASE_URL_KBN = kbnDb.appUrl;
+  process.env.TEST_SUPER_URL_KBN = kbnDb.superUrl;
   // The data reset database (migration 0146): the suite resets the project data of its database (sites, tasks, registers, documents) and ends every session
   // in it, so no other suite may share it.
   const drst = `${dbName}_drst`;
@@ -440,6 +457,33 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The client-setup database (migration 10860): the suite enables an expired trial with block_signin, a global
+  // setting that refuses every non-admin sign-in; on the shared database a parallel suite's test setup meets
+  // 403 trial_expired while that window is open (the site-master-rows red of 2026-12-16). It shares no database.
+  const csetup = `${dbName}_csetup`;
+  const csetupDb = await buildDatabase(adminUrl, csetup, appPassword);
+process.env.TEST_DATABASE_URL_CSETUP = csetupDb.appUrl;
+  process.env.TEST_SUPER_URL_CSETUP = csetupDb.superUrl;
+  // The password-reset database (migration 0162): its per-IP request/confirm limits live in rate_limit_events,
+  // and the rl_reset door other suites call on the shared database is an unfiltered DELETE, so a parallel suite
+  // wipes this suite's windows mid-assertion and the exact limit never answers 429 (the confirm red of
+  // 2026-12-16, the same lesson as the rate-limiter database above). It shares no database.
+  const pwreset = `${dbName}_pwreset`;
+  const pwresetDb = await buildDatabase(adminUrl, pwreset, appPassword);
+process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
+  process.env.TEST_SUPER_URL_PWRESET = pwresetDb.superUrl;
+  // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
+  // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
+  // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
+  // like the AI suites above. The plain messages suite stays on the main database, where messaging stays off.
+  const connectDbs: string[] = [];
+  for (const suffix of ['CASK', 'CADV', 'CMIN', 'CMTG', 'CCHN', 'COPEN', 'CATT', 'CCTH', 'CMEN', 'CDRF', 'CEXT', 'CLPR', 'CPIN', 'CPRE', 'CREA', 'CSRC']) {
+    const name = `${dbName}_${suffix.toLowerCase()}`;
+    connectDbs.push(name);
+    const built = await buildDatabase(adminUrl, name, appPassword);
+    process.env[`TEST_DATABASE_URL_${suffix}`] = built.appUrl;
+    process.env[`TEST_SUPER_URL_${suffix}`] = built.superUrl;
+  }
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -496,6 +540,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${tplst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${scols} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ssa} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${kbn} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${slaDb_} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pstd} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
@@ -505,7 +550,10 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
+    for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();
   };
 }

@@ -3,7 +3,7 @@
  * the person to act (a mention, an approval waiting, a returned or rejected task, an idle or unowned task, an absence with work behind it) is priority; the
  * rest is information. No new column, so nothing to migrate and nothing to widen. Pure.
  */
-export const PRIORITY_KINDS: readonly string[] = ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'];
+const PRIORITY_KINDS: readonly string[] = ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'];
 
 /** The kinds that count as priority: the list from Settings > Screens > Interface (ui.features inbox), the built-in list until it loads. */
 export const isPriority = (kind: string, kinds: readonly string[] = PRIORITY_KINDS): boolean => kinds.includes(kind);
@@ -11,7 +11,7 @@ export const isPriority = (kind: string, kinds: readonly string[] = PRIORITY_KIN
 /** Inbox tabs (ui.features inbox.tabs_enabled): each tab is a set of notification kinds. Priority comes from the setting, All has no filter. */
 export const INBOX_TABS = ['all', 'priority', 'mentions', 'tasks', 'approvals', 'system'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
-export const TAB_KINDS: Record<Exclude<InboxTab, 'all' | 'priority'>, readonly string[]> = {
+const TAB_KINDS: Record<Exclude<InboxTab, 'all' | 'priority'>, readonly string[]> = {
   mentions: ['mention', 'followed_change'],
   tasks: ['task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'reassigned', 'idle_task_alert', 'no_holder'],
   approvals: ['approval_due'],

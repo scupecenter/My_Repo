@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import { buildFolderTree, type LibraryFolderNode, type LibraryReport } from '@/reports/report-library';
+import { buildFolderTree, type LibraryReport } from '@/reports/report-library';
 
 /** C1-1 (migration 10260): report library organisation — folders and tags. */
 export interface LibraryTag {
@@ -9,12 +9,6 @@ export interface LibraryTag {
   name: string;
   report_count: number;
   row_version: number;
-}
-
-export interface Library {
-  folders: LibraryFolderNode[];
-  tags: LibraryTag[];
-  reports: LibraryReport[];
 }
 
 export const useReportLibrary = (q?: { folder_id?: string; tag_id?: string; search?: string }) => {

@@ -9,7 +9,7 @@ import { fieldErrors } from '@/lib/fields';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
-export function useStructureErr() {
+function useStructureErr() {
   const { t } = useTranslation();
   return (e: unknown) => {
     if (e instanceof ApiError) {

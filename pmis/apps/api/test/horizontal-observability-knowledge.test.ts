@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeWorkflowRuns, p95, safeReplayPlan, workflowInstanceTrace } from '../src/settings/workflow-observability';
-import { knowledgeGovernanceQueue } from '../src/settings/knowledge-governance';
+import { analyzeWorkflowRuns, p95, safeReplayPlan, workflowInstanceTrace } from '../src/jobs/workflow-observability';
+import { knowledgeGovernanceQueue } from '../src/jobs/knowledge-governance';
 
 /**
  * Horizontal points in this carrier: workflow observability (read-only

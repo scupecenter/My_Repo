@@ -71,7 +71,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(pf.body.row_version).toBe(1);
 
     const mkProject = async (code: string, name: string) => {
-      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: name, status: "active", portfolio_id: portfolioId });
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: name, status: "draft", portfolio_id: portfolioId });
       expect(r.status).toBe(201);
       return r.body.id as string;
     };
@@ -142,7 +142,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const value = await admin.api.call("get", `/pmo/metrics/project_count/value?scope=portfolio:${portfolioId}&ref_date=2026-12-11`);
     expect(value.status).toBe(200);
     expect(value.body).toMatchObject({ scope_key: `portfolio:${portfolioId}`, metric_key: "project_count", ref_date: "2026-12-11" });
-    expect(Number(value.body.value)).toBe(3);
+    // activation contract: the three draft projects are excluded from metrics and named, never counted
+    expect((computed.body.excluded_projects as unknown[]).length).toBe(3);
+    expect(Number(value.body.value)).toBe(0);
     expect(value.body.computed_at).toBeTruthy();
 
     // the live reconciliation check agrees with the rollup within the recorded bound
@@ -225,18 +227,24 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(check.status).toBe(200);
     expect(check.body).toMatchObject({ exists: false, valid: false, stale: null });
 
-    // the termination pipeline: the project status step completes, the release steps wait on their carriers
+    // the termination pipeline completes: the carriers merged, so the
+    // funding, allocations and demand releases execute (migration 9972);
+    // the direct release proof with money, people and demands is
+    // pmo-funding-gate-termination.test.ts (item 27)
     const term = await admin.api.call("post", `/pmo/projects/${p3}/terminate`, { reason: REASON });
     expect(term.status).toBe(201);
-    expect(term.body).toMatchObject({ project_id: p3, status: "blocked" });
-    const steps = term.body.steps as { step: string; status: string; carrier_pr: number | null }[];
+    expect(term.body).toMatchObject({ project_id: p3, status: "complete" });
+    const steps = term.body.steps as { step: string; status: string; carrier_pr: number | null; detail: Record<string, unknown> }[];
     expect(steps.find((s) => s.step === "project_status")).toMatchObject({ status: "done" });
-    expect(steps.find((s) => s.step === "funding_release")).toMatchObject({ status: "blocked", carrier_pr: 3872 });
-    expect(steps.find((s) => s.step === "allocations_release")).toMatchObject({ status: "blocked", carrier_pr: 3868 });
-    expect(steps.find((s) => s.step === "demand_close")).toMatchObject({ status: "blocked", carrier_pr: 3863 });
+    expect(steps.find((s) => s.step === "funding_release")).toMatchObject({ status: "done", carrier_pr: 3872 });
+    expect(steps.find((s) => s.step === "allocations_release")).toMatchObject({ status: "done", carrier_pr: 3868 });
+    expect(steps.find((s) => s.step === "demand_close")).toMatchObject({ status: "done", carrier_pr: 3863 });
+    expect(steps.find((s) => s.step === "funding_release")!.detail).toMatchObject({ released: true });
+    expect(steps.find((s) => s.step === "allocations_release")!.detail).toMatchObject({ released: true });
+    expect(steps.find((s) => s.step === "demand_close")!.detail).toMatchObject({ released: true });
     const rerun = await admin.api.call("post", `/pmo/terminations/${term.body.id}/rerun`, { reason: REASON });
     expect(rerun.status).toBe(201);
-    expect(rerun.body.status).toBe("blocked");
+    expect(rerun.body.status).toBe("complete");
 
     // the alerts: a budget is never reported as zero when it is simply unknown
     const alerts = await admin.api.call("get", `/pmo/alerts?portfolio=${portfolioId}`);
@@ -249,6 +257,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect((await a.entry.api.call("post", "/pmo/projects", { reason: REASON, code: "PRJ-X", name_en: "Nope" })).status).toBe(403);
     const cur = await admin.api.call("get", `/pmo/projects/${p1}`);
     expect(cur.status).toBe(200);
+    expect(cur.headers.etag).toBeTruthy();
     expect((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: REASON, code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": '"999"' })).status).toBe(412);
     const shortReason = await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.body.row_version != null ? `"${cur.body.row_version}"` : (cur.headers.etag as string) });
     expect(shortReason.status).toBe(422);
@@ -272,7 +281,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(pfA.status).toBe(201);
     const pfB = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-OP-B", name_en: "Other portfolio" });
     expect(pfB.status).toBe(201);
-    const proj = await admin.api.call("post", "/pmo/projects", { reason: REASON, code: "PRJ-OP", name_en: "Operator project", status: "active", portfolio_id: pfA.body.id });
+    const proj = await admin.api.call("post", "/pmo/projects", { reason: REASON, code: "PRJ-OP", name_en: "Operator project", status: "draft", portfolio_id: pfA.body.id });
     expect(proj.status).toBe(201);
     expect((await admin.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: operator.user.id, level: "operator" })).status).toBe(201);
     expect((await admin.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: member.user.id, level: "delivery" })).status).toBe(201);
@@ -350,7 +359,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const projectIds: string[] = [];
     const siteIds: string[] = [];
     for (const code of ["PRJ-GATE-1", "PRJ-GATE-2"]) {
-      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "active", portfolio_id: portfolioId });
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "draft", portfolio_id: portfolioId });
       expect(r.status).toBe(201);
       projectIds.push(r.body.id as string);
       const site = await makeSite(db, 7, { prefix: "PMOGATE" });
@@ -400,7 +409,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(pf.status).toBe(201);
     const projectIds: string[] = [];
     for (const code of ["PRJ-REBAL-1", "PRJ-REBAL-2"]) {
-      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "active", portfolio_id: pf.body.id });
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "draft", portfolio_id: pf.body.id });
       expect(r.status).toBe(201);
       projectIds.push(r.body.id as string);
     }
@@ -436,7 +445,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     for (const projectId of projectIds) {
       const p = await admin.api.call("get", `/pmo/projects/${projectId}`);
       expect(p.status).toBe(200);
-      expect(p.body.status).toBe("active");
+      expect(p.body.status).toBe("draft");
     }
   });
 });

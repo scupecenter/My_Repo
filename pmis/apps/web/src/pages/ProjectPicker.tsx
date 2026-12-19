@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useProjectDirectory, useSetDefaultProject } from "@/api/projects";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState, ErrorState, LoadingSkeleton } from "@/components/States";
@@ -14,6 +14,11 @@ export function ProjectPicker() {
   return (
     <div className="mx-auto max-w-5xl p-3">
       <PageHeader title={t("projects.picker_title")} subtitle={t("projects.picker_subtitle")} testid="project-picker-header" />
+      <p className="mb-3">
+        <Link className="btn" data-testid="project-create-card" to="/pmo/plc-creation?from=projects-list">
+          {t("projects.create_project")}
+        </Link>
+      </p>
       {q.isLoading ? (
         <LoadingSkeleton testid="project-picker-loading" />
       ) : q.isError || !q.data ? (
