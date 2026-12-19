@@ -1,24 +1,33 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, parsePackage } from '../src/settings/marketplace.service';
+import { packageChecksum, parsePackage } from '../src/settings/marketplace.service';
 
 /** Install from file: checksum verification and payload validation, no code execution. */
 const fileOf = (pkg: unknown) => {
   const buffer = Buffer.from(JSON.stringify(pkg), 'utf8');
   return { buffer, size: buffer.length };
 };
+const signed = (over: Record<string, unknown> = {}) => {
+  const base = { format: 'sham-package/1', key: 'french', kind: 'language_pack',
+    name_en: 'French', version: '1.0.0',
+    payload: { code: 'fr', name: 'Français', dir: 'ltr', translations: { 'nav.home': 'Accueil' } },
+    ...over };
+  return { ...base, checksum: packageChecksum(base) };
+};
 describe('marketplace package file', () => {
-  it('accepts a language pack whose checksum matches the canonical payload', () => {
-    const payload = { code: 'fr', name: 'Français', dir: 'ltr', translations: { 'nav.home': 'Accueil' } };
-    const checksum = createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex');
-    const pkg = parsePackage(fileOf({ format: 'sham-package/1', key: 'french', kind: 'language_pack',
-      name_en: 'French', version: '1.0.0', payload, checksum }));
+  it('accepts a language pack whose checksum covers the whole package', () => {
+    const pkg = parsePackage(fileOf(signed()));
     expect(pkg.kind).toBe('language_pack');
     expect(pkg.payload.code).toBe('fr');
   });
   it('refuses a tampered payload', () => {
-    const payload = { code: 'fr', name: 'Français', dir: 'ltr', translations: { 'nav.home': 'Accueil' } };
-    expect(() => parsePackage(fileOf({ format: 'sham-package/1', key: 'french', kind: 'language_pack',
-      name_en: 'French', version: '1.0.0', payload, checksum: '0'.repeat(64) }))).toThrow(/checksum/);
+    const pkg = signed();
+    const tampered = { ...pkg, payload: { ...pkg.payload, translations: { 'nav.home': 'Hacked' } } };
+    expect(() => parsePackage(fileOf(tampered))).toThrow(/checksum/);
+  });
+  it('refuses tampered metadata even with the original payload', () => {
+    const pkg = signed();
+    expect(() => parsePackage(fileOf({ ...pkg, version: '9.9.9' }))).toThrow(/checksum/);
+    expect(() => parsePackage(fileOf({ ...pkg, key: 'other' }))).toThrow(/checksum/);
+    expect(() => parsePackage(fileOf({ ...pkg, name_en: 'Not French' }))).toThrow(/checksum/);
   });
 });

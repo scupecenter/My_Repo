@@ -316,10 +316,11 @@ export class MarketplaceService {
   }
   // ---- Install from file (activation): a signed-by-checksum JSON package, no code runs from it ----
   private async packages(): Promise<{ items: PackageRecord[]; version: number }> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>`SELECT marketplace_packages_json() AS j`;
-      return rows[0]?.j ?? { items: [], version: 0 };
-    } catch { return { items: [], version: 0 }; }
+    // No catch-all: inside the request transaction a failed read aborts the
+    // transaction anyway, and masking it as "no packages" would turn a database
+    // failure into a false not-installed answer (or a duplicate register).
+    const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>`SELECT marketplace_packages_json() AS j`;
+    return rows[0]?.j ?? { items: [], version: 0 };
   }
   private async savePackages(items: PackageRecord[], reason: string, version: number): Promise<{ items: PackageRecord[]; version: number }> {
     const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>(Prisma.sql`
@@ -342,7 +343,30 @@ export class MarketplaceService {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const pkg = parsePackage(file);
     const reg = await this.packages();
-    let registerKey: string | null = reg.items.find((x) => x.key === pkg.key)?.register_key ?? null;
+    const existing = reg.items.find((x) => x.key === pkg.key);
+    let registerKey: string | null = existing?.register_key ?? null;
+    if (existing?.register_key && pkg.kind !== 'custom_register') {
+      // The key is being replaced by a different kind: hide the old register
+      // (its data is kept) instead of leaving it active with no package owning it.
+      await this.db.tx.$queryRaw(Prisma.sql`
+        SELECT admin_register_update(${existing.register_key}::text, ${JSON.stringify({ is_active: false })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
+      registerKey = null;
+    }
+    if (pkg.kind === 'custom_register' && existing?.register_key) {
+      // Reinstall/update of the same register package: the scope flags cannot
+      // change after creation, so a differing file is refused rather than
+      // silently half-applied; names and the active switch do update.
+      if (existing.payload.site_scoped !== pkg.payload.site_scoped
+        || existing.payload.multiple_per_site !== pkg.payload.multiple_per_site) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'This package changes the register scope (site_scoped/multiple_per_site), which cannot change after creation. Wipe the package first, then install.',
+        });
+      }
+      await this.db.tx.$queryRaw(Prisma.sql`
+        SELECT admin_register_update(${existing.register_key}::text,
+          ${JSON.stringify({ name_en: pkg.payload.name_en, name_ar: pkg.payload.name_ar ?? null, is_active: true })}::jsonb,
+          ${b.reason}::text, ${null}::int) AS r`);
+    }
     if (pkg.kind === 'custom_register' && !registerKey) {
       const made = await this.db.tx.$queryRaw<{ r: { register_key?: string } }[]>(Prisma.sql`
         SELECT admin_register_create(${pkg.payload.name_en}::text, ${pkg.payload.name_ar ?? null}::text,
@@ -422,12 +446,18 @@ const packageSchema = z.object({
   checksum: z.string().trim().regex(/^[0-9a-f]{64}$/),
 }).strict();
 
-/** Canonical JSON (sorted keys) so the checksum in the file matches the payload bytes. */
-export function canonicalJson(value: unknown): string {
+/** Canonical JSON (sorted keys) so the checksum in the file matches the package bytes. */
+function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   const obj = value as Record<string, unknown>;
-  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+  const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+}
+
+/** SHA-256 over the canonical JSON of every package field except the checksum itself. */
+export function packageChecksum(signed: Record<string, unknown>): string {
+  return createHash('sha256').update(canonicalJson(signed), 'utf8').digest('hex');
 }
 
 /** Parse and verify an uploaded package file. No code in a package is ever executed. */
@@ -438,9 +468,12 @@ export function parsePackage(file: { buffer: Buffer; size: number } | undefined)
   try { raw = JSON.parse(file.buffer.toString('utf8')); }
   catch { throw new ProblemException(422, 'validation_failed', { detail: 'The package file is not valid JSON.' }); }
   const pkg = parse(packageSchema, raw);
-  const actual = createHash('sha256').update(canonicalJson(pkg.payload), 'utf8').digest('hex');
-  if (actual !== pkg.checksum) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The package checksum does not match its payload; the file was refused.' });
+  // The checksum covers the whole package except itself - format, key, kind,
+  // names, version and payload - so no field can be swapped after signing.
+  const { checksum: _fileChecksum, ...signed } = raw as Record<string, unknown>;
+  void _fileChecksum;
+  if (packageChecksum(signed) !== pkg.checksum) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The package checksum does not match the package; the file was refused.' });
   }
   if (pkg.kind === 'custom_register') {
     const p = parse(z.object({
