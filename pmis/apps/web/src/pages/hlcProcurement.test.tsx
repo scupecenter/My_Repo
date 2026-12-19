@@ -62,7 +62,7 @@ describe('the Procurement screen for the HLC Fiber Team', () => {
     server.use(http.get(`${API_BASE}/registers`, () => HttpResponse.json({ items: [{ ...def('procurement'), entry_scopes: ['HLC'], record_count: 0 }] })));
     renderApp(<Routed />, at('procurement'));
     const u = userEvent.setup();
-    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/HLC Fiber Team enters the HLC purchase requests here/);
+    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/The fiber team enters the fiber purchase requests here/);
     await u.click(screen.getByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
@@ -123,7 +123,7 @@ describe('the HLC register screen: execution only, with the link to the purchase
     renderApp(<Routed />, at('hlc', `?record=${recId(8)}`));
     expect(await screen.findByTestId('reg-hlc-legacy')).toHaveTextContent('HLC-2026-031');
     expect(screen.getByTestId('reg-hlc-pr-missing')).toBeInTheDocument();
-    expect(screen.getByTestId('reg-warning-no_approved_hlc_pr')).toHaveTextContent(/no approved HLC purchase request/);
+    expect(screen.getByTestId('reg-warning-no_approved_hlc_pr')).toHaveTextContent(/no approved fiber purchase request/);
   });
 
   it('names the field of a warning the server sends, and shows the server sentence for an unknown code', async () => {
@@ -134,7 +134,7 @@ describe('the HLC register screen: execution only, with the link to the purchase
       { path: '/data/remark', code: 'something_new', message: 'A sentence from the server.' },
     ] })));
     renderApp(<Routed />, at('hlc', `?record=${recId(7)}`));
-    expect(await screen.findByTestId('reg-warning-before_hlc_approval')).toHaveTextContent('Installation Date is before the HLC approval date.');
+    expect(await screen.findByTestId('reg-warning-before_hlc_approval')).toHaveTextContent('Installation Date is before the fiber approval date.');
     expect(screen.getByTestId('reg-warning-something_new')).toHaveTextContent('A sentence from the server.');
   });
 });
