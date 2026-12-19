@@ -44,11 +44,11 @@ describe('push registration config (9496)', () => {
       firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
       supabase: { registered: false, url: '', anonKey: '' },
     });
-    expect(loadConfig({ ...BASE_ENV, FIREBASE_PROJECT_ID: 'p1' }).pushRegistration.firebase.registered).toBe(false);
-    expect(loadConfig({ ...BASE_ENV, SUPABASE_URL: 'https://abc.supabase.co' }).pushRegistration.supabase.registered).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, FIREBASE_PROJECT_ID: 'p1' }).pushRegistration!.firebase.registered).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, SUPABASE_URL: 'https://abc.supabase.co' }).pushRegistration!.supabase.registered).toBe(false);
     const full = loadConfig({ ...BASE_ENV, FIREBASE_PROJECT_ID: 'p1', FIREBASE_CLIENT_EMAIL: 'a@b.iam.gserviceaccount.com', FIREBASE_PRIVATE_KEY: 'k', SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_ANON_KEY: 'anon' });
-    expect(full.pushRegistration.firebase).toMatchObject({ registered: true, projectId: 'p1' });
-    expect(full.pushRegistration.supabase).toMatchObject({ registered: true, url: 'https://abc.supabase.co' });
+    expect(full.pushRegistration!.firebase).toMatchObject({ registered: true, projectId: 'p1' });
+    expect(full.pushRegistration!.supabase).toMatchObject({ registered: true, url: 'https://abc.supabase.co' });
     expect(() => loadConfig({ ...BASE_ENV, SUPABASE_URL: 'http://insecure.example' })).toThrow(/SUPABASE_URL/);
     expect(() => loadConfig({ ...BASE_ENV, FIREBASE_CLIENT_EMAIL: 'not-an-email' })).toThrow(/FIREBASE_CLIENT_EMAIL/);
   });

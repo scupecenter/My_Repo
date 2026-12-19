@@ -25,6 +25,7 @@ $$;
 
 -- The runtime door: only the API process, under the signed notification_transport job context, may read the
 -- switched-on row with its sealed secret. A row that is off answers enabled=false and no secret.
+-- grant-gate: reviewed internal door; caller check is the signed notification_transport job context inside the body, secrets never leave the server.
 CREATE OR REPLACE FUNCTION notification_transport_runtime(p_channel text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE t public.notification_transport_settings;
