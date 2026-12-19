@@ -35,6 +35,12 @@ ON CONFLICT (register_key, code) DO UPDATE SET required = true, in_list = EXCLUD
 -- only: it can narrow the region policies, never widen them. Fails closed on an unknown project_ref
 -- for a non-admin, and an unlinked draft is visible to its creator only, so creation never breaks
 -- and nothing leaks before the mandatory linkage is filled at submit.
+-- Late binding (the 12083/12085 pattern): the fresh-database gate applies migrations in
+-- lexicographic order, so 12610 runs before 9432 defines app_project_isolation_on(),
+-- app_project_job_context() and app_project_visible(); the body is validated after all
+-- migrations are applied, and the policy below references only this function and the
+-- early app_is_seeding() (002).
+SET check_function_bodies = off;
 CREATE OR REPLACE FUNCTION public.pmo_risks_change_linkage_visible(p_register_key text, p_project_ref text, p_created_by uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT p_register_key NOT IN ('risks', 'change_control')
@@ -46,6 +52,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                  WHERE (p.id::text = btrim(p_project_ref) OR p.code = btrim(p_project_ref))
                    AND public.app_project_visible(p.id))
 $$;
+SET check_function_bodies = on;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
