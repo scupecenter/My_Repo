@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft } from '@/lib/batchDraft';
+import { StandardTable } from '@/components/StandardTable';
 
 export type BatchResult = { id: string; label: string; status: 'saved' | 'conflict' | 'failed'; message?: string };
 
@@ -41,16 +42,13 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
         </ul>
       )}
       {review && (
-        <table className="w-full text-sm" data-testid="batch-review-list">
-          <thead className="text-mute"><tr><th className="p-1 text-start">{t('batchedit.record')}</th><th className="p-1 text-start">{t('batchedit.field')}</th><th className="p-1 text-start">{t('batchedit.was')}</th><th className="p-1 text-start">{t('batchedit.now')}</th></tr></thead>
-          <tbody>
-            {Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => (
-              <tr key={`${id}-${code}`} className="border-t border-line" data-testid={`batch-row-${id}-${code}`}>
-                <td className="p-1">{r.label}</td><td className="p-1">{fieldLabel(code)}</td><td className="p-1 text-mute">{valueText(code, c.from) || '-'}</td><td className="p-1 font-semibold">{valueText(code, c.to) || '-'}</td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
+        <StandardTable screen="batch-review" testid="batch-review-list" cols={[
+          { id: 'record', label: t('batchedit.record'), w: 160, pinned: true, text: (r) => r.label, cell: (r) => r.label },
+          { id: 'field', label: t('batchedit.field'), w: 160, text: (r) => fieldLabel(r.code), cell: (r) => fieldLabel(r.code) },
+          { id: 'was', label: t('batchedit.was'), w: 160, text: (r) => valueText(r.code, r.c.from), cell: (r) => <span className="text-mute">{valueText(r.code, r.c.from) || '-'}</span> },
+          { id: 'now', label: t('batchedit.now'), w: 160, text: (r) => valueText(r.code, r.c.to), cell: (r) => <span className="font-semibold">{valueText(r.code, r.c.to) || '-'}</span> },
+        ]} rows={Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => ({ id, code, c, label: r.label })))}
+          rowId={(r) => `${r.id}-${r.code}`} rowTestId={(r) => `batch-row-${r.id}-${r.code}`} exportName="batch-review" noun="items" />
       )}
     </section>
   );
