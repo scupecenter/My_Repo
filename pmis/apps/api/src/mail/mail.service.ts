@@ -83,8 +83,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   // ------------------------------------------------------------------ the interface of the other modules
   async sendToUser(userId: string, msg: MailMessage): Promise<string | null> {
-    const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
+    const q = (tx: typeof this.db.tx) => tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
       SELECT mail_send_to_user(${msg.kind}::text, ${userId}::uuid, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean)::text AS id`);
+    // 9998: mail_send_to_user is a producer door (signed context). Inside a request it rides the caller's
+    // transaction; outside one (a job or a direct service call) it signs the mail_queue job context.
+    const r = this.db.inRequestTx ? await q(this.db.tx) : await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mail_queue'));
+      return q(tx);
+    });
     return r[0]?.id ?? null;
   }
 
@@ -203,7 +209,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham PMIS, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham PMIS.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);

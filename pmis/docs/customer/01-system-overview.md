@@ -10,7 +10,7 @@
 
 ## 1. الغرض والنطاق
 
-- **Workspace** نظام لإدارة مشروع تسليم مواقع Project (مواقع اتصالات في 7 مناطق ليبية). يحلّ محل ملف Excel «Site Master» كمرجع وحيد للبيانات، ويفرض **اعتماداً على ثلاثة مستويات** على كل مهمة. (owner-answers-2026-11-04.md)
+- **Workspace** منظومة EPM تجمع حوكمة PMO وتنفيذ PMIS لإدارة مشروع تسليم مواقع Project (مواقع اتصالات في 7 مناطق ليبية). يحلّ محل ملف Excel «Site Master» كمرجع وحيد للبيانات، ويفرض **اعتماداً على ثلاثة مستويات** على كل مهمة. (owner-answers-2026-11-04.md)
 - **المناطق:** تُعرَّف كبيانات رئيسية ويمكن تعديلها من الإعدادات. (owner-answers-2026-11-04.md)
 - **سيناريوهات التسليم:** New Build, Expansion, Hot Swap, Cold Swap, Relocation. **الحالة العامة للموقع:** Not Started, In Progress, On Hold, Completed, Cancelled. (owner-answers-2026-11-04.md)
 - **الاستضافة:** خادم داخلي في الشركة، وليس سحابة. (owner-answers-2026-11-04.md، ADR 0001)
@@ -186,7 +186,7 @@
 
 ## 1. Purpose and scope
 
-- **The system** manages telecom site delivery (telecom sites across several regions). It replaces the Excel Site Master as the system of record and puts a **2-level (L1 and L2) approval workflow** on every task. (owner-answers-2026-11-04.md)
+- **The system** is an EPM (Enterprise Project Management) platform combining PMO governance and PMIS project execution for telecom delivery. It manages telecom site delivery (telecom sites across several regions). It replaces the Excel Site Master as the system of record and puts a **2-level (L1 and L2) approval workflow** on every task. (owner-answers-2026-11-04.md)
 - **Regions:** configured as master data. **Delivery scenarios:** New Build, Expansion, Hot Swap, Cold Swap, Relocation. **Overall status:** Not Started, In Progress, On Hold, Completed, Cancelled. (owner-answers-2026-11-04.md)
 - **Hosting:** an internal company server, never cloud. (owner-answers-2026-11-04.md, ADR 0001)
 - **Out of scope for now:** the mobile app (later, designed for now), HSE incidents and clock-in (deferred to mobile), team capacity and certificates (dropped), generated TE forms (deferred), local password sign-in (deferred). (owner-answers-2026-11-04.md)

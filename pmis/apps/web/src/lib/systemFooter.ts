@@ -1,14 +1,14 @@
 import { SYSTEM_FOOTER_LINK_KEYS, type SystemFooter, type SystemFooterLink, type SystemFooterLinkKey } from '@/api/clientSetup';
+import { SYSTEM_IDENTIFIER } from './engines';
 
-/** Fixed footer identity (12230): never read from settings, branding, or the API response. */
-const SYSTEM_FOOTER_IDENTIFIER = 'Sham' as const;
+/** Footer identity (12230, 12309): the internal code identifier from its one source; never read from settings, branding, or the API response. */
 export const systemFooterYear = (now = new Date()): number => now.getFullYear();
-export const systemFooterNotice = (now = new Date()): string => `© ${systemFooterYear(now)} ${SYSTEM_FOOTER_IDENTIFIER}`;
+export const systemFooterNotice = (now = new Date()): string => `© ${systemFooterYear(now)} ${SYSTEM_IDENTIFIER}`;
 
 export const emptySystemFooterLink = (): SystemFooterLink => ({ visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' });
 
 export const defaultSystemFooter = (): SystemFooter => ({
-  identifier: SYSTEM_FOOTER_IDENTIFIER,
+  identifier: SYSTEM_IDENTIFIER,
   year: systemFooterYear(),
   system_version: '',
   responsible_entity_en: '', responsible_entity_ar: '', contact_email: '', contact_url: '',

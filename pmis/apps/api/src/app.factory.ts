@@ -9,11 +9,14 @@ import { redactPathForLog } from './common/redact';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
+import { configureExcelSigningSecret } from './imports/excel-identity';
 
 const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
+  // Template identity signing derives its key from the configured context key (see excel-identity).
+  configureExcelSigningSecret(config.contextKey);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,
