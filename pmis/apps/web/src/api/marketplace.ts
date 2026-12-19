@@ -20,7 +20,7 @@ export function useSetExternalSuspended() {
 
 
 /** Install from file: test, install, enable/disable and wipe a package; no code runs from it. */
-export type InstalledPackage = {
+type InstalledPackage = {
   key: string; kind: 'custom_register' | 'language_pack'; name_en: string; name_ar: string | null;
   version: string; enabled: boolean; register_key: string | null; installed_at: string;
 };
