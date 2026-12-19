@@ -67,7 +67,7 @@ export function erpMappingFromConfig(config: Record<string, unknown>): ErpFieldM
   };
 }
 
-export function erpAuthType(v: unknown): ErpAuthType {
+function erpAuthType(v: unknown): ErpAuthType {
   return v === "api_key" || v === "basic" || v === "none" ? v : "bearer";
 }
 
@@ -86,14 +86,14 @@ export function erpLimitParam(v: unknown): string {
 }
 
 /** The api-key header name, applied: a plain header token, never a framing or identity header. */
-export function erpAuthHeaderName(v: unknown): string {
+function erpAuthHeaderName(v: unknown): string {
   if (typeof v !== "string") return "X-Api-Key";
   const s = v.trim();
   return HEADER_TOKEN.test(s) && !FORBIDDEN_HEADERS.has(s.toLowerCase()) ? s : "X-Api-Key";
 }
 
 /** The saved auth prefix/scheme, applied: short plain text only, so it can never smuggle a header line. */
-export function erpAuthPrefix(v: unknown): string | null {
+function erpAuthPrefix(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const s = v.trim();
   return /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/.test(s) ? s : null;

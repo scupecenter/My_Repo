@@ -986,10 +986,10 @@ export const useSaveExternalIntegration = () => {
 };
 
 /** ERP item mirror (migration 12316): status with the applied direction/conflict/push, connection test, manual run. */
-export type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
-export type ErpSyncStatus = { enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
-export type ErpSyncTest = { ok: boolean; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
-export type ErpSyncRun = { direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
+type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
+type ErpSyncStatus = { enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
+type ErpSyncTest = { ok: boolean; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
+type ErpSyncRun = { direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
 export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
 export const useErpSyncTest = () => useMutation<ErpSyncTest, ApiError, void>({
   mutationFn: () => api.post('/integrations/erp/test', { body: {} }),
