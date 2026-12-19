@@ -1,4 +1,6 @@
+import { LoadingSkeleton } from '@/components/States';
 import * as Popover from '@radix-ui/react-popover';
+import { Switch } from '@/components/ui/Switch';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,11 +12,11 @@ import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
-import { StudioCard } from './StudioForms';
+import { StudioCard } from './StudioCard';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
-export const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
+const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
 
 /** The column as people name it: the letter and the name of the language in use. */
 export const colName = (c: Pick<ColumnAdmin, 'name_en' | 'name_ar' | 'header'>, ar: boolean) => (ar && c.name_ar ? c.name_ar : c.name_en ?? c.header);
@@ -44,7 +46,7 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
       <button type="button" className="btn min-h-11" data-testid="studio-col-add" disabled={!c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={() => c.addColumn(code)}>
         <Plus size={14} aria-hidden />{t('studio.columns.add')}
       </button>}>
-      {q.isLoading && <p className="text-sm text-mute" data-testid="studio-col-loading">{t('studio.columns.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton rows={3} testid="studio-col-loading" />}
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && mine.length === 0 && <div className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-mute" data-testid="studio-master-empty">{t('studio.columns.empty')}</div>}
       {mine.length > 0 && (
@@ -237,7 +239,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
           {bad > 0 && <>
             <p className="text-mute">{t('studio.columns.preview_note')}</p>
             <ul className="list-disc ps-5" data-testid="studio-col-preview-samples">{p.samples.slice(0, 5).map((s) => <li key={`${s.site_code}-${s.value}`} dir="ltr">{t('studio.columns.sample', { site: s.site_code, value: s.value })}</li>)}</ul>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="h-5 w-5" data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{t('studio.columns.accept')}</label>
+            <div className="flex min-h-11 items-center gap-2"><Switch data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} label={t('studio.columns.accept')} /></div>
           </>}
         </div>
       )}

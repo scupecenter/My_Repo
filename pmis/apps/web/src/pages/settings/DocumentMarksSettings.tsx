@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +36,7 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
   return (
     <fieldset className="card p-3" data-testid="settings-doc-marks">
       <legend className="px-1 font-semibold">{t('marks.title')}</legend>
+      <SaveModelNote model="button" />
       <p className="mb-2 text-sm text-mute">{t('marks.note')}</p>
       <ul className="space-y-1">
         {types.map((x) => (

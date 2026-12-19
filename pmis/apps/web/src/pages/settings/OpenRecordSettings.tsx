@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { availabilityOn, setAvailability } from '@/lib/availability';
 import { roleMeaningOn, setRoleMeaning } from '@/lib/roleMeaning';
 import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
 import { Switch } from '@/components/ui';
 
@@ -23,6 +25,7 @@ export function OpenRecordSettings() {
     <section className="card space-y-4 p-4" data-testid="page-openrecord-settings">
       <div>
         <h2 className="font-bold">{t('openrec.title')}</h2>
+        <SaveModelNote model="instant" />
         <p className="text-sm text-mute">{t('openrec.note')}</p>
       </div>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('openrec.title')}>

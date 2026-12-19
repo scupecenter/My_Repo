@@ -1,4 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
+import { Switch } from '@/components/ui/Switch';
 import {
   ArrowLeft,
   ArrowRight,
@@ -301,7 +302,7 @@ function HeaderMenu({ col, name, items }: { col: string; name: string; items: He
           align="end"
           sideOffset={4}
           role="menu"
-          className="card z-50 min-w-48 p-1 shadow-lg"
+          className="card z-50 min-w-48 p-1 pop"
           data-testid={`col-menu-panel-${col}`}
         >
           {items.map((i) => (
@@ -389,6 +390,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}
@@ -422,8 +424,8 @@ export function HeaderRow({
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
-              role="separator"
-              aria-orientation="vertical"
+              role="slider"
+              aria-orientation="horizontal"
               tabIndex={0}
               aria-label={t("table.resize", { col: label(c.id) })}
               aria-valuenow={c.px}
@@ -487,7 +489,7 @@ export function ColumnMenu({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="card z-50 w-80 p-3 text-sm shadow-lg"
+          className="card z-50 w-80 p-3 text-sm pop"
           data-testid="cols-panel"
         >
           <div className="mb-2 flex items-center gap-2">
@@ -519,16 +521,11 @@ export function ColumnMenu({
                   onDragOver={(e) => { if (drag && !d.pinned) e.preventDefault(); }}
                   onDrop={(e) => { e.preventDefault(); if (drag && drag !== d.id && !d.pinned) api.drop(drag, d.id); setDrag(null); }}
                 >
-                  <label className="flex flex-1 items-center gap-2 truncate">
-                    <input
-                      type="checkbox"
+                  <div className="flex flex-1 items-center gap-2 truncate"><Switch
                       checked={shown}
                       disabled={d.pinned}
                       data-testid={`col-toggle-${d.id}`}
-                      onChange={() => api.toggle(d.id)}
-                    />
-                    {label(d.id)}
-                  </label>
+                      onChange={() => api.toggle(d.id)} label={label(d.id)} /></div>
                   {!d.pinned && (
                     <>
                       <button
