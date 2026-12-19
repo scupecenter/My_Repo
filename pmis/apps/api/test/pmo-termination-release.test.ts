@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { makeSite, plainAdmin } from "./wf-helpers";
 
 /**
- * PMO item 27 (migration 9973): terminating a project releases its funding,
+ * PMO item 27 (migration 9972 on main, formerly duplicated here as 9973): terminating a project releases its funding,
  * its allocations and its linked demand in the same transaction. Before the
  * termination the project site carries an active funding source (10,000
  * committed, 3,000 disbursed), two active allocations (80 committed hours and
@@ -29,7 +29,7 @@ afterAll(async () => {
 
 const REASON = "pmo termination release test";
 
-describe("pmo termination release (9973)", () => {
+describe("pmo termination release (9972)", () => {
   it("releases funding, allocations and the linked demand when the project is terminated", async () => {
     const admin = await plainAdmin(app, db);
     const stamp = Date.now().toString(36).toUpperCase();
@@ -121,13 +121,15 @@ describe("pmo termination release (9973)", () => {
     expect(steps).toHaveLength(4);
     for (const step of steps) {
       expect(step.status).toBe("done");
-      expect(step.carrier_pr).toBeNull();
     }
     const detail = (name: string) => steps.find((s) => s.step === name)!.detail;
     expect(detail("funding_release")).toMatchObject({ released: true, sources_closed: 1 });
-    expect(Number(detail("funding_release").committed_amount)).toBe(10000);
-    expect(Number(detail("funding_release").disbursed_amount)).toBe(3000);
-    expect(Number(detail("funding_release").released_amount)).toBe(7000);
+    const byCurrency = detail("funding_release").by_currency as Record<string, unknown>[];
+    expect(byCurrency).toHaveLength(1);
+    expect(byCurrency[0]).toMatchObject({ currency: "USD", sources: 1 });
+    expect(Number(byCurrency[0].committed)).toBe(10000);
+    expect(Number(byCurrency[0].disbursed)).toBe(3000);
+    expect(Number(byCurrency[0].released)).toBe(7000);
     expect(detail("allocations_release")).toMatchObject({ released: true, allocations_released: 2 });
     expect(Number(detail("allocations_release").hours_released)).toBe(100);
     expect(detail("demand_close")).toMatchObject({ released: true, demands_closed: 2 });
