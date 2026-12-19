@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui/Switch';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
@@ -50,6 +51,13 @@ export function DisplaySettings() {
       <Switch label={t('tstd.display_wrap')} disabled={!can} data-testid="display-default-wrap" checked={v.wrap} onChange={(e) => setF({ ...v, wrap: e.target.checked })} />
       <Switch label={t('tstd.display_zebra')} disabled={!can} data-testid="display-default-zebra" checked={v.zebra} onChange={(e) => setF({ ...v, zebra: e.target.checked })} />
       <Switch label={t('tstd.display_groupbar')} disabled={!can} data-testid="display-default-groupbar" checked={v.groupbar} onChange={(e) => setF({ ...v, groupbar: e.target.checked })} />
+      <div className="space-y-1">
+        <label className="text-sm font-semibold" htmlFor="display-default-selectall">{t('tstd.display_select_all_max')}</label>
+        <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })} />
+        <p className="text-xs text-mute">{t('tstd.display_select_all_max_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/select_all_max" />
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
