@@ -8,19 +8,72 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework'; // 9981 (own line)
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
-const KIND_FIELDS: Record<string, FieldDef[]> = {
+const DIRECTION_OPTIONS = [
+  { value: 'two_way', label: 'extint.direction_two_way' },
+  { value: 'inbound', label: 'extint.direction_inbound' },
+  { value: 'outbound', label: 'extint.direction_outbound' },
+];
+const CONFLICT_OPTIONS = [
+  { value: 'manual', label: 'extint.conflict_manual' },
+  { value: 'external_wins', label: 'extint.conflict_external_wins' },
+  { value: 'local_wins', label: 'extint.conflict_local_wins' },
+];
+const SYNC_FIELDS: FieldDef[] = [
+  { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+  { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+  { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+  { key: 'push_path', label: 'extint.push_path', type: 'text' },
+];
+
+/** Every kind's full config surface: the admin enters data here and activates, nothing else. */
+export const KIND_FIELDS: Record<string, FieldDef[]> = {
+  scim: [
+    { key: 'issuer', label: 'extint.issuer', type: 'text' },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+  ],
+  esign: [
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'provider', label: 'extint.provider', type: 'select', options: [
+      { value: 'docusign', label: 'extint.provider_docusign' },
+      { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
+      { value: 'generic', label: 'extint.provider_generic' },
+    ] },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'push_path', label: 'extint.push_path', type: 'text' },
+  ],
+  erp: [
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'company_code', label: 'extint.company_code', type: 'text' },
+    ...SYNC_FIELDS,
+  ],
+  jira: [
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'project_key', label: 'extint.project_key', type: 'text' },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    ...SYNC_FIELDS,
+  ],
+  release: [
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+  ],
   teams: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
   ],
-  // __MORE_KIND_FIELDS__
 };
+
+/** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
+export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(config).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+}
 
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
@@ -52,10 +105,13 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
-              <input className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'number' && (
+              <input className="input w-full" type="number" min={5} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
-              <select className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
+              <select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
                 <option value="" />
                 {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
               </select>
@@ -91,7 +147,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       </div>
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         setSecret('');
         setClearSecret(false);
