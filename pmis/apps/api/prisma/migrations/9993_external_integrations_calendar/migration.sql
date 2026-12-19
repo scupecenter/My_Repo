@@ -12,7 +12,7 @@
 --     calendar_events connection_test row; push/pull/links/freebusy refuse while off.
 --     Enabling needs calendar_provider + calendar_id (service check) and the secret (existing
 --     ext_setting_save rule). The API acquires access tokens itself (Google RS256 JWT exchange, Outlook
---     client-credentials flow, or a pasted Bearer token as fallback); no token is hardcoded.
+--     client-credentials flow; no pasted-token fallback); no token is hardcoded.
 --   * Links: calendar_links rows link a system row to one provider event. entity_type is task, record or
 --     site and local_id IS the system row id (uuid); the door verifies the row exists (task ->
 --     task_instances, record -> register_records, site -> sites) and refuses an unknown id, so every

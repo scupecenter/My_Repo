@@ -130,6 +130,25 @@ describe('calendar sync integration (9993)', () => {
     expect(back.body.has_secret).toBe(true);
   });
 
+  it('the configured direction gates push and pull, not just labels them', async () => {
+    const { api } = await adminApi(app, db);
+    const inbound = await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli', direction: 'inbound' }, reason });
+    expect(inbound.status).toBe(200);
+    // Inbound-only: push refuses before any provider write; pull still runs (502, bad key).
+    expect((await api.call('post', '/settings/integrations/external/calendar/links/00000000-0000-0000-0000-000000000000/push',
+      { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/calendar/pull', { reason })).status).toBe(502);
+    const outbound = await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli', direction: 'outbound' }, reason });
+    expect(outbound.status).toBe(200);
+    // Outbound-only: pull refuses before any provider read.
+    expect((await api.call('post', '/settings/integrations/external/calendar/pull', { reason })).status).toBe(403);
+    const twoWay = await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli', direction: 'two_way' }, reason });
+    expect(twoWay.status).toBe(200);
+  });
+
   it('delete wipes config and secret in one save and nothing revives', async () => {
     const { api } = await adminApi(app, db);
     const deleted = await api.call('put', '/settings/integrations/external/calendar',

@@ -2076,6 +2076,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
     const { provider, calendarId, config, parts } = await this.calendarSetting();
+    // The configured direction is a real gate, not a label: inbound-only never writes out.
+    if (config.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync direction is inbound only; push is disabled in Settings.' });
+    }
     const ev = await this.door(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${b.reason}::text) AS r`);
     const token = await this.calendarAccessToken(provider, config, parts);
     const tz = typeof config.timezone === 'string' ? config.timezone : undefined;
@@ -2115,6 +2119,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async pullCalendar(raw: unknown): Promise<Json> {
     const b = parse(calendarPullBody, raw);
     const { provider, calendarId, config, parts } = await this.calendarSetting();
+    // Outbound-only never pulls provider changes in.
+    if (config.direction === 'outbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync direction is outbound only; pull is disabled in Settings.' });
+    }
     const token = await this.calendarAccessToken(provider, config, parts);
     const timeMin = b.time_min ?? new Date().toISOString();
     const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();

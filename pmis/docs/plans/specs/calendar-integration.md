@@ -21,7 +21,7 @@ redirects); tokens are cached only under a credential-fingerprint key and never 
 | `config.tenant_id` | string | Outlook | Outlook tenant id. |
 | `config.outlook_user_id` | string (UPN/GUID) | Outlook | Mailbox owner whose calendar is synced; every Graph path is `/users/{outlook_user_id}/...` (`/me` is delegated-only and never used). |
 | `config.timezone` | string | no | Timezone for all-day and floating events. |
-| `config.direction` | `two_way` / `inbound` / `outbound` | no | Default `two_way`. |
+| `config.direction` | `two_way` / `inbound` / `outbound` | no | Default `two_way`. Enforced: `inbound` refuses push (403), `outbound` refuses pull (403). |
 | `config.sync_interval_minutes` | 5–1440 | no | How often the scheduled sync runs. |
 | `secret.google_service_account_key` | JSON key content | Google | Entered in its own password field; validated as a service-account key on save. |
 | `secret.outlook_client_secret` | string | Outlook | Entered in its own password field. Rotating one part never drops the other; an empty part removes only that credential. |
