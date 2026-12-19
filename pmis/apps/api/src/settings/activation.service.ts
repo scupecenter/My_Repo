@@ -395,19 +395,31 @@ export class ActivationService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const pack = parse(packSchema, (raw as Json)?.pack ?? raw);
     const keys = Object.keys(pack.translations);
-    if (pack.code === 'en' || pack.code === 'ar') {
+    if (/^(en|ar)(-|$)/i.test(pack.code)) {
       return { ok: false, detail: 'Arabic and English are built in; an added pack needs another code.', keys: keys.length };
     }
     if (keys.length === 0 || keys.length > 20000) {
       return { ok: false, detail: 'A language pack needs from 1 to 20000 translations.', keys: keys.length };
     }
+    const totalChars = keys.reduce((sum, k) => sum + k.length + pack.translations[k]!.length, 0);
+    if (totalChars > 5_000_000) {
+      return { ok: false, detail: 'A language pack is limited to 5 MB of translations.', keys: keys.length };
+    }
     const dangerous = keys.filter((k) => k === '__proto__' || k === 'constructor' || k === 'prototype');
     if (dangerous.length) {
       return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length };
     }
-    const bad = keys.filter((k) => (pack.translations[k]!.match(/\{\{/g) ?? []).length !== (pack.translations[k]!.match(/\}\}/g) ?? []).length);
+    const empty = keys.filter((k) => pack.translations[k]!.trim() === '');
+    if (empty.length) {
+      return { ok: false, detail: `Empty translations in: ${empty.slice(0, 5).join(', ')}`, keys: keys.length };
+    }
+    const bad = keys.filter((k) => {
+      const value = pack.translations[k]!;
+      if ((value.match(/\{\{/g) ?? []).length !== (value.match(/\}\}/g) ?? []).length) return true;
+      return [...value.matchAll(/\{\{([^{}]*)\}\}/g)].some((m) => !/^[A-Za-z0-9_.-]+$/.test(m[1]!.trim()));
+    });
     return bad.length
-      ? { ok: false, detail: `Unbalanced {{placeholders}} in: ${bad.slice(0, 5).join(', ')}`, keys: keys.length }
+      ? { ok: false, detail: `Invalid {{placeholders}} in: ${bad.slice(0, 5).join(', ')}`, keys: keys.length }
       : { ok: true, detail: `Valid ${pack.name} pack with ${keys.length} translations.`, keys: keys.length };
   }
   async saveLanguage(raw: unknown) {

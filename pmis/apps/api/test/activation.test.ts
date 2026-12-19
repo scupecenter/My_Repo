@@ -47,6 +47,20 @@ describe('activation settings', () => {
     const dangerous = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
       translations: { constructor: 'x' } } });
     expect(dangerous.ok).toBe(false);
+    for (const code of ['ar', 'ar-EG', 'en', 'en-GB']) {
+      const builtIn = await svc().testLanguage({ pack: { code, name: 'Built in', dir: 'ltr',
+        translations: { 'nav.home': 'Home' } } });
+      expect(builtIn.ok).toBe(false);
+    }
+    const empty = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { 'nav.home': '  ' } } });
+    expect(empty.ok).toBe(false);
+    const badName = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { 'nav.home': 'Accueil {{na me}}' } } });
+    expect(badName.ok).toBe(false);
+    const dotted = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { 'nav.home': 'Accueil {{user.name}}' } } });
+    expect(dotted.ok).toBe(true);
   });
 
   it('sends the sealed secret only to the provider host and formats PayPal amounts by currency', () => {
