@@ -1,6 +1,6 @@
 # Documentation index
 
-Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|

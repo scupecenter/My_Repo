@@ -15,7 +15,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
-import { UI_BRANDS, UiBrand } from '../settings/ui-identity.service';
+import { UiBrand, uiBrandInput } from '../settings/ui-identity.service';
 import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
 import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
@@ -38,7 +38,7 @@ const profilePatchSchema = z.object({
   display_name: z.string().trim().min(1).max(200).optional(),
   locale: z.enum(['en', 'ar']).optional(),
   theme: z.enum(['light', 'dark']).optional(),
-  ui_brand: z.enum(UI_BRANDS).nullable().optional(),
+  ui_brand: uiBrandInput.nullable().optional(),
   /** 0241: a subset of the appearance dimensions (owner approval 2026-11-27, proposal items 1-3); each with one of ui_pref_options(). 0197 (item 4): the key `sidebar` (the personal side menu) sits next to them. */
   ui_prefs: profileUiPrefsSchema.optional(),
 }).strict();
@@ -150,44 +150,44 @@ const EMAIL_COLS = Prisma.sql`id::text AS id, old_email, new_email, status, requ
 export const PROFILE_MAIL = {
   verify: (code: string, until: string): Omit<MailMessage, 'to'> => ({
     category: 'email_change_verification',
-    subject: 'Sham PMIS: confirm your new email address',
-    text: `You asked to use this address for your Sham PMIS account. Open My profile in Sham PMIS and enter this code: ${code}\n`
+    subject: 'Sham EPM: confirm your new email address',
+    text: `You asked to use this address for your Sham EPM account. Open My profile in Sham EPM and enter this code: ${code}\n`
       + `It works once and expires at ${until}. If you did not ask for this, ignore this message.\n\n`
-      + `طلبت استخدام هذا البريد لحسابك في نظام Sham PMIS. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
+      + `طلبت استخدام هذا البريد لحسابك في نظام Sham EPM. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
   }),
   emailRequestedOld: (): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham PMIS: a change of your sign-in email was requested',
-    text: 'Someone signed in to your Sham PMIS account asked to change its sign-in email. An administrator must approve it. '
+    subject: 'Sham EPM: a change of your sign-in email was requested',
+    text: 'Someone signed in to your Sham EPM account asked to change its sign-in email. An administrator must approve it. '
       + 'If this was not you, change your password and tell an administrator.\n\n'
-      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham PMIS، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham EPM، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
   emailDecided: (approved: boolean): Omit<MailMessage, 'to'> => ({
     category: 'email_change_decided',
-    subject: approved ? 'Sham PMIS: your sign-in email was changed' : 'Sham PMIS: your email change was rejected',
+    subject: approved ? 'Sham EPM: your sign-in email was changed' : 'Sham EPM: your email change was rejected',
     text: (approved
-      ? 'The sign-in email of your Sham PMIS account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
-      : 'An administrator rejected the request to change the sign-in email of your Sham PMIS account; it stays as it was. ')
+      ? 'The sign-in email of your Sham EPM account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
+      : 'An administrator rejected the request to change the sign-in email of your Sham EPM account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, tell an administrator.\n\n'
       + (approved ? 'تم تغيير بريد الدخول لحسابك بعد موافقة المسؤول وتم إنهاء جلساتك، فسجّل الدخول من جديد بالعنوان الجديد.' : 'رفض المسؤول طلب تغيير بريد الدخول، ويبقى كما هو.'),
   }),
   phone: (what: 'requested' | 'approved' | 'rejected'): Omit<MailMessage, 'to'> => ({
     category: 'phone_change',
-    subject: what === 'requested' ? 'Sham PMIS: a change of your sign-in phone was requested'
-      : what === 'approved' ? 'Sham PMIS: your sign-in phone was changed' : 'Sham PMIS: your phone change was rejected',
-    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham PMIS account was requested and waits for an administrator. '
-      : what === 'approved' ? 'The sign-in phone of your Sham PMIS account was changed after an administrator approved the request. '
-        : 'An administrator rejected the request to change the sign-in phone of your Sham PMIS account; it stays as it was. ')
+    subject: what === 'requested' ? 'Sham EPM: a change of your sign-in phone was requested'
+      : what === 'approved' ? 'Sham EPM: your sign-in phone was changed' : 'Sham EPM: your phone change was rejected',
+    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham EPM account was requested and waits for an administrator. '
+      : what === 'approved' ? 'The sign-in phone of your Sham EPM account was changed after an administrator approved the request. '
+        : 'An administrator rejected the request to change the sign-in phone of your Sham EPM account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, change your password and tell an administrator.\n\n'
-      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham PMIS. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
+      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham EPM. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
   }),
   twoFactorOff: (byAdmin: boolean): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'Sham PMIS: two-factor sign-in was turned off',
-    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham PMIS account. Your sessions were signed out. '
-      : 'Two-factor sign-in was turned off on your Sham PMIS account from My profile. Your other sessions were signed out. ')
+    subject: 'Sham EPM: two-factor sign-in was turned off',
+    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham EPM account. Your sessions were signed out. '
+      : 'Two-factor sign-in was turned off on your Sham EPM account from My profile. Your other sessions were signed out. ')
       + 'Your recovery codes no longer work. If you did not expect this, change your password and tell an administrator.\n\n'
-      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham PMIS وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham EPM وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
 };
 

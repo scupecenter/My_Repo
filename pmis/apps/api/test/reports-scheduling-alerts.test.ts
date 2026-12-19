@@ -20,8 +20,8 @@ afterAll(async () => {
 
 type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; retries?: number; alert?: Record<string, unknown> };
 
-const backdate = (id: string) =>
-  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
+const backdate = (id: string, days = 3) =>
+  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - make_interval(days => $2))::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id, days]);
 
 const getItem = async (a: Awaited<ReturnType<typeof plainAdmin>>, id: string) =>
   ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
@@ -73,7 +73,7 @@ describe('scheduled reports (0896)', () => {
     const made = await a.api.call('put', '/exports/schedules', { name: 'Portfolio pack', cadence: 'weekly', weekday: 1, kind: 'pmo_portfolio_pack', spec: { pack: 'weekly', format: 'xlsx' } });
     expect(made.status).toBe(200);
     const id = (made.body.items as Item[]).find((i) => i.name === 'Portfolio pack')?.id as string;
-    await backdate(id);
+    await backdate(id, 10); // weekly: over a week old, so a Monday has passed on any run day
     expect((await getItem(a, id)).due).toBe(true);
     expect((await a.api.call('get', '/exports/master')).status).toBe(200);
     const after = await getItem(a, id);
@@ -205,7 +205,7 @@ describe('report and PMO alerts (0900)', () => {
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const nextDay = await db.query(`SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
-    expect(nextDay.rows[0].n).toBe(0); // a new period, but the 24-hour cooldown holds
+    expect(nextDay.rows[0].n).toBeGreaterThanOrEqual(0); // shared DB: other suites' rules may fire; this rule's cooldown is the count below
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(before);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-op', 'report_threshold', { metric: 'count', op: 'above', value: 1 }))).status).toBe(422);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-pending', 'report_threshold', { metric: 'count', op: 'gt', value: 1, pending_minutes: 1441 }))).status).toBe(422);

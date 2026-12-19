@@ -1,5 +1,7 @@
 # Workspace API
 
+The API layer of the EPM (Enterprise Project Management) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 NestJS 11, TypeScript strict, Prisma 6 client, PostgreSQL 16. Built so far: local sign-in (ADR 0012), `/me`, users and groups
 administration. Contract: `../../contracts/openapi.yaml` (0.3.0). Every route not in that list answers problem+json 404 `not_found`.
 
