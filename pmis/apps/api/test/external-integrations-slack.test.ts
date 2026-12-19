@@ -104,4 +104,20 @@ describe('channel chat integration (12402)', () => {
     expect(inbound.length).toBe(1);
     expect(inbound[0]?.status).toBe('processed');
   });
+
+  it('delete returns unconfigured: config and sealed secret wiped, off, no resurrection (DIRECT-ACT-08)', async () => {
+    const { api } = await adminApi(app, db);
+    const deleted = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.enabled).toBe(false);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+    expect(JSON.stringify(deleted.body)).not.toContain(SIGNING_SECRET);
+    // Off and unconfigured: notify is refused and re-enabling without a fresh secret is refused.
+    expect((await api.call('post', '/settings/integrations/external/slack/notify',
+      { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
+    expect((await api.call('put', '/settings/integrations/external/slack',
+      { enabled: true, config: { channel: '#general' }, reason })).status).toBe(422);
+  });
 });

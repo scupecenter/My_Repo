@@ -57,6 +57,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [clientSecret, setClientSecret] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const fields = KIND_FIELDS[item.kind] ?? [];
   const teamsSecret = item.kind === 'teams' && (webhookUrl || securityToken || clientSecret)
     ? JSON.stringify({ ...(webhookUrl ? { webhook_url: webhookUrl } : {}), ...(securityToken ? { security_token: securityToken } : {}), ...(clientSecret ? { client_secret: clientSecret } : {}) })
@@ -133,9 +134,23 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex justify-end gap-2">
+        {item.kind === 'slack' && (
+          <button type="button" className="btn text-sm" data-testid="extint-slack-delete" disabled={save.isPending}
+            onClick={() => { if (window.confirm(t('extint.delete_confirm_slack'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
+        )}
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {item.kind === 'slack' && (
+        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid="extint-delete-slack" onSubmit={async (reason) => {
+          // Delete = wipe config and the sealed secret and switch off, in one audited save:
+          // the card returns unconfigured and nothing is left to revive.
+          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          toast(t('settings.audited'));
+          setEnabled(false); setConfig({}); setSecret(''); setClearSecret(false);
+          setDeleteOpen(false);
+        }} />
+      )}
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config, secret: teamsSecret || undefined, clear_secret: clearSecret || undefined, reason });
