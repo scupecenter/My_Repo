@@ -2087,7 +2087,8 @@
     "section_data_file-limits": "حدود الملفات والتصدير",
     "section_data_scoped": "قوائم الإعدادات",
     "section_registers_meeting-carry": "ترحيل الإجراءات المفتوحة",
-    "section_registers_link-health": "صحة الروابط"
+    "section_registers_link-health": "صحة الروابط",
+    "section_registers_final-check": "الفحص النهائي"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -6461,7 +6462,14 @@
     "health_show_empty": "فيها سجلات بلا ربط",
     "health_show_healthy": "بلا روابط مكسورة",
     "health_none": "لا يوجد ربط مطابق.",
-    "health_links": "{{n}} ربط"
+    "health_links": "{{n}} ربط",
+    "final_title": "الفحص النهائي للروابط",
+    "final_hint": "للقراءة فقط. لا يتغير شيء من هذه الصفحة.",
+    "final_orphans": "روابط فيها سجلات مكسورة: {{n}}",
+    "final_on_broken": "روابط فحص الحفظ فيها مفعّل وما زالت فيها سجلات مكسورة: {{n}}",
+    "final_ready": "روابط فحص الحفظ فيها متوقف ولا سجل مكسور فيها ويمكن تفعيله: {{n}}",
+    "final_unlinked": "سجلات بلا أي ربط: {{n}}",
+    "final_script": "التقرير الكامل، ويشمل الحقول النصية التي تشبه الروابط وحارس الرؤية:"
   },
   "regstate": {
     "empty": "لا توجد حالات للسجلات",

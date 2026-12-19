@@ -2079,7 +2079,8 @@
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_registers_meeting-carry": "Carry open actions",
-    "section_registers_link-health": "Link health"
+    "section_registers_link-health": "Link health",
+    "section_registers_final-check": "Final check"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -6409,7 +6410,14 @@
     "health_show_empty": "With records that have no link",
     "health_show_healthy": "No broken links",
     "health_none": "No link matches.",
-    "health_links": "{{n}} links"
+    "health_links": "{{n}} links",
+    "final_title": "Final check of the links",
+    "final_hint": "Read only. Nothing is changed from this page.",
+    "final_orphans": "Links with broken records: {{n}}",
+    "final_on_broken": "Links with the check on save ON that still have broken records: {{n}}",
+    "final_ready": "Links with the check on save OFF that have no broken record and can be switched on: {{n}}",
+    "final_unlinked": "Registers without any link: {{n}}",
+    "final_script": "Full report, including text fields that look like links and the visibility guard:"
   },
   "regstate": {
     "empty": "No register states",
