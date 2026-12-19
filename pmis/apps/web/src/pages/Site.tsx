@@ -3,6 +3,7 @@ import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { EntityLockButton } from '@/components/EntityLocks';
 import { LabelPicker } from '@/components/LabelPicker';
+import { AttendanceClockCard } from '@/components/AttendanceClockCard';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
@@ -27,13 +28,17 @@ import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
+import { PmDuePanel } from '@/components/PmDuePanel';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteRelationsMap } from '@/components/SiteRelationsMap';
 import { SiteSnags } from '@/components/SiteSnags';
+import { VoiceNotes } from '@/components/VoiceNotes';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
 import { SiteDispatchPanel } from '@/components/SiteDispatch';
+import { useMeetingsFeatures } from '@/api/mt';
 import { useSiteDispatch } from '@/api/warehouse';
+import { SiteMeetings } from './SiteMeetings';
 import { RecordPin } from '@/components/RecordPin';
 import { siteSignature } from '@/lib/recordMemory';
 import { SiteNewRecord } from '@/components/SiteNewRecord';
@@ -88,11 +93,13 @@ export function Site() {
   const stage = sp.get('stage');
   // the Warehouse section (D6) shows only to a caller who may view the Warehouse of the site's region
   const dispatch = useSiteDispatch(siteId);
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(dispatch.isSuccess ? ['warehouse'] : [])];
+  // the Meetings section (M11, folded into M3 / migration 2120) shows only while the meetings module is on
+  const meetOn = useMeetingsFeatures().data?.enabled === true;
+  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(meetOn ? ['meetings'] : []), ...(dispatch.isSuccess ? ['warehouse'] : [])];
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
   const snagId = sp.get('snag');
   const docId = sp.get('doc');
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse' | 'meetings') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
@@ -132,8 +139,16 @@ export function Site() {
 
   return (
     <div data-testid="page-site">
+      {sp.get('from') === 'pmo' && (
+        <p className="px-4 pt-4 text-sm">
+          <Link className="text-accent hover:underline" to="/pmo" data-testid="site-return-to-pmo">
+            {t('pmo.return_to_pmo')}
+          </Link>
+        </p>
+      )}
       <OnAirCelebration key={siteId} code={s?.site_code ?? ''} onAir={s ? (s.pipeline ?? []).find((n) => n.code === 'on_air')?.state === 'done' : undefined} />
       {s && <SiteSheet s={s} region={region} />}
+      {s && <AttendanceClockCard siteId={siteId} />}
       <Link to={`/sites${new URLSearchParams([...(stream ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`} className="mb-2 inline-flex items-center gap-1 text-sm text-link"><ArrowLeft size={14} className="rtl:rotate-180" />{t('site.back')}</Link>
       {s && (
         <>
@@ -166,13 +181,16 @@ export function Site() {
           </div>
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
+          <PmDuePanel siteId={s.id} />
+          <VoiceNotes targetType="site" targetId={s.id} />
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
-            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
+            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(meetOn ? [['meetings', t('connect.meetings')] as const] : []), ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
               <button key={k || 'tasks'} role="tab" aria-selected={k === section} data-testid={`site-section-${k || 'tasks'}`} onClick={() => setParam('tab', k || null)}
                 className={`rounded-md px-3 py-1 text-sm font-semibold ${k === section ? 'bg-accentSoft text-accentText' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
             ))}
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
+          {section === 'meetings' && <div className="mt-3"><SiteMeetings siteId={siteId} /></div>}
           {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} highlightId={docId} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}

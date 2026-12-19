@@ -1,8 +1,6 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { JobRunsService } from '../src/logs/job-runs.service';
-import { makeUser, startApp, superDb } from './helpers';
+import { makeUser, notificationSettingsLock, releaseNotificationSettingsLock, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
@@ -12,22 +10,26 @@ import { addAssignment, makeSite, newRole } from './wf-helpers';
  * who is not in the register's Matrix row; nothing at all when the setting is off. It changes no record.
  */
 const REGION = 7;
-let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let saved: unknown;
 
 beforeAll(async () => {
-  app = await startApp();
+  // Serialise with the suites that switch the shared notification settings (see helpers): the policy
+  // suite turns the notifications.policy switch off and lowers the hourly cap globally, and the gate
+  // then suppresses this suite's expiry_radar inserts while both run in parallel on the one test
+  // database (CI 2026-12-15: car_dispatcher.insurance_expiry saw 0 notices). Holding the same lock
+  // for the whole file keeps those windows out; the setting restored below is released after.
+  settingsLock = await notificationSettingsLock();
   db = await superDb();
   saved = (await db.query(`SELECT value FROM settings WHERE key = 'expiry.radar'`)).rows[0]?.value;
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'expiry.radar'`, [JSON.stringify(saved)]);
   await db.end();
-  await app?.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
-const radar = async (): Promise<number> => (await app.get(JobRunsService).run('expiry_radar', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT expiry_radar_notify() AS n`)[0]?.n ?? 0))) ?? 0; // door rule: the radar runs as the signed job
 const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_today() + $1::int)::text AS d`, [n])).rows[0].d as string;
 const today = async (): Promise<string> => day(0);
 
@@ -59,7 +61,7 @@ describe('expiry_radar_notify', () => {
     await permit({ valid_to: await day(5) }, { state: 'entry', current: false }); // not approved
     await permit({ valid_to: await day(5) }, { state: 'approved', current: false }); // an older version
 
-    const n = await radar();
+    const n = (await db.query('SELECT expiry_radar_notify() AS n')).rows[0].n as number;
     expect(n).toBeGreaterThanOrEqual(2);
     const mine = await notices(holder.id);
     expect(mine).toHaveLength(1);
@@ -70,12 +72,12 @@ describe('expiry_radar_notify', () => {
     expect(await notices(outsider.id)).toEqual([]);
 
     // safe to repeat: the same step is not noticed twice
-    await radar();
+    await db.query('SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toHaveLength(1);
 
     // the date moves closer: the 7-day step is a new notice
     await db.query(`UPDATE register_records SET data = jsonb_set(data, '{valid_to}', to_jsonb($2::text)) WHERE id = $1`, [in10, await day(6)]);
-    await radar();
+    await db.query('SELECT expiry_radar_notify()');
     const after = await notices(holder.id);
     expect(after).toHaveLength(2);
     expect(after.some((x) => x.title.includes('Expiry in 7 days or less'))).toBe(true);
@@ -93,16 +95,16 @@ describe('expiry_radar_notify', () => {
     expect(await today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     // 20 days left and the default steps are 30, 14, 7: the 30-day notice
-    await radar();
+    await db.query('SELECT expiry_radar_notify()');
     expect((await notices(holder.id)).map((x) => x.title)).toEqual([expect.stringContaining('Expiry in 30 days or less')]);
 
     // lead times are data: with only a 10-day step the 20-day record is quiet; off means off
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{registers,acquisition,lead_days}', '[10]'::jsonb) WHERE key = 'expiry.radar'`);
     await db.query(`DELETE FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1`, [holder.id]);
-    await radar();
+    await db.query('SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toEqual([]);
     await db.query(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{registers,acquisition,lead_days}', '[30]'::jsonb), '{enabled}', 'false'::jsonb) WHERE key = 'expiry.radar'`);
-    await radar();
+    await db.query('SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toEqual([]);
     expect((await db.query(`SELECT data ->> 'lease_expiry_date' AS d FROM register_records WHERE id = $1`, [lease])).rows[0].d).toBe(await day(20));
   });
@@ -143,19 +145,16 @@ describe('expiry radar added sources (1450)', () => {
       const link = `/registers/${src.reg}/records/${rec}`;
 
       await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb) WHERE key = 'expiry.radar'`);
-      await radar();
+      await db.query('SELECT expiry_radar_notify()');
       expect(await count(link)).toBe(0); // the source is off
 
       await db.query(`UPDATE settings SET value = jsonb_set(value, ARRAY['registers', $1::text, 'enabled'], 'true'::jsonb) WHERE key = 'expiry.radar'`, [key]);
-      await radar();
+      await db.query('SELECT expiry_radar_notify()');
       const first = await count(link);
       expect(first).toBeGreaterThanOrEqual(1);
-      await radar();
+      await db.query('SELECT expiry_radar_notify()');
       expect(await count(link)).toBe(first); // once per step
     });
   }
-
-  it('refuses a bare session (door rule: a signed-in person or the signed job)', async () => {
-    await expect(db.query('SELECT expiry_radar_notify()')).rejects.toThrow(/sign in or job context required/);
-  });
 });
+

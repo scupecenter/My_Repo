@@ -3,7 +3,7 @@ import { Download, Printer, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
-import { EMPTY_FILTER, exportAuditLog, useAuditLog, type AuditRow, type LogFilter } from '@/api/logs';
+import { EMPTY_FILTER, exportAuditArchive, exportAuditLog, useAuditLog, type AuditRow, type LogFilter } from '@/api/logs';
 import { useVerifyIntegrity } from '@/api/settings';
 import { useRegions } from '@/api/sites';
 import type { LogIntegrity } from '@/api/types';
@@ -31,7 +31,7 @@ const DEFS: ColDef[] = [
 ];
 
 /** Before and after side by side; a changed key is highlighted and marked for screen readers. */
-export function Diff({ before, after }: { before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
+function Diff({ before, after }: { before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
   const { t } = useTranslation();
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   if (!keys.length) return <p className="text-mute" data-testid="diff-empty">{t('logs.no_diff')}</p>;
@@ -114,6 +114,7 @@ export function AuditLog() {
   const [res, setRes] = useState<LogIntegrity | null>(null);
   const [tooLarge, setTooLarge] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportingArc, setExportingArc] = useState(false);
   const admin = isAdmin(me.data), canExport = admin || hasGrant(me.data, 'export');
   const region = (id?: number | null) => { const r = regions.find((x) => x.id === id); return r ? ((i18n.language === 'ar' && r.name_ar) || r.name_en) : '—'; };
   const cell = (r: AuditRow, c: string) => {
@@ -133,6 +134,8 @@ export function AuditLog() {
     }
   };
   const doExport = () => { setExporting(true); exportAuditLog(f).then(() => toast(t('logs.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
+  // The archived prefix (migration 1845) exports unfiltered: it is the purge's own copy, usually small and always System Admin only.
+  const doExportArchive = () => { setExportingArc(true); exportAuditArchive().then(() => toast(t('logs.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExportingArc(false)); };
   const check = () => { setTooLarge(false); verify.mutate('audit', { onSuccess: setRes, onError: (e) => (isTooLarge(e) ? setTooLarge(true) : toast(errText(e, t), 'err')) }); };
   const printer = usePrintAction();
   return (
@@ -146,6 +149,7 @@ export function AuditLog() {
           <button type="button" className="btn" data-testid="audit-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('nav.audit'), [f.from, f.to, f.action, f.q].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>
           {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
           {canExport && <button className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
+          {admin && <button className="btn" data-testid="audit-export-archive" disabled={exportingArc} title={t('logs.export_archive_hint')} onClick={doExportArchive}><Download size={14} />{t('logs.export_archive')}</button>}
         </>} />
       {tooLarge && <div className="mb-3"><IntegrityTooLarge log="audit" onClose={() => setTooLarge(false)} /></div>}
       {res && <div className="mb-3" data-testid="audit-integrity-result"><IntegrityCard r={res} /></div>}

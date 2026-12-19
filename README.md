@@ -1,12 +1,18 @@
 # Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
+An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 
 Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
+
+## Product model
+
+- **Portfolio layer (PMO)** — portfolio and programme governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, and executive reporting.
+- **Execution layer (PMIS)** — projects, sites, registers, workflow approvals, documents, quality, acceptance, and handover.
+- **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
 
@@ -39,7 +45,9 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
+- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
@@ -57,6 +65,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
 - **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
+- **Print or save as PDF**: any list, view or record prints on an A4 layout from its own screen (More menu or the record's printer button), honouring the export lock; orientation, printed-by line and foot notes in Settings > Screens > Interface. Plan `pmis/docs/plans/specs/print-and-pdf.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.

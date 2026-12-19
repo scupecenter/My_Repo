@@ -17,7 +17,7 @@ DECLARE
   seed_marker text := '"unsaved_guard": {';
   seed_add text := '"print": {"orientation_views": "landscape", "orientation_records": "portrait", "show_printed_by": true, "footer_note_en": "", "footer_note_ar": ""}, "unsaved_guard": {';
   list_marker text := '''unsaved_guard'', ''finance_hub'')';
-  list_add text := '''unsaved_guard'', ''finance_hub'', ''print'')';
+  list_add text := '''unsaved_guard'', ''print'', ''finance_hub'')';
   block_marker text := E'  RETURN errs;\nEND';
   block_add text := $blk$  s := p_sections -> 'print';
   IF s IS NOT NULL THEN

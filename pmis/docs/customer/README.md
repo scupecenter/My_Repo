@@ -1,5 +1,7 @@
 # وثائق العميل | Customer Documents
 
+المنظومة منصة إدارة مشاريع المؤسسة، أي Enterprise Project Management (EPM)، تجمع حوكمة PMO وتنفيذ مشاريع PMIS لتسليم الاتصالات. The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 > النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
@@ -24,6 +26,9 @@
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | التركيب والإعداد | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | النسخ الاحتياطي والاستعادة والتدقيق | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | الدعم وSLA والتدريب | Support, SLA and training |
 
 ## وثائق مخططة لاحقاً | Planned later
 
@@ -52,6 +57,7 @@
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
+| [print-and-pdf.md](print-and-pdf.md) | Print or save as PDF of any record or view |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |

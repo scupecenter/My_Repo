@@ -10,13 +10,18 @@
 -- No new status, column or index: the 'ocr' and 'ocr_none' statuses of the first ENG-14 version are not carried; OCR text is status done with ocr_at set.
 
 CREATE OR REPLACE FUNCTION public.document_ocr_options() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'document_ocr_options: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object(
     'langs', coalesce(nullif(v ->> 'langs', ''), 'eng+ara'),
     'max_pages', coalesce((v ->> 'max_pages')::int, 20),
     'max_mb', coalesce((v ->> 'max_mb')::int, 15),
     'batch', coalesce((v ->> 'batch')::int, 20))
-  FROM (SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.ocr_enabled') AS v) x
+  FROM (SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.ocr_enabled') AS v) x);
+END
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_save_document_ocr_options(p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb

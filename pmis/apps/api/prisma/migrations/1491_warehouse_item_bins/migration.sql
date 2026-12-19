@@ -43,11 +43,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 $$;
 
 CREATE OR REPLACE FUNCTION wh_bins_settings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'wh_bins_settings_json: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'))
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'warehouse.bins.enabled')));
+END
 $$;
 
 CREATE OR REPLACE FUNCTION admin_save_wh_bins_setting(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
@@ -108,12 +113,17 @@ END $$;
 
 -- 4. the read function
 CREATE OR REPLACE FUNCTION warehouse_item_bins_list(p_item uuid, p_site uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'warehouse_item_bins_list: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
     'items', CASE WHEN public.wh_bins_enabled() THEN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.site_code, x.item_id) FROM (
       SELECT b.item_id::text AS item_id, b.site_id::text AS site_id, st.site_code, b.bin_location, b.version, b.updated_at::text AS updated_at
       FROM public.warehouse_item_bins b JOIN public.sites st ON st.id = b.site_id
-      WHERE (p_item IS NULL OR b.item_id = p_item) AND (p_site IS NULL OR b.site_id = p_site) ORDER BY st.site_code LIMIT 5000) x), '[]'::jsonb) ELSE '[]'::jsonb END)
+      WHERE (p_item IS NULL OR b.item_id = p_item) AND (p_site IS NULL OR b.site_id = p_site) ORDER BY st.site_code LIMIT 5000) x), '[]'::jsonb) ELSE '[]'::jsonb END));
+END
 $$;
 
 -- 5. max level

@@ -1,12 +1,9 @@
-import { useWarehouseBins } from '@/api/warehouseBins';
-import { ItemBinsButton } from '@/components/ItemBins';
-import { EntityQrButton, entityLink, SerialLabelsButton } from '@/components/EntityQr';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { MoreRowsNote } from '@/components/MoreRowsNote';
+import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelatedButton } from '@/components/EntityRelated';
-import { MoreMenu } from '@/components/PageHeader';
-import { usePrintAction } from '@/components/PrintAction';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useEffect, useState } from 'react';
@@ -29,7 +26,6 @@ import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
-import { FieldNoteDialog } from './WarehouseFieldNote';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -41,9 +37,10 @@ import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
+import { Stocktake } from './WarehouseStocktake';
 import { NewMovement } from './WarehouseNewMovement';
 
-type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -80,10 +77,6 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
-  // item 10 (migration 1491): the bin per store, only while the setting is on
-  const allBins = useWarehouseBins();
-  const binsOn = allBins.data?.enabled === true;
-  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -140,14 +133,13 @@ function Items() {
       cell: (x) => <span className="mono font-bold">{x.code}{x.code_source === 'internal_provisional' && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-provisional-${x.code}`} title={t('wh.code_source')}>{t('wh.cs_internal_provisional')}</span>}</span> },
     { id: 'name', label: t('wh.name'), w: 260, multi: true, text: (x) => name(x),
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
+    { id: 'labels', label: t('labels.button'), w: 200, text: () => '', cell: (x) => <LabelPicker kind="warehouse_item" refId={x.id} /> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
-    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`}>{binText(x.id) || '—'}</span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
-    { id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? '', ...(binsOn && binText(x.id) ? [`${t('wh.bins_column')}: ${binText(x.id)}`] : [])].filter(Boolean) }]} />{binsOn && <ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} />}{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-sup-open-${x.code}`} title={t('wh.sup_open_hint')} onClick={() => setSup({ id: x.id, code: x.code })}>{t('wh.sup_open')}</button>
@@ -196,6 +188,7 @@ function Items() {
           title={t(dlg.mode === 'new' ? 'wh.new_title' : dlg.mode === 'edit' ? 'wh.edit_title' : dlg.mode === 'del' ? 'wh.delete_title' : 'wh.deactivate_title')}
           disabled={dlg.mode !== 'off' && dlg.mode !== 'del' && (!f.code.trim() || !f.name_en.trim() || !f.uom.trim())}>
           {dlg.mode === 'off' || dlg.mode === 'del' ? <p>{name(dlg.item)} ({dlg.item.code}){dlg.mode === 'del' && <span className="block text-mute" data-testid="wh-del-note">{t('wh.delete_note')}</span>}</p> : <>
+            {dlg.mode === 'edit' && <AskAboutRecordButton kind="warehouse-item" id={dlg.item.id} />}
             {Fld({ k: 'code', label: t('wh.code'), disabled: dlg.mode === 'edit' })}
             {Fld({ k: 'name_en', label: t('wh.name_en') })}
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
@@ -255,7 +248,6 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
-  const [note, setNote] = useState(false);
   const [creating, setCreating] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
@@ -290,12 +282,11 @@ function Movements({ movementId }: { movementId?: string | null }) {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<span className="flex items-center gap-2"><button type="button" className="btn" data-testid="wh-nm-open" onClick={() => setCreating(true)}><Plus size={14} />{t('wh.nm_open')}</button><button className="btn" data-testid="wh-fn-open" onClick={() => setNote(true)}>{t('wh.fn_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<><button type="button" className="btn" data-testid="wh-nm-open" onClick={() => setCreating(true)}><Plus size={14} />{t('wh.nm_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select></span>}
+        </select></>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
-      {note && <FieldNoteDialog onClose={() => setNote(false)} />}
     </div>
   );
 }
@@ -394,12 +385,12 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
   );
 }
 
-/** One receipt line (1510): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
+/** One receipt line (3822): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', lots: [] };
 
-/** Receive stock (1510): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
+/** Receive stock (3822): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
 function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -492,7 +483,7 @@ function Stock() {
   );
 }
 
-/** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+/** 3822: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
 function StockLots() {
   const [cutoffs] = useState(() => {
     const now = Date.now();
@@ -508,19 +499,20 @@ function StockLots() {
     <section className="card mt-3 p-3" data-testid="wh-lots">
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
-      <StandardTable<(typeof d.items)[number]> screen="warehouse-lots" testid="wh-lots-table" rows={d.items} rowId={(l) => `${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} rowTestId={(l) => `wh-lot-${l.item_code}-${l.lot_no}`} exportName="warehouse-lots" noun="items" cols={[
-        { id: 'code', label: t('wh.code'), w: 220, cell: (l) => <><b className="mono">{l.item_code}</b> {l.item_name}</>, text: (l) => `${l.item_code} ${l.item_name}` },
-        { id: 'lot', label: t('whlots.lot'), w: 130, cell: (l) => <span className="mono">{l.lot_no}</span>, text: (l) => l.lot_no },
-        { id: 'expiry', label: t('whlots.expiry'), w: 200, multi: true, cell: (l) => <span className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</span>, text: (l) => l.expiry_date ?? t('whlots.no_expiry') },
-        { id: 'on_hand', label: t('wh.on_hand'), w: 110, cell: (l) => <span className="block text-end">{l.on_hand.toLocaleString(i18n.language)}</span>, text: (l) => l.on_hand.toLocaleString(i18n.language) },
-        { id: 'reserved', label: t('wh.reserved'), w: 110, cell: (l) => <span className="block text-end">{l.reserved.toLocaleString(i18n.language)}</span>, text: (l) => l.reserved.toLocaleString(i18n.language) },
-        { id: 'available', label: t('wh.available'), w: 110, cell: (l) => <span className="block text-end">{l.available.toLocaleString(i18n.language)}</span>, text: (l) => l.available.toLocaleString(i18n.language) },
-      ]} />
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
+        <tbody>{d.items.map((l) => (
+          <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
+            <td><b className="mono">{l.item_code}</b> {l.item_name}</td><td className="mono">{l.lot_no}</td>
+            <td className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</td>
+            <td className="text-end">{l.on_hand.toLocaleString(i18n.language)}</td><td className="text-end">{l.reserved.toLocaleString(i18n.language)}</td><td className="text-end">{l.available.toLocaleString(i18n.language)}</td>
+          </tr>))}</tbody>
+      </table></div>
     </section>
   );
 }
 
-/** D6: per TE site, the Q65 date (latest approved TE DN) and Sham PMIS need status, side by side. */
+/** D6: per TE site, the Q65 date (latest approved TE DN) and Sham EPM need status, side by side. */
 function Dispatch() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
@@ -626,7 +618,6 @@ function GateLog() {
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
   const siteDocs = (posted.data?.items ?? []).filter((m) => !!m.site_id);
-  const rows = list.data?.items ?? [];
   return (
     <div className="space-y-3" data-testid="wh-gate">
       <div className="flex items-center gap-2">
@@ -634,15 +625,24 @@ function GateLog() {
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
       <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
-      <StandardTable<(typeof rows)[number]> screen="warehouse-gate" testid="wh-gate-table" rows={rows} rowId={(g) => g.id} rowTestId={(g) => `wh-gate-${g.id}`}
-        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.gate_empty')} exportName="warehouse-gate-log" noun="records" cols={[
-        { id: 'when', label: t('wh.gate_when'), w: 180, cell: (g) => new Date(g.passed_at).toLocaleString(), text: (g) => new Date(g.passed_at).toLocaleString() },
-        { id: 'doc', label: t('wh.doc_no'), w: 130, cell: (g) => <span className="mono">{g.doc_no ?? '—'}</span>, text: (g) => g.doc_no ?? '—' },
-        { id: 'site', label: t('wh.site'), w: 110, cell: (g) => g.site_code ?? '—', text: (g) => g.site_code ?? '—' },
-        { id: 'dir', label: t('wh.gate_direction'), w: 110, cell: (g) => <span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span>, text: (g) => t(`wh.gate_${g.direction}`) },
-        { id: 'vehicle', label: t('wh.gate_vehicle'), w: 120, cell: (g) => g.vehicle ?? '—', text: (g) => g.vehicle ?? '—' },
-        { id: 'driver', label: t('wh.gate_driver'), w: 120, cell: (g) => g.driver ?? '—', text: (g) => g.driver ?? '—' },
-      ]} />
+      {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
+        <table className="w-full text-sm" data-testid="wh-gate-table">
+          <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
+          <tbody>
+            {(list.data?.items ?? []).map((g) => (
+              <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
+                <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
+                <td className="mono">{g.doc_no ?? '—'}</td>
+                <td>{g.site_code ?? '—'}</td>
+                <td><span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span></td>
+                <td>{g.vehicle ?? '—'}</td>
+                <td>{g.driver ?? '—'}</td>
+              </tr>
+            ))}
+            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
+          </tbody>
+        </table>
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
@@ -681,13 +681,21 @@ function Demand() {
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
-          <StandardTable<NonNullable<typeof q.data>['items'][number]> screen="warehouse-demand" testid="wh-demand-table" rows={q.data!.items} rowId={(g) => `${g.need_unit}|${g.need_group}`} rowTestId={(g) => `wh-demand-${g.need_group}`} empty={t('wh.demand_empty')} exportName="warehouse-demand" noun="items" cols={[
-            { id: 'unit', label: t('wh.demand_unit'), w: 140, multi: true, cell: (g) => <>{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</>, text: (g) => g.need_unit },
-            { id: 'item', label: t('wh.demand_item'), w: 240, cell: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group, text: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group },
-            { id: 'needed', label: t('wh.demand_needed'), w: 110, cell: (g) => <span className="block text-end font-semibold">{g.needed}</span>, text: (g) => String(g.needed) },
-            { id: 'short', label: t('wh.demand_short'), w: 110, cell: (g) => <span className={`block text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</span>, text: (g) => String(g.short) },
-            { id: 'sites', label: t('wh.demand_sites_col'), w: 100, cell: (g) => <span className="block text-end">{g.sites}</span>, text: (g) => String(g.sites) },
-          ]} />
+          <table className="w-full text-sm" data-testid="wh-demand-table">
+            <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
+            <tbody>
+              {q.data!.items.map((g) => (
+                <tr key={`${g.need_unit}|${g.need_group}`} className="border-b border-line" data-testid={`wh-demand-${g.need_group}`}>
+                  <td className="py-1">{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</td>
+                  <td>{g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group}</td>
+                  <td className="text-end font-semibold">{g.needed}</td>
+                  <td className={`text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</td>
+                  <td className="text-end">{g.sites}</td>
+                </tr>
+              ))}
+              {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
+            </tbody>
+          </table>
         </>
       )}
     </div>
@@ -700,21 +708,20 @@ export function Warehouse() {
   const wanted = sp.get('tab');
   // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
   const movementId = sp.get('movement');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
-  const printer = usePrintAction();
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><MoreMenu items={[printer.view(`${t('wh.title')} - ${t(`wh.tab_${tab}`)}`)]} /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
+        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'stocktake' && <Stocktake />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

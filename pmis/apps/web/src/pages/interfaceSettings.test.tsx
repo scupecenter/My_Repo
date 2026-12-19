@@ -21,7 +21,7 @@ describe('Settings > Interface', () => {
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
     settings();
     expect(await screen.findByTestId('page-ui-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-section-screens-interface')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-screens-interface')).toHaveClass('sui-tab-link active');
     const preview = screen.getByTestId('ui-av-preview');
     expect(within(preview).getAllByTestId('avatar')[0]).toHaveAttribute('data-style', 'gradient');
     await u.click(screen.getByTestId('ui-av-style-geometric'));

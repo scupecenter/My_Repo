@@ -23,6 +23,34 @@ describe('Warehouse logistics depth', () => {
     await u.type(within(dlg).getByTestId('wh-rl-level'), '50');
     await fill(u, dlg, 'Keep a buffer');
     expect(await screen.findByTestId('wh-rl-flag-ANT-900')).toBeInTheDocument();
+    const draft = await screen.findByTestId('wh-rl-draft-ANT-900');
+    expect(draft).toHaveAttribute('href', expect.stringContaining('/registers/procurement?record=new&from=reorder'));
+    expect(draft).toHaveAttribute('aria-label');
+  });
+
+  it('saves a top level and shows the suggested order quantity (top level minus available)', async () => {
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-reorder'));
+    await u.click(await screen.findByTestId('wh-rl-edit-ANT-900'));
+    const dlg = await screen.findByTestId('wh-rl-dialog');
+    await u.type(within(dlg).getByTestId('wh-rl-max'), '500');
+    await fill(u, dlg, 'Keep a buffer');
+    await waitFor(() => expect(screen.getByTestId('wh-rl-max-ANT-900')).toHaveTextContent('500'));
+    await waitFor(() => expect(screen.getByTestId('wh-rl-suggest-ANT-900').textContent).not.toBe('-'));
+  });
+
+  it('pre-fills the RMA supplier from the region vendor when the item is picked (10d)', async () => {
+    await signIn('pm');
+    await api.put('/warehouse/region-vendors/2', { body: { wl_vendor: 'Cambium', reason: 'seed one vendor' } });
+    show();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-rma'));
+    await u.click(await screen.findByTestId('wh-rma-new'));
+    const dlg = await screen.findByTestId('wh-rma-dialog');
+    await u.selectOptions(within(dlg).getByTestId('wh-rma-item'), within(dlg).getByRole('option', { name: /ANT-900/ }));
+    await waitFor(() => expect(within(dlg).getByTestId('wh-rma-supplier')).toHaveValue('Cambium'));
   });
 
   it('saves a top level and shows the suggested order quantity (top level minus available)', async () => {
