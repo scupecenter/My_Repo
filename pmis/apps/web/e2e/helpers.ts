@@ -30,6 +30,13 @@ export async function stepUp(page: Page, account: DemoAccount = 'pm') {
   await expect(page.getByTestId('stepup-dialog')).toHaveCount(0);
 }
 
+/** Saves a Settings page through the sticky save bar: Save opens the review with the reason, Save again runs the page's own save. */
+export async function saveSettingsBar(page: Page, reason: string) {
+  await page.getByTestId('settings-save-bar-save').click();
+  await page.getByTestId('settings-save-bar-reason').fill(reason);
+  await page.getByTestId('settings-save-bar-save').click();
+}
+
 /** Runs `act` (which triggers a step-up), then answers the dialog. */
 export async function withStepUp(page: Page, act: () => Promise<void>, account: DemoAccount = 'pm') {
   await act();
