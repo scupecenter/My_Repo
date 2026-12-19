@@ -7,7 +7,7 @@ counter or a token-authenticated webhook). A bare session gets `insufficient_pri
 
 Migration 9487 (tighten only) closes the main-baseline gap of the definer-only audit (2026-12-09):
 
-- `link_triggers_run` (0629) and `alert_rule_notify` (0342, latest body 3031): the standard door. The real
+- `link_triggers_run` (0629) and `alert_rule_notify` (0342, latest body 8202, nine arguments): the standard door. The real
   caller signs: `JobsService` runs `link_triggers_run` through `JobRunsService.run('link_triggers', ...)`,
   which applies `jobContext` to the transaction.
 - `email_in_receive` (0901): grant-gate comment; the inbound-mail webhook has no session and authenticates
@@ -33,13 +33,16 @@ and statement with `definer_door_guard` (an invoker helper, no writes) as their 
 `check-db-grants.mjs` recognises the `-- definer-door-patch:` list; a later redefinition without a check
 flags the function again.
 
-The same migration's reader section puts the door on the 103 suspected reader SECURITY DEFINER functions,
-classified 41/23/39 by who legitimately calls them: 41 user read doors (a signed-in person or the signed
-job), 23 producer doors and 39 signed internal helpers (a signed context); a bare session is refused,
+The same migration's reader section puts the door on the 110 suspected reader SECURITY DEFINER functions,
+classified 46/23/41 by who legitimately calls them: 46 user read doors (a signed-in person or the signed
+job), 23 producer doors and 41 signed internal helpers (a signed context); a bare session is refused,
 EXECUTE is revoked from PUBLIC and `pg_temp` dropped on every patched overload.
 `outbound_event_kinds` is the one documented exception (an IMMUTABLE constant list: PUBLIC only).
 `push_due` is a producer door, so `PushService.sendDue` signs the `web_push` job context for it, exactly
-as it already did for `push_mark`. `db/sql/app_grants.sql` re-tightens all 103 readers on every
+as it already did for `push_mark`. `db/sql/app_grants.sql` re-tightens all 110 readers on every
 deployment (it runs after every `migrate deploy`): a reader body that a later redefinition left without
 the door is patched again in place, EXECUTE is revoked from PUBLIC and `pg_temp` is dropped, so a later
-redefinition cannot re-open a reader.
+redefinition cannot re-open a reader. The seven readers defined by migrations 10300 and 10600
+(`pmo_pack_versions_json`, `pmo_pack_version_json`, `pmo_pack_version_diff`, `pmo_pack_archive_json`,
+`one_click_grant_json` as user doors; the internal `pmo_pack_setting_int`/`pmo_pack_setting_bool`
+helpers as signed doors) are in the 110: 10300 and 10600 sort before 9998, so the patch reaches them.

@@ -1,5 +1,5 @@
 -- 9487_definer_doors (tighten only): the door rule on two definer functions that are granted to the application role, and a grant-gate reason on a third.
---   1. link_triggers_run (0629) and alert_rule_notify (0342, latest body 3031): a signed-in person or the signed job (via = job with a
+--   1. link_triggers_run (0629) and alert_rule_notify (0342, latest body 8202, nine arguments with p_only_users): a signed-in person or the signed job (via = job with a
 --      job_name); a bare session is refused. The real callers sign: JobsService runs link_triggers_run through JobRunsService.run ('link_triggers').
 --   2. email_in_receive (0901): grant-gate reason comment; the webhook authenticates by the sha256 token match inside the function.
 -- Bodies are patched in place on their stored text (wave6 restack: the carrier's CREATE OR REPLACE copies of the old bodies would
@@ -27,7 +27,7 @@ BEGIN
     EXECUTE def;
   END IF;
 
-  def := pg_get_functiondef('public.alert_rule_notify(uuid,text,text,integer,jsonb,jsonb,text,text)'::regprocedure);
+  def := pg_get_functiondef('public.alert_rule_notify(uuid,text,text,integer,jsonb,jsonb,text,text,uuid[])'::regprocedure);
   IF position('door rule (9487' IN def) = 0 THEN
     pos := position(E'\nBEGIN\n' IN def);
     IF pos = 0 THEN RAISE EXCEPTION 'alert_rule_notify: the BEGIN anchor was not found'; END IF;

@@ -310,8 +310,8 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- 9998 reader doors, re-tightened on every deployment: the 103 suspected reader SECURITY DEFINER functions
--- (41 user / 23 producer / 39 signed, classified in db/sql/9998_definer_doors_strix.sql) keep their door even
+-- 9998 reader doors, re-tightened on every deployment: the 110 suspected reader SECURITY DEFINER functions
+-- (46 user / 23 producer / 41 signed, classified in db/sql/9998_definer_doors_strix.sql) keep their door even
 -- if a later migration redefines one without it. app_grants.sql runs after every `migrate deploy`, so this
 -- block re-patches any reader body that lost the door (in place, on its stored text), revokes EXECUTE from
 -- PUBLIC on every reader overload and drops pg_temp from its search_path. outbound_event_kinds stays the one
@@ -377,7 +377,8 @@ BEGIN
     'pmo_alloc_skills', 'pmo_audit_log_range_hash', 'pmo_demand_row', 'pmo_demand_scores_json',
     'pmo_gate_decision_deliveries_json', 'pmo_qual_exemptions_list', 'record_lock_unlock_requests_json',
     'reports_config_errs', 'site_merge_log', 'suggestion_list', 'sv_audience', 'trust_gate', 'view_lock_list',
-    'what_if_scenarios_json'
+    'what_if_scenarios_json', 'one_click_grant_json', 'pmo_pack_archive_json',
+    'pmo_pack_version_diff', 'pmo_pack_version_json', 'pmo_pack_versions_json'
       ]),
       ('producer', ARRAY[
     'admin_override_alert_scan', 'calc_alert', 'calendar_sync_claim', 'calendar_sync_work', 'daily_digest_notify',
@@ -396,7 +397,8 @@ BEGIN
     'outbound_event_kinds', 'outbound_user_number', 'p4b_admins', 'p4b_recipients', 'password_expiry_status',
     'plc22_initiation_validate_follow_ups', 'plc22_initiation_validate_links', 'pmo_alloc_qualification_guard',
     'pmo_alloc_row_json', 'pmo_stage_gate_decision_json', 'reg_eligible_cell', 'reg_pick_user', 'scim_identity_json',
-    'ss_notify_region_move', 'stakeholder_portal_open', 'support_ticket_recipients', 'wfe_user_ref'
+    'ss_notify_region_move', 'stakeholder_portal_open', 'support_ticket_recipients', 'wfe_user_ref', 'pmo_pack_setting_bool',
+    'pmo_pack_setting_int'
       ])
     ) AS t(kind, names)
   LOOP

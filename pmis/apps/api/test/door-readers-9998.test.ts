@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
 /**
- * Reader doors (9998 reader section, Strix 2026-12-18 appendix B): the 103 suspected reader SECURITY
- * DEFINER functions, classified 41/23/39 by who legitimately calls them: user (41) a signed-in person or
- * the signed job, producer (23) and signed (39) a signed context; a bare session is refused. EXECUTE is
+ * Reader doors (9998 reader section, Strix 2026-12-18 appendix B): the 110 suspected reader SECURITY
+ * DEFINER functions, classified 46/23/41 by who legitimately calls them: user (46) a signed-in person or
+ * the signed job, producer (23) and signed (41) a signed context; a bare session is refused. EXECUTE is
  * revoked from PUBLIC and pg_temp dropped on every patched overload (outbound_event_kinds is the documented
  * immutable-constant exception: PUBLIC only). Functions whose carrier has not merged yet are absent here
  * and are patched when 9998 runs after them in a complete install.
@@ -39,6 +39,7 @@ const READER_USER = [
   "log_chain_verify_slice",
   "matrix_cell_json",
   "notif_policy_view",
+  "one_click_grant_json",
   "people_staff_assignee_json",
   "people_staff_json",
   "people_staff_visibility_json",
@@ -51,6 +52,10 @@ const READER_USER = [
   "pmo_demand_row",
   "pmo_demand_scores_json",
   "pmo_gate_decision_deliveries_json",
+  "pmo_pack_archive_json",
+  "pmo_pack_version_diff",
+  "pmo_pack_version_json",
+  "pmo_pack_versions_json",
   "pmo_qual_exemptions_list",
   "record_lock_unlock_requests_json",
   "reports_config_errs",
@@ -118,6 +123,8 @@ const READER_SIGNED = [
   "plc22_initiation_validate_links",
   "pmo_alloc_qualification_guard",
   "pmo_alloc_row_json",
+  "pmo_pack_setting_bool",
+  "pmo_pack_setting_int",
   "pmo_stage_gate_decision_json",
   "reg_eligible_cell",
   "reg_pick_user",
@@ -130,11 +137,11 @@ const READER_SIGNED = [
 const ALL = [...READER_USER, ...READER_PRODUCER, ...READER_SIGNED];
 
 describe('reader doors (9998)', () => {
-  it('classifies exactly 41 + 23 + 39 = 103 readers, no overlap', () => {
-    expect(READER_USER).toHaveLength(41);
+  it('classifies exactly 46 + 23 + 41 = 110 readers, no overlap', () => {
+    expect(READER_USER).toHaveLength(46);
     expect(READER_PRODUCER).toHaveLength(23);
-    expect(READER_SIGNED).toHaveLength(39);
-    expect(new Set(ALL).size).toBe(103);
+    expect(READER_SIGNED).toHaveLength(41);
+    expect(new Set(ALL).size).toBe(110);
   });
 
   it('every present reader carries the door, no PUBLIC EXECUTE and no pg_temp', async () => {
@@ -147,7 +154,7 @@ describe('reader doors (9998)', () => {
         [ALL],
       )
     ).rows as { proname: string; prosrc: string; cfg: string; pub: boolean }[];
-    expect(new Set(rows.map((r) => r.proname)).size).toBeGreaterThanOrEqual(72);
+    expect(new Set(rows.map((r) => r.proname)).size).toBeGreaterThanOrEqual(79);
     for (const r of rows) {
       if (r.proname !== 'outbound_event_kinds') expect(r.prosrc, r.proname).toContain('door rule (9998');
       expect(r.pub, r.proname).toBe(false);

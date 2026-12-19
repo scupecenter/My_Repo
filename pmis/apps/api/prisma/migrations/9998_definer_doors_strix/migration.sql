@@ -232,15 +232,15 @@ BEGIN
   RAISE NOTICE '9998: % definer function overload(s) patched, % already carrying the door', patched, skipped;
 END $patch$;
 
--- 9998 reader doors (append to 9998_definer_doors_strix in #3669; tighten only): the door rule on the 103
+-- 9998 reader doors (append to 9998_definer_doors_strix in #3669; tighten only): the door rule on the 110
 -- suspected reader SECURITY DEFINER functions of Appendix B of the 2026-12-18 Strix triage
--- (triage-security-definer.md), classified 41/23/39 by who legitimately calls them:
---   user     41 direct read doors: a signed-in person (app_actor), the signed job (via = job with a
+-- (triage-security-definer.md), classified 46/23/41 by who legitimately calls them:
+--   user     46 direct read doors: a signed-in person (app_actor), the signed job (via = job with a
 --            job_name) or the migration/installer session (app_ctx_legacy); a bare session is refused.
 --   producer 23 notification/due/pending producers: they run inside user, job and public transactions
 --            alike, so the proof of caller is a signed context (app_ctx, which only the API process can
 --            sign) or the migration session -- the 9998 signed tier, never a bare session.
---   signed   39 internal helpers (recipients, row builders, validators, token/identity lookups) called
+--   signed   41 internal helpers (recipients, row builders, validators, token/identity lookups) called
 --            from other doors inside a signed transaction: signed context or the migration session.
 -- Bodies are patched in place on their stored text (the 9487/9998 pattern; never rebuilt from an old copy,
 -- so a later change to a function survives and a function whose carrier has not merged yet is skipped here
@@ -250,12 +250,12 @@ END $patch$;
 -- definer_door_guard as first statement. Idempotent: a body already carrying the door is skipped.
 -- One documented exception: outbound_event_kinds() is an IMMUTABLE non-definer constant list (no table
 -- read, called from triggers and migrations); a guard call would falsify its immutability, so it only
--- loses PUBLIC and keeps the application roles. It stays counted in the signed 39.
+-- loses PUBLIC and keeps the application roles. It stays counted in the signed 41.
 -- Merge order: with/after the carriers that define these functions (9998 sorts after every migration open
 -- at triage time except 9999_site_health_card, which defines no function); a carrier that later redefines
 -- one of these functions without a door re-opens it and check-db-grants flags it again.
 -- Mirror: db/sql/9998_definer_doors_strix.sql (byte-identical to this migration, reader section included).
--- definer-door-patch: admin_override_alert_scan,approval_limit_holder,attendance_approvals,attendance_daily,attendance_distance_report,attendance_exceptions,attendance_payroll,audit_log_id_range_hash,automation_flow_action_errs,automation_flow_recipients,automation_notify_targets,automation_rule_errs,calc_alert,calc_stage_leads,calendar_sync_claim,calendar_sync_work,client_setup_existing_id,client_setup_row_errors,client_setup_verify,contractor_merge_log,daily_digest_notify,dash_sec_issues,data_match,data_quality_anomaly_notify,data_reset_user_json,data_reset_user_kept,doc_expiry_recipients,dp_row_json,dp_site_auto,entity_alias_target,guest_access_row,holder_cover_of,imp_async_pending,imp_role_resolve,imp_upload_pending,inbound_map_body,lib_cw_signatory,lib_cw_snags,lock_exception_list,lock_stale_list,lock_stats,log_activity_rows,log_audit_read,log_capability_roles,log_chain_verify_slice,mail_send_to_user,mail_to_system_admins,matrix_cell_json,matrix_people,mi_apply_pending,modules_no_grants_notify,msg_external_digest_due,msg_external_expire_due,my_day_push_due,notif_admin_users,notif_policy_view,notify_admin_ids,outbound_event_kinds,outbound_user_number,p4b_admins,p4b_recipients,password_expiry_status,people_staff_assignee_json,people_staff_json,people_staff_visibility_json,plc22_initiation_validate_follow_ups,plc22_initiation_validate_links,pmo_alloc_export,pmo_alloc_qualification_gaps,pmo_alloc_qualification_guard,pmo_alloc_row_json,pmo_alloc_simulate,pmo_alloc_simulations_json,pmo_alloc_skills,pmo_audit_log_range_hash,pmo_demand_row,pmo_demand_scores_json,pmo_gate_decision_deliveries_json,pmo_qual_exemptions_list,pmo_stage_gate_decision_json,push_due,qc_notify_level,record_lock_unlock_requests_json,reg_eligible_cell,reg_notify_admins,reg_pick_user,reports_config_errs,scim_identity_json,sec_log_session_expired,site_merge_log,sla_escalation_notify,ss_notify_region_move,stakeholder_portal_open,suggestion_list,support_ticket_recipients,sv_audience,task_due_notify,trust_gate,view_lock_list,weekly_digest_notify,wf_notify_admins,wfe_user_ref,what_if_scenarios_json
+-- definer-door-patch: admin_override_alert_scan,approval_limit_holder,attendance_approvals,attendance_daily,attendance_distance_report,attendance_exceptions,attendance_payroll,audit_log_id_range_hash,automation_flow_action_errs,automation_flow_recipients,automation_notify_targets,automation_rule_errs,calc_alert,calc_stage_leads,calendar_sync_claim,calendar_sync_work,client_setup_existing_id,client_setup_row_errors,client_setup_verify,contractor_merge_log,daily_digest_notify,dash_sec_issues,data_match,data_quality_anomaly_notify,data_reset_user_json,data_reset_user_kept,doc_expiry_recipients,dp_row_json,dp_site_auto,entity_alias_target,guest_access_row,holder_cover_of,imp_async_pending,imp_role_resolve,imp_upload_pending,inbound_map_body,lib_cw_signatory,lib_cw_snags,lock_exception_list,lock_stale_list,lock_stats,log_activity_rows,log_audit_read,log_capability_roles,log_chain_verify_slice,mail_send_to_user,mail_to_system_admins,matrix_cell_json,matrix_people,mi_apply_pending,modules_no_grants_notify,msg_external_digest_due,msg_external_expire_due,my_day_push_due,notif_admin_users,notif_policy_view,notify_admin_ids,one_click_grant_json,outbound_event_kinds,outbound_user_number,p4b_admins,p4b_recipients,password_expiry_status,people_staff_assignee_json,people_staff_json,people_staff_visibility_json,plc22_initiation_validate_follow_ups,plc22_initiation_validate_links,pmo_alloc_export,pmo_alloc_qualification_gaps,pmo_alloc_qualification_guard,pmo_alloc_row_json,pmo_alloc_simulate,pmo_alloc_simulations_json,pmo_alloc_skills,pmo_audit_log_range_hash,pmo_demand_row,pmo_demand_scores_json,pmo_gate_decision_deliveries_json,pmo_pack_archive_json,pmo_pack_setting_bool,pmo_pack_setting_int,pmo_pack_version_diff,pmo_pack_version_json,pmo_pack_versions_json,pmo_qual_exemptions_list,pmo_stage_gate_decision_json,push_due,qc_notify_level,record_lock_unlock_requests_json,reg_eligible_cell,reg_notify_admins,reg_pick_user,reports_config_errs,scim_identity_json,sec_log_session_expired,site_merge_log,sla_escalation_notify,ss_notify_region_move,stakeholder_portal_open,suggestion_list,support_ticket_recipients,sv_audience,task_due_notify,trust_gate,view_lock_list,weekly_digest_notify,wf_notify_admins,wfe_user_ref,what_if_scenarios_json
 
 -- Guard for the LANGUAGE sql functions (they cannot raise inline): same helper as the writer section above,
 -- extended with the producer kind; the signed/internal kinds keep their meaning. Not SECURITY DEFINER.
@@ -311,7 +311,8 @@ BEGIN
     'pmo_alloc_skills', 'pmo_audit_log_range_hash', 'pmo_demand_row', 'pmo_demand_scores_json',
     'pmo_gate_decision_deliveries_json', 'pmo_qual_exemptions_list', 'record_lock_unlock_requests_json',
     'reports_config_errs', 'site_merge_log', 'suggestion_list', 'sv_audience', 'trust_gate', 'view_lock_list',
-    'what_if_scenarios_json'
+    'what_if_scenarios_json', 'one_click_grant_json', 'pmo_pack_archive_json',
+    'pmo_pack_version_diff', 'pmo_pack_version_json', 'pmo_pack_versions_json'
       ]),
       ('producer', ARRAY[
     'admin_override_alert_scan', 'calc_alert', 'calendar_sync_claim', 'calendar_sync_work', 'daily_digest_notify',
@@ -330,7 +331,8 @@ BEGIN
     'outbound_event_kinds', 'outbound_user_number', 'p4b_admins', 'p4b_recipients', 'password_expiry_status',
     'plc22_initiation_validate_follow_ups', 'plc22_initiation_validate_links', 'pmo_alloc_qualification_guard',
     'pmo_alloc_row_json', 'pmo_stage_gate_decision_json', 'reg_eligible_cell', 'reg_pick_user', 'scim_identity_json',
-    'ss_notify_region_move', 'stakeholder_portal_open', 'support_ticket_recipients', 'wfe_user_ref'
+    'ss_notify_region_move', 'stakeholder_portal_open', 'support_ticket_recipients', 'wfe_user_ref', 'pmo_pack_setting_bool',
+    'pmo_pack_setting_int'
       ])
     ) AS t(kind, names)
   LOOP
