@@ -13,6 +13,7 @@ import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { HomeScreenCard } from './HomeScreenCard';
+import { Field, Switch, OptionRow } from '@/components/ui';
 import { Field, Switch } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
@@ -115,7 +116,7 @@ export function InterfaceSettings() {
         </div>
         <Switch label={t('ui.guard_enabled')} disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
+          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
             <Switch label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
           ))}
         </div>
@@ -127,10 +128,8 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.dd_note')}</p>
         </div>
         {(['warranty_end', 'equipment_next_due', 'template_tokens'] as const).map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}>
-            <input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />
-            <span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span>
-          </label>
+          <OptionRow key={k} title={t(`ui.dd_${k}_hint`)} className="items-start font-semibold" control={<input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />}
+            label={t(`ui.dd_${k}`)} hint={<span className="font-normal">{t(`ui.dd_${k}_hint`)}</span>} />
         ))}
         <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
           <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
@@ -154,10 +153,8 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.cf_note')}</p>
         </div>
         {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
-            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
-            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
-          </label>
+          <OptionRow key={k} title={t(`ui.cf_${k}_hint`)} className="items-start font-semibold" control={<input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />}
+            label={t(`ui.cf_${k}`)} hint={<span className="font-normal">{t(`ui.cf_${k}_hint`)}</span>} />
         ))}
         <FieldErr errs={errs} path="/sections/calendar_feed" />
       </section>

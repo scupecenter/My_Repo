@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OptionRow } from '@/components/ui';
 import { useMe } from '@/api/hooks';
 import { DASH_PRINT_SEED, type UiDashPrint } from '@/api/dashPrint';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
@@ -29,14 +30,8 @@ export function DashPrintSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-dpr">
       <div><h2 className="font-bold">{t('dpr.title')}</h2><p className="text-sm text-mute">{t('dpr.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-filter-header" checked={v.filter_header} onChange={(e) => setF({ ...v, filter_header: e.target.checked })} />
-        {t('dpr.filter_header')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} />
-        {t('dpr.card_csv')}
-      </label>
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="dpr-filter-header" checked={v.filter_header} onChange={(e) => setF({ ...v, filter_header: e.target.checked })} /> } label={<>{t('dpr.filter_header')}</>} />
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="dpr-card-csv" checked={v.card_csv} onChange={(e) => setF({ ...v, card_csv: e.target.checked })} /> } label={<>{t('dpr.card_csv')}</>} />
       <FieldErr errs={errs} path="/sections/dash_print/filter_header" />
       {can ? (
         <div className="flex gap-2">

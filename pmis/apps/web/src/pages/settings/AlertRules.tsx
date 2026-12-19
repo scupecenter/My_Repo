@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Switch, Field, OptionRow } from '@/components/ui';
 import { Switch, Field } from '@/components/ui';
 
 /**
@@ -163,7 +164,7 @@ export function AlertRules() {
           <div className="flex flex-wrap gap-3">
             <Field label={t('alertRules.code')}><input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></Field>
             <Field label={t('alertRules.kind')}><select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
-                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
+                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'company_doc_expiry' ? '' : e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
                 {catalogue.kinds.map((k) => <option key={k.kind} value={k.kind}>{t(`alertRules.kind_${k.kind}`)}</option>)}
               </select></Field>
             <Field label={t('alertRules.audience')}><select className="input mt-1 font-normal" data-testid="ar-audience" value={v.audience} onChange={(e) => setF({ ...v, audience: e.target.value })}>
@@ -252,8 +253,7 @@ export function AlertRules() {
               <label className="text-sm font-semibold" title={t('alertRules.snag_field_hint')}>{t('alertRules.snag_field')}
                 <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-snag-field" value={v.snag_field} onChange={(e) => setF({ ...v, snag_field: e.target.value })} /></label>
               <div className="basis-full" data-testid="ar-auto-snag-box">
-                <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}>
-                  <input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />{t('alertRules.auto_snag')}</label>
+                <OptionRow title={t('alertRules.auto_snag_hint')} className="font-semibold" control={<input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />} label={t('alertRules.auto_snag')} />
                 {v.auto_snag && (
                   <div className="mt-2 flex flex-wrap gap-3">
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_type')}

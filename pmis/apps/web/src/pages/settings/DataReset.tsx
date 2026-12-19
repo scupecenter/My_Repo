@@ -375,6 +375,7 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
       <p className="text-sm text-mute">{t('dr.scope_hint')}</p>
       <OptionRow control={ <input type="radio" name="dr-scope-mode" className="mt-1" data-testid="dr-scope-everything" checked={mode === 'everything'} onChange={() => setMode('everything')} /> } label={<> <span><span className="font-semibold">{t('dr.everything')}</span><span className="block text-mute">{t('dr.everything_hint')}</span></span> </>} />
       <OptionRow control={ <input type="radio" name="dr-scope-mode" data-testid="dr-scope-custom" checked={mode === 'custom'} onChange={() => setMode('custom')} /> } label={<> <span className="font-semibold">{t('dr.custom')}</span> </>} />
+      {mode === 'custom' && <div className="ps-6"><CategoryPicker catalogue={catalogue} chosen={chosen} setChosen={setChosen} /></div>}
       {mode === 'custom' && (
         <div className="grid gap-3 ps-6 md:grid-cols-3">
           {GROUPS.map((g) => (

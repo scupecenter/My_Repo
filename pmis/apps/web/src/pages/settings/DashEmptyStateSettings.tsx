@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OptionRow } from '@/components/ui';
 import { useMe } from '@/api/hooks';
 import { DASH_EMPTY_STATE_SEED, type UiDashEmptyState } from '@/api/dashEmptyState';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
@@ -28,14 +29,8 @@ export function DashEmptyStateSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-des">
       <div><h2 className="font-bold">{t('des.title')}</h2><p className="text-sm text-mute">{t('des.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-na-label" checked={v.na_label} onChange={(e) => setF({ ...v, na_label: e.target.checked })} />
-        {t('des.na_label')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-empty-actions" checked={v.empty_actions} onChange={(e) => setF({ ...v, empty_actions: e.target.checked })} />
-        {t('des.empty_actions')}
-      </label>
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="des-na-label" checked={v.na_label} onChange={(e) => setF({ ...v, na_label: e.target.checked })} /> } label={<>{t('des.na_label')}</>} />
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="des-empty-actions" checked={v.empty_actions} onChange={(e) => setF({ ...v, empty_actions: e.target.checked })} /> } label={<>{t('des.empty_actions')}</>} />
       <FieldErr errs={errs} path="/sections/dash_empty_state/na_label" />
       {can ? (
         <div className="flex gap-2">

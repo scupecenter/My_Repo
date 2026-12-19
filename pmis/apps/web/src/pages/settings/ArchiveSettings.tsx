@@ -41,9 +41,9 @@ export function ArchiveSettings() {
           <ol className="space-y-1">
             {d.order.map((code, i) => (
               <li key={code} className="flex items-center gap-2 text-sm" data-testid={`as-card-${code}`}>
-                <input type="checkbox" aria-label={`${t('as.show')}: ${nameOf(code)}`} data-testid={`as-show-${code}`} checked={!d.hidden.includes(code)}
-                  onChange={(e) => setDraft({ ...d, hidden: e.target.checked ? d.hidden.filter((x) => x !== code) : [...d.hidden, code] })} />
-                <span className="mono w-28">{code}</span><span className="flex-1">{nameOf(code)}</span>
+                <OptionRow className="flex-1" control={<input type="checkbox" aria-label={`${t('as.show')}: ${nameOf(code)}`} data-testid={`as-show-${code}`} checked={!d.hidden.includes(code)}
+                  onChange={(e) => setDraft({ ...d, hidden: e.target.checked ? d.hidden.filter((x) => x !== code) : [...d.hidden, code] })} />}
+                  label={<><span className="mono inline-block w-28">{code}</span>{nameOf(code)}</>} />
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('as.down')} disabled={i === d.order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
               </li>

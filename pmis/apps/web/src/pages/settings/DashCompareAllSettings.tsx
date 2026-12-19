@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OptionRow } from '@/components/ui';
 import { useMe } from '@/api/hooks';
 import { DASH_COMPARE_ALL_SEED, type UiDashCompareAll } from '@/api/dashCompareAll';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
@@ -28,14 +29,8 @@ export function DashCompareAllSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-dca">
       <div><h2 className="font-bold">{t('dca.title')}</h2><p className="text-sm text-mute">{t('dca.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-all-cards" checked={v.all_cards} onChange={(e) => setF({ ...v, all_cards: e.target.checked })} />
-        {t('dca.all_cards')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} />
-        {t('dca.remember')}
-      </label>
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="dca-all-cards" checked={v.all_cards} onChange={(e) => setF({ ...v, all_cards: e.target.checked })} /> } label={<>{t('dca.all_cards')}</>} />
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="dca-remember" checked={v.remember} onChange={(e) => setF({ ...v, remember: e.target.checked })} /> } label={<>{t('dca.remember')}</>} />
       <FieldErr errs={errs} path="/sections/dash_compare_all/all_cards" />
       {can ? (
         <div className="flex gap-2">

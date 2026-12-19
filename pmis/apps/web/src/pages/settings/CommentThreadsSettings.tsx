@@ -1,5 +1,6 @@
 import { MessagesSquare } from 'lucide-react';
 import { useState } from 'react';
+import { OptionRow } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useCommentThreadSettings, useSetCommentThreadSettings } from '@/api/x';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -33,14 +34,8 @@ export function CommentThreadsSettings() {
         <h2 className="flex items-center gap-2 font-bold"><MessagesSquare size={16} aria-hidden />{t('threads.title')}</h2>
         <p className="text-sm text-mute">{t('threads.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="threads-enabled" disabled={ro} checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
-        <span><span className="font-semibold">{t('threads.enabled')}</span><span className="block text-xs text-mute">{t('threads.enabled_note')}</span></span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="threads-notify" disabled={ro || !v.enabled} checked={v.notify_parent_author} onChange={(e) => patch({ notify_parent_author: e.target.checked })} />
-        <span><span className="font-semibold">{t('threads.notify')}</span><span className="block text-xs text-mute">{t('threads.notify_note')}</span></span>
-      </label>
+      <OptionRow className="flex items-start gap-2 text-sm" control={ <input type="checkbox" className="mt-1" data-testid="threads-enabled" disabled={ro} checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} /> } label={<><span><span className="font-semibold">{t('threads.enabled')}</span><span className="block text-xs text-mute">{t('threads.enabled_note')}</span></span></>} />
+      <OptionRow className="flex items-start gap-2 text-sm" control={ <input type="checkbox" className="mt-1" data-testid="threads-notify" disabled={ro || !v.enabled} checked={v.notify_parent_author} onChange={(e) => patch({ notify_parent_author: e.target.checked })} /> } label={<><span><span className="font-semibold">{t('threads.notify')}</span><span className="block text-xs text-mute">{t('threads.notify_note')}</span></span></>} />
       <p className="text-xs text-mute" data-testid="threads-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
       </p>
