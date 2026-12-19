@@ -54,6 +54,36 @@ export class FleetController {
     return this.fleet.escalateTrip(auth, body);
   }
 
+  /** PMO assignment in the system (12431): PMO chooses the executor, the executor drafts, PMO issues/uploads and closes. */
+  @Get('field-trips/assignment/:id')
+  pmoAssignment(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignment(auth, id);
+  }
+
+  @Post('field-trips/assignment/:id/choose-executor')
+  @HttpCode(200)
+  pmoAssignmentChoose(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.fleet.pmoAssignmentChoose(auth, id, body);
+  }
+
+  @Post('field-trips/assignment/:id/draft')
+  @HttpCode(200)
+  pmoAssignmentDraft(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.fleet.pmoAssignmentDraft(auth, id, body);
+  }
+
+  @Post('field-trips/assignment/:id/issue')
+  @HttpCode(200)
+  pmoAssignmentIssue(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignmentIssue(auth, id);
+  }
+
+  @Post('field-trips/assignment/:id/close')
+  @HttpCode(200)
+  pmoAssignmentClose(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.fleet.pmoAssignmentClose(auth, id);
+  }
+
   @Get('registers/procurement/records/:id/readiness')
   readiness(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.fleet.readiness(auth, id);

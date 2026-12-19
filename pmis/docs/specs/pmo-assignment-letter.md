@@ -1,0 +1,21 @@
+# PMO assignment in the system, print-only letter (12431)
+
+Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item in carrier #3039).
+
+- The assignment request reaches PMO as a Site Requests record (`request_kind = assignment_letter`, 0825).
+- PMO chooses the executor from its agreed positions only: settings `pmo.assignment.settings`
+  (`executor_position_codes`, default PMO Coordinator / PMO Analyst / Project Support;
+  `issuer_position_codes`, default PMO Manager). Activation only: an admin edits the settings
+  in the Settings registry and assigns the positions; no code after that.
+- The chosen executor drafts the assignment inside the system (`drafting` -> `ready`); anyone
+  else is refused in the database door, not only on the screen.
+- PMO alone issues and uploads the assignment in the system (`issued`), the signed copy lands
+  in the existing `assignment_letter` slot (`uploaded`, when `require_uploaded_copy` is on),
+  and PMO alone closes the request (`closed`). Every transition is audited and notified
+  centrally (`register_assigned`, `trip_letter_issued`).
+- The printed letter is a print-only copy of the issued system record; there is no parallel
+  paper path. The assignment fields change only through the doors (guard trigger).
+- Doors: `GET/POST /field-trips/assignment/{id}` (+ `choose-executor`, `draft`, `issue`,
+  `close`); web panel `PmoAssignmentPanel` in the field-trip section; EN/AR `pmoAssignment.*`.
+- Tests: `apps/api/test/pmo-assignment-letter.test.ts` (settings/fields/doors, choose/draft/
+  issue/upload/close, refusals for non-issuer, non-agreed executor and non-chosen drafter).

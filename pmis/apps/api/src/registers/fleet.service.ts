@@ -131,6 +131,39 @@ export class FleetService {
       SELECT fleet_pmo_report(${from ?? null}::date, ${to ?? null}::date) AS r`);
   }
 
+  /** GET /field-trips/assignment/{id} : the PMO assignment state, settings and eligible executors (12431). */
+  async pmoAssignment(auth: AuthContext, id: string): Promise<unknown> {
+    if (!z.string().uuid().safeParse(id).success)
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_json(${id}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/choose-executor : PMO chooses the executor from its agreed positions (12431). */
+  async pmoAssignmentChoose(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    const body = parse(z.object({ executor_user_id: z.string().uuid(), position_code: z.string().min(1).max(64) }).strict(), raw);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_choose_executor(${id}::uuid, ${body.executor_user_id}::uuid, ${body.position_code}::text) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/draft : the chosen executor drafts inside the system (12431). */
+  async pmoAssignmentDraft(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    const body = parse(z.object({ draft_text: z.string().min(1).max(10000) }).strict(), raw);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT pmo_assignment_save_draft(${id}::uuid, ${body.draft_text}::text) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/issue : PMO issues and uploads the assignment in the system (12431). Step-up. */
+  async pmoAssignmentIssue(auth: AuthContext, id: string): Promise<unknown> {
+    await this.stepUp.require(auth);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_issue(${id}::uuid) AS r`);
+  }
+
+  /** POST /field-trips/assignment/{id}/close : PMO closes the request after issue and the uploaded copy (12431). Step-up. */
+  async pmoAssignmentClose(auth: AuthContext, id: string): Promise<unknown> {
+    await this.stepUp.require(auth);
+    return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_close(${id}::uuid) AS r`);
+  }
+
   /** GET /registers/procurement/records/{id}/readiness : the derived readiness of the assignment, with the bookings and advances it waits for. */
   async readiness(auth: AuthContext, id: string): Promise<unknown> {
     const rec = await this.registers.get(auth, 'procurement', id);

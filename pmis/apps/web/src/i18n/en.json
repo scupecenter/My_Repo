@@ -1447,12 +1447,12 @@
     "from": "From",
     "to": "To",
     "reason": "Visit reason",
-    "body": "The engineers named above are assigned to visit the site above in the shown period for the shown reason. Fill the rest by hand, sign the letter, then scan it and upload it into the Assignment letter slot of the trip's booking in the Car Dispatcher.",
+    "body": "The engineers named above are assigned to visit the site above in the shown period for the shown reason. The assignment is issued by PMO inside the system; this printed letter is a copy only.",
     "company": "Company (short name)",
     "supervisor": "Supervising engineer",
     "issue_date": "Issue date",
     "signature": "Signature and stamp",
-    "footer": "This page is a template: print it, fill it by hand, sign it and scan it back."
+    "footer": "Print-only copy: the issued assignment in the system is the original; PMO uploads the signed copy in the system and closes the request."
   },
   "dhs": {
     "change_days": "Recent changes window (days)",
@@ -20285,5 +20285,28 @@
     "landscape": "Landscape",
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
+  },
+  "pmoAssignment": {
+    "title": "PMO assignment",
+    "executor": "Executor (agreed PMO position)",
+    "executor_pick": "PMO chooses the executor",
+    "choose": "Choose executor",
+    "chosen": "Executor chosen by PMO",
+    "draft": "Assignment draft (in the system)",
+    "save_draft": "Save draft",
+    "draft_saved": "Draft saved in the system",
+    "issue": "Issue and upload in the system",
+    "issued": "Assignment issued by PMO in the system",
+    "close": "Close request",
+    "closed": "Request closed by PMO",
+    "print_only": "The printed letter is a copy only; the issued assignment in the system is the original.",
+    "issued_at": "issued {{at}}",
+    "closed_at": "closed {{at}}",
+    "state_requested": "Waiting for PMO to choose the executor",
+    "state_drafting": "With the chosen executor for drafting",
+    "state_ready": "Draft ready for PMO to issue",
+    "state_issued": "Issued by PMO in the system",
+    "state_uploaded": "Signed copy uploaded in the system",
+    "state_closed": "Closed by PMO"
   }
 }

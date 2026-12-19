@@ -46,7 +46,7 @@ export type TripRequest = {
   note?: string | null;
 };
 export type TripReason = 'installation' | 'handover' | 'inspection' | 'warranty' | 'surprise' | 'theft' | 'other';
-export type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; existing: { kind: string; engineer: string }[] };
+export type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; site_requests?: { record_id: string; engineer: string; request_kind: string }[]; existing: { kind: string; engineer: string }[] };
 export type TripOpenItem = { kind: 'advance' | 'booking'; entity_id: string; label: string; state: string; amount: number | null };
 
 export const useRequestTrip = () => {
@@ -105,3 +105,37 @@ export const useFleetPmoReport = (q: { from?: string; to?: string } = {}) =>
     queryKey: ['fleet-pmo-report', q],
     queryFn: () => api.get<FleetPmoReport>('/fleet/pmo-report', { query: { ...q } }),
   });
+
+/** PMO assignment in the system (12431): PMO chooses the executor from its agreed positions,
+ * the chosen executor drafts here, PMO issues/uploads in the system and closes the request.
+ * The printed letter is a copy of the issued system record only. */
+export type PmoAssignmentState = 'requested' | 'drafting' | 'ready' | 'issued' | 'uploaded' | 'closed';
+export type PmoAssignment = {
+  record_id: string; entity_id: string; state: PmoAssignmentState;
+  executor_user_id: string | null; executor_position: string | null; draft_text: string | null;
+  issued_by_user_id: string | null; issued_at: string | null; uploaded_at: string | null;
+  closed_by_user_id: string | null; closed_at: string | null;
+  settings: { enabled: boolean; executor_position_codes: string[]; issuer_position_codes: string[];
+    require_uploaded_copy: boolean; print_only_letter: boolean };
+  eligible_executors: { user_id: string; display_name: string; position_code: string }[];
+};
+export const usePmoAssignment = (recordId: string | null) =>
+  useQuery({
+    queryKey: ['pmo-assignment', recordId], enabled: !!recordId,
+    queryFn: () => api.get<PmoAssignment>(`/field-trips/assignment/${recordId}`),
+  });
+const usePmoAssignmentAction = <B,>(recordId: string, action: string) => {
+  const qc = useQueryClient();
+  return useMutation<PmoAssignment, ApiError, B>({
+    mutationFn: (body) => api.post(`/field-trips/assignment/${recordId}/${action}`, { body: body ?? {} }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['pmo-assignment', recordId] }),
+  });
+};
+export const usePmoAssignmentChoose = (recordId: string) =>
+  usePmoAssignmentAction<{ executor_user_id: string; position_code: string }>(recordId, 'choose-executor');
+export const usePmoAssignmentDraft = (recordId: string) =>
+  usePmoAssignmentAction<{ draft_text: string }>(recordId, 'draft');
+export const usePmoAssignmentIssue = (recordId: string) =>
+  usePmoAssignmentAction<undefined>(recordId, 'issue');
+export const usePmoAssignmentClose = (recordId: string) =>
+  usePmoAssignmentAction<undefined>(recordId, 'close');

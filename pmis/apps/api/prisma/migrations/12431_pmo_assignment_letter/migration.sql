@@ -1,0 +1,293 @@
+-- 12431_pmo_assignment_letter: the PMO assignment inside the system (Ahmed, 2026-12-19).
+-- The request reaches PMO as a Site Requests record (0825, request_kind assignment_letter). PMO chooses the
+-- executor from its agreed positions (settings), the executor drafts inside the system, PMO
+-- issues and uploads the assignment in the system and closes the request. The printed letter
+-- is a print-only copy of the issued system record; there is no parallel paper path: the
+-- signed copy, when the settings require it, is uploaded into the existing assignment_letter
+-- slot and only then may PMO close. Additive and safe to repeat.
+-- Mirror: apps/api/prisma/migrations/12431_pmo_assignment_letter/migration.sql
+
+-- 1. Settings: activation only. An admin chooses the agreed executor positions and the issuer
+--    positions and switches the requirement for the uploaded signed copy; no code after this.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('pmo.assignment.settings',
+  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true}'::jsonb,
+  'PMO assignment in the system: PMO chooses the executor from the agreed executor positions, the executor drafts in the system, PMO issues/uploads and closes; the letter is print-only (12431).',
+  now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.assignment.settings', 'pmo', 'object',
+   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true}'::jsonb,
+   'admin_save_setting', '/settings/registry',
+   'PMO assignment: agreed executor positions, issuer positions, uploaded-copy requirement; letter print-only (12431).',
+   'settings registry PMO assignment (12431)', now(), ARRAY['global'],
+   '{"required_keys":["version","enabled","executor_position_codes","issuer_position_codes","require_uploaded_copy","print_only_letter"]}'::jsonb,
+   '{"control":"json","section":"pmo","label_en":"PMO assignment","label_ar":"تكليف مكتب إدارة المشاريع","order":102}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- 2. Fields on the Site Requests assignment record (shown by the existing register screens; written only by the doors below).
+INSERT INTO public.register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
+  ('permits_hse', 'assignment_state', 'Assignment state', 'حالة التكليف', 'text', false, false, true, NULL, true, 'Assignment', 400, NULL),
+  ('permits_hse', 'assignment_executor_user_id', 'Assignment executor (PMO)', 'منفذ التكليف (مكتب إدارة المشاريع)', 'user', false, false, true, NULL, true, 'Assignment', 410, NULL),
+  ('permits_hse', 'assignment_executor_position', 'Executor position', 'منصب المنفذ', 'text', false, false, true, NULL, false, 'Assignment', 420, NULL),
+  ('permits_hse', 'assignment_draft_text', 'Assignment draft (in system)', 'مسودة التكليف (داخل النظام)', 'text', false, false, true, NULL, false, 'Assignment', 430, NULL),
+  ('permits_hse', 'assignment_issued_by_user_id', 'Issued by (PMO)', 'أصدره (مكتب إدارة المشاريع)', 'user', false, false, true, NULL, true, 'Assignment', 440, NULL),
+  ('permits_hse', 'assignment_issued_at', 'Issued at', 'تاريخ الإصدار', 'text', false, false, true, NULL, true, 'Assignment', 450, NULL),
+  ('permits_hse', 'assignment_uploaded_at', 'Signed copy uploaded at', 'تاريخ رفع النسخة الموقعة', 'text', false, false, true, NULL, false, 'Assignment', 460, NULL),
+  ('permits_hse', 'assignment_closed_by_user_id', 'Closed by (PMO)', 'أغلقه (مكتب إدارة المشاريع)', 'user', false, false, true, NULL, true, 'Assignment', 470, NULL),
+  ('permits_hse', 'assignment_closed_at', 'Closed at', 'تاريخ الإغلاق', 'text', false, false, true, NULL, true, 'Assignment', 480, NULL)
+ON CONFLICT (register_key, code) DO UPDATE
+SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar, field_type = EXCLUDED.field_type,
+    derived = EXCLUDED.derived, in_list = EXCLUDED.in_list, section = EXCLUDED.section,
+    sort_order = EXCLUDED.sort_order;
+
+-- 3. Helpers: settings, positions, the assignment record row, one audited data write through the door.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_settings() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object(
+    'version', 0, 'enabled', true,
+    'executor_position_codes', jsonb_build_array('PMO_COORDINATOR','PMO_ANALYST','PROJ_SUPPORT'),
+    'issuer_position_codes', jsonb_build_array('PMO_MANAGER'),
+    'require_uploaded_copy', true, 'print_only_letter', true)
+    || coalesce((SELECT value FROM public.settings WHERE key = 'pmo.assignment.settings'), '{}'::jsonb)
+$$;
+
+CREATE OR REPLACE FUNCTION public.pmo_position_codes(p_user uuid) RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(array_agg(DISTINCT r.code), ARRAY[]::text[])
+  FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id AND r.is_active
+  JOIN public.users u ON u.id = a.user_id AND u.deleted_at IS NULL
+  WHERE a.user_id = p_user AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+$$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_require(p_kind text) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); cfg jsonb := public.pmo_assignment_settings(); codes text[];
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'pmo assignment: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The PMO assignment is switched off in the settings.'));
+  END IF;
+  SELECT array_agg(x) INTO codes FROM jsonb_array_elements_text(cfg -> (p_kind || '_position_codes')) x;
+  IF NOT (public.pmo_position_codes(actor) && coalesce(codes, ARRAY[]::text[])) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      CASE WHEN p_kind = 'issuer'
+        THEN 'Only PMO, from its agreed issuer positions, issues, uploads and closes the assignment.'
+        ELSE 'Only the executor PMO chose, from its agreed positions, drafts the assignment.' END));
+  END IF;
+  RETURN actor;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_booking(p_record uuid) RETURNS public.register_records
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.register_records
+  WHERE (id = p_record OR entity_id = p_record) AND register_key = 'permits_hse'
+    AND data ->> 'request_kind' = 'assignment_letter'
+  ORDER BY is_current DESC, version_no DESC LIMIT 1;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The assignment request does not exist.'));
+  END IF;
+  RETURN r;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_write(p_record uuid, p_patch jsonb, p_action text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE; nd jsonb;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  PERFORM set_config('pmo.assignment_door', '1', true);
+  nd := coalesce(r.data, '{}'::jsonb) || p_patch;
+  UPDATE public.register_records SET data = nd, updated_at = now() WHERE id = r.id;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, site_id, region_id, before, after, reason, actor_id)
+  VALUES (p_action, 'register_record', r.id::text, r.site_id, r.region_id, r.data, nd,
+          'PMO assignment in the system (12431).', public.app_actor());
+  RETURN public.pmo_assignment_json(r.id);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_json(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r public.register_records%ROWTYPE; cfg jsonb := public.pmo_assignment_settings();
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  RETURN jsonb_build_object(
+    'record_id', r.id, 'entity_id', r.entity_id,
+    'state', coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested'),
+    'executor_user_id', nullif(r.data ->> 'assignment_executor_user_id', ''),
+    'executor_position', nullif(r.data ->> 'assignment_executor_position', ''),
+    'draft_text', nullif(r.data ->> 'assignment_draft_text', ''),
+    'issued_by_user_id', nullif(r.data ->> 'assignment_issued_by_user_id', ''),
+    'issued_at', nullif(r.data ->> 'assignment_issued_at', ''),
+    'uploaded_at', nullif(r.data ->> 'assignment_uploaded_at', ''),
+    'closed_by_user_id', nullif(r.data ->> 'assignment_closed_by_user_id', ''),
+    'closed_at', nullif(r.data ->> 'assignment_closed_at', ''),
+    'settings', cfg,
+    'eligible_executors', coalesce((
+      SELECT jsonb_agg(jsonb_build_object('user_id', u.id, 'display_name', u.display_name, 'position_code', x.code)
+                       ORDER BY u.display_name, x.code)
+      FROM (SELECT DISTINCT a.user_id, r2.code
+            FROM public.user_role_assignments a
+            JOIN public.roles r2 ON r2.id = a.role_id AND r2.is_active
+            WHERE r2.code IN (SELECT jsonb_array_elements_text(cfg -> 'executor_position_codes'))
+              AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) x
+      JOIN public.users u ON u.id = x.user_id AND u.deleted_at IS NULL), '[]'::jsonb));
+END $$;
+
+-- 4. The doors. PMO chooses the executor; the chosen executor drafts; PMO issues/uploads in
+--    the system; PMO closes. Nobody else, server- and database-side.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_choose_executor(p_record uuid, p_executor uuid, p_position text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.pmo_assignment_require('issuer'); cfg jsonb := public.pmo_assignment_settings();
+        r public.register_records%ROWTYPE; out jsonb;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  IF coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested') NOT IN ('requested', 'drafting') THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The executor is chosen before the assignment is issued.'));
+  END IF;
+  IF p_position IS NULL OR NOT (cfg -> 'executor_position_codes' @> to_jsonb(p_position))
+     OR NOT (p_position = ANY (public.pmo_position_codes(p_executor))) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/executor_user_id', 'invalid',
+      'PMO chooses the executor from its agreed positions in the settings.')));
+  END IF;
+  out := public.pmo_assignment_write(r.id, jsonb_build_object(
+    'assignment_state', 'drafting', 'assignment_executor_user_id', p_executor::text,
+    'assignment_executor_position', p_position, 'assignment_chosen_by_user_id', actor::text,
+    'assignment_chosen_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'pmo_assignment_choose_executor');
+  PERFORM public.reg_notify(p_executor, 'register_assigned',
+    'PMO chose you to draft the assignment in the system', public.reg_label(r.id), r.id);
+  RETURN out;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_save_draft(p_record uuid, p_draft text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.pmo_assignment_require('executor'); r public.register_records%ROWTYPE;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  IF nullif(r.data ->> 'assignment_executor_user_id', '')::uuid IS DISTINCT FROM actor THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the executor PMO chose drafts this assignment.'));
+  END IF;
+  IF coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested') NOT IN ('drafting', 'ready') THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The draft is written before PMO issues the assignment.'));
+  END IF;
+  IF p_draft IS NULL OR char_length(btrim(p_draft)) NOT BETWEEN 1 AND 10000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/draft_text', 'invalid', 'Write the assignment draft in the system (1 to 10000 characters).')));
+  END IF;
+  RETURN public.pmo_assignment_write(r.id, jsonb_build_object(
+    'assignment_state', 'ready', 'assignment_draft_text', btrim(p_draft),
+    'assignment_draft_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'pmo_assignment_save_draft');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_issue(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.pmo_assignment_require('issuer'); r public.register_records%ROWTYPE;
+        out jsonb; eng uuid; req uuid;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  IF coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested') <> 'ready'
+     OR nullif(btrim(coalesce(r.data ->> 'assignment_draft_text', '')), '') IS NULL THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'PMO issues the assignment after the chosen executor drafts it in the system.'));
+  END IF;
+  out := public.pmo_assignment_write(r.id, jsonb_build_object(
+    'assignment_state', 'issued', 'assignment_issued_by_user_id', actor::text,
+    'assignment_issued_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'pmo_assignment_issue');
+  eng := nullif(r.data ->> 'engineer_user_id', '')::uuid; req := r.created_by;
+  IF eng IS NOT NULL THEN PERFORM public.reg_notify(eng, 'trip_letter_issued',
+    'PMO issued your assignment in the system: open it; the printed letter is a copy only', public.reg_label(r.id), r.id); END IF;
+  IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_letter_issued',
+    'PMO issued the assignment in the system', public.reg_label(r.id), r.id); END IF;
+  RETURN out;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_assignment_close(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.pmo_assignment_require('issuer'); cfg jsonb := public.pmo_assignment_settings();
+        r public.register_records%ROWTYPE; st text;
+BEGIN
+  r := public.pmo_assignment_booking(p_record);
+  st := coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested');
+  IF st NOT IN ('issued', 'uploaded') THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'PMO closes the request only after issuing the assignment in the system.'));
+  END IF;
+  IF coalesce((cfg ->> 'require_uploaded_copy')::boolean, true)
+     AND nullif(r.data ->> 'assignment_uploaded_at', '') IS NULL THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail',
+      'Upload the signed copy into the assignment letter slot in the system before PMO closes the request.'));
+  END IF;
+  RETURN public.pmo_assignment_write(r.id, jsonb_build_object(
+    'assignment_state', 'closed', 'assignment_closed_by_user_id', actor::text,
+    'assignment_closed_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
+    'pmo_assignment_close');
+END $$;
+
+-- 5. The uploaded signed copy lands in the existing slot: stamp it on the assignment so PMO
+--    can close. The system record stays the original; the upload is its signed copy.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_uploaded() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE sl public.document_slots%ROWTYPE; r public.register_records%ROWTYPE;
+BEGIN
+  IF public.app_is_seeding() OR NEW.is_current IS NOT TRUE THEN RETURN NULL; END IF;
+  SELECT * INTO sl FROM public.document_slots WHERE id = NEW.slot_id;
+  IF NOT FOUND OR sl.register_entity_id IS NULL THEN RETURN NULL; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.document_types dt WHERE dt.id = sl.doc_type_id AND dt.code = 'assignment_letter') THEN RETURN NULL; END IF;
+  SELECT * INTO r FROM public.register_records x
+  WHERE x.entity_id = sl.register_entity_id AND x.register_key = 'permits_hse'
+    AND x.data ->> 'request_kind' = 'assignment_letter'
+  ORDER BY x.is_current DESC, x.version_no DESC LIMIT 1;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF coalesce(nullif(r.data ->> 'assignment_state', ''), 'requested') IN ('issued', 'uploaded') THEN
+    PERFORM set_config('pmo.assignment_door', '1', true);
+    UPDATE public.register_records
+    SET data = data || jsonb_build_object('assignment_state', 'uploaded',
+          'assignment_uploaded_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+          'assignment_uploaded_by_user_id', public.app_actor()::text),
+        updated_at = now()
+    WHERE id = r.id;
+  END IF;
+  RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS z_pmo_assignment_uploaded ON public.document_files;
+CREATE TRIGGER z_pmo_assignment_uploaded AFTER INSERT ON public.document_files
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_assignment_uploaded();
+
+-- 6. Guard: the assignment fields change only through the doors above, never by a direct edit.
+CREATE OR REPLACE FUNCTION public.pmo_assignment_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE k text;
+BEGIN
+  IF public.app_is_seeding() OR current_setting('pmo.assignment_door', true) = '1' THEN RETURN NEW; END IF;
+  FOREACH k IN ARRAY ARRAY['assignment_state','assignment_executor_user_id','assignment_executor_position',
+    'assignment_draft_text','assignment_issued_by_user_id','assignment_issued_at','assignment_uploaded_at',
+    'assignment_closed_by_user_id','assignment_closed_at'] LOOP
+    IF (OLD.data -> k) IS DISTINCT FROM (NEW.data -> k) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+        'The PMO assignment changes only through its doors: PMO chooses the executor, the executor drafts, PMO issues/uploads and closes.'));
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS a_pmo_assignment_guard ON public.register_records;
+CREATE TRIGGER a_pmo_assignment_guard BEFORE UPDATE OF data ON public.register_records
+  FOR EACH ROW WHEN (NEW.register_key = 'permits_hse' AND NEW.data ->> 'request_kind' = 'assignment_letter')
+  EXECUTE FUNCTION public.pmo_assignment_guard();
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_assignment_settings()','pmo_assignment_json(uuid)',
+    'pmo_assignment_choose_executor(uuid, uuid, text)','pmo_assignment_save_draft(uuid, text)',
+    'pmo_assignment_issue(uuid)','pmo_assignment_close(uuid)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
