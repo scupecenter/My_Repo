@@ -55,7 +55,7 @@ const asUser = async <T,>(userId: string, fn: () => Promise<T>): Promise<T> => {
 const register = (userId: string, perspective: string, project: string | null, search: string | null = null) =>
   asUser(userId, async () => {
     const r = await db.query(`SELECT public.pmo_benefits_register($1, $2, $3) AS r`, [perspective, project, search]);
-    return r.rows[0].r as { rows: { data: Record<string, unknown> }[]; total: number; totals: { target_value: string } };
+    return r.rows[0].r as { rows: { data: Record<string, unknown> }[]; total: number; totals: { target_value: string; realized_value: string; variance_value: string; due_measurements: number } };
   });
 
 beforeAll(async () => {
@@ -78,19 +78,19 @@ beforeAll(async () => {
     )).rows[0].id as string;
   siteA = await mkSite("A", projectA);
   siteB = await mkSite("B", projectB);
-  const mkBenefit = async (site: string, project: string, code: string, target: number) => {
+  const mkBenefit = async (site: string, project: string, code: string, target: number, realized = 0, nextReview = "2999-01-01") => {
     await db.query(
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, true, 'approved', $2::jsonb)`,
       [site, JSON.stringify({
         benefit_code: code, title: `Benefit ${code}`, category: "Operational",
-        business_owner: memberA, target_value: target, target_date: "2027-06-30", status: "Planned",
+        business_owner: memberA, target_value: target, realized_value: realized, target_date: "2027-06-30", status: "Planned", next_review_date: nextReview,
         ...linkage(project, memberA),
       })],
     );
   };
-  await mkBenefit(siteA, projectA, `BEN-A-${TAG}`, 100);
-  await mkBenefit(siteB, projectB, `BEN-B-${TAG}`, 700);
+  await mkBenefit(siteA, projectA, `BEN-A-${TAG}`, 100, 40, "2020-01-01"); // measurement due
+  await mkBenefit(siteB, projectB, `BEN-B-${TAG}`, 700, 700);
   const prev = await db.query(`SELECT value FROM settings WHERE key = 'multi_project.config'`);
   before = { value: prev.rows[0]?.value ?? null, had: prev.rowCount === 1 };
 });
@@ -164,12 +164,18 @@ it("conditional source: direct with a formal request and fake plan item are refu
     const a = await register(memberA, "project", projectA);
     expect(a.rows.map((r) => r.data.benefit_code)).toEqual([`BEN-A-${TAG}`]);
     expect(Number(a.totals.target_value)).toBe(100);
+    expect(Number(a.totals.realized_value)).toBe(40);
+    expect(Number(a.totals.variance_value)).toBe(-60);
+    expect(a.totals.due_measurements).toBe(1);
     const searchB = await register(memberA, "project", projectA, `BEN-B-${TAG}`);
     expect(searchB.total).toBe(0);
     await expect(register(memberA, "project", projectB)).rejects.toThrow();
     const pmo = await register(adminId, "pmo", null, TAG);
     expect(pmo.rows.map((r) => r.data.benefit_code).sort()).toEqual([`BEN-A-${TAG}`, `BEN-B-${TAG}`]);
     expect(Number(pmo.totals.target_value)).toBe(800);
+    expect(Number(pmo.totals.realized_value)).toBe(740);
+    expect(Number(pmo.totals.variance_value)).toBe(-60);
+    expect(pmo.totals.due_measurements).toBe(1);
     const pmoA = await register(memberA, "pmo", null, TAG);
     expect(pmoA.rows.map((r) => r.data.benefit_code)).toEqual([`BEN-A-${TAG}`]);
   });
@@ -188,6 +194,27 @@ it("conditional source: direct with a formal request and fake plan item are refu
       expect(seen).toEqual([`BEN-A-${TAG}`]);
     } finally {
       await writeConfig(before.had ? (before.value as Record<string, unknown>) : null);
+    }
+  });
+
+  it("a review row never double-counts realized value in the totals", async () => {
+    const ben = (await db.query(
+      `SELECT entity_id FROM register_records WHERE register_key = 'benefits_realization'
+        AND data->>'benefit_code' = $1`, [`BEN-A-${TAG}`])).rows[0].entity_id as string;
+    const rev = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefit_reviews', $1, 1, false, true, 'approved', $2::jsonb) RETURNING id`,
+      [siteA, JSON.stringify({
+        benefit_id: ben, review_date: "2026-12-01", reviewer: memberA, review_outcome: "OnTrack",
+        realized_value: 999, next_review_date: "2999-01-01", ...linkage(projectA, memberA),
+      })])).rows[0].id as string;
+    try {
+      const a = await register(memberA, "project", projectA);
+      expect(Number(a.totals.realized_value)).toBe(40);
+      expect(Number(a.totals.variance_value)).toBe(-60);
+      expect(a.totals.due_measurements).toBe(1);
+    } finally {
+      await db.query(`DELETE FROM register_records WHERE id = $1`, [rev]);
     }
   });
 

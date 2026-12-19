@@ -6,6 +6,8 @@
 -- the database guard the moment it leaves entry without the full linkage (blank counts as missing).
 -- Project perspective is enforced, not declared: a restrictive RLS policy closes the site-less leak for
 -- these two registers, and pmo_benefits_register() filters rows, search and totals from one set.
+-- Totals are benefits-only (a review never double-counts realized value) and carry the variance
+-- (realized - target) plus the count of benefits whose next measurement is due, from that same set.
 -- Mirror: pmis/db/sql/12636_pmo_unification_benefits.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -175,7 +177,7 @@ CREATE POLICY pmo_benefits_project_isolation ON public.register_records AS RESTR
 CREATE OR REPLACE FUNCTION public.pmo_benefits_register(p_perspective text, p_project_id uuid DEFAULT NULL, p_search text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE rows_json jsonb; total int; target_sum numeric; realized_sum numeric;
+DECLARE rows_json jsonb; total int; target_sum numeric; realized_sum numeric; due_count int;
 BEGIN
   IF p_perspective NOT IN ('pmo','project') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'perspective must be pmo or project.'));
@@ -211,13 +213,19 @@ BEGIN
            'site_id', site_id, 'project_id', project_id, 'state', state, 'data', data)
            ORDER BY register_key, entity_id), '[]'::jsonb),
          count(*)::int,
-         coalesce(sum(nullif(data ->> 'target_value','')::numeric), 0),
-         coalesce(sum(nullif(data ->> 'realized_value','')::numeric), 0)
-    INTO rows_json, total, target_sum, realized_sum
+         coalesce(sum(nullif(data ->> 'target_value','')::numeric)
+                    FILTER (WHERE register_key = 'benefits_realization'), 0),
+         coalesce(sum(nullif(data ->> 'realized_value','')::numeric)
+                    FILTER (WHERE register_key = 'benefits_realization'), 0),
+         count(*) FILTER (WHERE register_key = 'benefits_realization'
+                    AND coalesce(data ->> 'next_review_date','') ~ '^\d{4}-\d{2}-\d{2}$'
+                    AND (data ->> 'next_review_date') <= to_char(CURRENT_DATE, 'YYYY-MM-DD'))::int
+    INTO rows_json, total, target_sum, realized_sum, due_count
   FROM filtered;
   RETURN jsonb_build_object('perspective', p_perspective, 'project_id', p_project_id,
     'rows', rows_json, 'total', total,
-    'totals', jsonb_build_object('target_value', target_sum, 'realized_value', realized_sum));
+    'totals', jsonb_build_object('target_value', target_sum, 'realized_value', realized_sum,
+      'variance_value', realized_sum - target_sum, 'due_measurements', due_count));
 END $$;
 
 DO $$ DECLARE f text;
