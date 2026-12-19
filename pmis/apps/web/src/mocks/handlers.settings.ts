@@ -4667,10 +4667,57 @@ export const settingsHandlers = [
   http.get(`${B}/settings/trust-policy`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({
-      policy: { requirement: 'optional', min_assurance: 1, source: 'default' },
+      policy: { requirement: 'optional', assurance: 1, source: 'global' },
       events: [{ event_type: 'signed', notification_kind: 'trust_signed', mandatory: false }, { event_type: 'revoked', notification_kind: 'trust_revoked', mandatory: true }],
       key_purposes: [{ purpose: 'document_signoff', owner_module: 'documents', status: 'active' }],
+      activation: { version: 0, enabled: false, verify_public: false, evidence_retention_days: 3650, anchor_period_days: 1, exception_max_days: 30 },
+      exceptions: [],
     });
+  }),
+  http.put(`${B}/settings/trust-policy`, async () => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ requirement: 'optional', assurance: 1, source: 'global' });
+  }),
+  http.post(`${B}/settings/trust-policy/exceptions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ action?: string; exception_id?: string; kind?: string; doc_ref?: string; scope?: Record<string, unknown> }>(request);
+    if (b.action === 'approve' || b.action === 'reject') {
+      return HttpResponse.json({ id: b.exception_id, kind: 'exception', status: b.action === 'approve' ? 'active' : 'rejected', visible: true });
+    }
+    if (!b.doc_ref && !Object.values(b.scope ?? {}).some((v) => v)) return fields({ path: '/scope', code: 'invalid' });
+    return HttpResponse.json({ id: crypto.randomUUID(), kind: b.kind ?? 'exception', status: 'pending', visible: true }, { status: 201 });
+  }),
+  http.put(`${B}/settings/trust-activation`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<Record<string, unknown>>(request);
+    return HttpResponse.json({ activation: { version: 1, enabled: b.enabled === true, verify_public: b.verify_public === true, evidence_retention_days: b.evidence_retention_days ?? 3650, anchor_period_days: b.anchor_period_days ?? 1, exception_max_days: b.exception_max_days ?? 30 } });
+  }),
+  http.post(`${B}/settings/trust-activation/test`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, checks: { chain: true, activated: false, policy_resolved: true }, tested_at: new Date().toISOString() });
+  }),
+  http.post(`${B}/settings/trust-activation/wipe`, () => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ activation: { version: 2, enabled: false }, wiped: true, deactivated: true });
+  }),
+  http.post(`${B}/documents/signoffs/:id/verify`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const row = SO_ROWS.find((x) => x.id === params.id && x.event === 'sign');
+    if (!row) return problem(404, 'not_found', 'The sign-off does not exist or is not visible to you.');
+    const dead = SO_ROWS.some((x) => x.revokes_id === row.id && x.event !== 'sign');
+    return HttpResponse.json({ valid: !dead, integrity_valid: true, digitally_signed: false, state: dead ? 'revoked' : 'active', assurance: 1, frozen_sha256: null, record: { ok: true, recorded: false }, reason: dead ? 'sign-off is revoked; it does not inherit' : 'the stored signed copy matches its recorded SHA-256 and the gate passes' });
+  }),
+  http.post(`${B}/documents/trust/key-purposes/status`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ purpose?: string; status?: string }>(request);
+    if (!['active', 'rotating', 'retired', 'compromised'].includes(String(b.status))) return fields({ path: '/status', code: 'invalid' });
+    return HttpResponse.json([{ purpose: b.purpose, owner_module: 'documents', status: b.status }]);
   }),
   http.get(`${B}/documents/trust/key-purposes`, () => {
     const g = guard(); if (g) return g;

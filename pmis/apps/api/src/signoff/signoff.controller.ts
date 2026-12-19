@@ -58,6 +58,12 @@ export class SignoffController {
     return this.svc.verify(id, presented);
   }
 
+  @Post('documents/signoffs/:id/verify')
+  @HttpCode(200)
+  recordVerification(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: { presented_sha256?: string } | undefined) {
+    return this.svc.recordVerification(auth, id, body?.presented_sha256);
+  }
+
   @Get('settings/trust-policy')
   trustPolicy(@Query() q: Record<string, string | undefined>) {
     return this.svc.trustPolicy(q);

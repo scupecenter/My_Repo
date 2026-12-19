@@ -86,7 +86,9 @@ function SignoffPanelInner({ kind, docRef, testid }: { kind: SignoffDocKind; doc
                 {!r.revoked && (
                   <>
                     <button className="btn px-1 text-xs" data-testid={`${testid}-void-${r.id}`} onClick={() => { setErr(null); setLifecycleTarget({ row: r, event: 'void' }); }}>{t('signoff.void')}</button>
-                    <button className="btn px-1 text-xs" data-testid={`${testid}-expire-${r.id}`} onClick={() => { setErr(null); setLifecycleTarget({ row: r, event: 'expire' }); }}>{t('signoff.expire')}</button>
+                    {r.expires_at && new Date(r.expires_at) <= new Date() && (
+                      <button className="btn px-1 text-xs" data-testid={`${testid}-expire-${r.id}`} onClick={() => { setErr(null); setLifecycleTarget({ row: r, event: 'expire' }); }}>{t('signoff.expire')}</button>
+                    )}
                   </>
                 )}
                 {verifications[r.id] && (

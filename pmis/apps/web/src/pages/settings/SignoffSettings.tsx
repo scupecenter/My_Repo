@@ -30,15 +30,17 @@ export function SignoffSettings() {
   const [allowException, setAllowException] = useState(true);
   const [allowOverride, setAllowOverride] = useState(false);
   const [secondRequired, setSecondRequired] = useState(true);
-  const [activationEnabled, setActivationEnabled] = useState(true);
-  const [verifyPublic, setVerifyPublic] = useState(false);
-  const [retentionDays, setRetentionDays] = useState('3650');
-  const [anchorDays, setAnchorDays] = useState('1');
+  const [activationEnabled, setActivationEnabled] = useState<boolean | null>(null);
+  const [verifyPublic, setVerifyPublic] = useState<boolean | null>(null);
+  const [retentionDays, setRetentionDays] = useState<string | null>(null);
+  const [anchorDays, setAnchorDays] = useState<string | null>(null);
   const [assurance, setAssurance] = useState(1);
   const [requirement, setRequirement] = useState('mandatory');
   const [policyReason, setPolicyReason] = useState('');
   const [secondApprover, setSecondApprover] = useState('');
   const [exceptionDays, setExceptionDays] = useState('7');
+  const [exceptionProject, setExceptionProject] = useState('');
+  const [exceptionDocRef, setExceptionDocRef] = useState('');
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="signoff-loading" />;
   const cur = q.data;
@@ -46,6 +48,11 @@ export function SignoffSettings() {
   const base = { enabled: cur.enabled, steps: cur.steps, corner: cur.corner, page: cur.page };
   const d = draft ?? base;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
+  const act = (policy.data?.activation ?? {}) as Record<string, unknown>;
+  const actEnabled = activationEnabled ?? act.enabled === true;
+  const actVerifyPublic = verifyPublic ?? act.verify_public === true;
+  const actRetention = retentionDays ?? String(act.evidence_retention_days ?? 3650);
+  const actAnchor = anchorDays ?? String(act.anchor_period_days ?? 1);
   return (
     <section className="card space-y-3 p-4" data-testid="page-signoff">
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
@@ -106,9 +113,26 @@ export function SignoffSettings() {
             <input className="input mt-1 w-full font-normal" data-testid="trust-second-approver" value={secondApprover} onChange={(e) => setSecondApprover(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('signoff.trust_exception_days')}
             <input className="input mt-1 w-full font-normal" data-testid="trust-exception-days" value={exceptionDays} onChange={(e) => setExceptionDays(e.target.value)} /></label>
-          <button type="button" className="btn" data-testid="trust-exception-grant" disabled={grantException.isPending || !secondApprover.trim() || policyReason.trim().length < 3}
-            onClick={() => grantException.mutate({ kind: 'exception', second_approver_id: secondApprover.trim(), expires_at: new Date(Date.now() + Number(exceptionDays || 7) * 86400000).toISOString(), reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+          <label className="block text-sm font-semibold"><span className="mono">project_key</span>
+            <input className="input mt-1 w-full font-normal" data-testid="trust-exception-project" value={exceptionProject} onChange={(e) => setExceptionProject(e.target.value)} /></label>
+          <label className="block text-sm font-semibold"><span className="mono">doc_ref</span>
+            <input className="input mt-1 w-full font-normal" data-testid="trust-exception-doc" value={exceptionDocRef} onChange={(e) => setExceptionDocRef(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="trust-exception-grant" disabled={grantException.isPending || !secondApprover.trim() || policyReason.trim().length < 3 || (!exceptionProject.trim() && !exceptionDocRef.trim())}
+            onClick={() => grantException.mutate({ kind: 'exception', second_approver_id: secondApprover.trim(), expires_at: new Date(Date.now() + Number(exceptionDays || 7) * 86400000).toISOString(), reason: policyReason.trim(), ...(exceptionDocRef.trim() ? { doc_kind: 'file', doc_ref: exceptionDocRef.trim() } : { scope: { project_key: exceptionProject.trim() } }) }, { onSuccess: () => toast(t('settings.audited')) })}>
             {t('signoff.trust_exception_grant')}</button>
+          {policy.data?.exceptions && policy.data.exceptions.length > 0 && (
+            <ul className="space-y-1 text-xs" data-testid="trust-exceptions-pending">
+              {policy.data.exceptions.map((x) => (
+                <li key={String(x.id)} className="flex flex-wrap items-center gap-2">
+                  <span className="mono">{String(x.id)}</span><span className="text-mute">{String(x.kind)} · {String(x.status)} · {String(x.reason ?? '')}</span>
+                  <button type="button" className="btn px-1 text-xs" data-testid={`trust-exception-approve-${String(x.id)}`}
+                    disabled={grantException.isPending || policyReason.trim().length < 3}
+                    onClick={() => grantException.mutate({ action: 'approve', exception_id: String(x.id), reason: policyReason.trim() }, { onSuccess: () => toast(t('settings.audited')) })}>
+                    {t('approvals.approve')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
           {(savePolicy.isError || grantException.isError || setPurpose.isError) && (
             <p className="text-sm text-lateInk" role="alert" data-testid="trust-policy-error">
               {errText((savePolicy.error || grantException.error || setPurpose.error) as ApiError, t)}</p>
@@ -119,15 +143,15 @@ export function SignoffSettings() {
           {policy.data?.activation && (
             <p className="mono text-xs text-mute" data-testid="trust-activation-state">{JSON.stringify(policy.data.activation)}</p>
           )}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-activation-enabled" checked={activationEnabled} onChange={(e) => setActivationEnabled(e.target.checked)} />{t('signoff.trust_activation_enabled')}</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-verify-public" checked={verifyPublic} onChange={(e) => setVerifyPublic(e.target.checked)} />{t('signoff.trust_verify_public')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-activation-enabled" checked={actEnabled} onChange={(e) => setActivationEnabled(e.target.checked)} />{t('signoff.trust_activation_enabled')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="trust-verify-public" checked={actVerifyPublic} onChange={(e) => setVerifyPublic(e.target.checked)} />{t('signoff.trust_verify_public')}</label>
           <label className="block text-sm font-semibold">{t('signoff.trust_retention_days')}
-            <input className="input mt-1 w-full font-normal" data-testid="trust-retention-days" value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} /></label>
+            <input className="input mt-1 w-full font-normal" data-testid="trust-retention-days" value={actRetention} onChange={(e) => setRetentionDays(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('signoff.trust_anchor_days')}
-            <input className="input mt-1 w-full font-normal" data-testid="trust-anchor-days" value={anchorDays} onChange={(e) => setAnchorDays(e.target.value)} /></label>
+            <input className="input mt-1 w-full font-normal" data-testid="trust-anchor-days" value={actAnchor} onChange={(e) => setAnchorDays(e.target.value)} /></label>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-accent" data-testid="trust-activation-save" disabled={saveActivation.isPending || policyReason.trim().length < 3}
-              onClick={() => saveActivation.mutate({ reason: policyReason.trim(), enabled: activationEnabled, verify_public: verifyPublic, evidence_retention_days: Number(retentionDays || 3650), anchor_period_days: Number(anchorDays || 1), exception_max_days: Number(exceptionDays || 30), channels: { in_app: true, email: false } }, { onSuccess: () => toast(t('settings.audited')) })}>
+              onClick={() => saveActivation.mutate({ reason: policyReason.trim(), enabled: actEnabled, verify_public: actVerifyPublic, evidence_retention_days: Number(actRetention || 3650), anchor_period_days: Number(actAnchor || 1), exception_max_days: Number(exceptionDays || 30), channels: { in_app: true, email: false } }, { onSuccess: () => toast(t('settings.audited')) })}>
               {t('signoff.trust_activation_save')}</button>
             <button type="button" className="btn" data-testid="trust-activation-test" disabled={testActivation.isPending}
               onClick={() => testActivation.mutate(undefined, { onSuccess: () => toast(t('signoff.trust_activation_test_ok')) })}>
@@ -149,7 +173,7 @@ export function SignoffSettings() {
                 <li key={i} className="flex flex-wrap items-center gap-2"><span className="mono">{String(k.purpose ?? '')}</span><span className="text-mute">{String(k.owner_module ?? '')} · {String(k.status ?? '')}</span>
                   <select className="input w-auto" data-testid={`trust-purpose-status-${String(k.purpose ?? '')}`} defaultValue={String(k.status ?? 'active')}
                     onChange={(e) => setPurpose.mutate({ purpose: String(k.purpose ?? ''), status: e.target.value, reason: policyReason.trim() || 'status change from trust settings' }, { onSuccess: () => toast(t('settings.audited')) })}>
-                    {['active', 'verify_only', 'revoked', 'compromised', 'disabled'].map((n) => <option key={n} value={n}>{n}</option>)}
+                    {['active', 'rotating', 'retired', 'compromised'].map((n) => <option key={n} value={n}>{n}</option>)}
                   </select></li>
               ))}
             </ul>

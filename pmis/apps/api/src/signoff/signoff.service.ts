@@ -14,7 +14,7 @@ import { sha256Hex } from '../config/file-crypto';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService } from '../documents/storage.service';
 import { certificatePdf, isPdf, stampPdf, type StampInfo } from './stamp';
-import { KEY_PURPOSES, TRUST_EVENTS, verifyFrozenCopy } from './trust';
+import { KEY_PURPOSE_STATUSES, TRUST_EVENTS, verifyFrozenCopy } from './trust';
 
 const putSettings = z
   .object({
@@ -29,10 +29,12 @@ const signBody = z
   .object({
     doc_kind: z.enum(['file', 'generated']), doc_ref: z.string().uuid(), level: z.union([z.literal(1), z.literal(2)]),
     expires_at: z.string().datetime({ offset: true }).optional(),
+    supersedes_id: z.string().uuid().optional(),
   })
   .strict();
 const revokeBody = z.object({ signoff_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict();
-const lifecycleBody = z.object({ signoff_id: z.string().uuid(), event: z.enum(['void', 'supersede', 'expire']), replacement_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict();
+const lifecycleBody = z.object({ signoff_id: z.string().uuid(), event: z.enum(['void', 'supersede', 'expire']), replacement_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict()
+  .refine((b) => (b.event === 'supersede') === (b.replacement_id !== undefined), { message: 'supersede needs replacement_id; void/expire do not take one' });
 const policyBody = z.object({
   entity_key: z.string().trim().min(1).max(200).nullable().optional(), project_key: z.string().trim().min(1).max(200).nullable().optional(),
   doc_type_code: z.string().trim().min(1).max(200).nullable().optional(), role_code: z.string().trim().min(1).max(200).nullable().optional(),
@@ -42,11 +44,22 @@ const policyBody = z.object({
   exception_max_days: z.number().int().min(1).max(365), second_approver_required: z.boolean(),
   settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000),
 }).strict();
-const exceptionBody = z.object({
-  kind: z.enum(['exception', 'override']), doc_kind: z.enum(['file', 'generated']).optional(), doc_ref: z.string().uuid().optional(),
-  scope: z.record(z.string(), z.unknown()).optional(), second_approver_id: z.string().uuid(),
-  expires_at: z.string().datetime({ offset: true }), reason: z.string().trim().min(3).max(1000),
+const exceptionScope = z.object({
+  entity_key: z.string().trim().min(1).max(200).nullable().optional(), project_key: z.string().trim().min(1).max(200).nullable().optional(),
+  doc_type_code: z.string().trim().min(1).max(200).nullable().optional(), role_code: z.string().trim().min(1).max(200).nullable().optional(),
 }).strict();
+const exceptionBody = z.union([
+  z.object({
+    kind: z.enum(['exception', 'override']), doc_kind: z.enum(['file', 'generated']).optional(), doc_ref: z.string().uuid().optional(),
+    scope: exceptionScope.optional(), second_approver_id: z.string().uuid().optional(),
+    expires_at: z.string().datetime({ offset: true }), reason: z.string().trim().min(3).max(1000),
+  }).strict().refine((b) => (b.doc_kind === undefined) === (b.doc_ref === undefined), { message: 'doc_kind and doc_ref come together' })
+    .refine((b) => b.doc_ref !== undefined || Object.values(b.scope ?? {}).some((v) => v), { message: 'name a document or at least one scope key' }),
+  z.object({
+    action: z.enum(['approve', 'reject']), exception_id: z.string().uuid(),
+    reason: z.string().trim().min(3).max(1000),
+  }).strict(),
+]);
 
 interface SettingJson {
   enabled: boolean;
@@ -85,13 +98,14 @@ interface SignoffRow {
   reason: string | null;
   copy_kind: 'stamped' | 'certificate' | null;
   copy_key: string | null;
+  expires_at: Date | null;
   created_at: Date;
 }
 
 const ROWS = Prisma.sql`
   SELECT s.id::text AS id, s.event::text AS event, s.level, s.revokes_id::text AS revokes_id, s.signer_id::text AS signer_id,
     s.signer_name, s.signer_employee_id, s.reason, s.copy_kind, s.copy_key::text AS copy_key, s.created_at,
-    s.assurance, s.frozen_sha256, s.target_id::text AS target_id, s.policy_source,
+    s.assurance, s.frozen_sha256, s.target_id::text AS target_id, s.policy_source, s.expires_at,
     CASE WHEN s.event = 'sign' THEN trust_signoff_state(s.id) ELSE s.event END AS state
   FROM document_signoffs s`;
 
@@ -170,7 +184,7 @@ export class SignoffService {
   private async activeSignoff(kind: string, ref: string, level: number): Promise<SignoffRow | undefined> {
     const rows = await this.door.queryRows<SignoffRow[]>(Prisma.sql`
       ${ROWS} WHERE s.doc_kind = ${kind} AND s.doc_ref = ${ref}::uuid AND s.event = 'sign' AND s.level = ${level}
-        AND NOT EXISTS (SELECT 1 FROM document_signoffs r WHERE r.revokes_id = s.id)
+        AND trust_signoff_state(s.id) = 'active'
       ORDER BY s.created_at DESC, s.id DESC LIMIT 1`);
     return rows[0];
   }
@@ -256,7 +270,7 @@ export class SignoffService {
         copy_kind: r.copy_kind,
         created_at: r.created_at,
         revoked: revoked.has(r.id),
-        assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state,
+        assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state, expires_at: r.expires_at,
         may_revoke: r.event === 'sign' && r.state === 'active' && (r.signer_id === me || isAdmin) && !(r.level === 1 && activeL2),
       })),
     };
@@ -309,9 +323,9 @@ export class SignoffService {
     await this.storage.store.put(key, copy);
     try {
       const rows = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
-        INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, copy_key, copy_sha256, copy_kind, copy_size, assurance, frozen_sha256, expires_at)
+        INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, copy_key, copy_sha256, copy_kind, copy_size, assurance, frozen_sha256, expires_at, replacement_id)
         VALUES ('sign', ${b.doc_kind}, ${b.doc_ref}::uuid, ${b.level}, ${key}, ${sha256Hex(copy)}, ${copyKind}, ${copy.length},
-          1, ${d.sha256}, ${b.expires_at ?? null}::timestamptz)
+          1, ${d.sha256}, ${b.expires_at ?? null}::timestamptz, ${b.supersedes_id ?? null}::uuid)
         RETURNING id::text AS id`);
       return await this.one(rows[0]!.id);
     } catch (e) {
@@ -381,7 +395,7 @@ export class SignoffService {
       reason: r.reason,
       copy_kind: r.copy_kind,
       created_at: r.created_at,
-      assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state,
+      assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state, expires_at: r.expires_at,
     };
   }
 
@@ -403,45 +417,66 @@ export class SignoffService {
     return this.one(rows[0]!.id);
   }
 
-  /** GET /documents/signoffs/{id}/verify: independent verification — re-hash the stored copy, compare with the frozen hash, judge state/assurance through trust_gate (items 3, steering 10). */
+  /** GET /documents/signoffs/{id}/verify: independent verification, read-only.
+   * Re-hashes the stored copy server-side; a presented hash is compared with the
+   * copy hash, never trusted. Nothing is recorded on a GET, so repeats cannot
+   * flood the evidence chain or the notifications. */
   async verify(id: string, presented: string | undefined) {
+    return this.verifyVerdict(id, presented);
+  }
+
+  /** POST /documents/signoffs/{id}/verify: the explicit recording door (step-up).
+   * A failure becomes evidence once per sign-off and presented hash per day. */
+  async recordVerification(auth: AuthContext, id: string, presented: string | undefined) {
+    await this.stepUp.require(auth);
+    const v = await this.verifyVerdict(id, presented);
+    const rec = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT trust_record_verification(${id}::uuid, ${v.integrity_valid}::boolean, ${presented ?? null}::text) AS j`);
+    return { ...v, record: rec[0]!.j };
+  }
+
+  private async verifyVerdict(id: string, presented: string | undefined) {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (presented !== undefined && !/^[0-9a-fA-F]{64}$/.test(presented)) {
+      throw problems.validation([{ path: '/presented_sha256', code: 'invalid', message: 'A SHA-256 hex digest.' }]);
+    }
     const rows = await this.door.queryRows<{ doc_kind: string; doc_ref: string; copy_key: string | null; frozen_sha256: string | null; copy_sha256: string | null; assurance: number; state: string }[]>(Prisma.sql`
       SELECT doc_kind, doc_ref::text AS doc_ref, copy_key, frozen_sha256, copy_sha256, assurance, trust_signoff_state(id) AS state
       FROM document_signoffs WHERE id = ${id}::uuid AND event = 'sign'`);
     const r = rows[0];
     if (!r) throw problems.notFound('The sign-off does not exist or is not visible to you.');
-    // Server proof only: always re-hash the stored frozen copy. A presented
-    // hash is compared, never trusted as the verdict, and no caller-supplied
-    // esign/floor value can raise the result (CodeQL user-controlled bypass).
-    const presentedHash = presented ?? null;
-    let rehashOk: boolean | null = null;
+    const presentedHash = presented?.toLowerCase() ?? null;
+    let storedCopyValid: boolean | null = null;
     if (r.copy_key) {
       const bytes = await readAll(await this.storage.store.get(r.copy_key));
-      rehashOk = verifyFrozenCopy(bytes, r.copy_sha256 ?? '').ok;
+      storedCopyValid = verifyFrozenCopy(bytes, r.copy_sha256 ?? '').ok;
     }
-    const copyOk = rehashOk === true
-      && (presentedHash === null || presentedHash.toLowerCase() === (r.copy_sha256 ?? '').toLowerCase());
-    const rec = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT trust_record_verification(${id}::uuid, ${copyOk}::boolean, ${presentedHash}::text) AS j`);
+    const presentedMatches = presentedHash === null ? null : presentedHash === (r.copy_sha256 ?? '').toLowerCase();
+    const integrityValid = storedCopyValid === true && presentedMatches !== false;
     const gate = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_gate(${r.doc_kind}::text, ${r.doc_ref}::uuid, '{}'::jsonb, true) AS j`);
-    const valid = copyOk && r.state === 'active';
+    const gateJ = gate[0]!.j;
     const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
+    const valid = integrityValid && r.state === 'active' && gateJ.satisfied === true;
+    const floor = Number((gateJ.policy as { assurance?: number } | undefined)?.assurance ?? 1);
+    const reason = r.state !== 'active' ? `sign-off is ${r.state}; it does not inherit`
+      : storedCopyValid !== true ? 'the stored signed copy does not match its recorded SHA-256'
+      : presentedMatches === false ? 'the presented copy does not match the signed copy SHA-256'
+      : gateJ.satisfied !== true ? `trust gate: ${String(gateJ.reason)}`
+      : 'the stored signed copy matches its recorded SHA-256 and the gate passes';
     return {
-      // Server proof (quota 3): the whole verdict in one server-issued object —
-      // frozen hash, presented hash, state, gate, evidence-chain verdict and
-      // the time the server judged it. Nothing is taken from the caller.
       server_proof: {
-        valid, state: r.state, assurance: r.assurance,
-        frozen_sha256: r.frozen_sha256, presented_sha256: presentedHash,
-        independent_rehash_valid: rehashOk, gate: gate[0]!.j, chain: chain[0]!.j,
-        verified_at: new Date().toISOString(),
+        valid, integrity_valid: integrityValid, state: r.state, assurance: r.assurance,
+        frozen_sha256: r.frozen_sha256, copy_sha256: r.copy_sha256, presented_sha256: presentedHash,
+        stored_copy_valid: storedCopyValid, presented_matches: presentedMatches,
+        gate: gateJ, chain: chain[0]!.j, verified_at: new Date().toISOString(),
       },
-      valid, digitally_signed: valid && r.assurance >= 2 && r.assurance >= Number((gate[0]!.j.policy as { assurance?: number } | undefined)?.assurance ?? 1), state: r.state, assurance: r.assurance,
-      frozen_sha256: r.frozen_sha256, presented_sha256: presentedHash, independent_rehash_valid: rehashOk,
-      gate: gate[0]!.j, record: rec[0]!.j,
-      reason: r.state !== 'active' ? `sign-off is ${r.state}; it does not inherit` : copyOk ? 'frozen copy matches its SHA-256' : 'presented copy does not match the frozen SHA-256',
+      valid, integrity_valid: integrityValid,
+      digitally_signed: valid && r.assurance >= 2 && r.assurance >= floor,
+      state: r.state, assurance: r.assurance,
+      frozen_sha256: r.frozen_sha256, copy_sha256: r.copy_sha256, presented_sha256: presentedHash,
+      independent_rehash_valid: storedCopyValid, presented_matches: presentedMatches,
+      gate: gateJ, reason,
     };
   }
 
@@ -449,8 +484,14 @@ export class SignoffService {
   async trustPolicy(q: Record<string, string | undefined>) {
     const scope = { entity_key: q.organization ?? null, project_key: q.project ?? null, doc_type_code: q.document_type ?? null, role_code: q.role ?? null };
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy(${JSON.stringify(scope)}::jsonb) AS j`);
-    const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`).catch(() => []);
-    return { policy: rows[0]!.j, events: TRUST_EVENTS, key_purposes: KEY_PURPOSES, activation: activation[0]?.j ?? null };
+    const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`);
+    const purposes = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT trust_key_purposes_list() AS j`);
+    // Row-level security shows the caller only their own exceptions (parties/admin).
+    const exceptions = await this.door.queryRows<Record<string, unknown>[]>(Prisma.sql`
+      SELECT id::text AS id, kind, status, doc_kind, doc_ref::text AS doc_ref, scope, reason,
+             requested_by::text AS requested_by, second_approver_id::text AS second_approver_id, expires_at
+      FROM trust_exceptions WHERE status = 'pending' AND expires_at > now() ORDER BY created_at`);
+    return { policy: rows[0]!.j, events: TRUST_EVENTS, key_purposes: purposes[0]!.j, activation: activation[0]?.j ?? null, exceptions };
   }
 
   /** PUT /settings/trust-policy: append a scoped policy row (System Admin, step-up, reason; old rows are never rewritten). */
@@ -464,10 +505,17 @@ export class SignoffService {
     return rows[0]!.j;
   }
 
-  /** POST /settings/trust-policy/exceptions: a visible, second-approved, expiring exception (item 2). */
+  /** POST /settings/trust-policy/exceptions: grant a visible, bounded exception
+   * (pending until the designated second approver decides), or that approver's
+   * approve/reject decision. Authority is judged in SQL for both people. */
   async postTrustException(auth: AuthContext, raw: unknown) {
     await this.stepUp.require(auth);
     const b = parse(exceptionBody, raw);
+    if ('action' in b) {
+      const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT trust_approve_exception(${b.exception_id}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
+      return rows[0]!.j;
+    }
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_grant_exception(${JSON.stringify(b)}::jsonb) AS j`);
     return rows[0]!.j;
@@ -486,7 +534,7 @@ export class SignoffService {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(1000),
       version: z.number().int().min(0).optional(),
-      enabled: z.boolean().default(true),
+      enabled: z.boolean().default(false),
       evidence_retention_days: z.number().int().min(365).max(36500).default(3650),
       anchor_period_days: z.number().int().min(1).max(365).default(1),
       verify_public: z.boolean().default(false),
@@ -516,9 +564,12 @@ export class SignoffService {
     const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     const policy = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy('{}'::jsonb) AS j`);
     const activation = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_settings_json() AS j`);
-    const chainOk = (chain[0]?.j as { ok?: unknown })?.ok !== false;
+    const chainOk = (chain[0]?.j as { ok?: unknown })?.ok === true;
+    const enabled = (activation[0]?.j as { enabled?: unknown })?.enabled === true;
     return {
-      ok: chainOk, chain: chain[0]?.j ?? null, policy: policy[0]?.j ?? null,
+      ok: chainOk && enabled,
+      checks: { chain: chainOk, activated: enabled, policy_resolved: policy[0]?.j != null },
+      chain: chain[0]?.j ?? null, policy: policy[0]?.j ?? null,
       activation: activation[0]?.j ?? null, tested_at: new Date().toISOString(),
     };
   }
@@ -530,7 +581,7 @@ export class SignoffService {
     await this.stepUp.require(auth);
     const b = parse(z.object({
       purpose: z.string().trim().min(1).max(80),
-      status: z.enum(['active', 'verify_only', 'revoked', 'compromised', 'disabled']),
+      status: z.enum(KEY_PURPOSE_STATUSES),
       reason: z.string().trim().min(3).max(500),
     }).strict(), raw);
     const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`
@@ -547,10 +598,12 @@ export class SignoffService {
   async evidence(kind: string | undefined, ref: string | undefined) {
     if (kind !== 'file' && kind !== 'generated') throw problems.validation([{ path: '/kind', code: 'invalid', message: 'file or generated.' }]);
     if (!ref || !uuidSchema.safeParse(ref).success) throw problems.validation([{ path: '/ref', code: 'invalid', message: 'ref is a uuid.' }]);
+    const visible = await this.door.queryRows<{ v: boolean }[]>(Prisma.sql`SELECT signoff_doc_visible(${kind}::text, ${ref}::uuid) AS v`);
+    if (!visible[0]?.v && !(await this.access.isSystemAdmin())) throw problems.notFound('The document does not exist or is not visible to you.');
     const rows = await this.door.queryRows<Record<string, unknown>[]>(Prisma.sql`
       SELECT seq::text AS seq, event_type, signoff_id::text AS signoff_id, actor_id::text AS actor_id,
         source_sha256, copy_sha256, prev_hash, entry_hash, payload, created_at
-      FROM trust_evidence_log WHERE doc_kind = ${kind} AND doc_ref = ${ref}::uuid ORDER BY seq`);
+      FROM trust_evidence_log WHERE doc_kind = ${kind} AND doc_ref = ${ref}::uuid ORDER BY seq LIMIT 1000`);
     const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     return { entries: rows, chain: chain[0]!.j };
   }

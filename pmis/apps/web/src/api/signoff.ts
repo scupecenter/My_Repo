@@ -12,7 +12,7 @@ export interface SignoffSetting extends SignoffPublic {
 export interface Signoff {
   id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; level: 1 | 2; revokes_id: string | null;
   assurance?: number; frozen_sha256?: string | null; target_id?: string | null; policy_source?: string | null; state?: string;
-  signer_name: string; signer_employee_id: string | null; reason: string | null;
+  signer_name: string; signer_employee_id: string | null; reason: string | null; expires_at?: string | null;
   copy_kind: 'stamped' | 'certificate' | null; created_at: string;
 }
 export interface SignoffListItem extends Signoff { revoked: boolean; may_revoke: boolean }
@@ -59,6 +59,7 @@ interface TrustPolicyView {
   activation?: Record<string, unknown> | null;
   events: { event_type: string; notification_kind: string; mandatory: boolean }[];
   key_purposes: Record<string, unknown>[];
+  exceptions?: Record<string, unknown>[];
 }
 interface TrustEvidenceView { entries: Record<string, unknown>[]; chain: Record<string, unknown> }
 export const useLifecycleSignoff = (kind: SignoffDocKind, ref: string) => {

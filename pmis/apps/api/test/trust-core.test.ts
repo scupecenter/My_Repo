@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GENESIS_HASH, KEY_PURPOSES, TRUST_EVENTS, entryHash, evaluateGate, resolvePolicy, rotatePurpose,
+  GENESIS_HASH, KEY_PURPOSES, KEY_PURPOSE_STATUSES, TRUST_EVENTS, entryHash, evaluateGate, resolvePolicy, rotatePurpose,
   verifyChain, verifyFrozenCopy, type EvidenceEntry, type TrustPolicy,
 } from '../src/signoff/trust';
 
@@ -30,12 +30,31 @@ describe('trust core', () => {
 
   it('item 2 negatives: expired exception never passes; override never flips terminal/tampered evidence', () => {
     const r = resolvePolicy([pol({ assurance: 2 })], {});
-    const expired = { kind: 'exception' as const, reason: 'urgent', requested_by: 'u1', second_approver_id: 'u2', expires_at: '2026-12-01T00:00:00Z' };
+    const expired = { kind: 'exception' as const, reason: 'urgent', requested_by: 'u1', second_approver_id: 'u2', expires_at: '2026-12-01T00:00:00Z', status: 'active' as const, second_approved_at: '2026-11-30T00:00:00Z' };
     expect(evaluateGate(r, active, expired, NOW).reason).toBe('exception_expired');
-    const override = { kind: 'override' as const, reason: 'board', requested_by: 'u1', second_approver_id: 'u2', expires_at: '2027-01-01T00:00:00Z' };
+    const override = { kind: 'override' as const, reason: 'board', requested_by: 'u1', second_approver_id: 'u2', expires_at: '2027-01-01T00:00:00Z', status: 'active' as const, second_approved_at: '2026-12-17T00:00:00Z' };
     for (const state of ['revoked', 'void', 'superseded', 'expired', 'tampered'] as const) {
       expect(evaluateGate(r, { ...active, state, assurance: 3 }, override, NOW).satisfied).toBe(false);
     }
+  });
+
+  it('item 2: a pending or unapproved exception counts for nothing; activation off fails mandatory closed', () => {
+    const r = resolvePolicy([pol({ assurance: 2 })], {});
+    const pending = { kind: 'exception' as const, reason: 'urgent', requested_by: 'u1', second_approver_id: 'u2', expires_at: '2027-01-01T00:00:00Z', status: 'pending' as const, second_approved_at: null };
+    expect(evaluateGate(r, active, pending, NOW)).toMatchObject({ satisfied: false, reason: 'exception_pending' });
+    const phantom = { ...pending, status: 'active' as const };
+    expect(evaluateGate(r, active, phantom, NOW).satisfied).toBe(false); // named approver never approved
+    const approved = { ...phantom, second_approved_at: '2026-12-17T00:00:00Z' };
+    expect(evaluateGate(r, active, approved, NOW)).toMatchObject({ satisfied: true, via: 'exception', visible_exception: true });
+    expect(evaluateGate(r, { ...active, assurance: 3 }, null, NOW, true, false)).toMatchObject({ satisfied: false, reason: 'trust_not_activated' });
+    const opt = resolvePolicy([pol({ requirement: 'optional', assurance: 1 })], {});
+    expect(evaluateGate(opt, active, null, NOW, true, false).satisfied).toBe(true);
+  });
+
+  it('item 2: role-scoped policy matches any role the actor holds', () => {
+    const r = resolvePolicy([pol({ role_code: 'pmo_lead', assurance: 3 }), pol({ assurance: 1 })], { role_codes: ['engineer', 'pmo_lead'] });
+    expect(r.source).toBe('role');
+    expect(r.policy.assurance).toBe(3);
   });
 
   it('item 9: assurance-0 mark opens no mandatory gate; replaced file inherits nothing', () => {
@@ -66,6 +85,8 @@ describe('trust core', () => {
     const rot = rotatePurpose(KEY_PURPOSES, 'update_signing');
     expect(rot.find((p) => p.purpose === 'licence')!.status).toBe('active');
     expect(rot.filter((p) => p.status === 'rotating')).toHaveLength(1);
+    expect(KEY_PURPOSE_STATUSES).toEqual(['active', 'rotating', 'retired', 'compromised']);
+    for (const p of KEY_PURPOSES) expect(KEY_PURPOSE_STATUSES).toContain(p.status);
   });
 
   it('item 23: trust event catalogue is fixed; revocation-class kinds are mandatory', () => {

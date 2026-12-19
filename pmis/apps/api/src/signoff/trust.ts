@@ -16,6 +16,8 @@ export interface TrustScope {
   project_key?: string | null;
   doc_type_code?: string | null;
   role_code?: string | null;
+  /** Every role code the actor holds; a role-scoped policy matches any of them. */
+  role_codes?: string[];
 }
 
 export interface TrustPolicy extends TrustScope {
@@ -58,7 +60,8 @@ export function resolvePolicy(policies: TrustPolicy[], scope: TrustScope): Resol
     for (const [key, weight] of WEIGHTS) {
       const want = p[key] ?? null;
       if (want === null) continue;
-      if (want !== (scope[key] ?? null)) { matches = false; break; }
+      const have = key === 'role_code' && scope.role_codes ? [scope.role_code ?? null, ...scope.role_codes] : [scope[key] ?? null];
+      if (!have.includes(want)) { matches = false; break; }
       specificity += weight;
     }
     if (!matches) continue;
@@ -84,6 +87,10 @@ export interface TrustException {
   requested_by: string;
   second_approver_id: string | null;
   expires_at: string;
+  /** Only an active exception counts: pending awaits the designated second
+   * approver deciding in person; rejected/expired never pass. */
+  status: 'pending' | 'active' | 'rejected';
+  second_approved_at?: string | null;
 }
 
 export interface GateResult {
@@ -104,12 +111,16 @@ export function evaluateGate(
   exception: TrustException | null,
   now: Date,
   conditionMet = true,
+  trustEnabled = true,
 ): GateResult {
   const p = resolved.policy;
   const base = { required_assurance: p.assurance, achieved_assurance: evidence.assurance, visible_exception: false };
   if (!p.enabled) return { ...base, satisfied: true, reason: 'policy_disabled', via: 'not_required' };
   if (p.requirement === 'optional') return { ...base, satisfied: true, reason: 'optional', via: 'not_required' };
   if (p.requirement === 'conditional' && !conditionMet) return { ...base, satisfied: true, reason: 'condition_not_met', via: 'not_required' };
+  // The activation switch is real: a mandatory policy with trust not activated
+  // fails closed instead of silently passing or silently enforcing.
+  if (!trustEnabled) return { ...base, satisfied: false, reason: 'trust_not_activated', via: null };
   // Mandatory from here: fail closed. Invalid evidence is never flipped valid
   // by an exception or an override, however senior the approver is.
   if (INVALID.includes(evidence.state)) return { ...base, satisfied: false, reason: `evidence_${evidence.state}`, via: null };
@@ -132,7 +143,11 @@ export function evaluateGate(
     const allowed = exception.kind === 'exception' ? p.allow_exception : p.allow_override;
     const unexpired = new Date(exception.expires_at) > now;
     const secondOk = !p.second_approver_required
-      || (!!exception.second_approver_id && exception.second_approver_id !== exception.requested_by);
+      || (!!exception.second_approver_id && exception.second_approver_id !== exception.requested_by
+        && !!exception.second_approved_at);
+    if (exception.status !== 'active') {
+      return { ...base, satisfied: false, reason: `${exception.kind}_${exception.status}`, via: null };
+    }
     if (allowed && unexpired && secondOk && exception.reason.trim().length >= 3) {
       return { ...base, satisfied: true, reason: `${exception.kind}_visible`, via: exception.kind, visible_exception: true };
     }
@@ -182,11 +197,15 @@ export function verifyChain(entries: EvidenceEntry[]): { ok: boolean; broken_seq
   return { ok: true, broken_seq: null };
 }
 
-/** Item 1: purposes are separate; description and status only, no secrets. */
+/** Item 1: purposes are separate; description and status only, no secrets.
+ * One status vocabulary everywhere: this list, the SQL check in 12312, the API
+ * body and the settings screen all use exactly these four states. */
+export const KEY_PURPOSE_STATUSES = ['active', 'rotating', 'retired', 'compromised'] as const;
+export type KeyPurposeStatus = (typeof KEY_PURPOSE_STATUSES)[number];
 export interface KeyPurpose {
   purpose: string;
   owner_module: string;
-  status: 'active' | 'rotating' | 'retired' | 'compromised';
+  status: KeyPurposeStatus;
   description: string;
 }
 
