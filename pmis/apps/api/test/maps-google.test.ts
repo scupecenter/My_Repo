@@ -30,7 +30,7 @@ beforeAll(async () => {
   const real = globalThis.fetch;
   vi.stubGlobal('fetch', async (u: URL | string, init?: RequestInit) => {
     const url = String(u);
-    if (!/googleapis\.com/.test(url)) return real(u, init);
+    if (!/^https:\/\/(maps|tile|places|routes)\.googleapis\.com\//.test(url)) return real(u, init);
     calls.push({ url, init });
     const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (url.includes('/geocode/json')) return json({ results: [{ formatted_address: 'Tripoli, Libya', place_id: 'ChIJabcdefghij', geometry: { location: { lat: 32.88, lng: 13.19 } }, secret: 'x' }] });

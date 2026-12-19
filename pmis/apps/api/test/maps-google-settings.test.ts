@@ -198,7 +198,9 @@ describe('Google paid-door guards (unit)', () => {
       call: async (_a: unknown, sql: { strings: string[] }) =>
         sql.strings.join('').includes('ui_features_json')
           ? { sections: { map: { google_enabled: true, tile_source: 'google', geocoding_provider: 'google', google_layer: 'roadmap', google_region: 'LY' } } }
-          : enc,
+          : sql.strings.join('').includes('maps_google_usage_add')
+            ? { allowed: true, used: 1, alert_now: false }
+            : enc,
     };
     const access = {
       hasGrant: async (_a: unknown, m: string) => (opts.grants ?? ['sites']).includes(m),
@@ -289,6 +291,24 @@ describe('Google paid-door guards (unit)', () => {
     expect(counts.size).toBe(0);
     const ok = await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
     expect(ok.contentType).toBe('image/png');
+  });
+
+  it('tests the entered or stored key with one counted Geocoding call, never returning it', async () => {
+    const fn = vi.fn(async () => ({ status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) }));
+    vi.stubGlobal('fetch', fn);
+    const { svc } = fakeMaps();
+    const entered = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
+    expect(entered.ok).toBe(true);
+    expect(JSON.stringify(entered)).not.toContain('ENTERED-FAKE');
+    expect(String(fn.mock.calls[0]?.[0])).toContain('maps.googleapis.com/maps/api/geocode/json');
+    const stored = await svc.testKey(auth, {});
+    expect(stored.ok).toBe(true);
+    expect(JSON.stringify(stored)).not.toContain(KEY);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, json: async () => ({ status: 'REQUEST_DENIED', results: [] }) })));
+    const refused = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
+    expect(refused.ok).toBe(false);
+    expect(refused.detail).toContain('Geocoding API');
+    await expect(svc.testKey(auth, { key: 'short' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
   });
 
   it('serves paid tiles with a private cache header, never public', async () => {

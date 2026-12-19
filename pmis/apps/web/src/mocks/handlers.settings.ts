@@ -24,7 +24,23 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CONNECT_MOBILE_SEED, connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
+import { GOOGLE_OFF, type GoogleStatus, type GoogleUsage } from '@/api/mapsGoogle';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+
+/** MSW state of the Google Maps provider (MAPS-GOOGLE-PROVIDER): off by default, a test switches it on. Folded into
+ * this handlers file so the mocks file count only shrinks (medium architecture gate 13). */
+export const googleMock: { status: GoogleStatus; usage: GoogleUsage; calls: string[] } = {
+  status: { ...GOOGLE_OFF },
+  usage: { month: '2026-12', key_configured: false, tier: 'free', since: 'month_start', usage: {
+    geocoding: { used: 0, cap: 10000, alert: false, reached: false }, places: { used: 0, cap: 10000, alert: false, reached: false },
+    routes: { used: 0, cap: 10000, alert: false, reached: false }, tiles: { used: 0, cap: 100000, alert: false, reached: false } } },
+  calls: [],
+};
+export const googleMockOn = (over: Partial<GoogleStatus['features']> = {}) => {
+  googleMock.status = { ...GOOGLE_OFF, available: true, enabled: true, key_configured: true, features: { geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, ...over } };
+  googleMock.usage = { ...googleMock.usage, key_configured: true };
+};
+export const googleMockOff = () => { googleMock.status = { ...GOOGLE_OFF }; googleMock.usage = { ...googleMock.usage, key_configured: false }; googleMock.calls = []; };
 
 const B = API_BASE;
 // 9886: the due-date overdue escalation policy (off by default; email/push stay off)
@@ -2225,13 +2241,7 @@ export const settingsHandlers = [
       .map((x) => ({ site_id: x.m.id, provider: wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
     return HttpResponse.json({ ...head, sites });
   }),
-  http.get(`${B}/maps/google/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(googleMock.status); }),
-  http.get(`${B}/maps/google/usage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(googleMock.usage); }),
-  http.get(`${B}/maps/google/geocode`, ({ request }) => {
-    const g = guard(); if (g) return g;
-    googleMock.calls.push(new URL(request.url).pathname);
-    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Tripoli, Libya' }] });
-  }),
+  http.get(`${B}/maps/google/usage`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...googleMock.usage, key_configured: googleMock.usage.key_configured || mapGoogleKey }); }),
   http.get(`${B}/maps/google/reverse`, ({ request }) => {
     const g = guard(); if (g) return g;
     googleMock.calls.push(new URL(request.url).pathname);
@@ -5028,13 +5038,22 @@ export const settingsHandlers = [
   // 0.15.9635 (migration 9635): Google Maps as a settings option (status, geocoding, the write-only API key)
   http.get(`${B}/maps/google/status`, () => {
     const g = guard(); if (g) return g;
+    if (googleMock.status.available) return HttpResponse.json(googleMock.status);
     const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
+    const blk = (m.google ?? {}) as Record<string, unknown>;
     const enabled = m.google_enabled === true;
     const available = enabled && mapGoogleKey;
-    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
+    const on = available && blk.enabled === true;
+    const feat = (k: string) => on && blk[k] !== false;
+    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region || blk.region || '',
+      features: { geocoding: feat('geocoding') && m.geocoding_provider === 'google', places: feat('places'), routing: feat('routing'),
+        road_tiles: feat('road_tiles') && m.tile_source === 'google' && m.google_layer === 'roadmap',
+        satellite: feat('satellite') && m.tile_source === 'google' && m.google_layer === 'satellite',
+        street_view: feat('street_view'), click_pin: feat('click_pin') } });
   }),
   http.get(`${B}/maps/google/geocode`, ({ request }) => {
     const g = guard(); if (g) return g;
+    googleMock.calls.push(new URL(request.url).pathname);
     const q = new URL(request.url).searchParams.get('q') ?? '';
     if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
     return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
@@ -5054,6 +5073,13 @@ export const settingsHandlers = [
     mapGoogleKeyVersion += 1;
     save();
     return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
+  }),
+  http.post(`${B}/settings/map-google-key/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string }>(request).catch(() => ({} as { key?: string }));
+    if (b.key !== undefined && !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) return fields({ path: '/key', code: 'invalid' });
+    if (!b.key && !mapGoogleKey) return HttpResponse.json({ ok: false, detail: 'No key to test: enter a key, or save one first.' });
+    return HttpResponse.json({ ok: true, detail: 'Connected: Google accepted the key (Geocoding API answered).' });
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),

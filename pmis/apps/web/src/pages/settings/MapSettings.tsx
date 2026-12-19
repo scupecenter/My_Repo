@@ -4,7 +4,7 @@ import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
-import { googleGeocode, useMapGoogleKey, useSaveMapGoogleKey, type GooglePlace } from '@/api/mapsGoogle';
+import { googleGeocode, useMapGoogleKey, useSaveMapGoogleKey, useTestMapGoogleKey, type GooglePlace } from '@/api/mapsGoogle';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
@@ -33,7 +33,7 @@ export function MapSettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const keyQ = useMapGoogleKey(), saveKey = useSaveMapGoogleKey();
+  const keyQ = useMapGoogleKey(), saveKey = useSaveMapGoogleKey(), testKey = useTestMapGoogleKey();
   const [f, setF] = useState<UiMap | null>(null);
   const [open, setOpen] = useState(false);
   const [keyInput, setKeyInput] = useState('');
@@ -55,7 +55,7 @@ export function MapSettings() {
   const keyAfter = clearKey ? keyInput.trim() !== '' : (keyConfigured || keyInput.trim() !== '');
   const regionBad = v.google_region !== '' && !/^[A-Za-z]{2}$/.test(v.google_region);
   const googleNeedsKey = v.google_enabled && !keyAfter;
-  const googleBad = keyBad || regionBad || googleNeedsKey || ((v.tile_source === 'google' || v.geocoding_provider === 'google') && !v.google_enabled);
+  const legacyBad = keyBad || regionBad || googleNeedsKey || ((v.tile_source === 'google' || v.geocoding_provider === 'google') && !v.google_enabled);
   const urlBad = v.tile_source === 'self_hosted' && !isSafeTileTemplate(v.tile_url);
   const rl = v.route_link_url ?? '';
   const routeBad = rl !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(rl) || !rl.includes('{points}'));
@@ -136,6 +136,14 @@ export function MapSettings() {
               {t('maps.google_key_clear')}
             </label>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" data-testid="maps-google-key-test" disabled={!can || clearKey || keyBad || testKey.isPending || (!keyConfigured && keyInput.trim() === '')}
+              onClick={() => testKey.mutate(keyInput.trim() || undefined)}>
+              {t('maps.google_key_test')}
+            </button>
+            {testKey.data && <span role="status" className={`text-xs ${testKey.data.ok ? 'text-okInk' : 'text-lateInk'}`} data-testid="maps-google-key-test-result">{testKey.data.detail}</span>}
+            {testKey.isError && <span role="alert" className="text-xs text-lateInk" data-testid="maps-google-key-test-error">{errText(testKey.error, t)}</span>}
+          </div>
           {googleNeedsKey && <p role="alert" className="text-xs text-lateInk" data-testid="maps-google-needs-key">{t('maps.google_needs_key')}</p>}
           {v.google_enabled && (
             <>
@@ -259,12 +267,12 @@ export function MapSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || googleBad || (keyDirty && !keyQ.data)} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || legacyBad || gBad || (keyDirty && !keyQ.data)} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f && !keyDirty} onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={(!!f || keyDirty) && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={async (reason) => {
-        if (googleBad || urlBad || zoomBad || routeBad) return false;
+        if (legacyBad || gBad || urlBad || zoomBad || routeBad) return false;
         if (keyDirty) {
           if (!keyQ.data) return false;
           try {

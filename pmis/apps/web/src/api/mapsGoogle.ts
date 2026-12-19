@@ -3,10 +3,10 @@ import { api } from './client';
 import type { LatLon } from '@/lib/googleMaps';
 
 /** Audit gap #11 (contract 0.15.9635): everything goes through this server; the key never reaches the browser. */
-export interface GoogleFeatures {
+interface GoogleFeatures {
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
 }
-interface GoogleStatus {
+export interface GoogleStatus {
   available: boolean; enabled: boolean; key_configured: boolean;
   tile_source: 'self_hosted' | 'google'; google_layer: 'roadmap' | 'satellite'; geocoding: boolean; region: string;
   features: GoogleFeatures;
@@ -14,7 +14,7 @@ interface GoogleStatus {
 export interface GooglePlace extends LatLon { label: string; place_id?: string }
 interface MapGoogleKey { key_configured: boolean; version: number }
 
-const GOOGLE_OFF: GoogleStatus = {
+export const GOOGLE_OFF: GoogleStatus = {
   available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '',
   features: { geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false },
 };
@@ -41,6 +41,14 @@ export function useSaveMapGoogleKey() {
       qc.setQueryData(['mapGoogleKey'], r);
       void qc.invalidateQueries({ queryKey: ['googleMapsStatus'] });
     },
+  });
+}
+
+/** One real test call with the entered key, or the stored sealed key when none is entered.
+ * System Admin with step-up (the client prompts); returns only ok + detail, never the key. */
+export function useTestMapGoogleKey() {
+  return useMutation({
+    mutationFn: (key?: string) => api.post<{ ok: boolean; detail: string }>('/settings/map-google-key/test', { body: key ? { key } : {} }),
   });
 }
 

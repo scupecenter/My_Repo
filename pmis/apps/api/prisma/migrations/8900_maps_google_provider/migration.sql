@@ -2,7 +2,8 @@
 --   of the guarded ui.features setting (Settings > Screens > Map) gains the key `google`, an object: the switch (OFF by default), the provider shown first when both are on, the
 --   features (geocoding, places, routing, road tiles, satellite, Street View link, click to pin), the free or paid tier note, the monthly caps per feature (0 = no cap), the alert
 --   percent, the hard stop and an optional country bias. A stored section without the key stays valid. The API key is NOT stored here: it is the sealed write-only key of migration 9635, entered in Settings and never returned; no server-environment key is used. The OpenStreetMap keys and their checks are untouched, so both providers stay live side by side.
---   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). No table, no grant, no permission key.
+--   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). The inserts keep the
+--   anchors of migration 9635 (which runs after this one on a fresh database) verbatim, so 9635 still finds its map seed and key list exactly once. No table, no grant, no permission key.
 -- Mirror: db/sql/8900_maps_google_provider.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
@@ -11,9 +12,11 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"route_link_url": ""}';
-  seed_add text := '"route_link_url": "", "google": {"enabled": false, "default_provider": "osm", "geocoding": true, "places": true, "routing": true, "road_tiles": true, "satellite": true, "street_view": true, "click_pin": true, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}}';
-  key_marker text := '''weather_note_ar'', ''route_link_url'') THEN';
-  key_add text := '''weather_note_ar'', ''route_link_url'', ''google'') THEN';
+  seed_add text := '"google": {"enabled": false, "default_provider": "osm", "geocoding": true, "places": true, "routing": true, "road_tiles": true, "satellite": true, "street_view": true, "click_pin": true, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}, "route_link_url": ""}';
+  -- Insert 'google' early in the map key list: 9635 (which runs after 8900 on a fresh database, and has
+  -- already run on an existing one) anchors on 'weather_note_ar', 'route_link_url') and must keep matching.
+  key_marker text := '''default_zoom'', ''weather_mode''';
+  key_add text := '''default_zoom'', ''google'', ''weather_mode''';
   block_marker text := '      IF jsonb_typeof(s -> ''default_zoom'') IS DISTINCT FROM ''number''';
   block_add text := $blk$      IF s ? 'google' THEN
         IF jsonb_typeof(s -> 'google') <> 'object' THEN
@@ -47,13 +50,19 @@ $blk$;
 BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('"google"' IN def) = 0 THEN
+    -- Fresh database: 8900 runs before 9635, so the map seed still ends at route_link_url and that anchor
+    -- must survive for 9635. Existing database: 9635 already ran and the seed ends at google_region.
+    IF position(seed_marker IN def) = 0 AND position('"google_region": ""}' IN def) > 0 THEN
+      seed_marker := '"google_region": ""}';
+      seed_add := replace(seed_add, ', "route_link_url": ""}', ', "google_region": ""}');
+    END IF;
     n := (length(def) - length(replace(def, seed_marker, ''))) / length(seed_marker);
     IF n <> 1 THEN RAISE EXCEPTION 'ui_features_seed(): the map seed anchor was found % times', n; END IF;
     EXECUTE replace(def, seed_marker, seed_add);
   END IF;
 
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
-  IF position('/sections/map/google' IN def) = 0 THEN
+  IF position('/sections/map/google/' IN def) = 0 THEN
     n := (length(def) - length(replace(def, key_marker, ''))) / length(key_marker);
     IF n <> 1 THEN RAISE EXCEPTION 'ui_features_validate(): the map key list was found % times', n; END IF;
     n := (length(def) - length(replace(def, block_marker, ''))) / length(block_marker);

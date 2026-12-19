@@ -26,8 +26,8 @@ export function GoogleRoute({ stops, onLine }: { stops: Stop[]; onLine: (l: LatL
     setBusy(true); setErr(false);
     try {
       const r = await googleRoute(pts);
-      if (!r.found) { setRes({ none: true }); onLine([]); }
-      else { setRes({ km: r.distance_m / 1000, min: r.duration_s === null ? null : Math.round(r.duration_s / 60) }); onLine(decodePolyline(r.polyline)); }
+      if (!r.found || r.distance_m === undefined) { setRes({ none: true }); onLine([]); }
+      else { setRes({ km: r.distance_m / 1000, min: r.duration_s === undefined ? null : Math.round(r.duration_s / 60) }); onLine(decodePolyline(r.polyline ?? '')); }
     } catch { setErr(true); onLine([]); }
     setBusy(false);
   };

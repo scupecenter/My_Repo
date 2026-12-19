@@ -471,3 +471,4 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE ALL ON maps_google_usage FROM sham_app, pmis_app;  -- 9446: monthly Google Maps counters only through maps_google_usage_add / maps_google_usage_get definer functions

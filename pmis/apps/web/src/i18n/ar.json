@@ -615,6 +615,7 @@
     "google_key_unknown": "حالة المفتاح غير معروفة.",
     "google_key_clear": "إزالة المفتاح المحفوظ",
     "google_key_bad": "مفتاح Google Maps API: من 20 إلى 100 من الأحرف أو الأرقام أو الشرطة أو الشرطة السفلية.",
+    "google_key_test": "اختبار الاتصال",
     "google_needs_key": "أدخل مفتاح Google Maps API قبل تشغيل خرائط Google.",
     "google_layer": "طبقة خرائط Google",
     "google_layer_roadmap": "خريطة الطرق",

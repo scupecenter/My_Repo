@@ -1927,6 +1927,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/maps/google/tiles/:layer/:z/:x/:y'],
   ['get', '/settings/map-google-key'],
   ['put', '/settings/map-google-key'],
+  ['post', '/settings/map-google-key/test'],
   // Contract 0.15.12308 (migration 12308, ISDP-08): the GIS network layer.
   ['get', '/gis/overview'],
   ['post', '/gis/networks'],

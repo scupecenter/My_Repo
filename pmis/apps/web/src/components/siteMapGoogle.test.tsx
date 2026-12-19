@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
-import { googleMockOff, googleMockOn } from '@/mocks/googleMaps';
+import { googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
 import { mapItem, MAP_MILESTONES, STREAMS } from '@/mocks/sites';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';

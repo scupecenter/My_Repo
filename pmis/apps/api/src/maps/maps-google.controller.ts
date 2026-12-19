@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, Param, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -66,6 +66,12 @@ export class MapsGoogleController {
     const r = await this.svc.keyJson(auth);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
+  }
+
+  @Post("settings/map-google-key/test")
+  @HttpCode(200)
+  testKey(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testKey(auth, body);
   }
 
   @Put("settings/map-google-key")

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { googleGeocode, googlePlace, googleSuggest, useGoogleStatus, type GoogleSuggestion } from '@/api/mapsGoogle';
 import { newSessionToken, type LatLon } from '@/lib/googleMaps';
 
-export interface FoundPlace extends LatLon { label: string }
+interface FoundPlace extends LatLon { label: string }
 
 /**
  * MAPS-GOOGLE-PROVIDER: find an address or a place on Google Maps (suggestions while typing, Places API New, one billed session per search; or the plain address search when

@@ -11,13 +11,13 @@ import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
-import { autocompleteQuerySchema, geocodeQuerySchema, mapGoogleKeyPutSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
+import { autocompleteQuerySchema, geocodeQuerySchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
 
 type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
 type GeocodingProvider = "none" | "google";
 
-export interface GoogleBlock {
+interface GoogleBlock {
   enabled: boolean; default_provider: "osm" | "google";
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
   tier: "free" | "paid"; cap_geocoding: number; cap_places: number; cap_routes: number; cap_tiles: number;
@@ -28,7 +28,7 @@ const GOOGLE_BLOCK_DEFAULT: GoogleBlock = {
   street_view: true, click_pin: true, tier: "free", cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000,
   cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
 };
-export type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
+type GoogleFeature = "geocoding" | "places" | "routes" | "tiles";
 
 export interface MapGoogleCfg {
   tile_source: GoogleTileSource;
@@ -242,6 +242,43 @@ export class MapsGoogleService {
     );
     this.sessions.clear();
     return saved;
+  }
+
+  /**
+   * POST /settings/map-google-key/test: one real Geocoding call with the entered
+   * key (or the stored sealed key when none is entered), so the admin proves the
+   * key works before saving or enabling Google. System Admin only with a fresh
+   * step-up, counted against the monthly geocoding counter like any paid call;
+   * the key is never returned, logged or put in an error text.
+   */
+  async testKey(auth: AuthContext, raw: unknown): Promise<{ ok: boolean; detail: string }> {
+    const b = parse(mapGoogleKeyTestSchema, raw ?? {});
+    if (!(await this.access.isSystemAdmin())) {
+      throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin tests the Google Maps key." });
+    }
+    await this.stepUp.require(auth);
+    const key = b.key ?? (await this.secret(auth));
+    if (!key || !GOOGLE_KEY_RE.test(key)) {
+      return { ok: false, detail: "No key to test: enter a key, or save one first." };
+    }
+    const c = await this.cfg(auth);
+    await this.spend(auth, "geocode", c, "geocoding");
+    const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+    url.searchParams.set("latlng", "0,0");
+    url.searchParams.set("key", key);
+    const r = await this.googleGet(url.toString());
+    if ("error" in r) return { ok: false, detail: "Google Maps did not answer. Check the server internet connection and try again." };
+    const status = typeof r.json.status === "string" ? r.json.status : "";
+    if (r.status === 200 && (status === "OK" || status === "ZERO_RESULTS")) {
+      return { ok: true, detail: "Connected: Google accepted the key (Geocoding API answered)." };
+    }
+    if (status === "REQUEST_DENIED" || r.status === 403) {
+      return { ok: false, detail: "Google refused the key. Check the key, enable the Geocoding API for it, and allow this server in the key restrictions." };
+    }
+    if (status === "OVER_QUERY_LIMIT" || r.status === 429) {
+      return { ok: false, detail: "Google reports the quota for this key is used up. Check the Google Cloud quota and billing." };
+    }
+    return { ok: false, detail: "Google did not accept the test call. Check the key and the enabled APIs in Google Cloud." };
   }
 
   /** One GET to a fixed Google host: https only, no redirects, a timeout, the key never in a log or an error text. */
