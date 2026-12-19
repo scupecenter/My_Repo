@@ -29,6 +29,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso/oidc/login": {
+        parameters: { query?: { redirect_after?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcLogin"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/oidc/callback": {
+        parameters: { query?: { code?: string; state?: string; error?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcCallback"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/oidc/logout": {
+        parameters: { query?: { iss?: string; sid?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcFrontChannelLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/login": {
+        parameters: { query?: { redirect_after?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["samlLogin"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/metadata": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["samlMetadata"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/acs": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["samlAcs"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/slo": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["samlSlo"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/oidc/rp-logout": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["oidcRpLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/logout": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["samlSpLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso/public": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getSsoPublic"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getSsoSettings"];
+        put: operations["putSsoSettings"];
+        post?: never;
+        delete: operations["deleteSsoSettings"];
+        options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso/test-connection": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["testSsoConnection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/scim/v2/Groups/{id}": {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        get: operations["scimGetGroup"];
+        put?: never; post?: never;
+        delete: operations["scimDeleteGroup"];
+        options?: never; head?: never;
+        patch: operations["scimPatchGroup"];
+        trace?: never;
+    };
+    "/auth/sso/ldap/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a directory user name and password (LDAP, migration 9632)
+         * @description No session. The password is verified against the configured LDAP / Active Directory server
+         *     (search + bind, or direct bind through the DN template, per Settings > Security > SSO; StartTLS or
+         *     LDAPS as configured). The username, email and display-name attributes map to the local account
+         *     exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
+         *     created only when just-in-time provisioning is on and always waits for an assignment, and the session
+         *     is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+         *     groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
+         *     answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
+         *     refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
+         *     Rate limited like local sign-in (progressive per address, capped per identifier, 429 `rate_limited`),
+         *     and every attempt writes an audit row (a failure records only a hash of the user name).
+         */
+        post: operations["ldapLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-integration/connectors/{key}": {
         parameters: {
             query?: never;
@@ -2505,6 +2610,62 @@ export interface paths {
          * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
          */
         get: operations["scimListGroups"];
+        put?: never;
+        /**
+         * SCIM 2.0 - create or upsert a group (bearer <redacted>, public, migration 9632)
+         * @description Public; the bearer <redacted> is the configured secret of the `scim` integration (401 on a bad one).
+         *     Membership is Entra-owned for a provisioned group; a provisioned group never grants access by itself.
+         */
+        post: operations["scimCreateGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/ServiceProviderConfig": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SCIM 2.0 discovery - service provider config (bearer <redacted>, public, batch D) */
+        get: operations["scimServiceProviderConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/ResourceTypes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SCIM 2.0 discovery - resource types (bearer <redacted>, public, batch D) */
+        get: operations["scimResourceTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Schemas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SCIM 2.0 discovery - schemas (bearer <redacted>, public, batch D) */
+        get: operations["scimSchemas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7585,6 +7746,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/trusted-devices": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        /** My own trusted (known) devices */
+        get: operations["listMyTrustedDevices"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/trusted-devices/revoke-all": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        /** Forget all my trusted devices */
+        post: operations["revokeAllMyTrustedDevices"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/me/trusted-devices/{device_id}/revoke": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        /** Forget one of my trusted devices */
+        post: operations["revokeMyTrustedDevice"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/me/profile": {
         parameters: {
             query?: never;
@@ -8006,6 +8187,41 @@ export interface paths {
          *     At most 20 mails to addresses per person and hour (the mail service limit).
          */
         post: operations["createUserInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/invitations/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Allowed invitation domains and whether invitations are on (card 17) */
+        get: operations["getInvitationDomains"];
+        /** Change the allowed invitation domains (System Admin, reason, step-up, If-Match, audited) */
+        put: operations["setInvitationDomains"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/invitations/domains/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Would this address be invited under the saved domain list and activation state? */
+        post: operations["testInvitationDomain"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42391,6 +42607,113 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description SSO settings (migration 9632): OIDC, SAML settings surface, LDAP (off by default) and SCIM status. Secrets are write-only and never returned. */
+        SsoSettings: {
+            enabled: boolean;
+            tenant_id?: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision?: boolean;
+            allowed_domains?: string[];
+            oidc_client_id?: string;
+            oidc_scopes?: string;
+            client_secret_set?: boolean;
+            saml_entity_id?: string;
+            saml_idp_sso_url?: string;
+            saml_idp_entity_id?: string;
+            saml_nameid_format?: string;
+            saml_idp_cert_set?: boolean;
+            saml_available?: boolean;
+            /** @description Off by default. */
+            ldap_enabled: boolean;
+            ldap_url: string;
+            ldap_start_tls: boolean;
+            ldap_bind_dn: string;
+            ldap_bind_password_set: boolean;
+            ldap_ca_certificate_set?: boolean;
+            ldap_ca_certificate_expires_at?: string | null;
+            ldap_base_dn: string;
+            ldap_user_filter: string;
+            ldap_username_attribute: string;
+            ldap_email_attribute: string;
+            ldap_display_name_attribute: string;
+            ldap_group_base_dn: string;
+            ldap_group_filter: string;
+            ldap_timeout_ms: number;
+            ldap_tls_reject_unauthorized: boolean;
+            /**
+             * @description search = find the entry with the user filter, then bind as it; direct = bind through the DN template.
+             * @enum {string}
+             */
+            ldap_bind_mode: "search" | "direct";
+            /** @description Direct-bind DN template; contains {username}. */
+            ldap_direct_bind_dn: string;
+            /** @description Map directory groups to local groups of the same name on each sign-in. Off by default. */
+            ldap_group_sync_enabled: boolean;
+            /** @description Group attribute that names the local group, for example cn. */
+            ldap_group_name_attribute: string;
+            oidc_group_sync_enabled?: boolean;
+            oidc_group_mapping?: {
+                idp_group: string;
+                local_group: string;
+            }[];
+            oidc_client_secret_expires_at?: string;
+            oidc_issuer_url?: string;
+            saml_idp_slo_url?: string;
+            /** @description A configuration is saved; false is the off-by-default preset (also after the whole-configuration delete). */
+            is_set?: boolean;
+            version: number;
+            can_edit: boolean;
+        };
+        SsoSettingsInput: {
+            enabled: boolean;
+            tenant_id: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision: boolean;
+            allowed_domains: string[];
+            oidc_client_id: string;
+            oidc_scopes: string;
+            client_secret?: string;
+            clear_client_secret?: boolean;
+            saml_entity_id: string;
+            saml_idp_sso_url: string;
+            saml_idp_entity_id: string;
+            saml_nameid_format: string;
+            saml_idp_cert?: string;
+            clear_saml_cert?: boolean;
+            ldap_enabled?: boolean;
+            ldap_url?: string;
+            ldap_start_tls?: boolean;
+            ldap_bind_dn?: string;
+            ldap_bind_password?: string;
+            clear_ldap_bind_password?: boolean;
+            ldap_ca_certificate?: string;
+            clear_ldap_ca_certificate?: boolean;
+            ldap_base_dn?: string;
+            ldap_user_filter?: string;
+            ldap_username_attribute?: string;
+            ldap_email_attribute?: string;
+            ldap_display_name_attribute?: string;
+            ldap_group_base_dn?: string;
+            ldap_group_filter?: string;
+            ldap_timeout_ms?: number;
+            ldap_tls_reject_unauthorized?: boolean;
+            /** @enum {string} */
+            ldap_bind_mode?: "search" | "direct";
+            ldap_direct_bind_dn?: string;
+            ldap_group_sync_enabled?: boolean;
+            ldap_group_name_attribute?: string;
+            oidc_group_sync_enabled?: boolean;
+            oidc_group_mapping?: {
+                idp_group: string;
+                local_group: string;
+            }[];
+            oidc_client_secret_expires_at?: string;
+            oidc_issuer_url?: string;
+            saml_idp_slo_url?: string;
+            reason: string;
+        };
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -45312,6 +45635,17 @@ export interface components {
         };
         MySessionRevokeResult: {
             revoked_count: number;
+        };
+        MyTrustedDevice: {
+            device_id: string;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            ip: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            expired: boolean;
         };
         MatrixSimulation: {
             site: {
@@ -51620,6 +51954,10 @@ export interface components {
             password_policy: {
                 min_length: number;
                 max_length: number;
+                require_upper?: boolean;
+                require_lower?: boolean;
+                require_digit?: boolean;
+                require_symbol?: boolean;
             };
         };
         InvitationAccepted: {
@@ -51627,6 +51965,33 @@ export interface components {
             created: true;
             /** @description True when an admin must hand over the enrolment code before the first sign-in works. */
             two_factor_enrolment_pending: boolean;
+        };
+        /** @description 9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain. */
+        InvitationDomains: {
+            domains: string[];
+            /** @description The invitations.enabled limit; false refuses new and resent invitations. */
+            enabled: boolean;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        InvitationDomainsInput: components["schemas"]["WithReason"] & {
+            /** @description Empty allows every domain. */
+            domains: string[];
+        };
+        InvitationDomainTestInput: {
+            /** Format: email */
+            email: string;
+        };
+        InvitationDomainTest: {
+            email: string;
+            allowed: boolean;
+            enabled: boolean;
+            domains: string[];
         };
         /**
          * @description Personal-data fields that follow visibility settings.
@@ -59789,11 +60154,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "session.max_concurrent" | "session.trusted_device_days" | "password.min_length" | "password.max_length" | "password.require_upper" | "password.require_lower" | "password.require_digit" | "password.require_symbol" | "login.lock_attempts" | "login.lock_minutes" | "invitations.enabled" | "rate.export_per_minute" | "rate.import_per_minute" | "rate.search_per_minute" | "registers.custom_max";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media" | "system";
+            group: "sessions" | "rows" | "exports" | "media" | "system" | "security" | "registers" | "rates";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch" | "characters" | "minutes" | "days" | "sessions" | "registers";
             default: number;
             min: number;
             max: number;
@@ -72405,6 +72770,141 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    oidcLogin: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcCallback: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcFrontChannelLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { ok: boolean; revoked: number } } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlLogin: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlMetadata: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/xml": string } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlAcs: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlSlo: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/html": string } }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcRpLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 401: components["responses"]["Unauthorized"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlSpLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 401: components["responses"]["Unauthorized"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    getSsoPublic: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { oidc_enabled: boolean; saml_enabled: boolean; ldap_enabled: boolean; oidc_login_url: string | null; saml_login_url: string | null; ldap_login_url: string | null } } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    getSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"] };
+    };
+    putSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["SsoSettingsInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    deleteSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { reason: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    testSsoConnection: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { provider: "oidc" | "saml" | "scim" | "ldap" } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimGetGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimPatchGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/scim+json": { [key: string]: unknown } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimDeleteGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    ldapLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        authenticated: true;
+                        /** @enum {string} */
+                        auth_method: "ldap";
+                        /** @enum {string} */
+                        status: "active" | "pending_assignment";
+                        user: {
+                            /** Format: uuid */
+                            id: string;
+                            display_name: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description The LDAP directory cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listPmoWiringChecks: {
         parameters: {
             query?: never;
@@ -76618,6 +77118,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimCreateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The group. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimServiceProviderConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The config. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimResourceTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User and Group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimSchemas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User and Group schemas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
                         [key: string]: unknown;
                     };
                 };
@@ -84586,6 +85184,34 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listMyTrustedDevices: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Trusted devices. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": { items: components["schemas"]["MyTrustedDevice"][]; }; }; };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeAllMyTrustedDevices: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["MySessionRevokeResult"]; }; };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeMyTrustedDevice: {
+        parameters: { query?: never; header?: never; path: { device_id: string; }; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten. */
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["MySessionRevokeResult"]; }; };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getMyProfile: {
         parameters: {
             query?: never;
@@ -85174,6 +85800,90 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInvitationDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allowed domains. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomains"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setInvitationDomains: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationDomainsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomains"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testInvitationDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationDomainTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationDomainTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

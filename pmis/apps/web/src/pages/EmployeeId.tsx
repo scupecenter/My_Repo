@@ -23,7 +23,7 @@ export function EmployeeId() {
     }
   };
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <DraftRegion id="employee-id" scope="pages" className="w-[min(420px,100%)]">
       <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-6" data-testid="employee-id-form">
         <h1 className="text-xl font-bold">{t('employeeId.title')}</h1>

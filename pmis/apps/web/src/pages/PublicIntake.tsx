@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client';
 import { usePublicIntakeForm, useSubmitPublicIntake, type PublicIntakeForm } from '@/api/intake';
 
 const Shell = ({ children, testid }: { children: React.ReactNode; testid: string }) => (
-  <div className="grid min-h-screen place-items-center p-4"><div className="card w-[min(560px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
+  <div className="grid min-h-dvh place-items-center p-4"><div className="card w-[min(560px,100%)] space-y-4 p-6" data-testid={testid}>{children}</div></div>
 );
 
 type Field = PublicIntakeForm['fields'][number];

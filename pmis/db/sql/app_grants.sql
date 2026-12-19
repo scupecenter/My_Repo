@@ -471,3 +471,4 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions FROM sham_app, pmis_app;  -- 9632: SSO identities, login states, sign-in proofs and SCIM group links only through the sso_* / scim_group_* definer doors

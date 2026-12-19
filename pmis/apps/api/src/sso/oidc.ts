@@ -1,0 +1,356 @@
+import { createHash, createPublicKey, createVerify, randomBytes } from 'node:crypto';
+
+/**
+ * OIDC (9632): discovery, PKCE and RS256 id_token verification with the standard library only
+ * (no OIDC library in the API dependencies). Two issuers, both entered in Settings: Microsoft
+ * Entra ID (tenant-specific https://login.microsoftonline.com/{tenant}/v2.0, every discovery URL
+ * pinned to that host) and a generic OIDC issuer URL (https only, private/link-local hosts
+ * refused, discovery issuer must match exactly, endpoints https). A rogue discovery document
+ * cannot redirect the token exchange or the key fetch to a private address.
+ */
+
+export const ENTRA_HOST = 'login.microsoftonline.com';
+export const ENTRA_ISSUER = (tenant: string): string => `https://${ENTRA_HOST}/${tenant}/v2.0`;
+/** An Entra tenant id (a GUID) or its domain (for example contoso.onmicrosoft.com). */
+export const TENANT_RE = /^(?:[0-9a-fA-F-]{36}|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/;
+
+const FETCH_TIMEOUT_MS = 10_000;
+
+export interface OidcDiscovery {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  jwks_uri: string;
+  end_session_endpoint?: string;
+}
+
+interface Jwk {
+  kty: string;
+  kid?: string;
+  use?: string;
+  n?: string;
+  e?: string;
+}
+
+const jwksCache = new Map<string, { at: number; keys: Jwk[] }>();
+const JWKS_TTL_MS = 10 * 60_000;
+
+function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224;
+  }
+  return h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd');
+}
+
+function isHttpsPublicUrl(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !isPrivateHost(u.hostname) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+function isEntraUrl(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && u.hostname === ENTRA_HOST;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchJson(url: string): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'error', headers: { Accept: 'application/json' } });
+  } catch {
+    throw new Error('The request to the identity provider failed.');
+  }
+  if (!res.ok) throw new Error(`The identity provider answered ${res.status}.`);
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') throw new Error('The answer from the identity provider is not JSON.');
+  return body;
+}
+
+const TENANT_GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * The tenant GUID inside an Entra issuer URL, or '' when the issuer is not Entra's.
+ * Entra answers discovery for a domain tenant (contoso.onmicrosoft.com) with the GUID
+ * issuer, so the GUID is read from the verified issuer, never assumed from the entry.
+ */
+export function entraIssuerTenant(issuer: string): string {
+  const m = /^https:\/\/login\.microsoftonline\.com\/([0-9a-fA-F-]{36})\/v2\.0$/.exec(issuer);
+  return m && TENANT_GUID_RE.test(m[1]!) ? m[1]!.toLowerCase() : '';
+}
+
+/** A discovery issuer is this tenant's: exact for a GUID tenant; for a domain tenant the GUID issuer Entra returns. */
+export function entraDiscoveryIssuerOk(tenant: string, issuer: unknown): issuer is string {
+  if (typeof issuer !== 'string') return false;
+  if (TENANT_GUID_RE.test(tenant)) return issuer === ENTRA_ISSUER(tenant.toLowerCase()) || issuer === ENTRA_ISSUER(tenant);
+  return entraIssuerTenant(issuer) !== '';
+}
+
+/** The OpenID discovery document of one tenant, checked against the tenant it was asked for. */
+export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
+  if (!TENANT_RE.test(tenant)) throw new Error('The tenant id is a GUID or a domain.');
+  const doc = await fetchJson(`${ENTRA_ISSUER(tenant)}/.well-known/openid-configuration`);
+  const issuer = doc.issuer;
+  if (!entraDiscoveryIssuerOk(tenant, issuer)) throw new Error('The issuer does not match the tenant.');
+  if (!isEntraUrl(doc.authorization_endpoint) || !isEntraUrl(doc.token_endpoint) || !isEntraUrl(doc.jwks_uri)
+      || (doc.end_session_endpoint !== undefined && !isEntraUrl(doc.end_session_endpoint))) {
+    throw new Error('The discovery document names an endpoint outside login.microsoftonline.com.');
+  }
+  const challenges = doc.code_challenge_methods_supported;
+  if (!Array.isArray(challenges) || !challenges.includes('S256')) throw new Error('The provider does not support PKCE (S256).');
+  const responses = doc.response_types_supported;
+  if (!Array.isArray(responses) || !responses.includes('code')) throw new Error('The provider does not support the authorization code flow.');
+  return {
+    issuer: issuer as string,
+    authorization_endpoint: doc.authorization_endpoint as string,
+    token_endpoint: doc.token_endpoint as string,
+    jwks_uri: doc.jwks_uri as string,
+    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
+  };
+}
+
+/**
+ * The OpenID discovery document of a generic issuer entered in Settings: https issuer, the
+ * document's issuer must match it exactly, and every endpoint is an https public URL.
+ */
+export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDiscovery> {
+  const issuer = issuerUrl.trim().replace(/\/$/, '');
+  if (!isHttpsPublicUrl(issuer)) throw new Error('The OIDC issuer URL is an https address of the identity provider.');
+  const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`);
+  if (doc.issuer !== issuer) throw new Error('The discovery issuer does not match the entered issuer URL.');
+  if (!isHttpsPublicUrl(doc.authorization_endpoint) || !isHttpsPublicUrl(doc.token_endpoint)
+      || !isHttpsPublicUrl(doc.jwks_uri)
+      || (doc.end_session_endpoint !== undefined && !isHttpsPublicUrl(doc.end_session_endpoint))) {
+    throw new Error('The discovery document names an endpoint that is not an https public address.');
+  }
+  const challenges = doc.code_challenge_methods_supported;
+  if (!Array.isArray(challenges) || !challenges.includes('S256')) throw new Error('The provider does not support PKCE (S256).');
+  const responses = doc.response_types_supported;
+  if (!Array.isArray(responses) || !responses.includes('code')) throw new Error('The provider does not support the authorization code flow.');
+  return {
+    issuer,
+    authorization_endpoint: doc.authorization_endpoint as string,
+    token_endpoint: doc.token_endpoint as string,
+    jwks_uri: doc.jwks_uri as string,
+    ...(typeof doc.end_session_endpoint === 'string' ? { end_session_endpoint: doc.end_session_endpoint } : {}),
+  };
+}
+
+/**
+ * RP-initiated logout (OpenID Connect RP-Initiated Logout 1.0): the provider end-session URL
+ * for the signed-in person. No id_token is stored, so the client_id names this application and
+ * post_logout_redirect_uri (registered by the admin at the provider, shown in Settings) brings
+ * the browser back to the sign-in page; the local sessions are revoked before this redirect.
+ */
+export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string, postLogoutRedirectUri: string): string {
+  const u = new URL(endSessionEndpoint);
+  u.searchParams.set('client_id', clientId);
+  // Only an absolute registered URI may travel: a relative value is refused by the
+  // provider and would strand the browser on its error page, so it is omitted and the
+  // provider shows its own signed-out page instead.
+  if (/^https?:\/\//.test(postLogoutRedirectUri)) {
+    u.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+  }
+  return u.toString();
+}
+
+/** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
+export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean; tokenEndpoint: string }> {
+  const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl) : await fetchDiscovery(tenant);
+  let jwksOk = false;
+  try {
+    await fetchJwks(d.jwks_uri);
+    jwksOk = true;
+  } catch {
+    jwksOk = false;
+  }
+  return { issuer: d.issuer, jwksOk, tokenEndpoint: d.token_endpoint };
+}
+
+export type ClientSecretProbe =
+  | { ok: true; code: 'secret_accepted' }
+  | { ok: false; code: 'secret_rejected' | 'redirect_uri_mismatch' | 'probe_unreachable' | 'probe_unexpected' };
+
+/**
+ * Reads the token-endpoint answer to a deliberately bogus authorization code. A provider that
+ * authenticated the client (the stored secret is right) refuses the code itself
+ * (invalid_grant); a wrong secret is refused as invalid_client before the code is looked at.
+ * A redirect_uri complaint means the secret was never judged, so it is its own failure: the
+ * admin registers the redirect URI shown in Settings at the provider, then tests again.
+ */
+export function classifyClientSecretProbe(status: number, body: Record<string, unknown> | null): ClientSecretProbe {
+  const error = typeof body?.error === 'string' ? body.error : '';
+  const description = typeof body?.error_description === 'string' ? body.error_description : '';
+  if (status >= 200 && status < 300) return { ok: false, code: 'probe_unexpected' };
+  if (/redirect/i.test(description) && (error === 'invalid_request' || error === 'invalid_grant')) {
+    return { ok: false, code: 'redirect_uri_mismatch' };
+  }
+  if (error === 'invalid_client' || error === 'unauthorized_client' || /AADSTS7000215|AADSTS7000222/.test(description)) {
+    return { ok: false, code: 'secret_rejected' };
+  }
+  if (error === 'invalid_grant') return { ok: true, code: 'secret_accepted' };
+  if (status >= 500) return { ok: false, code: 'probe_unreachable' };
+  return { ok: false, code: 'probe_unexpected' };
+}
+
+/**
+ * The live client-secret check behind the OIDC test connection: the stored secret is presented
+ * to the verified discovery token endpoint with a random, invalid code (client_secret_post,
+ * exactly like the callback). Nothing is issued and no secret leaves this server except to the
+ * provider it belongs to; a wrong secret now fails the test instead of the first sign-in.
+ */
+export async function probeOidcClientSecret(
+  tokenEndpoint: string, clientId: string, clientSecret: string, redirectUri: string,
+): Promise<ClientSecretProbe> {
+  if (!isHttpsPublicUrl(tokenEndpoint)) return { ok: false, code: 'probe_unreachable' };
+  let res: Response;
+  try {
+    res = await fetch(tokenEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: `settings-test-${randomBytes(24).toString('base64url')}`,
+        redirect_uri: redirectUri, client_id: clientId, client_secret: clientSecret,
+      }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      redirect: 'error',
+    });
+  } catch {
+    return { ok: false, code: 'probe_unreachable' };
+  }
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return classifyClientSecretProbe(res.status, body);
+}
+
+async function fetchJwks(uri: string, force = false): Promise<Jwk[]> {
+  const cached = jwksCache.get(uri);
+  if (!force && cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
+  const doc = await fetchJson(uri);
+  const keys = doc.keys;
+  if (!Array.isArray(keys)) throw new Error('The key set has no keys.');
+  const parsed = keys.filter((k): k is Jwk => !!k && typeof k === 'object' && (k as Jwk).kty === 'RSA') as Jwk[];
+  jwksCache.set(uri, { at: Date.now(), keys: parsed });
+  return parsed;
+}
+
+function b64urlDecode(s: string): Buffer {
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) throw new Error('The token is not base64url.');
+  return Buffer.from(s, 'base64url');
+}
+
+/**
+ * The only post-sign-in destinations the identity doors accept: an internal path.
+ * A backslash path (/\host) is refused too: browsers normalise it to a protocol-relative
+ * URL, which would turn the sign-in return into an open redirect.
+ */
+export function safeRedirectAfter(value: unknown): string {
+  if (typeof value !== 'string' || !value || value.includes('\\') || /[\u0000-\u0020\u007f]/.test(value)) return '/';
+  return value === '/' || /^\/[^/]/.test(value) ? value : '/';
+}
+
+export interface VerifiedIdToken {
+  sub: string;
+  email: string;
+  name: string;
+  tenantId: string;
+  sid: string;
+  groups: string[];
+  groupsOverage: boolean;
+}
+
+export interface IdTokenOpts { issuer: string; clientId: string; tenantId: string; nonce: string; jwksUri: string }
+
+/** Verifies the RS256 id_token (signature, issuer, audience, expiry, nonce, tenant) and reads the verified email. */
+export async function verifyIdToken(idToken: string, opts: IdTokenOpts): Promise<VerifiedIdToken> {
+  if (!isHttpsPublicUrl(opts.jwksUri)) throw new Error('The key set URL is not an https public address.');
+  let keys = await fetchJwks(opts.jwksUri);
+  try {
+    return verifyIdTokenWithKeys(idToken, opts, keys);
+  } catch (e) {
+    // Key rotation: an unknown kid may mean the provider rotated keys inside the cache
+    // window. Refetch the key set once, then refuse for real.
+    if (!(e instanceof Error) || e.message !== 'No signing key matches the id token.') throw e;
+    keys = await fetchJwks(opts.jwksUri, true);
+    return verifyIdTokenWithKeys(idToken, opts, keys);
+  }
+}
+
+/** The pure half of verifyIdToken: the same checks against an already-fetched key set. */
+export function verifyIdTokenWithKeys(idToken: string, opts: IdTokenOpts, keys: Jwk[]): VerifiedIdToken {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('The id token has three parts.');
+  const [h, p, s] = parts as [string, string, string];
+  let header: Record<string, unknown>;
+  let claims: Record<string, unknown>;
+  try {
+    header = JSON.parse(b64urlDecode(h).toString('utf8')) as Record<string, unknown>;
+    claims = JSON.parse(b64urlDecode(p).toString('utf8')) as Record<string, unknown>;
+  } catch {
+    throw new Error('The id token is not JSON.');
+  }
+  if (header.alg !== 'RS256') throw new Error('The id token is not RS256.');
+  // An unknown kid is refused, never silently verified against another key.
+  const key = typeof header.kid === 'string' && header.kid
+    ? keys.find((k) => k.kid === header.kid)
+    : (keys.length === 1 ? keys[0] : undefined);
+  if (!key?.n || !key.e) throw new Error('No signing key matches the id token.');
+  let ok = false;
+  try {
+    const pub = createPublicKey({ key: { kty: 'RSA', n: key.n, e: key.e }, format: 'jwk' });
+    ok = createVerify('SHA256').update(`${h}.${p}`).verify(pub, b64urlDecode(s));
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new Error('The id token signature does not match.');
+  if (claims.iss !== opts.issuer) throw new Error('The id token issuer does not match.');
+  const aud = claims.aud;
+  if (aud !== opts.clientId && !(Array.isArray(aud) && aud.includes(opts.clientId))) throw new Error('The id token audience does not match.');
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('The id token is expired.');
+  if (typeof claims.iat !== 'number' || claims.iat > now + 300) throw new Error('The id token was issued in the future.');
+  if (typeof claims.nbf === 'number' && claims.nbf > now + 300) throw new Error('The id token is not yet valid.');
+  if (Array.isArray(aud) && aud.length > 1 && claims.azp !== opts.clientId) throw new Error('The id token authorized party does not match.');
+  if (claims.nonce !== opts.nonce) throw new Error('The id token nonce does not match.');
+  if (opts.tenantId && claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
+  if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('The id token has no subject.');
+  const email = claims.email ?? claims.preferred_username;
+  if (typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('The id token has no email.');
+  if (claims.email_verified === false) throw new Error('The email in the id token is not verified.');
+  return {
+    sub: claims.sub,
+    email: email.toLowerCase(),
+    name: typeof claims.name === 'string' ? claims.name : '',
+    tenantId: typeof claims.tid === 'string' ? claims.tid : '',
+    sid: typeof claims.sid === 'string' ? claims.sid : '',
+    groups: Array.isArray(claims.groups)
+      ? claims.groups.filter((g): g is string => typeof g === 'string').slice(0, 200)
+      : [],
+    // Entra omits a large groups claim and points at Graph instead (_claim_names/_claim_sources).
+    groupsOverage: typeof claims._claim_names === 'object' && claims._claim_names !== null
+      && 'groups' in (claims._claim_names as Record<string, unknown>),
+  };
+}
+
+/** PKCE (S256): the verifier stays in the login state, the challenge goes to the provider. */
+export function newPkce(): { verifier: string; challenge: string } {
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  return { verifier, challenge };
+}
+
+export const newState = (): string => randomBytes(32).toString('base64url');
+export const newNonce = (): string => randomBytes(32).toString('base64url');

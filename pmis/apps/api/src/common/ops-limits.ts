@@ -9,6 +9,21 @@ export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
+  // 9632 (card 16): 0 = unlimited concurrent sessions / a known device never expires (previous behaviour)
+  'session.max_concurrent': 0,
+  'session.trusted_device_days': 0,
+  // 9632 (card 17): password policy, account lockout and invitation activation from Settings;
+  // every default is the number the code used before (12/128, no character class required,
+  // lock after 5 failures for 15 minutes, invitations on)
+  'password.min_length': 12,
+  'password.max_length': 128,
+  'password.require_upper': 0,
+  'password.require_lower': 0,
+  'password.require_digit': 0,
+  'password.require_symbol': 0,
+  'login.lock_attempts': 5,
+  'login.lock_minutes': 15,
+  'invitations.enabled': 1,
   'stepup.seconds': 300,
   'assignments.max_rows': 2000,
   'import.max_rows': 2000,

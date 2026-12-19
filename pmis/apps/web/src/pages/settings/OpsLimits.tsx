@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers', 'system'] as const;
+const GROUPS = ['sessions', 'security', 'rows', 'exports', 'media', 'registers', 'rates', 'system'] as const;
 const id = (key: string): string => key.replace(/\./g, '_');
 
 /**
@@ -33,8 +33,10 @@ export function OpsLimits() {
   const bad = (i: OpsLimitItem): boolean => { const n = num(i); return n === null || n < i.min || n > i.max; };
   const get = (k: string): OpsLimitItem => cur.items.find((i) => i.key === k)!;
   const sessionBad = !bad(get('session.idle_hours')) && !bad(get('session.absolute_hours')) && num(get('session.absolute_hours'))! < num(get('session.idle_hours'))!;
+  const has = (k: string): boolean => cur.items.some((i) => i.key === k);
+  const passwordBad = has('password.min_length') && has('password.max_length') && !bad(get('password.min_length')) && !bad(get('password.max_length')) && num(get('password.max_length'))! < num(get('password.min_length'))!;
   const dirty = cur.items.some((i) => num(i) !== i.value);
-  const invalid = cur.items.some(bad) || sessionBad;
+  const invalid = cur.items.some(bad) || sessionBad || passwordBad;
   const values = (): Record<string, number> => Object.fromEntries(cur.items.filter((i) => num(i) !== i.default).map((i) => [i.key, num(i)!]));
   const changed = Object.keys(values()).length;
   const unit = (i: OpsLimitItem): string => t(`oplimits.unit_${i.unit}`);
@@ -76,6 +78,7 @@ export function OpsLimits() {
         </fieldset>
       ))}
       {sessionBad && <p className="text-sm text-danger" role="alert" data-testid="oplimits-session-error">{t('oplimits.bad_session')}</p>}
+      {passwordBad && <p className="text-sm text-danger" role="alert" data-testid="oplimits-password-error">{t('oplimits.bad_password')}</p>}
       <p className="text-xs text-mute" data-testid="oplimits-updated">
         {cur.updated_by && cur.updated_at ? t('oplimits.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('oplimits.never')}
       </p>

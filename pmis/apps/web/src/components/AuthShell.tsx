@@ -142,7 +142,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
     if (!preview && d && !localStorage.getItem('sham.locale')) applyLocale(d);
   }, [cfg.data?.default_locale, preview]);
   return (
-    <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
+    <div className={`auth-shell relative grid min-h-dvh ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
       {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel"
         style={clientBranding.data?.enabled && clientBranding.data.show_on_login && clientBranding.data.primary_color
           ? { background: 'var(--client-primary)', boxShadow: 'inset 0 -6px 0 var(--client-accent, transparent)' } : undefined}>
@@ -164,7 +164,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
         <div className="pointer-events-none absolute -bottom-24 -end-24 h-72 w-72 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -top-16 -end-10 h-40 w-40 rounded-full bg-white/10" />
       </aside>}
-      <main className="relative flex min-h-screen flex-col p-4 sm:p-6">
+      <main className="relative flex min-h-dvh flex-col p-4 sm:p-6">
         {imgs ? <AuthBackgroundImages /> : <AuthBackdrop />}
         <div className="relative flex items-center justify-between gap-2">
           <div className={`flex items-center gap-2 font-bold ${split ? 'lg:invisible' : ''}`}><LoginLogo className="h-8 w-8 rounded-md object-contain" fallback={<span className="grid h-8 w-8 place-items-center rounded-md bg-accent text-accentInk">G</span>} />{product}</div>

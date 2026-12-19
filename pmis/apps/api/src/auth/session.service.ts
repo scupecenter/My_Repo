@@ -79,7 +79,34 @@ export class SessionService {
     // auth_session_create (migration 0014) checks the account and the recent password check, and sets the 12-hour limit.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
+    await this.enforceMaxConcurrent(userId, rows[0]!.id);
     return { token, csrf, id: rows[0]!.id };
+  }
+
+  /** SSO sign-in (9632): the session after a verified IdP token; the proof is checked by auth_session_create_sso. */
+  async createSso(userId: string, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const csrf = randomBytes(32).toString('base64url');
+    const ipValue = ip && isIP(ip) ? ip : null;
+    const ua = userAgent ? userAgent.slice(0, 400) : null;
+    // auth_session_create_sso (migration 9632) checks the account and the SSO proof recorded in the same minute,
+    // and sets the 12-hour limit. The local creator (0014) still refuses the 'm365' method.
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT auth_session_create_sso(${userId}::uuid, ${sha256Hex(token)}, ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
+    await this.enforceMaxConcurrent(userId, rows[0]!.id);
+    return { token, csrf, id: rows[0]!.id };
+  }
+
+  /** 9632 (card 16): session.max_concurrent from Settings (0 = unlimited). The oldest other live sessions end first. */
+  private async enforceMaxConcurrent(userId: string, keepId: string): Promise<void> {
+    const max = limit('session.max_concurrent');
+    if (!Number.isFinite(max) || max <= 0) return;
+    await this.db.tx.$executeRaw(Prisma.sql`
+      UPDATE user_sessions SET revoked_at = now(), revoked_by = ${userId}::uuid, revoke_reason = 'session limit'
+      WHERE id IN (SELECT id FROM user_sessions
+                   WHERE user_id = ${userId}::uuid AND id <> ${keepId}::uuid AND revoked_at IS NULL AND expires_at > now()
+                   ORDER BY last_activity_at DESC OFFSET ${Math.max(0, Math.floor(max) - 1)}::int)
+        AND revoked_at IS NULL`);
   }
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */

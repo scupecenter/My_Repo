@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -50,6 +50,26 @@ const scimBody = z.object({
   emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).max(10).optional(),
 }).passthrough();
 const scimPatchBody = z.object({
+  Operations: z.array(z.object({
+    op: z.string().trim().max(20),
+    path: z.string().trim().max(120).optional(),
+    value: z.unknown().optional(),
+  }).passthrough()).min(1).max(50),
+}).passthrough();
+/** A SCIM group member as Entra sends it: `{ value: "<user resource id>" }`; a bare string is accepted too. */
+const scimMember = z.union([
+  z.string().trim().min(1).max(512),
+  z.object({ value: z.string().trim().min(1).max(512) }).passthrough(),
+]);
+const scimMemberIds = (members: z.infer<typeof scimMember>[]): string[] =>
+  members.map((m) => (typeof m === 'string' ? m : m.value));
+const scimGroupBody = z.object({
+  externalId: z.string().trim().min(1).max(512),
+  displayName: z.string().trim().min(1).max(200),
+  active: z.boolean().default(true),
+  members: z.array(scimMember).max(5000).optional(),
+}).passthrough();
+const scimGroupPatchBody = z.object({
   Operations: z.array(z.object({
     op: z.string().trim().max(20),
     path: z.string().trim().max(120).optional(),
@@ -120,6 +140,29 @@ const PUBLIC_LIMIT = 120;
  */
 @Injectable()
 export class ExternalIntegrationsService {
+  /**
+   * One request to an admin-configured provider URL, connected only to the addresses that
+   * passed the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl
+   * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
+   * time, and these requests carry provider secrets. Redirects are never followed.
+   */
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+    });
+    const text = res.body.toString('utf8');
+    return {
+      status: res.status, ok: res.status >= 200 && res.status < 300,
+      json: async () => JSON.parse(text) as Json,
+      text: async () => text,
+      arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
+    };
+  }
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -306,18 +349,105 @@ export class ExternalIntegrationsService {
     return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
+  /** SCIM discovery (batch D): ServiceProviderConfig / ResourceTypes / Schemas, bearer-authenticated
+   *  like every SCIM door, so Entra provisioning can self-check before the first user push. */
+  async scimDiscovery(auth: string | undefined, ip: string | null, kind: 'config' | 'resource-types' | 'schemas'): Promise<Json> {
+    await this.requireScim(auth, ip);
+    if (kind === 'config') {
+      return {
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
+        documentationUri: '/api/v1/scim/v2/ServiceProviderConfig',
+        patch: { supported: true }, bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+        filter: { supported: true, maxResults: 200 }, changePassword: { supported: false },
+        sort: { supported: false }, etag: { supported: false },
+        authenticationSchemes: [{ type: 'oauthbearertoken', name: 'Bearer token', description: 'The SCIM secret saved in Settings > Integrations.' }],
+      };
+    }
+    const user = { schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'], id: 'User', name: 'User', endpoint: '/Users', schema: 'urn:ietf:params:scim:schemas:core:2.0:User' };
+    const group = { schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'], id: 'Group', name: 'Group', endpoint: '/Groups', schema: 'urn:ietf:params:scim:schemas:core:2.0:Group' };
+    if (kind === 'resource-types') {
+      return { schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: 2, startIndex: 1, itemsPerPage: 2, Resources: [user, group] };
+    }
+    return {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: 2, startIndex: 1, itemsPerPage: 2,
+      Resources: [
+        { id: user.schema, name: 'User', attributes: [
+          { name: 'userName', type: 'string', required: true }, { name: 'externalId', type: 'string' },
+          { name: 'displayName', type: 'string' }, { name: 'active', type: 'boolean' },
+          { name: 'emails', type: 'complex', multiValued: true }] },
+        { id: group.schema, name: 'Group', attributes: [
+          { name: 'displayName', type: 'string', required: true }, { name: 'externalId', type: 'string' },
+          { name: 'members', type: 'complex', multiValued: true }] },
+      ],
+    };
+  }
+
   async scimGroups(auth: string | undefined, ip: string | null): Promise<Json> {
     await this.requireScim(auth, ip);
     const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((g) => ({
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
-      id: g.id, displayName: g.display_name,
+      id: g.id, externalId: g.external_id ?? null, displayName: g.display_name,
       members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
     }));
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
       totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
     };
+  }
+
+  // ---- SCIM groups (9632): provisioned on top of the local groups, linked by external_id ----
+  private scimGroupResource(r: Json): Json {
+    return {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+      id: r.id, externalId: r.external_id, displayName: r.display_name, active: r.active,
+      members: ((r.members as string[]) ?? []).map((m) => ({ value: m })),
+      meta: { resourceType: 'Group' },
+    };
+  }
+
+  async scimGroupUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimGroupBody, raw);
+    // Members absent: leave the membership alone; members present (even empty): Entra owns the list.
+    const payload = { external_id: b.externalId, displayName: b.displayName, active: b.active,
+      ...(b.members !== undefined ? { members: scimMemberIds(b.members) } : {}) };
+    const r = await this.doorJob(Prisma.sql`SELECT scim_group_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
+    return this.scimGroupResource(r);
+  }
+
+  async scimGroupGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound'));
+  }
+
+  /** SCIM PATCH for groups (the Entra form): replace/add/remove of displayName, active, members. */
+  async scimGroupPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimGroupPatchBody, raw);
+    // Entra names members as [{ value }] in PATCH too (add/remove/replace, and inside a
+    // pathless replace object); normalise to bare ids before the door.
+    const memberIds = (v: unknown): unknown => Array.isArray(v)
+      ? v.map((m) => (m && typeof m === 'object' && typeof (m as Json).value === 'string' ? (m as Json).value : m))
+      : v;
+    const operations = b.Operations.map((op) => {
+      // The filtered remove form: path 'members[value eq "<id>"]' with no value.
+      const filtered = /^members\[value eq "([^"]+)"\]$/i.exec((op.path ?? '').trim());
+      if (filtered) return { ...op, path: 'members', value: [filtered[1]] };
+      if ((op.path ?? '').toLowerCase() === 'members') return { ...op, value: memberIds(op.value) };
+      if (op.value && typeof op.value === 'object' && !Array.isArray(op.value) && 'members' in (op.value as Json)) {
+        return { ...op, value: { ...(op.value as Json), members: memberIds((op.value as Json).members) } };
+      }
+      return op;
+    });
+    const r = await this.doorJob(
+      Prisma.sql`SELECT scim_group_patch(${JSON.stringify({ external_id: id, Operations: operations })}::jsonb) AS r`, 'scim_inbound');
+    return this.scimGroupResource(r);
+  }
+
+  async scimGroupDeactivate(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
   // ---- E-signature (FT-39) ----
@@ -351,7 +481,7 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(url, {
+        const res = await this.pinnedFetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
@@ -412,7 +542,7 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await this.pinnedFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -512,7 +642,7 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(webhookUrl, {
+        const res = await this.pinnedFetch(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.teamsCard(s.config, b)),

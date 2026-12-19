@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.9632 (2026-12-12): SSO carriers (migration 9632, mirror `db/sql/9632_sso_oidc_saml_scim.sql`). Additive, every carrier off by default. `GET`/`PUT /settings/sso` and `POST /settings/sso/test-connection` (OIDC, SAML 2.0, LDAP, SCIM status; secrets write-only), the SAML sign-in `GET /auth/sso/saml/login` + `GET /auth/sso/saml/metadata` + `POST /auth/sso/saml/acs` (SP-initiated, signed assertions required by default, IdP metadata URL/XML import, attribute/group mapping, SAML JIT), and the LDAP sign-in `POST /auth/sso/ldap/login`: search + bind or direct bind per the stored settings, attribute mapping (username, email, display name), the same identity link / JIT provisioning and proof-checked session as the OIDC callback, optional directory-group mapping to local groups of the same name, the local sign-in rate limits, and an audit row per attempt. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401. Card 17 (2026-12-19): password policy (min/max length, required character classes), account lockout (attempts, minutes; 0 attempts = off) and invitation activation join Settings > Security > Limits with the previous numbers as defaults, enforced on every password door and in `auth_local_result`; allowed invitation domains (empty = every domain) behind `GET`/`PUT /users/invitations/domains` and `POST /users/invitations/domains/test` (System Admin, reason, step-up, If-Match, audited `invitation_domains_update`), enforced in `inv_create`/`inv_resend`. Additive.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -3597,6 +3598,91 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [integrations]
+      operationId: scimCreateGroup
+      summary: SCIM 2.0 - create or upsert a group (bearer <redacted>, public, migration 9632)
+      description: |
+        Public; the bearer <redacted> is the configured secret of the `scim` integration (401 on a bad one).
+        Membership is Entra-owned for a provisioned group; a provisioned group never grants access by itself.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Groups/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [integrations]
+      operationId: scimGetGroup
+      summary: SCIM 2.0 - one group (bearer <redacted>, public, migration 9632)
+      description: Returns one SCIM group by id for the provisioned identity provider.
+      security: []
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [integrations]
+      operationId: scimPatchGroup
+      summary: SCIM 2.0 - patch a group (bearer <redacted>, public, migration 9632)
+      description: Applies a SCIM patch operation to one group for the provisioned identity provider.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [integrations]
+      operationId: scimDeleteGroup
+      summary: SCIM 2.0 - deactivate a group (bearer <redacted>, public, migration 9632)
+      description: |
+        Deactivates, never deletes; membership is emptied and the row stays for audit.
+      security: []
+      responses:
+        '200': {description: The deactivated group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /scim/v2/ServiceProviderConfig:
+    get:
+      tags: [integrations]
+      operationId: scimServiceProviderConfig
+      summary: SCIM 2.0 discovery - service provider config (bearer <redacted>, public, batch D)
+      description: Returns the SCIM 2.0 service provider configuration for discovery.
+      security: []
+      responses:
+        '200': {description: The config., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/ResourceTypes:
+    get:
+      tags: [integrations]
+      operationId: scimResourceTypes
+      summary: SCIM 2.0 discovery - resource types (bearer <redacted>, public, batch D)
+      description: Returns the SCIM 2.0 resource types supported by this service.
+      security: []
+      responses:
+        '200': {description: User and Group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Schemas:
+    get:
+      tags: [integrations]
+      operationId: scimSchemas
+      summary: SCIM 2.0 discovery - schemas (bearer <redacted>, public, batch D)
+      description: Returns the SCIM 2.0 schemas supported by this service.
+      security: []
+      responses:
+        '200': {description: User and Group schemas., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/esign/envelopes:
     get:
       tags: [integrations]
@@ -5308,6 +5394,335 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /auth/sso/ldap/login:
+    post:
+      tags: [auth]
+      operationId: ldapLogin
+      summary: Sign in with a directory user name and password (LDAP, migration 9632)
+      description: |
+        No session. The password is verified against the configured LDAP / Active Directory server
+        (search + bind, or direct bind through the DN template, per Settings > Security > SSO; StartTLS or
+        LDAPS as configured). The username, email and display-name attributes map to the local account
+        exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
+        created only when just-in-time provisioning is on and always waits for an assignment, and the session
+        is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+        groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
+        answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
+        refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
+        Rate limited like local sign-in (progressive per address, capped per identifier, 429 `rate_limited`),
+        and every attempt writes an audit row (a failure records only a hash of the user name).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 254}
+                password: {type: string, minLength: 1, maxLength: 512, writeOnly: true}
+      responses:
+        '200':
+          description: Signed in; the session cookie is set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated, auth_method, status, user]
+                properties:
+                  authenticated: {type: boolean, enum: [true]}
+                  auth_method: {type: string, enum: [ldap]}
+                  status: {type: string, enum: [active, pending_assignment]}
+                  user:
+                    type: object
+                    required: [id, display_name]
+                    properties:
+                      id: {type: string, format: uuid}
+                      display_name: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '502': {description: The LDAP directory cannot be reached.}
+  /auth/sso/saml/login:
+    get:
+      tags: [auth]
+      operationId: samlLogin
+      summary: Start SAML 2.0 sign-in (SP-initiated, migration 9632)
+      description: |
+        No session. Redirects (302) to the configured IdP with a deflated AuthnRequest (HTTP-Redirect binding);
+        the AuthnRequest id is the single-use state (10 minutes, HttpOnly cookie). SAML is off by default:
+        off answers 403. Optional `redirect_after` is a path inside this app.
+      security: []
+      parameters:
+        - {name: redirect_after, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the identity provider.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/metadata:
+    get:
+      tags: [auth]
+      operationId: samlMetadata
+      summary: SP metadata XML for the IdP app registration (migration 9632)
+      description: Returns the SAML service provider metadata XML used to register the application with the identity provider.
+      security: []
+      responses:
+        '200': {description: The SP metadata document., content: {application/xml: {schema: {type: string}}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/acs:
+    post:
+      tags: [auth]
+      operationId: samlAcs
+      summary: SAML assertion consumer service (HTTP-POST binding, migration 9632)
+      description: |
+        No session; the IdP form-posts `SAMLResponse` (and `RelayState`). The assertion is validated end to
+        end: signature against the configured IdP certificate (signed assertion required by default; unsigned
+        answers always refused), issuer, audience, destination/recipient, conditions window with the configured
+        clock skew, single-use AuthnRequest state and assertion replay. Then the shared identity link / SAML JIT
+        provisioning, group mapping and proof-checked session. Success and failure both redirect (302) to the
+        app or to `/login?sso_error=...`; every attempt is audited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [SAMLResponse]
+              properties:
+                SAMLResponse: {type: string}
+                RelayState: {type: string}
+      responses:
+        '302': {description: Redirect into the app (session cookie set) or to the sign-in page with sso_error.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/login:
+    get:
+      tags: [auth]
+      operationId: oidcLogin
+      summary: Start OIDC sign-in with Microsoft Entra ID (PKCE, migration 9632)
+      description: |
+        No session. Redirects (302) to the tenant Entra issuer; state + nonce + PKCE verifier live in a
+        10-minute single-use server row and an HttpOnly cookie. Off or incomplete answers 403.
+      security: []
+      parameters:
+        - {name: redirect_after, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to Microsoft Entra ID.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/callback:
+    get:
+      tags: [auth]
+      operationId: oidcCallback
+      summary: OIDC callback from Microsoft Entra ID (migration 9632)
+      description: |
+        No session. Consumes the state once, exchanges the code, verifies the RS256 id_token (signature,
+        issuer, audience, expiry, nonce, tenant, verified email), links or JIT-provisions pending_assignment,
+        maps the groups claim when group sync is on, stores the sid for front-channel logout and issues the
+        proof-checked session. Failure redirects to `/login?sso_error=...`.
+      security: []
+      parameters:
+        - {name: code, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+        - {name: error, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect into the app (session cookie set) or to the sign-in page with sso_error.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/logout:
+    get:
+      tags: [auth]
+      operationId: oidcFrontChannelLogout
+      summary: Entra front-channel logout (migration 9632)
+      description: |
+        No session. The issuer must be this tenant's and the sid names the session Entra ended; that
+        person's live sessions are revoked and audited. Always answers 200.
+      security: []
+      parameters:
+        - {name: iss, in: query, required: false, schema: {type: string}}
+        - {name: sid, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Revocation result., content: {application/json: {schema: {type: object, required: [ok, revoked], properties: {ok: {type: boolean}, revoked: {type: integer}}}}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/slo:
+    post:
+      tags: [auth]
+      operationId: samlSlo
+      summary: SAML single logout, IdP-initiated (signed LogoutRequest, migration 9632)
+      description: |
+        No session; the IdP form-posts a signed `SAMLRequest`. The signature is verified against the
+        configured IdP certificate; unsigned or mis-signed requests revoke nothing. The NameID person's
+        sessions are revoked and the LogoutResponse form for the IdP SLO URL is answered.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [SAMLRequest]
+              properties:
+                SAMLRequest: {type: string}
+                RelayState: {type: string}
+      responses:
+        '200': {description: The LogoutResponse form., content: {text/html: {schema: {type: string}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/rp-logout:
+    get:
+      tags: [auth]
+      operationId: oidcRpLogout
+      summary: OIDC single logout, RP-initiated (migration 9632)
+      description: |
+        Signed-in person. Revokes that person's local sessions first, clears the SSO cookie and
+        redirects (302) to the provider end-session endpoint from discovery with the client id and
+        the post-logout redirect URI registered at the provider (shown in Settings). When OIDC,
+        the stored OIDC identity or the end-session endpoint is absent, redirects to /login
+        instead. Every attempt is audited.
+      responses:
+        '302': {description: 'Redirect to the identity provider end-session endpoint, or to /login.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/logout:
+    get:
+      tags: [auth]
+      operationId: samlSpLogout
+      summary: SAML single logout, SP-initiated (migration 9632)
+      description: |
+        Signed-in person. Revokes that person's local sessions first, clears the SSO cookie and
+        redirects (302) to the configured IdP single-logout URL with a deflated LogoutRequest
+        (HTTP-Redirect binding) naming the stored SAML NameID. When SAML, the IdP SLO URL or the
+        stored identity is absent, redirects to /login instead. Every attempt is audited.
+      responses:
+        '302': {description: 'Redirect to the identity provider single-logout URL, or to /login.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/sso/public:
+    get:
+      tags: [settings]
+      operationId: getSsoPublic
+      summary: Which SSO carriers are on (public, migration 9632)
+      description: |
+        No session; only the on/off flags and, for a carrier that is on, its login URL (and the
+        SAML button texts). A carrier that is off names nothing: no availability flag, no button
+        text, no login URL.
+      security: []
+      responses:
+        '200':
+          description: The public SSO flags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [oidc_enabled, saml_enabled, ldap_enabled]
+                properties:
+                  oidc_enabled: {type: boolean}
+                  saml_enabled: {type: boolean}
+                  ldap_enabled: {type: boolean}
+                  oidc_login_url: {type: [string, 'null']}
+                  saml_login_url: {type: [string, 'null']}
+                  saml_button_text_en: {type: [string, 'null'], description: 'Only while SAML is on; null otherwise.'}
+                  saml_button_text_ar: {type: [string, 'null'], description: 'Only while SAML is on; null otherwise.'}
+                  ldap_login_url: {type: [string, 'null']}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/sso:
+    get:
+      tags: [settings]
+      operationId: getSsoSettings
+      summary: SSO settings incl. LDAP (secrets write-only, never returned)
+      description: Returns the saved SSO settings including LDAP, with secrets write-only and never returned.
+      responses:
+        '200': {description: The settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: putSsoSettings
+      summary: Save SSO settings incl. LDAP (settings admin, reason, step-up, If-Match)
+      description: Saves the SSO settings including LDAP under settings-admin control with reason, step-up and If-Match.
+      x-step-up: true
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoSettingsInput'}
+      responses:
+        '200': {description: The saved settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {description: Stale If-Match}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {description: If-Match missing}
+    delete:
+      tags: [settings]
+      operationId: deleteSsoSettings
+      summary: Delete the whole SSO configuration (settings admin, reason, step-up, If-Match)
+      description: |
+        Removes the settings row with every sealed secret and all pending login states; the
+        off-by-default preset answers again (is_set false, version 0) and nothing deleted can
+        revive. Linked identities and the SCIM token (its own Integrations setting) stay.
+        Audited sso_settings_delete; deleting when nothing is saved answers 409.
+      x-step-up: true
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The off-by-default settings after the delete, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Nothing saved to delete}
+        '412': {description: Stale If-Match}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {description: If-Match missing}
+  /settings/sso/test-connection:
+    post:
+      tags: [settings]
+      operationId: testSsoConnection
+      summary: Test one carrier (oidc incl. the client secret, saml live endpoint, scim, ldap bind) on the saved data before activation
+      description: Tests one saved SSO carrier connection before activation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [oidc, saml, scim, ldap]}
+      responses:
+        '200':
+          description: The test result; ok false with a plain detail when off, incomplete or unreachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, detail]
+                properties:
+                  provider: {type: string, enum: [oidc, saml, scim, ldap]}
+                  ok: {type: boolean}
+                  detail: {type: string}
+                  code: {type: string}
+                  checks: {type: object, properties: {enabled: {type: boolean}, has_secret: {type: boolean}, token_valid: {type: boolean}, endpoint_ok: {type: boolean}}}
+                  provisioned_users: {type: integer}
+                  provisioned_groups: {type: integer}
+                  secret_expired: {type: boolean}
+                  client_secret_valid: {type: boolean, description: 'OIDC only: the provider token endpoint accepted the stored client secret.'}
+                  checked_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
   /ask:
@@ -9899,6 +10314,55 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/trusted-devices:
+    get:
+      tags: [me]
+      operationId: listMyTrustedDevices
+      summary: My own trusted (known) devices
+      description: 9632 (card 16). Only the caller's own known browsers (0292 register), newest activity first. `expires_at` is null when session.trusted_device_days is 0.
+      responses:
+        '200':
+          description: Trusted devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MyTrustedDevice' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/trusted-devices/revoke-all:
+    post:
+      tags: [me]
+      operationId: revokeAllMyTrustedDevices
+      summary: Forget all my trusted devices
+      description: 9632 (card 16). Every known browser of the caller is forgotten and challenged again at sign-in. No body.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/trusted-devices/{device_id}/revoke:
+    post:
+      tags: [me]
+      operationId: revokeMyTrustedDevice
+      summary: Forget one of my trusted devices
+      description: 9632 (card 16). Own devices only (404 for any other id); the browser is challenged again at sign-in.
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: Forgotten.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MySessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/profile:
     get:
       tags: [me]
@@ -10494,6 +10958,77 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /users/invitations/domains:
+    get:
+      tags: [users]
+      operationId: getInvitationDomains
+      summary: Allowed invitation domains and whether invitations are on (card 17)
+      description: |
+        Needs `create` on `users`. An empty `domains` list means every email domain may be invited (the previous behaviour);
+        a list allows only those domains, subdomains included. `enabled` is the `invitations.enabled` limit.
+        `can_edit` is true for a System Admin only.
+      x-db-path: inv_domains_state
+      responses:
+        '200':
+          description: The allowed domains.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [users]
+      operationId: setInvitationDomains
+      summary: Change the allowed invitation domains (System Admin, reason, step-up, If-Match, audited)
+      description: |
+        System Admin only. Up to 50 domains; an empty list allows every domain again (deactivation of the restriction).
+        Audited `invitation_domains_update` with before and after. Saving what is already in force is 409.
+      x-step-up: true
+      x-db-path: admin_set_inv_domains
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomains'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /users/invitations/domains/test:
+    post:
+      tags: [users]
+      operationId: testInvitationDomain
+      summary: Would this address be invited under the saved domain list and activation state?
+      description: Checks whether an address would be invited under the saved domain list and activation state.
+      x-db-path: inv_domains_state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationDomainTestInput'}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationDomainTest'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /users/invitations/{invitation_id}/resend:
     post:
@@ -60362,6 +60897,130 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SsoSettings:
+      type: object
+      description: 'SSO settings (migration 9632): OIDC, SAML 2.0, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored.'
+      required: [enabled, oidc_enabled, saml_enabled, ldap_enabled, ldap_url, ldap_start_tls, ldap_bind_dn, ldap_bind_password_set, ldap_base_dn, ldap_user_filter, ldap_username_attribute, ldap_email_attribute, ldap_display_name_attribute, ldap_group_base_dn, ldap_group_filter, ldap_timeout_ms, ldap_tls_reject_unauthorized, ldap_bind_mode, ldap_direct_bind_dn, ldap_group_sync_enabled, ldap_group_name_attribute, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret_set: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert_set: {type: boolean}
+        saml_available: {type: boolean}
+        saml_idp_metadata_url: {type: string}
+        saml_idp_metadata_xml_set: {type: boolean}
+        saml_acs_url: {type: string}
+        saml_require_signed_assertions: {type: boolean, description: 'Default true; unsigned answers are always refused.'}
+        saml_clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
+        saml_email_attribute: {type: string}
+        saml_display_name_attribute: {type: string}
+        saml_groups_attribute: {type: string}
+        saml_group_sync_enabled: {type: boolean}
+        saml_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_group_sync_enabled: {type: boolean}
+        oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_client_secret_expires_at: {type: string}
+        oidc_issuer_url: {type: string, description: 'Generic OIDC issuer (https, public); empty uses the Entra tenant.'}
+        saml_idp_slo_url: {type: string}
+        saml_jit_enabled: {type: boolean}
+        saml_jit_require_allowed_domain: {type: boolean}
+        saml_button_text_en: {type: string}
+        saml_button_text_ar: {type: string}
+        ldap_enabled: {type: boolean, description: 'Off by default.'}
+        ldap_url: {type: string, description: 'ldap:// or ldaps:// host with optional port; no credentials in the address.'}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string, description: 'Service account DN; empty means anonymous bind.'}
+        ldap_bind_password_set: {type: boolean}
+        ldap_ca_certificate_set: {type: boolean, description: 'A private CA certificate is stored sealed; the certificate itself is never returned.'}
+        ldap_ca_certificate_expires_at: {type: [string, 'null'], description: 'Expiry of the stored CA certificate, when one is stored.'}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string, description: 'Contains {username}, for example (sAMAccountName={username}).'}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string, description: 'Contains {dn}.'}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        ldap_bind_mode: {type: string, enum: [search, direct], description: 'search = find the entry with the user filter, then bind as it; direct = bind through the DN template.'}
+        ldap_direct_bind_dn: {type: string, description: 'Direct-bind DN template; contains {username}.'}
+        ldap_group_sync_enabled: {type: boolean, description: 'Map directory groups to local groups of the same name on each sign-in. Off by default.'}
+        ldap_group_name_attribute: {type: string, description: 'Group attribute that names the local group, for example cn.'}
+        is_set: {type: boolean, description: 'A configuration is saved; false is the off-by-default preset (also after the whole-configuration delete).'}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    SsoSettingsInput:
+      type: object
+      required: [enabled, tenant_id, oidc_enabled, saml_enabled, jit_provision, allowed_domains, oidc_client_id, oidc_scopes, saml_entity_id, saml_idp_sso_url, saml_idp_entity_id, saml_nameid_format, reason]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret: {type: string, writeOnly: true}
+        clear_client_secret: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert: {type: string, writeOnly: true}
+        clear_saml_cert: {type: boolean}
+        saml_idp_metadata_url: {type: string}
+        saml_idp_metadata_xml: {type: string, writeOnly: true, description: 'Pasted IdP metadata; import fills entity id, SSO URL and certificate.'}
+        saml_import_from_metadata_url: {type: boolean, description: 'Fetch and import the IdP metadata URL on save (https, public addresses only).'}
+        saml_acs_url: {type: string}
+        saml_require_signed_assertions: {type: boolean}
+        saml_clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
+        saml_email_attribute: {type: string}
+        saml_display_name_attribute: {type: string}
+        saml_groups_attribute: {type: string}
+        saml_group_sync_enabled: {type: boolean}
+        saml_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_group_sync_enabled: {type: boolean}
+        oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_client_secret_expires_at: {type: string}
+        oidc_issuer_url: {type: string, description: 'Generic OIDC issuer (https, public); empty uses the Entra tenant.'}
+        saml_idp_slo_url: {type: string}
+        saml_jit_enabled: {type: boolean}
+        saml_jit_require_allowed_domain: {type: boolean}
+        saml_button_text_en: {type: string}
+        saml_button_text_ar: {type: string}
+        ldap_enabled: {type: boolean}
+        ldap_url: {type: string}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string}
+        ldap_bind_password: {type: string, writeOnly: true}
+        clear_ldap_bind_password: {type: boolean}
+        ldap_ca_certificate: {type: string, writeOnly: true, description: 'Private CA certificate PEM for LDAPS/StartTLS; stored sealed, never returned.'}
+        clear_ldap_ca_certificate: {type: boolean}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        ldap_bind_mode: {type: string, enum: [search, direct]}
+        ldap_direct_bind_dn: {type: string}
+        ldap_group_sync_enabled: {type: boolean}
+        ldap_group_name_attribute: {type: string}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]
@@ -63151,6 +63810,16 @@ components:
       required: [revoked_count]
       properties:
         revoked_count: { type: integer }
+    MyTrustedDevice:
+      type: object
+      required: [device_id, first_seen_at, last_seen_at, ip, expires_at, expired]
+      properties:
+        device_id: { type: string, pattern: '^[0-9a-f]{64}$' }
+        first_seen_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+        ip: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'], format: date-time }
+        expired: { type: boolean }
     MatrixSimulation:
       type: object
       required: [site, kind, code, name_en, name_ar, module, levels]
@@ -69226,13 +69895,44 @@ components:
         employee_id: { type: [string, 'null'] }
         phone: { type: [string, 'null'] }
         expires_at: { type: string, format: date-time }
-        password_policy: { type: object, required: [min_length, max_length], properties: { min_length: { type: integer }, max_length: { type: integer } } }
+        password_policy: { type: object, required: [min_length, max_length], properties: { min_length: { type: integer }, max_length: { type: integer }, require_upper: { type: boolean }, require_lower: { type: boolean }, require_digit: { type: boolean }, require_symbol: { type: boolean } } }
     InvitationAccepted:
       type: object
       required: [created, two_factor_enrolment_pending]
       properties:
         created: { type: boolean, const: true }
         two_factor_enrolment_pending: { type: boolean, description: 'True when an admin must hand over the enrolment code before the first sign-in works.' }
+    InvitationDomains:
+      type: object
+      description: '9632 card 17. Allowed invitation domains (setting `invitations.allowed_domains`); empty = every domain.'
+      required: [domains, enabled, version, can_edit]
+      properties:
+        domains: { type: array, items: { type: string }, maxItems: 50 }
+        enabled: { type: boolean, description: 'The invitations.enabled limit; false refuses new and resent invitations.' }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    InvitationDomainsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [domains]
+          properties:
+            domains: { type: array, items: { type: string, maxLength: 253 }, maxItems: 50, description: 'Empty allows every domain.' }
+    InvitationDomainTestInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    InvitationDomainTest:
+      type: object
+      required: [email, allowed, enabled, domains]
+      properties:
+        email: { type: string }
+        allowed: { type: boolean }
+        enabled: { type: boolean }
+        domains: { type: array, items: { type: string } }
     # ---------------------------------------------------------- staff registry
     StaffField:
       type: string
@@ -77328,9 +78028,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours] }
-        group: { type: string, enum: [sessions, rows, exports, media, system] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours, session.max_concurrent, session.trusted_device_days, password.min_length, password.max_length, password.require_upper, password.require_lower, password.require_digit, password.require_symbol, login.lock_attempts, login.lock_minutes, invitations.enabled, rate.export_per_minute, rate.import_per_minute, rate.search_per_minute, registers.custom_max] }
+        group: { type: string, enum: [sessions, rows, exports, media, system, security, registers, rates] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch, characters, minutes, days, sessions, registers] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }
