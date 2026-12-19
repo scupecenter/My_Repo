@@ -10,11 +10,11 @@ import { avgTotal, bestFirst } from '@/lib/companyScoreGroups';
  * group), with the manual adjustment and the late work beside it. The filter line states the type tab and the date the score was computed for.
  * No new data: the rows are the ranking the screen already loaded.
  */
-export function CompanyScoreReport({ items, typeOf, type, asOf, children }: { items: CompanyScore[]; typeOf: (id: string) => string; type: string; asOf?: string; children: ReactNode }) {
+export function CompanyScoreReport({ items, typeOf, type, trade = '', asOf, children }: { items: CompanyScore[]; typeOf: (id: string) => string; type: string; trade?: string; asOf?: string; children: ReactNode }) {
   const { t } = useTranslation();
   const typeName = (x: string) => t(`dash.delay.type.${x}`, { defaultValue: x });
   const groups = [...new Set(items.map((i) => typeOf(i.party_id)))].sort((a, b) => a.localeCompare(b));
-  const filters = [`${t('companyScore.by_type')}: ${type ? typeName(type) : t('companyScore.type_all')}`, ...(asOf ? [`${t('companyScore.report_asof')}: ${asOf}`] : [])];
+  const filters = [`${t('companyScore.by_type')}: ${type ? typeName(type) : t('companyScore.type_all')}`, ...(trade ? [`${t('companyScore.by_trade')}: ${trade}`] : []), ...(asOf ? [`${t('companyScore.report_asof')}: ${asOf}`] : [])];
   return (
     <PrintSheet title={t('companyScore.report_title')} filters={filters} orientation="landscape" testId="score-print">
       <div className="print:hidden">{children}<div className="mt-2"><PrintButton testId="score-print-button" /></div></div>

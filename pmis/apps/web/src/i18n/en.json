@@ -9967,7 +9967,11 @@
     "report_title": "Company score report",
     "report_asof": "Score as of",
     "report_count": "{{count}} companies",
-    "report_late": "Late tasks / days"
+    "report_late": "Late tasks / days",
+    "by_trade": "Trade",
+    "trade_all": "All trades",
+    "trade_all_hint": "Every trade, ranked together.",
+    "trade_hint": "Companies that have an active team with this specialization, ranked among themselves. A company with teams of two trades is in both."
   },
   "acc": {
     "title": "Acceptance tests",

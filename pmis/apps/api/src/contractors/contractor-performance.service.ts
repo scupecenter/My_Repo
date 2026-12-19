@@ -26,7 +26,7 @@ interface Thresholds {
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 interface Row {
-  party_id: string; name: string; type: string; is_active: boolean;
+  party_id: string; name: string; type: string; trades: string[]; is_active: boolean;
   issues_total: number; issues_open: number; delay_days: number;
   snags_total: number; snags_open: number; snags_overdue: number; snags_returned: number;
   quality_total: number; quality_failed: number;
@@ -145,10 +145,12 @@ export class ContractorPerformanceService {
             FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) WHERE party_id IS NOT NULL AND lower(btrim(result)) IN ('pass', 'fail') ${inPhase('site_id')} GROUP BY party_id),
       o AS (SELECT pr.party_id, count(*)::int AS total,
                    (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))))::int AS open
-            FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
+            FROM procurement_records pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
+      tr AS (SELECT party_id, array_agg(DISTINCT specialization ORDER BY specialization) AS trades FROM external_teams
+             WHERE is_active AND coalesce(btrim(specialization), '') <> '' GROUP BY party_id),
       c AS (SELECT party_id, (count(*))::int AS active, min(end_date) FILTER (WHERE end_date IS NOT NULL) AS end_date
             FROM external_party_contracts WHERE status = 'active' GROUP BY party_id)
-      SELECT p.id::text AS party_id, p.name, p.type::text AS type, p.is_active,
+      SELECT p.id::text AS party_id, p.name, p.type::text AS type, coalesce(tr.trades, ARRAY[]::text[]) AS trades, p.is_active,
         coalesce(iss.total, 0) AS issues_total, coalesce(iss.open, 0) AS issues_open, coalesce(iss.delay, 0) AS delay_days,
         coalesce(sn.total, 0) AS snags_total, coalesce(sn.open, 0) AS snags_open, coalesce(sn.overdue, 0) AS snags_overdue, coalesce(sn.returned, 0) AS snags_returned,
         coalesce(q.total, 0) AS quality_total, coalesce(q.failed, 0) AS quality_failed,
@@ -158,7 +160,7 @@ export class ContractorPerformanceService {
         to_char(coalesce(c.end_date, p.contract_end), 'YYYY-MM-DD') AS contract_end,
         (coalesce(c.end_date, p.contract_end) - CURRENT_DATE)::int AS days_left
       FROM external_parties p LEFT JOIN iss ON iss.party_id = p.id LEFT JOIN sn ON sn.party_id = p.id LEFT JOIN q ON q.party_id = p.id
-        LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id
+        LEFT JOIN o ON o.party_id = p.id LEFT JOIN c ON c.party_id = p.id LEFT JOIN tr ON tr.party_id = p.id
       WHERE p.is_active
       ORDER BY p.name`);
     const items = rows.map((r) => {
@@ -168,7 +170,7 @@ export class ContractorPerformanceService {
       const expiry = expiryLevel(r.days_left, t.contract_expiry_days);
       const pass = accOn ? passRateLevel(r.acc_passed, r.acc_total, acc.pass_rate_amber, acc.pass_rate_red, t.min_sample) : null;
       return {
-        party_id: r.party_id, name: r.name, type: r.type,
+        party_id: r.party_id, name: r.name, type: r.type, trades: r.trades,
         delay_days: r.delay_days, issues_total: r.issues_total, issues_open: r.issues_open,
         snags: { total: r.snags_total, open: r.snags_open, overdue: r.snags_overdue, overdue_pct: overdue.pct, overdue_level: overdue.level,
                  returned: r.snags_returned, returned_pct: returned.pct, returned_level: returned.level },

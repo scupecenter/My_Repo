@@ -7,8 +7,8 @@ import {
   dashboardSettingsPutSchema,
   healthBandsPutSchema,
   indexTextsPutSchema,
-  portfolioExceptionsPutSchema,
   milestoneWeightSuggestionPutSchema,
+  portfolioExceptionsPutSchema,
 } from "./dashboard-settings.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -34,6 +34,16 @@ interface PortfolioExceptionsJson {
   include_unassigned: boolean;
   freshness_warn_days: number;
   perf_p95_budget_ms: number;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface IndexTextsJson {
+  lower: number;
+  upper: number;
+  texts_en: Record<string, string>;
+  texts_ar: Record<string, string>;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -148,6 +158,42 @@ export class DashboardSettingsService extends VersionedSettingService<SettingsJs
       async (db, b, version) => (await db.tx.$queryRaw<{ j: MilestoneWeightSuggestionJson }[]>(Prisma.sql`
         SELECT admin_save_milestone_weight_suggestion(${b.enabled}::boolean, ${b.show_difference}::boolean, ${b.warn_over_100}::boolean, ${b.allow_apply}::boolean, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
       (j) => ({ enabled: j.enabled, show_difference: j.show_difference, warn_over_100: j.warn_over_100, allow_apply: j.allow_apply }));
+  }
+
+  private async textsDto(j: IndexTextsJson) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<
+        { display_name: string; employee_id: string | null }[]
+      >`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return {
+      version: j.version,
+      lower: Number(j.lower),
+      upper: Number(j.upper),
+      texts_en: j.texts_en,
+      texts_ar: j.texts_ar,
+      updated_at: j.updated_at,
+      updated_by,
+    };
+  }
+
+  /** GET /settings/dashboard/index-texts (0.15.1051) */
+  async getIndexTexts(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>`SELECT dash_index_texts_json() AS j`;
+    return this.textsDto(r[0]!.j);
+  }
+
+  /** PUT /settings/dashboard/index-texts (0.15.1051) */
+  async putIndexTexts(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(indexTextsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>(Prisma.sql`
+      SELECT admin_save_dash_index_texts(${b.lower}::numeric, ${b.upper}::numeric, ${JSON.stringify(b.texts_en)}::jsonb, ${JSON.stringify(b.texts_ar)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.textsDto(r[0]!.j);
   }
 
   private async textsDto(j: IndexTextsJson) {
