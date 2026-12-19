@@ -218,7 +218,7 @@ apps/web/src/lib/viewAnalytics.ts:Slice
 apps/web/src/lib/weekCycle.ts:CarryItem
 apps/web/src/lib/weekCycle.ts:WeekRow
 apps/web/src/lib/weights.ts:WeightIssue
-apps/web/src/mocks/p4cData.ts:GecolOrderCfg
+apps/web/src/mocks/p4cData.ts:GridPowerOrderCfg
 apps/web/src/mocks/waiverData.ts:WaiverState
 apps/web/src/pages/Absence.tsx:CoverTarget
 apps/web/src/pages/Companies.tsx:CompanyTab

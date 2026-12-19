@@ -1,5 +1,5 @@
 -- Work package P4c (migration 0063, owner answers 2026-11-04 Q114, Q139, Q148, Q150, Q151). The HLC record <-> purchase request links, the legacy HLC
--- migration links and the GECOL order setting are written only by their definer functions; the C3 closing helpers and the wrapped originals of
+-- migration links and the Grid power order setting are written only by their definer functions; the C3 closing helpers and the wrapped originals of
 -- reg_validate / reg_warnings / reg_complete_task are not callable by the application role; the readers check the region.
 
 -- @case P4C-01
@@ -75,21 +75,21 @@ SELECT hlc_legacy_to_drafts(false, 'Security case P4C-08');
 -- @end
 
 -- @case P4C-09
--- @title Alice (no admin right) switches the GECOL order warnings off with the writer
+-- @title Alice (no admin right) switches the Grid power order warnings off with the writer
 -- @category p4c
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 admin path
-SELECT admin_save_gecol_order_warnings('{"enabled": false, "chains": [], "billing_after": null}'::jsonb, 'Security case P4C-09', NULL);
+SELECT admin_save_grid_power_order_warnings('{"enabled": false, "chains": [], "billing_after": null}'::jsonb, 'Security case P4C-09', NULL);
 -- @end
 
 -- @case P4C-10
--- @title A System Admin saves the GECOL setting with a key the schema does not know: refused with field errors
+-- @title A System Admin saves the Grid power setting with a key the schema does not know: refused with field errors
 -- @category p4c
 -- @actor ADMIN
 -- @region *
 -- @expect error P0001 validation_failed
-SELECT admin_save_gecol_order_warnings('{"enabled": true, "chains": [], "billing_after": null, "script": "x"}'::jsonb, 'Security case P4C-10', NULL);
+SELECT admin_save_grid_power_order_warnings('{"enabled": true, "chains": [], "billing_after": null, "script": "x"}'::jsonb, 'Security case P4C-10', NULL);
 -- @end
 
 -- @case P4C-11
@@ -120,10 +120,10 @@ SELECT (hlc_pr_view(gen_random_uuid()) IS NULL)::text;
 -- @end
 
 -- @case P4C-14
--- @title Control: the GECOL order warnings are off by default (Q151 keeps the current behaviour)
+-- @title Control: the Grid power order warnings are off by default (Q151 keeps the current behaviour)
 -- @category p4c
 -- @actor ALICE
 -- @region 1
 -- @expect output false
-SELECT (gecol_order_warnings_json() ->> 'enabled');
+SELECT (grid_power_order_warnings_json() ->> 'enabled');
 -- @end
