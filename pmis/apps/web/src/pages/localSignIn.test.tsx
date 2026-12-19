@@ -681,7 +681,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/guest-access', 'GET /guests', 'POST /guests',
       'POST /guests/:user_id/expiry', 'POST /guests/:user_id/end', 'GET /settings/new-device-code',
       'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass', 'GET /settings/passkeys',
-      'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options',
+      'PUT /settings/passkeys', 'DELETE /settings/passkeys', 'POST /settings/passkeys/test-connection', 'GET /me/passkeys', 'POST /me/passkeys/register/options',
       'POST /me/passkeys/register/verify', 'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
       'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display',
       'PUT /settings/identity/product-name', 'GET /ui/public/product-name', 'GET /ui/public/manifest',
