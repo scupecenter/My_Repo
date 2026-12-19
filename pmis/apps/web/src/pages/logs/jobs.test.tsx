@@ -12,7 +12,7 @@ import { Jobs } from './Jobs';
 const pushMocks = (prov: unknown = { webpush: { enabled: false }, firebase: { registered: false, project_id: null }, supabase: { registered: false, url: null } }) =>
   server.use(
     http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })),
-    http.get(`${API_BASE}/admin/push-providers`, () => HttpResponse.json(prov)),
+    http.get(`${API_BASE}/admin/push-providers`, () => HttpResponse.json(prov as Record<string, unknown>)),
   );
 const open = (locale: 'en' | 'ar' = 'en') => renderApp(<Routes><Route path="/admin/jobs" element={<Jobs />} /></Routes>, { route: '/admin/jobs', locale });
 
