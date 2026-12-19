@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
 import { LocksDialog } from '@/components/WorkflowLocks';
@@ -7,6 +7,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { TaskPicker } from './Dialogs';
 import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
+import { Field } from '@/components/ui';
 
 /** A question with a reason and nothing else (deactivate, closing task, move across milestones, parallel run...). */
 export function ReasonDialog({ title, hint, onClose, onSubmit, busy, error, testid = 'wfe-reason-dialog', children }: { title: string; hint?: string; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null; testid?: string; children?: React.ReactNode }) {
@@ -95,8 +96,8 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
       <Field label={t('wfe.sitelocks.stream')}><select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
           <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></Field>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
-        <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
-        <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>
+        <OptionRow className="me-4" control={ <input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> } label={<> {t('locks.open')} </>} />
+        <OptionRow control={ <input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> } label={<> {t('locks.lock')} </>} /></fieldset>
     </FormDialog>
   );
 }

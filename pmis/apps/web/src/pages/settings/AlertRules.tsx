@@ -144,7 +144,7 @@ export function AlertRules() {
           <div className="flex flex-wrap gap-3">
             <Field label={t('alertRules.code')}><input className="input mt-1 font-normal" data-testid="ar-code" value={v.code} disabled={v.id !== null} onChange={(e) => setF({ ...v, code: e.target.value })} /></Field>
             <Field label={t('alertRules.kind')}><select className="input mt-1 font-normal" data-testid="ar-kind" value={v.kind} disabled={v.id !== null}
-                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : '7' })}>
+                onChange={(e) => setF({ ...v, kind: e.target.value, days: e.target.value === 'stuck_site' ? '14' : e.target.value === 'dlp_ending' ? '30' : '7' })}>
                 {catalogue.kinds.map((k) => <option key={k.kind} value={k.kind}>{t(`alertRules.kind_${k.kind}`)}</option>)}
               </select></Field>
             <Field label={t('alertRules.audience')}><select className="input mt-1 font-normal" data-testid="ar-audience" value={v.audience} onChange={(e) => setF({ ...v, audience: e.target.value })}>
@@ -186,6 +186,16 @@ export function AlertRules() {
           )}
           {v.kind === 'link_orphans' && (
             <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold" title={t('alertRules.party_type_hint')}>{t('alertRules.party_type')}
+                <input className="input mt-1 w-44 font-normal" dir="ltr" data-testid="ar-party-type" placeholder={t('alertRules.any_party')} value={v.party_type} onChange={(e) => setF({ ...v, party_type: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.min_late_days_hint')}>{t('alertRules.min_late_days')}
+                <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-late-days" value={v.min_late_days} onChange={(e) => setF({ ...v, min_late_days: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.min_snags_hint')}>{t('alertRules.min_snags')}
+                <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
+            </div>
+          )}
+          {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
+            <div className="flex flex-wrap gap-3">
               <Field label={t('alertRules.register')}><select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, field_code: '' })}>
                   <option value="">{t('alertRules.any_link')}</option>
                   {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
@@ -203,6 +213,41 @@ export function AlertRules() {
             <div className="flex flex-wrap gap-3">
               <Field label={t('alertRules.points')} hint={t('alertRules.points_hint')}><input type="number" min={0.1} max={100} step="any" className="input mt-1 w-28 font-normal" data-testid="ar-points" value={v.points} onChange={(e) => setF({ ...v, points: e.target.value })} /></Field>
               <Field label={t('alertRules.window_days')} hint={t('alertRules.window_hint')}><input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></Field>
+            </div>
+          )}
+          {v.kind === 'dlp_ending' && (
+            <label className="block text-sm font-semibold" title={t('alertRules.dlp_hint')}>{t('alertRules.dlp_days')}
+              <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+          )}
+          {v.kind === 'result_failed' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('alertRules.register')}
+                <select className="input mt-1 font-normal" data-testid="ar-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value })}>
+                  <option value="" />
+                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}
+                </select></label>
+              <label className="text-sm font-semibold">{t('alertRules.result_field')}
+                <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-field-code" value={v.field_code} onChange={(e) => setF({ ...v, field_code: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.fail_values_hint')}>{t('alertRules.fail_values')}
+                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-fail-values" value={v.fail_values} onChange={(e) => setF({ ...v, fail_values: e.target.value })} /></label>
+              <label className="text-sm font-semibold" title={t('alertRules.snag_field_hint')}>{t('alertRules.snag_field')}
+                <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-snag-field" value={v.snag_field} onChange={(e) => setF({ ...v, snag_field: e.target.value })} /></label>
+              <div className="basis-full" data-testid="ar-auto-snag-box">
+                <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}>
+                  <input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />{t('alertRules.auto_snag')}</label>
+                {v.auto_snag && (
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <label className="text-sm font-semibold">{t('alertRules.auto_snag_type')}
+                      <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-type" value={v.as_type} onChange={(e) => setF({ ...v, as_type: e.target.value })} /></label>
+                    <label className="text-sm font-semibold">{t('alertRules.auto_snag_severity')}
+                      <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-severity" value={v.as_severity} onChange={(e) => setF({ ...v, as_severity: e.target.value })} /></label>
+                    <label className="text-sm font-semibold">{t('alertRules.auto_snag_scope')}
+                      <select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
+                        <option value="CW">CW</option><option value="TE">TE</option></select></label>
+                    <p className="basis-full text-sm text-mute" data-testid="ar-auto-snag-note">{t('alertRules.auto_snag_note')}</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
           {v.kind === 'stuck_site' && (

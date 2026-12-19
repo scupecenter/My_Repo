@@ -11,6 +11,7 @@ import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
+import { Field, Switch, OptionRow} from '@/components/ui';
 import { Field, Switch } from '@/components/ui';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
@@ -52,7 +53,7 @@ export function Notifications() {
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <Switch label={t('np.follow_calendar')} data-testid="np-follow" checked={d.follow} onChange={(e) => set({ follow: e.target.checked })} />
-          <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
+          <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <OptionRow key={x} control={ <input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} /> } label={<> {t(`weekday.${x}`)} </>} />)}</div>
           <FieldErr errs={errs} path="/work_days" />
         </fieldset>
       </section>

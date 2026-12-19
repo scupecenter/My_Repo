@@ -80,6 +80,24 @@ export function DailyPlanSettings() {
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
           </select></Field>
+        <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
+          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
+          {t('dailyPlanSettings.discipline_view')}
+          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
+        </label>
+        <fieldset className="space-y-1" data-testid="dps-gate">
+          <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
+          <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
+          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
+            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
+            {t('dailyPlanSettings.gate_procurement')}
+          </label>
+          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
+            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
+            {t('dailyPlanSettings.gate_access')}
+          </label>
+          <FieldErr errs={errs} path="/request_gate" />
+        </fieldset>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>

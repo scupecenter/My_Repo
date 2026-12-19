@@ -128,6 +128,46 @@ export function InterfaceSettings() {
         <Switch label={t('ui.my_day_enabled')} disabled={!can} data-testid="ui-my-day-enabled" checked={v.my_day?.enabled !== false} onChange={(e) => set('my_day', { ...v.my_day, enabled: e.target.checked })} />
         <Field label={t('ui.my_day_change_days')} after={<><FieldErr errs={errs} path="/sections/my_day/change_days" /></>}><input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} /></Field>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
+        <div>
+          <h2 className="font-bold">{t('ui.cf_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cf_note')}</p>
+        </div>
+        {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
+            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <FieldErr errs={errs} path="/sections/calendar_feed" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-behaviour">
+        <div>
+          <h2 className="font-bold">{t('ui.behaviour_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.behaviour_note')}</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const).map((k) => (
+            <label key={k} className="block text-sm font-semibold">{t(`ui.poll_${k}`)}
+              <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })} />
+              <FieldErr errs={errs} path={`/sections/polling/${k}`} />
+            </label>
+          ))}
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.records_recent_max')}
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/records/recent_max" />
+        </label>
+        <fieldset className="border-0 p-0" disabled={!can}>
+          <legend className="text-sm font-semibold">{t('ui.charts_tones')}</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="ui-charts-tones">
+            {(v.charts?.tones ?? []).map((c, i) => (
+              <input key={i} type="color" aria-label={t('ui.charts_tone_n', { n: i + 1 })} data-testid={`ui-charts-tone-${i}`} value={c} className="h-8 w-10 cursor-pointer rounded border border-line p-0.5" onChange={(e) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+            ))}
+          </div>
+          <FieldErr errs={errs} path="/sections/charts/tones" />
+        </fieldset>
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
