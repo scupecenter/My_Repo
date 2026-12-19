@@ -266,6 +266,9 @@
   --sideMark:var(--accent);
   --sideMarkW:2px;
   --accentHover:var(--accent);
+  --primary:var(--accent);
+  --primaryHover:var(--accentHover);
+  --primaryInk:var(--accentInk);
   --accent:var(--surface-teal-8);
   --accentInk:var(--ink-base);
   --accentSoft:var(--surface-teal-2);
@@ -277,6 +280,16 @@
   --open:var(--surface-blue-7);
   --openBg:var(--surface-blue-2);
   --openInk:var(--ink-blue-8);
+  /* DS-11: one info colour (banners, the cluster banner), surface levels 0..3 and the stronger edge of floating panels */
+  --info:var(--surface-blue-7);
+  --infoBg:var(--surface-blue-2);
+  --infoInk:var(--ink-blue-9);
+  --lvl-0:var(--bg);
+  --lvl-1:var(--card);
+  --lvl-2:var(--card2);
+  --lvl-3:var(--surface-gray-3);
+  --line-strong:var(--outline-gray-3);
+  --shadow-pop:var(--shadow-lg);
   --wait:var(--surface-amber-8);
   --waitBg:var(--surface-amber-2);
   --waitInk:var(--ink-amber-8);
@@ -340,7 +353,7 @@
   --state-planned-bg:var(--surface-violet-2);
   --state-planned-border:var(--outline-violet-3);
   --focus:2px solid #c9c9c9e5;
-  --font:"Cairo","Segoe UI",system-ui,sans-serif;
+  --font:"IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;
   --text-2xs:11px;
   --text-xs:12px;
   --text-sm:13px;
@@ -654,6 +667,8 @@
   --shadow-base:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 14px 0px #0000002e, 0px 2px 5px 0px #00000099;
   --shadow-md:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 16px 2px #00000033, 0px 6px 12px -2px #00000099;
   --shadow-lg:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 16px 0px #0000001a, 0px 18px 20px -8px #00000085;
+  --shadow-pop:inset 0px 0.5px 1.5px 0.5px #ffffff14, 0px 0px 0px 1px #ffffff1f, 0px 0px 20px 2px #00000066, 0px 20px 28px -6px #000000b3;
+  --line-strong:var(--outline-gray-4);
   --shadow-xl:inset 0px 0.5px 1.5px 0.5px #ffffff0a, 0px 0px 14px 2px #0000001f, 0px 26px 34px -6px #0000006b;
   --state-done-fg:var(--ink-green-7);
   --state-done-bg:var(--surface-green-2);
@@ -681,7 +696,7 @@
    current = no override (the look above, the default). A design overrides layer-2 tokens only, and NEVER the status tokens
    (--done --open --wait --late --lock and their Bg/Ink, --state-*). Light values apply when the theme is light; in the dark theme a design changes only the
    sidebar to dark-safe values (or nothing). contrast.test.ts checks every design in both themes. */
-[data-brand=sham]:not([data-theme=dark]){
+[data-brand=sapphire]:not([data-theme=dark]){
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -743,7 +758,7 @@
 [data-brand=field]{
   --text-base:15px;
 }
-[data-theme=dark][data-brand=sham]{
+[data-theme=dark][data-brand=sapphire]{
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -849,4 +864,86 @@
   --accentInk:#04251A;
   --accentSoft:#12332A;
   --accentText:#7FE0BB;
+}
+
+/* Carbon profile (owner decision 2026-12-18, migration 9982): IBM Carbon g10 light /
+   g100 dark for dense enterprise data. Stored primer values move to carbon in 9982 and
+   read as carbon in the clients. Layer-2 tokens only, never a status token; IBM Plex
+   Sans + IBM Plex Sans Arabic, RTL and every feature stay. contrast.test.ts checks both. */
+[data-brand=carbon]:not([data-theme=dark]){
+  --bg:#F4F4F4; --card:#FFFFFF; --card2:#F4F4F4; --hover:#E8E8E8;
+  --ink:#161616; --mute:#525252; --faint:#6F6F6F;
+  --line:#E0E0E0; --line2:#E0E0E0; --line-strong:#8D8D8D;
+  --side:#161616; --sideInk:#F4F4F4; --sideMute:#C6C6C6; --sideFaint:#A8A8A8;
+  --sideHover:#262626; --sideLine:#393939; --sideField:#262626;
+  --sideSel:#393939; --sideOnInk:#FFFFFF; --sideActive:#FFFFFF; --sideMark:#4589FF; --sideMarkW:4px;
+  --accent:#0F62FE; --accentHover:#0353E9; --accentInk:#FFFFFF; --accentSoft:#D0E2FF; --accentText:#0043CE;
+  --link:#0F62FE; --primary:#0F62FE; --primaryHover:#0353E9; --primaryInk:#FFFFFF;
+}
+[data-theme=dark][data-brand=carbon]{
+  --bg:#161616; --card:#262626; --card2:#161616; --hover:#333333;
+  --ink:#F4F4F4; --mute:#C6C6C6; --faint:#A8A8A8;
+  --line:#393939; --line2:#393939; --line-strong:#6F6F6F;
+  --side:#161616; --sideInk:#F4F4F4; --sideMute:#C6C6C6; --sideFaint:#A8A8A8;
+  --sideHover:#262626; --sideLine:#393939; --sideField:#262626;
+  --sideSel:#393939; --sideOnInk:#FFFFFF; --sideActive:#FFFFFF; --sideMark:#4589FF; --sideMarkW:4px;
+  --accent:#0F62FE; --accentHover:#0353E9; --accentInk:#FFFFFF; --accentSoft:#002D9C; --accentText:#78A9FF;
+  --link:#78A9FF; --primary:#0F62FE; --primaryHover:#0353E9; --primaryInk:#FFFFFF;
+}
+
+/* Carbon foundation: IBM Carbon spacing (2/4/8/12/16/24/32/40/48/64), control and
+   DataTable row sizes (xs 24, sm 32, md 40, lg 48, xl 64) and square corners.
+   Comfortable presents at Carbon lg rows, compact at sm; stored density values and
+   every setting keep their meaning. Dashboard geometry is untouched. */
+:root{
+  --cds-spacing-01:2px; --cds-spacing-02:4px; --cds-spacing-03:8px; --cds-spacing-04:12px;
+  --cds-spacing-05:16px; --cds-spacing-06:24px; --cds-spacing-07:32px; --cds-spacing-08:40px;
+  --cds-spacing-09:48px; --cds-spacing-10:64px;
+  --cds-radius:0px; --cds-focus-width:2px;
+  --ui-control-h:40px; --ui-control-h-sm:32px; --ui-control-h-xs:24px;
+  --ui-row-h:48px; --ui-cell-pad-block:14px; --ui-cell-pad-inline:16px;
+  --ui-menu-item-pad-block:10px; --ui-menu-min-w:256px; --ui-tab-h:40px; --ui-dialog-w:512px;
+}
+[data-density=comfortable]{
+  --ui-control-h:40px; --ui-control-h-sm:32px; --ui-row-h:48px;
+  --ui-cell-pad-block:14px; --ui-cell-pad-inline:16px; --ui-menu-item-pad-block:10px; --ui-tab-h:40px;
+}
+[data-density=compact],html[data-ui-density=compact]{
+  --ui-control-h:32px; --ui-control-h-sm:24px; --ui-row-h:32px;
+  --ui-cell-pad-block:6px; --ui-cell-pad-inline:16px; --ui-menu-item-pad-block:6px; --ui-tab-h:32px;
+}
+
+/* Adapted Carbon foundation, completion tokens: the shared lengths every ui/ primitive reads,
+   so focus, layering, motion, icon and avatar sizes are decided once here and never per screen.
+   Colour-free on purpose: every brand design (including carbon) and the status colours keep
+   their own values; these only size, layer and time the presentation. */
+:root{
+  --ui-control-h-lg:48px;
+  --ui-border-width:1px;
+  --ui-focus-ring-width:2px;
+  --ui-focus-ring-offset:0px;
+  --ui-focus-ring-color:var(--accent);
+  --ui-z-dropdown:60;
+  --ui-z-tooltip:70;
+  --ui-z-dialog:80;
+  --ui-z-toast:90;
+  --ui-motion-fast:120ms;
+  --ui-motion-base:200ms;
+  --ui-motion-ease:ease;
+  --ui-icon-sm:14px;
+  --ui-icon-md:16px;
+  --ui-icon-lg:20px;
+  --ui-avatar-sm:24px;
+  --ui-avatar-md:32px;
+  --ui-avatar-lg:40px;
+  --ui-segment-pad-block:6px;
+  --ui-action-list-pad-block:8px;
+  --ui-font-weight-normal:400;
+  --ui-font-weight-semibold:600;
+  --ui-font-weight-bold:700;
+}
+[data-density=compact],html[data-ui-density=compact]{
+  --ui-control-h-lg:40px;
+  --ui-segment-pad-block:4px;
+  --ui-action-list-pad-block:5px;
 }

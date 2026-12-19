@@ -8,7 +8,7 @@ import { DashboardExtrasService } from './dashboard-extras.service';
 import { ProjectStatusService } from './project-status.service';
 import { DashboardActivityService } from './dashboard-activity.service';
 import { DashboardSparklinesService } from './dashboard-sparklines.service';
-import { SiteMapService } from './site-map.service';
+import { SiteMapService } from '../sites/site-map.service';
 import { downloadHeaders } from '../documents/naming';
 import { DashboardAlertsStripService } from './dashboard-alerts-strip.service';
 

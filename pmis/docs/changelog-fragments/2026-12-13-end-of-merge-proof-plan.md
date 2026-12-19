@@ -1,0 +1,1 @@
+- End-of-merge proof plan (point 37, plan only): ASVS walk, ZAP baseline/API/full scan on the isolated copy, Dependency-Check, restore drill and P95, sequenced after merging finishes; nothing runs yet.
