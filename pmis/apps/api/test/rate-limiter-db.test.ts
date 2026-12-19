@@ -2,23 +2,18 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter, systemClock } from '../src/auth/rate-limiter';
 import { DbService } from '../src/db/db.service';
-import { Client as PgClient } from 'pg';
-import { startApp } from './helpers';
+import type { Client as PgClient } from 'pg';
+import { startApp, superDb } from './helpers';
 
-/**
- * The rate limiter keeps its windows in PostgreSQL (migration 1380): a restart or a second process sees the same state.
- * Runs on its own database (TEST_DATABASE_URL_RL): rl_reset is an unfiltered DELETE, so on the shared database the nine other suites that
- * reset the store inside their own tests wiped these windows mid-assertion (and this suite wiped theirs).
- */
+/** The rate limiter keeps its windows in PostgreSQL (migration 1380): a restart or a second process sees the same state. */
 let app: NestExpressApplication;
 let l: RateLimiter;
 let sdb: PgClient;
 let now = 1_000_000;
 beforeAll(async () => {
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_RL as string });
+  app = await startApp();
   l = app.get(RateLimiter);
-  sdb = new PgClient({ connectionString: process.env.TEST_SUPER_URL_RL });
-  await sdb.connect();
+  sdb = await superDb();
 });
 beforeEach(async () => {
   now = 1_000_000;

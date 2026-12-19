@@ -58,7 +58,6 @@ const state = (key: string): State | null => {
       in_template: true,
       in_export: true,
       is_active: true,
-      ...((f as { warn_duplicates?: boolean }).warn_duplicates ? { warn_duplicates: true } : {}),
       is_system: PROTECTED.has(f.code),
       system_reason: PROTECTED.has(f.code)
         ? "A natural key of the register template."
@@ -120,7 +119,6 @@ const impactOf = (c: RegisterColumn, to?: string): RegisterColumnImpact => ({
       ? "deactivate"
       : "hard",
   conversion: to ? conversion(c, to) : null,
-  dependencies: { computed_columns: [], derive_rules: [], link_triggers: [], in_template: c.in_template ?? false },
 });
 
 export const registerColumnHandlers = [
