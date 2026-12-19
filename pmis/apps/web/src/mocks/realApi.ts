@@ -2115,6 +2115,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/designer/:reportKey'],
   ['put', '/reports/designer/:reportKey'],
   ['delete', '/reports/designer/:reportKey'],
+  ['get', '/settings/reports/where-used'],
+  ['post', '/settings/reports/impact-preview'],
+  ['post', '/settings/reports/header-preview'],
   // Contract 0.15.11010: admin report catalogue (off by default).
   ['get', '/reports/catalogue'],
   ['put', '/reports/catalogue'],

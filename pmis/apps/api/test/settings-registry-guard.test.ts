@@ -41,6 +41,8 @@ const BOOL_TRUE_EXEMPT = new Set([
   // Sales-readiness safety defaults (9962/9963): show the setup wizard until done and require a
   // fresh backup before a restore; they tighten safety, they do not switch a feature on.
   "sales.setup.show_wizard", "sales.backup.require_before_restore",
+  // Seeded true by 10301 before registration in 9989 (impact preview availability, on by default in the spec).
+  "reports.impact_preview_enabled",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
