@@ -69,6 +69,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
 | 9640 | settings_engine | #3907 |
@@ -189,7 +190,10 @@ migrations are documented exceptions below, not renames.
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
+| 10280 | report_designer_settings_panel | #3940 |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10300 | pmo_pack_versions | #3939 |
+| 10301 | report_settings_insights | #3941 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
@@ -293,8 +297,11 @@ historical exceptions so the gate can run on any tree.
 | 9967 | signed_update_trust | #3912 |
 | 9968 | signed_license_protection | #3912 |
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
+| 9976 | client_setup_excel_registry_guard | #4025 (renumbered from 9970, ai_visual_late_binding keeper in #3811; registry declarations for the 10870/10910 keys, client_setup_overdue job seed and data-reset classification; 10870/10910 replay before 9639/1097 in lexical order) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
+| 10910 | excel_security_settings | #4025 |
+| 10920 | excel_download_rate_limit | #4025 |
 | 10946 | launch_scenario_pack | #3873 |
 | 10960 | import_column_mapping_learning | #2145 |
 | 10961 | import_column_mappings_data_reset | #2145 |
@@ -339,11 +346,29 @@ historical exceptions so the gate can run on any tree.
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
 | 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
+| 9972 | pmo_termination_release | #4026 |
 | 9977 | pmo_regprocedure_forward_fix | #805 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506 with 12234 in #3811 and 12235 in #4026 after it; 9977 also sorts after 9670/9671/9674/9676 in lexicographic order so the forward fix is final on a fresh database) |
 | 9978 | rollout_contract_regprocedure_forward_fix | #805 (forward fix for the remaining to_regproc signature probes in historical 9799 and 9636; sorts after both in lexicographic order) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12236 | ai48_settings_rollback_guard | #4015 (repair: final server-derived ai48 settings save/rollback, sorting after the later ai48 core carriers 12060-12231 that redefine the doors; renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506; 12234 ai_visual_inspection on main and 12235 ai48_tick_lock_wait in #4026 skipped) |
 | 12234 | ai_visual_inspection | #3811 (renumbered from 12232 on restack onto main a63efae46754; 12232 keeper is perf_ui_persisted in #2610 on main, 12231 keeper is ai48_mobile_persisted; originally renumbered from 12226) |
 | 9970 | ai_visual_late_binding | #3811 (late binding for 12234: ai_calls FK, feature check, registry rows, union shared functions) |
 | 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
+| 12235 | ai48_tick_lock_wait | #4026 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506; earlier renumbered from 12231 after #2610 took 12231/12232 on main; earlier renumbered from 12226, pmo_competing_decision_rights keeper) |
+| 12308 | gis_network_layer | #3900 |
 | 9799 | rollout_one_plan | #3916 |
+| 9975 | pmo_benefits_rollup_portfolio_scope | #4015 (benefits rollup scoped to its portfolio/goal; acceptance item 9; renumbered from 12239 so it sorts after 9699 in lexicographic order) |
+| 12309 | system_identifier_footer | #4025 |
+| 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
+| 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
+| 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
+| 10600 | role_responsibilities_one_click_grant | #3926 |
+| 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
+| 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
+| 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
+| 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
+| 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
+| 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
+| 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
+| 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |

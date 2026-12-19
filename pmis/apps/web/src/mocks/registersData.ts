@@ -326,6 +326,23 @@ const warrantyDlp: RegisterDefinition = {
   ],
 };
 
+// AH-71c (migration 4190): HSE Indicators register.
+const hseIndicators: RegisterDefinition = {
+  register_key: 'hse_indicators', name_en: 'HSE Indicators', name_ar: 'مؤشرات الصحة والسلامة والبيئة', module_key: 'hse_indicators', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('period_start', 'Period Start', 'بداية الفترة', 'date', 'Period', { required: true, in_list: true }),
+    F('period_end', 'Period End', 'نهاية الفترة', 'date', 'Period', { required: true, in_list: true }),
+    F('man_hours', 'Man-Hours', 'ساعات العمل', 'number', 'Indicators', { in_list: true }),
+    F('lti_count', 'Lost-Time Injuries', 'إصابات فقدان الوقت', 'number', 'Indicators', { in_list: true }),
+    F('tri_count', 'Recordable Injuries', 'الإصابات المسجلة', 'number', 'Indicators'),
+    F('near_miss_count', 'Near Misses', 'حوادث وشيكة', 'number', 'Indicators'),
+    F('observation_count', 'Observations', 'ملاحظات', 'number', 'Indicators'),
+    F('ptw_count', 'Permits to Work', 'تصاريح العمل', 'number', 'Indicators'),
+    F('ncr_record_id', 'NCR Record', 'سجل عدم المطابقة', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // G-2 (migration 1131): Acceptance Tests & Commissioning.
 const acceptanceTests: RegisterDefinition = {
   register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -562,7 +579,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -590,6 +607,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  hse_indicators: 'TPL-HSE-INDICATORS',
   site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
   corrective_work_orders: 'TPL-CORRECTIVE-WORK-ORDERS',

@@ -224,7 +224,7 @@ function Area({ testid, label, value, disabled, onChange }: { testid: string; la
   );
 }
 
-/** Settings > Client Setup > System footer (12230). Sham and the year are fixed and have no input. */
+/** Settings > Client Setup > System footer (12230). The identifier (one code source) and the year have no input. */
 export function ClientFooterSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
