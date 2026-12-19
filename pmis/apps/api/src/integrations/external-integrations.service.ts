@@ -162,7 +162,12 @@ const PUBLIC_LIMIT = 120;
 export const JIRA_ACTIVATION_PROOF_KEY = '_jira_activation_proof';
 export const JIRA_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
 
-const jiraBaseUrl = (v: unknown): string => (typeof v === 'string' ? v.trim().replace(/\/+$/, '') : '');
+const jiraBaseUrl = (v: unknown): string => {
+  if (typeof v !== 'string') return '';
+  let out = v.trim();
+  while (out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+};
 const jiraProjectKey = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): string {

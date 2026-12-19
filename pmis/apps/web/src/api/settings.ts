@@ -1016,7 +1016,7 @@ export const usePushJiraLink = () => {
   });
 };
 export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync/runs') });
-export type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
+type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
 export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/jira/test', { body }),
 });
@@ -1027,7 +1027,7 @@ export const useDeleteJiraConnection = () => {
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
-export type JiraImportTemplate = { template: string; version: number; system: string; project_key: string | null; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
+type JiraImportTemplate = { template: string; version: number; system: string; project_key: string | null; fields: { name: string; required: boolean; type: string }[]; example_row: Record<string, unknown>; rows: Record<string, unknown>[] };
 export const useJiraImportTemplate = () => useMutation<JiraImportTemplate, ApiError, void>({
   mutationFn: () => api.get('/settings/integrations/external/jira/import-template'),
 });
