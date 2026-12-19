@@ -36,3 +36,14 @@ and request counts), and its share of 22.
 7. **Dashboard feed.** `GET /pmo-requests/dashboard` serves counts by status/kind, at the Financial
    Advisor, at the Car Dispatcher, drafts waiting for the PMO, and closed today, for carrier e
    (#3977) to render inside the one PMO Dashboard.
+8. **Evidence checked at close, assignment escalation (PLAN14-03/04).** `pmo_cycle_evidence_ok`
+   itself re-checks the real evidence on complete and on PMO close: a custody advance needs all
+   five disbursement fields on its linked record at that moment (`disbursed_amount > 0`,
+   `disbursed_date`, `payment_method`, `payment_ref`, `payment_proof` or a current `ADV_PROOF`
+   document), and an assignment needs the explicitly approved draft (approval stamped on draft
+   and request) issued under the exact sealed reference `PMO-SEAL:<request id>` with the stamped
+   letter naming the request. An assignment escalates (`action: escalate`, reason mandatory,
+   context in `body`) to one Issue in the one `issues` register, idempotent on
+   request + normalized reason + normalized context (`pmo_request_escalations` link, unique in
+   the database): the same cause/context returns the same Issue, a different reason or context
+   opens an independent Issue; the request list exposes the linked `issue_ids`.

@@ -99,8 +99,23 @@ CREATE TABLE IF NOT EXISTS public.pmo_assignment_drafts (
   updated_at timestamptz(6) NOT NULL DEFAULT now()
 );
 
+-- PLAN14-04: one Issue per assignment escalation cause/context. This is a link and
+-- idempotency ledger only -- the Issue itself lives in the one issues register, never here.
+CREATE TABLE IF NOT EXISTS public.pmo_request_escalations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id uuid NOT NULL REFERENCES public.pmo_requests (id) ON DELETE CASCADE,
+  escalation_key text NOT NULL,
+  reason text NOT NULL,
+  context text NOT NULL DEFAULT '',
+  issue_record_id uuid,
+  issue_entity_id uuid,
+  created_by uuid REFERENCES public.users (id),
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  CONSTRAINT pmo_request_escalations_one_issue UNIQUE (request_id, escalation_key)
+);
+
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['daily_plan_row_needs','pmo_assignment_drafts'] LOOP
+  FOREACH t IN ARRAY ARRAY['daily_plan_row_needs','pmo_assignment_drafts','pmo_request_escalations'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON public.%I', t);
@@ -121,7 +136,12 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('car_dispatcher', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'Booking', 284, NULL),
   ('car_dispatcher', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Booking', 285, NULL),
   ('financial_advances', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'Advance', 163, NULL),
-  ('financial_advances', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Advance', 164, NULL)
+  ('financial_advances', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'Advance', 164, NULL),
+  ('issues', 'pmo_request_id', 'PMO request', 'طلب مكتب إدارة المشاريع', 'text', false, false, true, NULL, true, 'PMO escalation', 901, NULL),
+  ('issues', 'project_id', 'Project', 'المشروع', 'text', false, false, true, NULL, true, 'PMO escalation', 902, NULL),
+  ('issues', 'pmo_escalation_key', 'PMO escalation key', 'مفتاح تصعيد مكتب إدارة المشاريع', 'text', false, false, true, NULL, false, 'PMO escalation', 903, NULL),
+  ('issues', 'escalation_reason', 'Escalation reason', 'سبب التصعيد', 'text', false, false, true, NULL, true, 'PMO escalation', 904, NULL),
+  ('issues', 'escalation_context', 'Escalation context', 'سياق التصعيد', 'text', false, false, true, NULL, true, 'PMO escalation', 905, NULL)
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- ------------------------------------------------------------------ 2. settings + role helpers
@@ -222,13 +242,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       OR public.pmo_cycle_has_role(p_user, 'PMO_MANAGER')
 $$;
 
--- grant-gate: internal notification writer, called only by the checked PMO cycle doors
+-- grant-gate: internal notification writer, called only by the checked PMO cycle doors.
+-- PLAN14-09: the central Notifications unit owns the effect -- this door writes only through
+-- notify_emit (4919, the one write path), so the policy gate, personal layer, channel fan-out
+-- and dedupe triggers govern PMO notices exactly like every other producer; no second queue,
+-- register or direct insert here. Callers name authorized recipients only (see generate/issue).
 CREATE OR REPLACE FUNCTION public.pmo_cycle_notify(p_user uuid, p_kind text, p_title text, p_body text, p_region integer) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF p_user IS NULL THEN RETURN; END IF;
-  INSERT INTO public.notifications (user_id, kind, title, body, link, region_id, module_key)
-  VALUES (p_user, p_kind, p_title, p_body, '/daily-plan', p_region, 'daily_plan');
+  PERFORM public.notify_emit(ARRAY[p_user], p_kind, p_title, p_body, '/daily-plan', NULL, p_region, 'daily_plan', 'none', NULL);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_cycle_event(p_req uuid, p_from text, p_to text, p_reason text DEFAULT NULL) RETURNS void
@@ -356,15 +379,15 @@ BEGIN
           INSERT INTO public.pmo_assignment_drafts (request_id, prepared_role) VALUES (req.id, role_code)
           ON CONFLICT (request_id) DO NOTHING;
         END IF;
-        -- notify the specialist (named assignee, else every holder of the routed role, capped)
-        IF named IS NOT NULL THEN
-          PERFORM public.pmo_cycle_notify(named, 'pmo_request', 'A PMO ' || kind || ' request waits for you', req.id::text, n.region_id);
-        ELSE
-          PERFORM public.pmo_cycle_notify(ua.user_id, 'pmo_request', 'A PMO ' || kind || ' request waits for you', req.id::text, n.region_id)
-          FROM (SELECT DISTINCT ua2.user_id FROM public.user_role_assignments ua2 JOIN public.roles r ON r.id = ua2.role_id
-                WHERE r.code = role_code OR (kind = 'advance' AND r.code = 'FIN_OFFICER' AND NOT public.pmo_cycle_advisor_exists())
-                LIMIT 20) ua;
-        END IF;
+        -- Notify authorized specialists only (PLAN14-09): the same eligibility a transition
+        -- demands -- routed role (advance FIN_OFFICER fallback included) on an active, in-date
+        -- assignment covering this request's project; a holder scoped to another project, an
+        -- expired assignment or an inactive user is never notified. The named assignee is
+        -- notified only while still eligible for this project. Capped, deterministic order.
+        PERFORM public.pmo_cycle_notify(ua.user_id, 'pmo_request', 'A PMO ' || kind || ' request waits for you', req.id::text, n.region_id)
+        FROM (SELECT DISTINCT ua2.user_id FROM public.user_role_assignments ua2
+              WHERE public.pmo_cycle_is_specialist_for(ua2.user_id, kind, n.project_id)
+              ORDER BY ua2.user_id LIMIT 20) ua;
       END LOOP;
     END LOOP;
     UPDATE public.daily_plan_row_needs SET status = 'generated', updated_at = clock_timestamp() WHERE id = n.id;
@@ -404,7 +427,7 @@ END $$;
 -- ------------------------------------------------------------------ 5. transitions (items 13-17)
 CREATE OR REPLACE FUNCTION public.pmo_cycle_reflect(p_req public.pmo_requests) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE open_n int; need_state text;
+DECLARE open_n int; need_state text; completed_n int;
 BEGIN
   -- Rejection does not freeze or finish the plan: a returned_for_gap request is open work
   -- for the planner (regenerate exactly one new attempt); only closed_pmo finishes a need.
@@ -424,19 +447,30 @@ BEGIN
                        AND y.engineer_user_id IS NOT DISTINCT FROM pmo_requests.engineer_user_id AND y.state <> 'returned_for_gap')))
      AND EXISTS (SELECT 1 FROM public.pmo_requests WHERE plan_id = p_req.plan_id) THEN
     UPDATE public.daily_plans SET cycle_completed_at = clock_timestamp() WHERE id = p_req.plan_id AND cycle_completed_at IS NULL;
-    INSERT INTO public.daily_plans (region_id, plan_date, created_by, updated_by)
-    SELECT region_id, plan_date + 1, public.app_actor(), public.app_actor() FROM public.daily_plans WHERE id = p_req.plan_id
-    ON CONFLICT (region_id, plan_date) DO NOTHING;
-    PERFORM public.pmo_cycle_notify(h.user_id, 'pmo_cycle', 'The plan requests are closed; the plan continues', p_req.plan_id::text, p_req.region_id)
-    FROM public.dp_holders(p_req.region_id, 'entry') h LIMIT 20;
+    GET DIAGNOSTICS completed_n = ROW_COUNT;
+    -- retry/replay of a closing transition never re-notifies: only the call that actually
+    -- completes the cycle opens the next plan and tells the plan holders, exactly once.
+    IF completed_n = 1 THEN
+      INSERT INTO public.daily_plans (region_id, plan_date, created_by, updated_by)
+      SELECT region_id, plan_date + 1, public.app_actor(), public.app_actor() FROM public.daily_plans WHERE id = p_req.plan_id
+      ON CONFLICT (region_id, plan_date) DO NOTHING;
+      PERFORM public.pmo_cycle_notify(h.user_id, 'pmo_cycle', 'The plan requests are closed; the plan continues', p_req.plan_id::text, p_req.region_id)
+      FROM public.dp_holders(p_req.region_id, 'entry') h LIMIT 20;
+    END IF;
   END IF;
 END $$;
 
--- Real evidence, never a bare specialist click (decision 429): a vehicle request completes
--- only when its one linked booking record names a vehicle and is reserved/on_trip/returned
--- for this request's own project and site; a custody advance only when its one linked advance
--- record is disbursed or beyond, for this project and this engineer; an assignment only when
--- its draft is issued with the PMO-stamped system letter (sealed_ref set at issue). Evidence
+-- Real evidence, never a bare specialist click (decision 429, PLAN14-03): a vehicle request
+-- completes only when its one linked booking record names a vehicle and is reserved/on_trip/
+-- returned for this request's own project and site; a custody advance only when its one linked
+-- advance record is disbursed or beyond, for this project and this engineer, AND all five
+-- disbursement evidence fields are present on that same record right now (disbursed_amount > 0,
+-- disbursed_date, payment_method, payment_ref, and payment_proof or a current ADV_PROOF
+-- document) -- checked here itself, not only by the register trigger at the disbursed
+-- transition, so a later settlement edit that empties a field cannot close the request; an
+-- assignment only when its draft was explicitly approved (draft and request approval stamped)
+-- and then issued with the PMO-stamped system letter naming this request, under the exact
+-- sealed document reference PMO-SEAL:<request id> set at issue. Evidence
 -- from another project's record never closes this request. Checked on complete AND again on
 -- PMO close, so a replayed or re-pointed record cannot close it twice or close it wrongly.
 CREATE OR REPLACE FUNCTION public.pmo_cycle_evidence_ok(p_req public.pmo_requests) RETURNS boolean
@@ -444,10 +478,17 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE d jsonb;
 BEGIN
   IF p_req.kind = 'assignment' THEN
-    RETURN nullif(btrim(coalesce(p_req.sealed_ref,'')),'') IS NOT NULL
+    RETURN p_req.sealed_ref = 'PMO-SEAL:' || p_req.id::text
+       AND p_req.approved_at IS NOT NULL AND p_req.approved_by IS NOT NULL
+       AND p_req.issued_at IS NOT NULL AND p_req.issued_by IS NOT NULL
        AND EXISTS (SELECT 1 FROM public.pmo_assignment_drafts x
                    WHERE x.request_id = p_req.id AND x.status = 'issued'
-                     AND x.letter_text LIKE '%PMO stamp:%');
+                     AND nullif(btrim(coalesce(x.body,'')),'') IS NOT NULL
+                     AND x.approved_at IS NOT NULL AND x.approved_by IS NOT NULL
+                     AND x.issued_at IS NOT NULL AND x.issued_by IS NOT NULL
+                     AND x.letter_text LIKE '%PMO stamp:%'
+                     AND x.letter_text LIKE '%Request: ' || p_req.id::text || '%'
+                     AND x.letter_text LIKE '%seal ' || p_req.id::text || '%');
   END IF;
   SELECT r.data INTO d FROM public.register_records r
    WHERE r.entity_id = p_req.register_entity_id AND r.is_current;
@@ -463,7 +504,22 @@ BEGIN
   -- fail-closed: generation always writes custodian_user_id (the named engineer)
   -- on the advance, so absence is not this engineer's custody evidence either.
   IF p_req.engineer_user_id IS NOT NULL AND coalesce(d ->> 'custodian_user_id','') <> p_req.engineer_user_id::text THEN RETURN false; END IF;
-  RETURN coalesce(d ->> 'advance_state','') IN ('disbursed','settlement_in_progress','settled','closed');
+  IF coalesce(d ->> 'advance_state','') NOT IN ('disbursed','settlement_in_progress','settled','closed') THEN RETURN false; END IF;
+  -- the five disbursement evidence fields, on this record, at close time (PLAN14-03)
+  IF coalesce(d ->> 'disbursed_amount','') !~ '^[0-9]+(\.[0-9]+)?$'
+     OR (d ->> 'disbursed_amount')::numeric <= 0 THEN RETURN false; END IF;
+  IF coalesce(d ->> 'disbursed_date','') !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' THEN RETURN false; END IF;
+  IF nullif(btrim(coalesce(d ->> 'payment_method','')),'') IS NULL THEN RETURN false; END IF;
+  IF nullif(btrim(coalesce(d ->> 'payment_ref','')),'') IS NULL THEN RETURN false; END IF;
+  IF nullif(btrim(coalesce(d ->> 'payment_proof','')),'') IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.document_files f
+                     JOIN public.document_slots sl ON sl.id = f.slot_id
+                     JOIN public.document_types dt ON dt.id = sl.doc_type_id
+                     WHERE sl.register_entity_id = p_req.register_entity_id AND dt.code = 'ADV_PROOF'
+                       AND f.is_current AND f.withdrawn_at IS NULL AND f.superseded_by IS NULL) THEN
+    RETURN false;
+  END IF;
+  RETURN true;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_request_transition(p_id uuid, p_action text, p_reason text DEFAULT NULL, p_body text DEFAULT NULL)
@@ -471,6 +527,7 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid := public.app_actor(); req public.pmo_requests%ROWTYPE; prev text; draft public.pmo_assignment_drafts%ROWTYPE;
   is_spec boolean; is_pmo boolean; letter text;
+  esc_key text; esc public.pmo_request_escalations%ROWTYPE; issue_type text; issue_status text; issue_rid uuid;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'pmo cycle: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO req FROM public.pmo_requests WHERE id = p_id FOR UPDATE;
@@ -508,7 +565,16 @@ BEGIN
     IF p_body IS NULL OR btrim(p_body) = '' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/body', 'required', 'The assignment draft text is required.')));
     END IF;
-    IF prev NOT IN ('in_preparation','ready_to_issue') THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The draft is no longer open.')); END IF;
+    IF prev NOT IN ('in_preparation','ready_to_issue') OR req.approved_at IS NOT NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The draft is no longer open.'));
+    END IF;
+    SELECT * INTO draft FROM public.pmo_assignment_drafts WHERE request_id = p_id;
+    IF prev = 'ready_to_issue' AND draft.status = 'submitted' AND draft.body = p_body AND draft.prepared_by = actor THEN
+      -- idempotent retry (PLAN14-09): the same submission again is the same event -- no second
+      -- event row, no second notification, no state change; the decision already recorded stands.
+      RETURN jsonb_build_object('id', req.id, 'kind', req.kind, 'status', req.state, 'project_id', req.project_id,
+                                'specialist_role', req.executor_position, 'register_record_id', req.register_record_id);
+    END IF;
     INSERT INTO public.pmo_assignment_drafts (request_id, prepared_by, prepared_role, body, status, submitted_at)
     VALUES (p_id, actor, req.executor_position, p_body, 'submitted', clock_timestamp())
     ON CONFLICT (request_id) DO UPDATE SET prepared_by = actor, body = p_body, status = 'submitted',
@@ -535,7 +601,8 @@ BEGIN
            raised_at = clock_timestamp(), sealed_ref = 'PMO-SEAL:' || req.id::text,
            updated_at = clock_timestamp() WHERE id = p_id RETURNING * INTO req;
     PERFORM public.pmo_cycle_notify(e, 'trip_assigned', 'You are assigned by the PMO', req.id::text, req.region_id)
-    FROM unnest(coalesce((SELECT engineer_user_ids FROM public.daily_plan_row_needs WHERE id = req.need_id), '{}')) e;
+    FROM unnest(coalesce((SELECT engineer_user_ids FROM public.daily_plan_row_needs WHERE id = req.need_id), '{}')) e
+    JOIN public.users u ON u.id = e AND u.status = 'active' AND u.deleted_at IS NULL;
   ELSIF p_action = 'close' THEN
     IF NOT is_pmo THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the PMO closes the request.')); END IF;
     IF prev NOT IN ('executed','issued','returned_settled') THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The request is completed or issued before the PMO closes it.')); END IF;
@@ -545,8 +612,68 @@ BEGIN
     END IF;
     UPDATE public.pmo_requests SET state = 'closed_pmo', locked = true, closed_by = actor, closed_at = clock_timestamp(), updated_at = clock_timestamp()
      WHERE id = p_id RETURNING * INTO req;
+  ELSIF p_action = 'escalate' THEN
+    -- PLAN14-04: escalate an assignment to ONE Issue in the one issues register, idempotent
+    -- on (request + normalized reason + normalized context): the same cause/context again
+    -- returns the same Issue with no second Issue, event or notification; a different reason
+    -- or context is an independent incident and opens its own Issue. The request row lock
+    -- above serializes concurrent escalations of this request, and the unique
+    -- (request_id, escalation_key) link enforces it in the database.
+    IF req.kind <> 'assignment' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an assignment request escalates to an Issue.')); END IF;
+    IF NOT (is_spec OR is_pmo OR actor = req.requester_id) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the specialist, the PMO or the requester escalates this assignment.'));
+    END IF;
+    IF p_reason IS NULL OR btrim(p_reason) = '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/reason', 'required', 'An escalation reason is required.')));
+    END IF;
+    IF prev = 'closed_pmo' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The request is already closed.')); END IF;
+    esc_key := encode(sha256((req.id::text || '|' ||
+      regexp_replace(lower(btrim(p_reason)), '\s+', ' ', 'g') || '|' ||
+      regexp_replace(lower(btrim(coalesce(p_body, ''))), '\s+', ' ', 'g'))::bytea), 'hex');
+    SELECT * INTO esc FROM public.pmo_request_escalations
+     WHERE request_id = p_id AND escalation_key = esc_key;
+    IF FOUND THEN
+      RETURN jsonb_build_object('id', req.id, 'kind', req.kind, 'status', req.state, 'project_id', req.project_id,
+                                'specialist_role', req.executor_position, 'register_record_id', req.register_record_id,
+                                'issue_record_id', esc.issue_record_id, 'issue_entity_id', esc.issue_entity_id,
+                                'escalation_key', esc_key, 'escalated', false);
+    END IF;
+    SELECT coalesce(d.record_types[1], 'issue') INTO issue_type
+      FROM public.register_definitions d WHERE d.register_key = 'issues';
+    IF issue_type IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/issue', 'required', 'The Issue register is not available.')));
+    END IF;
+    -- the open status as the issues register itself names it (its catalogue / options), else 'open'
+    SELECT lv.code INTO issue_status
+      FROM public.register_fields rf
+      JOIN public.list_values lv ON lv.catalogue_code = rf.list_catalogue AND lv.is_active AND lv.code ILIKE '%open%'
+     WHERE rf.register_key = 'issues' AND rf.code = 'issue_status'
+     ORDER BY lv.sort_order, lv.code LIMIT 1;
+    IF issue_status IS NULL THEN
+      SELECT x INTO issue_status FROM public.register_fields rf,
+             jsonb_array_elements_text(CASE WHEN jsonb_typeof(rf.options) = 'array' THEN rf.options ELSE '[]'::jsonb END) x
+       WHERE rf.register_key = 'issues' AND rf.code = 'issue_status' AND x ILIKE '%open%' LIMIT 1;
+    END IF;
+    issue_rid := public.fa_new_draft('issues', issue_type, req.site_id, req.region_id, jsonb_build_object(
+      'pending_issue', btrim(p_reason), 'raised_date', current_date::text,
+      'issue_status', coalesce(issue_status, 'open'), 'owner', actor::text,
+      'site_id', req.site_id::text, 'project_id', req.project_id::text,
+      'pmo_request_id', req.id::text, 'pmo_escalation_key', esc_key,
+      'escalation_reason', btrim(p_reason), 'escalation_context', nullif(btrim(coalesce(p_body, '')), '')),
+      'An assignment Issue waits for you');
+    INSERT INTO public.pmo_request_escalations (request_id, escalation_key, reason, context,
+        issue_record_id, issue_entity_id, created_by)
+    VALUES (p_id, esc_key, btrim(p_reason), btrim(coalesce(p_body, '')), issue_rid,
+        (SELECT entity_id FROM public.register_records WHERE id = issue_rid), actor)
+    RETURNING * INTO esc;
+    PERFORM public.pmo_cycle_event(p_id, prev, req.state, 'escalated to Issue: ' || btrim(p_reason));
+    PERFORM public.pmo_cycle_notify(req.requester_id, 'pmo_request', 'PMO assignment escalated to an Issue', req.id::text, req.region_id);
+    RETURN jsonb_build_object('id', req.id, 'kind', req.kind, 'status', req.state, 'project_id', req.project_id,
+                              'specialist_role', req.executor_position, 'register_record_id', req.register_record_id,
+                              'issue_record_id', esc.issue_record_id, 'issue_entity_id', esc.issue_entity_id,
+                              'escalation_key', esc_key, 'escalated', true);
   ELSE
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/action', 'invalid', 'complete, reject, submit_draft, approve, issue or close.')));
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/action', 'invalid', 'complete, reject, submit_draft, approve, issue, escalate or close.')));
   END IF;
 
   PERFORM public.pmo_cycle_event(p_id, prev, req.state, p_reason);
@@ -567,6 +694,8 @@ BEGIN
       'region_id', r.region_id, 'specialist_role', r.executor_position, 'assigned_user_id', r.executor_id,
       'engineer_user_id', r.engineer_user_id, 'amount', r.amount, 'from_date', r.from_date, 'to_date', r.to_date,
       'register_record_id', r.register_record_id, 'rejection_reason', r.rejection_reason,
+      'issue_ids', coalesce((SELECT jsonb_agg(e.issue_entity_id ORDER BY e.created_at)
+                              FROM public.pmo_request_escalations e WHERE e.request_id = r.id), '[]'::jsonb),
       'created_at', r.created_at, 'closed_at', r.closed_at, 'approved_at', r.approved_at) ORDER BY r.created_at DESC)
     FROM public.pmo_requests r
     WHERE (p_status IS NULL OR r.state = p_status) AND (p_kind IS NULL OR r.kind = p_kind)
@@ -682,7 +811,8 @@ DO $$ DECLARE def text; BEGIN
   IF position('''pmo_requests''' IN def) = 0 THEN
     IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
     EXECUTE replace(def, '(''baseline_entries'', ''delete''',
-      '(''pmo_request_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      '(''pmo_request_escalations'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      || '(''pmo_request_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
       || '(''pmo_assignment_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
       || '(''pmo_requests'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
       || '(''daily_plan_row_needs'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
@@ -692,5 +822,5 @@ END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_plan_cycle_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 12527, 'tables', jsonb_build_array('daily_plan_row_needs','pmo_assignment_drafts')),
+        jsonb_build_object('migration', 12527, 'tables', jsonb_build_array('daily_plan_row_needs','pmo_assignment_drafts','pmo_request_escalations')),
         'PMO cycle over the Daily Plan: unified requests, specialist routing, in-system assignment draft, PMO issue/close (migration 12527, carrier #1399).');

@@ -91,6 +91,15 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
       expect(rec.rows[0].data.pmo_request_id).toBe(r.id);
       expect(rec.rows[0].data.project_id).toBe(projectId);
     }
+    // PLAN14-09: central Notifications, authorized recipients only -- the routed specialist is
+    // notified through the one writer; an outsider with no relation gets no notice at all.
+    const vehicle = mine.find((x) => x.kind === 'vehicle') as J;
+    const notices = async (userId: string) => (await db.query(
+      `SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND kind = 'pmo_request' AND body = $2`,
+      [userId, vehicle.id])).rows[0].n as number;
+    expect(await notices(dispatcher.user.id)).toBe(1);
+    expect(await notices(outsider.user.id)).toBe(0);
+    expect(await notices(engineer.user.id)).toBe(0);
     const dash = await pmo.api.call('get', '/pmo-requests/dashboard');
     expect(dash.body.at_car_dispatcher).toBeGreaterThanOrEqual(1);
     expect(dash.body.at_financial_advisor).toBeGreaterThanOrEqual(1);
@@ -136,7 +145,30 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     await db.query(`UPDATE register_records SET data = data - 'custodian_user_id' WHERE id = $1`, [advance.register_record_id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422);
     await db.query(`UPDATE register_records SET data = jsonb_set(data, '{custodian_user_id}', to_jsonb($2::text)) WHERE id = $1`, [advance.register_record_id, engineer.user.id]);
+    // PLAN14-03: disbursed state alone is not evidence -- each of the five disbursement
+    // fields must be present on the record itself at complete/close time. Removing any one
+    // (as a later settlement edit could) refuses completion; zero amount refuses too.
+    const proof: Record<string, unknown> = {
+      disbursed_amount: 500, disbursed_date: DATE, payment_method: 'cash',
+      payment_ref: 'PAY-SYNTHETIC-1', payment_proof: 'proof-synthetic-1',
+    };
+    await db.query(`UPDATE register_records SET data = data || $2::jsonb WHERE id = $1`,
+      [advance.register_record_id, JSON.stringify(proof)]);
+    for (const field of Object.keys(proof)) {
+      await db.query(`UPDATE register_records SET data = data - $2 WHERE id = $1`, [advance.register_record_id, field]);
+      expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status,
+        `missing ${field} refuses completion`).toBe(422);
+      await db.query(`UPDATE register_records SET data = jsonb_set(data, ARRAY[$2], $3::jsonb) WHERE id = $1`,
+        [advance.register_record_id, field, JSON.stringify(proof[field])]);
+    }
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{disbursed_amount}', '0'::jsonb) WHERE id = $1`, [advance.register_record_id]);
+    expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{disbursed_amount}', '500'::jsonb) WHERE id = $1`, [advance.register_record_id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).body.status).toBe('executed');
+    // emptying a proof field after completion also refuses the PMO close
+    await db.query(`UPDATE register_records SET data = data - 'payment_ref' WHERE id = $1`, [advance.register_record_id]);
+    expect((await pmo.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'close' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{payment_ref}', '"PAY-SYNTHETIC-1"'::jsonb) WHERE id = $1`, [advance.register_record_id]);
     expect((await pmo.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
   });
 
@@ -154,6 +186,52 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     expect(gen.body.generated).toBe(1); // exactly one new attempt, the closed kinds never duplicate
     const again = await approver.api.call('post', `/daily-plans/${DATE}/regions/${REGION}/generate-requests`, {});
     expect(again.body.generated).toBe(0);
+    // PLAN14-04: escalate the (regenerated) assignment to ONE Issue in the one issues
+    // register, idempotent on reason+context; a different reason is an independent Issue.
+    const open = ((await pmo.api.call('get', '/pmo-requests?kind=assignment')).body as J[])
+      .find((r) => r.site_id === siteId && r.status === 'in_preparation') as J;
+    expect(open).toBeTruthy();
+    expect((await outsider.api.call('post', `/pmo-requests/${open.id}/transition`,
+      { action: 'escalate', reason: 'no engineer available (synthetic)' })).status).toBe(403);
+    expect((await support.api.call('post', `/pmo-requests/${open.id}/transition`, { action: 'escalate' })).status).toBe(422);
+    const esc = await support.api.call('post', `/pmo-requests/${open.id}/transition`,
+      { action: 'escalate', reason: 'No engineer available (synthetic)', body: 'Site visit blocked' });
+    expect(esc.status).toBe(200);
+    expect(esc.body.escalated).toBe(true);
+    expect(esc.body.issue_entity_id).toBeTruthy();
+    const issueRows = async () => (await db.query(
+      `SELECT entity_id, data FROM register_records
+        WHERE register_key = 'issues' AND data ->> 'pmo_request_id' = $1 AND state <> 'voided'
+          AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = register_records.entity_id AND n.version_no > register_records.version_no)`,
+      [open.id])).rows as J[];
+    let issues = await issueRows();
+    expect(issues.length).toBe(1);
+    expect(issues[0].entity_id).toBe(esc.body.issue_entity_id);
+    expect(issues[0].data.pending_issue).toContain('No engineer available');
+    expect(issues[0].data.raised_date).toBeTruthy();
+    expect(issues[0].data.issue_status).toBeTruthy();
+    expect(issues[0].data.owner).toBe(support.user.id);
+    expect(issues[0].data.project_id).toBe(projectId);
+    // the same cause/context again (case/spacing aside) is the same Issue: no duplicate,
+    // no second event
+    const evBefore = (await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [open.id])).rows[0].n;
+    const replay = await support.api.call('post', `/pmo-requests/${open.id}/transition`,
+      { action: 'escalate', reason: '  no engineer   available (synthetic) ', body: 'site visit blocked' });
+    expect(replay.status).toBe(200);
+    expect(replay.body.escalated).toBe(false);
+    expect(replay.body.issue_entity_id).toBe(esc.body.issue_entity_id);
+    expect((await issueRows()).length).toBe(1);
+    expect((await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [open.id])).rows[0].n).toBe(evBefore);
+    // a different reason is an independent incident with its own Issue
+    const other = await pmo.api.call('post', `/pmo-requests/${open.id}/transition`,
+      { action: 'escalate', reason: 'Permit missing (synthetic)', body: 'Site visit blocked' });
+    expect(other.body.escalated).toBe(true);
+    expect(other.body.issue_entity_id).not.toBe(esc.body.issue_entity_id);
+    issues = await issueRows();
+    expect(issues.length).toBe(2);
+    const listed = ((await pmo.api.call('get', '/pmo-requests?kind=assignment')).body as J[])
+      .find((r) => r.id === open.id) as J;
+    expect(listed.issue_ids.length).toBe(2);
   });
 
   it('the assignment draft is prepared inside the system; the PMO alone approves, issues and closes', async () => {
@@ -163,10 +241,28 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     expect(badDraft.status).toBe(403);
     const draft = await support.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'submit_draft', body: 'Engineer assignment (synthetic).' });
     expect(draft.body.status).toBe('ready_to_issue');
+    // PLAN14-09: retrying the identical submission is the same event -- no second event row,
+    // no second notification to the requester.
+    const evBefore = (await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [asg.id])).rows[0].n;
+    const ntBefore = (await db.query(
+      `SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND kind = 'pmo_request' AND body = $2`,
+      [planner.user.id, asg.id])).rows[0].n;
+    const retry = await support.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'submit_draft', body: 'Engineer assignment (synthetic).' });
+    expect(retry.status).toBe(200);
+    expect(retry.body.status).toBe('ready_to_issue');
+    expect((await db.query('SELECT count(*)::int n FROM pmo_request_events WHERE request_id = $1', [asg.id])).rows[0].n).toBe(evBefore);
+    expect((await db.query(
+      `SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND kind = 'pmo_request' AND body = $2`,
+      [planner.user.id, asg.id])).rows[0].n).toBe(ntBefore);
     expect((await support.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'approve' })).status).toBe(403);
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'approve' })).body.status).toBe('ready_to_issue');
-    const draftRow = await db.query('SELECT status FROM pmo_assignment_drafts WHERE request_id = $1', [asg.id]);
+    const draftRow = await db.query('SELECT status, body FROM pmo_assignment_drafts WHERE request_id = $1', [asg.id]);
     expect(draftRow.rows[0].status).toBe('approved');
+    // an approved draft is never overwritten by a later submission (the recorded decision stands)
+    const overwrite = await support.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'submit_draft', body: 'Changed after approval.' });
+    expect(overwrite.status).not.toBe(200);
+    const draftAfter = await db.query('SELECT status, body FROM pmo_assignment_drafts WHERE request_id = $1', [asg.id]);
+    expect(draftAfter.rows[0]).toEqual(draftRow.rows[0]);
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'issue' })).body.status).toBe('issued');
     const letter = await pmo.api.call('get', `/pmo-requests/${asg.id}/letter`);
     // the letter does not leak to an actor with no relation to the request
@@ -177,6 +273,14 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     expect(letter.body.letter_text).toContain('PMO stamp:');
     const sealed = await db.query('SELECT sealed_ref FROM pmo_requests WHERE id = $1', [asg.id]);
     expect(sealed.rows[0].sealed_ref).toBe(`PMO-SEAL:${asg.id}`);
+    // PLAN14-03: issued state alone is not evidence -- explicit draft approval and the exact
+    // sealed document reference are checked at close; removing either refuses it.
+    await db.query('UPDATE pmo_assignment_drafts SET approved_at = NULL WHERE request_id = $1', [asg.id]);
+    expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).status).toBe(422);
+    await db.query('UPDATE pmo_assignment_drafts SET approved_at = clock_timestamp() WHERE request_id = $1', [asg.id]);
+    await db.query(`UPDATE pmo_requests SET sealed_ref = 'PMO-SEAL:other' WHERE id = $1`, [asg.id]);
+    expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).status).toBe(422);
+    await db.query('UPDATE pmo_requests SET sealed_ref = $2 WHERE id = $1', [asg.id, `PMO-SEAL:${asg.id}`]);
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
     // closing reflected on the plan row and completed the cycle
     const row = await db.query(
