@@ -145978,9 +145978,6 @@ export interface operations {
         parameters: {
             query?: {
                 presented_sha256?: string;
-                /** @enum {string} */
-                esign_valid?: "true" | "false";
-                floor?: number;
             };
             header?: never;
             path: {

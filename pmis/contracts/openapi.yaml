@@ -60087,13 +60087,11 @@ paths:
       tags: [documents]
       operationId: verifySignoff
       summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-      description: '12312. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).'
+      description: '12312. Always re-hashes the stored frozen copy server-side; a presented SHA-256 is only compared, never trusted. One changed character fails. `digitally_signed` only with provider assurance (2+) at or above the policy floor and a live state (steering rule); no caller-supplied esign or floor value is accepted.'
       x-db-path: trust_gate
       parameters:
         - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: presented_sha256, in: query, required: false, schema: { type: string } }
-        - { name: esign_valid, in: query, required: false, schema: { type: string, enum: ['true', 'false'] } }
-        - { name: floor, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 3 } }
       responses:
         '200': { description: The verification result. }
         '401': { $ref: '#/components/responses/Unauthorized' }

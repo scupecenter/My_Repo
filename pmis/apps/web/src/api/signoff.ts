@@ -69,7 +69,7 @@ export const useLifecycleSignoff = (kind: SignoffDocKind, ref: string) => {
   });
 };
 export interface SignoffVerification { valid: boolean; digitally_signed: boolean; state: string; assurance: number; frozen_sha256: string | null; reason: string }
-export const verifySignoff = (id: string, floor = 1) => api.get<SignoffVerification>(`/documents/signoffs/${id}/verify`, { query: { floor } });
+export const verifySignoff = (id: string) => api.get<SignoffVerification>(`/documents/signoffs/${id}/verify`);
 export const useTrustPolicy = (q: Record<string, string> = {}) =>
   useQuery({ queryKey: ['trust-policy', q], retry: false, queryFn: () => api.get<TrustPolicyView>('/settings/trust-policy', { query: q }) });
 export const useTrustEvidence = (kind: SignoffDocKind, ref: string | undefined, on: boolean) =>

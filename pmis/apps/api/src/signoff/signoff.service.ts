@@ -404,21 +404,24 @@ export class SignoffService {
   }
 
   /** GET /documents/signoffs/{id}/verify: independent verification — re-hash the stored copy, compare with the frozen hash, judge state/assurance through trust_gate (items 3, steering 10). */
-  async verify(id: string, presented: string | undefined, esignValid: boolean, floor: number) {
+  async verify(id: string, presented: string | undefined) {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const rows = await this.door.queryRows<{ doc_kind: string; doc_ref: string; copy_key: string | null; frozen_sha256: string | null; copy_sha256: string | null; assurance: number; state: string }[]>(Prisma.sql`
       SELECT doc_kind, doc_ref::text AS doc_ref, copy_key, frozen_sha256, copy_sha256, assurance, trust_signoff_state(id) AS state
       FROM document_signoffs WHERE id = ${id}::uuid AND event = 'sign'`);
     const r = rows[0];
     if (!r) throw problems.notFound('The sign-off does not exist or is not visible to you.');
-    let presentedHash = presented ?? null;
+    // Server proof only: always re-hash the stored frozen copy. A presented
+    // hash is compared, never trusted as the verdict, and no caller-supplied
+    // esign/floor value can raise the result (CodeQL user-controlled bypass).
+    const presentedHash = presented ?? null;
     let rehashOk: boolean | null = null;
-    if (!presentedHash && r.copy_key) {
+    if (r.copy_key) {
       const bytes = await readAll(await this.storage.store.get(r.copy_key));
-      const v = verifyFrozenCopy(bytes, r.copy_sha256 ?? '');
-      rehashOk = v.ok; presentedHash = v.sha256;
+      rehashOk = verifyFrozenCopy(bytes, r.copy_sha256 ?? '').ok;
     }
-    const copyOk = presentedHash !== null && presentedHash.toLowerCase() === (r.copy_sha256 ?? '').toLowerCase();
+    const copyOk = rehashOk === true
+      && (presentedHash === null || presentedHash.toLowerCase() === (r.copy_sha256 ?? '').toLowerCase());
     const rec = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_record_verification(${id}::uuid, ${copyOk}::boolean, ${presentedHash}::text) AS j`);
     const gate = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
@@ -435,7 +438,7 @@ export class SignoffService {
         independent_rehash_valid: rehashOk, gate: gate[0]!.j, chain: chain[0]!.j,
         verified_at: new Date().toISOString(),
       },
-      valid, digitally_signed: valid && esignValid && r.assurance >= floor, state: r.state, assurance: r.assurance,
+      valid, digitally_signed: valid && r.assurance >= 2 && r.assurance >= Number((gate[0]!.j.policy as { assurance?: number } | undefined)?.assurance ?? 1), state: r.state, assurance: r.assurance,
       frozen_sha256: r.frozen_sha256, presented_sha256: presentedHash, independent_rehash_valid: rehashOk,
       gate: gate[0]!.j, record: rec[0]!.j,
       reason: r.state !== 'active' ? `sign-off is ${r.state}; it does not inherit` : copyOk ? 'frozen copy matches its SHA-256' : 'presented copy does not match the frozen SHA-256',

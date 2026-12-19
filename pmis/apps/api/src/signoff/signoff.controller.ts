@@ -54,8 +54,8 @@ export class SignoffController {
   }
 
   @Get('documents/signoffs/:id/verify')
-  verify(@Param('id') id: string, @Query('presented_sha256') presented: string | undefined, @Query('esign_valid') esignValid: string | undefined, @Query('floor') floor: string | undefined) {
-    return this.svc.verify(id, presented, esignValid === 'true', Math.min(3, Math.max(0, Number(floor ?? 1) || 1)));
+  verify(@Param('id') id: string, @Query('presented_sha256') presented: string | undefined) {
+    return this.svc.verify(id, presented);
   }
 
   @Get('settings/trust-policy')
