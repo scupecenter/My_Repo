@@ -467,6 +467,10 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
+import { ReportDesignerController } from './reports/report-designer.controller';
+import { ReportDesignerService } from './reports/report-designer.service';
+import { ReportSettingsInsightsController } from './reports/report-settings-insights.controller';
+import { ReportSettingsInsightsService } from './reports/report-settings-insights.service';
 import { ImportProfileRegistry } from './imports/import-runner'; // 0.15.10900
 import { PackVersionsController } from './reports/pmo-pack-versions.controller';
 import { PackVersionsService } from './reports/pmo-pack-versions.service';
@@ -618,6 +622,8 @@ GuestAccessController,
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
       ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
+      ReportDesignerController, // C1-5 (10280): report layout designer settings panel
+      ReportSettingsInsightsController, // 10301 (C1-10): report settings impact preview, where-used and header preview
       PackVersionsController, // 10300 (C1-9): PMO pack versions and archive
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
@@ -734,7 +740,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
