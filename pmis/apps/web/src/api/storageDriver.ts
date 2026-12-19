@@ -1,57 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
+import type { components } from './schema';
 
 /**
  * Settings-completeness audit P15 gap #13 (migration 9637), integrated into #3898: storage driver change
  * requests. Settings > Data > Storage is the only S3 source; this screen shows the effective driver and
  * files validated change requests for the governed switch. No keys are ever sent or received: the status
- * carries only set-or-not-set flags.
+ * carries only set-or-not-set flags. Types come from the generated OpenAPI schema (single source).
  */
-export interface StorageDriverStatus {
-  driver: 'local' | 's3';
-  variant: 'local' | 'minio' | 'aws-s3' | 's3-compatible';
-  endpoint: string | null;
-  bucket: string | null;
-  region: string | null;
-  local_dir: string;
-  access_key_set: boolean;
-  secret_key_set: boolean;
-  configured_from: 'settings' | 'local';
-  switchable_at_runtime: boolean;
-  valid: boolean;
-  problems: { path: string; message: string }[];
-}
-
-export interface StorageDriverRequest {
-  id: string;
-  requested_driver: 'local' | 's3';
-  endpoint: string | null;
-  bucket: string | null;
-  region: string | null;
-  local_dir: string | null;
-  reason: string;
-  status: 'pending' | 'applied' | 'withdrawn';
-  created_at: string;
-  requested_by: string;
-  requester_name: string;
-  decided_by: string | null;
-  decider_name: string | null;
-  decided_at: string | null;
-  decision_reason: string | null;
-  applied_by: string | null;
-  applier_name: string | null;
-  applied_at: string | null;
-  row_version: number;
-}
-
-export interface StorageDriverRequestInput {
-  driver: 'local' | 's3';
-  endpoint?: string | null;
-  bucket?: string | null;
-  region?: string | null;
-  local_dir?: string | null;
-  reason: string;
-}
+export type StorageDriverStatus = components['schemas']['StorageDriverStatus'];
+export type StorageDriverRequest = components['schemas']['StorageDriverRequest'];
+export type StorageDriverRequestInput = components['schemas']['StorageDriverRequestInput'];
 
 export const useStorageDriver = () =>
   useQuery({ queryKey: ['storageDriver'], queryFn: () => api.get<StorageDriverStatus>('/settings/storage-driver') });

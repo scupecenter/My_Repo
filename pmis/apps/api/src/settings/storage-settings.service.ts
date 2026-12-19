@@ -12,8 +12,8 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { applyStorageSettings, effectiveStorage, type S3RuntimeConfig } from '../documents/storage-runtime';
 
-const saveSchema = z.object({
-  enabled: z.boolean(),
+/** S3 connection fields shared by storage settings and backup activation: one definition, both save schemas. */
+export const s3ConnectionFields = {
   endpoint: z.string().trim().max(500).default(''),
   bucket: z.string().trim().max(63).default(''),
   region: z.string().trim().max(50).default('us-east-1'),
@@ -21,6 +21,10 @@ const saveSchema = z.object({
   secret_key: z.string().max(500).optional(),
   clear_secret: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
+};
+const saveSchema = z.object({
+  enabled: z.boolean(),
+  ...s3ConnectionFields,
 }).strict();
 const testSchema = saveSchema.omit({ enabled: true, reason: true });
 

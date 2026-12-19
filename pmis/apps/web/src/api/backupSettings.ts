@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
+import type { components } from "./schema";
 
 /**
  * Settings > Data > Backup and Storage (settings-completeness audit P14, gap 12; migrations 12322/12422):
@@ -71,16 +72,8 @@ export const useTestStorageSettings = () =>
 
 
 /** Activation: backup destination/schedule/retention, run now, and the actual restore drill. */
-type BackupActivation = {
-  enabled: boolean; destination: "local" | "s3"; schedule_hour: number; retention_copies: number;
-  endpoint: string; bucket: string; region: string; access_key: string; has_secret: boolean;
-  version: number; updated_at: string | null; updated_by: string | null;
-  last_run: Record<string, unknown> | null; last_restore: Record<string, unknown> | null;
-  restore_drill_available: boolean; restore_drill_detail: string;
-};
-type BackupActivationSave = Omit<BackupActivation, "has_secret" | "updated_at" | "updated_by" | "last_run" | "last_restore" | "restore_drill_available" | "restore_drill_detail"> & {
-  secret_key?: string; clear_secret?: boolean; reason: string;
-};
+type BackupActivation = components["schemas"]["BackupActivation"];
+type BackupActivationSave = components["schemas"]["BackupActivationSave"] & { version: number };
 export const useBackupActivation = () =>
   useQuery({ queryKey: ["backup-activation"], queryFn: () => api.get<BackupActivation>("/settings/backup/activation"), retry: false });
 export const useSaveBackupActivation = () => {
@@ -119,14 +112,14 @@ export const useRestoreRun = () => {
 };
 
 /** Archiving/retention (12430): one policy per domain on the Backup screen. */
-export type ArchiveDomain = "notifications" | "mail" | "audit";
+type ArchiveDomain = "notifications" | "mail" | "audit";
 export type ArchivePolicy = {
   domain: ArchiveDomain; enabled: boolean; retention_days: number; archive_before_delete: boolean;
   legal_hold: boolean; schedule_enabled: boolean; schedule_hour: number;
   version: number; updated_at: string | null; updated_by: string | null;
   last_run: Record<string, unknown> | null; archived_total: number;
 };
-export type ArchiveSave = {
+type ArchiveSave = {
   domain: ArchiveDomain; enabled: boolean; retention_days: number; archive_before_delete: boolean;
   legal_hold: boolean; schedule_enabled: boolean; schedule_hour: number; reason: string; version: number;
 };

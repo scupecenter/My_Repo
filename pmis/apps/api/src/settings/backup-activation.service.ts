@@ -14,20 +14,14 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
-import { testS3Connection } from './storage-settings.service';
+import { s3ConnectionFields, testS3Connection } from './storage-settings.service';
 
 const saveSchema = z.object({
   enabled: z.boolean(),
   destination: z.enum(['local', 's3']).default('local'),
   schedule_hour: z.number().int().min(0).max(23).default(2),
   retention_copies: z.number().int().min(1).max(365).default(14),
-  endpoint: z.string().trim().max(500).default(''),
-  bucket: z.string().trim().max(63).default(''),
-  region: z.string().trim().max(50).default('us-east-1'),
-  access_key: z.string().trim().max(200).default(''),
-  secret_key: z.string().max(500).optional(),
-  clear_secret: z.boolean().optional(),
-  reason: z.string().trim().min(3).max(1000),
+  ...s3ConnectionFields,
 }).strict();
 const testSchema = saveSchema.omit({ enabled: true, reason: true });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
