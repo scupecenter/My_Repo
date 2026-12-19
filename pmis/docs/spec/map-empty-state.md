@@ -1,7 +1,5 @@
 # Empty map screens (SUP-15, DS-8 broken-check)
 
-Status (checked against main 2026-12-04): built, code found: `media-map-empty` in `apps/web/src/pages/library/MediaGeo.test.tsx`.
-
 Review item 1.5: check what the map screens show when there is nothing to draw.
 
 ## Check
