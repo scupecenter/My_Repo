@@ -3,18 +3,44 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import {
+  adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
+  releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api,
+} from './helpers';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
+let lockHeld = false;
+let appStarted = false;
+let dbStarted = false;
+// The external-integrations suites share the global kind settings on one test database:
+// serialise the whole file on the advisory lock and reset every kind on entry and exit,
+// so no sibling suite can enable a kind inside this file's off-by-default assertions.
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
+  lockHeld = true;
   app = await startApp();
+  appStarted = true;
   db = await superDb();
-});
+  dbStarted = true;
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, reason);
+}, 600_000);
 afterAll(async () => {
-  await app.close();
-  await db.end();
+  // Guard every step: if beforeAll failed part-way (lock wait, app start), afterAll must
+  // still release whatever was acquired and never mask the original failure.
+  try {
+    if (appStarted && dbStarted) {
+      const { api } = await adminApi(app, db);
+      await resetExternalIntegrations(api, reason);
+    }
+  } finally {
+    if (appStarted) await app.close();
+    if (dbStarted) await db.end();
+    if (lockHeld) await releaseExternalIntegrationsLock(lock);
+  }
 });
 
 const SECRET = 'test-integration-secret-0123456789';
@@ -39,10 +65,17 @@ function signedPost(path: string, payload: Record<string, unknown>, secret: stri
 describe('external integrations and releases (4296)', () => {
   it('settings are off by default; a viewer cannot read or save them; enabling needs a secret', async () => {
     const { api } = await adminApi(app, db);
+    // Shared test database: sibling suites (team/channel chat) may have run first and left a
+    // kind enabled. Reset every kind to the shipped default before asserting off-by-default.
+    for (const kind of ['scim', 'esign', 'erp', 'jira', 'teams', 'slack']) {
+      const off = await api.call('put', `/settings/integrations/external/${kind}`,
+        { enabled: false, config: {}, clear_secret: true, reason });
+      expect(off.status, kind).toBe(200);
+    }
     const list = await api.call('get', '/settings/integrations/external');
     expect(list.status).toBe(200);
     const items = list.body.items as Record<string, unknown>[];
-    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams']);
+    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack']);
     for (const i of items.filter((x) => x.kind !== 'release')) expect(i.enabled).toBe(false);
     expect(items.find((i) => i.kind === 'release')?.enabled).toBe(true);
 
