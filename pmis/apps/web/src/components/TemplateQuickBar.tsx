@@ -41,7 +41,7 @@ export function TemplateQuickBar({ testid = 'quickbar' }: { testid?: string }) {
   const go = async () => {
     if (!tpl || !action) return;
     if (action === 'upload') { setUpload(tpl); return; }
-    if (action === 'open') { nav('/templates'); return; }
+    if (action === 'open') { nav('/data-hub/templates'); return; }
     setBusy(true);
     try {
       const n = await downloadTemplate(tpl.template_id, { prefill: action === 'prefill' });

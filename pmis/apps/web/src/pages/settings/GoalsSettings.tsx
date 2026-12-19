@@ -1,5 +1,4 @@
 import { SettingsChangeLog } from "./SettingsChangeLog";
-import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -10,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -19,7 +19,7 @@ export function goalId(name: string, taken: string[]): string {
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
+      .split("-").filter(Boolean).join("-")
       .slice(0, 30) || "goal";
   let id = base.length >= 3 ? base : `${base}-goal`;
   for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`.slice(0, 40);
@@ -66,55 +66,6 @@ export function GoalsSettings() {
   const invalid = rows.some(
     (g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000,
   );
-  const gi = (g: Goal) => rows.findIndex((x) => x.id === g.id);
-  const cols: StdCol<Goal>[] = [
-    { id: "name_en", label: t("goals.name_en"), w: 220, pinned: true, card: "title", edit: true, text: (g) => g.name_en, cell: (g) => (
-      <>
-      <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(gi(g), { name_en: e.target.value })} />
-      </>) },
-    { id: "name_ar", label: t("goals.name_ar"), w: 220, card: "line", edit: true, text: (g) => g.name_ar ?? "", cell: (g) => (
-      <>
-      <input className="input w-full" dir="rtl" aria-label={t("goals.name_ar")} data-testid={`goal-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(gi(g), { name_ar: e.target.value || null })} />
-        <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
-      </>) },
-    { id: "metric", label: t("goals.metric"), w: 200, card: "line", edit: true, text: (g) => g.metric, cell: (g) => (
-      <>
-      <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(gi(g), { metric: e.target.value })}>
-          {s.catalogue.metrics.map((m) => (
-            <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
-          ))}
-        </select>
-      </>) },
-    { id: "region", label: t("goals.region"), w: 180, card: "line", edit: true, text: (g) => String(g.region_id ?? ""), cell: (g) => (
-      <>
-      <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(gi(g), { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
-          <option value="">{t("goals.all_regions")}</option>
-          {s.catalogue.regions.map((r) => (
-            <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
-          ))}
-        </select>
-      </>) },
-    { id: "period", label: t("goals.period"), w: 130, card: "line", edit: true, text: (g) => g.period, cell: (g) => (
-      <>
-      <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(gi(g), { period: e.target.value as Goal["period"] })}>
-          {PERIODS.map((p) => (
-            <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
-          ))}
-        </select>
-      </>) },
-    { id: "target", label: t("goals.target"), w: 110, card: "line", edit: true, text: (g) => String(g.target), cell: (g) => (
-      <>
-      <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(gi(g), { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
-      </>) },
-    { id: "active", label: t("goals.active"), w: 90, card: "status", edit: true, text: (g) => (g.active ?? true) ? t("common.yes") : t("common.no"), cell: (g) => (
-      <>
-      <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(gi(g), { active: e.target.checked })} />
-      </>) },
-    { id: "remove", label: "", w: 60, action: true, card: "line", text: () => "", cell: (g) => (
-      <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((x) => x.id !== g.id))}>
-        <Trash2 size={16} aria-hidden="true" />
-      </button>) },
-  ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-goals-settings">
       <h2 className="font-bold">{t("goals.settings_title")}</h2>
@@ -132,13 +83,77 @@ export function GoalsSettings() {
         {t("scopeMatch.version", { version: s.version })}
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
-      <StandardTable<Goal> screen="goals-settings" testid="goals-table" cols={cols} rows={rows} rowId={(g) => String(g.id)} rowTestId={(g) => `goal-row-${g.id}`} noun="items" exportName="goals" empty={t("goals.none")} />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-sm">
+          <thead>
+            <tr className="text-mute">
+              <th className="py-1 text-start">{t("goals.name_en")}</th>
+              <th className="px-2 text-start">{t("goals.name_ar")}</th>
+              <th className="px-2 text-start">{t("goals.metric")}</th>
+              <th className="px-2 text-start">{t("goals.region")}</th>
+              <th className="px-2 text-start">{t("goals.period")}</th>
+              <th className="px-2 text-end">{t("goals.target")}</th>
+              <th className="px-2 text-center">{t("goals.active")}</th>
+              <th className="px-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((g, i) => (
+              <tr key={g.id} className="border-t border-line" data-testid={`goal-row-${g.id}`}>
+                <td className="py-1">
+                  <input className="input w-full" aria-label={t("goals.name_en")} data-testid={`goal-name-en-${g.id}`} value={g.name_en} maxLength={120} onChange={(e) => change(i, { name_en: e.target.value })} />
+                </td>
+                <td className="px-2">
+                  <input className="input w-full" dir="rtl" aria-label={t("goals.name_ar")} data-testid={`goal-name-ar-${g.id}`} value={g.name_ar ?? ""} maxLength={120} onChange={(e) => change(i, { name_ar: e.target.value || null })} />
+                  <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
+                </td>
+                <td className="px-2">
+                  <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
+                    {s.catalogue.metrics.map((m) => (
+                      <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-2">
+                  <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
+                    <option value="">{t("goals.all_regions")}</option>
+                    {s.catalogue.regions.map((r) => (
+                      <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-2">
+                  <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
+                    {PERIODS.map((p) => (
+                      <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-2 text-end">
+                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
+                </td>
+                <td className="px-2 text-center">
+                  <Switch aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
+                </td>
+                <td className="px-2 text-end">
+                  <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr><td colSpan={8} className="py-3 text-mute" data-testid="goals-empty">{t("goals.none")}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="goal-add" disabled={rows.length >= 50} onClick={add}>
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
         </button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-        <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
+        <button className="btn btn-accent" data-testid="goals-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>
           {t("common.save")}
         </button>
         {draft && (
