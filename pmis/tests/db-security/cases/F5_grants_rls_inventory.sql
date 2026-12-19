@@ -225,7 +225,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
-WHERE n.nspname = 'public' AND c.relname IN ('local_credentials', 'user_totp', 'user_recovery_codes', 'auth_pending', 'email_change_requests', 'phone_change_requests', 'pmis_context_keys')
+WHERE n.nspname = 'public' AND c.relname IN ('local_credentials', 'user_totp', 'user_recovery_codes', 'auth_pending', 'email_change_requests', 'phone_change_requests', 'sham_context_keys')
   AND (has_table_privilege('sham_app', c.oid, p) OR (p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege('sham_app', c.oid, p)));
 -- @end
 
@@ -304,4 +304,15 @@ SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), '
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
+-- @end
+
+-- @case RL-INV-12
+-- @title the three PMO allocation tables (0.15.9669, migration 9669) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items', 'pmo_qualification_exemptions')
+  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
 -- @end
