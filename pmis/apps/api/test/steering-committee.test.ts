@@ -456,6 +456,11 @@ describe("steering connect bridge (batch E, grafted)", () => {
       expect(screen).toContain(k);
     }
     for (const k of ["steering-completeness-form", "steering-automation-form",
+      "steering-connect-bridge-form", "steering-cfg-channels-default",
+      "allow_formal_meeting", "default_provider", "meeting_duration_minutes",
+      "invite_presenter", "invite_sponsor", "invite_observers",
+      "invite_alternates_delegates", "minutes_as_evidence",
+      "decision_alert_enabled", "external_alert_enabled", "alert_retry_days",
       "steering-activation-result", "steering-activation-ok", "steering-committee-clear"]) {
       expect(screen).toContain(k);
     }
@@ -469,7 +474,15 @@ describe("steering connect bridge (batch E, grafted)", () => {
         assurance_level: 2, assurance_floor: 1, vice_chair_can_decide: false,
         baseline_effect_required: false, effect_max_attempts: 3, effect_retry_minutes: 30,
         condition_task_def_id: "00000000-0000-4000-8000-0000000000bb",
-        condition_task_def_code: "condition-task" },
+        condition_task_def_code: "condition-task",
+        // Connect bridge + channels entered on the committee screen.
+        connect_bridge: { enabled: true, allow_formal_meeting: false,
+          default_provider: "teams", meeting_duration_minutes: 45,
+          invite_presenter: true, invite_sponsor: false, invite_observers: false,
+          invite_alternates_delegates: true, minutes_as_evidence: true,
+          decision_alert_enabled: true, external_alert_enabled: false,
+          alert_retry_days: 3 },
+        channels: { default: ["in_app", "email"] } },
     });
   });
 });

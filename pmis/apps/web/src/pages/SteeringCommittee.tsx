@@ -266,6 +266,27 @@ export function SteeringCommittee() {
         const automation = (cfgd.automation ?? {}) as Record<string, unknown>;
         const setAutomation = (k: string, v: boolean) =>
           setCfg('automation', { ...automation, [k]: v });
+        // Connect bridge + notification channels: every non-locked bridge key
+        // and the default channel list are entered here on the committee
+        // screen and saved through the same settings door; meeting_required
+        // stays locked false and the external alert stays alert + link only.
+        // Destination data, the write-only secret, its connection test and
+        // activate/deactivate/archive live in outbound settings.
+        const bridge = (cfgd.connect_bridge ?? {}) as Record<string, unknown>;
+        const setBridge = (k: string, v: unknown) =>
+          setCfg('connect_bridge', { ...bridge, [k]: v });
+        const bridgeBool = (k: string, en: string, arText: string) => (
+          <label key={k} className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={bridge[k] !== false}
+              data-testid={`steering-cfg-connect-bridge-${k}`}
+              onChange={(e) => setBridge(k, e.target.checked)} />{L(en, arText)}
+          </label>);
+        const channelsCfg = (cfgd.channels ?? {}) as Record<string, unknown>;
+        const defaultChannels = Array.isArray(channelsCfg.default)
+          ? (channelsCfg.default as string[]) : ['in_app'];
+        const toggleDefaultChannel = (c: string, on: boolean) =>
+          setCfg('channels', { ...channelsCfg, default: on
+            ? [...defaultChannels, c] : defaultChannels.filter((x) => x !== c) });
         const boolField = (k: string, en: string, arText: string, def = false) => (
           <label key={k} className="flex items-center gap-1 text-xs">
             <input type="checkbox" checked={Boolean(cfgd[k] ?? def)} data-testid={`steering-cfg-${k}`}
@@ -503,6 +524,53 @@ export function SteeringCommittee() {
                       <input type="checkbox" checked={automation[k] !== false}
                         data-testid={`steering-cfg-automation-${k}`}
                         onChange={(e) => setAutomation(k, e.target.checked)} />{L(en, arText)}
+                    </label>))}
+                </div>
+              </div>
+              <div className="space-y-2 border-t border-line pt-2" data-testid="steering-connect-bridge-form">
+                <h4 className="text-sm font-semibold">
+                  {L('Connect bridge and notification channels', 'جسر Connect وقنوات الإشعار')}</h4>
+                <p className="text-xs text-mute">
+                  {L('Voting never requires a meeting and the external alert is alert + link only; both are locked. Enter destination data and its write-only secret, test the connection, and activate, deactivate or archive the destination in outbound settings — no server setup and no extra code.',
+                    'التصويت لا يلزم اجتماعًا أبدًا والتنبيه الخارجي تنبيه + رابط فقط؛ وكلاهما مقفل. أدخل بيانات الوجهة وسرها للكتابة فقط واختبر الاتصال وفعّل أو عطّل أو أرشف الوجهة في إعدادات outbound — بلا إعداد خادم وبلا كود إضافي.')}</p>
+                <div className="flex flex-wrap gap-3">
+                  {bridgeBool('enabled', 'Bridge enabled', 'الجسر مفعّل')}
+                  {bridgeBool('allow_formal_meeting', 'Formal meeting allowed', 'الاجتماع الرسمي مسموح')}
+                  <label className="text-xs">{L('Default meeting provider', 'مزود الاجتماع الافتراضي')}
+                    <select className="input ms-1" data-testid="steering-cfg-connect-bridge-default_provider"
+                      value={String(bridge.default_provider ?? 'none')}
+                      onChange={(e) => setBridge('default_provider', e.target.value)}>
+                      {['none', 'zoom', 'google_meet', 'teams', 'other'].map((v) =>
+                        <option key={v} value={v}>{v}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs">{L('Meeting duration minutes', 'مدة الاجتماع بالدقائق')}
+                    <input type="number" min={5} max={1440} className="input ms-1 w-20"
+                      data-testid="steering-cfg-connect-bridge-meeting_duration_minutes"
+                      value={Number(bridge.meeting_duration_minutes ?? 60)}
+                      onChange={(e) => setBridge('meeting_duration_minutes', Number(e.target.value))} />
+                  </label>
+                  {bridgeBool('invite_presenter', 'Invite presenter', 'دعوة المقدم')}
+                  {bridgeBool('invite_sponsor', 'Invite sponsor', 'دعوة الراعي')}
+                  {bridgeBool('invite_observers', 'Invite observers', 'دعوة المراقبين')}
+                  {bridgeBool('invite_alternates_delegates', 'Invite alternates/delegates', 'دعوة البدلاء/المفوضين')}
+                  {bridgeBool('minutes_as_evidence', 'Minutes as evidence', 'المحضر دليل')}
+                  {bridgeBool('decision_alert_enabled', 'Decision alert enabled', 'تنبيه القرار مفعّل')}
+                  {bridgeBool('external_alert_enabled', 'External alert enabled', 'التنبيه الخارجي مفعّل')}
+                  <label className="text-xs">{L('Alert retry days', 'أيام إعادة التنبيه')}
+                    <input type="number" min={0} max={90} className="input ms-1 w-20"
+                      data-testid="steering-cfg-connect-bridge-alert_retry_days"
+                      value={Number(bridge.alert_retry_days ?? 7)}
+                      onChange={(e) => setBridge('alert_retry_days', Number(e.target.value))} />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="steering-cfg-channels-default">
+                  {L('Default notification channels:', 'قنوات الإشعار الافتراضية:')}
+                  {['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'].map((c) => (
+                    <label key={c} className="flex items-center gap-1">
+                      <input type="checkbox" checked={defaultChannels.includes(c)}
+                        data-testid={`steering-cfg-channel-${c}`}
+                        onChange={(e) => toggleDefaultChannel(c, e.target.checked)} />{c}
                     </label>))}
                 </div>
               </div>
