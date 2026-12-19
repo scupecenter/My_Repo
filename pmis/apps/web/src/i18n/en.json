@@ -17909,7 +17909,10 @@
     "sem_st_run": "Last run",
     "sem_st_status": "Status",
     "sem_min_score": "Minimum semantic score (0-1)",
-    "sem_emergency_stop": "Semantic emergency stop"
+    "sem_emergency_stop": "Semantic emergency stop",
+    "key_clear": "Clear the provider key",
+    "key_clear_title": "Clear the provider key",
+    "key_clear_note": "The saved key is deleted. Calls to this provider go without a key until a new one is set."
   },
   "ai": {
     "record": {
@@ -19414,7 +19417,7 @@
   "ai48.new_record_title": "New record title",
   "ai48.create_record": "Create record",
   "ai48.due": "Due",
-  "ai48.diff": "Details",
+  "ai48.diff": "Diff / payload",
   "plc28.title": "Project Life Cycle foundation",
   "plc28.loading": "Loading…",
   "plc28.scope": "Scope",

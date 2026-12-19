@@ -43,7 +43,15 @@ export class AiController {
     return this.svc.setKey(auth, body);
   }
 
+  /** Contract 0.15.9981: clear one provider key (reason and step-up, audited; the sealed row is deleted). */
+  @Post("settings/ai/key/clear")
+  @HttpCode(200)
+  async clearKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.clearKey(auth, body);
+  }
+
   @Post("settings/ai/test")
+  @HttpCode(200)
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
   }

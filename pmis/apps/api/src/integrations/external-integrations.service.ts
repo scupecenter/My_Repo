@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -320,6 +320,23 @@ export class ExternalIntegrationsService {
     };
   }
 
+  /**
+   * One POST to an admin-configured provider URL, connected only to the addresses that passed
+   * the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl alone
+   * leaves a DNS-rebinding window because fetch resolves the name again at connect time, and
+   * these requests carry the provider Bearer secret. Redirects are never followed (a 3xx is
+   * an error status here, exactly as redirect: 'error' behaved).
+   */
+  private async postPinned(url: string, headers: Record<string, string>, body: string): Promise<{ status: number; ok: boolean; json: Json }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'POST', headers, body, timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+    });
+    const json = ((): Json => { try { return JSON.parse(res.body.toString('utf8')) as Json; } catch { return {}; } })();
+    return { status: res.status, ok: res.status >= 200 && res.status < 300, json };
+  }
+
   // ---- E-signature (FT-39) ----
   async createEnvelope(raw: unknown): Promise<Json> {
     const b = parse(envelopeBody, raw);
@@ -351,17 +368,13 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-          body: JSON.stringify({
+        const res = await this.postPinned(url,
+          { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+          JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
-          }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
-        });
-        const body = (await res.json().catch(() => ({}))) as Json;
+          }));
+        const body = res.json;
         if (!res.ok) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
@@ -412,17 +425,13 @@ export class ExternalIntegrationsService {
       if (bad) error = `provider URL refused: ${bad}`;
       else {
         try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-            body: JSON.stringify({
+          const res = await this.postPinned(url,
+            { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+            JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
-            }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
+            }));
           if (!res.ok) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
@@ -512,13 +521,9 @@ export class ExternalIntegrationsService {
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
       try {
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(this.teamsCard(s.config, b)),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
-        });
+        const res = await this.postPinned(webhookUrl,
+          { 'Content-Type': 'application/json' },
+          JSON.stringify(this.teamsCard(s.config, b)));
         if (!res.ok) error = `provider answered ${res.status}`;
       } catch {
         error = 'provider request failed';

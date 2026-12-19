@@ -316,6 +316,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -331,6 +332,15 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+      # Strix 2026-12-18 potential-finding gates: divergent migrations resolve to the base,
+      # no bare fetch or unsafe SQL or guard removal or net coverage loss in the diff, no
+      # pg_temp in new definer search_path, reader-door baseline, documented warn-first only.
+      - name: Strix merge gates
+        env:
+          STRIX_GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node pmis/tools/checks/check-strix-gates.mjs
+          node --test pmis/tools/checks/check-strix-gates.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)

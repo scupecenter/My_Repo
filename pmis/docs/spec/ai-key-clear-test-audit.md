@@ -1,0 +1,49 @@
+# AI: clear a provider key, audited connection test, pinned endpoint (migration 9981, contract 0.15.9981)
+
+Status: built in this PR, extracted onto current main from the stacked carriers that carried these doors; the stacks
+themselves are not merged. Additive: no new table, no new permission key, no role change, no new grant on a table.
+
+## Why
+
+A provider key in Settings > AI could be replaced but never removed, the connection test left no audit row, and the
+model call checked the endpoint address and then let `fetch` resolve and redirect on its own — so a redirect target
+or a rebound DNS answer could receive the key at an address that was never checked.
+
+## What
+
+- **Clear key** (`POST /settings/ai/key/clear`, admin of `ai`, reason, step-up, audited `ai_key_clear` without a
+  value): the sealed `ai_provider` row is deleted, so `has_key` reads false with no `ai_state()` redefinition and
+  `ai_key_enc()` returns NULL. The next call goes without a key and fails closed at the provider, exactly as for a
+  provider that never had one. Clearing a provider with no key is a 409.
+- **Audited connection test** (`POST /settings/ai/test`, unchanged contract): one fixed ping with no workspace data
+  to the provider as saved, before the mode is switched on, under the endpoint rules and the external lock. Every
+  outcome — ok, refused (unconfigured/locked), failed — is recorded through `admin_ai_test_audit` as audit
+  `ai_connection_test` with a short error code only (never provider text, never the key); no `ai_calls` row is
+  written. A failed audit write fails the test closed instead of reporting an unaudited success.
+- **Address-checked connect, no redirect**: chat and embeddings POST over `node:http(s)` instead of `fetch`. The
+  connection resolves the host itself through `guardedLookup`, applies the same address rule to every answer
+  (external: public only; local: loopback/private only) and connects only to an address it has just checked, so
+  the check and the connection cannot disagree (DNS rebinding / TOCTOU). TLS still verifies against the original
+  host name. A redirect is never followed: a 3xx is refused as an http error, so the key only ever goes to the
+  checked endpoint. One stream line is capped (a line that never ends is refused, not buffered).
+
+## Web
+
+Settings > AI gains a Clear key button per provider that has a key (reason dialog, step-up as on the server), wired
+through `useClearAiKey`, the mock handler and the real-API route list. EN + AR strings.
+
+## Data
+
+Migration `9981_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
+`pmis/docs/reference/migration-reservations.md`). 9981 sorts after 1661 (`ai_provider`, `ai_state`) and after 9970
+(the last `ai_state` definition) in lexicographic order, so every referenced object exists on a fresh database.
+Functions `admin_clear_ai_key(text,text)` and `admin_ai_test_audit(text,boolean,text,integer)`, owner
+`pmis_definer`, EXECUTE to `pmis_definer` and `pmis_app`. No permission key, no role, no schema change.
+
+## Tests
+
+API `test/ai-foundation.test.ts`: clear needs admin/step-up/reason, row deleted, `has_key` false, audit without the
+value, second clear 409; connection test audited ok/refused/failed with no `ai_calls` row; `guardedLookup` refuses
+a forbidden address for the external kind and allows loopback for local; redirect refused for chat and embeddings
+with the target never hit; endless stream line refused. Web `AiSettings.test.tsx`: set key, clear it with a
+reason, `has_key` off and the saved-key state gone.
