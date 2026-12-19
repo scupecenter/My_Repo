@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12624 (Master decision 397, item 11): companies and contractors is one central PMO register,
+/** Migration 12631 (Master decision 397, item 11): companies and contractors is one central PMO register,
  * two perspectives, mandatory project/plan/request/responsible/due linkage, no second register. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification companies-contractors (12624)', () => {
+describe('PMO unification companies-contractors (12631)', () => {
   it('marks the register PMO-owned, one register, two perspectives', async () => {
     const d = await db.query(
       `SELECT register_key, rules->>'owner_unit' AS owner_unit,

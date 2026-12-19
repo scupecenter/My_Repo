@@ -3,7 +3,7 @@
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
 -- (site, state and audit trail already ride the existing tables). Additive only.
--- Mirror: apps/api/prisma/migrations/12624_pmo_unification_companies_contractors/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/12631_pmo_unification_companies_contractors/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 UPDATE register_definitions
