@@ -77,7 +77,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           {danger && left > 0 && <p className="text-xs text-mute" data-testid={`${testid}-countdown`}>{t('confirmations.waiting', { n: left })}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
+            <button type="button" className={`${danger ? 'btn btn-danger' : 'btn btn-accent'} inline-flex items-center gap-2`} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{busy && <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden data-testid={`${testid}-spinner`} />}{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

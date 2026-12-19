@@ -15567,7 +15567,19 @@
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
     "ce_title": "Shared comment engine",
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
-    "ce_enabled": "Use the shared comment engine"
+    "ce_enabled": "Use the shared comment engine",
+    "loading_title": "Loading polish",
+    "loading_note": "KPI and dashboard totals count up once when they first load, charts draw up to their values once and slide to the new values on a refresh, and text, tables and lists show a skeleton with a shimmer sweep until data arrives. A refresh keeps the old figures and swaps them quietly. The reduced-motion choice (Settings > Screens > Motion) always wins.",
+    "loading_enabled": "Count-up numbers and skeleton loading",
+    "loading_level": "Animation level",
+    "loading_level_full": "Full (shimmer, 0.6 s count-up)",
+    "loading_level_subtle": "Subtle (static blocks, quicker count-up)",
+    "loading_level_hint": "Subtle keeps the skeleton blocks still and shortens the count-up.",
+    "loading_count_up": "Count-up numbers",
+    "loading_skeleton": "Skeleton blocks while data loads",
+    "loading_charts": "Chart entrance and slide animation",
+    "loading_count_up_ms": "Count-up length (ms)",
+    "loading_count_up_ms_hint": "100 to 2000. The subtle level uses half of it. The master switch and the reduced-motion choice still win."
   },
   "scan": {
     "button": "Scan",

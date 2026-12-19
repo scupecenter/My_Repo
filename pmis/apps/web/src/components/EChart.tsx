@@ -2,6 +2,7 @@ import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { chartFileName, chartToPng, saveBlob } from '@/lib/chartPng';
 import { motionReduced } from '@/lib/motion';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 import { useExtra } from '@/lib/uiExtras';
 import { Tip } from './Tip';
 import { ChartSkeleton, type ChartShape } from './ChartSkeleton';
@@ -65,6 +66,9 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   const { t } = useTranslation();
   const showPng = useExtra('chart_png');
   const polish = useExtra('chart_polish');
+  const loading = useLoadingPolish();
+  // 0.15.1940 (LP): chart motion follows the loading polish (off/reduced: frozen, subtle: quick, full: draw up once then slide).
+  const motion = () => (!loading.charts || motionReduced() ? { animation: false as const } : loading.subtle ? { animationDuration: 300, animationDurationUpdate: 300 } : {});
   const [ready, setReady] = useState(false);
   const drawn = useRef<{ env: string; shape: string } | null>(null);
   const [pngFailed, setPngFailed] = useState(false);
@@ -90,7 +94,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
       const first = latest.current(readPalette(), document.documentElement.dir === 'rtl');
-      c.setOption(Object.assign({}, first, motionReduced() ? { animation: false } : {}), true);
+      c.setOption(Object.assign({}, first, motion()), true);
       drawn.current = { env: envRef.current, shape: shapeOf(first) };
       setReady(true);
       if (typeof ResizeObserver !== 'undefined') {
@@ -109,7 +113,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     const same = !!drawn.current && drawn.current.env === env && drawn.current.shape === shape;
     // Smooth updates (a device choice, off by default): a refresh of the same chart merges, so the values slide and nothing replays. A change of theme,
     // direction, language or chart shape still rebuilds. Reduced motion turns every animation off.
-    chart.current.setOption(Object.assign({}, opt, motionReduced() ? { animation: false } : {}), !(polish && same));
+    chart.current.setOption(Object.assign({}, opt, motion()), !(polish && same));
     drawn.current = { env, shape };
   }, [build, env, polish]);
 

@@ -57,7 +57,7 @@ export function AutomationCentre() {
   const create = useCreateAlertRule();
   const [pick, setPick] = useState<AlertRuleTemplate | null>(null);
   if (!rules.data) return <section className="card p-4" data-testid="page-automation">
-      <p><Link className="underline" to="/ai/design48/automation">AI automation and operations manager</Link></p><QueryFallback queries={[rules]} testid="au-loading" /></section>;
+  if (!rules.data) return <section className="card p-4" data-testid="page-automation"><QueryFallback queries={[rules]} testid="au-loading" variant="table" /></section>;
   const { rules: list, catalogue } = rules.data;
   const ar = i18n.language === 'ar';
   const lastRun = (id: string) => runs.data?.runs.find((r) => r.rule_id === id);

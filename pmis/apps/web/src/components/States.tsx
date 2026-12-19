@@ -4,12 +4,13 @@ import { Component, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
 import { perfSettings } from '@/lib/perf';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
 /** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
-type SkeletonVariant = 'list' | 'table' | 'cards';
+export type SkeletonVariant = 'list' | 'table' | 'cards' | 'text' | 'chart';
 
 /**
  * Fixed-size loading shape: every block has the height of the content it stands for, so the page does
@@ -17,8 +18,9 @@ type SkeletonVariant = 'list' | 'table' | 'cards';
  */
 export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
   const { t } = useTranslation();
+  const { shimmer } = useLoadingPolish();
   const count = rows ?? perfSettings().skeletonRows;
-  const block = 'motion-shimmer rounded-md bg-card2';
+  const block = `rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
     <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} data-variant={variant}
       style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
@@ -29,7 +31,15 @@ export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loadin
         </div>
       )}
       {variant === 'table' && <div className={`h-10 ${block}`} aria-hidden />}
-      {Array.from({ length: count }, (_, i) => <div key={i} aria-hidden style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
+      {variant === 'chart' && (
+        <div className="flex h-full min-h-24 items-end gap-2" aria-hidden>
+          {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}
+        </div>
+      )}
+      {variant === 'text' && Array.from({ length: count }, (_, i) => (
+        <div key={i} aria-hidden className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />
+      ))}
+      {variant !== 'text' && variant !== 'chart' && Array.from({ length: count }, (_, i) => <div key={i} aria-hidden style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
     </div>
   );
 }
@@ -140,8 +150,12 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * W4 of the 2026-11-23 plan: what a screen shows while one of its reads has no data yet. A failed read shows QueryError (403, 501, other); otherwise "Loading...".
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
-export function QueryFallback({ queries, testid = 'state-loading', variant, height }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; height?: number }) {
+export function QueryFallback({ queries, testid = 'state-loading', variant, height, rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; height?: number; rows?: number }) {
+  const { t } = useTranslation();
+  const { skeleton: enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  return <LoadingSkeleton rows={3} variant={variant} height={height} testid={testid} />;
+  // 0.15.1940 (LP): skeleton off in Settings > Screens > Interface means the plain loading line.
+  if (!enabled) return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  return <LoadingSkeleton rows={rows} variant={variant} height={height} testid={testid} />;
 }

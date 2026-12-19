@@ -281,6 +281,8 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Skeleton loading (N-003).** The standalone "Loading..." paragraphs of the site, register and settings panels now render `LoadingSkeleton` (`role="status"`, aria-label "Loading"); no table, endpoint or setting.
 
+**Loading polish (1940, UX-14).** No new table and no new link: the section `loading` {enabled, level} of the setting `ui.features` switches the count-up numbers, the skeleton loading and the chart motion (one entrance, quiet value slides) of the shared `EChart`; the figures come from the dashboard and finance endpoints already served.
+
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
 
 **Map pin clustering (dashboard item 11).** `components/TileMap.tsx` groups the marks of `GET /dashboard/site-map` by screen cell below zoom 12 (`lib/tileMapCluster.ts`) and draws the colour legend of the existing map categories. Browser only; no table, endpoint or setting.

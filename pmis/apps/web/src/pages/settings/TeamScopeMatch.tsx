@@ -33,7 +33,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
     scopes: q.data.scopes.map((s) => ({ scope: s.scope, exempt: s.exempt ?? false, allowed: s.allowed, allowed_groups: s.allowed_groups ?? [] })),
   } : null);
   const errs = fieldErrors(set.error);
-  if (!cur) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" /></section>;
+  if (!cur) return <section className="card p-4" data-testid="page-team-scope"><QueryFallback queries={[q]} testid="tsm-loading" variant="table" /></section>;
   const editable = !readOnly && !!q.data?.can_edit;
   const spec = (code: string) => cur.catalogue.find((c) => c.code === code);
   // 0.13.0 (Q292): a specialization may belong to both groups (Dismantle is CW and TE); `group` is only the first one

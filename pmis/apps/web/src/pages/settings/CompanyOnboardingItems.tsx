@@ -15,7 +15,7 @@ export function CompanyOnboardingItems() {
   const q = useCompanyOnboardingItems(), save = useSaveCompanyOnboardingItems();
   const [rows, setRows] = useState<CompanyOnboardingItem[] | null>(null);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
-  if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" variant="table" /></section>;
   const list = rows ?? q.data.items;
   const can = q.data.can_edit;
   const errs = fieldErrors(save.error);

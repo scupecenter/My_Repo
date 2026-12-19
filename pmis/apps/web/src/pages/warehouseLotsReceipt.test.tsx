@@ -49,5 +49,9 @@ describe('Warehouse receipt with lots', () => {
     const mvs = await api.get<{ items: { doc_no: string; lines: { lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] }[] }>('/warehouse/movements', { query: { status: 'pending' } });
     const mine = mvs.items.find((m) => m.lines.some((l) => (l.lots ?? []).some((x) => x.lot_no === 'L-RC-1')));
     expect(mine?.lines[0]?.lots).toEqual([{ lot_no: 'L-RC-1', expiry_date: '2027-06-30', qty: 5 }]);
+    // whLots is module state that is never reset: put the option back off for the tests that follow
+    const cur = await api.get<{ version: number }>('/settings/warehouse-lots');
+    await api.post('/__mock/step-up');
+    await api.put('/settings/warehouse-lots', { version: cur.version, body: { enabled: false, reason: 'lots off again' } });
   });
 });

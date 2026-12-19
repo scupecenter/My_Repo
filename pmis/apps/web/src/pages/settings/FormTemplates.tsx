@@ -141,7 +141,7 @@ export function FormTemplates() {
     const name = path.split('.').slice(-1)[0]!.replace(/[^a-z0-9_]/gi, '_').toLowerCase();
     setF((x) => (x.bindings.split('\n').some((l) => l.trim().startsWith(`${name} =`)) ? x : { ...x, bindings: `${x.bindings.trim() ? `${x.bindings.trim()}\n` : ''}${name} = ${path}` }));
   };
-  if (!q.data) return <QueryFallback queries={[q]} />;
+  if (!q.data) return <QueryFallback queries={[q]} variant="table" />;
   const field = (k: keyof typeof f, label: string, extra: Record<string, unknown> = {}) => (
     <label className="block text-sm font-semibold">{label}<input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
   );
