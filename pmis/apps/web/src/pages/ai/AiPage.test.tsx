@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -26,8 +26,8 @@ describe('AI screen', () => {
     save();
     renderAi();
     const m = siteMeta(0);
-    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
-    const pick = await screen.findByTestId(`ai-draft-site-${m.id}`);
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    const pick = await screen.findByTestId(`ai-site-${m.id}`);
     await u.click(pick);
     expect(screen.getByTestId('ai-draft-picked')).toHaveTextContent(m.code);
     await u.type(screen.getByTestId('ai-draft-instruction'), 'Weekly report tone');
@@ -35,10 +35,73 @@ describe('AI screen', () => {
     const answer = await screen.findByTestId('ai-draft-answer');
     expect(answer).toHaveTextContent(m.code);
     expect(answer).toHaveTextContent('Weekly report tone');
-    const source = screen.getByTestId('ai-draft-source-0');
+    const source = screen.getByTestId('ai-draft-answer-source-0');
     expect(source).toHaveTextContent(`${m.code} ${m.name}`);
     expect(source).toHaveAttribute('href', `/sites/${m.id}`);
-    await waitFor(() => expect(screen.getByTestId('ai-draft-answer')).toBeInTheDocument());
+  });
+
+  it('the summarize tab answers with its sources', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.draft_text = true;
+    aiConfig().features.summarize = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-summarize'));
+    const m = siteMeta(0);
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    await u.click(await screen.findByTestId(`ai-site-${m.id}`));
+    await u.click(screen.getByTestId('ai-summarize-run'));
+    const answer = await screen.findByTestId('ai-summarize-answer');
+    expect(answer).toHaveTextContent(m.code);
+    expect(screen.getByTestId('ai-summarize-answer-source-0')).toHaveTextContent(m.code);
+  });
+
+  it('the search tab answers with the filter and a cited sample', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.nl_search = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-search'));
+    await u.type(await screen.findByTestId('ai-search-question'), 'sites on hold');
+    await u.click(screen.getByTestId('ai-search-run'));
+    const answer = await screen.findByTestId('ai-search-answer');
+    expect(answer).toHaveTextContent('status = on hold');
+    expect(screen.getByTestId('ai-search-answer-source-0')).toBeInTheDocument();
+  });
+
+  it('the quality tab answers with the flagged sites', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.data_quality = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-quality'));
+    await u.click(await screen.findByTestId('ai-quality-run'));
+    const answer = await screen.findByTestId('ai-quality-answer');
+    expect(answer).toHaveTextContent('Possible duplicate');
+    expect(screen.getByTestId('ai-quality-answer-source-0')).toHaveAttribute('href', `/sites/${siteMeta(0).id}`);
+  });
+
+  it('the doc tab reads one image and cites the upload', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.doc_reading = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-doc'));
+    const file = new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4])], 'note.png', { type: 'image/png' });
+    await u.upload(await screen.findByTestId('ai-doc-file'), file);
+    expect(await screen.findByTestId('ai-doc-picked')).toHaveTextContent('note.png');
+    await u.click(screen.getByTestId('ai-doc-run'));
+    const answer = await screen.findByTestId('ai-doc-answer');
+    expect(answer).toHaveTextContent('DN-77');
+    expect(screen.getByTestId('ai-doc-answer-source-0')).toHaveTextContent('note.png');
   });
 
   it('feature switch off: the door refuses', async () => {
@@ -49,8 +112,8 @@ describe('AI screen', () => {
     save();
     renderAi();
     const m = siteMeta(0);
-    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
-    await u.click(await screen.findByTestId(`ai-draft-site-${m.id}`));
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    await u.click(await screen.findByTestId(`ai-site-${m.id}`));
     await u.click(screen.getByTestId('ai-draft-run'));
     expect(screen.queryByTestId('ai-draft-answer')).not.toBeInTheDocument();
   });
