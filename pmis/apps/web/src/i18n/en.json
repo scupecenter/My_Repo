@@ -15664,7 +15664,22 @@
     "revoke": "Remove passkeys",
     "revoke_title": "Remove all passkeys of {{name}}",
     "revoke_note": "Every passkey of this person is removed (for example a lost device). Their code and recovery codes are not touched, so they can still sign in.",
-    "revoked": "Passkeys removed: {{count}}"
+    "revoked": "Passkeys removed: {{count}}",
+    "policy_title": "Passkey policy",
+    "policy_note": "How passkeys behave: discoverable credentials, the fresh step-up window for high-assurance signing, and the notices when a passkey is revoked or a clone is refused.",
+    "policy_discoverable": "Discoverable passkeys",
+    "policy_discoverable_note": "On: the sign-in asks the device for any passkey of this workspace, without naming the account first. Off: only the account's own passkeys are offered.",
+    "policy_uv": "User verification (fingerprint, face or PIN) is always required and cannot be turned off.",
+    "policy_seconds": "Fresh step-up window for signing (seconds)",
+    "policy_seconds_note": "How long a passkey step-up stays valid for one high-assurance signing: 30 to 900 seconds.",
+    "policy_notify_revoke": "Notify when a passkey is revoked",
+    "policy_notify_revoke_note": "The account holder is told whenever one of their passkeys is removed or a revoked passkey is refused.",
+    "policy_notify_clone": "Notify when a cloned passkey is refused",
+    "policy_notify_clone_note": "The account holder is told when a passkey whose counter did not move forward is refused.",
+    "policy_delete": "Delete policy setting",
+    "policy_delete_confirm": "The stored passkey policy is deleted and the safe defaults apply again: discoverable on, 120 seconds, notices on. This is recorded in the audit log.",
+    "policy_confirm": "The passkey policy will change for everyone. This is recorded in the audit log.",
+    "policy_default": "The safe defaults are in force; no policy has been saved yet."
   },
   "newdevice": {
     "title": "New-device code",

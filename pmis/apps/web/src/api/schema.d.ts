@@ -19534,6 +19534,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/passkeys/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The passkey policy (trust item 22, migration 12522)
+         * @description The passkey policy (`security.passkey_policy`) for the Passkeys security page: discoverable credentials, the fresh step-up window for high-assurance signing, and the revoke/clone notices. User verification is always required. `is_set` is false and `version` 0 when no policy is stored and the safe defaults apply (discoverable on, 120 seconds, notices on). The last 20 changes travel with the state.
+         */
+        get: operations["getPasskeyPolicy"];
+        /**
+         * Change the passkey policy (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+         * @description A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The step-up window is 30 to 900 seconds. Saving the policy already in force is 409. User verification stays mandatory and the high-assurance purposes are preserved; neither can be weakened here. Written through the settings engine's one write door, audited `setting_update`.
+         */
+        put: operations["setPasskeyPolicy"];
+        post?: never;
+        /**
+         * Delete the passkey policy setting (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+         * @description Deletes the stored policy through the settings engine's one delete door, audited `setting_delete`; the safe defaults apply again (discoverable on, 120 seconds, notices on) and the answer reports `is_set` false and `version` 0. A reason (3+ characters, query), a step-up and `If-Match` are required. Deleting when nothing is stored is 409.
+         */
+        delete: operations["deletePasskeyPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/passkeys": {
         parameters: {
             query?: never;
@@ -59404,6 +59432,45 @@ export interface components {
         };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
+        };
+        /** @description Trust item 22 (migration 12522). The passkey policy (`security.passkey_policy`), declared in the settings registry (9640). */
+        PasskeyPolicy: {
+            /** @description Discoverable (resident) credentials are offered without naming the account first. */
+            discoverable_enabled: boolean;
+            /** @description Always true; user verification cannot be weakened from the screen. */
+            require_user_verification: boolean;
+            /** @description How long a fresh passkey step-up stays valid for one high-assurance signing. */
+            stepup_signing_seconds: number;
+            /** @description Purposes that need the fresh step-up grant; preserved by the policy screen. */
+            high_assurance_purposes: string[];
+            notify_on_revoke: boolean;
+            notify_on_clone: boolean;
+            /** @description False when no policy is stored and the safe defaults apply. */
+            is_set: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value; 0 when nothing is stored. */
+            version: number;
+            can_edit: boolean;
+            audit_trail: {
+                /** Format: date-time */
+                at: string;
+                actor: components["schemas"]["UserRef"] | null;
+                before: {
+                    [key: string]: unknown;
+                } | null;
+                after: {
+                    [key: string]: unknown;
+                } | null;
+                reason: string | null;
+            }[];
+        };
+        PasskeyPolicyInput: components["schemas"]["WithReason"] & {
+            discoverable_enabled: boolean;
+            stepup_signing_seconds: number;
+            notify_on_revoke: boolean;
+            notify_on_clone: boolean;
         };
         PasskeyItem: {
             /** Format: uuid */
@@ -105860,6 +105927,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasskeySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPasskeyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPasskeyPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The policy now in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePasskeyPolicy: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy now in force (the safe defaults). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
                 };
             };
             401: components["responses"]["Unauthorized"];
