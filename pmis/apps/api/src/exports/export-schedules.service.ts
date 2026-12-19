@@ -45,7 +45,7 @@ const itemSchema = z.object({
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
-    format: z.enum(['xlsx', 'pdf']).optional(),
+    format: z.enum(['xlsx', 'pdf', 'csv']).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
   mail: z.boolean().optional(),
@@ -67,11 +67,19 @@ const itemSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
+interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' | 'csv' }
+type ExportFormat = 'xlsx' | 'pdf' | 'csv';
+/** The saved delivery format (DIRECT-ACT-46) when delivery is on; it drives generation, not only storage. */
+const deliveryFormatOf = (d: Delivery | undefined): ExportFormat | undefined =>
+  d && d.enabled !== false && (d.format === 'xlsx' || d.format === 'pdf' || d.format === 'csv') ? d.format : undefined;
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
-const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
+/** The start body of a schedule: the delivery format, when set, overrides the spec format for pack and Master alike. */
+const bodyOf = (spec: ScheduleSpec, deliveryFormat?: ExportFormat): Record<string, unknown> => {
+  const format = deliveryFormat ?? spec.format;
+  return { ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack } : {}), ...(format ? { format } : {}), ...(spec.view ? { view: spec.view } : {}) };
+};
 
 /**
  * Scheduled recurring Master export (contract 0.15.99, migration 0251). No job runs as a person: when the owner opens Exports, each due schedule of the
@@ -203,7 +211,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     const notify: ExportNotify = { name: `Test: ${s.name}`, scheduleId: s.id, mail: false,
       emails: d.emails ?? [], user_ids: d.user_ids ?? [], push: d.push === true };
     const key = b.idempotency_key ?? `test-delivery-${u}-${randomUUID()}`;
-    const started = await this.exports.start(auth, bodyOf(s.spec), key, onStarted, notify);
+    const started = await this.exports.start(auth, bodyOf(s.spec, deliveryFormatOf(d)), key, onStarted, notify);
     const jobId = started?.id ? String(started.id) : null;
     const results = [];
     for (const r of recipients) {
@@ -301,7 +309,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       if (!(await this.packReady(s.kind))) continue;
       // m-15: the recipients are re-checked at every run; whoever lost the grant is dropped and the drop is logged.
       await this.pruneRecipients(s.id);
-      const body = bodyOf(s.spec);
+      const body = bodyOf(s.spec, deliveryFormatOf(all[s.id]));
       // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
       const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
@@ -400,7 +408,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
               await this.pruneRecipients(s.id);
               // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
               const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
-              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, this.notifyFor(s, all));
+              const r = await this.exports.start(auth, bodyOf(s.spec, deliveryFormatOf(all[s.id])), key, (go) => { gos.push(go); }, this.notifyFor(s, all));
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {

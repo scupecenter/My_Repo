@@ -3,6 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
+import { sheetsToCsv } from '../src/exports/master-export.service';
 
 /** Contract 0.15.4251 (migration 4251): scheduled (pushed) dashboard/report delivery — who else a finished schedule is delivered to. */
 let app: NestExpressApplication;
@@ -65,12 +66,30 @@ describe('export schedule delivery', () => {
     expect(set.status).toBe(200);
     expect(set.body.recipients).toEqual([{ kind: 'email', address: 'ops@example.com' }]);
     expect(set.body.format).toBe('pdf');
+    // DIRECT-ACT-46 format: the saved delivery format drives generation; csv has a real generation path.
+    const setCsv = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
+      recipients: [{ kind: 'email', address: 'ops@example.com' }], enabled: true, format: 'csv', push: false,
+    });
+    expect(setCsv.status).toBe(200);
+    expect(setCsv.body.format).toBe('csv');
     const badPush = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
       recipients: [{ kind: 'push', user_id: '00000000-0000-0000-0000-000000000000' }], enabled: true, format: 'xlsx', push: true,
     });
     expect(badPush.status).toBe(422);
     const tested = await owner.api.call('post', `/exports/schedules/${id}/delivery/test-send`, {});
     expect(tested.status).toBe(202);
+    expect(tested.body.job_id).toBeTruthy();
+    const job = await db.query('SELECT status, scope FROM document_export_jobs WHERE id = $1', [tested.body.job_id]);
+    expect(job.rows[0].scope.format).toBe('csv');
+    let status = job.rows[0].status as string;
+    for (let i = 0; i < 100 && status !== 'done' && status !== 'failed'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      status = (await db.query('SELECT status FROM document_export_jobs WHERE id = $1', [tested.body.job_id])).rows[0].status;
+    }
+    expect(status).toBe('done');
+    const mine = await owner.api.call('get', '/exports/master');
+    const listed = (mine.body.items as { id: string; format?: string }[]).find((x) => x.id === tested.body.job_id);
+    expect(listed?.format).toBe('csv');
     expect(tested.body.trigger).toBe('test');
     expect(tested.body.results).toHaveLength(1);
     expect(tested.body.results[0].recipient_masked).toBe('o***@example.com');
@@ -88,5 +107,25 @@ describe('export schedule delivery', () => {
     expect(after.body.recipients).toEqual([]);
     const logAfter = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
     expect(logAfter.body.items.length).toBeGreaterThan(0);
+  });
+});
+
+describe('sheetsToCsv (DIRECT-ACT-46 csv generation)', () => {
+  it('renders one data sheet alone, guards formulas, keeps numbers and dates', () => {
+    const csv = sheetsToCsv([
+      { name: 'Risks', rows: new Map([[1, ['code', 'score', 'due']], [2, ['=SUM(A1)', -3, new Date('2026-12-19T00:00:00Z')]]]) },
+      { name: 'Export Info', rows: new Map([[1, ['Export', 'view']]]) },
+    ]);
+    expect(csv.startsWith('\uFEFFcode,score,due\r\n')).toBe(true);
+    expect(csv).toContain("'=SUM(A1),-3,2026-12-19");
+    expect(csv).toContain('Export Info');
+  });
+  it('titles several data sheets under their names', () => {
+    const csv = sheetsToCsv([
+      { name: 'Master', rows: new Map([[1, ['a']]]) },
+      { name: 'Risks', rows: new Map([[1, ['b']]]) },
+    ]);
+    expect(csv).toContain('Master\r\na');
+    expect(csv).toContain('Risks\r\nb');
   });
 });
