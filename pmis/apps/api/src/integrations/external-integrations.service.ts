@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, randomUUID, sign as cryptoSign, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -224,8 +224,8 @@ export class ExternalIntegrationsService {
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
-    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string | Buffer; signal?: unknown; redirect?: unknown } = {}):
+    Promise<{ status: number; ok: boolean; headers: { get: (name: string) => string | null }; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     const res = await requestPinnedHttpsBody(resolved.target, {
@@ -235,6 +235,7 @@ export class ExternalIntegrationsService {
     const text = res.body.toString('utf8');
     return {
       status: res.status, ok: res.status >= 200 && res.status < 300,
+      headers: { get: (name: string) => { const v = res.headers[name.toLowerCase()]; return Array.isArray(v) ? (v[0] ?? null) : (v ?? null); } },
       json: async () => JSON.parse(text) as Json,
       text: async () => text,
       arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
@@ -554,7 +555,8 @@ export class ExternalIntegrationsService {
       const signingInput = `${header}.${payload}`;
       let signature: string;
       try {
-        signature = createSign('RSA-SHA256').update(signingInput).end().sign(clientSecret, 'base64url');
+        // RS256 JWT assertion signing (not password hashing): sign with the provider private key.
+        signature = cryptoSign('sha256', Buffer.from(signingInput, 'utf8'), createPrivateKey(clientSecret)).toString('base64url');
       } catch {
         return { header: null, error: 'provider signing key cannot be read' };
       }
@@ -791,7 +793,7 @@ export class ExternalIntegrationsService {
     else checks.push({ service: 'certificates', ok: true, detail: 'off (no CA bundle entered)' });
     checks.push({ service: 'pades', ok: true, detail: config.trust_pades_enabled === false ? 'off in settings' : 'ByteRange/CMS verification on landed copies' });
     checks.push({ service: 'cades', ok: true, detail: config.trust_cades_enabled === false ? 'off in settings' : 'detached CMS verification available to the envelope engine' });
-    const basic = (u: string | null, pw: string | null) => (u && pw ? { Authorization: `Basic ${Buffer.from(`${u}:${pw}`, 'utf8').toString('base64')}` } : {});
+    const basic = (u: string | null, pw: string | null): Record<string, string> => (u && pw ? { Authorization: `Basic ${Buffer.from(`${u}:${pw}`, 'utf8').toString('base64')}` } : {});
     if (typeof config.trust_tsa_url === 'string') {
       const probe = createHash('sha256').update(`trust-tsa-test:${new Date().toISOString()}`).digest();
       const bad = await checkWebhookUrl(config.trust_tsa_url);

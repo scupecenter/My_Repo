@@ -512,9 +512,10 @@ export function verifyCadesSignature(
 
 /** OCSPRequest (RFC 6960) for one certificate issued by the configured CA. */
 export function buildOcspRequest(leaf: X509Certificate, issuer: X509Certificate): Buffer {
-  const issuerNameHash = createHash('sha1').update(issuerNameDer(issuer)).digest();
-  const issuerKeyHash = createHash('sha1').update(subjectPublicKeyBytes(issuer)).digest();
-  const certId = derSeq(algId(OID.sha1), derOctet(issuerNameHash), derOctet(issuerKeyHash), derInt(BigInt(`0x${leaf.serialNumber}`)));
+  // SHA-256 CertID (RFC 6960 allows any hash algorithm; SHA-1 is not used).
+  const issuerNameHash = createHash('sha256').update(issuerNameDer(issuer)).digest();
+  const issuerKeyHash = createHash('sha256').update(subjectPublicKeyBytes(issuer)).digest();
+  const certId = derSeq(algId(OID.sha256), derOctet(issuerNameHash), derOctet(issuerKeyHash), derInt(BigInt(`0x${leaf.serialNumber}`)));
   return derSeq(derSeq(derSeq(derSeq(certId))));
 }
 function issuerNameDer(cert: X509Certificate): Buffer {
