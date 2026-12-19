@@ -73742,7 +73742,7 @@ components:
       required: [linked_explicitly, complete, required, approved_by_hlc, items, candidates]
       properties:
         linked_explicitly: { type: boolean }
-        complete: { type: boolean, description: 'Every required request has an approved version with an optical optical fiber approval date (C3 closes).' }
+        complete: { type: boolean, description: 'Every required request has an approved version with an optical fiber approval date (C3 closes).' }
         required: { type: integer, minimum: 0 }
         approved_by_hlc: { type: integer, minimum: 0 }
         hlc_approval_date: { type: [string, 'null'], format: date, description: 'The latest optical fiber approval date, once complete.' }

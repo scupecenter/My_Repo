@@ -29,7 +29,7 @@ Values only — the i18n keys are code identifiers and are unchanged (for exampl
 | `dash.ops.hlc_title` | `HLC fiber` → `Optical fiber` | `ألياف HLC` → `الألياف الضوئية` |
 | `dash.ops.open_gecol` | `GECOL register` → `Grid power register` | `سجل GECOL` → `سجل الشبكة الكهربائية` |
 | `dash.ops.open_hlc` | `HLC register` → `Optical fiber register` | `سجل HLC` → `سجل الألياف الضوئية` |
-| `dash.ops.readiness_title` | `Power and fiber readiness (GECOL / HLC)` → `Grid power and optical fiber readiness` | `جاهزية الكهرباء والألياف (GECOL / HLC)` → `جاهزية الشبكة الكهربائية والألياف الضوئية` |
+| `dash.ops.readiness_title` | `Power and fiber readiness (GECOL / HLC)` → `Grid power and Optical fiber readiness` | `جاهزية الكهرباء والألياف (GECOL / HLC)` → `جاهزية الشبكة الكهربائية والألياف الضوئية` |
 | `dash.ops.unavailable_gecol` | `You cannot see the GECOL register, so these figures are not shown.` → `You cannot see the grid power register, so these figures are not shown.` | `لا يمكنك الاطلاع على سجل GECOL، لذا لا تظهر هذه الأرقام.` → `لا يمكنك الاطلاع على سجل الشبكة الكهربائية، لذا لا تظهر هذه الأرقام.` |
 | `dash.ops.unavailable_hlc` | `You cannot see the HLC register, so these figures are not shown.` → `You cannot see the optical fiber register, so these figures are not shown.` | `لا يمكنك الاطلاع على سجل HLC، لذا لا تظهر هذه الأرقام.` → `لا يمكنك الاطلاع على سجل الألياف الضوئية، لذا لا تظهر هذه الأرقام.` |
 | `delayp.parties.gecol` | `GECOL` → `Grid power` | `الشركة العامة للكهرباء (GECOL)` → `الشبكة الكهربائية` |
@@ -41,7 +41,7 @@ Values only — the i18n keys are code identifiers and are unchanged (for exampl
 | `gecolHlcCounts.note` | `Read only. Counts the latest version of each record. Nothing here changes any data; it shows what is in the system before any move of GECOL or HLC data.` → `Read only. Counts the latest version of each record. Nothing here changes any data; it shows what is in the system before any move of grid power or optical fiber data.` | `للقراءة فقط. يعدّ آخر نسخة من كل سجل. لا يغيّر شيئاً؛ يبيّن ما في النظام قبل أي نقل لبيانات GECOL أو HLC.` → `للقراءة فقط. يعدّ آخر نسخة من كل سجل. لا يغيّر شيئاً؛ يبيّن ما في النظام قبل أي نقل لبيانات الشبكة الكهربائية أو الألياف الضوئية.` |
 | `gecolHlcCounts.sites_gecol` | `Sites with the GECOL scope` → `Sites with the grid power scope` | `مواقع نطاق GECOL` → `مواقع نطاق الشبكة الكهربائية` |
 | `gecolHlcCounts.sites_hlc` | `Sites with the HLC scope` → `Sites with the optical fiber scope` | `مواقع نطاق HLC` → `مواقع نطاق الألياف الضوئية` |
-| `gecolHlcCounts.title` | `GECOL / HLC counts` → `Grid power / optical fiber counts` | `أعداد GECOL / HLC` → `أعداد الشبكة الكهربائية / الألياف الضوئية` |
+| `gecolHlcCounts.title` | `GECOL / HLC counts` → `Grid power / Optical fiber counts` | `أعداد GECOL / HLC` → `أعداد الشبكة الكهربائية / الألياف الضوئية` |
 | `gecolOrder.enabled` | `Warn the reviewer when the GECOL dates are out of order` → `Warn the reviewer when the grid power dates are out of order` | `نبّه المراجع عندما تكون تواريخ GECOL خارج الترتيب` → `نبّه المراجع عندما تكون تواريخ الشبكة الكهربائية خارج الترتيب` |
 | `gecolOrder.note` | `Each chain lists GECOL dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the GECOL team (Q151), so the warnings are off by default.` → `Each chain lists grid power dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the grid power team (Q151), so the warnings are off by default.` | `كل سلسلة تسرد تواريخ GECOL بترتيبها المتوقع. الخطوة التي ليس لها تاريخ تُتجاوز، والخطوة اللاحقة المؤرخة قبل سابقتها تنبّه المراجع ولا تمنع أبدًا. الترتيب وحدث الفوترة بانتظار تأكيد فريق GECOL (Q151)، لذلك التنبيهات معطلة افتراضيًا.` → `كل سلسلة تسرد تواريخ الشبكة الكهربائية بترتيبها المتوقع. الخطوة التي ليس لها تاريخ تُتجاوز، والخطوة اللاحقة المؤرخة قبل سابقتها تنبّه المراجع ولا تمنع أبدًا. الترتيب وحدث الفوترة بانتظار تأكيد فريق الشبكة الكهربائية (Q151)، لذلك التنبيهات معطلة افتراضيًا.` |
 | `gecolOrder.title` | `GECOL order warnings` → `Grid power order warnings` | `تنبيهات ترتيب GECOL` → `تنبيهات ترتيب الشبكة الكهربائية` |
@@ -66,7 +66,7 @@ Values only — the i18n keys are code identifiers and are unchanged (for exampl
 | `regErrors.gecol_party_required` | `A GECOL record is approved with its party.` → `A grid power record is approved with its party.` | `يُعتمد سجل GECOL مع جهته.` → `يُعتمد سجل الشبكة الكهربائية مع جهته.` |
 | `regErrors.hlc_scope_only` | `The HLC approval date belongs to scope HLC only.` → `The optical fiber approval date belongs to the optical fiber scope only.` | `تاريخ موافقة HLC خاص بالنطاق HLC فقط.` → `تاريخ موافقة الألياف الضوئية خاص بنطاق الألياف الضوئية فقط.` |
 | `regErrors.no_approved_hlc_pr` | `Execution needs the HLC purchase request(s) of the site approved by HLC (C3) first, or an emergency exception.` → `Execution needs the optical fiber purchase request(s) of the site approved by the optical fiber team (C3) first, or an emergency exception.` | `التنفيذ يحتاج أولًا طلب (طلبات) شراء HLC للموقع معتمدة من HLC (C3)، أو استثناءً طارئًا.` → `التنفيذ يحتاج أولًا طلب (طلبات) شراء ألياف ضوئية للموقع معتمدة من فريق الألياف الضوئية (C3)، أو استثناءً طارئًا.` |
-| `regErrors.not_hlc_pr` | `Not an HLC purchase request of this site.` → `Not an optical optical fiber purchase request of this site.` | `ليس طلب شراء HLC لهذا الموقع.` → `ليس طلب شراء ألياف ضوئية لهذا الموقع.` |
+| `regErrors.not_hlc_pr` | `Not an HLC purchase request of this site.` → `Not an optical fiber purchase request of this site.` | `ليس طلب شراء HLC لهذا الموقع.` → `ليس طلب شراء ألياف ضوئية لهذا الموقع.` |
 | `regErrors.pr_exception_forbidden` | `Only a person with the administer right on HLC (or a System Admin) may give an emergency exception.` → `Only a person with the administer right on the optical fiber register (or a System Admin) may give an emergency exception.` | `لا يمنح الاستثناء الطارئ إلا من يملك صلاحية الإدارة على HLC (أو مسؤول النظام).` → `لا يمنح الاستثناء الطارئ إلا من يملك صلاحية الإدارة على سجل الألياف الضوئية (أو مسؤول النظام).` |
 | `regWarnings.approval_before_pr` | `The HLC approval date is before the PR date.` → `The optical fiber approval date is before the PR date.` | `تاريخ موافقة HLC يسبق تاريخ طلب الشراء.` → `تاريخ موافقة الألياف الضوئية يسبق تاريخ طلب الشراء.` |
 | `regWarnings.before_hlc_approval` | `{{field}} is before the HLC approval date.` → `{{field}} is before the optical fiber approval date.` | `{{field}} يسبق تاريخ موافقة HLC.` → `{{field}} يسبق تاريخ موافقة الألياف الضوئية.` |
@@ -89,7 +89,7 @@ Values only — the i18n keys are code identifiers and are unchanged (for exampl
 | `scopeFlags.cols.scope_hlc_fiber` | `HLC fiber` → `Optical fiber` | `ألياف HLC` → `الألياف الضوئية` |
 | `scopeFlags.sysdef.gecol` | `GECOL power` → `Grid power` | `كهرباء الشركة العامة` → `الشبكة الكهربائية` |
 | `scopeFlags.sysdef.hlc` | `HLC fiber` → `Optical fiber` | `ألياف HLC` → `الألياف الضوئية` |
-| `settings.section_data_counts` | `GECOL / HLC counts` → `Grid power / optical fiber counts` | `أعداد GECOL / HLC` → `أعداد الشبكة الكهربائية / الألياف الضوئية` |
+| `settings.section_data_counts` | `GECOL / HLC counts` → `Grid power / Optical fiber counts` | `أعداد GECOL / HLC` → `أعداد الشبكة الكهربائية / الألياف الضوئية` |
 | `settings.section_registers_gecol` | `GECOL order warnings` → `Grid power order warnings` | `تنبيهات ترتيب GECOL` → `تنبيهات ترتيب الشبكة الكهربائية` |
 | `settings.tab_gecol-order` | `GECOL order warnings` → `Grid power order warnings` | `تنبيهات ترتيب GECOL` → `تنبيهات ترتيب الشبكة الكهربائية` |
 | `slaSet.end_gecol_installation_finish` | `GECOL installation finish` → `Grid power installation finish` | `انتهاء تركيب GECOL` → `انتهاء تركيب الشبكة الكهربائية` |
@@ -107,7 +107,7 @@ Values only — the i18n keys are code identifiers and are unchanged (for exampl
 
 Pure-prose descriptions only. Each of the 21 lines changed against the base is a description or summary whose wording changed to Grid power / Optical fiber; the surrounding schema, path, operation id, enum and example are untouched. Other pure-prose power/fiber wording elsewhere in the contract, and the generated schema comments, are not changed by this package and remain for the later identifier-rename carrier in the merge sequence.
 
-- `procurement_entity_ids` (scope HLC → optical optical fiber scope).
+- `procurement_entity_ids` (scope HLC → optical fiber scope).
 - Duplicate check for Procurement and the grid power register (`pr_no`).
 - Duplicate-record note: the grid power and optical fiber registers have one per site.
 - Matrix-row note: its L1 enters the optical fiber purchase requests.
@@ -116,7 +116,7 @@ Pure-prose descriptions only. Each of the 21 lines changed against the base is a
 - Scope list note: the optical fiber scope is entered by the optical fiber team.
 - Procurement contractor: grid power and optical fiber records only; optical fiber company; `external_party` of a grid power or optical fiber record.
 - Purchase-request check: optical fiber records only; every optical fiber request of the site.
-- Purchase-request completion: an optical optical fiber approval date; the latest optical fiber approval date.
+- Purchase-request completion: an optical fiber approval date; the latest optical fiber approval date.
 - Dashboard readiness: grid power and optical fiber readiness; the readiness of one utility (grid power or optical fiber).
 - Dashboard readiness parts: grid power only / optical fiber only (four fields).
 - Link fallback: the optical fiber register keeps it.
