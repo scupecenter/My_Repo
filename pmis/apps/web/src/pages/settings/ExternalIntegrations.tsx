@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -63,6 +63,17 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'test_path', label: 'intfw.test_path', type: 'text' },
     { key: 'push_path', label: 'extint.push_path', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+  ],
+  google_meet: [
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
+    { key: 'organizer_email', label: 'extint.organizer_email', type: 'text' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'send_updates', label: 'extint.send_updates', type: 'select', options: [
+      { value: 'all', label: 'extint.send_all' },
+      { value: 'externalOnly', label: 'extint.send_external' },
+      { value: 'none', label: 'extint.send_none' },
+    ] },
   ],
   teams: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -226,8 +237,34 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function GoogleMeetActivity() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const test = useGoogleMeetTest();
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [result, setResult] = useState<string>('');
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-google_meet">
+      <h3 className="font-semibold">{t('extint.kind_google_meet')}</h3>
+      <p className="text-sm text-mute">{t('extint.desc_google_meet')}</p>
+      <div className="mt-3 flex items-center gap-3">
+        <button className="btn" disabled={test.isPending} onClick={() => setReasonOpen(true)}>{t('extint.test_connection')}</button>
+        {result && <span className="text-sm" role="status">{result}</span>}
+      </div>
+      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.test_connection')} testid="extint-google-meet-test" onSubmit={async (reason) => {
+        const r = await test.mutateAsync({ reason });
+        setResult(r.ok ? t('extint.test_ok') : `${t('extint.test_failed')}${r.missing.length ? `: ${r.missing.join(', ')}` : ''}`);
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'google_meet') return <GoogleMeetActivity />;
   // __MORE_ACTIVITIES__
   return null;
 }

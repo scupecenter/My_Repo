@@ -4,7 +4,7 @@ import { KIND_FIELDS, pruneConfig } from './ExternalIntegrations';
 /** Activation-only: every kind exposes its full config surface on the settings screen. */
 describe('External integrations settings fields', () => {
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'jira', 'release', 'scim', 'teams']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'teams']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -13,6 +13,7 @@ describe('External integrations settings fields', () => {
     expect(keys('erp')).toContain('base_url');
     expect(keys('jira')).toEqual(expect.arrayContaining(['base_url', 'project_key']));
     expect(keys('teams')).toContain('channel');
+    expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
   });
 
   it('exposes provider and sync options exactly as the server schema allows', () => {

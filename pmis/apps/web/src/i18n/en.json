@@ -17532,7 +17532,20 @@
     "conflict_local_wins": "This system wins",
     "sync_interval_minutes": "Sync interval (minutes)",
     "push_path": "Push path",
-    "team_name": "Team name"
+    "team_name": "Team name",
+    "kind_google_meet": "Google Meet",
+    "desc_google_meet": "Real Meet conferences for Connect meetings. Enter the Google client and calendar, seal the client secret and refresh token, test, then activate.",
+    "client_id": "Google client ID",
+    "calendar_id": "Calendar ID",
+    "organizer_email": "Organizer email",
+    "timezone": "Time zone",
+    "send_updates": "Send updates",
+    "send_all": "All guests",
+    "send_external": "External guests only",
+    "send_none": "Do not send",
+    "test_connection": "Test connection",
+    "test_ok": "Connection OK",
+    "test_failed": "Connection failed"
   },
   "intfw": {
     "title": "Connections (generic framework)",

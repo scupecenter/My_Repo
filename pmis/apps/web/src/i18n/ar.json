@@ -17666,7 +17666,20 @@
     "conflict_local_wins": "هذا النظام يفوز",
     "sync_interval_minutes": "فاصل المزامنة (دقائق)",
     "push_path": "مسار الدفع",
-    "team_name": "اسم الفريق"
+    "team_name": "اسم الفريق",
+    "kind_google_meet": "Google Meet",
+    "desc_google_meet": "اجتماعات Meet حقيقية لاجتماعات Connect. أدخل عميل Google والتقويم، واختم سر العميل ورمز التحديث، واختبر، ثم فعّل.",
+    "client_id": "معرف عميل Google",
+    "calendar_id": "معرف التقويم",
+    "organizer_email": "بريد المنظم",
+    "timezone": "المنطقة الزمنية",
+    "send_updates": "إرسال التحديثات",
+    "send_all": "كل الضيوف",
+    "send_external": "الضيوف الخارجيون فقط",
+    "send_none": "لا ترسل",
+    "test_connection": "اختبار الاتصال",
+    "test_ok": "الاتصال ناجح",
+    "test_failed": "فشل الاتصال"
   },
   "intfw": {
     "title": "الاتصالات (الإطار العام)",

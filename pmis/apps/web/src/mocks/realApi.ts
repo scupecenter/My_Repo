@@ -1898,6 +1898,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
+  ['post', '/settings/integrations/external/google-meet/test-connection'],
+  ['post', '/settings/integrations/external/google-meet/meetings/{id}/create'],
+  ['post', '/settings/integrations/external/google-meet/meetings/{id}/update'],
+  ['post', '/settings/integrations/external/google-meet/meetings/{id}/cancel'],
+  ['get', '/settings/integrations/external/google-meet/meetings/{id}'],
   ['get', '/settings/integrations/external/teams/messages'],
   // Generic Connect framework (migration 9991).
   ['get', '/settings/integrations/connections'],
