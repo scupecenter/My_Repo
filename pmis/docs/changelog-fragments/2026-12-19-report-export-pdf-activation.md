@@ -25,3 +25,5 @@ admin-entered path without falling back to the usual paths, and never
 returns the path. A failed central read fails a render closed instead of
 using defaults. The web mock carries the engine fields on the settings
 read and answers the pdf-test and clear calls like the API door.
+The installer no longer writes or keeps the old PDF environment lines: an
+update drops them, so the screen setting is the only activation.
