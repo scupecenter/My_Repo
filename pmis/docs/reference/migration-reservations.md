@@ -364,6 +364,7 @@ historical exceptions so the gate can run on any tree.
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
+| 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
@@ -374,4 +375,7 @@ historical exceptions so the gate can run on any tree.
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
+| 9995 | deviation_alerts | #3990 (DIRECT-ACT-49: explicit project scope, exception-report link, central notification-matrix type, test record and audited delete on alert_rules; no parallel engine) |
+| 10102 | report_external_sources | #3990 (DIRECT-ACT-47: external https data sources for Report Center dashboards; screen settings, sealed secret, connection test, activate/deactivate/delete, scope-checked live read; no parallel engine) |
+| 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |

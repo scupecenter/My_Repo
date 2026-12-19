@@ -18,7 +18,8 @@ import {
 import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
-import { PdfService } from '../pdf/pdf.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { PdfService, pdfEngineConfigFromSettings, type PdfEngineConfig } from '../pdf/pdf.service';
 import { PART_KEYS, registerLayout, type PartKey, type RegisterSheetColumn, type TplCol } from '../exports/master-layout';
 import {
   PMO_EXPORT_FORMAT_DEFS, PMO_EXPORT_FORMATS, PMO_SITE_COLUMNS, PMO_SITE_PACKAGE_SKIP, PMO_TASK_COLUMNS, bulkExportFileName, sitePackageFileName,
@@ -37,6 +38,14 @@ const bulkSchema = z.object({
   format: formatSchema.optional(),
   parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional(),
 }).strict();
+// DIRECT-ACT-48: the entered path only chooses among the standard Chromium locations the PDF
+// engine honours (pdf.service BINARY_DIRS/BINARY_NAMES); anything else is refused at save and
+// test time with this message, never saved as a silently dead activation.
+const pdfChromiumPathSchema = z.string().trim().max(300)
+  .regex(/^$|^\/(usr\/bin|usr\/local\/bin|snap\/bin|opt\/google\/chrome|opt\/chrome|opt\/chromium)\/(chromium|chromium-browser|google-chrome|google-chrome-stable|chrome|chrome-headless-shell|headless_shell)$/,
+    'A standard Chromium location on the server (for example /opt/google/chrome/chrome), or empty to auto-detect.')
+  .nullable().optional();
+
 const putSettingsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   default_format: formatSchema,
@@ -45,7 +54,20 @@ const putSettingsSchema = z.object({
   bulk_max_sites: z.number().int().min(1).max(200),
   include_cover: z.boolean(),
   notify_on_done: z.boolean(),
+  // DIRECT-ACT-48 (migration 99975): the PDF engine activation from the screen. Optional on save:
+  // an omitted field keeps its current value; an empty path clears the admin-entered path.
+  pdf_engine_enabled: z.boolean().optional(),
+  pdf_chromium_path: pdfChromiumPathSchema,
+  pdf_no_sandbox: z.boolean().optional(),
 }).strict();
+
+const pdfTestSchema = z.object({
+  pdf_engine_enabled: z.boolean().optional(),
+  pdf_chromium_path: pdfChromiumPathSchema,
+  pdf_no_sandbox: z.boolean().optional(),
+}).strict();
+
+const clearPdfEngineSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
 interface PmoSettingsJson {
   default_format: PmoExportFormat;
@@ -54,6 +76,9 @@ interface PmoSettingsJson {
   bulk_max_sites: number;
   include_cover: boolean;
   notify_on_done: boolean;
+  pdf_engine_enabled: boolean;
+  pdf_chromium_path: string | null;
+  pdf_no_sandbox: boolean;
   updated_at: string | null;
   updated_by: string | null;
   version: number;
@@ -67,6 +92,9 @@ export interface PmoExportSettingsDto {
   bulk_max_sites: number;
   include_cover: boolean;
   notify_on_done: boolean;
+  pdf_engine_enabled: boolean;
+  pdf_chromium_path: string | null;
+  pdf_no_sandbox: boolean;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -155,8 +183,57 @@ export class PmoExportsService extends ExportJobService {
     const version = parseIfMatch(ifMatch);
     const b = parse(putSettingsSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: PmoSettingsJson }[]>(Prisma.sql`SELECT admin_save_pmo_export_settings(${b.default_format}::text, ${b.pdf_orientation}::text,
-      ${b.site_row_cap}::int, ${b.bulk_max_sites}::int, ${b.include_cover}::boolean, ${b.notify_on_done}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+      ${b.site_row_cap}::int, ${b.bulk_max_sites}::int, ${b.include_cover}::boolean, ${b.notify_on_done}::boolean, ${b.reason}::text, ${version}::int,
+      ${b.pdf_engine_enabled ?? null}::boolean, ${b.pdf_chromium_path === undefined ? null : (b.pdf_chromium_path ?? '')}::text, ${b.pdf_no_sandbox ?? null}::boolean) AS j`);
     return this.settingsDto(r[0]!.j);
+  }
+
+  /**
+   * POST /settings/pmo-exports/pdf-test: test the PDF engine before activating it. Renders one
+   * small test page through the same engine and config (the saved settings, or the draft values
+   * sent with the test) and answers ok with the byte count, or ok false with the reason. Saves
+   * nothing and returns no file and no path.
+   */
+  async testPdfEngine(raw: unknown): Promise<{ ok: boolean; bytes?: number; detail?: string }> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(pdfTestSchema, raw ?? {});
+    const saved = pdfEngineConfigFromSettings(await this.getSettings());
+    const config: PdfEngineConfig = {
+      enabled: b.pdf_engine_enabled ?? saved.enabled,
+      path: b.pdf_chromium_path === undefined ? saved.path : (b.pdf_chromium_path || null),
+      noSandbox: b.pdf_no_sandbox ?? saved.noSandbox,
+    };
+    if (config.enabled === false) return { ok: false, detail: 'The PDF engine is switched off. Activate it in Settings > PMO export, then test again.' };
+    if (!this.pdf.available(config)) return { ok: false, detail: 'The PDF engine (Chromium on the server) was not found at the entered path or the usual paths.' };
+    try {
+      const buf = await this.pdf.renderHtml('<h1>PDF engine test</h1><p>The report PDF engine is active.</p>', { title: 'PDF engine test' }, config);
+      return { ok: true, bytes: buf.length };
+    } catch {
+      return { ok: false, detail: 'The PDF engine could not render the test page. Check the entered path in Settings > PMO export and test again.' };
+    }
+  }
+
+  /**
+   * DELETE /settings/pmo-exports/pdf-engine: clear the PDF engine activation (deactivate, clear
+   * the admin-entered path, sandbox back on) through the same audited save door, reason and
+   * If-Match required. The other export rules are kept exactly as they are.
+   */
+  async clearPdfEngine(ifMatch: string | undefined, raw: unknown): Promise<PmoExportSettingsDto> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(clearPdfEngineSchema, raw ?? {});
+    const settings = await this.getSettings();
+    return this.putSettings(ifMatch, {
+      reason: b.reason,
+      default_format: settings.default_format,
+      pdf_orientation: settings.pdf_orientation,
+      site_row_cap: settings.site_row_cap,
+      bulk_max_sites: settings.bulk_max_sites,
+      include_cover: settings.include_cover,
+      notify_on_done: settings.notify_on_done,
+      pdf_engine_enabled: false,
+      pdf_chromium_path: '',
+      pdf_no_sandbox: false,
+    });
   }
 
   // ------------------------------------------------------------------ start
@@ -216,7 +293,7 @@ export class PmoExportsService extends ExportJobService {
     }
     if (parts.length === 0) throw problems.forbidden('action_forbidden', 'You hold the export grant on no part of this site.');
     const format: PmoExportFormat = body.format ?? settings.default_format;
-    if (format === 'pdf' || format === 'png') await this.requirePdfEngine();
+    if (format === 'pdf' || format === 'png') await this.requirePdfEngine(settings);
     const scope: PmoScope = { kind: 'pmo_export', export_kind: 'site_package', format, parts, as_of: await this.today(), site_id: site.id, site_code: site.site_code };
     return this.idem.run(auth.user.id, 'startPmoSitePackage', idemKey, body, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(scope)}::jsonb)::text AS id`);
@@ -237,7 +314,7 @@ export class PmoExportsService extends ExportJobService {
     if (body.site_ids.length > settings.bulk_max_sites) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${settings.bulk_max_sites} sites in one bulk export.` }]);
     if (body.parts && new Set(body.parts).size !== body.parts.length) throw problems.validation([{ path: '/parts', code: 'duplicate', message: 'A part is listed twice.' }]);
     const format: PmoExportFormat = body.format ?? settings.default_format;
-    if (format === 'pdf' || format === 'png') await this.requirePdfEngine();
+    if (format === 'pdf' || format === 'png') await this.requirePdfEngine(settings);
     const found = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`SELECT id::text AS id, site_code, region_id FROM sites WHERE id = ANY(${body.site_ids}::uuid[])`);
     if (found.length === 0) throw problems.notFound('The sites do not exist or are not visible to you.');
     const skipped: { site_id: string; site_code: string | null; reason: string }[] = [];
@@ -260,10 +337,13 @@ export class PmoExportsService extends ExportJobService {
     });
   }
 
-  /** The PDF engine (Chromium on the server) must be installed for the pdf and png formats. */
-  private async requirePdfEngine(): Promise<void> {
-    if (!this.pdf.available()) {
-      throw new ProblemException(503, 'internal_error', { detail: 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.' });
+  /** The PDF engine must be activated in Settings > PMO export for the pdf and png formats (DIRECT-ACT-48). */
+  private async requirePdfEngine(settings: PmoExportSettingsDto): Promise<void> {
+    if (settings.pdf_engine_enabled === false) {
+      throw new ProblemException(503, 'internal_error', { detail: 'The PDF engine is switched off. A System Admin can activate it in Settings > PMO export.' });
+    }
+    if (!this.pdf.available(pdfEngineConfigFromSettings(settings))) {
+      throw new ProblemException(503, 'internal_error', { detail: 'The PDF engine (Chromium on the server) was not found. A System Admin can enter its path, test it and activate it in Settings > PMO export.' });
     }
   }
 
@@ -365,8 +445,14 @@ export class PmoExportsService extends ExportJobService {
   private async renderPackage(data: PmoSitePackageData, format: PmoExportFormat, settings: PmoExportSettingsDto | null): Promise<Buffer> {
     const includeCover = settings?.include_cover ?? true;
     const html = sitePackageHtml(data, includeCover);
-    if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` });
-    if (format === 'png') return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) });
+    // The one central activation: the settings already loaded, or a fresh central read when they
+    // could not be loaded, so a switched-off engine or an admin-entered path is never bypassed
+    // by defaults. A failed central read fails the job closed.
+    if (format === 'pdf' || format === 'png') {
+      const config = settings ? pdfEngineConfigFromSettings(settings) : await loadPdfEngineConfig(this.db);
+      if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` }, config);
+      return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) }, config);
+    }
     if (format === 'xlsx') return sitePackageXlsx(data, includeCover);
     return Buffer.from(sitePackageDocxHtml(data, includeCover), 'utf8');
   }

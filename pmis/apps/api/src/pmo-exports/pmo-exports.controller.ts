@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -23,6 +23,21 @@ export class PmoExportsController {
   @Put('settings/pmo-exports')
   async putSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.putSettings(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** POST /settings/pmo-exports/pdf-test: test the PDF engine activation before saving it (DIRECT-ACT-48). Admin only, saves nothing. */
+  @Post('settings/pmo-exports/pdf-test')
+  @HttpCode(200)
+  testPdfEngine(@Body() body: unknown) {
+    return this.svc.testPdfEngine(body);
+  }
+
+  /** DELETE /settings/pmo-exports/pdf-engine: clear the PDF engine activation (reason, If-Match, audited). */
+  @Delete('settings/pmo-exports/pdf-engine')
+  async clearPdfEngine(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.clearPdfEngine(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

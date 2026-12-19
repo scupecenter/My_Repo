@@ -3,7 +3,8 @@ import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sleep, startApp, superDb, type Api } from './helpers';
+import request from 'supertest';
+import { API, sleep, startApp, superDb, type Api } from './helpers';
 import { makeSite, plainAdmin, type Site } from './wf-helpers';
 import { PmoExportsService } from '../src/pmo-exports/pmo-exports.service';
 
@@ -92,6 +93,69 @@ describe('PUT /settings/pmo-exports', () => {
     const back = await put({ ...settingsBody({ site_row_cap: 1500 }) }, { 'If-Match': `"${ok.body.version}"` });
     expect(back.status).toBe(200);
     expect(back.body.site_row_cap).toBe(1500);
+  });
+
+  it('activates, tests and clears the PDF engine from the settings screen (DIRECT-ACT-48)', async () => {
+    const a = await plainAdmin(app, db);
+    const get = await a.api.call('get', '/settings/pmo-exports');
+    expect(get.body.pdf_engine_enabled).toBe(true);
+    expect(get.body.pdf_chromium_path).toBeNull();
+    expect(get.body.pdf_no_sandbox).toBe(false);
+    const put = (body: unknown, headers: Record<string, string> = {}) => a.api.call('put', '/settings/pmo-exports', body, headers);
+    // a relative, traversing or non-standard path is refused at save and test time (only the
+    // standard Chromium locations the engine honours may be entered); never from the environment
+    expect((await put({ ...settingsBody(), pdf_chromium_path: 'chromium' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), pdf_chromium_path: '/usr/../etc/chromium' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), pdf_chromium_path: '/home/chrome/chrome' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await put({ ...settingsBody(), pdf_chromium_path: '/usr/bin/evil' }, { 'If-Match': `"${get.body.version}"` })).status).toBe(422);
+    expect((await a.api.call('post', '/settings/pmo-exports/pdf-test', { pdf_chromium_path: '/tmp/chrome' })).status).toBe(422);
+    // test before saving: a missing entered path answers ok false and saves nothing
+    const test = await a.api.call('post', '/settings/pmo-exports/pdf-test', { pdf_chromium_path: '/snap/bin/chrome-headless-shell' });
+    expect(test.status).toBe(200);
+    expect(test.body.ok).toBe(false);
+    // deactivate + enter a path + sandbox switch, audited through the same door
+    const off = await put({ ...settingsBody(), pdf_engine_enabled: false, pdf_chromium_path: '/opt/chrome/chrome', pdf_no_sandbox: true }, { 'If-Match': `"${get.body.version}"` });
+    expect(off.status).toBe(200);
+    expect(off.body.pdf_engine_enabled).toBe(false);
+    expect(off.body.pdf_chromium_path).toBe('/opt/chrome/chrome');
+    expect(off.body.pdf_no_sandbox).toBe(true);
+    // a save that omits the engine fields keeps them (an older caller never resets the engine)
+    const kept = await put({ ...settingsBody({ site_row_cap: 1400 }) }, { 'If-Match': `"${off.body.version}"` });
+    expect(kept.status).toBe(200);
+    expect(kept.body.pdf_engine_enabled).toBe(false);
+    expect(kept.body.pdf_chromium_path).toBe('/opt/chrome/chrome');
+    // every PDF consumer reads the same central activation: the public health check answers
+    // disabled (and never returns the entered path), and the executive weekly pack refuses pdf
+    const healthOff = await request(app.getHttpServer()).get(`${API}/health`);
+    expect(healthOff.status).toBe(200);
+    expect(healthOff.body.checks.pdf).toBe('disabled');
+    expect(JSON.stringify(healthOff.body)).not.toContain('/opt/chrome');
+    const packOff = await a.api.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
+    expect(packOff.status).toBe(422);
+    expect(JSON.stringify(packOff.body)).toContain('pdf_unavailable');
+    // clear: deactivated, path cleared, sandbox back on, other rules kept
+    const cleared = await a.api.call('delete', '/settings/pmo-exports/pdf-engine', { reason: 'Clear the PDF engine activation' }, { 'If-Match': `"${kept.body.version}"` });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.pdf_engine_enabled).toBe(false);
+    expect(cleared.body.pdf_chromium_path).toBeNull();
+    expect(cleared.body.pdf_no_sandbox).toBe(false);
+    expect(cleared.body.site_row_cap).toBe(1400);
+    // an enabled engine with a missing admin-entered path answers missing in health and refuses
+    // the weekly pack pdf: the entered path never falls back to the usual server paths
+    const missing = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '/snap/bin/chrome-headless-shell', pdf_no_sandbox: false }, { 'If-Match': `"${cleared.body.version}"` });
+    expect(missing.status).toBe(200);
+    const healthMissing = await request(app.getHttpServer()).get(`${API}/health`);
+    expect(healthMissing.status).toBe(200);
+    expect(healthMissing.body.checks.pdf).toBe('missing');
+    expect(JSON.stringify(healthMissing.body)).not.toContain('/snap/bin');
+    const packMissing = await a.api.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
+    expect(packMissing.status).toBe(422);
+    expect(JSON.stringify(packMissing.body)).toContain('pdf_unavailable');
+    // restore the defaults for the other cases
+    const back = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '', pdf_no_sandbox: false }, { 'If-Match': `"${missing.body.version}"` });
+    expect(back.status).toBe(200);
+    expect(back.body.pdf_engine_enabled).toBe(true);
+    expect(back.body.pdf_chromium_path).toBeNull();
   });
 });
 
