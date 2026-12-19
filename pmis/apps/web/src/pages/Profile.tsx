@@ -1,4 +1,3 @@
-import { useLibraryForms } from '@/api/library';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -231,7 +230,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
       if (patch.theme) applyTheme(patch.theme);
       // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
       const ms = patch.ui_prefs?.menu_style;
-      if (ms) { storePref('sham.nav.icons', ms === 'rail'); storePref('sham.nav.auto', ms === 'autohide'); }
+      if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
       toast(t('profile.saved'));
     } });
   };
@@ -319,8 +318,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const libTemplates = useLibraryForms().data?.can_configure === true;
-  const items = useMemo(() => visibleNavItems(me.data).filter((n) => n.key !== 'library.templates' || libTemplates), [me.data, libTemplates]);
+  const items = useMemo(() => visibleNavItems(me.data), [me.data]);
   const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
   const base = useMemo(() => resolveLayout(navQ.data?.layout ?? null), [navQ.data?.layout]);
   const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order }), [base, draft.order]);

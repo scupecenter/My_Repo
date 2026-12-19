@@ -14,19 +14,18 @@ import { useProductNameText } from '@/lib/useProductName';
  */
 export function PrintSheet({ title, filters, orientation = 'portrait', children, testId = 'print-sheet' }: { title: string; filters?: string[]; orientation?: 'portrait' | 'landscape'; children: ReactNode; testId?: string }) {
   const { t, i18n } = useTranslation();
-  const product = useProductNameText();
   const me = useMe(true).data?.user;
   const when = fmtDateTime(new Date().toISOString(), i18n.language);
   return (
     <section className="print-sheet" data-orientation={orientation} data-testid={testId}>
       <header className="print-only print-head" data-testid={`${testId}-head`}>
-        <div className="print-brand">{product}</div>
+        <div className="print-brand">{t('app.name')}</div>
         <h1 className="print-title">{title}</h1>
         {filters && filters.length > 0 && <p className="print-filters" data-testid={`${testId}-filters`}>{t('print.filters')}: {filters.join(' | ')}</p>}
         <p className="print-meta">{t('print.printed_by', { name: me?.display_name ?? '', when })}</p>
       </header>
       {children}
-      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{product} | {title}</footer>
+      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{t('app.name')} | {title}</footer>
     </section>
   );
 }

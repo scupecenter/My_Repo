@@ -51,7 +51,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
               {video ? <video src={it.download_url} controls className="h-full w-full" data-testid="viewer-video" />
                 : pano && src ? <PanoramaView src={src} label={typeName} />
                   : src ? <img src={src} alt={typeName} className="max-h-full max-w-full object-contain" data-testid="viewer-image" />
-                    : original.isError ? <p className="text-sm text-mute" data-testid="viewer-loading">{t('media.viewer_failed')}</p> : <div className="w-full p-4"><LoadingSkeleton rows={2} testid="viewer-loading" /></div>}
+                    : <p className="text-sm text-mute" data-testid="viewer-loading">{original.isError ? t('media.viewer_failed') : t('common.loading')}</p>}
             </div>
             <div className="space-y-3 text-sm">
               <dl className="space-y-1" data-testid="viewer-facts">

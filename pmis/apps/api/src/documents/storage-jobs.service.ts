@@ -26,7 +26,6 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
   constructor(
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
-    private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -47,12 +46,12 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     this.timers.clear();
   }
 
-  private schedule(name: Extract<JobHourKey, 'storage_purge' | 'malware_rescan'>, fn: () => Promise<unknown>): void {
+  private schedule(name: JobHourKey, fn: () => Promise<unknown>): void {
     const old = this.timers.get(name);
     if (old) clearTimeout(old);
     const at = nextRunAt(new Date(), orgZone(), jobHour(name));
     const t = setTimeout(() => {
-      void gated(this.db, name, fn).catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
+      void fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
         if (!this.stopped) this.schedule(name, fn);
       });
     }, Math.max(1000, at.getTime() - Date.now()));

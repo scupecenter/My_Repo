@@ -89,7 +89,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     if (this.timer) clearTimeout(this.timer);
     const at = nextRunAt(new Date(), orgZone(), jobHour('integrity'));
     this.timer = setTimeout(() => {
-      void gated(this.db, 'integrity_chain', () => this.nightly()).finally(() => this.schedule());
+      void this.nightly().finally(() => this.schedule());
     }, Math.max(1_000, at.getTime() - Date.now()));
     this.timer.unref();
   }
