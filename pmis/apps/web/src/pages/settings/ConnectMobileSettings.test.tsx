@@ -53,6 +53,10 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-iossign')).toBeInTheDocument();
     expect(screen.getByTestId('cmset-iossign-cert-file')).toBeInTheDocument();
     expect(screen.getByTestId('cmset-iossign-profile-file')).toBeInTheDocument();
+    expect(await screen.findByTestId('cmset-build')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-build-token')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-apns')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-build')).toBeInTheDocument();
     expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-ios-signingStyle')).toHaveValue('manual');
     expect(screen.getByTestId('cmset-f-release-ios-certificate-configured')).not.toBeChecked();

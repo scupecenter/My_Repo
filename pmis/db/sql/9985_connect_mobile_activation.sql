@@ -18,7 +18,7 @@ BEGIN
 END $$;
 ALTER TABLE public.connect_mobile_push_secrets
   ADD CONSTRAINT connect_mobile_push_secrets_provider_check
-    CHECK (provider IN ('apns', 'fcm', 'google_services', 'ios_certificate', 'ios_profile')),
+    CHECK (provider IN ('apns', 'fcm', 'google_services', 'ios_certificate', 'ios_profile', 'github_token')),
   ADD CONSTRAINT connect_mobile_push_secrets_sealed_check
     CHECK (char_length(sealed) BETWEEN 20 AND 300000);
 
@@ -33,6 +33,7 @@ BEGIN
     'google_services_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'google_services'),
     'ios_certificate_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'ios_certificate'),
     'ios_profile_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'ios_profile'),
+    'build_token_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'github_token'),
     'updated_at', (SELECT max(updated_at) FROM public.connect_mobile_push_secrets),
     'can_edit', true);
 END $$;
@@ -105,4 +106,174 @@ BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.mobile_build_secret_set(text,text,jsonb,text) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.mobile_build_secret_set(text,text,jsonb,text) TO pmis_definer';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.mobile_build_secret_set(text,text,jsonb,text) TO pmis_app';
+END $$;
+
+
+-- Release build from the sealed inventory (9985 completion): the admin enters the build-service
+-- repository and a write-only token once in Settings > Connect > Mobile (sealed like every item
+-- above, provider 'github_token'), enables it, and presses Build. The server mints a one-time
+-- build token (only its SHA-256 hash is stored, 30 minutes, one platform, single use), dispatches
+-- the workflow with that token, and the runner exchanges it once for the sealed inventory
+-- (google-services.json, the Android signing keystore, the iOS certificate/profile) unsealed
+-- inside the API process. No build secret is sealed by hand outside the system; clearing the
+-- token or switching the build off stops every later build. Off by default.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('mobile.build', '{"enabled": false, "owner": "", "repo": "", "ref": "main", "server_url": "", "android_workflow": "mobile-android.yml", "ios_workflow": "mobile-ios.yml"}'::jsonb,
+        'Connect Mobile release build dispatch. Off by default. Changed only through mobile_build_config_set.', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.connect_mobile_build_tokens (
+  token_hash text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  platform text NOT NULL CHECK (platform IN ('android', 'ios')),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  created_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.connect_mobile_build_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_mobile_build_tokens FORCE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.mobile_build_config_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'mobile.build';
+  IF jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
+  RETURN jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'owner', coalesce(v ->> 'owner', ''), 'repo', coalesce(v ->> 'repo', ''),
+    'ref', coalesce(nullif(v ->> 'ref', ''), 'main'),
+    'server_url', coalesce(v ->> 'server_url', ''),
+    'android_workflow', coalesce(nullif(v ->> 'android_workflow', ''), 'mobile-android.yml'),
+    'ios_workflow', coalesce(nullif(v ->> 'ios_workflow', ''), 'mobile-ios.yml'),
+    'token_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'github_token'),
+    'can_edit', true);
+END $$;
+
+-- Save the build configuration; p_sealed_token NULL clears the token, '' leaves it unchanged.
+CREATE OR REPLACE FUNCTION public.mobile_build_config_set(p_config jsonb, p_sealed_token text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
+  END IF;
+  before := public.mobile_build_config_state();
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('mobile.build', p_config, 'Connect Mobile release build dispatch. Off by default.', now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = public.app_actor(), updated_at = clock_timestamp();
+  IF p_sealed_token IS NULL THEN
+    DELETE FROM public.connect_mobile_push_secrets WHERE provider = 'github_token';
+  ELSIF p_sealed_token <> '' THEN
+    INSERT INTO public.connect_mobile_push_secrets (provider, sealed, updated_by, updated_at)
+    VALUES ('github_token', p_sealed_token, public.app_actor(), now())
+    ON CONFLICT (provider) DO UPDATE SET sealed = EXCLUDED.sealed, updated_by = EXCLUDED.updated_by, updated_at = now();
+  END IF;
+  PERFORM public.log_audit_write('connect_mobile_build_config_update', 'setting', 'mobile.build',
+    before, public.mobile_build_config_state(), btrim(p_reason));
+  RETURN public.mobile_build_config_state();
+END $$;
+
+-- Server-only read for the dispatch/test doors: the configuration plus the sealed token.
+CREATE OR REPLACE FUNCTION public.mobile_build_config_for_server() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  RETURN public.mobile_build_config_state() || jsonb_build_object(
+    'sealed_token', (SELECT sealed FROM public.connect_mobile_push_secrets WHERE provider = 'github_token'));
+END $$;
+
+-- Every sealed item, for the admin test door and the one-time inventory exchange. The API
+-- unseals inside its own process; no person receives a value from these doors.
+CREATE OR REPLACE FUNCTION public.mobile_sealed_inventory() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  RETURN jsonb_build_object(
+    'secrets', coalesce((SELECT jsonb_object_agg(provider, sealed) FROM public.connect_mobile_push_secrets
+                          WHERE provider <> 'github_token'), '{}'::jsonb),
+    'signing_sealed', (SELECT sealed FROM public.connect_mobile_signing_secret LIMIT 1),
+    'features', coalesce((SELECT value FROM public.settings WHERE key = 'mobile.features'), '{}'::jsonb),
+    'build', coalesce((SELECT value FROM public.settings WHERE key = 'mobile.build'), '{}'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_sealed_inventory_for_admin() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  RETURN public.mobile_sealed_inventory();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_build_token_create(p_token_hash text, p_platform text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
+  END IF;
+  cfg := public.mobile_build_config_state();
+  IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The release build is switched off. Turn it on in Settings > Connect > Mobile first.'));
+  END IF;
+  DELETE FROM public.connect_mobile_build_tokens WHERE expires_at < now() - interval '1 day';
+  INSERT INTO public.connect_mobile_build_tokens (token_hash, platform, expires_at, created_by)
+  VALUES (p_token_hash, p_platform, now() + interval '30 minutes', public.app_actor());
+  PERFORM public.log_audit_write('connect_mobile_build_dispatch', 'setting', 'mobile.build.' || p_platform,
+    '{}'::jsonb, jsonb_build_object('platform', p_platform), btrim(p_reason));
+  RETURN jsonb_build_object('platform', p_platform, 'expires_in_seconds', 1800);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_build_token_revoke(p_token_hash text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  UPDATE public.connect_mobile_build_tokens SET used_at = now()
+   WHERE token_hash = p_token_hash AND used_at IS NULL;
+  RETURN jsonb_build_object('revoked', true);
+END $$;
+
+-- The runner exchange: the one-time token hash is the proof. Single use is atomic; a wrong,
+-- expired, reused or wrong-platform token answers the same refusal and reveals nothing.
+CREATE OR REPLACE FUNCTION public.mobile_build_inventory(p_token_hash text, p_platform text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_platform text;
+BEGIN
+  UPDATE public.connect_mobile_build_tokens SET used_at = now()
+   WHERE token_hash = p_token_hash AND used_at IS NULL AND expires_at > now()
+  RETURNING platform INTO v_platform;
+  IF v_platform IS NULL OR v_platform <> p_platform THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The build token is not valid.'));
+  END IF;
+  IF coalesce(((SELECT value FROM public.settings WHERE key = 'mobile.build') ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The release build is switched off.'));
+  END IF;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+  VALUES ('connect_mobile_build_inventory', 'setting', 'mobile.build.' || p_platform,
+          '{}'::jsonb, jsonb_build_object('platform', p_platform), 'One-time build token exchanged for the sealed inventory.', NULL);
+  RETURN public.mobile_sealed_inventory() || jsonb_build_object('platform', p_platform);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'mobile_build_config_state()', 'mobile_build_config_set(jsonb,text,text)',
+    'mobile_build_config_for_server()', 'mobile_sealed_inventory()',
+    'mobile_sealed_inventory_for_admin()', 'mobile_build_token_create(text,text,text)',
+    'mobile_build_token_revoke(text)', 'mobile_build_inventory(text,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+  END LOOP;
+  EXECUTE 'ALTER TABLE public.connect_mobile_build_tokens OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON public.connect_mobile_build_tokens FROM PUBLIC';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.connect_mobile_build_tokens FROM sham_app, pmis_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.connect_mobile_build_tokens TO pmis_reset_owner';
+  END IF;
 END $$;

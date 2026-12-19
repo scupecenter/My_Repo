@@ -5,7 +5,9 @@
 # Release signing: the keystore is never committed. The admin enters the one
 # signing key once in Settings > Connect > Mobile (generated there or an
 # existing PKCS#12 keystore imported), it persists sealed in the system, and
-# its export is sealed into the CI secrets CONNECT_KEYSTORE_BASE64,
+# Build from Settings > Connect > Mobile dispatches this workflow with a one-time token and the
+# runner exchanges it for the sealed inventory (google-services.json + keystore); the CI secrets
+# CONNECT_KEYSTORE_BASE64,
 # CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD. Every
 # build then signs with that same key, so updates install over earlier
 # builds. When CONNECT_SIGNING_CERT_SHA256 (secret or variable) carries the
@@ -21,6 +23,10 @@ on:
     inputs:
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
+      build_token:
+        description: 'One-time build token from Settings > Connect > Mobile (sealed inventory exchange)'
         required: false
         type: string
   push:
@@ -81,11 +87,46 @@ jobs:
           npm run build
           npx cap sync android
 
+
+      - name: Fetch the sealed inventory (one-time build token from the system settings)
+        if: ${{ inputs.build_token != '' }}
+        env:
+          BUILD_TOKEN: ${{ inputs.build_token }}
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: |
+          test -n "$INPUT_SERVER_URL" || { echo "sealed inventory: server_url is required with build_token"; exit 1; }
+          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-inventory" \
+            -H 'content-type: application/json' \
+            --data "{\"token\":\"$BUILD_TOKEN\",\"platform\":\"android\"}" > "$RUNNER_TEMP/inventory.json"
+          python3 - <<'PYEOF'
+          import json, os
+          inv = json.load(open(os.environ["RUNNER_TEMP"] + "/inventory.json"))
+          env = open(os.environ["GITHUB_ENV"], "a")
+          if inv.get("google_services_json"):
+              open("pmis/apps/web/android/app/google-services.json", "w").write(inv["google_services_json"])
+              print("FCM: google-services.json injected from the sealed inventory")
+          if inv.get("android_keystore_base64"):
+              import base64
+              path = os.environ["RUNNER_TEMP"] + "/connect-release.keystore"
+              open(path, "wb").write(base64.b64decode(inv["android_keystore_base64"]))
+              for k, v in [("CONNECT_KEYSTORE_PATH", path),
+                           ("CONNECT_STORE_PASSWORD", inv.get("android_keystore_password", "")),
+                           ("CONNECT_KEY_ALIAS", inv.get("android_key_alias", "")),
+                           ("CONNECT_KEY_PASSWORD", inv.get("android_keystore_password", "")),
+                           ("CONNECT_SIGNING_CERT_SHA256", inv.get("android_signing_cert_sha256", ""))]:
+                  print(f"::add-mask::{v}")
+                  env.write(f"{k}={v}\n")
+              print("release signing: keystore injected from the sealed inventory")
+          PYEOF
+          rm -f "$RUNNER_TEMP/inventory.json"
+
       - name: Decode google-services.json for FCM (only when sealed secret exists)
         env:
           CONNECT_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.CONNECT_GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
+          if [ -f pmis/apps/web/android/app/google-services.json ]; then
+            echo "FCM: google-services.json already injected from the sealed inventory"
+          elif [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > pmis/apps/web/android/app/google-services.json
             echo "FCM: google-services.json present, push plugin applies"
           else
@@ -96,7 +137,9 @@ jobs:
         env:
           CONNECT_KEYSTORE_BASE64: ${{ secrets.CONNECT_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
+          if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
+            echo "release signing: keystore already injected from the sealed inventory"
+          elif [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
             echo "$CONNECT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/connect-release.keystore"
             echo "CONNECT_KEYSTORE_PATH=$RUNNER_TEMP/connect-release.keystore" >> "$GITHUB_ENV"
             echo "release signing: official keystore present"
@@ -106,8 +149,8 @@ jobs:
 
       - name: Verify the persisted signing certificate fingerprint
         env:
-          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
-          EXPECTED_SECRET: ${{ secrets.CONNECT_SIGNING_CERT_SHA256 }}
+          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD || env.CONNECT_STORE_PASSWORD }}
+          EXPECTED_SECRET: ${{ secrets.CONNECT_SIGNING_CERT_SHA256 || env.CONNECT_SIGNING_CERT_SHA256 }}
           EXPECTED_VAR: ${{ vars.CONNECT_SIGNING_CERT_SHA256 }}
         run: |
           if [ -z "$CONNECT_KEYSTORE_PATH" ]; then
@@ -137,9 +180,9 @@ jobs:
       - name: Build APK and AAB
         working-directory: pmis/apps/web/android
         env:
-          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
-          CONNECT_KEY_ALIAS: ${{ secrets.CONNECT_KEY_ALIAS }}
-          CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD }}
+          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD || env.CONNECT_STORE_PASSWORD }}
+          CONNECT_KEY_ALIAS: ${{ secrets.CONNECT_KEY_ALIAS || env.CONNECT_KEY_ALIAS }}
+          CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD || env.CONNECT_KEY_PASSWORD }}
         run: |
           if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
             [ -n "$CONNECT_STORE_PASSWORD" ] && [ -n "$CONNECT_KEY_ALIAS" ] && [ -n "$CONNECT_KEY_PASSWORD" ] || { echo "release signing: CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD must be sealed with the keystore"; exit 1; }

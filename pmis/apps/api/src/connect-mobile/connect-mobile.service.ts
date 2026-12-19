@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createPrivateKey } from 'node:crypto';
+import { createHash, createPrivateKey, randomBytes } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -10,7 +10,9 @@ import { parse } from '../common/zod';
 import { ProblemException } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { normalisePem, parseFcmServiceAccount, sealPushKey } from './push-crypto';
+import {
+  apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
+} from './push-crypto';
 import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
@@ -313,6 +315,33 @@ const iosSigningBody = z.object({
   /** Base64 .mobileprovision profile, null to clear, absent to leave unchanged. */
   provisioning_profile_base64: z.string().min(20).max(200000).nullable().optional(),
   reason: z.string().trim().min(3).max(500),
+}).strict();
+
+const mobileTestBody = z.object({
+  provider: z.enum(['apns', 'fcm', 'google_services', 'ios_signing', 'android_signing', 'build']),
+}).strict();
+
+const buildConfigBody = z.object({
+  enabled: z.boolean(),
+  owner: z.string().trim().max(100),
+  repo: z.string().trim().max(100),
+  ref: z.string().trim().max(200),
+  server_url: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/[^\s/]+$/.test(v), 'https origin only'),
+  android_workflow: z.string().trim().max(200),
+  ios_workflow: z.string().trim().max(200),
+  /** The build-service token, write-only and sealed; null clears it, absent leaves it unchanged. */
+  token: z.string().trim().min(20).max(500).nullable().optional(),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+const buildDispatchBody = z.object({
+  platform: z.enum(['android', 'ios']),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
+const buildInventoryBody = z.object({
+  token: z.string().min(20).max(200),
+  platform: z.enum(['android', 'ios']),
 }).strict();
 
 @Injectable()
@@ -696,5 +725,278 @@ export class ConnectMobileService {
       serialNumber: typeof r.serial === 'string' ? r.serial : '',
       alias: env.alias,
     };
+  }
+
+  // ---- Activation test + release build from the sealed inventory (9985) ----
+
+  /** Replaced in tests; the defaults speak to the real providers and the build service. */
+  fetchImpl: typeof fetch = fetch;
+  apnsProbe: (args: { sandbox: boolean; providerToken: string; bundleId: string }) => Promise<{ status: number; reason: string }> =
+    async (args) => {
+      const { connect } = await import('node:http2');
+      const host = args.sandbox ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+      return new Promise((resolve) => {
+        const client = connect(host);
+        const done = (status: number, reason: string) => { try { client.close(); } catch { /* already closed */ } resolve({ status, reason }); };
+        client.on('error', () => done(0, 'unreachable'));
+        // A deliberately invalid device token: 400 BadDeviceToken proves the provider token
+        // (team, key id, .p8 key) was accepted; 403 means it was refused.
+        const req = client.request({
+          ':method': 'POST', ':path': `/3/device/${'0'.repeat(64)}`,
+          authorization: `bearer ${args.providerToken}`, 'apns-topic': args.bundleId,
+          'apns-push-type': 'alert', 'content-type': 'application/json',
+        });
+        req.setTimeout(15_000, () => { req.close(); done(0, 'timeout'); });
+        let status = 0; let body = '';
+        req.on('response', (h) => { status = Number(h[':status'] ?? 0); });
+        req.on('data', (c: Buffer) => { body += c.toString('utf8').slice(0, 1024); });
+        req.on('end', () => done(status, body.includes('BadDeviceToken') ? 'BadDeviceToken' : body.slice(0, 120)));
+        req.on('error', () => done(0, 'unreachable'));
+        req.end(JSON.stringify({ aps: { alert: 'test' } }));
+      });
+    };
+
+  private async sealedInventory(): Promise<{
+    secrets: Record<string, string>; signing_sealed: string | null;
+    features: Record<string, unknown>; build: Record<string, unknown>;
+  }> {
+    return this.call(Prisma.sql`SELECT mobile_sealed_inventory_for_admin() AS r`);
+  }
+
+  private unseal(provider: 'apns' | 'fcm' | 'google_services' | 'ios_certificate' | 'ios_profile' | 'github_token',
+    sealed: string | undefined): string | null {
+    if (!sealed) return null;
+    try { return openPushKey(this.config.totpEncKey, provider, sealed); } catch { return null; }
+  }
+
+  private featureSettings(features: Record<string, unknown>): Record<string, Record<string, unknown>> {
+    const s = (features.settings ?? {}) as Record<string, unknown>;
+    const sec = (k: string) => (s[k] ?? {}) as Record<string, unknown>;
+    return { notifications: sec('notifications'), release: sec('release'), distribution: sec('distribution') };
+  }
+
+  /**
+   * Test one entered item against the real provider/build service, from the sealed inventory.
+   * The result names what is missing or refused; no secret is returned.
+   */
+  async testMobile(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(mobileTestBody, raw);
+    await this.stepUp.require(auth);
+    const inv = await this.sealedInventory();
+    const { notifications, release, distribution } = this.featureSettings(inv.features);
+    const out = (ok: boolean, detail: string, extra: Record<string, unknown> = {}) =>
+      ({ provider: b.provider, ok, detail, checked_at: new Date().toISOString(), ...extra });
+    if (b.provider === 'apns') {
+      const key = this.unseal('apns', inv.secrets.apns) ?? this.config.mobilePush?.apnsPrivateKey?.trim() ?? null;
+      const teamId = String(notifications.apnsTeamId ?? '');
+      const keyId = String(notifications.apnsKeyId ?? '');
+      if (!key) return out(false, 'No APNs key is entered yet. Enter the .p8 key first.');
+      if (!teamId || !keyId) return out(false, 'Enter the APNs Team ID and Key ID in the notifications fields first.');
+      let token: string;
+      try { token = apnsProviderToken(teamId, keyId, key, Math.floor(Date.now() / 1000)); }
+      catch { return out(false, 'The stored APNs key cannot sign a provider token. Re-enter the .p8 key.'); }
+      const r = await this.apnsProbe({
+        sandbox: notifications.apnsSandbox === true, providerToken: token,
+        bundleId: String(distribution.bundleId ?? 'app.sham.connect'),
+      });
+      if (r.status === 400 && r.reason === 'BadDeviceToken') {
+        return out(true, 'APNs accepted the provider token (team, key id and .p8 key are correct).');
+      }
+      if (r.status === 403) return out(false, 'APNs refused the provider token. Check the Team ID, Key ID and .p8 key.');
+      return out(false, `APNs did not answer the test (${r.status || 'unreachable'}). Check the server network and try again.`);
+    }
+    if (b.provider === 'fcm') {
+      const rawKey = this.unseal('fcm', inv.secrets.fcm) ?? this.config.mobilePush?.fcmServiceAccountJson?.trim() ?? null;
+      if (!rawKey) return out(false, 'No FCM service account is entered yet. Enter it first.');
+      const account = parseFcmServiceAccount(rawKey);
+      if (!account) return out(false, 'The stored FCM service account cannot be read. Re-enter it.');
+      try {
+        const res = await this.fetchImpl('https://oauth2.googleapis.com/token', {
+          method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            assertion: fcmOAuthAssertion(account, Math.floor(Date.now() / 1000)),
+          }), signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) return out(false, `The FCM service account was refused (${res.status}). Check the account and its key.`);
+        const v = (await res.json()) as { access_token?: string };
+        return v.access_token
+          ? out(true, `FCM accepted the service account for project ${account.projectId}.`, { project_id: account.projectId })
+          : out(false, 'FCM returned no access token for the service account.');
+      } catch { return out(false, 'FCM could not be reached from the server. Check the server network and try again.'); }
+    }
+    if (b.provider === 'google_services') {
+      const rawFile = this.unseal('google_services', inv.secrets.google_services);
+      if (!rawFile) return out(false, 'No google-services.json is entered yet. Enter it first.');
+      try {
+        const doc = JSON.parse(rawFile) as {
+          project_info?: { project_id?: unknown };
+          client?: Array<{ client_info?: { android_client_info?: { package_name?: unknown } } }>;
+        };
+        const projectId = String(doc.project_info?.project_id ?? '');
+        const packageName = String(doc.client?.[0]?.client_info?.android_client_info?.package_name ?? '');
+        if (!projectId || !packageName) return out(false, 'The stored google-services.json is incomplete. Re-enter it.');
+        const fcmProject = String(notifications.fcmProjectId ?? '');
+        if (fcmProject && fcmProject !== projectId) {
+          return out(false, `google-services.json is for project ${projectId}, but the FCM project field says ${fcmProject}. Make them match.`);
+        }
+        return out(true, `google-services.json is stored sealed for project ${projectId} and package ${packageName}; every Android build injects it.`,
+          { project_id: projectId, package_name: packageName });
+      } catch { return out(false, 'The stored google-services.json cannot be read. Re-enter it.'); }
+    }
+    if (b.provider === 'ios_signing') {
+      const certRaw = this.unseal('ios_certificate', inv.secrets.ios_certificate);
+      const profile = this.unseal('ios_profile', inv.secrets.ios_profile);
+      if (!certRaw && !profile) return out(false, 'No iOS certificate or provisioning profile is entered yet.');
+      if (!certRaw) return out(false, 'The provisioning profile is stored, but the distribution certificate is missing.');
+      if (!profile) return out(false, 'The distribution certificate is stored, but the provisioning profile is missing.');
+      try {
+        const cert = JSON.parse(certRaw) as { certificate_base64: string; password: string };
+        const inspected = await inspectKeystore(Buffer.from(cert.certificate_base64, 'base64'), cert.password);
+        const text = Buffer.from(profile, 'base64').toString('latin1');
+        const expires = text.match(/<key>ExpirationDate<\/key>\s*<date>([^<]{1,64})<\/date>/)?.[1]?.trim() ?? '';
+        const certExpired = inspected.validTo !== '' && new Date(inspected.validTo).getTime() < Date.now();
+        const profileExpired = expires !== '' && new Date(expires).getTime() < Date.now();
+        if (certExpired) return out(false, `The iOS distribution certificate expired on ${inspected.validTo}. Enter a current certificate.`);
+        if (profileExpired) return out(false, `The provisioning profile expired on ${expires}. Enter a current profile.`);
+        return out(true, 'The iOS certificate opens with its password and the provisioning profile is current; signed builds use them from the sealed inventory.',
+          { fingerprint: inspected.fingerprint, certificate_expires_at: inspected.validTo, profile_expires_at: expires });
+      } catch { return out(false, 'The stored iOS certificate cannot be opened. Re-enter it with its password.'); }
+    }
+    if (b.provider === 'android_signing') {
+      if (!inv.signing_sealed) return out(false, 'No Android signing key is entered yet. Generate or import one first.');
+      try {
+        const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);
+        const inspected = await inspectKeystore(env.buffer, env.password);
+        const android = (release.android ?? {}) as Record<string, unknown>;
+        const expected = String(android.signingCertSha256 ?? '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+        const actual = inspected.fingerprint.replace(/[^0-9a-f]/gi, '').toUpperCase();
+        if (expected && expected !== actual) {
+          return out(false, 'The stored signing key fingerprint does not match the release settings fingerprint. Builds would be refused.');
+        }
+        return out(true, 'The Android signing key opens from the sealed inventory and its fingerprint matches; release builds sign with it.',
+          { fingerprint: inspected.fingerprint, alias: env.alias });
+      } catch { return out(false, 'The stored Android signing key cannot be opened. Re-enter it.'); }
+    }
+    // build: the build-service repository and token, checked against the real service.
+    const cfg = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_build_config_for_server() AS r`);
+    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : undefined);
+    if (cfg.enabled !== true) return out(false, 'The release build is switched off. Turn it on first.');
+    if (!cfg.owner || !cfg.repo) return out(false, 'Enter the build repository owner and name first.');
+    if (!token) return out(false, 'No build token is entered yet. Enter it first; it is stored sealed.');
+    try {
+      const res = await this.fetchImpl(
+        `https://api.github.com/repos/${encodeURIComponent(String(cfg.owner))}/${encodeURIComponent(String(cfg.repo))}/actions/workflows/${encodeURIComponent(String(cfg.android_workflow))}`,
+        { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15_000) });
+      if (res.status === 401 || res.status === 403) return out(false, 'The build service refused the token. Check the token and its workflow permission.');
+      if (res.status === 404) return out(false, 'The build repository or Android workflow was not found. Check the owner, repository and workflow names.');
+      if (!res.ok) return out(false, `The build service did not answer the test (${res.status}).`);
+      return out(true, `The build service accepted the token for ${String(cfg.owner)}/${String(cfg.repo)}; Build dispatches from the sealed inventory.`);
+    } catch { return out(false, 'The build service could not be reached from the server. Check the server network and try again.'); }
+  }
+
+  async buildConfigState(): Promise<Record<string, unknown>> {
+    return this.call(Prisma.sql`SELECT mobile_build_config_state() AS r`);
+  }
+
+  /** Enter the build configuration and token (write-only, sealed); null token clears it. */
+  async setBuildConfig(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(buildConfigBody, raw);
+    await this.stepUp.require(auth);
+    const config = {
+      enabled: b.enabled, owner: b.owner.trim(), repo: b.repo.trim(), ref: b.ref.trim() || 'main',
+      server_url: b.server_url.trim().replace(/\/$/, ''),
+      android_workflow: b.android_workflow.trim() || 'mobile-android.yml',
+      ios_workflow: b.ios_workflow.trim() || 'mobile-ios.yml',
+    };
+    const sealed = b.token === undefined ? '' : b.token === null
+      ? null : sealPushKey(this.config.totpEncKey, 'github_token', b.token.trim());
+    return this.call(Prisma.sql`
+      SELECT mobile_build_config_set(${JSON.stringify(config)}::jsonb, ${sealed}::text, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * Press Build: mint a one-time token, dispatch the workflow with it, and let the runner
+   * exchange it once for the sealed inventory. A refused dispatch revokes the token.
+   */
+  async dispatchBuild(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(buildDispatchBody, raw);
+    await this.stepUp.require(auth);
+    const cfg = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_build_config_for_server() AS r`);
+    const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : undefined);
+    if (cfg.enabled !== true) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The release build is switched off. Turn it on in Settings > Connect > Mobile first.' });
+    }
+    if (!cfg.owner || !cfg.repo || !token) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Enter the build repository and token first; the token is stored sealed.' });
+    }
+    const serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
+    if (!/^https:\/\/[^/\s]+$/.test(serverUrl)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Enter the public server address (https) the build runner reaches this system at.' });
+    }
+    const oneTime = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(oneTime).digest('hex');
+    await this.call(Prisma.sql`SELECT mobile_build_token_create(${hash}::text, ${b.platform}::text, ${b.reason}::text) AS r`);
+    const workflow = b.platform === 'android' ? String(cfg.android_workflow) : String(cfg.ios_workflow);
+    try {
+      const res = await this.fetchImpl(
+        `https://api.github.com/repos/${encodeURIComponent(String(cfg.owner))}/${encodeURIComponent(String(cfg.repo))}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+        {
+          method: 'POST',
+          headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json' },
+          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { server_url: serverUrl, build_token: oneTime } }),
+          signal: AbortSignal.timeout(20_000),
+        });
+      if (!res.ok) throw new Error(`dispatch refused (${res.status})`);
+    } catch (e) {
+      await this.call(Prisma.sql`SELECT mobile_build_token_revoke(${hash}::text) AS r`).catch(() => undefined);
+      throw new ProblemException(502, 'internal_error', {
+        detail: `The build could not be started: ${e instanceof Error ? e.message : 'the build service did not answer'}. Check the repository, workflow, ref and token, then test the build connection.`,
+      });
+    }
+    return { platform: b.platform, dispatched: true, workflow, ref: String(cfg.ref || 'main') };
+  }
+
+  /**
+   * The runner exchange (public door, one-time token is the proof): the sealed inventory,
+   * unsealed in this process, for exactly one platform build. Never a person-facing read.
+   */
+  async buildInventory(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(buildInventoryBody, raw);
+    const hash = createHash('sha256').update(b.token).digest('hex');
+    const inv = await this.call<{
+      secrets: Record<string, string>; signing_sealed: string | null;
+      features: Record<string, unknown>; build: Record<string, unknown>; platform: string;
+    }>(Prisma.sql`SELECT mobile_build_inventory(${hash}::text, ${b.platform}::text) AS r`);
+    const { notifications, release, distribution } = this.featureSettings(inv.features);
+    const android = (release.android ?? {}) as Record<string, unknown>;
+    const ios = (release.ios ?? {}) as Record<string, unknown>;
+    const out: Record<string, unknown> = {
+      platform: b.platform,
+      server_url: String(inv.build.server_url ?? ''),
+      bundle_id: String(distribution.bundleId ?? 'app.sham.connect'),
+      google_services_json: this.unseal('google_services', inv.secrets.google_services),
+      android_signing_enabled: android.signingEnabled === true,
+      android_signing_cert_sha256: String(android.signingCertSha256 ?? ''),
+      ios_signing_enabled: ios.signingEnabled === true,
+      ios_team_id: String(ios.teamId ?? ''),
+      fcm_project_id: String(notifications.fcmProjectId ?? ''),
+    };
+    if (b.platform === 'android' && inv.signing_sealed) {
+      const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);
+      out.android_keystore_base64 = env.buffer.toString('base64');
+      out.android_keystore_password = env.password;
+      out.android_key_alias = env.alias;
+    }
+    if (b.platform === 'ios') {
+      const certRaw = this.unseal('ios_certificate', inv.secrets.ios_certificate);
+      if (certRaw) {
+        const cert = JSON.parse(certRaw) as { certificate_base64: string; password: string };
+        out.ios_certificate_base64 = cert.certificate_base64;
+        out.ios_certificate_password = cert.password;
+      }
+      out.ios_profile_base64 = this.unseal('ios_profile', inv.secrets.ios_profile);
+    }
+    return out;
   }
 }

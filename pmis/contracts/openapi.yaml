@@ -27721,6 +27721,182 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-test:
+    post:
+      tags: [settings]
+      operationId: testConnectMobile
+      summary: Test one entered Connect Mobile item against its real service (0.15.9985)
+      description: |
+        0.15.9985. Tests the sealed APNs key (provider token accepted by APNs), the FCM service
+        account (OAuth exchange), google-services.json (project/package match), the iOS
+        certificate/profile (open + expiry), the Android signing key (open + fingerprint match),
+        or the release-build connection (repository/workflow accepted). Step-up required.
+        The answer is ok plus a plain detail; no secret is returned.
+      x-db-path: mobile_sealed_inventory_for_admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [apns, fcm, google_services, ios_signing, android_signing, build]}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, detail, checked_at]
+                properties:
+                  provider: {type: string}
+                  ok: {type: boolean}
+                  detail: {type: string}
+                  checked_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-build:
+    get:
+      tags: [settings]
+      operationId: getConnectMobileBuild
+      summary: The Connect Mobile release-build configuration (0.15.9985)
+      description: |
+        0.15.9985. Enabled, repository owner/name, ref, public server address and workflow
+        names, plus token_configured. The token itself is never returned. Off by default.
+      x-db-path: mobile_build_config_state
+      responses:
+        '200':
+          description: The build configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, owner, repo, ref, server_url, android_workflow, ios_workflow, token_configured]
+                properties:
+                  enabled: {type: boolean}
+                  owner: {type: string}
+                  repo: {type: string}
+                  ref: {type: string}
+                  server_url: {type: string}
+                  android_workflow: {type: string}
+                  ios_workflow: {type: string}
+                  token_configured: {type: boolean}
+                  can_edit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectMobileBuild
+      summary: Enter the Connect Mobile release-build configuration and token (0.15.9985)
+      description: |
+        0.15.9985. The admin enters the build repository, ref, public server address, workflow
+        names and a write-only token (sealed AES-256-GCM, never returned; null clears it, absent
+        leaves it). Reason and step-up required. Audited connect_mobile_build_config_update.
+      x-db-path: mobile_build_config_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, owner, repo, ref, server_url, android_workflow, ios_workflow, reason]
+              properties:
+                enabled: {type: boolean}
+                owner: {type: string, maxLength: 100}
+                repo: {type: string, maxLength: 100}
+                ref: {type: string, maxLength: 200}
+                server_url: {type: string, maxLength: 500}
+                android_workflow: {type: string, maxLength: 200}
+                ios_workflow: {type: string, maxLength: 200}
+                token: {type: [string, 'null'], maxLength: 500}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the build configuration.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-build/dispatch:
+    post:
+      tags: [settings]
+      operationId: dispatchConnectMobileBuild
+      summary: Start a Connect Mobile release build from the sealed inventory (0.15.9985)
+      description: |
+        0.15.9985. Mints a one-time build token (hash only stored, 30 minutes, one platform,
+        single use), dispatches the workflow with it, and the runner exchanges it once at
+        POST /connect-mobile/build-inventory for the sealed inventory. Reason and step-up
+        required. Audited connect_mobile_build_dispatch.
+      x-db-path: mobile_build_token_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [platform, reason]
+              properties:
+                platform: {type: string, enum: [android, ios]}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Dispatched.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [platform, dispatched, workflow, ref]
+                properties:
+                  platform: {type: string}
+                  dispatched: {type: boolean}
+                  workflow: {type: string}
+                  ref: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/build-inventory:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildInventory
+      summary: The build runner exchanges its one-time token for the sealed inventory (0.15.9985)
+      description: |
+        0.15.9985. No session: the one-time token is the proof. Single use, one platform,
+        30 minutes; a wrong, expired, reused or wrong-platform token is refused the same way.
+        Returns only that platform's build material (google-services.json and the Android
+        signing keystore, or the iOS certificate/profile) unsealed in the API process.
+        Audited connect_mobile_build_inventory.
+      x-db-path: mobile_build_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, platform]
+              properties:
+                token: {type: string, maxLength: 200}
+                platform: {type: string, enum: [android, ios]}
+      responses:
+        '200':
+          description: The platform build inventory.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/meeting-carry-over:
     get:
       tags: [settings]

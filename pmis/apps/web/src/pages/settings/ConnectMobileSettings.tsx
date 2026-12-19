@@ -10,9 +10,13 @@ import {
   generateConnectMobileSigningKey,
   importConnectMobileSigningKey,
   resolveConnectMobileSettings,
+  dispatchConnectMobileBuild,
+  setConnectMobileBuild,
   setConnectMobileGoogleServices,
   setConnectMobileIosSigning,
   setConnectMobilePushKey,
+  testConnectMobile,
+  useConnectMobileBuild,
   useConnectMobileFeatures,
   useConnectMobilePushKeys,
   useSaveConnectMobileFeatures,
@@ -870,6 +874,7 @@ export function ConnectMobileSettings() {
 
       {!ro && <PushKeysPanel settings={base} />}
       {!ro && <IosSigningPanel settings={base} />}
+      {!ro && <BuildPanel />}
       {base.release.android.keyGeneration.enabled && !ro && <SigningKeyGeneratePanel settings={base} />}
       <MobileReleaseCards settings={v} />
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('cmset.title')}
@@ -1182,6 +1187,14 @@ function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
       </div>
     </div>
   );
+  const [testResult, setTestResult] = useState('');
+  const runTest = (provider: 'apns' | 'fcm' | 'google_services' | 'android_signing') => {
+    void run(`test-${provider}`, async () => {
+      const r = await testConnectMobile(provider);
+      setTestResult(`${r.ok ? '✓' : '✗'} ${r.detail}`);
+      return r;
+    }, () => undefined);
+  };
   const gs = settings.notifications.googleServices;
   return (
     <fieldset className="space-y-3" data-testid="cmset-pushkeys">
@@ -1210,6 +1223,15 @@ function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
       {entry('google', googleServices, setGoogleServices, '.json,application/json',
         () => { if (guard(googleServices)) void run('google', () => setConnectMobileGoogleServices(googleServices.trim(), reason.trim()), () => setGoogleServices('')); },
         () => { if (guard('clear')) void run('google-clear', () => setConnectMobileGoogleServices('', reason.trim()), () => setGoogleServices('')); })}
+      <div className="flex flex-wrap gap-2">
+        {(['apns', 'fcm', 'google_services', 'android_signing'] as const).map((p) => (
+          <button key={p} type="button" className="btn" data-testid={`cmset-test-${p}`}
+            disabled={busy !== null} onClick={() => runTest(p)}>
+            {t('cmset.build.test')} {t(`cmset.build.test_${p}`)}
+          </button>
+        ))}
+      </div>
+      {testResult && <p className="text-sm" role="status" data-testid="cmset-test-result">{testResult}</p>}
       {error && <p className="text-sm" role="alert" data-testid="cmset-pushkeys-error">{error}</p>}
     </fieldset>
   );
@@ -1316,7 +1338,122 @@ function IosSigningPanel({ settings }: { settings: ConnectMobileSettings }) {
           </button>
         </div>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="cmset-test-ios_signing" disabled={busy !== null}
+          onClick={() => void run('test-ios', async () => {
+            const r = await testConnectMobile('ios_signing');
+            setError(r.ok ? null : r.detail);
+            return r;
+          }, () => undefined)}>
+          {t('cmset.build.test')} {t('cmset.build.test_ios_signing')}
+        </button>
+      </div>
       {error && <p className="text-sm" role="alert" data-testid="cmset-iossign-error">{error}</p>}
+    </fieldset>
+  );
+}
+
+
+/**
+ * Release build from the sealed inventory: the admin enters the build
+ * repository, the public server address and a write-only token once here
+ * (stored sealed), enables it, tests it, and presses Build. The server
+ * dispatches the workflow with a one-time token; the runner exchanges it
+ * once for google-services.json and the signing material entered above.
+ * Nothing is sealed by hand outside the system. Off by default; clearing
+ * the token or switching off stops later builds.
+ */
+function BuildPanel() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const state = useConnectMobileBuild();
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [token, setToken] = useState('');
+  const [result, setResult] = useState('');
+  const { reason, setReason, busy, error, setError, guard, run } = useSealedEntryPanel(
+    'cmset.build.success', 'cmset.build.reason_required',
+    () => void qc.invalidateQueries({ queryKey: ['connect-mobile-build'] }));
+  if (!state.data) return null;
+  const cur = state.data;
+  const v = draft ?? {
+    owner: cur.owner, repo: cur.repo, ref: cur.ref, serverUrl: cur.server_url,
+    androidWorkflow: cur.android_workflow, iosWorkflow: cur.ios_workflow,
+  };
+  const on = enabled ?? cur.enabled;
+  const field = (key: string, label: string) => (
+    <label className="block text-sm">
+      <span className="font-semibold">{label}</span>
+      <input type="text" dir="ltr" className="input ms-2 w-72 max-w-full" data-testid={`cmset-build-${key}`}
+        disabled={busy !== null} value={v[key] ?? ''}
+        onChange={(e) => setDraft({ ...v, [key]: e.target.value })} />
+    </label>
+  );
+  const save = (clearToken: boolean) => {
+    if (!guard()) return;
+    void run('build-save', () => setConnectMobileBuild({
+      enabled: on, owner: v.owner ?? '', repo: v.repo ?? '', ref: v.ref ?? 'main',
+      serverUrl: v.serverUrl ?? '', androidWorkflow: v.androidWorkflow ?? '',
+      iosWorkflow: v.iosWorkflow ?? '',
+      token: clearToken ? null : token.trim() ? token.trim() : undefined, reason: reason.trim(),
+    }), () => { setToken(''); setDraft(null); setEnabled(null); });
+  };
+  return (
+    <fieldset className="space-y-3" data-testid="cmset-build">
+      <legend className="font-bold">{t('cmset.build.title')}</legend>
+      <p className="text-sm text-mute">{t('cmset.build.note')}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="cmset-build-enabled" checked={on} disabled={busy !== null}
+          onChange={(e) => setEnabled(e.target.checked)} />
+        <span className="font-semibold">{t('cmset.build.enabled')}</span>
+      </label>
+      <div className="grid gap-2 md:grid-cols-2">
+        {field('owner', t('cmset.build.owner'))}
+        {field('repo', t('cmset.build.repo'))}
+        {field('ref', t('cmset.build.ref'))}
+        {field('serverUrl', t('cmset.build.server_url'))}
+        {field('androidWorkflow', t('cmset.build.android_workflow'))}
+        {field('iosWorkflow', t('cmset.build.ios_workflow'))}
+      </div>
+      <p className="text-sm" data-testid="cmset-build-token-state">
+        <span className="font-semibold">{t('cmset.build.token')}:</span>{' '}
+        {t(cur.token_configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no')}
+      </p>
+      <label className="block text-sm">
+        <span className="font-semibold">{t('cmset.build.token')}</span>
+        <input type="password" dir="ltr" className="input ms-2 w-72 max-w-full" data-testid="cmset-build-token"
+          autoComplete="off" disabled={busy !== null} value={token} onChange={(e) => setToken(e.target.value)} />
+      </label>
+      <label className="block text-sm">
+        <span className="font-semibold">{t('cmset.build.reason')}</span>
+        <input type="text" className="input ms-2 w-72 max-w-full" data-testid="cmset-build-reason"
+          disabled={busy !== null} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-accent" data-testid="cmset-build-save"
+          disabled={busy !== null} onClick={() => save(false)}>{t('cmset.pushkeys.save')}</button>
+        <button type="button" className="btn" data-testid="cmset-build-token-clear"
+          disabled={busy !== null} onClick={() => save(true)}>{t('cmset.pushkeys.clear')}</button>
+        <button type="button" className="btn" data-testid="cmset-test-build" disabled={busy !== null}
+          onClick={() => void run('test-build', async () => {
+            const r = await testConnectMobile('build');
+            setResult(`${r.ok ? '✓' : '✗'} ${r.detail}`);
+            return r;
+          }, () => undefined)}>{t('cmset.build.test')} {t('cmset.build.test_build')}</button>
+        {(['android', 'ios'] as const).map((p) => (
+          <button key={p} type="button" className="btn btn-accent" data-testid={`cmset-build-dispatch-${p}`}
+            disabled={busy !== null || !cur.enabled}
+            onClick={() => { if (guard()) void run(`dispatch-${p}`, async () => {
+              const r = await dispatchConnectMobileBuild(p, reason.trim());
+              setResult(t('cmset.build.dispatched', { platform: p }));
+              return r;
+            }, () => undefined); }}>
+            {t(`cmset.build.build_${p}`)}
+          </button>
+        ))}
+      </div>
+      {result && <p className="text-sm" role="status" data-testid="cmset-build-result">{result}</p>}
+      {error && <p className="text-sm" role="alert" data-testid="cmset-build-error">{error}</p>}
     </fieldset>
   );
 }

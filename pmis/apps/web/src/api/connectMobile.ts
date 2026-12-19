@@ -978,3 +978,42 @@ export function setConnectMobileIosSigning(
     },
   });
 }
+
+/** One activation test result: ok plus a plain detail; never a secret. */
+interface ConnectMobileTestResult { provider: string; ok: boolean; detail: string; checked_at: string }
+
+export function testConnectMobile(
+  provider: 'apns' | 'fcm' | 'google_services' | 'ios_signing' | 'android_signing' | 'build',
+): Promise<ConnectMobileTestResult> {
+  return api.post<ConnectMobileTestResult>('/settings/connect-mobile-test', { body: { provider } });
+}
+
+interface ConnectMobileBuildConfig {
+  enabled: boolean; owner: string; repo: string; ref: string; server_url: string;
+  android_workflow: string; ios_workflow: string; token_configured: boolean; can_edit?: boolean;
+}
+
+export const useConnectMobileBuild = () =>
+  useQuery({
+    queryKey: ['connect-mobile-build'],
+    queryFn: () => api.get<ConnectMobileBuildConfig>('/settings/connect-mobile-build'),
+  });
+
+export function setConnectMobileBuild(input: {
+  enabled: boolean; owner: string; repo: string; ref: string; serverUrl: string;
+  androidWorkflow: string; iosWorkflow: string; token?: string | null; reason: string;
+}): Promise<ConnectMobileBuildConfig> {
+  return api.put<ConnectMobileBuildConfig>('/settings/connect-mobile-build', {
+    body: {
+      enabled: input.enabled, owner: input.owner, repo: input.repo, ref: input.ref,
+      server_url: input.serverUrl, android_workflow: input.androidWorkflow,
+      ios_workflow: input.iosWorkflow, token: input.token, reason: input.reason,
+    },
+  });
+}
+
+export function dispatchConnectMobileBuild(
+  platform: 'android' | 'ios', reason: string,
+): Promise<{ platform: string; dispatched: boolean; workflow: string; ref: string }> {
+  return api.post('/settings/connect-mobile-build/dispatch', { body: { platform, reason } });
+}

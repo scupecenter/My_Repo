@@ -18,6 +18,10 @@ on:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
+      build_token:
+        description: 'One-time build token from Settings > Connect > Mobile (sealed inventory exchange)'
+        required: false
+        type: string
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -80,13 +84,40 @@ jobs:
         working-directory: pmis/apps/web/ios/App
         run: pod install
 
+
+      - name: Fetch the sealed inventory (one-time build token from the system settings)
+        if: ${{ inputs.build_token != '' }}
+        env:
+          BUILD_TOKEN: ${{ inputs.build_token }}
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: |
+          test -n "$INPUT_SERVER_URL" || { echo "sealed inventory: server_url is required with build_token"; exit 1; }
+          curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-inventory" \
+            -H 'content-type: application/json' \
+            --data "{\"token\":\"$BUILD_TOKEN\",\"platform\":\"ios\"}" > "$RUNNER_TEMP/inventory.json"
+          python3 - <<'PYEOF'
+          import json, os
+          inv = json.load(open(os.environ["RUNNER_TEMP"] + "/inventory.json"))
+          env = open(os.environ["GITHUB_ENV"], "a")
+          for k, src in [("CONNECT_IOS_CERT_BASE64", "ios_certificate_base64"),
+                         ("CONNECT_IOS_CERT_PASSWORD", "ios_certificate_password"),
+                         ("CONNECT_IOS_PROFILE_BASE64", "ios_profile_base64"),
+                         ("CONNECT_IOS_TEAM_ID", "ios_team_id")]:
+              v = inv.get(src) or ""
+              if v:
+                  print(f"::add-mask::{v}")
+                  env.write(f"{k}={v}\n")
+          print("iOS signing: certificate/profile injected from the sealed inventory" if inv.get("ios_certificate_base64") else "iOS signing: no certificate in the sealed inventory, unsigned test build")
+          PYEOF
+          rm -f "$RUNNER_TEMP/inventory.json"
+
       - name: Build iOS app (signed when the admin signing secrets are sealed, unsigned test build otherwise)
         working-directory: pmis/apps/web/ios/App
         env:
-          CONNECT_IOS_CERT_BASE64: ${{ secrets.CONNECT_IOS_CERT_BASE64 }}
-          CONNECT_IOS_CERT_PASSWORD: ${{ secrets.CONNECT_IOS_CERT_PASSWORD }}
-          CONNECT_IOS_PROFILE_BASE64: ${{ secrets.CONNECT_IOS_PROFILE_BASE64 }}
-          CONNECT_IOS_TEAM_ID: ${{ secrets.CONNECT_IOS_TEAM_ID }}
+          CONNECT_IOS_CERT_BASE64: ${{ secrets.CONNECT_IOS_CERT_BASE64 || env.CONNECT_IOS_CERT_BASE64 }}
+          CONNECT_IOS_CERT_PASSWORD: ${{ secrets.CONNECT_IOS_CERT_PASSWORD || env.CONNECT_IOS_CERT_PASSWORD }}
+          CONNECT_IOS_PROFILE_BASE64: ${{ secrets.CONNECT_IOS_PROFILE_BASE64 || env.CONNECT_IOS_PROFILE_BASE64 }}
+          CONNECT_IOS_TEAM_ID: ${{ secrets.CONNECT_IOS_TEAM_ID || env.CONNECT_IOS_TEAM_ID }}
         run: |
           if [ -n "$CONNECT_IOS_CERT_BASE64" ] && [ -n "$CONNECT_IOS_PROFILE_BASE64" ]; then
             echo "iOS release signing: admin certificate and profile present, building signed"

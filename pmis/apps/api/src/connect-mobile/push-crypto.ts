@@ -18,7 +18,7 @@ function sealingKey(totpEncKey: string): Buffer {
 }
 
 /** Seals one provider key for storage. The provider name is authenticated data, so a sealed APNs key cannot be replayed as the FCM key. */
-export function sealPushKey(totpEncKey: string, provider: 'apns' | 'fcm' | 'google_services' | 'ios_certificate' | 'ios_profile', plain: string): string {
+export function sealPushKey(totpEncKey: string, provider: 'apns' | 'fcm' | 'google_services' | 'ios_certificate' | 'ios_profile' | 'github_token', plain: string): string {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', sealingKey(totpEncKey), iv);
   c.setAAD(Buffer.from(`connect-mobile:${provider}`));
@@ -26,7 +26,7 @@ export function sealPushKey(totpEncKey: string, provider: 'apns' | 'fcm' | 'goog
   return `v1:${Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64url')}`;
 }
 
-export function openPushKey(totpEncKey: string, provider: 'apns' | 'fcm' | 'google_services' | 'ios_certificate' | 'ios_profile', sealed: string): string {
+export function openPushKey(totpEncKey: string, provider: 'apns' | 'fcm' | 'google_services' | 'ios_certificate' | 'ios_profile' | 'github_token', sealed: string): string {
   if (!sealed.startsWith('v1:')) throw new Error('unknown sealed push key envelope');
   const raw = Buffer.from(sealed.slice(3), 'base64url');
   if (raw.length < 12 + 16 + 1) throw new Error('short sealed push key envelope');

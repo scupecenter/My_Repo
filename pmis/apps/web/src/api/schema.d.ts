@@ -19970,6 +19970,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/connect-mobile-test": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Test one entered Connect Mobile item against its real service (0.15.9985) */
+        post: operations["testConnectMobile"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-build": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        /** The Connect Mobile release-build configuration (0.15.9985) */
+        get: operations["getConnectMobileBuild"];
+        /** Enter the Connect Mobile release-build configuration and token (0.15.9985) */
+        put: operations["setConnectMobileBuild"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-build/dispatch": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Start a Connect Mobile release build from the sealed inventory (0.15.9985) */
+        post: operations["dispatchConnectMobileBuild"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/build-inventory": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** The build runner exchanges its one-time token for the sealed inventory (0.15.9985) */
+        post: operations["connectMobileBuildInventory"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -106636,6 +106665,50 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testConnectMobile: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { provider: "apns" | "fcm" | "google_services" | "ios_signing" | "android_signing" | "build" } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { provider: string; ok: boolean; detail: string; checked_at: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"]; 428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { enabled: boolean; owner: string; repo: string; ref: string; server_url: string; android_workflow: string; ios_workflow: string; token_configured: boolean; can_edit?: boolean } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { enabled: boolean; owner: string; repo: string; ref: string; server_url: string; android_workflow: string; ios_workflow: string; token?: string | null; reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"]; 428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    dispatchConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { platform: "android" | "ios"; reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { platform: string; dispatched: boolean; workflow: string; ref: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    connectMobileBuildInventory: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { token: string; platform: "android" | "ios" } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
         };
     };
     getMeetingCarryOver: {
