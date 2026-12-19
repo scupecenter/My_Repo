@@ -28,7 +28,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/dashboards/templates/{key}
+    "/pmo/dashboards/templates/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview one PMO dashboard template
+         * @description Preview one PMO dashboard template (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["previewPmoDashboardTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/dashboards": {
         parameters: {
             query?: never;
@@ -161,7 +180,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/dashboards/{key}
+    "/pmo/dashboards/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one PMO board with the shared cross-filter
+         * @description Read one PMO board with the shared cross-filter (PMO dashboard, display-only live readings; work happens in the Assignment, Financial and Car hubs).
+         */
+        get: operations["readPmoDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/dashboards/hubs": {
         parameters: {
             query?: never;
@@ -206,6 +244,9 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+}
+export type webhooks = Record<string, never>;
+export interface components {
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -42687,7 +42728,9 @@ export interface components {
             requests: {
                 [key: string]: unknown;
             };
-        }
+        } & {
+            [key: string]: unknown;
+        };
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -72982,6 +73025,10 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
         };
     };
+}
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};
     listPmoConnectors: {
         parameters: {
             query?: never;
