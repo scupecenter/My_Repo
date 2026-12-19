@@ -610,6 +610,12 @@ export class ExternalIntegrationsService {
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
     const s = await this.setting(system);
+    // Disabled means no outbound send, even though the sealed secret is kept for re-enabling:
+    // refuse before any outbound event is created, so nothing is recorded or sent and the
+    // secret never leaves the server. Shared by Jira and ERP (syncKind admits only those two).
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. A System Admin enables it in Settings first.' });
+    }
     // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
     // Jira status before anything is stored or sent; unmapped values pass through unchanged.
     const storedPayload: Json = { ...b.payload };

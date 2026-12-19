@@ -292,6 +292,56 @@ describe('jira sync (9625)', () => {
     expect((await api.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(422);
   });
 
+  it('push after disabling Jira or ERP is refused 403 before any outbound event, secret kept but not leaked', async () => {
+    const { api } = await adminApi(app, db);
+    const outboundFor = async (linkId: string) => Number((await db.query(
+      `SELECT count(*)::int AS n FROM sync_events WHERE link_id = $1 AND direction = 'outbound'`,
+      [linkId])).rows[0].n);
+    const settingRow = async (kind: string) => {
+      const list = await api.call('get', '/settings/integrations/external');
+      return (list.body.items as Record<string, unknown>[]).find((i) => i.kind === kind);
+    };
+
+    // Jira: enable with a sealed secret, link, then disable keeping config and secret.
+    await putJira(api, jiraConfig());
+    const jiraLink = await api.call('post', '/settings/integrations/external/jira/sync/links', {
+      entity_type: 'task', local_id: `task-${TAG}-off`, external_id: `10005-${TAG}`,
+      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
+    });
+    expect(jiraLink.status).toBe(201);
+    expect((await api.call('put', '/settings/integrations/external/jira',
+      { enabled: false, config: jiraConfig(), reason })).status).toBe(200);
+    expect((await settingRow('jira'))?.enabled).toBe(false);
+    expect((await settingRow('jira'))?.has_secret).toBe(true);
+    const jiraBefore = await outboundFor(jiraLink.body.id as string);
+    const jiraPush = await api.call('post',
+      `/settings/integrations/external/jira/sync/links/${jiraLink.body.id}/push`,
+      { payload: { status: 'done' }, reason });
+    expect(jiraPush.status).toBe(403);
+    expect(JSON.stringify(jiraPush.body)).not.toContain(SECRET);
+    expect(await outboundFor(jiraLink.body.id as string)).toBe(jiraBefore);
+
+    // ERP shares the same pushLink path: same refusal, no outbound event, no secret leak.
+    const erpConfig = { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ' };
+    expect((await api.call('put', '/settings/integrations/external/erp',
+      { enabled: true, config: erpConfig, secret: SECRET, reason })).status).toBe(200);
+    const erpLink = await api.call('post', '/settings/integrations/external/erp/sync/links', {
+      entity_type: 'invoice', local_id: `inv-${TAG}-off`, external_id: `erp-${TAG}-off`, reason,
+    });
+    expect(erpLink.status).toBe(201);
+    expect((await api.call('put', '/settings/integrations/external/erp',
+      { enabled: false, config: erpConfig, reason })).status).toBe(200);
+    expect((await settingRow('erp'))?.enabled).toBe(false);
+    expect((await settingRow('erp'))?.has_secret).toBe(true);
+    const erpBefore = await outboundFor(erpLink.body.id as string);
+    const erpPush = await api.call('post',
+      `/settings/integrations/external/erp/sync/links/${erpLink.body.id}/push`,
+      { payload: { amount: 10 }, reason });
+    expect(erpPush.status).toBe(403);
+    expect(JSON.stringify(erpPush.body)).not.toContain(SECRET);
+    expect(await outboundFor(erpLink.body.id as string)).toBe(erpBefore);
+  });
+
   it('a viewer cannot run a sync or read the runs', async () => {
     const u = await makeUser(db, { assigned: false });
     await grantProfile(db, u.id, [['sites', 'view']]);
