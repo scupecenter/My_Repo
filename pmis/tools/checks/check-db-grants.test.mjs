@@ -95,3 +95,21 @@ test('rule 5: function, schema and sequence REVOKEs and comments are not checked
   const r = run(T5, '-- REVOKE ALL ON secret_t FROM pmis_app;\nREVOKE ALL ON FUNCTION f() FROM pmis_app;\nREVOKE ALL ON SCHEMA public FROM pmis_app;\nREVOKE ALL ON SEQUENCE s FROM pmis_app;\nREVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
   assert.equal(r.code, 0, r.out);
 });
+
+// Rule 2 door patch (9998): a migration that patches bodies in place lists the names it put a caller check on.
+const UNGUARDED = `CREATE FUNCTION w_unguarded(p int) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN UPDATE plain_t SET id = p; END $$;
+`;
+test('rule 2: a door-patch migration listing the function clears the finding', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED, '0003_door': '-- definer-door-patch: w_unguarded\nDO $$ BEGIN END $$;\n' }, '');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /function:w_unguarded/);
+});
+test('rule 2: without the door patch the unguarded writer is a warning finding', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED }, '');
+  assert.match(r.out, /function:w_unguarded/);
+});
+test('rule 2: a redefinition after the door patch without a check flags it again', () => {
+  const r = run({ ...CREATE, '0002_w': UNGUARDED, '0003_door': '-- definer-door-patch: w_unguarded\nDO $$ BEGIN END $$;\n', '0004_w2': UNGUARDED }, '');
+  assert.match(r.out, /function:w_unguarded/);
+});
