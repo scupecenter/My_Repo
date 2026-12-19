@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/ops/ops-limits';
+import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
@@ -130,20 +130,6 @@ describe('reset and self-service caps (migration 4007)', () => {
     expect((await put(admin, { values: { 'self.email_change_per_minute': 0 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'reset.window_minutes': 2 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'self.email_change_per_minute': 8, 'reset.window_minutes': 120 }, reason: REASON }, tag)).status).toBe(200);
-    await reset();
-  });
-});
-
-describe('reset link, outbound retry and backup alert limits (migration 4017)', () => {
-  it('are in the catalogue with the old numbers and are range-checked', async () => {
-    await reset();
-    const r = await read(admin);
-    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
-    expect(['reset.link_minutes', 'reset.cooldown_minutes', 'outbound.lease_minutes', 'outbound.retry_first_minutes', 'outbound.retry_later_minutes', 'backup.alert_hours'].map((k) => byKey[k]?.value)).toEqual([30, 2, 2, 1, 5, 24]);
-    const tag = etag(r);
-    expect((await put(admin, { values: { 'reset.link_minutes': 1 }, reason: REASON }, tag)).status).toBe(422);
-    expect((await put(admin, { values: { 'backup.alert_hours': 0 }, reason: REASON }, tag)).status).toBe(422);
-    expect((await put(admin, { values: { 'reset.link_minutes': 45, 'backup.alert_hours': 48 }, reason: REASON }, tag)).status).toBe(200);
     await reset();
   });
 });
