@@ -37,6 +37,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # the runner proves itself to the system with a GitHub OIDC token
 
 concurrency:
   group: mobile-android-${{ github.ref }}
@@ -88,16 +89,26 @@ jobs:
           npx cap sync android
 
 
-      - name: Fetch the sealed inventory (one-time build token from the system settings)
+      - name: Fetch the sealed inventory (one-time build token plus this runner's OIDC identity)
         if: ${{ inputs.build_token != '' }}
         env:
           BUILD_TOKEN: ${{ inputs.build_token }}
           INPUT_SERVER_URL: ${{ inputs.server_url }}
         run: |
           test -n "$INPUT_SERVER_URL" || { echo "sealed inventory: server_url is required with build_token"; exit 1; }
+          # The one-time token travels as a visible dispatch input, so it is never sufficient
+          # alone: this runner also proves itself with a GitHub OIDC token for the system's
+          # audience, matched server-side against the entered repository/workflow/ref/run.
+          OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sham-connect-mobile-build" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          echo "::add-mask::$OIDC_TOKEN"
+          export OIDC_TOKEN
+          python3 -c 'import json,os; json.dump({"token":os.environ["BUILD_TOKEN"],"platform":"android","oidc_token":os.environ["OIDC_TOKEN"]}, open(os.environ["RUNNER_TEMP"]+"/exchange.json","w"))'
           curl -fsS -X POST "$INPUT_SERVER_URL/api/v1/connect-mobile/build-inventory" \
             -H 'content-type: application/json' \
-            --data "{\"token\":\"$BUILD_TOKEN\",\"platform\":\"android\"}" > "$RUNNER_TEMP/inventory.json"
+            --data @"$RUNNER_TEMP/exchange.json" > "$RUNNER_TEMP/inventory.json"
+          rm -f "$RUNNER_TEMP/exchange.json"
           python3 - <<'PYEOF'
           import json, os
           inv = json.load(open(os.environ["RUNNER_TEMP"] + "/inventory.json"))
@@ -105,7 +116,7 @@ jobs:
           if inv.get("google_services_json"):
               open("pmis/apps/web/android/app/google-services.json", "w").write(inv["google_services_json"])
               print("FCM: google-services.json injected from the sealed inventory")
-          if inv.get("android_keystore_base64"):
+          if inv.get("android_signing_enabled") and inv.get("android_keystore_base64"):
               import base64
               path = os.environ["RUNNER_TEMP"] + "/connect-release.keystore"
               open(path, "wb").write(base64.b64decode(inv["android_keystore_base64"]))
