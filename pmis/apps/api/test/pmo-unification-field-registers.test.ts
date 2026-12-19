@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12620 (Master decision 397): field registers and forms is one central PMO register, two perspectives,
+/** Migration 9491 (Master decision 397): field registers and forms is one central PMO register, two perspectives,
  * mandatory project/plan/request/responsible/due linkage, no second register and no per-project copy. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification field registers and forms (12620)', () => {
+describe('PMO unification field registers and forms (9491)', () => {
   it('carries the mandatory linkage columns on the one central table(s)', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables

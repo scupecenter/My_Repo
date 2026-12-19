@@ -3,7 +3,10 @@
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
 -- (site, state and audit trail already ride the existing tables). Additive only.
--- Mirror: pmis/db/sql/12620_pmo_unification_field_registers.sql (byte-identical).
+-- Mirror: pmis/db/sql/9491_pmo_unification_field_registers.sql (byte-identical).
+-- Renumbered 12620 -> 9491 (2026-12-19, migchain coordination): migration order is lexicographic, so 12620
+-- replayed before 1496_field_forms creates field_form_submissions and the guard below silently skipped the
+-- linkage columns on a fresh database. 9491 sorts after 1496 (and 9432/9487/9490), before 9496/9506/9979.
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
