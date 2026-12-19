@@ -27872,7 +27872,8 @@ paths:
       operationId: connectMobileBuildInventory
       summary: The build runner exchanges its one-time token for the sealed inventory (0.15.9985)
       description: |
-        0.15.9985. No session: the one-time token is the proof. Single use, one platform,
+        0.15.9985. No session: the one-time token plus the runner's GitHub OIDC identity are the proof.
+        Single use, one platform,
         30 minutes; a wrong, expired, reused or wrong-platform token is refused the same way.
         Returns only that platform's build material (google-services.json and the Android
         signing keystore, or the iOS certificate/profile) unsealed in the API process.
@@ -27885,10 +27886,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [token, platform]
+              required: [token, platform, oidc_token]
               properties:
                 token: {type: string, maxLength: 200}
                 platform: {type: string, enum: [android, ios]}
+                oidc_token: {type: string, minLength: 20, maxLength: 10000}
       responses:
         '200':
           description: The platform build inventory.
