@@ -17349,6 +17349,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/discover-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the saved provider's own models (admin, step-up)
+         * @description 0.15.12411. An admin of `ai` edit with step-up. Asks the saved provider (local or external) for its model list when it offers one; names only, saving stays the guarded configuration door. The external lock applies: nothing leaves the network while `external_allowed` is off.
+         */
+        post: operations["discoverAiModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/embeddings-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the independent embeddings key (write-only, encrypted at rest) (0.15.12411)
+         * @description One sealed embeddings key per provider (local or external) for the separate embeddings endpoint. Encrypted before it is stored, never returned, sent only to the embeddings endpoint. Reason and step-up, audited without the value.
+         */
+        put: operations["putAiEmbeddingsKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/embeddings-key/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the independent embeddings key (0.15.12411)
+         * @description Deletes the sealed embeddings key of one provider; the provider key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+         */
+        post: operations["clearAiEmbeddingsKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/embeddings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test one saved provider embeddings connection (0.15.12411)
+         * @description Admin and step-up. One fixed short input with no workspace data, through the same endpoint rules, external lock and key-source rule as a real embeddings call. Reports the key source actually used and the vector dimensions; writes no ai_calls row.
+         */
+        post: operations["testAiEmbeddings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/analytics": {
         parameters: {
             query?: never;
@@ -47070,6 +47150,10 @@ export interface components {
             /** @description Empty or one of models; the model a call uses (else the first of the list). */
             default_model: string;
             timeout_ms: number;
+            /** @description Separate embeddings endpoint (0.15.12411), e.g. Voyage AI beside Anthropic; empty = embeddings go to the provider endpoint. */
+            embeddings_endpoint_url?: string;
+            /** @description Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin. */
+            embeddings_key_fallback?: boolean;
         };
         AiConfig: {
             /**
@@ -47379,6 +47463,18 @@ export interface components {
             has_key?: {
                 local?: boolean;
                 external?: boolean;
+            };
+            /** @description A dedicated embeddings key is sealed per provider (0.15.12411). */
+            has_embeddings_key?: {
+                local?: boolean;
+                external?: boolean;
+            };
+            /** @description Where each provider embeddings key comes from (0.15.12411). */
+            embeddings_key_source?: {
+                /** @enum {string} */
+                local?: "dedicated" | "provider_fallback" | "provider" | "none";
+                /** @enum {string} */
+                external?: "dedicated" | "provider_fallback" | "provider" | "none";
             };
             usage?: {
                 today?: number;
@@ -102008,6 +102104,141 @@ export interface operations {
                         /** @enum {string} */
                         style: "openai_compatible" | "anthropic" | "azure_openai";
                         model: string;
+                        ms: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    discoverAiModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                };
+            };
+        };
+        responses: {
+            /** @description The discovered model names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiEmbeddingsKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearAiEmbeddingsKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAiEmbeddings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                };
+            };
+        };
+        responses: {
+            /** @description Embeddings OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        model: string;
+                        /** @enum {string} */
+                        source: "dedicated" | "provider_fallback" | "provider" | "none";
+                        dimensions: number;
                         ms: number;
                     };
                 };
