@@ -375,3 +375,9 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 9637 | storage_driver_settings | #3898 (storage driver change requests integrated from #3899: governed switch record, Settings stays the only S3 source; no keys in requests) |
+| 12243 | file_storage_download_retention | #3898 (signed download links, retention/auto-delete settings and screen, integrated from #3899) |
+| 12322 | storage_s3_settings | #3898 (storage S3 settings on the Backup screen: sealed secret, connection test, activation without server environment) |
+| 12422 | backup_activation | #3898 (backup activation on the Backup screen: destination, schedule, retention, restore drill) |
+| 12430 | archive_retention | #3898 (unified archiving/retention policies on the Backup screen: notifications, mail, audit; legal hold, dry run, archive-before-delete) |
+| 12431 | archive_scheduled_run | #3898 (scheduled system outlet for the 12430 archiving policies inside the existing backup scheduler tick; per-policy schedule_enabled and schedule_hour) |

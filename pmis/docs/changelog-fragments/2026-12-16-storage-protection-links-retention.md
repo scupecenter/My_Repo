@@ -1,0 +1,5 @@
+# Storage protection: signed download links, retention and auto-delete (file protection item 9)
+
+- Stored objects already use random keys (`newObjectKey`, never derived from a user name) in encrypted, non-executable storage (local files 0600 in 0700 directories, S3 objects as octet-stream). Start-up now refuses a `STORAGE_DIR` inside a web root (`dist`/`public`/`www`/`htdocs`), so stored files can never be served or run by the web server.
+- Short signed download links: `POST /files/:id/download-link` (download right required) mints an HMAC-SHA256 token binding file id, expiry and a recorded nonce; `GET /files/download?token=` redeems it with attachment + nosniff + no-store headers. Lifetime (default 15 minutes) and one-time use are settings.
+- Retention/auto-delete settings (`storage.protection`, Settings > Documents > Storage): off by default; when enabled with a retention period, the nightly storage purge also deletes unreferenced orphans, quarantined infected objects and stale pending scans older than the period. Referenced files and legal holds are never deleted by age.

@@ -13,6 +13,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
+import { effectiveStorage, s3Fingerprint, settingsS3 } from './storage-runtime';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -99,14 +100,14 @@ export class S3Storage implements ObjectStorage {
   }
   async put(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async putFile(key: string, path: string, size: number): Promise<void> {
     await this.putStream(key, createReadStream(path), size);
   }
   async putStream(key: string, body: Readable, size: number): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async get(key: string): Promise<Readable> {
     checkKey(key);
@@ -117,6 +118,57 @@ export class S3Storage implements ObjectStorage {
   async remove(key: string): Promise<void> {
     checkKey(key);
     await this.client.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
+  }
+}
+
+
+/**
+ * The live driver (direct activation): Settings S3/MinIO is the only S3 source while enabled
+ * and complete, otherwise local disk - re-read on every operation, so activation, deactivation
+ * and wipe in Settings take effect with no restart and no server-environment edit. The server
+ * environment never activates S3. Reads fall back across the settings store and local disk so
+ * objects written before a switch stay readable; remove clears both stores.
+ */
+export class DynamicStorage implements ObjectStorage {
+  private readonly local: LocalStorage;
+  private s3Cache: { fingerprint: string; store: S3Storage } | null = null;
+  constructor(private readonly env: AppConfig['storage']) { this.local = new LocalStorage(env.localDir); }
+  private s3(cfg: NonNullable<AppConfig['storage']['s3']>): S3Storage {
+    const fingerprint = s3Fingerprint(cfg);
+    if (!this.s3Cache || this.s3Cache.fingerprint !== fingerprint) this.s3Cache = { fingerprint, store: new S3Storage(cfg) };
+    return this.s3Cache.store;
+  }
+  private stores(): ObjectStorage[] {
+    const eff = effectiveStorage();
+    // De-duplicate by configuration identity, not object identity: the effective
+    // and settings halves describe the same bucket, and reading or removing
+    // through it twice only multiplies failures and latency.
+    const seen = new Set<string>();
+    const ordered: ObjectStorage[] = [];
+    for (const cfg of [eff.s3, settingsS3()]) {
+      if (!cfg) continue;
+      const fingerprint = s3Fingerprint(cfg);
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      ordered.push(this.s3(cfg));
+    }
+    ordered.push(this.local);
+    return ordered;
+  }
+  get driver(): 's3' | 'local' { return effectiveStorage().driver; }
+  async put(key: string, body: Buffer): Promise<void> { return this.stores()[0]!.put(key, body); }
+  async putFile(key: string, path: string, size: number): Promise<void> { return this.stores()[0]!.putFile(key, path, size); }
+  async putStream(key: string, body: Readable, size: number, replace?: boolean): Promise<void> {
+    return this.stores()[0]!.putStream(key, body, size, replace);
+  }
+  async get(key: string): Promise<Readable> {
+    let last: unknown;
+    for (const store of this.stores()) { try { return await store.get(key); } catch (e) { last = e; } }
+    throw last instanceof Error ? last : new Error('object not found in any configured store');
+  }
+  async remove(key: string): Promise<void> {
+    const results = await Promise.allSettled(this.stores().map((store) => store.remove(key)));
+    if (results.every((r) => r.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
   }
 }
 
@@ -158,6 +210,12 @@ export interface MetaStore {
   malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void>;
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
+  /**
+   * Keys the retention purge may delete (file protection item 9, migration 12243): envelopes older than
+   * the retention period that no record references. The SQL selector never returns a referenced object
+   * or one under legal hold.
+   */
+  retentionCandidates?(retentionDays: number, limit: number): Promise<string[]>;
 }
 
 /** What the storage layer tells the System Log and the security alerts. */
@@ -220,6 +278,11 @@ export class DbMetaStore implements MetaStore {
   }
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
+  }
+  async retentionCandidates(retentionDays: number, limit: number): Promise<string[]> {
+    const rows = await this.db.client.$queryRaw<{ storage_retention_candidates: string }[]>(
+      Prisma.sql`SELECT storage_retention_candidates(${retentionDays}::int, ${limit}::int)`);
+    return rows.map((r) => r.storage_retention_candidates);
   }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();
@@ -523,9 +586,10 @@ export class StorageService {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.store = new ProtectedStorage(new DynamicStorage(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
   }
 }
+
 

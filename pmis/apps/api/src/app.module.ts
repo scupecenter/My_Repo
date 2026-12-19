@@ -494,6 +494,15 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { BackupSettingsController } from './settings/backup-settings.controller';
+import { BackupSettingsService } from './settings/backup-settings.service';
+import { BackupActivationService } from './settings/backup-activation.service';
+import { RestoreDrillGuard } from './settings/restore-drill.guard';
+import { StorageSettingsController, StorageSettingsService } from './settings/storage-settings.service';
+import { StorageDriverController } from './settings/storage-driver.controller';
+import { StorageDriverService } from './settings/storage-driver.service';
+import { StorageProtectionController } from './settings/storage-protection.controller';
+import { StorageProtectionSettingsService } from './settings/storage-protection-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -600,6 +609,7 @@ GuestAccessController,
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
+      BackupSettingsController, StorageSettingsController, StorageDriverController, StorageProtectionController, // activation: backup + storage settings, driver change requests, download-link/retention protection (own line)
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14Controller, // business case/economics/PIR (11624)
@@ -721,6 +731,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      BackupSettingsService, BackupActivationService, RestoreDrillGuard, StorageSettingsService, StorageDriverService, StorageProtectionSettingsService, // activation: backup + storage (own line)
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
@@ -775,3 +786,4 @@ GuestAccessService, PmoAllocationService, HealthChecks,
   class AppModule {}
   return AppModule;
 }
+

@@ -123,6 +123,8 @@ import { PmoBaselineSettings } from './PmoBaselineSettings';
 import { PmoRiskSettings } from './PmoRiskSettings';
 import { EnginesSettings } from './EnginesSettings';
 import { SalesReadinessSettings } from './SalesReadinessSettings';
+import { BackupSettings } from './BackupSettings';
+import { StorageDriverSettings } from './StorageDriverSettings';
 import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
@@ -593,6 +595,7 @@ export function SettingsRoutes() {
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="legal-holds" element={<LegalHoldsSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />
+          <Route path="storage" element={<StorageDriverSettings />} />
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
@@ -623,6 +626,7 @@ export function SettingsRoutes() {
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="sales" element={<SalesReadinessSettings />} />
+          <Route path="backup" element={<BackupSettings />} />
           <Route path="pmo-path" element={<PmoPathSettings />} />
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
@@ -669,3 +673,4 @@ export function SettingsRoutes() {
     </Routes>
   );
 }
+

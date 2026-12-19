@@ -16,12 +16,32 @@ backup runs recorded for this installation: what kind (full or incremental), whe
 size and its SHA-256 checksum, and whether it succeeded. Record a run there after the server
 scripts run, with a reason.
 
+A backup can also be activated from Settings > Data > Backup itself (destination on local disk or
+S3/MinIO with a sealed secret, daily hour, retention, a real destination test, enable/disable,
+wipe, run now). Whichever way the last backup ran — the server scripts or the Settings activation
+— there is one last-successful-backup record behind the Backup page, the Sales readiness status
+and the missing-backup alert, so a successful Settings backup silences the alert exactly like a
+server backup and the pages can never disagree. (The data-reset safety check alone still requires
+the server-scripts backup, which the application itself cannot forge.)
+
 ## 2. Restore drills
 
 A backup you never read back is a hope, not a backup. Record a restore drill for a backup in
 Settings > Data > Sales readiness: the drill reads the backup back and records whether it
 succeeded, without touching live data. Drill regularly; a drill that failed is a finding, not a
 detail.
+
+Settings > Data > Backup also runs the drill itself: upload a `pg_dump` custom-format archive,
+test that it is readable, then run the drill with a reason and the `RESTORE` confirmation. The
+archive is restored into an isolated scratch database, its tables are counted, and the scratch
+database is dropped; the live database is never overwritten from Settings. Creating that scratch
+database needs the PostgreSQL `CREATEDB` permission, which the installer grants to the application
+role for exactly this drill (it can create and drop databases it owns, never the live one, and it
+gains no right on live data). The backup test and the archive test both report whether that
+permission is in place, read-only, before any drill runs; if it is missing, re-run the installer
+update and the drill refuses cleanly until then. The drill covers the database archive; stored
+files and their encryption envelopes are verified separately (`verify` in the storage maintenance
+commands), not by this drill.
 
 ## 3. Restore
 
@@ -40,6 +60,13 @@ database from the pre-update backup; the current database is renamed, never drop
 ## 4. Retention
 
 - The server keeps the nightly full backups 14 days, weekly 8, monthly 12 (infra-only).
+- Archiving and retention policies live in Settings > Data > Backup, one per domain
+  (read notifications, finished mail, audit log): retention days with floors, archive
+  before delete, a legal hold that stops every run, a dry-run test and a run now. Each
+  policy can also run on a daily schedule chosen on the same screen; the system then
+  runs it once a day at or after that hour with the same rules, and records the outcome
+  as the policy last run. The audit domain is archive-only there and never deletes the
+  live audit log. Everything is disabled by default.
 - The journal rows in Settings > Data > Sales readiness are kept
   `sales.backup.retention_days` (default 365 days). Both settings are edited in Settings > Data >
   System values, group `sales`. The retention purge runs on the schedule job; until the job

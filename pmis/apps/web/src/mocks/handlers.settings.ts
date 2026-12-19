@@ -333,6 +333,74 @@ const svOut = (group: string) => {
   return { group, version: svState.version, items: items.map((c) => ({ ...c, group: undefined, value: svState.values[c.key] ?? c.default, is_set: c.key in svState.values })), updated_at: null, updated_by: null };
 };
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
+/** Settings > Data > Backup (audit P14 gap 12): read-only status; the Drive copy is off by default and has never run in the mock. */
+/** Storage driver change requests (P15 gap #13, migration 9637): the mock keeps the local-disk status and the requests in memory. */
+const sdStatus = { driver: 'local', variant: 'local', endpoint: null, bucket: null, region: null, local_dir: './storage', access_key_set: false, secret_key_set: false, configured_from: 'local', switchable_at_runtime: true, valid: true, problems: [] };
+interface SdReq { id: string; requested_driver: 'local' | 's3'; endpoint: string | null; bucket: string | null; region: string | null; local_dir: string | null; reason: string; status: 'pending' | 'applied' | 'withdrawn'; created_at: string; requested_by: string; requester_name: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number }
+let sdRequests: SdReq[] = [];
+let sdSeq = 0;
+const sdTargetErrs = (b: Record<string, unknown>): { path: string; code: string }[] => {
+  const errs: { path: string; code: string }[] = [];
+  const str = (k: string) => (typeof b[k] === 'string' && (b[k] as string).trim() !== '' ? (b[k] as string).trim() : null);
+  const driver = b.driver, endpoint = str('endpoint'), bucket = str('bucket'), region = str('region'), localDir = str('local_dir');
+  if (driver !== 'local' && driver !== 's3') errs.push({ path: '/driver', code: 'invalid' });
+  else if (driver === 's3') {
+    if (!endpoint || !/^https?:\/\//.test(endpoint)) errs.push({ path: '/endpoint', code: 'invalid' });
+    if (!bucket || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) errs.push({ path: '/bucket', code: 'invalid' });
+    if (region && !/^[a-z]{2}-[a-z]+-[0-9]+$/.test(region)) errs.push({ path: '/region', code: 'invalid' });
+    if (localDir) errs.push({ path: '/local_dir', code: 'invalid' });
+  } else {
+    if (endpoint) errs.push({ path: '/endpoint', code: 'invalid' });
+    if (bucket) errs.push({ path: '/bucket', code: 'invalid' });
+    if (region) errs.push({ path: '/region', code: 'invalid' });
+  }
+  return errs;
+};
+let spState = { download_link_ttl_minutes: 15, download_link_one_time: false, auto_delete_enabled: false, retention_days: 0, purge_batch: 200, version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string } | null, ranges: { download_link_ttl_minutes: [1, 1440], retention_days: [0, 3650], purge_batch: [1, 1000] } };
+let storageState = { enabled: false, endpoint: '', bucket: '', region: 'us-east-1', access_key: '', has_secret: false,
+  version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
+  effective: { driver: 'local' as string, source: 'local' as string, bucket: null as string | null, endpoint: null as string | null } };
+let backupActState = { enabled: false, destination: 'local' as string, schedule_hour: 2, retention_copies: 14,
+  endpoint: '', bucket: '', region: 'us-east-1', access_key: '', has_secret: false, version: 0,
+  updated_at: null as string | null, updated_by: null as string | null,
+  last_run: null as Record<string, unknown> | null, last_restore: null as Record<string, unknown> | null,
+  restore_drill_available: true, restore_drill_detail: 'The application database role may create the isolated scratch database the restore drill needs.' };
+let archiveState = [
+  { domain: 'notifications', enabled: false, retention_days: 365, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
+  { domain: 'mail', enabled: false, retention_days: 90, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
+  { domain: 'audit', enabled: false, retention_days: 365, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
+];
+const backupView = () => ({
+  version: 0,
+  drive: { enabled: false, keep_copies: 7, updated_at: null, updated_by: null },
+  base: {
+    schedule: [
+      { name: 'sham-db-basebackup', when: 'Daily 02:00', run: 'db-backup.sh full', optional: false, source: 'infra' },
+      { name: 'sham-db-basebackup-weekly', when: 'Sunday 02:10', run: 'db-backup.sh weekly', optional: true, source: 'infra' },
+      { name: 'sham-db-basebackup-monthly', when: 'Day 1 of the month 02:20', run: 'db-backup.sh monthly', optional: true, source: 'infra' },
+      { name: 'sham-db-dump', when: 'Daily 03:00', run: 'db-dump.sh (restic)', optional: true, source: 'infra' },
+      { name: 'sham-db-check', when: 'Every 15 minutes', run: 'db-backup-check.sh', optional: false, source: 'infra' },
+    ],
+    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'infra' },
+    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'infra' },
+    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1', source: 'infra' },
+    last_job: { name: 'db_basebackup', started_at: '2026-10-25T00:00:00.000Z', finished_at: '2026-10-25T00:05:00.000Z', outcome: 'ok', error: null },
+    within_24h: true,
+  },
+  drive_copy: {
+    last_job: null,
+    last_log_at: null,
+    ever_succeeded: false,
+    provisioning: 'never_run',
+    required: [
+      { code: 'folder', env: 'DB_DRIVE_FOLDER_ID' },
+      { code: 'sa_key', env: 'DB_DRIVE_SA_KEY_FILE' },
+      { code: 'enc_key', env: 'DB_DRIVE_ENC_KEY_FILE' },
+      { code: 'tmp', env: 'DB_DRIVE_TMP' },
+    ],
+  },
+  alerts: { missing_window_hours: 24, missing_rule: 'backup_missing', late_rule: 'backup_late', check_every_hours: 6 },
+});
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
 
@@ -4226,6 +4294,129 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
   http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
+  // ------------------------------------------------------------------ backup settings (audit P14 gap 12)
+  // ------------------------------------------------------------------ file storage driver (P15 gap #13, migration 9637)
+  http.get(`${B}/settings/storage-driver`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(sdStatus); }),
+  http.get(`${B}/settings/storage-driver/requests`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status');
+    return HttpResponse.json(sdRequests.filter((r) => !status || r.status === status));
+  }),
+  http.post(`${B}/settings/storage-driver/requests`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    const errs = sdTargetErrs(b); if (errs.length) return fields(...errs);
+    if (sdRequests.some((x) => x.status === 'pending')) return fields({ path: '/driver', code: 'invalid' });
+    const v = viewer()!;
+    const row: SdReq = { id: `sd-req-${++sdSeq}`, requested_driver: b.driver as 'local' | 's3',
+      endpoint: typeof b.endpoint === 'string' && b.endpoint.trim() !== '' ? b.endpoint.trim() : null,
+      bucket: typeof b.bucket === 'string' && b.bucket.trim() !== '' ? b.bucket.trim() : null,
+      region: typeof b.region === 'string' && b.region.trim() !== '' ? b.region.trim() : null,
+      local_dir: typeof b.local_dir === 'string' && b.local_dir.trim() !== '' ? b.local_dir.trim() : null,
+      reason: (b.reason as string).trim(), status: 'pending', created_at: new Date().toISOString(),
+      requested_by: uid(v.employee_id ?? '9999'), requester_name: v.name,
+      decided_by: null, decider_name: null, decided_at: null, decision_reason: null,
+      applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
+    sdRequests.unshift(row);
+    return HttpResponse.json({ id: row.id }, { status: 201 });
+  }),
+  http.post(`${B}/settings/storage-driver/requests/:id/withdraw`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = sdRequests.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The request does not exist.');
+    if (row.status !== 'pending') return problem(409, 'invalid_transition', 'Only a pending request can be withdrawn.');
+    const b = await body<{ reason?: string }>(request);
+    if (typeof b.reason === 'string' && b.reason.trim() !== '') { const r = reasonErr(b.reason); if (r) return r; row.decision_reason = b.reason.trim(); }
+    const v = viewer()!;
+    row.status = 'withdrawn'; row.decided_by = uid(v.employee_id ?? '9999'); row.decider_name = v.name; row.decided_at = new Date().toISOString(); row.row_version += 1;
+    return HttpResponse.json({ ok: true });
+  }),
+  http.post(`${B}/settings/storage-driver/requests/:id/mark-applied`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = sdRequests.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The request does not exist.');
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, row.row_version); if (p) return p;
+    const v = viewer()!;
+    if (row.requested_by === uid(v.employee_id ?? '9999')) return problem(409, 'invalid_transition', 'The requester may not mark an own request applied.');
+    if (row.status !== 'pending') return problem(409, 'invalid_transition', 'Only a pending request can be marked applied.');
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    row.status = 'applied'; row.applied_by = uid(v.employee_id ?? '9999'); row.applier_name = v.name; row.applied_at = new Date().toISOString(); row.decision_reason = (b.reason as string).trim(); row.row_version += 1;
+    return HttpResponse.json({ id: row.id, status: 'applied', row_version: row.row_version }, tag(row.row_version));
+  }),
+  http.get(`${B}/settings/storage-protection`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(spState, tag(spState.version)); }),
+  http.put(`${B}/settings/storage-protection`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const p = ver(request, spState.version); if (p) return p;
+    const num = (k: string, lo: number, hi: number) => typeof b[k] === 'number' && Number.isInteger(b[k]) && (b[k] as number) >= lo && (b[k] as number) <= hi;
+    if (!num('download_link_ttl_minutes', 1, 1440) || !num('retention_days', 0, 3650) || !num('purge_batch', 1, 1000)
+      || typeof b.download_link_one_time !== 'boolean' || typeof b.auto_delete_enabled !== 'boolean') return fields({ path: '/', code: 'invalid' });
+    spState = { ...spState, download_link_ttl_minutes: b.download_link_ttl_minutes as number, download_link_one_time: b.download_link_one_time,
+      auto_delete_enabled: b.auto_delete_enabled, retention_days: b.retention_days as number, purge_batch: b.purge_batch as number,
+      version: spState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(spState, tag(spState.version)); }),
+  http.get(`${B}/settings/backup`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(backupView(), tag(0)); }),
+  http.get(`${B}/settings/storage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(storageState, tag(storageState.version)); }),
+  http.put(`${B}/settings/storage`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    storageState = { ...storageState, enabled: b.enabled === true, endpoint: String(b.endpoint ?? ''), bucket: String(b.bucket ?? ''),
+      region: String(b.region ?? 'us-east-1'), access_key: String(b.access_key ?? ''),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret_key) || storageState.has_secret,
+      version: storageState.version + 1, updated_at: new Date().toISOString(),
+      effective: b.enabled === true ? { driver: 's3', source: 'settings', bucket: String(b.bucket ?? ''), endpoint: String(b.endpoint ?? '') }
+        : { driver: 'local', source: 'local', bucket: null, endpoint: null } };
+    return HttpResponse.json(storageState, tag(storageState.version)); }),
+  http.post(`${B}/settings/storage/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Connected: the bucket answered a write, read and delete round trip.' }); }),
+  http.get(`${B}/settings/backup/activation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(backupActState, tag(backupActState.version)); }),
+  http.put(`${B}/settings/backup/activation`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    backupActState = { ...backupActState, enabled: b.enabled === true, destination: b.destination === 's3' ? 's3' : 'local',
+      schedule_hour: Number(b.schedule_hour ?? 2), retention_copies: Number(b.retention_copies ?? 14),
+      endpoint: String(b.endpoint ?? ''), bucket: String(b.bucket ?? ''), region: String(b.region ?? 'us-east-1'),
+      access_key: String(b.access_key ?? ''),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret_key) || backupActState.has_secret,
+      version: backupActState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(backupActState, tag(backupActState.version)); }),
+  http.post(`${B}/settings/backup/activation/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Connected: destination round trip passed and pg_dump is available.', scratch_database: { can_create: true, detail: 'The application database role may create the isolated scratch database the restore drill needs.' } }); }),
+  http.post(`${B}/settings/backup/activation/run`, () => { const g = needAdmin(); if (g) return g;
+    backupActState = { ...backupActState, last_run: { ok: true, at: new Date().toISOString(), destination: backupActState.destination, location: 'backups/backup-mock.dump', size_bytes: 1024, checksum: 'a'.repeat(64), reason: 'mock run' } };
+    return HttpResponse.json(backupActState.last_run); }),
+  http.post(`${B}/settings/backup/restore/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Readable pg_dump archive with 10 entries.', entries: 10, scratch_database: { can_create: true, detail: 'The application database role may create the isolated scratch database the restore drill needs.' } }); }),
+  http.post(`${B}/settings/backup/restore/run`, () => { const g = needAdmin(); if (g) return g;
+    backupActState = { ...backupActState, last_restore: { ok: true, at: new Date().toISOString(), tables: 42, reason: 'mock drill', detail: 'Restored into a scratch database, counted 42 public tables, then dropped it. The live database was not touched.' } };
+    return HttpResponse.json(backupActState.last_restore); }),
+  http.get(`${B}/settings/backup/archiving`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: archiveState }); }),
+  http.put(`${B}/settings/backup/archiving/:domain`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const row = archiveState.find((r) => r.domain === String(params.domain)); if (!row) return problem(404, 'not_found', 'Unknown domain');
+    const p = ver(request, row.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown>;
+    Object.assign(row, { enabled: b.enabled === true, retention_days: Number(b.retention_days ?? row.retention_days),
+      archive_before_delete: b.archive_before_delete !== false, legal_hold: b.legal_hold === true,
+      schedule_enabled: b.schedule_enabled === true, schedule_hour: Number(b.schedule_hour ?? row.schedule_hour),
+      version: row.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(row, tag(row.version)); }),
+  http.post(`${B}/settings/backup/archiving/:domain/test`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    const row = archiveState.find((r) => r.domain === String(params.domain)); if (!row) return problem(404, 'not_found', 'Unknown domain');
+    return HttpResponse.json({ domain: row.domain, enabled: row.enabled, legal_hold: row.legal_hold, retention_days: row.retention_days, due: 0, dry_run: true }); }),
+  http.post(`${B}/settings/backup/archiving/:domain/run`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    const row = archiveState.find((r) => r.domain === String(params.domain)); if (!row) return problem(404, 'not_found', 'Unknown domain');
+    if (row.legal_hold) return problem(409, 'legal_hold', 'A legal hold stops archiving for this domain.');
+    if (!row.enabled) return problem(409, 'invalid_transition', 'Enable the archiving policy before running it.');
+    row.last_run = { domain: row.domain, archived: 0, deleted: 0, retention_days: row.retention_days, trigger: 'manual', ok: true, at: new Date().toISOString() };
+    return HttpResponse.json(row.last_run); }),
+  http.post(`${B}/settings/backup/archiving/:domain/reset`, ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const row = archiveState.find((r) => r.domain === String(params.domain)); if (!row) return problem(404, 'not_found', 'Unknown domain');
+    const p = ver(request, row.version); if (p) return p;
+    Object.assign(row, { enabled: false, retention_days: row.domain === 'mail' ? 90 : 365, archive_before_delete: true,
+      schedule_enabled: false, schedule_hour: 3,
+      legal_hold: false, version: row.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(row, tag(row.version)); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
@@ -6942,3 +7133,4 @@ export const gisHandlers = [
     return HttpResponse.json({ id: params.id, state: b.state, draft: { applied: false } });
   }),
 ];
+

@@ -24,6 +24,10 @@ else
   printf 'CREATE ROLE pmis_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
   echo "Role pmis_app created."
 fi
+# The Settings restore drill (migration 12422) creates and drops a scratch database, which needs
+# CREATEDB: grant it to the application role (it still cannot drop the live database, which it
+# does not own, and gains no right on live data). Idempotent on every start.
+printf 'ALTER ROLE pmis_app CREATEDB;\n' | psql_su -d postgres >/dev/null
 [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") == 1 ]] || { createdb "$DB_NAME"; echo "Database $DB_NAME created."; }
 
 echo "Applying migrations"

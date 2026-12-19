@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { backupKeysToPrune, localDateKey, parseScratchCapability, pgParts, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
+import { s3Fingerprint } from '../src/documents/storage-runtime';
+
+/** Activation: pg_dump/pg_restore connection parts keep the password out of argv. */
+describe('backup activation pg parts', () => {
+  it('parses host, port, user and database, password only in the environment', () => {
+    const pg = pgParts('postgresql://app:s3cret@db.internal:5433/pmis?sslmode=require');
+    expect(pg.database).toBe('pmis');
+    expect(pg.args).toEqual(['-h', 'db.internal', '-p', '5433', '-U', 'app']);
+    expect(pg.args.join(' ')).not.toContain('s3cret');
+    expect(pg.env.PGPASSWORD).toBe('s3cret');
+    expect(pg.env.PGSSLMODE).toBe('require');
+  });
+});
+
+describe('backup activation retention and schedule', () => {
+  it('prunes only own backup objects, oldest first, keeping the newest copies', () => {
+    const keys = [
+      'backups/backup-2026-12-03.dump',
+      'backups/backup-2026-12-01.dump',
+      'backups/backup-2026-12-02.dump',
+      'backups/keep-me.txt',
+      'backups/other/backup-2026-12-01.dump',
+      'docs/backup-2026-12-01.dump',
+    ];
+    expect(backupKeysToPrune(keys, 2)).toEqual(['backups/backup-2026-12-01.dump']);
+    expect(backupKeysToPrune(keys, 3)).toEqual([]);
+    expect(backupKeysToPrune(keys, 1)).toEqual([
+      'backups/backup-2026-12-01.dump',
+      'backups/backup-2026-12-02.dump',
+    ]);
+  });
+
+  it('keys the once-a-day guard by the local calendar day', () => {
+    expect(localDateKey(new Date(2026, 11, 19, 2, 0))).toBe('2026-12-19');
+    expect(localDateKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('storage S3 identity', () => {
+  const cfg = { endpoint: 'http://minio:9000', bucket: 'files', region: 'us-east-1', accessKey: 'k', secretKey: 'old' };
+
+  it('changes when only the secret rotates, so the cached client is replaced', () => {
+    expect(s3Fingerprint({ ...cfg, secretKey: 'new' })).not.toBe(s3Fingerprint(cfg));
+  });
+
+  it('is stable for the same configuration and never carries the secret itself', () => {
+    expect(s3Fingerprint(cfg)).toBe(s3Fingerprint({ ...cfg }));
+    expect(s3Fingerprint(cfg)).not.toContain('old');
+  });
+});
+
+describe('restore drill scratch-database capability', () => {
+  it('parses the read-only CREATEDB probe answer', () => {
+    expect(parseScratchCapability('t\n')).toBe(true);
+    expect(parseScratchCapability('true')).toBe(true);
+    expect(parseScratchCapability('f\n')).toBe(false);
+    expect(parseScratchCapability('')).toBe(false);
+  });
+
+  it('names the remedy when the permission is missing and never blames the live database', () => {
+    expect(scratchCapabilityDetail(true)).toContain('may create the isolated scratch database');
+    expect(scratchCapabilityDetail(false)).toContain('CREATEDB');
+    expect(scratchCapabilityDetail(false)).toContain('live database was not touched');
+  });
+});
+
+
+describe('restore upload path guard', () => {
+  it('accepts only the server-generated temp archive', async () => {
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const name = 'sham-restore-123e4567-e89b-12d3-a456-426614174000.dump';
+    expect(safeRestorePath(join(tmpdir(), name))).toBe(join(tmpdir(), name));
+  });
+
+  it('refuses arbitrary, traversing and differently named paths', async () => {
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const name = 'sham-restore-123e4567-e89b-12d3-a456-426614174000.dump';
+    expect(() => safeRestorePath('/etc/passwd')).toThrow();
+    expect(() => safeRestorePath(join(tmpdir(), '..', name))).toThrow();
+    expect(() => safeRestorePath(join(tmpdir(), 'other.dump'))).toThrow();
+    expect(() => safeRestorePath(join(tmpdir(), 'nested', name))).toThrow();
+  });
+});
+
+import { BackupActivationService } from '../src/settings/backup-activation.service';
+import { BackupSettingsController } from '../src/settings/backup-settings.controller';
+import { RestoreDrillGuard } from '../src/settings/restore-drill.guard';
+
+describe('restore drill availability on the activation read', () => {
+  const stored = {
+    enabled: false, destination: 'local', schedule_hour: 2, retention_copies: 14,
+    endpoint: '', bucket: '', region: 'us-east-1', access_key: '', has_secret: false,
+    version: 3, updated_at: null, updated_by: null, last_run: null, last_restore: null,
+  };
+  const serviceWith = (canCreate: boolean) => {
+    const door = { queryRows: async () => [{ j: stored }] };
+    const access = { requireAdmin: async () => undefined };
+    const svc = new BackupActivationService(door as never, access as never, {} as never);
+    svc.scratchCapability = async () => ({ can_create: canCreate, detail: scratchCapabilityDetail(canCreate) });
+    return svc;
+  };
+
+  it('merges restore_drill_available/detail into GET, so the screen knows before any upload', async () => {
+    const ok = await serviceWith(true).get();
+    expect(ok.restore_drill_available).toBe(true);
+    expect(ok.restore_drill_detail).toContain('may create the isolated scratch database');
+    expect(ok.version).toBe(3);
+    const missing = await serviceWith(false).get();
+    expect(missing.restore_drill_available).toBe(false);
+    expect(missing.restore_drill_detail).toContain('CREATEDB');
+  });
+
+  it('assertRestoreDrillReady refuses a missing CREATEDB grant with the remedy text', async () => {
+    await expect(serviceWith(false).assertRestoreDrillReady()).rejects.toMatchObject({ opts: { detail: expect.stringContaining('CREATEDB') } });
+    await expect(serviceWith(true).assertRestoreDrillReady()).resolves.toBeUndefined();
+  });
+});
+
+describe('restore drill pre-upload guard', () => {
+  const ctxWith = (auth: unknown) => ({
+    switchToHttp: () => ({ getRequest: () => ({ auth, header: () => undefined, ip: null }) }),
+  }) as never;
+  const auth = { user: { id: 'u1' }, session: { id: 's1', authMethod: 'local', twoFactor: false }, state: {}, ip: null, live: false };
+
+  it('refuses a caller without edit on admin.settings before the drill check, so no upload streams', async () => {
+    let drillChecks = 0;
+    const activation = { assertRestoreDrillReady: async () => { drillChecks += 1; } };
+    const door = { isAdminInOwnTransaction: async () => false };
+    const guard = new RestoreDrillGuard(activation as never, door as never);
+    await expect(guard.canActivate(ctxWith(auth))).rejects.toMatchObject({ code: 'action_forbidden', opts: { detail: 'You need edit on admin.settings.' } });
+    expect(drillChecks).toBe(0);
+  });
+
+  it('runs the drill readiness check for an allowed caller and passes', async () => {
+    let drillChecks = 0;
+    const activation = { assertRestoreDrillReady: async () => { drillChecks += 1; } };
+    const door = { isAdminInOwnTransaction: async (_prepare: unknown, module: string, action: string) => module === 'admin.settings' && action === 'edit' };
+    const guard = new RestoreDrillGuard(activation as never, door as never);
+    await expect(guard.canActivate(ctxWith(auth))).resolves.toBe(true);
+    expect(drillChecks).toBe(1);
+  });
+
+  it('is attached to restore/run only; restore/test stays unguarded (it needs no CREATEDB)', () => {
+    const runGuards = Reflect.getMetadata('__guards__', BackupSettingsController.prototype.restoreRun) as unknown[];
+    expect(runGuards).toContain(RestoreDrillGuard);
+    const testGuards = Reflect.getMetadata('__guards__', BackupSettingsController.prototype.restoreTest) as unknown[] | undefined;
+    expect(testGuards ?? []).not.toContain(RestoreDrillGuard);
+  });
+});
