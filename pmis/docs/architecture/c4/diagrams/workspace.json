@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "269 controllers, 327<br />services, 129 module folders, 1 app.module.ts (503 imports)",
+        "description" : "269 controllers, 327 services, 129 module folders, 1 app.module.ts (503 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
