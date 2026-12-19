@@ -7,7 +7,7 @@ export type PaymentSettings = {
   has_secret: boolean; currency: string; test_path: string; checkout_path: string;
   has_webhook_secret: boolean; status_path: string; settlement_timeout_minutes: number; version: number;
 };
-export type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
+type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
 type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret'> & { secret?: string; clear_secret?: boolean;
   webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
@@ -36,7 +36,7 @@ export const useRevokePaymentSecret = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
   });
 };
-export type PaymentCheckout = { id: string | null; url: string; provider: string;
+type PaymentCheckout = { id: string | null; url: string; provider: string;
   invoice_id: string; settlement_state: string; duplicate: boolean };
 export const useCheckout = () => useMutation<PaymentCheckout, ApiError,
   { invoice_id: string; idempotency_key: string; success_url: string; cancel_url: string; reason: string }>({
