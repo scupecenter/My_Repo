@@ -510,19 +510,23 @@ export class AskService extends DoorService {
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
-    const f = await this.open();
     const { question, confirmed, records, context, history, state } = parse(askSchema, raw);
-    this.checkQuestionCap(f, question);
-    await this.checkDailyCap(f);
     const ctx: AskContext | null = context ?? null;
-    // PMO39: a confirmed generated query never runs under a project scope.
-    // Membership is proven first (the one 403), then the mismatched echo is
-    // refused before clarification, the model path or any deterministic
-    // portfolio engine can count across projects.
+    // PMO39 membership-first: a named project is proven (project_members or
+    // System Admin, else the one 403) before the switch/caps, before any
+    // clarification, selection anchoring, model call or deterministic
+    // portfolio engine. A non-member never receives a clarification bundle
+    // (totals/sample/links ride none of it, but the refusal is the door's
+    // one answer under a scope) and never reaches a count.
+    if (ctx?.project_id) await this.assertProjectScope(ctx.project_id);
+    // PMO39: a confirmed generated query never runs under a project scope;
+    // the mismatched echo is refused right after membership.
     if (ctx?.project_id && confirmed !== undefined) {
-      await this.assertProjectScope(ctx.project_id);
       assertAskConfirmedNotProjectScoped(ctx.project_id, confirmed);
     }
+    const f = await this.open();
+    this.checkQuestionCap(f, question);
+    await this.checkDailyCap(f);
     // Selection/context records anchor the question ("Ask about the selected").
     const anchors = records?.length
       ? records
@@ -535,7 +539,7 @@ export class AskService extends DoorService {
     const intent0 = resolveAsk(question);
     const clarification = confirmed ? { needed: false, options: [] } : clarificationFor(question, intent0.engine, (state as AskState | undefined) ?? null, ctx);
     if (clarification.needed) {
-      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null }, auth.user.id);
+      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null, ...(ctx?.project_id ? { project_id: ctx.project_id } : {}) }, auth.user.id);
       return {
         engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
         clarification: clarification as unknown as Json,
@@ -729,6 +733,10 @@ export class AskService extends DoorService {
     },
     knownFeatures?: Json,
   ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number }; bundle: Json }> {
+    // PMO39 membership-first on this path too (Connect bridge and anchored
+    // questions land here): proven before caps, record reads or the model.
+    const scopedProjectId = input.context?.project_id;
+    if (scopedProjectId) await this.assertProjectScope(scopedProjectId);
     const f = knownFeatures ?? (await this.open());
     const question = input.question.trim();
     this.checkQuestionCap(f, question);
@@ -738,11 +746,10 @@ export class AskService extends DoorService {
       daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
     };
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
-    const projectId = input.context?.project_id;
+    const projectId = scopedProjectId;
     const audit = async (engine: string, sources: number) => {
       await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources, ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
-    if (projectId) await this.assertProjectScope(projectId);
     const intent = resolveAsk(question);
     if (!projectId && !input.records?.length && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
@@ -1099,6 +1106,10 @@ export class AskService extends DoorService {
   ): Promise<{ written: boolean; reason?: string; id?: string }> {
     const threadId = z.string().uuid().parse(body.thread_id);
     const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
+    // PMO39 membership-first: proven before the thread history is read and
+    // before the answer path (which re-proves it) reaches any record/model.
+    const scopedProjectId = body.project_id ? z.string().uuid().parse(body.project_id) : undefined;
+    if (scopedProjectId) await this.assertProjectScope(scopedProjectId);
     // Multi-turn: the thread's own earlier turns (owner-scoped by the join)
     // travel as history, so a follow-up keeps its context in Connect too.
     const prior = await this.db.tx.$queryRaw<{ role: string; body: string }[]>(Prisma.sql`
@@ -1112,7 +1123,7 @@ export class AskService extends DoorService {
     }));
     const answer = await this.answerQuestion(auth, {
       question,
-      context: { surface: 'connect', screen: 'connect/ask', ...(body.project_id ? { project_id: z.string().uuid().parse(body.project_id) } : {}) },
+      context: { surface: 'connect', screen: 'connect/ask', ...(scopedProjectId ? { project_id: scopedProjectId } : {}) },
       history,
     });
     const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(

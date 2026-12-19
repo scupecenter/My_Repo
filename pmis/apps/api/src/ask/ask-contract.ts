@@ -69,8 +69,12 @@ export function assertDailyCap(caps: AskCaps, usedToday: number): void {
 
 /**
  * The one audit row shape. The door is always named; the question text rides
- * only while audit_all is on. This row is also the daily-cap counter, which
- * is what makes the cap one allowance across the three doors.
+ * only while audit_all is on. A project scope is not question content: when
+ * the question named a project, `project_id` rides every scoped audit row
+ * on every door (Connect queue row and answer row alike), audit_all or not,
+ * so a scoped question is never audited as an unscoped one. This row is also
+ * the daily-cap counter, which is what makes the cap one allowance across
+ * the three doors.
  */
 export function askAuditContext(
   caps: AskCaps,
@@ -78,7 +82,8 @@ export function askAuditContext(
   engine: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  return caps.audit_all ? { door, engine, ...extra } : { door, engine };
+  if (caps.audit_all) return { door, engine, ...extra };
+  return extra.project_id ? { door, engine, project_id: extra.project_id } : { door, engine };
 }
 
 /**

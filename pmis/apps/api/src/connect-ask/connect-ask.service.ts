@@ -124,9 +124,11 @@ export class ConnectAskService extends FeatureSettingsService {
   /** One ask_query audit row per queued question (the shared daily-cap counter), the same row
    *  POST /ask and POST /ai/ask write, so asking here spends the same allowance. Never breaks
    *  the queued question. */
-  private async auditAsk(caps: AskCaps, question: string): Promise<void> {
+  private async auditAsk(caps: AskCaps, question: string, projectId?: string): Promise<void> {
     try {
-      const ctx = askAuditContext(caps, 'connect-ask', 'connect', { question });
+      // PMO39: a scoped queued question's audit row carries its project_id,
+      // the same scope the answer row carries (kept even audit_all=false).
+      const ctx = askAuditContext(caps, 'connect-ask', 'connect', { question, ...(projectId ? { project_id: projectId } : {}) });
       await this.db.tx.$executeRaw(
         Prisma.sql`SELECT log_system_write('info'::text, 'api'::text, 'ask_query'::text, ${JSON.stringify(ctx)}::jsonb, public.app_actor(), ${null}::text)`,
       );
@@ -155,7 +157,7 @@ export class ConnectAskService extends FeatureSettingsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    if (caps) await this.auditAsk(caps, b.question);
+    if (caps) await this.auditAsk(caps, b.question, b.project_id);
     const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question, b.project_id);
     return { ...queued, answer };
   }
