@@ -67,7 +67,7 @@ DECLARE
         ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'names') e
                       WHERE jsonb_typeof(e) <> 'object'
                          OR (e ->> 'key') NOT IN ('hub', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om')
-                         OR EXISTS (SELECT 1 FROM jsonb_object_keys(e) k WHERE k NOT IN ('key', 'en', 'ar'))
+                         OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(e) = 'object' THEN e ELSE '{}'::jsonb END) k WHERE k NOT IN ('key', 'en', 'ar'))
                          OR jsonb_typeof(e -> 'en') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'en')) NOT BETWEEN 1 AND 80
                          OR jsonb_typeof(e -> 'ar') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'ar')) NOT BETWEEN 1 AND 80
                          OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE d ->> 'key' = e ->> 'key') > 1) THEN
