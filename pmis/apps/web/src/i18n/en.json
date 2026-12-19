@@ -11853,7 +11853,7 @@
     "placeholder": "A site code, a name, a word in a document",
     "region": "Region",
     "all_regions": "All regions",
-    "region_note": "With a region chosen, kinds that have no region (people, contractors, warehouse items) are left out. Global register records stay.",
+    "region_note": "With a region chosen, kinds that have no region (people, contractors, warehouse items, wiki pages) are left out. Global register records stay.",
     "run": "Search",
     "kinds": "Kinds of record",
     "recent": "Recent:",
