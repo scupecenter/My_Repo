@@ -1,4 +1,4 @@
-/** FT-34 (0.15.7231): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
+/** FT-34 (0.15.12312): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
 
 export interface ErpItem {
   item_code: string;
@@ -8,7 +8,7 @@ export interface ErpItem {
   erp_updated_at: string;
 }
 
-/** The items URL of one fetch. The base URL comes from the environment (never the database); only https is allowed. */
+/** The items URL of one fetch. The base URL is the one the admin entered in Settings > External integrations; only https is allowed. */
 export function erpItemsUrl(baseUrl: string, maxItems: number): string | null {
   let u: URL;
   try {

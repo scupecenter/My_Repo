@@ -4,24 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { erpAuthHeader, erpItemsUrl, parseErpItems } from '../src/erp-sync/erp-sync.providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
-/** FT-34 (migration 7231): the ERP sync, off by default. Pure checks, no database, no network. */
+/** FT-34 (migration 12312): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '7231_erp_sync', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '7231_erp_sync.sql'), 'utf8');
-const catalogue = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(mig)![1]!) as { group: string; key: string; kind: string; min?: number; max?: number; default: unknown }[];
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12312_erp_item_mirror', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '12312_erp_item_mirror.sql'), 'utf8');
 
 describe('erp sync', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);
   });
 
-  it('the erp catalogue group has the three keys, off by default', () => {
-    const by = Object.fromEntries(catalogue.filter((c) => c.group === 'erp').map((c) => [c.key, c]));
-    expect(Object.keys(by).sort()).toEqual(['erp.enabled', 'erp.max_items_per_run', 'erp.sync_interval_minutes']);
-    expect(by['erp.enabled']).toMatchObject({ kind: 'bool', default: false });
-    expect([by['erp.sync_interval_minutes']!.min, by['erp.sync_interval_minutes']!.max, by['erp.sync_interval_minutes']!.default]).toEqual([5, 1440, 60]);
-    expect([by['erp.max_items_per_run']!.min, by['erp.max_items_per_run']!.max, by['erp.max_items_per_run']!.default]).toEqual([1, 500, 100]);
-    expect(catalogue.filter((c) => c.group === 'timing')).toHaveLength(4);
+  it('direct activation only: no catalogue replacement, no environment connection, job seeded on', () => {
+    expect(mig).not.toContain('system_values_catalogue');
+    expect(mig).toContain("'erp_sync', 'ERP item mirror sync'");
+    expect(mig).toContain('is_active) VALUES');
   });
 
   it('adds no trigger, no role and no permission key; the doors are definer-owned and closed to PUBLIC', () => {

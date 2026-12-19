@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
-import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
-import { parseContextKey } from '../db/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { parseEncKey } from '../common/totp';
+import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseContextKey } from '../common/session-context';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -23,6 +23,10 @@ const schema = z.object({
 
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
+  // Report2 A1: which half of the system this process is. Absent = 'all' (the historical single process: HTTP + every background loop),
+  // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
+  // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
+  PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
   // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
   // otherwise a directory on local disk (small installs and tests).
   S3_ENDPOINT: z.string().optional(),
@@ -37,10 +41,6 @@ const schema = z.object({
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
-  // FT-34 ERP sync (0.15.7231): the connection of the inbound mirror. Both must be set for the sync to run; the system-values group `erp`
-  // switches it on and tunes it. The token never reaches the database or a response body.
-  ERP_BASE_URL: z.string().url().optional(),
-  ERP_API_TOKEN: z.string().min(1).optional(),
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -51,6 +51,10 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
+  // database); these environment values are the fallback for installs that keep keys out of the database.
+  APNS_PRIVATE_KEY: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -79,7 +83,7 @@ export interface ScanConfig {
   onFailure: 'fail_closed' | 'fail_open';
 }
 
-export interface StorageConfig {
+interface StorageConfig {
   driver: 's3' | 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
@@ -103,12 +107,21 @@ export interface MailConfig {
   heloName: string;
 }
 
-export interface WebPushConfig {
+interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
+interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
 }
+
+type ProcessRole = 'api' | 'worker' | 'all';
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -123,17 +136,19 @@ export interface AppConfig {
   totpEncKey: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
-  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
+  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
   jobsEnabled: boolean;
+  /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
+  processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
-  /** FT-34 (0.15.7231): the ERP connection of the inbound mirror, from the environment, never the database. */
-  erp?: ErpConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -144,8 +159,8 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
-export function parseFrom(v: string): { address: string; header: string } | null {
+/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
   if (m) {
@@ -204,7 +219,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
-    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`);
+    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`, { cause: e });
   }
 }
 
@@ -219,15 +234,6 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
     onFailure: v.SCAN_FAILURE ?? 'fail_closed',
   };
 }
-export interface ErpConfig {
-  baseUrl: string | null;
-  token: string | null;
-}
-
-function erpFrom(v: z.infer<typeof schema>): ErpConfig {
-  return { baseUrl: v.ERP_BASE_URL ?? null, token: v.ERP_API_TOKEN ?? null };
-}
-
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -252,14 +258,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
-    jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
-    erp: erpFrom(v),
+    processRole: v.PROCESS_ROLE,
+    jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
+    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
+    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }

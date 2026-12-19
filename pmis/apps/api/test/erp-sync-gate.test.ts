@@ -2,7 +2,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, superDb } from './helpers';
 
-/** FT-34 (migration 7231): erp_mirror_upsert writes only inside the signed context of the erp_sync job. */
+/** FT-34 (migration 12312): erp_mirror_upsert writes only inside the signed context of the erp_sync job. */
 describe('erp_mirror_upsert job gate', () => {
   let sup: Client;
   let app: Client;

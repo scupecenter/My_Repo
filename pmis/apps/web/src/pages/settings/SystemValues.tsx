@@ -9,7 +9,7 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "erp"] as const;
+const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup", "search_engine", "scoring_engine", "contract_engine", "label_engine", "attachment_engine", "pmo"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
@@ -21,6 +21,7 @@ export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
   if (it.kind === "int") return !intOk(v, it);
   if (it.kind === "int_list") return !Array.isArray(v) || v.length < (it.min_items ?? 1) || v.length > (it.max_items ?? 200) || v.some((n) => !intOk(n, it));
   if (it.kind === "bool") return typeof v !== "boolean";
+  if (it.kind === "enum") return typeof v !== "string" || !((it.values ?? []).includes(v));
   return false;
 }
 
@@ -59,9 +60,14 @@ function Group({ group }: { group: string }) {
                 <input dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
                   onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseList(e.target.value) }); }} />
+              ) : it.kind === "enum" ? (
+                <select dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
+                  value={typeof cur === "string" ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}>
+                  {(it.values ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
               ) : (
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
-                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               )}
               <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? it.default.join(", ") : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />
