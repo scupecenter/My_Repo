@@ -37,3 +37,5 @@ beforeAll(async () => {
 });
 afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
+// jsdom has no scrollIntoView; pages scroll to a deep-linked row (0.15.1516, 0.15.1606).
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};

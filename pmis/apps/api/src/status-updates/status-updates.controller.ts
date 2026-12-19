@@ -27,6 +27,17 @@ export class StatusUpdatesController {
     return r;
   }
 
+  @Get(':id/comments')
+  comments(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
+    return this.svc.comments(auth, id, q);
+  }
+
+  @Post(':id/comments')
+  @HttpCode(201)
+  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.addComment(auth, id, body);
+  }
+
   @Patch(':id')
   async patch(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.patch(auth, id, ifMatch, body);
