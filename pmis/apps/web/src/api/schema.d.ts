@@ -43437,6 +43437,17 @@ export interface components {
             title: string;
             summary: string;
             trail: components["schemas"]["DrillTrailStep"][];
+            /** @description PLAN14-07: the one source, definition and authority stamped on the drill-down; grants were re-checked on open, so an excluded record is refused and never leaks here. */
+            provenance: {
+                /** @description The resolving source, report_drill_resolve. */
+                source: string;
+                /** @description The drill-down definition version (migration 10101). */
+                definition_version: number;
+                /** @description The authority re-checked on open: the reports module view grant and the register/site region. */
+                authority: string;
+                /** Format: date-time */
+                generated_at: string;
+            };
         };
         ReportLayoutColumn: {
             code: string;
@@ -43448,7 +43459,19 @@ export interface components {
             print_columns?: components["schemas"]["ReportLayoutColumn"][] | null;
         };
         ReportLayoutResult: {
+            /** @description The saved layout, or null when none is saved (or after delete). */
             layout: components["schemas"]["ReportLayoutInput"] | null;
+            /** @description PLAN14-07: the saved layout version from the one stored row; null when none is saved. */
+            version: number | null;
+            /**
+             * Format: date-time
+             * @description When the layout was saved; null when none is saved.
+             */
+            saved_at: string | null;
+            /** @description The source that saved the layout; null when none is saved. */
+            source: string | null;
+            /** @description The layout definition version (migration 10101); null when none is saved. */
+            definition_version: number | null;
         };
         ReportLayoutDesign: {
             /** Format: uuid */
