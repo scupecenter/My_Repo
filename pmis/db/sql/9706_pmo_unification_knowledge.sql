@@ -1,9 +1,10 @@
+-- Renumbered from 12634 to 9706 on 2026-12-19 (migration-chain coordination): lexicographic order ran 12634 before its dependencies; wiki_pages is created in 4250 and last touched in 8066 in main, so 9706 applies after them on a fresh database and before the 9887/9899 registry guards and 9979 blanket FORCE. Carrier is stacked; restack onto main is still owed before merge.
 -- PMO register unification (Master decision 397, item(s) 28): forms, media and knowledge stays ONE central register,
 -- owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only its own
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
 -- (site, state and audit trail already ride the existing tables). Additive only.
--- Mirror: pmis/db/sql/12634_pmo_unification_knowledge.sql (byte-identical).
+-- Mirror: pmis/db/sql/9706_pmo_unification_knowledge.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$

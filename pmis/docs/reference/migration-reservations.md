@@ -274,6 +274,7 @@ historical exceptions so the gate can run on any tree.
 | --- | --- | --- |
 | 9701 | report_ai_registry | #3962 |
 | 9702 | report_custom_registry | #3962/#4015 (renumbered from 9689, settings_registry_ai_reader keeper) |
+| 9706 | pmo_unification_knowledge | #1313 (PMO forms/media/knowledge unification, decision 397 item 28; first-pushed keeper of 9706); renumbered from 12634 on 2026-12-19 so lexicographic order applies it after its dependencies) |
 | 9734 | ai_ask_memory | #3810/#3811 |
 | 9735 | ai_semantic_index | #3811 |
 | 9736 | voice_config_registry | #1926 |
@@ -372,4 +373,3 @@ historical exceptions so the gate can run on any tree.
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
-| 12634 | pmo_unification_knowledge | #1313 (PMO forms/media/knowledge unification, decision 397 item 28; first-pushed keeper of 12634) |

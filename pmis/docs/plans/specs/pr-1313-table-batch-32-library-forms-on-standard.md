@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec. The PMO regi
 - Base branch: `feat/table-batch-31`
 - Size: 12 files changed
 - Class: Behavior-changing: touches apps/web; additive database linkage for the PMO knowledge register
-- Migration: `12634_pmo_unification_knowledge` (Prisma migration and byte-identical `pmis/db/sql` mirror), after ancestors 12631, 12632 and 12633
+- Migration: `9706_pmo_unification_knowledge` (Prisma migration and byte-identical `pmis/db/sql` mirror), after ancestors 12631, 12632 and 12633
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 
@@ -36,10 +36,10 @@ No separate spec document covers this slice; this note is its spec. The PMO regi
 
 ## Files
 Code:
-- `apps/api/prisma/migrations/12634_pmo_unification_knowledge/migration.sql`
+- `apps/api/prisma/migrations/9706_pmo_unification_knowledge/migration.sql`
 - `apps/web/src/components/StandardTable.tsx`
 - `apps/web/src/pages/library/Forms.tsx`
-- `db/sql/12634_pmo_unification_knowledge.sql`
+- `db/sql/9706_pmo_unification_knowledge.sql`
 Tests:
 - `apps/api/test/pmo-unification-knowledge.test.ts`
 - `apps/web/src/pages/tableBatch32.test.ts`
