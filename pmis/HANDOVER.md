@@ -422,6 +422,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-03 (U-27 step 2, migration 4825, contract 0.15.4825): register_field_save/_delete/_fields_order doors routing to admin_reg_field_*; no key, no permission change.
 - 2026-12-03 (U-27 step 3, migration 4828, contract 0.15.4828): field list copy functions with parity and undo (not run by the migration). No key or permission change.
 - 2026-12-04 (U-27 step 4, migration 4874, contract 0.15.4874): the field list copy follows field saves (no-op until the copy is run); readers unchanged. No key or permission change.
+- 2026-12-04 (U-27 step 5, migration 4880, contract 0.15.4880): field lists folded into the one list store behind gated functions (`field_lists_fold`, `_unfold`, `_drop_retired`, `_state`); readers and writers keep their queries through the view `field_list_values`. Not run by the migration; the only drop is gated. No key or permission change.
 
 
 - 2026-12-04 (PR #664, B3: prefill a new record from its site context (spec, draft); no migration; no contract change; no new strings): docs docs/specs/b3-prefill-from-context.md ; row added in the verification pass because the PR carried no HANDOVER line of its own.
