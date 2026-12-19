@@ -1,4 +1,4 @@
--- Logs core (migration 0045). pmis_app writes no log at all: the Audit Log, the field change log, the System Log, the security log, the hash
+-- Logs core (migration 0045). sham_app writes no log at all: the Audit Log, the field change log, the System Log, the security log, the hash
 -- chains, the alerts, the job runs and the deployments are written only by triggers and SECURITY DEFINER functions. The security log and the
 -- field change log are not readable directly; the readers check the grant (view_security_log) and the Audit Log scope (B4). A hash cannot be
 -- forged and the chain head cannot be moved. Alice holds one CW entry assignment and no Audit Log, security log or Settings right.
@@ -189,7 +189,8 @@ SELECT sec_alert_ack(gen_random_uuid(), 'nothing to see');
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 admin.settings edit required
-SELECT log_set_retention(1, 1, 'Forged by SQL', NULL);
+-- 1844 added the audit-log days argument: log_set_retention(system, security, audit, reason, version); the admin check still refuses first.
+SELECT log_set_retention(1, 1, 1, 'Forged by SQL', NULL);
 -- @end
 
 -- @case LOG-23
