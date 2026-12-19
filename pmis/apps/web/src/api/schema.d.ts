@@ -42362,8 +42362,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
-export type webhooks = Record<string, never>;
     "/dashboard/site-health": {
         parameters: {
             query?: never;
@@ -42388,6 +42386,9 @@ export type webhooks = Record<string, never>;
         head?: never;
         patch?: never;
         trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @description One turn of an ask session (0.15.9734). */
@@ -72069,6 +72070,8 @@ export interface components {
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
         };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
         SiteHealthItem: {
             /** Format: uuid */
             site_id: string;
@@ -72092,6 +72095,7 @@ export interface components {
                 unscored: number;
             };
             items: components["schemas"]["SiteHealthItem"][];
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -145283,6 +145287,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
