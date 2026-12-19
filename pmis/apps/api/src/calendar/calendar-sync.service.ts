@@ -5,14 +5,14 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseCookie } from '../auth/session.service';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import {
   GoogleCalendarClient, OAUTH_SECRET_RE, OAUTH_STATE_MINUTES, OutlookCalendarClient, newOAuthSecrets, planPull, planPush, sha256Hex,

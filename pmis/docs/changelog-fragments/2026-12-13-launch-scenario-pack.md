@@ -1,0 +1,1 @@
+- Launch and scenario pack (10946, off by default): launch waves with their sites, material readiness by site and wave, and scenario compare with approval-gated promotion to the one approved plan per project, on the WBS/what-if carrier.
