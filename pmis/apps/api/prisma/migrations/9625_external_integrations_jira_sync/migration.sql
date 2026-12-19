@@ -332,9 +332,14 @@ END $$;
 -- The scheduled loop in the job registry (Report2 A2, 8040 pattern): the tick is a loop like
 -- the others, default ON; the loop itself does nothing while Jira is off, so a registry row
 -- never switches an external channel on. The registry test reads this seed (9625).
-INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
-  ('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes')
-ON CONFLICT (code) DO NOTHING;
+-- Default ON at minutes cadence: the loop does nothing while the Jira integration itself is
+-- off, so activation stays one admin decision (the integration toggle), never a second switch.
+-- DO UPDATE (not DO NOTHING): 9920 may already have seeded jira_sync hourly/OFF on an existing
+-- database; this migration is the consumer landing, so it corrects that placeholder row.
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes', true)
+ON CONFLICT (code) DO UPDATE SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar,
+  cadence = EXCLUDED.cadence, is_active = EXCLUDED.is_active;
 
 -- Data reset: KEEP (sync run history is organisation records and audit history).
 DO $$
