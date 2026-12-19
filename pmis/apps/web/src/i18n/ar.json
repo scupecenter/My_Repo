@@ -20518,6 +20518,10 @@
     "hub_at_dispatcher": "عند مسؤول السيارات",
     "hub_letters_awaiting": "خطابات تكليف بانتظار PMO",
     "hub_open_trips": "رحلات ميدانية مفتوحة",
-    "hub_closed_today": "أُغلق اليوم"
+    "hub_closed_today": "أُغلق اليوم",
+    "hub_display_only": "للعرض فقط — العمل داخل المحور:",
+    "hub_open_finance": "فتح المحور المالي",
+    "hub_open_cars": "فتح محور السيارات",
+    "hub_open_assignment": "فتح محور التكليف"
   }
 }

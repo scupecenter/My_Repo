@@ -20384,6 +20384,10 @@
     "hub_at_dispatcher": "At the Car Dispatcher",
     "hub_letters_awaiting": "Assignment letters awaiting PMO",
     "hub_open_trips": "Open field trips",
-    "hub_closed_today": "Closed today"
+    "hub_closed_today": "Closed today",
+    "hub_display_only": "Display only — work happens in the hub:",
+    "hub_open_finance": "Open Financial Hub",
+    "hub_open_cars": "Open Car Hub",
+    "hub_open_assignment": "Open Assignment Hub"
   }
 }

@@ -842,6 +842,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: PMO
+    description: "PMO dashboards and hub readings (10285-10286, 12413): display-only live readings; work happens in the Assignment, Financial and Car hubs."
   - name: ask
     description: "N-140 Ask (migrations 3210/3220/3230): the read-only assistant, off by default behind ask.features; answers are computed as the caller."
   - name: attendance
