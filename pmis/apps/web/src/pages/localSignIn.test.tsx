@@ -387,7 +387,7 @@ describe('hybrid mode list', () => {
       'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/alert-rules',
       'GET /settings/alert-rules/link-orphans', 'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run',
       'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
-      'GET /settings/link-triggers', 'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
+      'GET /settings/rollups', 'PUT /settings/rollups/:code', 'GET /settings/link-triggers', 'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
       'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings',
       'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview',

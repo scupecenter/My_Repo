@@ -11,6 +11,7 @@ import { VoiceSettings } from './VoiceSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { EntityKindsSettings } from './EntityKindsSettings';
+import { RollupsSettings } from './RollupsSettings';
 import { LinkTypesSettings } from './LinkTypesSettings';
 import { FileSourcesSettings } from './FileSourcesSettings';
 import { LegalHoldsSettings } from './LegalHoldsSettings';
@@ -578,6 +579,7 @@ export function SettingsRoutes() {
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
           <Route path="entity-kinds" element={<EntityKindsSettings />} />
+          <Route path="rollups" element={<RollupsSettings />} />
           <Route path="link-types" element={<LinkTypesSettings />} />
           <Route path="file-sources" element={<FileSourcesSettings />} />
           <Route path="meeting-carry" element={<MeetingCarrySettings />} />

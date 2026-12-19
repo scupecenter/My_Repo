@@ -905,6 +905,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
 | pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
 | pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
+| rollup_defs | KEEP | Stored roll-up definitions (Settings > Registers > Roll-ups). |
+| rollup_values | KEEP | The stored roll-up values; recomputed from the queue, never entered by hand. |
+| rollup_events | KEEP | The roll-up recompute queue; drained by the notification policy tick. |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

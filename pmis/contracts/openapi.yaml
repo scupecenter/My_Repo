@@ -4,6 +4,7 @@ info:
   version: 0.15.9982
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1192 (LH-7 stored roll-ups, migration 1192): `GET /settings/rollups` lists the roll-up definitions, the registers' declared links and the counts; `PUT /settings/rollups/{code}` creates or changes one (reason, If-Match on a change, audited). A roll-up (count, sum, min, max, latest, percent approved of the records that link to a record) is stored in `rollup_values`, queued when a linked record changes and refreshed by the hourly tick and when a record is read; `RegisterRecord.derived` carries it by code as `{rollup, name_en, name_ar, value, source_count, computed_at}`, or `{rollup, withheld: true}` without the view right of the source register for all regions. Additive, no permission change.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -3083,6 +3084,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/rollups:
+    get:
+      tags: [settings]
+      operationId: listRollups
+      summary: The stored roll-up definitions, the declared links that can feed one and the counts
+      description: 0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise).
+      x-db-path: rollup_defs_json
+      responses:
+        '200':
+          description: The definitions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rollups/{code}:
+    put:
+      tags: [settings]
+      operationId: putRollup
+      summary: Create or change a stored roll-up (reason, If-Match on a change, audited)
+      description: |
+        0.15.1192 (LH-7). System Admin, or a delegation of `admin.settings` edit for all regions. The host register follows from the declared link (`source_register` + `link_field`). The stored values of the roll-up are recomputed after a save. Field errors (422 `validation_failed`): `invalid`, `unknown_field`, `unknown_link`. 412 when the version is stale.
+      x-db-path: admin_save_rollup_def
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RollupBody'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupDef'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/entity-kinds/{kind}:
     patch:
@@ -65335,6 +65379,53 @@ components:
               items: { $ref: '#/components/schemas/ModuleKey' }
         can_hold_matrix_levels: { type: boolean }
         reason: { $ref: '#/components/schemas/Reason' }
+    RollupDef:
+      type: object
+      required: [code, name_en, host_register, source_register, link_field, agg, include_states, is_active, sort_order, version]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        host_register: {type: string}
+        source_register: {type: string}
+        link_field: {type: string}
+        agg: {type: string, enum: [count, sum, min, max, latest, percent_done]}
+        value_field: {type: [string, 'null']}
+        include_states: {type: array, items: {type: string, enum: [entry, in_review, in_approval, approved]}}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        value_count: {type: integer}
+        queued: {type: integer}
+    RollupBody:
+      type: object
+      additionalProperties: false
+      required: [reason, name_en, source_register, link_field, agg]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        source_register: {type: string}
+        link_field: {type: string}
+        agg: {type: string, enum: [count, sum, min, max, latest, percent_done]}
+        value_field: {type: [string, 'null']}
+        include_states: {type: array, minItems: 1, items: {type: string, enum: [entry, in_review, in_approval, approved]}}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RollupList:
+      type: object
+      required: [items, links]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RollupDef'}}
+        links:
+          type: array
+          items:
+            type: object
+            required: [source_register, link_field, host_register]
+            properties:
+              source_register: {type: string}
+              link_field: {type: string}
+              host_register: {type: string}
     RolePatch:
       type: object
       minProperties: 1

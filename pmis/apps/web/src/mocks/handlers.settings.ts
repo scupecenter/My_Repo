@@ -1490,6 +1490,17 @@ const srStatus = () => {
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
+let rollups: import('@/api/rollups').RollupDef[] = [{ code: 'open_procurements', name_en: 'Procurements', name_ar: null, host_register: 'sites', source_register: 'procurement', link_field: 'site_ref', agg: 'count', value_field: null, include_states: ['approved'], is_active: true, sort_order: 0, version: 1, value_count: 3, queued: 0 }];
+  http.get(`${B}/settings/rollups`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: rollups, links: [{ source_register: 'procurement', link_field: 'site_ref', host_register: 'sites' }] }); }),
+  http.put(`${B}/settings/rollups/:code`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; source_register?: string; link_field?: string; agg?: string; value_field?: string | null; include_states?: string[]; is_active?: boolean; sort_order?: number };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = rollups.find((r) => r.code === params.code);
+    const next = { code: String(params.code), name_en: b.name_en?.trim() ?? '', name_ar: b.name_ar ?? null, host_register: 'sites', source_register: b.source_register ?? '', link_field: b.link_field ?? '', agg: (b.agg ?? 'count') as 'count', value_field: b.value_field ?? null,
+      include_states: (b.include_states ?? ['approved']) as ('approved')[], is_active: b.is_active ?? true, sort_order: b.sort_order ?? 0, version: (cur?.version ?? 0) + 1, value_count: 0, queued: 0 };
+    rollups = cur ? rollups.map((r) => (r.code === cur.code ? next : r)) : [...rollups, next];
+    return HttpResponse.json(next, tag(next.version));
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
   http.get(`${B}/engines/search/corpora`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/engines/scoring/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),

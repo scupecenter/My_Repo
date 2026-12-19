@@ -8,6 +8,8 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  ['get', '/settings/rollups'],
+  ['put', '/settings/rollups/:code'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
