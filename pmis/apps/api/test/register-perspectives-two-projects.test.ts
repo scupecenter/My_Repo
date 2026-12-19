@@ -33,6 +33,8 @@ let both: Actor;
 let pmoA: Actor;
 let siteA: string;
 let siteB: string;
+let projA: string;
+let projB: string;
 const rec: Record<string, { a?: string; b?: string; global?: string }> = {};
 
 async function seedRecord(key: string, site: string | null, marker: string, recordType: string | null = null): Promise<string> {
@@ -55,8 +57,8 @@ beforeAll(async () => {
     );
     return r.rows[0].id as string;
   };
-  const projA = await mkProject('PMO4068-A');
-  const projB = await mkProject('PMO4068-B');
+  projA = await mkProject('PMO4068-A');
+  projB = await mkProject('PMO4068-B');
   const sA = await makeSite(db, REGION, { prefix: 'PMO4068A' });
   const sB = await makeSite(db, REGION, { prefix: 'PMO4068B' });
   siteA = sA.id;
@@ -178,5 +180,32 @@ describe('PMO perspectives: two projects, no leak (7 domains)', () => {
     expect((await aOnly.api.call('post', '/registers/procurement/records?perspective=sideways', { site_id: siteA, data: {} })).status).toBe(422);
     expect((await aOnly.api.call('get', '/companies?perspective=sideways')).status).toBe(422);
     expect((await aOnly.api.call('get', '/warehouse/stock?perspective=sideways')).status).toBe(422);
+  });
+
+  it('the PMIS perspective inside one project is filtered to that project only (list, counts, search, direct id)', async () => {
+    for (const key of ['procurement', 'tools_equipment']) {
+      // both is a member of A and B: naming project A returns A's record, never B's
+      const listA = await both.api.call('get', `/registers/${key}/records?perspective=pmis&project_id=${projA}&q=PMO4068`);
+      expect(listA.status, key).toBe(200);
+      const idsA = listA.body.items.map((i: { id: string }) => i.id);
+      expect(idsA, key).toContain(rec[key]!.a);
+      expect(idsA, key).not.toContain(rec[key]!.b);
+      expect(listA.body.counts.filtered, key).toBeGreaterThanOrEqual(1); // counts follow the same one-project scope
+      const searchB = await both.api.call('get', `/registers/${key}/records?perspective=pmis&project_id=${projA}&q=${MARK_B}`);
+      expect(searchB.body.items, key).toEqual([]);
+      expect(searchB.body.counts.filtered, key).toBe(0);
+      // direct link, history and versions of B answer 404 inside project A (and mirror)
+      expect((await both.api.call('get', `/registers/${key}/records/${rec[key]!.b}?perspective=pmis&project_id=${projA}`)).status, key).toBe(404);
+      expect((await both.api.call('get', `/registers/${key}/records/${rec[key]!.b}/versions?perspective=pmis&project_id=${projA}`)).status, key).toBe(404);
+      expect((await both.api.call('get', `/registers/${key}/records/${rec[key]!.a}?perspective=pmis&project_id=${projB}`)).status, key).toBe(404);
+      expect((await both.api.call('get', `/registers/${key}/records/${rec[key]!.a}?perspective=pmis&project_id=${projA}`)).status, key).toBe(200);
+      // naming a project the caller is not a member of returns no site-scoped record
+      const foreign = await aOnly.api.call('get', `/registers/${key}/records?perspective=pmis&project_id=${projB}&q=PMO4068`);
+      expect(foreign.body.items.map((i: { id: string }) => i.id), key).not.toContain(rec[key]!.b);
+      expect((await aOnly.api.call('get', `/registers/${key}/records/${rec[key]!.b}?perspective=pmis&project_id=${projB}`)).status, key).toBe(404);
+    }
+    // a malformed project_id is refused, never silently ignored
+    expect((await both.api.call('get', '/registers/procurement/records?perspective=pmis&project_id=sideways')).status).toBe(422);
+    expect((await both.api.call('get', `/registers/procurement/records/${rec.procurement!.a}?perspective=pmis&project_id=sideways`)).status).toBe(422);
   });
 });

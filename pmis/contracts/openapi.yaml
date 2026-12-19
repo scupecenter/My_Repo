@@ -37030,6 +37030,7 @@ paths:
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
       - $ref: '#/components/parameters/RegisterPerspective'
+      - $ref: '#/components/parameters/RegisterProject'
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -60143,6 +60144,12 @@ components:
       required: false
       description: 'PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller''s authorized projects. Absent = the existing region door, unchanged.'
       schema: { type: string, enum: [pmo, pmis] }
+    RegisterProject:
+      name: project_id
+      in: query
+      required: false
+      description: 'The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored.'
+      schema: { type: string, format: uuid }
     Limit:
       name: limit
       in: query

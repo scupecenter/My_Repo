@@ -60,8 +60,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id')
-  async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.registers.get(auth, key, id, undefined, perspective));
+  async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.get(auth, key, id, undefined, perspective, projectId));
   }
 
   @Patch(':key/records/:id')
@@ -240,8 +240,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id/versions')
-  versions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined) {
-    return this.registers.versions(auth, key, id, perspective);
+  versions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined) {
+    return this.registers.versions(auth, key, id, perspective, projectId);
   }
 
   @Post(':key/records/:id/versions')
