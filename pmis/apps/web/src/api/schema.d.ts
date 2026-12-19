@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * The caller's own provider events (read only overlay)
-         * @description 0.15.4259 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+         * @description 0.15.9993 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
          */
         get: operations["listMyCalendarSyncEvents"];
         put?: never;
@@ -132,13 +132,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Calendar sync with Google and Outlook, the switch and the settings (0.15.4259)
-         * @description 0.15.4259 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+         * Calendar sync with Google and Outlook, the switch and the settings (0.15.9993)
+         * @description 0.15.9993 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
          */
         get: operations["getCalendarSync"];
         /**
          * Change the calendar sync settings (reason, If-Match, audited)
-         * @description 0.15.4259 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
+         * @description 0.15.9993 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
          */
         put: operations["setCalendarSync"];
         post?: never;
@@ -158,7 +158,7 @@ export interface paths {
         get?: never;
         /**
          * Save the OAuth client of a provider (reason, audited)
-         * @description 0.15.4259 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+         * @description 0.15.9993 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
          */
         put: operations["setCalendarSyncApp"];
         post?: never;
@@ -35605,7 +35605,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description False until an administrator turns the sync on (0.15.4259). */
+                        /** @description False until an administrator turns the sync on (0.15.9993). */
                         enabled: boolean;
                         providers: {
                             /** @enum {string} */

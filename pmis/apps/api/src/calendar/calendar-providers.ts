@@ -432,7 +432,7 @@ export function planPull(external: ExternalEvent[], links: SyncLink[], tasks: Sy
 
 // ------------------------------------------------------------------ OAuth state
 
-/** How long a started connect flow stays good (migration 9162 enforces it in the database, this is the same number for the docs and the cookie). */
+/** How long a started connect flow stays good (migration 9993 enforces it in the database, this is the same number for the docs and the cookie). */
 export const OAUTH_STATE_MINUTES = 10;
 /** The shape of the state and of the binding cookie: 32 random bytes in base64url. */
 export const OAUTH_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;

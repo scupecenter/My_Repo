@@ -8,7 +8,7 @@ type Dlg = { t: 'cfg' } | { t: 'app'; provider: CalProvider };
 const PROVIDERS: CalProvider[] = ['google', 'outlook'];
 
 /**
- * Settings, SLA and time, Calendar: two-way sync with Google and Outlook (contract 0.15.4259). OFF by default. The OAuth client of each provider is entered here; the secret is
+ * Settings, SLA and time, Calendar: two-way sync with Google and Outlook (contract 0.15.9993). OFF by default. The OAuth client of each provider is entered here; the secret is
  * write-only (encrypted, never shown again). Every change has a reason and an audit row. Shown to an admin only (the screen answers 403 to anyone else and shows nothing).
  */
 export function CalendarSyncSettings() {

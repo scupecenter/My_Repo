@@ -165,7 +165,7 @@ describe('provider links followed with the Bearer token', () => {
   });
 });
 
-describe('calendar functions: single-use state and owner checks (migration 9162)', () => {
+describe('calendar functions: single-use state and owner checks (migration 9993)', () => {
   /** Runs fn in a transaction that is always rolled back; `as(userId)` sets the signed-in actor the way a request does. */
   async function inTx(fn: (as: (uid: string | null) => Promise<void>) => Promise<void>): Promise<void> {
     await db.query('BEGIN');
@@ -303,7 +303,7 @@ describe('calendar sync endpoints', () => {
   });
 });
 
-describe('own events for the My Work overlay (0.15.4259)', () => {
+describe('own events for the My Work overlay (0.15.9993)', () => {
   it('maps Google events: all-day end is exclusive, our own copies and cancelled events are left out', () => {
     expect(upcomingFromGoogle({ id: 'g1', summary: 'Site visit', start: { date: '2026-12-10' }, end: { date: '2026-12-12' } })).toEqual({ id: 'g1', title: 'Site visit', starts_on: '2026-12-10', ends_on: '2026-12-11' });
     expect(upcomingFromGoogle({ id: 'g2', start: { dateTime: '2026-12-10T09:00:00+02:00' }, end: { dateTime: '2026-12-10T10:00:00+02:00' } })).toEqual({ id: 'g2', title: '(no title)', starts_on: '2026-12-10', ends_on: '2026-12-10' });
@@ -317,7 +317,7 @@ describe('own events for the My Work overlay (0.15.4259)', () => {
   });
 });
 
-describe('calendar sync admin settings (0.15.4259)', () => {
+describe('calendar sync admin settings (0.15.9993)', () => {
   it('is off by default, refuses a person without admin rights, and needs If-Match and a reason', async () => {
     const a = await actor(app, db, { level: 'entry', regions: [5] });
     expect((await a.api.call('get', '/settings/calendar-sync')).status).toBe(403);
@@ -427,7 +427,7 @@ describe('calendar sync callback: the state travels with its browser', () => {
 });
 
 describe('calendar worker doors guard (4252)', () => {
-  it('requires the signed-in owner on the six doors (9162), and keeps enabled_connections job only (9365)', async () => {
+  it('requires the signed-in owner on the six doors (9993), and keeps enabled_connections job only (9993)', async () => {
     const owner = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
     const other = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
     const as = async <T,>(uid: string | null, fn: () => Promise<T>): Promise<T> => {
@@ -452,7 +452,7 @@ describe('calendar worker doors guard (4252)', () => {
       ['SELECT public.calendar_links_json($1::uuid)', [id]],
       ['SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]],
     ];
-    // migration 9162: a signed-in actor is required, and only the owner reaches the data
+    // migration 9993: a signed-in actor is required, and only the owner reaches the data
     for (const [q, a] of calls()) await expect(as(null, () => db.query(q, a))).rejects.toThrow(/signed-in actor/);
     for (const [q, a] of calls()) await as(owner.user.id, () => db.query(q, a));
     const tok = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
@@ -467,7 +467,7 @@ describe('calendar worker doors guard (4252)', () => {
     expect((await as(other.user.id, () => db.query('SELECT public.calendar_link_upsert($1::uuid, $2::uuid, $3::text, now(), now(), $4::text) AS r', [id, taskId, 'ev', 'e']))).rows[0].r).toBeNull();
     const after = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
     expect(after.rows[0].r.sync_token).toBe('tok');
-    // calendar_enabled_connections stays job only (9365): refused with an actor
+    // calendar_enabled_connections stays job only (9993): refused with an actor
     await expect(as(other.user.id, () => db.query('SELECT public.calendar_enabled_connections()'))).rejects.toThrow(/job only/);
   });
 });

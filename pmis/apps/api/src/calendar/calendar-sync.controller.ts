@@ -10,7 +10,7 @@ import { CalendarSyncService } from './calendar-sync.service';
 /** The public callback is limited per address: a person finishes it once, so this is generous. */
 const CALLBACK_PER_MINUTE = 20;
 
-/** Two-way Google/Outlook calendar sync (contract 0.15.4252, FT-17, migration 4252; the state and owner hardening is 0.15.9156, migration 9162). */
+/** Two-way Google/Outlook calendar sync (contract 0.15.4252, FT-17, migration 4252; the state and owner hardening is 0.15.9156, migration 9993). */
 @Controller('me/calendar-sync')
 export class CalendarSyncController {
   constructor(
@@ -58,7 +58,7 @@ export class CalendarSyncController {
   }
 }
 
-/** Admin, Settings > SLA and time > Calendar (contract 0.15.4259, migration 4259): the on/off switch, the polling and the OAuth client of each provider. */
+/** Admin, Settings > SLA and time > Calendar (contract 0.15.9993, migration 9993): the on/off switch, the polling and the OAuth client of each provider. */
 @Controller('settings/calendar-sync')
 export class CalendarSyncAdminController {
   constructor(private readonly svc: CalendarSyncService) {}

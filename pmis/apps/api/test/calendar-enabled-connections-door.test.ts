@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, superDb } from './helpers';
 
-/** 9365: calendar_enabled_connections() opens only inside the signed context of the calendar sync job. */
+/** 9993: calendar_enabled_connections() opens only inside the signed context of the calendar sync job. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
