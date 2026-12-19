@@ -12085,7 +12085,7 @@ export interface paths {
         };
         /**
          * Mail delivery status (0.12.3, Q167)
-         * @description System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+         * @description System Admin or `view` on `admin.system_log`. The SMTP settings are entered and switched on in Settings (migration 12412, sealed secret, write-only); there is no server-environment fallback and the password is never shown.
          */
         get: operations["getMailStatus"];
         put?: never;
