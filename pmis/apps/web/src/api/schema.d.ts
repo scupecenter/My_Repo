@@ -53836,14 +53836,14 @@ export interface components {
         UiRecords: {
             recent_max?: number;
         };
-        /** @description 0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the display names of the Hub and its seven sub-menus as {key, en, ar} rows (the owner format of siteMasterMenus; keys fixed). Presentation only. */
+        /** @description 0.15.997 (migration 0997). The Site Hub (one table of full site data with a scope filter): `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all), the Master column numbers hidden in the Hub and `names`, the display names of the Hub (never deletable) and its sub-menus (Dismantle seventh and last; a sub-menu row may be deleted and a custom row added) as {key, en, ar} rows in the owner format of siteMasterMenus, en/ar 1 to 60 characters and unique in each language. Presentation only. */
         UiSiteHub: {
             pinned?: number;
             scopes?: string[];
             default_scopes?: string[];
             hidden_cols?: number[];
             names?: {
-                key: "hub" | "design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om";
+                key: string;
                 en: string;
                 ar: string;
             }[];
