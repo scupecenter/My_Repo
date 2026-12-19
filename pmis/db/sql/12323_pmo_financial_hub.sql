@@ -3,9 +3,9 @@
 --
 -- WHAT THIS ADDS. One position and two tables on top of the PMO-07 finance doors (9613);
 -- nothing existing is rebuilt or overwritten.
---   1. POSITION `FINANCIAL_ADVISOR` (المستشار المالي) seeded into roles ON CONFLICT DO
---      NOTHING, exactly like the 12311 catalogue: an existing position (or an admin edit
---      of it) is never touched. Least privilege: no default regions, no default modules.
+--   1. POSITION `FIN_ADVISOR` (المستشار المالي) is the one Financial Advisor
+--      position seeded by migration 1221 (#1257, merged before this carrier);
+--      it is read and assigned here, never seeded a second time.
 --   2. ALLOCATIONS: pmo_hub_allocations is the central cap the PMO sets per project
 --      against one funding source (pmo_funding_sources, 9613): project, currency,
 --      allocated_amount (the limit), status, the reason it was set, who set it.
@@ -16,7 +16,7 @@
 --      (expenses paid from the hub), optionally tied to an advance and/or an invoice
 --      register entity. Rows are immutable: no update or delete door exists.
 --   4. DOORS (SECURITY DEFINER, the 9613 pattern): only a user who actually holds an
---      active FINANCIAL_ADVISOR assignment (user_role_assignments, valid window, active
+--      active FIN_ADVISOR assignment (user_role_assignments, valid window, active
 --      role) may give money out — pmo_hub_disburse refuses everyone else explicitly,
 --      admins included. Allocations are set by the advisor or an admin. Assigning the
 --      advisor position is admin-only. Every write needs a reason and is audited with
@@ -38,20 +38,9 @@
 -- migration name, not a table), so no FK is guessed here. Bind it in a follow-up once
 -- the real table is confirmed; the doors already treat it as an opaque project id.
 
--- ---------------------------------------------------------------------------
--- Position: FINANCIAL_ADVISOR (seeded only when absent; never overwrites)
--- ---------------------------------------------------------------------------
-
-INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar, team,
-                          default_profile_id, default_all_regions, default_all_modules,
-                          can_hold_matrix_levels, sort, dashboard_tabs)
-SELECT 'FINANCIAL_ADVISOR', 'Financial Advisor', 'المستشار المالي',
-       'The central PMO financial advisor: sets the per-project allocation caps against PMO funding sources and is the only position that gives expense money out of the Financial Hub, within the allocation limit and the source balance.',
-       'المستشار المالي المركزي في مكتب إدارة المشاريع: يضع حدود التخصيص لكل مشروع مقابل مصادر تمويل المكتب، وهو المنصب الوحيد الذي يعطي مصاريف من المركز المالي ضمن حد التخصيص ورصيد المصدر.',
-       'none'::"TeamKind",
-       (SELECT id FROM public.permission_profiles WHERE code = 'approver'),
-       false, false, true, 750, ARRAY['pmo','cw','te']
-ON CONFLICT (code) DO NOTHING;
+-- The FIN_ADVISOR position itself is seeded by migration 1221 (#1257, merged
+-- before this carrier): one Financial Advisor position for the whole system,
+-- never a second one here. This migration only reads and assigns it.
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -105,7 +94,7 @@ GRANT SELECT ON public.roles, public.user_role_assignments TO pmis_definer;
 GRANT SELECT (id) ON public.users TO pmis_definer;
 
 -- ---------------------------------------------------------------------------
--- Who is the advisor: an active assignment of the active FINANCIAL_ADVISOR
+-- Who is the advisor: an active assignment of the active FIN_ADVISOR
 -- position for the signed-in actor (app_actor, the 9613 context), right now.
 -- ---------------------------------------------------------------------------
 
@@ -114,15 +103,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE actor uuid := public.app_actor();
 BEGIN
   IF actor IS NULL THEN RETURN false; END IF;
-  RETURN EXISTS (
-    SELECT 1
-    FROM public.user_role_assignments a
-    JOIN public.roles r ON r.id = a.role_id
-    WHERE a.user_id = actor
-      AND r.code = 'FINANCIAL_ADVISOR'
-      AND r.is_active
-      AND a.valid_from <= now()
-      AND (a.valid_to IS NULL OR a.valid_to > now()));
+  -- One holder door for the whole system (migration 1221): active, non-deleted,
+  -- non-break-glass user, valid assignment, active role, and the assignment
+  -- scope the admin gave (region scope plus the financial_advances module).
+  RETURN EXISTS (SELECT 1 FROM public.pmo_financial_advisor_ids() AS h(id) WHERE h.id = actor);
 END $$;
 
 -- Allocations are set by the advisor, or by an admin (System Admin or an all-regions
@@ -237,7 +221,7 @@ BEGIN
   RETURN public.pmo_hub_allocation_row(p_id);
 END $$;
 
--- Give expense money out of the hub against one allocation. FINANCIAL_ADVISOR only:
+-- Give expense money out of the hub against one allocation. FIN_ADVISOR only:
 -- anyone else is refused explicitly, admins included — an admin assigns the position,
 -- the advisor gives. Both limits are checked under row locks (source, then allocation):
 -- the allocation cap and the source balance (received minus already given).
@@ -405,7 +389,7 @@ BEGIN
   SELECT jsonb_build_object(
     'role', (SELECT jsonb_build_object('id', r.id, 'code', r.code, 'name_en', r.name_en,
                'name_ar', r.name_ar, 'is_active', r.is_active)
-             FROM public.roles r WHERE r.code = 'FINANCIAL_ADVISOR'),
+             FROM public.roles r WHERE r.code = 'FIN_ADVISOR'),
     'is_advisor', public.pmo_hub_is_advisor(),
     'can_assign', (public.app_actor_is_admin('settings', 'edit')
                    AND public.app_actor_region_filter('settings', 'edit') IS NULL),
@@ -416,7 +400,7 @@ BEGIN
         ORDER BY a.valid_from DESC)
       FROM public.user_role_assignments a
       JOIN public.roles r ON r.id = a.role_id
-      WHERE r.code = 'FINANCIAL_ADVISOR'
+      WHERE r.code = 'FIN_ADVISOR'
         AND (a.valid_to IS NULL OR a.valid_to > now())), '[]'::jsonb))
     INTO res;
   RETURN res;
@@ -436,7 +420,7 @@ BEGIN
   IF p_user IS NULL OR NOT EXISTS (SELECT 1 FROM public.users WHERE users.id = p_user) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/user_id', 'not_found', 'No user with this id.')));
   END IF;
-  SELECT * INTO r FROM public.roles WHERE code = 'FINANCIAL_ADVISOR' AND is_active;
+  SELECT * INTO r FROM public.roles WHERE code = 'FIN_ADVISOR' AND is_active;
   IF r.id IS NULL THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The Financial Advisor position does not exist or is disabled.'));
   END IF;
