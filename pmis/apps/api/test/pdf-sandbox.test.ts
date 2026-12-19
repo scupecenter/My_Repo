@@ -29,6 +29,13 @@ describe('pdfChromiumBinary', () => {
     expect(pdfChromiumBinary({ path: '/opt/chrome/chrome' }, exists(['/opt/chrome/chrome', '/usr/bin/chromium']))).toBe('/opt/chrome/chrome');
     expect(pdfChromiumBinary({ path: '/opt/chrome/missing' }, exists(['/usr/bin/chromium']))).toBeNull();
   });
+
+  it('refuses a path outside the standard Chromium locations, even when it exists', () => {
+    expect(pdfChromiumBinary({ path: '/tmp/chrome' }, exists(['/tmp/chrome']))).toBeNull();
+    expect(pdfChromiumBinary({ path: '/usr/bin/evil' }, exists(['/usr/bin/evil']))).toBeNull();
+    expect(pdfChromiumBinary({ path: '/usr/bin/../bin/chromium' }, exists(['/usr/bin/../bin/chromium']))).toBeNull();
+    expect(pdfChromiumBinary({ path: 'chromium' }, exists(['chromium']))).toBeNull();
+  });
 });
 
 describe('pdfEngineConfigFromSettings (the one central pmo_exports activation)', () => {

@@ -19913,7 +19913,7 @@
     "pdf_engine_enabled": "PDF engine active",
     "pdf_engine_enabled_hint": "On by default. Switch off to stop PDF and picture exports; Excel and Word keep working.",
     "pdf_chromium_path": "PDF engine path on the server",
-    "pdf_chromium_path_hint": "Leave empty to auto-detect the usual paths. Enter an absolute path only when Chromium is installed elsewhere; no server environment is needed.",
+    "pdf_chromium_path_hint": "Leave empty to auto-detect the usual paths. Enter a standard server location only when Chromium is installed elsewhere (for example /opt/google/chrome/chrome); no server environment is needed.",
     "pdf_no_sandbox": "PDF engine without sandbox",
     "pdf_no_sandbox_hint": "Off by default. Switch on only on a host that runs the system as root.",
     "pdf_test": "Test PDF engine",
