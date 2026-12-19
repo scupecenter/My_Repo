@@ -109904,7 +109904,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The assignment */
+            /** @description The assignment, now drafting with the chosen executor. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -109935,7 +109935,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The assignment */
+            /** @description The assignment, now ready for PMO to issue. */
             200: {
                 headers: {
                     [name: string]: unknown;
