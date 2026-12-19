@@ -5,6 +5,7 @@ import { ActivationService, amountMinor, languageCompleteness, paymentHostProble
 import { LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL } from '../src/settings/language-reference';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
+import * as signedLicense from '../src/sales-readiness/signed-license';
 
 /** Activation (12424): license-key test and language-pack test, without a database. */
 function svc() {
@@ -61,6 +62,9 @@ function refundHarness(provider: string, gatewayRef: string, setting: Record<str
 }
 
 describe('activation settings', () => {
+  it('vendor key comes from Settings only: no server-file or environment loader exists (32)', () => {
+    expect('loadVendorPublicKey' in signedLicense).toBe(false);
+  });
   it('accepts an Ed25519 vendor key and verifies a signed sample license', async () => {
     const { publicKey, privateKey } = generateKeyPairSync('ed25519');
     const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();

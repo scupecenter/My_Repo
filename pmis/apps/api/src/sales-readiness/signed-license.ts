@@ -59,30 +59,6 @@ export function publicKeyFingerprint(pem: string): string {
   return createHash("sha256").update(der).digest("hex");
 }
 
-const KEY_CANDIDATES = [
-  "tools/install/trusted-update-key.pub",
-  "pmis/tools/install/trusted-update-key.pub",
-  "../tools/install/trusted-update-key.pub",
-  "../../tools/install/trusted-update-key.pub",
-  "../../../tools/install/trusted-update-key.pub",
-];
-
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
-  if (inline) return isEd25519PublicKeyPem(inline) ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
-    : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
-  for (const path of paths) {
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
-    const match = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/);
-    if (match && isEd25519PublicKeyPem(match[0])) return match[0];
-  }
-  return null;
-}
-
 function parsePayload(raw: unknown): SignedLicensePayload {
   const bad = (m: string) => new SignedLicenseError("invalid_payload", m);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw bad("The license payload must be an object.");
