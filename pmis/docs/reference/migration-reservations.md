@@ -378,3 +378,4 @@ historical exceptions so the gate can run on any tree.
 | 10286 | pmo_cross_filter_defaults | #3977 (cross-filter and defaults per role) |
 | 12413 | pmo_hub_dashboard | #3977 (one PMO dashboard, one tab per hub, live readings) |
 | 9992 | pmo_dashboards_registry_guard | #3977 (registry declarations for the four pmo dashboard settings keys seeded by 10285/10286/12413 and data-reset KEEP classification of pmo_dashboards/pmo_user_prefs, moved out of 12413; 1xxxx replays before 9639 in lexical order; 9984 taken by #4053, 9985 by #4066; renumbered from 9986, ai_cost_ledger in #4059 is the keeper) |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
