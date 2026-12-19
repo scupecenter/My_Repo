@@ -1,6 +1,6 @@
 import { ChoiceGroup, type ChoiceItem } from './ChoiceGroup';
 
-/** Adapted Primer foundation: a segmented control for one-of-few view switches (Primer
+/** Adapted Carbon foundation: a segmented control for one-of-few view switches (Carbon
  *  SegmentedControl). Controlled or uncontrolled; arrow keys follow the reading direction
  *  (RTL aware), Home/End jump to the ends, and only the selected segment is in the tab order.
  *  The caller owns what each segment shows; nothing is stored here. */

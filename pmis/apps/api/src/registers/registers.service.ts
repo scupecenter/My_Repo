@@ -35,6 +35,8 @@ import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
+import { assertSeparationOfDuties } from '../approvals-engine/sod';
+import { DbDoorService } from '../platform/db-door';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -75,7 +77,9 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
-const noteSchema = transitionNoteSchema;
+const noteSchema = transitionNoteSchema.extend({
+    break_glass_reason: z.string().trim().min(10).max(1000).optional(),
+  }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -190,7 +194,7 @@ interface FieldRow {
 interface ChildColumn { code: string; label_en?: string; label_ar?: string | null; type: string; required?: boolean; list_catalogue?: string }
 interface CatalogueInfo {
   ref: { code: string; status: string; critical: boolean; allow_other: boolean };
-  options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null }[];
+  options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null; kind: string }[];
   all: Set<string>;
 }
 const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[] =>
@@ -218,6 +222,7 @@ export class RegistersService {
   constructor(
     private readonly db: DbService,
     private readonly dbCall: DbCallService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly view: TaskViewService,
@@ -374,13 +379,13 @@ export class RegistersService {
     if (codes.length === 0) return out;
     const cats = await this.db.tx.$queryRaw<{ code: string; status: string; critical: boolean; allow_other: boolean }[]>(Prisma.sql`
       SELECT code, status, critical, allow_other FROM list_catalogues WHERE code = ANY(${codes}::text[])`);
-    const vals = await this.db.tx.$queryRaw<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null }[]>(Prisma.sql`
-      SELECT catalogue_code, code, label_en, label_ar, groups, is_active, colour FROM list_values WHERE catalogue_code = ANY(${codes}::text[]) ORDER BY sort_order, code COLLATE "C"`);
+    const vals = await this.db.tx.$queryRaw<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null; kind: string }[]>(Prisma.sql`
+      SELECT catalogue_code, code, label_en, label_ar, groups, is_active, colour, kind FROM list_values WHERE catalogue_code = ANY(${codes}::text[]) ORDER BY sort_order, code COLLATE "C"`);
     for (const c of cats) {
       const mine = vals.filter((v) => v.catalogue_code === c.code);
       out.set(c.code, {
         ref: { code: c.code, status: c.status, critical: c.critical, allow_other: c.allow_other },
-        options: mine.filter((v) => v.is_active).map((v) => ({ value: v.code, label_en: v.label_en, label_ar: v.label_ar, ...(v.groups.length ? { groups: v.groups } : {}), ...(v.colour ? { colour: v.colour } : {}) })),
+        options: mine.filter((v) => v.is_active).map((v) => ({ value: v.code, label_en: v.label_en, label_ar: v.label_ar, kind: v.kind, ...(v.groups.length ? { groups: v.groups } : {}), ...(v.colour ? { colour: v.colour } : {}) })),
         all: new Set(mine.map((v) => v.code)),
       });
     }
@@ -408,7 +413,7 @@ export class RegistersService {
     const out: unknown[] = [];
     const lockedCols = new Set((await this.db.tx.$queryRaw<{ field_code: string }[]>(Prisma.sql`SELECT field_code FROM register_column_locks WHERE register_key = ${key} AND unlocked_at IS NULL`)).map((x) => x.field_code));
     for (const f of rows) {
-      let options: { value: string; label_en: string; label_ar?: string | null; colour?: string | null }[] | undefined;
+      let options: { value: string; label_en: string; label_ar?: string | null; colour?: string | null; kind?: string }[] | undefined;
       const cat = f.list_catalogue ? cats.get(f.list_catalogue) : undefined;
       // the permit streams (0054, Q220) keep their names even when the list catalogue (0057) holds only the codes
       const labels = key === 'permits_hse' && f.code === 'permit_stream' ? PERMIT_STREAMS : undefined;
@@ -1060,17 +1065,23 @@ export class RegistersService {
     if (action === 'reject' && (!body.note || body.note.trim() === '')) {
       throw new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
     }
-    const { row: transRow } = await this.rowFor(auth, key, id);
-    if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && transRow.site_id) {
-      const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(transRow.site_id));
+    const { row } = await this.rowFor(auth, key, id);
+    if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && row.site_id) {
+      const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(row.site_id));
       if (blockers.length) throw new ProblemException(409, 'conflict', {
         detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
     }
     if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
-      await this.workOrderGuard(key, { data: transRow.data });
+      await this.workOrderGuard(key, { data: row.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
+    // Separation of duties (approvals.separation_of_duties, seeded by 9920): the one shared helper
+    // (approvals-engine/sod.ts) — a missing setting falls back to SOD_DEFAULT (off, as seeded), never on.
+    // Break-glass needs an explicit reason + step-up and is written into the decision note.
+    if (action === 'approve' || action === 'review') {
+      body.note = (await assertSeparationOfDuties(this.door, auth, key, row.created_by, body.break_glass_reason, stepOk, body.note ?? null)) ?? undefined;
+    }
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
