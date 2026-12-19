@@ -41910,8 +41910,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test the Google Maps key with one real call
-         * @description Activation test for the sealed Google Maps key: System Admin only with a fresh step-up. Tests the entered key, or the stored key when none is entered, with one Geocoding call counted against the monthly geocoding counter. Returns only ok and detail; the key is never returned.
+         * Test the Google Maps key with one real call to each configured service
+         * @description Activation test for the sealed Google Maps key: System Admin only with a fresh step-up. Tests the entered key, or the stored key when none is entered, with one real call to each configured Google service (Geocoding, Places, Routes, Map Tiles, by their feature switches and provider choices), each counted against its own monthly counter; when no service is configured yet, Geocoding alone proves the key. A failed service is named in detail and never falls back to another service or provider. Returns only ok and detail; the key is never returned.
          */
         post: operations["testMapGoogleKey"];
         delete?: never;

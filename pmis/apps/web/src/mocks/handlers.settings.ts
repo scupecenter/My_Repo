@@ -5079,7 +5079,7 @@ export const settingsHandlers = [
     const b = await body<{ key?: string }>(request).catch(() => ({} as { key?: string }));
     if (b.key !== undefined && !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) return fields({ path: '/key', code: 'invalid' });
     if (!b.key && !mapGoogleKey) return HttpResponse.json({ ok: false, detail: 'No key to test: enter a key, or save one first.' });
-    return HttpResponse.json({ ok: true, detail: 'Connected: Google accepted the key (Geocoding API answered).' });
+    return HttpResponse.json({ ok: true, detail: 'Connected: Google accepted the key for every configured service (Geocoding: ok, Places: ok, Routes: ok, Tiles: ok).' });
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),

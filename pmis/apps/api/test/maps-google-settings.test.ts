@@ -293,21 +293,43 @@ describe('Google paid-door guards (unit)', () => {
     expect(ok.contentType).toBe('image/png');
   });
 
-  it('tests the entered or stored key with one counted Geocoding call, never returning it', async () => {
-    const fn = vi.fn(async () => ({ status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) }));
+  it('tests the entered or stored key against every configured service, never returning it', async () => {
+    // The fake setting configures all four services (geocoding provider google,
+    // tile source google, every feature switch at its default on).
+    const fn = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
+      if (u.includes('places.googleapis.com') || u.includes('routes.googleapis.com')) return { status: 200, json: async () => ({}) };
+      return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
+    });
     vi.stubGlobal('fetch', fn);
     const { svc } = fakeMaps();
     const entered = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
     expect(entered.ok).toBe(true);
     expect(JSON.stringify(entered)).not.toContain('ENTERED-FAKE');
-    expect(String(fn.mock.calls[0]?.[0])).toContain('maps.googleapis.com/maps/api/geocode/json');
+    const called = fn.mock.calls.map((c) => String(c[0]));
+    expect(called.some((u) => u.includes('maps.googleapis.com/maps/api/geocode/json'))).toBe(true);
+    expect(called.some((u) => u.includes('places.googleapis.com/v1/places:autocomplete'))).toBe(true);
+    expect(called.some((u) => u.includes('routes.googleapis.com/directions/v2:computeRoutes'))).toBe(true);
+    expect(called.some((u) => u.includes('tile.googleapis.com/v1/createSession'))).toBe(true);
+    for (const label of ['Geocoding: ok', 'Places: ok', 'Routes: ok', 'Tiles: ok']) expect(entered.detail).toContain(label);
     const stored = await svc.testKey(auth, {});
     expect(stored.ok).toBe(true);
     expect(JSON.stringify(stored)).not.toContain(KEY);
-    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, json: async () => ({ status: 'REQUEST_DENIED', results: [] }) })));
+    // One refused service fails the test by name; the others are still tested,
+    // nothing falls back to another service or provider.
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-test' }) };
+      if (u.includes('places.googleapis.com')) return { status: 403, json: async () => ({}) };
+      if (u.includes('routes.googleapis.com')) return { status: 200, json: async () => ({}) };
+      return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
+    }));
     const refused = await svc.testKey(auth, { key: 'ENTERED-FAKE-GOOGLE-KEY-0000000000' });
     expect(refused.ok).toBe(false);
-    expect(refused.detail).toContain('Geocoding API');
+    expect(refused.detail).toContain('Places: failed');
+    expect(refused.detail).toContain('Geocoding: ok');
+    expect(JSON.stringify(refused)).not.toContain('ENTERED-FAKE');
     await expect(svc.testKey(auth, { key: 'short' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
   });
 

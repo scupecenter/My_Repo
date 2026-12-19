@@ -19,7 +19,7 @@ export const mapGoogleKeyPutSchema = z
     path: ['key'],
   });
 
-/** POST /settings/map-google-key/test body: a key to test before saving, or empty to test the stored key. */
+/** POST /settings/map-google-key/test body: a key to test before saving, or empty to test the stored key. The test calls each configured Google service once. */
 export const mapGoogleKeyTestSchema = z
   .object({
     key: z.string().trim().regex(/^[A-Za-z0-9_-]{20,100}$/).optional(),
