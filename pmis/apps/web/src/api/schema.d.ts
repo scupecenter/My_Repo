@@ -24769,7 +24769,7 @@ export interface paths {
         put?: never;
         /**
          * Add or replace a language pack (activation)
-         * @description 0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; an invalid pack saves nothing.
+         * @description 0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.
          */
         post: operations["saveAddedLanguage"];
         delete?: never;
@@ -24789,7 +24789,7 @@ export interface paths {
         put?: never;
         /**
          * Test a language pack without saving it (activation)
-         * @description 0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and placeholder balance are checked.
+         * @description 0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.
          */
         post: operations["testAddedLanguage"];
         delete?: never;
@@ -24807,7 +24807,7 @@ export interface paths {
         };
         /**
          * One enabled language pack, live (activation)
-         * @description 0.15.12424. 404 while the pack is absent or off.
+         * @description 0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.
          */
         get: operations["getAddedLanguage"];
         put?: never;
@@ -28601,6 +28601,50 @@ export interface paths {
          * @description 0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
          */
         post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a license key or signed license before activating or importing it (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["verifySalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/expiry-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license-expiry notice job switch (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicenseExpiryJob"];
+        /**
+         * Switch the license-expiry notices on or off (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["setSalesLicenseExpiryJob"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -46822,6 +46866,32 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+        };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
+        SiteHealthItem: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            /**
+             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
+             * @enum {string|null}
+             */
+            health: "green" | "amber" | "red" | "null" | null;
+        };
+        SiteHealthList: {
+            /** @description Sites after every filter, before paging. */
+            total: number;
+            counts: {
+                green: number;
+                amber: number;
+                red: number;
+                /** @description Sites with no colour. */
+                unscored: number;
+            };
+            items: components["schemas"]["SiteHealthItem"][];
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -72107,6 +72177,47 @@ export interface components {
             license: components["schemas"]["SalesSignedLicenseState"];
             already_imported: boolean;
         };
+        /** @description 0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written. */
+        SalesLicenseVerifyInput: {
+            key?: string;
+            /** @description The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error. */
+            document?: {
+                [key: string]: unknown;
+            };
+        };
+        SalesLicenseVerifyResult: {
+            require_signed_license: boolean;
+            key: {
+                ok: boolean;
+                fingerprint_prefix: string;
+                would_activate: boolean;
+                detail: string;
+            } | null;
+            document: {
+                ok: boolean;
+                license_id?: string;
+                issued_to?: string;
+                /** @enum {string|null} */
+                edition?: "standard" | "professional" | "enterprise" | null;
+                seat_limit?: number | null;
+                modules?: string[];
+                expires_at?: string | null;
+                grace_days?: number;
+                signing_key_fingerprint?: string;
+                detail: string;
+            } | null;
+        };
+        SalesLicenseExpiryJob: {
+            /** @enum {string} */
+            code: "sales_readiness";
+            enabled: boolean;
+            cadence: string;
+            updated_at: string | null;
+        };
+        SalesLicenseExpiryJobInput: {
+            enabled: boolean;
+            reason: string;
+        };
         PlcRequirementTraceInput: {
             projectId: string;
             requirementId: string;
@@ -72497,32 +72608,6 @@ export interface components {
             };
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
-        };
-        /** @enum {string} */
-        SiteHealthBand: "green" | "amber" | "red";
-        SiteHealthItem: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            site_name: string;
-            region_id: number;
-            /**
-             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
-             * @enum {string|null}
-             */
-            health: "green" | "amber" | "red" | "null" | null;
-        };
-        SiteHealthList: {
-            /** @description Sites after every filter, before paging. */
-            total: number;
-            counts: {
-                green: number;
-                amber: number;
-                red: number;
-                /** @description Sites with no colour. */
-                unscored: number;
-            };
-            items: components["schemas"]["SiteHealthItem"][];
         };
     };
     responses: {
@@ -121763,6 +121848,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifySalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result; nothing was activated or imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry-notice job switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseExpiryJobInput"];
+            };
+        };
+        responses: {
+            /** @description The expiry-notice job switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];

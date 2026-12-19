@@ -237,7 +237,9 @@ export class ActivationService {
     const j = await this.door.rawDoorJ(Prisma.sql`SELECT activation_setting_json(${key}::text) AS j`);
     return (j as { value: Json; version: number } | null) ?? { value: {}, version: 0 };
   }
-  private async save(key: string, value: Json, why: string, version: number): Promise<{ value: Json; version: number }> {
+  // version is the parsed If-Match: null is `*` (any version), which the database
+  // door accepts as no precondition (admin_save_activation_setting, migration 12424).
+  private async save(key: string, value: Json, why: string, version: number | null): Promise<{ value: Json; version: number }> {
     return this.door.doorJ<{ value: Json; version: number }>(Prisma.sql`
       SELECT admin_save_activation_setting(${key}::text, ${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
   }
@@ -642,7 +644,8 @@ export class ActivationService {
     const currency = String(out.currency ?? out.currency_code ?? capture?.amount?.currency_code
       ?? unit?.amount?.currency_code ?? data.gateway_currency ?? c.currency).toUpperCase();
     const applied = await this.applySettlement(invoiceId, ref, state, minor, currency, 'status_query', null);
-    return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref, ...applied };
+    return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref,
+      settlement_state: String(applied.settlement_state ?? state), duplicate: applied.duplicate === true };
   }
   /**
    * Signed payment webhook (activation 33). Public route, authenticated only by the

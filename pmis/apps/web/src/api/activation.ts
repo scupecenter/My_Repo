@@ -8,7 +8,10 @@ export type PaymentSettings = {
   has_webhook_secret: boolean; status_path: string; settlement_timeout_minutes: number; version: number;
 };
 type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
-type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret'> & { secret?: string; clear_secret?: boolean;
+// base_url is optional on a save (PaymentSettingsInput in the contract): absent means
+// the provider default, which is also how the wipe resets it.
+type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret' | 'base_url'> & { base_url?: string;
+  secret?: string; clear_secret?: boolean;
   webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
   useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings & PaymentSecretMeta>('/settings/payment') });

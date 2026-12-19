@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12424 (2026-12-19): activation settings (migration 12424, mirror `db/sql/12424_activation_settings.sql`). Additive. Payment gateway (Stripe, PayPal or generic https) in Settings: sealed secret, real connection test, enable only after a passing test, disable and wipe, real checkout returning the payment URL (`GET`/`PUT /settings/payment`, `POST /settings/payment/test`, `POST /settings/payment/checkout`); the sealed payment secret rotates from the screen (`POST /settings/payment/rotate-secret`: step-up, reason, If-Match, new secret must differ and pass the real connection test before saving, old sealed text discarded, generation and rotation time exposed, secret never returned) and revokes fail-closed (`POST /settings/payment/revoke-secret`: step-up, explicit confirm, sealed text deleted, gateway disabled). Signed-license vendor Ed25519 public key pasted and tested in Settings as the only key source (no server file or environment fallback), used by the sales-readiness import only while enabled (`GET`/`PUT /settings/license-key`, `POST /settings/license-key/test`). Added languages: language-pack JSON tested, added, applied in the UI, enabled, disabled and wiped; Arabic and English stay built in (`GET`/`POST /settings/languages`, `POST /settings/languages/test`, `GET`/`DELETE /settings/languages/{code}`, `PUT /settings/languages/{code}/enabled`). Secrets sealed AES-256-GCM with per-setting AAD and never returned; reason, If-Match where versioned, audited.
+    - 0.15.9981 (2026-12-19): license completion contract (migration 9981, mirror `db/sql/9981_license_completion.sql`). Additive. Verify a text key or signed license before activating or importing, writing nothing (`POST /sales-readiness/license/verify`); the license-expiry notice job switch inside the license section (`GET`/`PUT /sales-readiness/license/expiry-job`, reason, step-up, audited). The vendor public key entered in Settings is the only verification key source.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
@@ -38707,6 +38708,63 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/verify:
+    post:
+      tags: [settings]
+      operationId: verifySalesLicense
+      summary: Verify a license key or signed license before activating or importing it (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseVerifyInput'}
+      responses:
+        '200':
+          description: The verification result; nothing was activated or imported.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/expiry-job:
+    get:
+      tags: [settings]
+      operationId: getSalesLicenseExpiryJob
+      summary: The license-expiry notice job switch (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The expiry-notice job switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSalesLicenseExpiryJob
+      summary: Switch the license-expiry notices on or off (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_expiry_job_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseExpiryJobInput'}
+      responses:
+        '200':
+          description: The expiry-notice job switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -93470,6 +93528,63 @@ components:
       properties:
         license: { $ref: '#/components/schemas/SalesSignedLicenseState' }
         already_imported: { type: boolean }
+
+    SalesLicenseVerifyInput:
+      type: object
+      additionalProperties: false
+      description: '0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written.'
+      properties:
+        key: { type: string, pattern: '^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$' }
+        document:
+          type: object
+          additionalProperties: {}
+          description: 'The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error.'
+    SalesLicenseVerifyResult:
+      type: object
+      additionalProperties: false
+      required: [require_signed_license, key, document]
+      properties:
+        require_signed_license: { type: boolean }
+        key:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, fingerprint_prefix, would_activate, detail]
+          properties:
+            ok: { type: boolean }
+            fingerprint_prefix: { type: string }
+            would_activate: { type: boolean }
+            detail: { type: string }
+        document:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, detail]
+          properties:
+            ok: { type: boolean }
+            license_id: { type: string }
+            issued_to: { type: string }
+            edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+            seat_limit: { type: [integer, 'null'] }
+            modules: { type: array, items: { type: string } }
+            expires_at: { type: [string, 'null'] }
+            grace_days: { type: integer }
+            signing_key_fingerprint: { type: string }
+            detail: { type: string }
+    SalesLicenseExpiryJob:
+      type: object
+      additionalProperties: false
+      required: [code, enabled, cadence, updated_at]
+      properties:
+        code: { type: string, enum: [sales_readiness] }
+        enabled: { type: boolean }
+        cadence: { type: string }
+        updated_at: { type: [string, 'null'] }
+    SalesLicenseExpiryJobInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
 
     PlcRequirementTraceInput:
       type: object
