@@ -27,8 +27,8 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 
 async function givePosition(userId: string, code: string): Promise<void> {
   await db.query(
-    `INSERT INTO user_role_assignments (user_id, role_id, valid_from, all_regions)
-     SELECT $1, id, now(), true FROM roles WHERE code = $2`,
+    `INSERT INTO user_role_assignments (user_id, role_id, valid_from, all_regions, all_modules)
+     SELECT $1, id, now(), true, true FROM roles WHERE code = $2`,
     [userId, code],
   );
 }
@@ -165,7 +165,7 @@ describe('PMO assignment in the system (12431)', () => {
     if (!hasRequests.rows[0].t) {
       // This carrier alone (before #1399 in the sequence): guarded no-op.
       const link = await pmo.api.call('post',
-        '/field-trips/assignment/link/00000000-0000-4000-8000-000000000001', {});
+        '/field-trips/assignment-link/00000000-0000-4000-8000-000000000001', {});
       expect(link.status).toBe(200);
       expect(link.body).toMatchObject({ linked: false, available: false });
       return;
@@ -205,8 +205,8 @@ describe('PMO assignment in the system (12431)', () => {
       request_kind: 'assignment_letter', pmo_request_id: req.id, project_id: projectA,
       assignment_state: 'requested', engineer_user_id: engineer.user.id,
     });
-    expect((await outsider.api.call('post', `/field-trips/assignment/link/${req.id}`, {})).status).toBe(403);
-    const relink = await pmo.api.call('post', `/field-trips/assignment/link/${req.id}`, {});
+    expect((await outsider.api.call('post', `/field-trips/assignment-link/${req.id}`, {})).status).toBe(403);
+    const relink = await pmo.api.call('post', `/field-trips/assignment-link/${req.id}`, {});
     expect(relink.status).toBe(200);
     expect(relink.body).toMatchObject({ linked: true, created: false, record_id: req.register_record_id });
     const count = await db.query(

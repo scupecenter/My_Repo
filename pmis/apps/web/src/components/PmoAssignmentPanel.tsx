@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   usePmoAssignment, usePmoAssignmentChoose, usePmoAssignmentClose,
-  usePmoAssignmentDraft, usePmoAssignmentIssue,
+  usePmoAssignmentDraft, usePmoAssignmentIssue, usePmoAssignmentLink,
 } from '@/api/fleet';
 import { ApiError } from '@/api/client';
 import { useToast } from './Toast';
@@ -21,11 +21,12 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
   const draft = usePmoAssignmentDraft(recordId);
   const issue = usePmoAssignmentIssue(recordId);
   const close = usePmoAssignmentClose(recordId);
+  const link = usePmoAssignmentLink();
   const [executor, setExecutor] = useState('');
   const [text, setText] = useState('');
   const a = q.data;
   if (!a) return null;
-  const busy = choose.isPending || draft.isPending || issue.isPending || close.isPending;
+  const busy = choose.isPending || draft.isPending || issue.isPending || close.isPending || link.isPending;
   const fail = (e: ApiError) => toast(e.message, 'err');
   const done = (key: string) => () => toast(t(key), 'ok');
   const picked = a.eligible_executors.find((x) => `${x.user_id}:${x.position_code}` === executor);
@@ -42,6 +43,14 @@ export function PmoAssignmentPanel({ recordId, onPrint }: { recordId: string; on
       {a.unified_request && (
         <p className="text-xs" data-testid="pmo-assignment-unified-request">
           {t('pmoAssignment.unified_request', { state: a.unified_request.state })}
+          {a.unified_request.register_record_id !== recordId && (
+            <button type="button" className="btn btn-ghost" data-testid="pmo-assignment-link"
+              disabled={busy}
+              onClick={() => link.mutate(a.unified_request!.id,
+                { onSuccess: done('pmoAssignment.linked_unified_request'), onError: fail })}>
+              {t('pmoAssignment.link_unified_request')}
+            </button>
+          )}
         </p>
       )}
       <p className="text-xs text-mute" data-testid="pmo-assignment-state">

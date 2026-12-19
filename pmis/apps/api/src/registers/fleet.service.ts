@@ -175,7 +175,7 @@ export class FleetService {
     return this.registers.call<unknown>(auth, Prisma.sql`SELECT pmo_assignment_close(${id}::uuid) AS r`);
   }
 
-  /** POST /field-trips/assignment/link/{request_id} : PMO links the unified assignment
+  /** POST /field-trips/assignment-link/{request_id} : PMO links the unified assignment
    * request to the one Assignment Hub record, idempotently (12528). Step-up. */
   async pmoAssignmentLink(auth: AuthContext, requestId: string): Promise<unknown> {
     if (!z.string().uuid().safeParse(requestId).success)

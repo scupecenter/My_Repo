@@ -189,7 +189,7 @@ export const usePmoAssignmentClose = (recordId: string) =>
 export const usePmoAssignmentLink = () => {
   const qc = useQueryClient();
   return useMutation<{ linked: boolean; created?: boolean; record_id?: string }, ApiError, string>({
-    mutationFn: (requestId) => api.post(`/field-trips/assignment/link/${requestId}`, { body: {} }),
+    mutationFn: (requestId) => api.post(`/field-trips/assignment-link/${requestId}`, { body: {} }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['pmo-assignment-hub'] }); },
   });
 };

@@ -62,7 +62,7 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   (`submit_draft`/`approve`/`issue`/`close`) mirror onto the same record, so
   there is one assignment, no second register and no second engine. Settings:
   `pmo.assignment.settings.link_unified_request` (default on). Door:
-  `POST /field-trips/assignment/link/{request_id}` (issuer, step-up,
+  `POST /field-trips/assignment-link/{request_id}` (issuer, step-up,
   idempotent); the assignment answer carries `pmo_request_id`, `project_id`
   and `unified_request`. Guarded no-op on a tree without `pmo_requests` yet;
   fully live in the merge sequence (#1399 before #3039) and on fresh install
