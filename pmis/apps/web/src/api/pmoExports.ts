@@ -54,7 +54,7 @@ export type PmoExportSettingsInput = {
   pdf_no_sandbox?: boolean;
 };
 
-export interface PmoPdfEngineTest {
+interface PmoPdfEngineTest {
   ok: boolean;
   bytes?: number;
   detail?: string;

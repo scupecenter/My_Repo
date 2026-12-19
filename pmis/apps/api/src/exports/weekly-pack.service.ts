@@ -8,7 +8,8 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { DashboardService, exportRows, exportWorkbook } from '../dashboard/dashboard.service';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { DbService } from '../db/db.service';
-import { PdfService, escapeHtml, loadPdfEngineConfig } from '../pdf/pdf.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { PdfService, escapeHtml } from '../pdf/pdf.service';
 
 type Json = Record<string, unknown>;
 type Cell = string | number | null;

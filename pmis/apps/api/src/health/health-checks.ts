@@ -5,7 +5,8 @@ import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { loadPdfEngineConfig, pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */

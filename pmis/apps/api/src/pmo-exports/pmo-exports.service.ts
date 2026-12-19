@@ -18,7 +18,8 @@ import {
 import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
-import { PdfService, loadPdfEngineConfig, pdfEngineConfigFromSettings, type PdfEngineConfig } from '../pdf/pdf.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { PdfService, pdfEngineConfigFromSettings, type PdfEngineConfig } from '../pdf/pdf.service';
 import { PART_KEYS, registerLayout, type PartKey, type RegisterSheetColumn, type TplCol } from '../exports/master-layout';
 import {
   PMO_EXPORT_FORMAT_DEFS, PMO_EXPORT_FORMATS, PMO_SITE_COLUMNS, PMO_SITE_PACKAGE_SKIP, PMO_TASK_COLUMNS, bulkExportFileName, sitePackageFileName,

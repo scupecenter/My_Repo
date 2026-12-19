@@ -16,7 +16,7 @@ export interface ReportExternalRead {
   detail: string; http_status: number | null; as_of: string; data: unknown;
 }
 
-export interface ReportExternalSourceSave {
+interface ReportExternalSourceSave {
   id: string | null; code: string; name_en: string; name_ar: string;
   project_id: string | null; region_id: number | null;
   endpoint_url: string; auth_header: string;

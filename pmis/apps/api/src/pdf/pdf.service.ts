@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
-import type { Tx } from '../db/tx';
 
 export interface PdfOptions {
   orientation?: 'portrait' | 'landscape';
@@ -67,18 +66,6 @@ export const pdfEngineConfigFromSettings = (settings: PdfEngineSettings | null |
   path: settings?.pdf_chromium_path ?? null,
   noSandbox: settings?.pdf_no_sandbox ?? false,
 });
-
-/**
- * The one central reader of the PDF engine activation (DIRECT-ACT-48): pdf_engine_cfg() returns the
- * effective pmo_exports engine fields with no session, so the weekly pack, the PMO export and the
- * public health check all read the same screen values. No server environment, no parallel engine.
- * A missing answer fails closed instead of falling back to an enabled engine.
- */
-export const loadPdfEngineConfig = async (db: { tx: Pick<Tx, '$queryRaw'> }): Promise<PdfEngineConfig> => {
-  const r = await db.tx.$queryRaw<{ j: PdfEngineSettings }[]>`SELECT pdf_engine_cfg() AS j`;
-  if (!r[0]?.j) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
-  return pdfEngineConfigFromSettings(r[0].j);
-};
 
 /** ok: the configured binary is executable. missing: none is (a missing admin-entered path never falls back). disabled: switched off in Settings > PMO export. */
 export type PdfHealthWord = 'ok' | 'missing' | 'disabled';
