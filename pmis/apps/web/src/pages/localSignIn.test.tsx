@@ -500,7 +500,7 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
       // routes added by this PR
-      'GET /settings/register-page-size', 'PUT /settings/register-page-size',
+      'GET /settings/register-page-size', 'PUT /settings/register-page-size', 'GET /settings/register-default-sort', 'PUT /settings/register-default-sort',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

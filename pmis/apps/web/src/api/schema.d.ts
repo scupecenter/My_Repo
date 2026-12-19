@@ -11502,6 +11502,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-page-size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization default page size of a register's records list (SET-DEEP-21)
+         * @description 0.15.4070. One key `registers.page_size`; unset means today's behaviour (a page of 100 on the web). Any signed-in person reads it:
+         *     the records list of every register does. Written under Settings > Registers > Columns.
+         */
+        get: operations["getRegisterPageSize"];
+        /**
+         * Save the register page size (reason, If-Match, audited)
+         * @description 0.15.4070. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `out_of_range` (10 to 200), `required`.
+         */
+        put: operations["setRegisterPageSize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/settings/register-default-sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization default sort of a register's records list (SET-PROP-8)
+         * @description 0.15.4074. One key `registers.default_sort`: `newest` (the default and today's behaviour) or `oldest`, by creation time. Any signed-in person reads it:
+         *     the records list of every register does. Written under Settings > Registers > Columns.
+         */
+        get: operations["getRegisterDefaultSort"];
+        /**
+         * Save the register default sort (reason, If-Match, audited)
+         * @description 0.15.4074. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `invalid` (`/sort`), `required`.
+         */
+        put: operations["setRegisterDefaultSort"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/settings/derive-rules": {
         parameters: {
             query?: never;
@@ -27492,6 +27540,17 @@ export interface components {
             streams: ("CW" | "TE" | "ACQ" | "OM")[];
         };
         /** @enum {string} */
+        RegisterDefaultSortInput: {
+            /**
+             * @description Creation-time order of a register records list.
+             * @enum {string}
+             */
+            sort: "newest" | "oldest";
+        RegisterDefaultSort: components["schemas"]["RegisterDefaultSortInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
         RegisterRecord: {
             /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. */
@@ -55494,6 +55553,112 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getRegisterPageSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPageSize"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    setRegisterPageSize: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RegisterPageSizeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPageSize"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    getRegisterDefaultSort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterDefaultSort"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    setRegisterDefaultSort: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RegisterDefaultSortInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterDefaultSort"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
     getDeriveRules: {
         parameters: {
             query?: never;
