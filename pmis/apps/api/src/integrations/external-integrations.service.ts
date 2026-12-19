@@ -1491,7 +1491,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const stored = await this.doorZoom(Prisma.sql`SELECT zoom_token_read() AS r`, job);
       const enc = typeof stored.token_enc === 'string' ? stored.token_enc : null;
       if (!enc) throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth is not connected yet. A System Admin connects it in Settings first.' });
-      let refresh = '';
+      let refresh: string | undefined;
       try {
         const parsed = JSON.parse(decryptSecret(this.encKey(), 'ext:zoom:oauth', enc).toString('utf8')) as Json;
         if (typeof parsed.access_token === 'string' && typeof parsed.expires_at === 'number'
@@ -1705,7 +1705,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     invite: { email: string; name: string; role: string }, reasonText: string,
     s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<Json> {
     const cfg = this.zoomConfig(s);
-    let status = 'invited';
+    let status: string;
     let registrantId: string | undefined;
     let joinUrl: string | undefined;
     let note = 'invited through the Zoom API';
