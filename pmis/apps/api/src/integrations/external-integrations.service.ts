@@ -3,13 +3,14 @@ import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
@@ -102,6 +103,16 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
+const notifyBody = z.object({
+  event_type: z.enum(NOTIFY_EVENTS),
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
+  local_id: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(300),
+  text: z.string().trim().max(2000).default(''),
+  reason,
+}).strict();
+
 
 const scheduleLinkBody = z.object({
   entity_type: z.enum(['task', 'site']),
@@ -176,7 +187,7 @@ const PUBLIC_LIMIT = 120;
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migration 9620): channel messages (Block Kit) and inbound channel events, via
+ * Channel chat (migration 9615): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
  * Calendar sync (migration 9621): task dates to and from an external calendar, plus busy times.
@@ -200,37 +211,10 @@ export class ExternalIntegrationsService {
     return k;
   }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    // Public endpoints (SCIM, webhooks) run without a request transaction
-    // (TxInterceptor only wraps authenticated requests), so a SAVEPOINT
-    // there is "SAVEPOINT can only be used in transaction blocks" (P2010).
-    // Run the statement in its own transaction instead; inside a request
-    // transaction keep the savepoint so a database error does not abort it.
-    if (!this.db.inRequestTx) {
-      try {
-        return await this.db.client.$transaction(async (tx) => {
-          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-          return rows[0]?.r ?? {};
-        });
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        const p = mapDbError(e);
-        if (!p) throw e;
-        throw p;
-      }
-    }
-    await this.db.tx.$executeRaw`SAVEPOINT ext_int`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT ext_int`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ext_int`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints run without a request transaction, so the door
+    // runs in its own transaction there (see platform/db-door).
+    return runDbDoor(this.db, 'ext_int', sql, {}, true);
   }
 
   /**
@@ -674,7 +658,7 @@ export class ExternalIntegrationsService {
   }
 
 
-  // ---- Channel chat (migration 9620) ----
+  // ---- Channel chat (migration 9615) ----
   private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
     const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };

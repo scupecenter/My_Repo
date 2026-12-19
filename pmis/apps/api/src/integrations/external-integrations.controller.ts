@@ -174,7 +174,7 @@ export class TeamsSettingsController {
   }
 }
 
-/** Channel chat (migration 9620): channel messages out, channel events in (public, Slack-signed). */
+/** Channel chat (migration 9615): channel messages out, channel events in (public, Slack-signed). */
 @Controller('integrations/slack')
 export class SlackEventsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}

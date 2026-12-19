@@ -10,13 +10,6 @@ import { RISK_DEFAULT, ragColour, riskBands, type RiskThresholds } from "../comm
 
 export type RiskBand = "low" | "medium" | "high" | "critical";
 
-/** The bands of the 5x5 matrix with the catalogue default of the risk_matrix context: score = probability x impact, each 1 to 5. */
-export const RISK_BANDS: readonly {
-  band: RiskBand;
-  min: number;
-  max: number;
-}[] = riskBands();
-
 /** The score of a risk, or null when probability or impact is not a whole number from 1 to 5. */
 export function riskScore(probability: number, impact: number): number | null {
   const ok = (n: number) => Number.isInteger(n) && n >= 1 && n <= 5;

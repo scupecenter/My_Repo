@@ -77,8 +77,14 @@ describe('portfolio insight HTTP surface (10947)', () => {
     expect(off.calls).toEqual([]);
   });
   it('refuses a region-scoped dashboard.view: insight aggregations span every region', async () => {
-    await expect(svc({ regions: [1] }).s.contractor360(auth)).rejects.toThrow('all regions');
-    await expect(svc({ regions: [1, 5] }).s.coverageLayer(auth)).rejects.toThrow('all regions');
+    // ProblemException carries the refusal in its code/detail, not in Error.message.
+    const refusal = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({
+      status: 403,
+      code: 'action_forbidden',
+      opts: { detail: expect.stringContaining('all regions') },
+    });
+    await refusal(svc({ regions: [1] }).s.contractor360(auth));
+    await refusal(svc({ regions: [1, 5] }).s.coverageLayer(auth));
     await expect(svc({ regions: null }).s.coverageLayer(auth)).resolves.toMatchObject({ ok: true });
   });
   it('on-path reads and writes go through the permission doors', async () => {

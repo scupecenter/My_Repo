@@ -108,5 +108,5 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 
 ## Merge order
 
-This PR is built on the Teams (9619) and Channel chat (9620) PRs and merges after
+This PR is built on the Teams (9619) and Channel chat (9615) PRs and merges after
 them; rebase onto their merges if they land first.

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ProblemException } from '../common/problem';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from '../common/auth.types';
 
 /** Actions the database enum "PermissionAction" knows (the contract lists two more that migration 0007 has not added yet). */
-export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer';
+export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' | 'draft' | 'edit_definition' | 'publish' | 'propose_data' | 'approve_data';
 
 /**
  * Permission checks answer from the database resolvers (ADR 0003): the API asks, the database decides.

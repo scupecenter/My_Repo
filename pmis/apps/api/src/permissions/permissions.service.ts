@@ -4,17 +4,17 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { mapDbError } from '../common/db-errors';
 import { checkIfMatch, parseIfMatch } from '../common/etag';
 import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
 
 /** The contract's PermissionAction. The database enum may hold fewer (manage_users and view_security_log are not in migration 0001). */
-const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log'] as const;
+const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log', 'comment', 'recommend'] as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const grantSchema = z.object({ module_key: z.string().min(1).max(80), action: z.enum(CONTRACT_ACTIONS) }).strict();
@@ -57,14 +57,16 @@ const PROFILE_VIEWERS = ['admin.roles', 'admin.users'];
 const WATCHED_MODULES = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
 
 @Injectable()
-export class PermissionsService {
+export class PermissionsService extends DoorService {
   private dbActions: Set<string> | undefined;
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   /** Actions the database can store, read once from the enum type. */
   private async supportedActions(): Promise<Set<string>> {
@@ -92,21 +94,11 @@ export class PermissionsService {
   }
 
   // ---- N-045 option B: access requests (migration 0873). The database decides; the grant itself is made through the profile editor path.
-  private async door<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 
   /** POST /access-requests: any signed-in active person asks for access to the page they are on. */
   async requestAccess(_auth: AuthContext, raw: unknown): Promise<{ id: string }> {
-    const b = parse(z.object({ area: z.string().min(1).max(200), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
-    const id = await this.door<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
+    const b = parse(z.object({ area: z.string().min(1).max(200).regex(/^\/[A-Za-z0-9/_?=&.%+-]*$/, 'area must be an internal path').refine((v) => !v.startsWith('//'), 'area must be an internal path'), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
+    const id = await this.run<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
     return { id };
   }
 
@@ -140,7 +132,20 @@ export class PermissionsService {
     await this.access.requireAdmin('permission_profiles', 'edit');
     await this.stepUp.require(auth);
     const b = parse(z.object({ status: z.enum(['granted', 'declined']), profile_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    await this.door<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
+    await this.run<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
+  }
+
+  /**
+   * K-4 (N-045 one-click grant, migration 10600): one click grants View on the request's module to the chosen profile
+   * and marks the request granted. The switch access_request.one_click_grant must be on (off by default); the database
+   * merges View into the profile's current grants through idm_profile_set_grants, so nothing else is lost.
+   */
+  async grantRequest(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('permission_profiles', 'edit');
+    await this.stepUp.require(auth);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(z.object({ profile_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.run<unknown>(Prisma.sql`SELECT access_request_grant(${id}::uuid, ${b.profile_id}::uuid, ${b.reason}::text)::text AS r`);
   }
 
   /**
@@ -214,6 +219,23 @@ export class PermissionsService {
     for (const field of have.keys()) if (!want.has(field)) await this.setRule(id, field, null, b.reason);
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     return (await this.find(id))!;
+  }
+
+  /** GET /permission-profiles/{id}/impact (12311): what a delete/disable would touch, before the admin confirms. */
+  async impact(auth: AuthContext, id: string) {
+    await this.access.requireAnyModuleView(auth, PROFILE_VIEWERS);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT positions_profile_impact(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** DELETE /permission-profiles/{id} (12311): safe delete only — refused while referenced; disable via PUT is_active=false instead. */
+  async remove(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('permission_profiles', 'delete');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason }).strict(), raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT idm_profile_delete(${id}::uuid, ${b.reason}::text)`);
   }
 
   private async setGrants(id: string, grants: { module_key: string; action: string }[], why: string): Promise<void> {

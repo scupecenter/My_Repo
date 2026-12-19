@@ -22,11 +22,11 @@
 import { createHmac } from "node:crypto";
 import { classify, type FetchLike, type SendInput, type SendResult } from "./channel-registry";
 
-export const CUSTOM_AUTH_KINDS = ["none", "bearer", "basic", "api_key_header", "hmac_sha256"] as const;
-export type CustomAuthKind = (typeof CUSTOM_AUTH_KINDS)[number];
+const CUSTOM_AUTH_KINDS = ["none", "bearer", "basic", "api_key_header", "hmac_sha256"] as const;
+type CustomAuthKind = (typeof CUSTOM_AUTH_KINDS)[number];
 
 /** Placeholders a payload template may use. `{text}` is the rendered message; the rest are its parts. */
-export const CUSTOM_PAYLOAD_PLACEHOLDERS = ["to", "sender", "text", "title", "event", "link", "at", "key"] as const;
+const CUSTOM_PAYLOAD_PLACEHOLDERS = ["to", "sender", "text", "title", "event", "link", "at", "key"] as const;
 
 /** One admin-entered channel definition, as stored by the settings door (secret excluded: sealed, write-only). */
 export interface CustomChannelDefinition {
@@ -68,7 +68,7 @@ function placeholdersOf(tpl: string): string[] {
 
 /** Render a payload template: placeholders sit inside JSON strings and are JSON-escaped, so a quote or
  *  newline in the message can never break out of its string. Unknown placeholders are left for validation to refuse. */
-export function renderCustomPayload(tpl: string, vals: Record<string, string>): string {
+function renderCustomPayload(tpl: string, vals: Record<string, string>): string {
   return tpl.replace(/\{([A-Za-z_]+)\}/g, (whole, name: string) =>
     name in vals ? JSON.stringify(vals[name]).slice(1, -1) : whole,
   );
@@ -82,7 +82,7 @@ export function validateCustomChannel(def: Partial<CustomChannelDefinition>): st
     errs.push("/key: custom_ followed by a lower-case slug; never a built-in channel.");
   if (!def.label_en?.trim() || def.label_en.length > 80) errs.push("/label_en: 1 to 80 characters.");
   if (!def.label_ar?.trim() || def.label_ar.length > 80) errs.push("/label_ar: 1 to 80 characters.");
-  let url: URL | null = null;
+  let url: URL | null;
   try {
     url = new URL(def.endpoint ?? "");
   } catch {

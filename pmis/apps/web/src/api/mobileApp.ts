@@ -19,14 +19,10 @@ import { api } from './client';
  * GET /connect-mobile/app-releases (admins also preview them before the
  * module switch is on); only enabled, scan-passed releases are returned.
  */
-export const MOBILE_ANDROID_CARD_KEY = 'mobile:connect-mobile-android';
-export const MOBILE_IOS_CARD_KEY = 'mobile:connect-mobile-ios';
+const MOBILE_ANDROID_CARD_KEY = 'mobile:connect-mobile-android';
+const MOBILE_IOS_CARD_KEY = 'mobile:connect-mobile-ios';
 
 export type MobileAppFile = 'android' | 'ios';
-
-export function mobileCardKey(file: MobileAppFile): string {
-  return file === 'android' ? MOBILE_ANDROID_CARD_KEY : MOBILE_IOS_CARD_KEY;
-}
 
 export interface MobileAppRelease {
   card_key: string;
