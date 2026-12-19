@@ -5,7 +5,8 @@
 --   * Level 2 = entry + review + approve: the `team_lead` profile (team leads). The Project Manager role already exists with its own profile.
 --   * Admin = every module and action: the `system_admin` profile. Being an administrator itself still comes only from membership of the System Admins group.
 -- Roles that already exist (PM, CW_TL, TE_TL, SITE_ENG_CW, SITE_ENG_TE, RF_ENG, MW_ENG, POWER_ENG, FLEET_DISPATCHER, INV_SUP, FIN_OFFICER and the rest) are not touched:
--- ON CONFLICT DO NOTHING keeps their profile, name and defaults. No permission profile, grant, check or function is changed, and no user assignment is added, moved
+-- ON CONFLICT DO NOTHING keeps their profile, name and defaults. No existing permission profile or grant is changed; the only function
+-- changes are role_code_protected gaining FIN_ADVISOR and the advisor holder doors below. No user assignment is added, moved
 -- or removed, so nobody's current rights change. The new codes are not platform-locked, except FIN_ADVISOR (locked below because
 -- platform rules name it): every other role and team below can be edited, deactivated or deleted in Settings.
 -- Teams are user groups with no members and no admin flag (an empty group grants nothing); the admin fills them.
@@ -63,15 +64,43 @@ $$;
 -- Who holds the Financial Advisor position now (active assignments only).
 -- Routing (carrier D) and advisor-only disbursement (carrier B) read this
 -- one door; assignment itself is entered and activated in Settings.
+-- A holder counts only inside the scope the admin gave the assignment:
+-- a region scope (all regions, or at least one region row) and the money
+-- module itself (all modules, or a financial_advances module row). An
+-- assignment narrowed away from the money registers, a suspended/deleted
+-- or break-glass user, and an expired assignment all fail closed.
 CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT DISTINCT a.user_id FROM public.user_role_assignments a
   JOIN public.roles r ON r.id = a.role_id
-  JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+  JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
   WHERE r.code = 'FIN_ADVISOR' AND r.is_active AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    AND (a.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions rg WHERE rg.assignment_id = a.id))
+    AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
+                                   WHERE m.assignment_id = a.id AND m.module_key = 'financial_advances'))
 $$;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids() TO pmis_definer;
+
+-- The same door narrowed to one project (two-project isolation): the
+-- assignment region scope must cover the project's region. A project with
+-- no region is covered only by an all-regions assignment; an unknown or
+-- null project covers nobody. The disbursement door (carrier B) must call
+-- the project form, never the unscoped form, before giving project money.
+CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids(p_project uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT DISTINCT a.user_id FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id
+  JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
+  JOIN public.projects p ON p.id = p_project
+  WHERE r.code = 'FIN_ADVISOR' AND r.is_active AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    AND (a.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions rg
+                                   WHERE rg.assignment_id = a.id AND rg.region_id = p.region_id))
+    AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m
+                                   WHERE m.assignment_id = a.id AND m.module_key = 'financial_advances'))
+$$;
+REVOKE ALL ON FUNCTION pmo_financial_advisor_ids(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids(uuid) TO pmis_definer;
 
 -- PMO ownership in the data (Ahmed 2026-12-19): the money and car
 -- specialists are PMO positions; their dashboard is the PMO dashboard.
@@ -96,3 +125,40 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION pmo_assert_financial_advisor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pmo_assert_financial_advisor(uuid) TO pmis_definer;
+
+-- Project form of the guard: advisor for THIS project (region scope covers
+-- the project, money module in scope), or refusal. Null project refuses.
+CREATE OR REPLACE FUNCTION pmo_assert_financial_advisor(p_actor uuid, p_project uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF p_actor IS NULL OR p_project IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.pmo_financial_advisor_ids(p_project) AS h(id) WHERE h.id = p_actor
+  ) THEN
+    RAISE EXCEPTION 'only the PMO Financial Advisor for this project may disburse its expense money'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION pmo_assert_financial_advisor(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pmo_assert_financial_advisor(uuid, uuid) TO pmis_definer;
+
+-- Definer-owned doors (repo convention, 9432 pattern): the holder doors run
+-- as pmis_definer, not as the migration role, and that owner can read the
+-- scope tables they check. PUBLIC stays revoked.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.pmo_financial_advisor_ids() OWNER TO pmis_definer;
+    ALTER FUNCTION public.pmo_financial_advisor_ids(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.pmo_assert_financial_advisor(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.pmo_assert_financial_advisor(uuid, uuid) OWNER TO pmis_definer;
+    GRANT SELECT ON public.user_role_assignments, public.user_role_assignment_regions,
+      public.user_role_assignment_modules, public.roles, public.users, public.projects TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids() TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.pmo_financial_advisor_ids(uuid) TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.pmo_assert_financial_advisor(uuid) TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.pmo_assert_financial_advisor(uuid, uuid) TO sham_definer;
+    GRANT SELECT ON public.user_role_assignments, public.user_role_assignment_regions,
+      public.user_role_assignment_modules, public.roles, public.users, public.projects TO sham_definer;
+  END IF;
+END $$;
