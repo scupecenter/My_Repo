@@ -14,7 +14,7 @@ export interface AttendanceEntry {
 }
 export interface AttendanceToday { enabled: boolean; off_site_clock_enabled?: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
 export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
-export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
+interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
 export interface AttendanceConfig {
   version: number; enabled: boolean; clock_in_enabled: boolean; clock_out_enabled: boolean;
   radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site';
@@ -34,7 +34,7 @@ export interface AttendancePosition { site_id?: string; latitude: number; longit
 export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
 export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
 export const useAttendanceConfig = () => useQuery({ queryKey: ['attendance', 'config'], queryFn: () => api.get<AttendanceConfig>('/admin/attendance/config') });
-export type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence' | 'on_holiday';
+type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence' | 'on_holiday';
 export interface AttendanceExceptionItem extends AttendanceEntry { reasons: AttendanceReason[] }
 export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
 export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });

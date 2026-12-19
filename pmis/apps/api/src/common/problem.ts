@@ -3,7 +3,7 @@ import { HttpException } from '@nestjs/common';
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
-  | 'module_forbidden' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
+  | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
   | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
@@ -25,12 +25,15 @@ export type ErrorCode =
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0904 (N-108, block part): sign-ins paused by the explicit switch
   | 'sign_in_paused'
+  // 10860: an expired trial that is read-only or blocks sign-in
+  | 'trial_read_only' | 'trial_expired'
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
-  | 'mail_off';
+  | 'mail_off'
+  | 'ask_model_unavailable' | 'service_unavailable';
 
 export interface FieldError {
   path: string;
@@ -45,6 +48,7 @@ const TITLES: Record<string, string> = {
   mfa_required: 'Two-factor sign-in required',
   pending_assignment: 'Account is waiting for an assignment',
   module_forbidden: 'Module not available',
+  license_module_not_licensed: 'Module not in the signed license',
   action_forbidden: 'Action not allowed',
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
@@ -132,6 +136,9 @@ const TITLES: Record<string, string> = {
   maintenance: 'A project data reset is running',
   mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
+  trial_read_only: 'The trial period has ended (read only)',
+  trial_expired: 'The trial period has ended',
+  service_unavailable: 'Service unavailable',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;
@@ -173,8 +180,9 @@ export const problems = {
   badRequest: (detail: string) => new ProblemException(400, 'validation_failed', { detail }),
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
-    detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
+    detail: 'Sham EPM requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),
 };
+

@@ -25,8 +25,10 @@ export class PmoFoundationController {
   }
 
   @Get("portfolios/:id")
-  async portfolio(@Auth() auth: AuthContext, @Param("id") id: string) {
-    return this.svc.portfolio(auth, id);
+  async portfolio(@Auth() auth: AuthContext, @Param("id") id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.portfolio(auth, id);
+    this.tag(res, r);
+    return r;
   }
 
   @Put("portfolios/:id")
@@ -87,8 +89,10 @@ export class PmoFoundationController {
   }
 
   @Get("projects/:id")
-  async project(@Auth() auth: AuthContext, @Param("id") id: string) {
-    return this.svc.project(auth, id);
+  async project(@Auth() auth: AuthContext, @Param("id") id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.project(auth, id);
+    this.tag(res, r);
+    return r;
   }
 
   @Put("projects/:id")
@@ -150,8 +154,10 @@ export class PmoFoundationController {
   }
 
   @Get("strategies/:id")
-  async strategy(@Auth() auth: AuthContext, @Param("id") id: string) {
-    return this.svc.strategy(auth, id);
+  async strategy(@Auth() auth: AuthContext, @Param("id") id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.strategy(auth, id);
+    this.tag(res, r);
+    return r;
   }
 
   @Put("strategies/:id")
@@ -215,6 +221,11 @@ export class PmoFoundationController {
     @Query("ref_date") refDate: string | undefined,
   ) {
     return this.svc.metricValue(auth, key, scope, refDate);
+  }
+
+  @Post("metrics/telecom/assess")
+  async telecomMetricsAssess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.telecomMetricsAssess(auth, body);
   }
 
   @Post("metrics/compute")

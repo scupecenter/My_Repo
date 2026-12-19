@@ -15,13 +15,14 @@ let aiUser: Actor;
 let viewer: Actor;
 let server: Server;
 let site: { id: string; site_code: string; name: string };
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
 beforeAll(async () => {
   // Own database (TEST_DATABASE_URL_AIF, see global-setup): this suite rewrites ai.config and the masking list.
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIF as string });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AIF });
   await db.connect();
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
   aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: null, modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
@@ -33,7 +34,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true, ask: false, ask_memory: false, semantic_index: false }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const made = await makeSite(db, 5);
   site = { id: made.id, site_code: made.code, name: `Site ${made.code}` };
@@ -42,6 +43,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await new Promise((r) => server.close(r));
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });

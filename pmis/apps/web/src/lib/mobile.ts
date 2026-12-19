@@ -3,7 +3,8 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { registerConnectMobileDevice, unregisterConnectMobileDevice } from '../api/connectMobile';
+import { registerConnectMobileDevice } from '../api/connectMobile';
+import { MOBILE_PERF, measureMobileRequest, mobileRequests } from './mobilePerf';
 
 /**
  * Native-capability wrapper for the Connect Mobile mobile apps (Capacitor).
@@ -24,7 +25,7 @@ export const isNative = (): boolean => Capacitor.isNativePlatform();
 export const getPlatform = (): MobilePlatform =>
   Capacitor.getPlatform() as MobilePlatform;
 
-export type NotSupported = { supported: false; reason: string };
+type NotSupported = { supported: false; reason: string };
 const notSupported = (reason: string): NotSupported => ({ supported: false, reason });
 
 export type PhotoResult =
@@ -40,7 +41,9 @@ export type PhotoResult =
 export async function takePhoto(): Promise<PhotoResult> {
   if (!isNative()) return notSupported('web');
   const photo = await Camera.getPhoto({
-    quality: 85,
+    // Smaller upload on a mobile link: long edge capped, evidence quality kept.
+    quality: MOBILE_PERF.photoQuality,
+    width: MOBILE_PERF.photoMaxEdgePx,
     allowEditing: false,
     resultType: CameraResultType.DataUrl,
     source: CameraSource.Camera,
@@ -112,13 +115,21 @@ export async function readValue(key: string): Promise<string | null> {
 
 const DEVICE_ID_KEY = 'connect-mobile.device-id';
 
-/** This install's stable device id for the server registry; made once and kept in Preferences. */
-export async function deviceId(): Promise<string> {
+/** This install's stable device id for the server registry; made once and kept in Preferences.
+ * Concurrent callers share one in-flight read/write, so two ids can never race into storage. */
+export function deviceId(): Promise<string> {
+  return mobileRequests.run('connect-mobile.device-id', () => deviceIdOnce());
+}
+
+async function deviceIdOnce(): Promise<string> {
   const existing = await readValue(DEVICE_ID_KEY);
   if (existing) return existing;
-  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `device-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const webCrypto: Crypto | undefined = globalThis.crypto;
+  const id = webCrypto && typeof webCrypto.randomUUID === 'function'
+    ? webCrypto.randomUUID()
+    : webCrypto && typeof webCrypto.getRandomValues === 'function'
+      ? `device-${[...webCrypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+      : `device-${Date.now().toString(36)}`;
   await storeValue(DEVICE_ID_KEY, id);
   return id;
 }
@@ -130,7 +141,12 @@ export async function deviceId(): Promise<string> {
  * kill switch, device limit) is reported, never hidden.
  */
 export type PushResult = { supported: true } | NotSupported;
-export async function registerPush(appVersion?: string): Promise<PushResult> {
+/** Concurrent registration triggers (sign-in + resume + settings) share one registration. */
+export function registerPush(appVersion?: string): Promise<PushResult> {
+  return mobileRequests.run('connect-mobile.register-push', () => measureMobileRequest(() => registerPushOnce(appVersion)));
+}
+
+async function registerPushOnce(appVersion?: string): Promise<PushResult> {
   if (!isNative()) return notSupported('web');
   const perm = await PushNotifications.requestPermissions();
   if (perm.receive !== 'granted') return notSupported('denied');
@@ -154,18 +170,6 @@ export async function registerPush(appVersion?: string): Promise<PushResult> {
   });
   await PushNotifications.register();
   return registered;
-}
-
-/** Unregister this device from the server registry and from APNs/FCM (sign-out). */
-export async function unregisterPush(): Promise<PushResult> {
-  if (!isNative()) return notSupported('web');
-  try {
-    await unregisterConnectMobileDevice(await deviceId());
-  } catch {
-    return notSupported('server-refused');
-  }
-  await PushNotifications.unregister();
-  return { supported: true };
 }
 
 /**

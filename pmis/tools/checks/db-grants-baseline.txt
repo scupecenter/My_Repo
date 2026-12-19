@@ -148,8 +148,6 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
-table:register_column_locks
-table:register_record_locks
 function:p4a_feed_issue_risk
 # Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
 revoke_single_role:0002_audit_append_only:c0026581
@@ -252,7 +250,3 @@ revoke_single_role:9152_settings_inheritance:009dac4e
 revoke_single_role:9178_rls_ext_integrations:05d0c22b
 revoke_single_role:9311_github_tables_rls:5a7cf101
 # Same historical pattern, merged to main after #3490 (1370 legal hold, 9732 connect mobile); app_grants.sql covers each table dual (incl. connect_mobile_signing_secret).
-revoke_single_role:1370_legal_hold:d9c43891
-revoke_single_role:9732_connect_mobile:ef1402a5
-revoke_single_role:9732_connect_mobile:a8a1a561
-revoke_single_role:9732_connect_mobile:79b3f502

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoMetricValue, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmoFoundation";
+import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoMetricValue, usePmoPortfolioSites, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmoFoundation";
 import { PmoAlertsBar } from "@/components/PmoAlertsBar";
 import { PmoExportDialog } from "@/components/PmoExportDialog";
 import { QueryFallback } from "@/components/States";
@@ -41,10 +41,12 @@ export function PmoDashboard() {
   const portfolios = usePmoPortfolios();
   const [portfolioId, setPortfolioId] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportSiteIds, setExportSiteIds] = useState<string[]>([]);
   const [refDate, setRefDate] = useState("");
   const id = portfolioId || portfolios.data?.portfolios[0]?.id || "";
   const rollup = usePmoRollup(id, refDate || undefined);
   const projects = usePmoProjects(id || undefined);
+  const portfolioSites = usePmoPortfolioSites(id);
   const regions = usePmoRegions();
   const defs = usePmoMetricDefinitions();
   const rec = usePmoReconciliation("all", refDate || undefined);
@@ -52,14 +54,14 @@ export function PmoDashboard() {
   const ar = i18n.language.startsWith("ar");
   if (!portfolios.data)
     return (
-      <section className="card p-4" data-testid="page-pmo">
+      <section className="card p-4" data-testid="page-pmo-foundation">
         <QueryFallback queries={[portfolios]} testid="pmo-loading" />
       </section>
     );
   const list = portfolios.data.portfolios;
   const totals = rollup.data?.totals;
   return (
-    <main className="space-y-4 p-4" data-testid="page-pmo">
+    <main className="space-y-4 p-4" data-testid="page-pmo-foundation">
       <h1 className="text-xl font-bold">{t("pmo.title")}</h1>
       <p className="text-sm text-mute">{t("pmo.note")}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -71,7 +73,7 @@ export function PmoDashboard() {
           data-testid="pmo-portfolio"
           className="input"
           value={id}
-          onChange={(e) => setPortfolioId(e.target.value)}
+          onChange={(e) => { setPortfolioId(e.target.value); setExportSiteIds([]); }}
         >
           {list.map((p) => (
             <option key={p.id} value={p.id}>
@@ -99,6 +101,28 @@ export function PmoDashboard() {
           {t("pmo.link_settings")}
         </Link>
       </div>
+      <section className="card space-y-2 p-4" data-testid="pmo-export-sites">
+        <h2 className="font-bold">{t("pmo.export_sites_title")}</h2>
+        <p className="text-sm text-mute">{t("pmo.export_sites_note")}</p>
+        {portfolioSites.data ? (
+          <div className="flex flex-wrap gap-3 text-sm">
+            {portfolioSites.data.sites.map((s) => (
+              <label key={s.site_id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  data-testid={`pmo-export-site-${s.site_code}`}
+                  checked={exportSiteIds.includes(s.site_id)}
+                  onChange={(e) => setExportSiteIds((prev) => (e.target.checked ? [...prev, s.site_id] : prev.filter((x) => x !== s.site_id)))}
+                />
+                {s.site_code}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <QueryFallback queries={[portfolioSites]} testid="pmo-export-sites-loading" />
+        )}
+        <p className="text-sm" data-testid="pmo-export-selected">{t("pmo.export_sites_selected", { count: exportSiteIds.length })}</p>
+      </section>
       {id && <PmoAlertsBar portfolioId={id} />}
       <section className="card space-y-2 p-4" data-testid="pmo-rollup">
         <h2 className="font-bold">{t("pmo.rollup_title")}</h2>
@@ -172,7 +196,11 @@ export function PmoDashboard() {
           </p>
         )}
       </section>
-      <PmoExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
+      <PmoExportDialog
+        open={exportOpen}
+        sites={(portfolioSites.data?.sites ?? []).filter((s) => exportSiteIds.includes(s.site_id)).map((s) => ({ id: s.site_id, code: s.site_code }))}
+        onClose={() => setExportOpen(false)}
+      />
     </main>
   );
 }

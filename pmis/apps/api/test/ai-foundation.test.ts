@@ -23,7 +23,7 @@ const CFG = {
   access: 'read', provider: 'local',
   providers: { local: { ...PROV }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } },
   external_allowed: false, fallback: true,
-  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false },
+  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false },
   per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365,
 };
 const OFF = { ...CFG, access: 'off' };
@@ -33,6 +33,7 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AI });
   await db.connect();
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
@@ -44,6 +45,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`DELETE FROM ai_provider`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF)]);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -64,9 +66,9 @@ describe('the endpoint rule and redaction (unit)', () => {
   });
   it('redactText replaces the listed substrings; providerModel picks the default, then the first', () => {
     expect(redactText('call 091-2345 or 092-9999 now', ['091-2345', '092-9999'])).toBe('call … or … now');
-    expect(providerModel({ endpoint_url: '', models: ['a', 'b'], default_model: 'b', timeout_ms: 3000 })).toBe('b');
-    expect(providerModel({ endpoint_url: '', models: ['a'], default_model: '', timeout_ms: 3000 })).toBe('a');
-    expect(providerModel({ endpoint_url: '', models: [], default_model: '', timeout_ms: 3000 })).toBe('');
+    expect(providerModel({ endpoint_url: '', models: ['a', 'b'], default_model: 'b', timeout_ms: 3000, embeddings_model: '' })).toBe('b');
+    expect(providerModel({ endpoint_url: '', models: ['a'], default_model: '', timeout_ms: 3000, embeddings_model: '' })).toBe('a');
+    expect(providerModel({ endpoint_url: '', models: [], default_model: '', timeout_ms: 3000, embeddings_model: '' })).toBe('');
   });
 });
 
@@ -115,8 +117,45 @@ describe('GET and PUT /settings/ai', () => {
   });
 });
 
+describe('the union save (governance/eval/memory/semantic/report in one AiService)', () => {
+  it('an older client that omits memory, embeddings_model and the newer switches wipes none of them', async () => {
+    const memory = {
+      session_ttl_hours: 24, max_turns: 7, max_sessions: 20, context_turns: 10, context_chars: 6000,
+      emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
+    };
+    const full = {
+      ...CFG,
+      providers: { local: { ...PROV, embeddings_model: 'embed-model' }, external: CFG.providers.external },
+      features: { ...CFG.features, ask: true, ask_memory: true, semantic_index: true, report_summary: true },
+      memory, reason: REASON,
+    };
+    const saved = await put(admin, full, etag(await read(admin)));
+    expect(saved.status).toBe(200);
+    expect(saved.body.memory).toMatchObject({ max_turns: 7 });
+    expect(saved.body.providers.local.embeddings_model).toBe('embed-model');
+    expect(saved.body.features).toMatchObject({ ask: true, ask_memory: true, semantic_index: true, report_summary: true });
+    // The older client: only the six switches it knows, no memory section, no embeddings_model.
+    const older = await put(admin, { ...CFG, per_user_daily: 31, features: { ...CFG.features, ask: true }, reason: REASON }, etag(saved));
+    expect(older.status).toBe(200);
+    expect(older.body.memory).toMatchObject({ max_turns: 7 });
+    expect(older.body.providers.local.embeddings_model).toBe('embed-model');
+    expect(older.body.features).toMatchObject({ ask_memory: true, semantic_index: true, report_summary: true });
+    // Restore the plain CFG shape for the suites below: every union switch off, memory and model explicit.
+    const restored = await put(admin, {
+      ...CFG,
+      providers: { local: { ...PROV, embeddings_model: '' }, external: CFG.providers.external },
+      features: { ...CFG.features, ask: false, ask_memory: false, semantic_index: false, report_summary: false },
+      memory: { ...memory, max_turns: 50 }, reason: REASON,
+    }, etag(older));
+    expect(restored.status).toBe(200);
+  });
+});
+
 describe('the call doors', () => {
   it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
+    // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
+    // and a refused call aborts its transaction, so the calls cannot share one. The transaction commits, so the
+    // audit row of the successful call is there for the calls page below.
     await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
     // beginAs signs for one transaction: the context and every door call it covers share that transaction,
     // and a refused call rolls back to its savepoint so the transaction can continue.
@@ -149,6 +188,8 @@ describe('the call doors', () => {
     expect(calls.status).toBe(200);
     expect(calls.body.items).toMatchObject([{ id, feature: 'draft_text', provider: 'local', status: 'ok' }]);
     expect((await viewer.api.call('get', '/settings/ai/calls')).status).toBe(403);
+    // The row served its purpose; the retention test below counts this user's rows, so it goes now.
+    await db.query(`DELETE FROM ai_calls WHERE id = $1`, [id]);
   });
 });
 
@@ -189,7 +230,7 @@ describe('the client against a fake model server', () => {
   });
   afterAll(async () => { await new Promise((r) => server.close(r)); });
   it('streams one chat completion, accumulates the tokens and returns the text and byte counts', async () => {
-    const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000, embeddings_model: '' };
     const seen: string[] = [];
     const reply = await callModel('local', p, 'test-model', 'sk-fake', 'say hello', { onToken: (tok) => seen.push(tok) });
     expect(reply.text).toBe('generated draft');
@@ -206,7 +247,7 @@ describe('the client against a fake model server', () => {
       });
     });
     await new Promise<void>((r) => plain.listen(0, '127.0.0.1', r));
-    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: '' };
     await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
     await new Promise((r) => plain.close(r));
   });

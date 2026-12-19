@@ -13,7 +13,7 @@ const keyOf = (x: BundleRow): string | null => {
   if (x.link) return `${x.kind}|l|${x.link}`;
   return null;
 };
-const at = (x: BundleRow): number | null => { const t = x.created_at ? Date.parse(x.created_at) : NaN; return Number.isNaN(t) ? null : t; };
+const at = (x: BundleRow): number | null => { const t = x.created_at ? Date.parse(x.created_at) : Number.NaN; return Number.isNaN(t) ? null : t; };
 
 /** Rows in, rows out: a bundle of one is a plain row. Order of the input is kept. */
 export function bundleNotifications<T extends BundleRow>(rows: T[], cfg: BundleSettings = BUNDLE_DEFAULTS): Bundle<T>[] {

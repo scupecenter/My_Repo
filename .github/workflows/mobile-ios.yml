@@ -30,14 +30,14 @@ concurrency:
 jobs:
   ios:
     name: Connect Mobile iOS unsigned build
-    runs-on: macos-15
+    runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
@@ -101,7 +101,7 @@ jobs:
           zip -qry connect-mobile-ios-unsigned.ipa Payload
           ls -l connect-mobile-ios-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: connect-mobile-ios
           path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa

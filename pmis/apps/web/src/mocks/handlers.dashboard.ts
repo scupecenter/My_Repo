@@ -38,7 +38,6 @@ const COUNTERS_MOCK = {
   sites_total: 120,
 };
 
-
 /** The mock accounts see every region; the module comes from their navigation list (the real API checks `dashboard.view`). */
 const canUse = (): boolean => !!viewer()?.nav.includes('dashboard');
 /** In the mock the Project Manager account (`pm`, a System Admin) enters manual values and decides delay periods; the real API decides by role, grant and matrix. */
@@ -75,7 +74,7 @@ const S = (): State => {
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
-export function manualInForce(code: string, on: string): Value | undefined {
+function manualInForce(code: string, on: string): Value | undefined {
   return S().values.filter((v) => v.item_code === code && v.effective_date <= on).sort((a, b) => (b.effective_date.localeCompare(a.effective_date)) || b.version - a.version)[0];
 }
 
@@ -175,6 +174,8 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -273,6 +274,27 @@ export const dashboardHandlers = [
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
+  // 0.15.4136 (ISDP-06): EHS / Permit to Work live card, a fixed demo set in the caller's scope
+  http.get(`${B}/dashboard/ehs-ptw`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      available: true, scope_regions: null,
+      ptw_by_status: [{ status: 'Active', count: 6 }, { status: 'Approved', count: 3 }, { status: 'Requested', count: 4 }],
+      ptw_active: 6, ptw_stop_work: 1, ptw_expired_open: 1, ptw_extensions: 3, ptw_expiring_7d: 2,
+      certificates_expiring_30d: 5, certificates_expired: 2, ppe_inspection_due_30d: 7,
+    });
+  }),
+  // 0.15.4136 (ISDP-06): the AI/Ask draft summary of one Permit to Work; read only, never an approval
+  http.get(`${B}/dashboard/ehs-ptw/ai-draft/:record_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      draft: true, register_key: 'permit_to_work', record_id: String(params.record_id),
+      ptw_no: 'PTW-001', work_type: 'TowerClimb', hazard_level: 'High', status: 'Requested',
+      valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
+      checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
+      note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
   // 0.15.9999: site health list, a fixed demo set; the real colour comes from the shared thresholds store in the API
   http.get(`${B}/dashboard/site-health`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -372,6 +394,7 @@ export const dashboardHandlers = [
         snags: { open: 34, closed: 126, avg_close_days: 9.6, returned_open: 5 },
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
+        qc_points: { total: 48, kcp: 30, smart_qc: 18, pass: 41, fail: 7, pending: 5, approved: 36, rejected: 5, rework: 2, skipped: 0, critical_failed: 2, blocking_open: 3, snags_created: 7, ncrs_created: 4, pass_rate: 85.4 },
       },
       // 0.15.207: contractors side by side, synthetic figures
       compare: {
