@@ -810,8 +810,8 @@ export class MapsGoogleService {
     await this.stepUp.require(auth);
     const c = await this.altCfg(auth);
     const key = b.key ?? (await this.altSecret(auth));
-    const geocodeBase = (b.geocode_base_url !== undefined ? b.geocode_base_url : trimTrailingSlashes(c.geocode_base_url));
-    const routeBase = (b.route_base_url !== undefined ? b.route_base_url : trimTrailingSlashes(c.route_base_url));
+    const geocodeBase = trimTrailingSlashes(b.geocode_base_url !== undefined ? b.geocode_base_url : c.geocode_base_url);
+    const routeBase = trimTrailingSlashes(b.route_base_url !== undefined ? b.route_base_url : c.route_base_url);
     const tileTemplate = b.tile_url_template !== undefined ? b.tile_url_template : c.tile_url_template;
     const services: { service: "geocoding" | "routes" | "tiles"; ok: boolean; detail: string }[] = [];
     const judge = (service: "geocoding" | "routes", r: { status: number; json: unknown } | { error: string }, answered: boolean) => {
