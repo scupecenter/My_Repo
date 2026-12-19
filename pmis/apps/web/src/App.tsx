@@ -21,7 +21,6 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
-import { ContractorsReports } from '@/pages/ContractorsReports';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
@@ -259,7 +258,6 @@ function staffRoutes() {
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="portfolios" element={<Portfolios />} />
         <Route path="portfolios/:id" element={<PortfolioDetail />} />
-        <Route path="reports/contractors" element={<ContractorsReports />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
