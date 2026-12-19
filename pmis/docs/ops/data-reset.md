@@ -371,6 +371,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_definition_version_log | Definition version history (migration 11711); kept. |
 | report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
+| assignment_rules | KEEP | Auto-assign rules (1495): configuration; a reset of project data never removes them. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
