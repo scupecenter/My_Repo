@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, item 22): the staff register is one central PMO-owned register read from two perspectives; PMO team is explicit instead of none, with mandatory project/plan/request/responsible/due linkage and no per-project copy (migration 12616).
