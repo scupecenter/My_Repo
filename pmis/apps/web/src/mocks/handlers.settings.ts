@@ -1014,6 +1014,7 @@ const PMO_PORTFOLIOS_ROLLUP = {
   unassigned: { sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, projects: [PMO_ROLLUP.projects[1]] },
 };
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
+let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
@@ -2233,6 +2234,20 @@ export const settingsHandlers = [
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
+  http.get(`${B}/settings/dashboard/site-health-weights`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...shwState }, tag(shwState.version)); }),
+  http.put(`${B}/settings/dashboard/site-health-weights`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, shwState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, number | string>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['tasks', 'docs', 'snags', 'delay']) if (!Number.isInteger(b[k]) || (b[k] as number) < 0 || (b[k] as number) > 100) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (!errs.length && ['tasks', 'docs', 'snags', 'delay'].every((k) => b[k] === 0)) errs.push({ path: '/tasks', code: 'all_zero' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    shwState = { ...shwState, version: shwState.version + 1, tasks: b.tasks as number, docs: b.docs as number, snags: b.snags as number, delay: b.delay as number, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...shwState }, tag(shwState.version));
+  }),
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
