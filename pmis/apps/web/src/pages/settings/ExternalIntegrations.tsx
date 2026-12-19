@@ -236,7 +236,7 @@ function ErpActivity() {
       )}
       {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
-        await run.mutateAsync({ reason });
+        await run.mutateAsync({ reason, confirm: true });
         setReasonOpen(false);
       }} />
       <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {

@@ -996,7 +996,7 @@ export const useErpSyncTest = () => useMutation<ErpSyncTest, ApiError, void>({
 });
 export const useErpSyncRun = () => {
   const qc = useQueryClient();
-  return useMutation<ErpSyncRun, ApiError, { reason: string }>({
+  return useMutation<ErpSyncRun, ApiError, { reason: string; confirm: true }>({
     mutationFn: (body) => api.post('/integrations/erp/run', { body }),
     onSettled: () => refresh(qc, 'erp-sync-status'),
   });

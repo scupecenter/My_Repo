@@ -7,7 +7,7 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
-import { erpRunSchema } from "./erp-sync.schema";
+import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -127,6 +127,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       provider_pack: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].pack : "generic_rest_json",
       company_field: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].companyField : "company_code",
       company_mismatch: fetched?.companyMismatch ?? false,
+      source: cfg ? `${cfg.provider}:${ERP_PROVIDER_PRESETS[cfg.provider].pack}` : "generic:generic_rest_json",
+      requires_confirmation_for_run: true,
       preview,
       items: items?.length ?? 0,
       sample: items?.[0] ?? null,
@@ -150,7 +152,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   /** DELETE /integrations/erp/connection: removes config and sealed secret, audited. The mirror stays. */
   async deleteConnection(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
-    const b = parse(erpRunSchema, raw);
+    const b = parse(erpReasonSchema, raw);
     return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_connection_delete(${b.reason}::text) AS j`);
   }
 
