@@ -27057,9 +27057,9 @@ paths:
     post:
       tags: [settings]
       operationId: testPasskeyConnection
-      summary: Live-test the workspace address for passkeys (admin, step-up, rate-limited) (0.15.9634)
+      summary: Live-test the workspace address for passkeys (settings edit, step-up, rate-limited, audited) (0.15.9634)
       description: |
-        A real HTTPS request from the server to the WebAuthn related-origins discovery document (`/.well-known/webauthn`) of the address sent as `base_url`, or of the address in force when omitted; when no discovery document exists the address itself is requested. The answer is honest either way (`ok` false with `reason`: `base_url_missing`, `base_url_not_https`, `private_address`, `unreachable`, `redirect`, `http_error` or `discovery_invalid`): redirects are never followed, a hostname resolving to a non-public address is refused before any request, and nothing is saved. No secret is sent or returned. A step-up (401 `step_up_required`) is required.
+        A real HTTPS request from the server to the WebAuthn related-origins discovery document (`/.well-known/webauthn`) of the address sent as `base_url`, or of the address in force when omitted; when no discovery document exists the address itself is requested (its body is discarded unread). The answer is honest either way (`ok` false with `reason`: `base_url_missing`, `base_url_not_https`, `private_address`, `unreachable`, `redirect`, `http_error` or `discovery_invalid`): redirects are never followed, the name is resolved once and the connection is pinned to the checked public addresses so DNS rebinding cannot reach a private address, the discovery body is capped at 64 KiB while it streams, a localhost address is refused in production, and no setting is saved. Every result is recorded in the audit log (`passkeys_test_connection`) with no secret sent or returned. Settings edit (not view) and a step-up (401 `step_up_required`) are required.
       x-step-up: true
       requestBody:
         required: false

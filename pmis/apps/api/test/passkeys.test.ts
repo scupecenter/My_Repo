@@ -278,53 +278,96 @@ describe('the base URL as a setting (migration 9634)', () => {
 });
 
 describe('passkey live connection test (migration 9634)', () => {
-  const pub = async () => [{ address: '203.0.114.10' }];
-  const res = (status: number, body = '') => ({ status, text: async () => body });
+  const res = (status: number, body = '') => ({ status, body: Buffer.from(body) });
 
   it('reports a missing or non-https address honestly, without any request', async () => {
     let calls = 0;
-    const fetchFn = async () => { calls += 1; return res(200); };
-    expect((await probePasskeyBaseUrl(null, { fetchFn })).reason).toBe('base_url_missing');
-    expect((await probePasskeyBaseUrl('http://sham.example.test', { fetchFn })).reason).toBe('base_url_not_https');
+    const pinnedFetchFn = async () => { calls += 1; return res(200); };
+    expect((await probePasskeyBaseUrl(null, { pinnedFetchFn })).reason).toBe('base_url_missing');
+    expect((await probePasskeyBaseUrl('http://sham.example.test', { pinnedFetchFn })).reason).toBe('base_url_not_https');
     expect(calls).toBe(0);
   });
 
-  it('refuses a hostname resolving to a private address before contacting it (SSRF guard)', async () => {
-    let calls = 0;
-    const fetchFn = async () => { calls += 1; return res(200); };
-    const r = await probePasskeyBaseUrl('https://internal.example.test', { fetchFn, lookupFn: async () => [{ address: '10.0.0.5' }] });
-    expect(r.ok).toBe(false);
-    expect(r.reason).toBe('private_address');
-    expect(calls).toBe(0);
+  it('refuses a private address before contacting it (pinned SSRF guard)', async () => {
+    // No seam: the production probe resolves once and connects only to the checked addresses
+    // (pinnedFetch), and a private literal is refused inside that same attempt, before any socket,
+    // so a second DNS answer (rebinding) can never steer the request to a private address.
+    const r = await probePasskeyBaseUrl('https://10.0.0.5');
+    expect(r).toMatchObject({ ok: false, reason: 'private_address', http_status: null });
     expect(isPrivateAddress('192.168.1.1')).toBe(true);
     expect(isPrivateAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isPrivateAddress('100.64.0.1')).toBe(true);
     expect(isPrivateAddress('203.0.114.10')).toBe(false);
   });
 
-  it('succeeds when the WebAuthn discovery document lists this origin', async () => {
-    const fetchFn = async (url: string) => (url.endsWith('/.well-known/webauthn')
-      ? res(200, JSON.stringify({ origins: ['https://sham.example.test'] })) : res(200));
-    const r = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn, lookupFn: pub });
+  it('succeeds when the WebAuthn discovery document lists this origin, body capped', async () => {
+    const seen: (number | null)[] = [];
+    const pinnedFetchFn = async (url: string, cap: number | null) => {
+      seen.push(cap);
+      return url.endsWith('/.well-known/webauthn')
+        ? res(200, JSON.stringify({ origins: ['https://sham.example.test'] })) : res(200);
+    };
+    const r = await probePasskeyBaseUrl('https://sham.example.test', { pinnedFetchFn });
     expect(r).toMatchObject({ ok: true, reason: 'ok', rp_id: 'sham.example.test', webauthn_discovery: 'found', http_status: 200 });
+    expect(seen).toEqual([64 * 1024]);
   });
 
   it('fails honestly when discovery does not list this origin, on redirect, and when unreachable', async () => {
     const wrong = await probePasskeyBaseUrl('https://sham.example.test', {
-      fetchFn: async () => res(200, JSON.stringify({ origins: ['https://other.example.test'] })), lookupFn: pub,
+      pinnedFetchFn: async () => res(200, JSON.stringify({ origins: ['https://other.example.test'] })),
     });
     expect(wrong).toMatchObject({ ok: false, reason: 'discovery_invalid', webauthn_discovery: 'invalid' });
-    const redir = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn: async () => res(301), lookupFn: pub });
+    const redir = await probePasskeyBaseUrl('https://sham.example.test', { pinnedFetchFn: async () => res(301) });
     expect(redir).toMatchObject({ ok: false, reason: 'redirect', http_status: 301 });
     const down = await probePasskeyBaseUrl('https://sham.example.test', {
-      fetchFn: async () => { throw new Error('connect ECONNREFUSED'); }, lookupFn: pub,
+      pinnedFetchFn: async () => { throw new Error('connect ECONNREFUSED'); },
     });
     expect(down).toMatchObject({ ok: false, reason: 'unreachable', http_status: null });
     expect(down.detail_en).not.toContain('ECONNREFUSED');
   });
 
-  it('falls back to the address itself when there is no discovery document', async () => {
-    const fetchFn = async (url: string) => (url.endsWith('/.well-known/webauthn') ? res(404) : res(200, '<html></html>'));
-    const r = await probePasskeyBaseUrl('https://sham.example.test', { fetchFn, lookupFn: pub });
+  it('refuses an oversized discovery body instead of reading it into memory', async () => {
+    const r = await probePasskeyBaseUrl('https://sham.example.test', {
+      pinnedFetchFn: async () => { throw new Error('response body larger than 65536 bytes'); },
+    });
+    expect(r).toMatchObject({ ok: false, reason: 'discovery_invalid', webauthn_discovery: 'invalid' });
+  });
+
+  it('falls back to the address itself when there is no discovery document, root body unread', async () => {
+    const seen: (number | null)[] = [];
+    const pinnedFetchFn = async (url: string, cap: number | null) => {
+      seen.push(cap);
+      return url.endsWith('/.well-known/webauthn') ? res(404) : res(200);
+    };
+    const r = await probePasskeyBaseUrl('https://sham.example.test', { pinnedFetchFn });
     expect(r).toMatchObject({ ok: true, reason: 'ok', webauthn_discovery: 'not_found' });
+    expect(seen).toEqual([64 * 1024, null]);
+  });
+
+  it('refuses a localhost address in production without any request; development may test it', async () => {
+    let calls = 0;
+    const fetchFn = async () => { calls += 1; return { status: 200, text: async () => JSON.stringify({ origins: ['http://localhost:3000'] }) }; };
+    const prod = await probePasskeyBaseUrl('http://localhost:3000', { fetchFn, nodeEnv: 'production' });
+    expect(prod).toMatchObject({ ok: false, reason: 'private_address' });
+    expect(calls).toBe(0);
+    const dev = await probePasskeyBaseUrl('http://localhost:3000', { fetchFn, nodeEnv: 'development' });
+    expect(dev).toMatchObject({ ok: true, reason: 'ok', webauthn_discovery: 'found' });
+    expect(calls).toBe(1);
+  });
+
+  it('the endpoint needs settings edit (not view), and every result is audited', async () => {
+    const plain = new Api(app);
+    const u = await makeUser(db, { assigned: true });
+    await plain.login(u.email, u.password);
+    await plain.stepUp(u.password);
+    expect((await plain.call('post', '/settings/passkeys/test-connection', { base_url: null })).status).toBe(403);
+    const before = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'passkeys_test_connection' AND entity_id = 'security.passkeys'`);
+    const r = await admin.api.call('post', '/settings/passkeys/test-connection', { base_url: null });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: false, reason: 'base_url_missing' });
+    const audit = await db.query(`SELECT after FROM audit_log WHERE action = 'passkeys_test_connection' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+    const after = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'passkeys_test_connection' AND entity_id = 'security.passkeys'`);
+    expect(after.rows[0].n).toBe(before.rows[0].n + 1);
+    expect(audit.rows[0].after).toMatchObject({ ok: false, reason: 'base_url_missing', base_url: null });
   });
 });

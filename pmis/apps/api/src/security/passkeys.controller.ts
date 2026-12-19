@@ -24,7 +24,7 @@ export class PasskeySettingController {
     return r;
   }
 
-  /** Live test of the workspace address (migration 9634): a real HTTPS probe; saves nothing. */
+  /** Live test of the workspace address (migration 9634): a real pinned HTTPS probe, settings edit + step-up; saves no setting, result audited. */
   @Post('test-connection')
   @HttpCode(200)
   testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<PasskeyConnectionTestDto> {

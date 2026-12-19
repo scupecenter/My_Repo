@@ -1,8 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { z } from 'zod';
 import { RateLimiter } from './rate-limiter';
 import type { AuthContext } from './auth.types';
@@ -14,6 +12,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { isBlockedAddress, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 import {
   authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
@@ -127,28 +126,68 @@ export interface PasskeyConnectionTestDto {
 const testBody = z.object({ base_url: z.string().max(253).nullable().optional() }).strict();
 const PROBE_TIMEOUT_MS = 5000;
 
-/** True for loopback, private, link-local, multicast, documentation and other non-public addresses (SSRF guard for the live probe). */
+/** True for loopback, private, link-local, multicast, documentation and other non-public addresses (SSRF guard for the live probe).
+ * Delegates to the one outbound address judge, so embedded-IPv4 forms (::ffff:127.0.0.1, NAT64, 6to4) are judged by the address inside. */
 export function isPrivateAddress(ip: string): boolean {
-  const v4 = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) {
-    const [a, b, c] = v4.split('.').map(Number) as [number, number, number, number];
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 192 && b === 0 && (c === 0 || c === 2))
-      || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100)
-      || (a === 203 && b === 0 && c === 113) || a >= 224;
-  }
-  const v6 = ip.toLowerCase();
-  return v6 === '::1' || v6 === '::' || v6.startsWith('fe8') || v6.startsWith('fe9') || v6.startsWith('fea') || v6.startsWith('feb')
-    || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('ff') || v6.startsWith('2001:db8');
+  return isBlockedAddress(ip);
 }
 
-type ProbeFetch = (url: string, init: { method: string; redirect: 'manual'; signal: AbortSignal; headers: Record<string, string> }) => Promise<{ status: number; text(): Promise<string> }>;
-type ProbeLookup = (hostname: string) => Promise<{ address: string }[]>;
+/** The discovery document is a small JSON list of origins; anything past this is not read into memory. */
+const PROBE_MAX_BODY_BYTES = 64 * 1024;
+
+type ProbeFetch = (url: string, init: { method: string; redirect: 'manual'; signal: AbortSignal; headers: Record<string, string> }) =>
+  Promise<{ status: number; text(): Promise<string>; body?: ReadableStream<Uint8Array> | null }>;
+
+/** A resolution refusal from the pinned fetch: 'host not found' (DNS) or a non-public / non-https address. */
+class ProbeResolveError extends Error {
+  constructor(readonly resolveError: string) { super(resolveError); }
+}
+
+/**
+ * One GET to a public https address, connected only to the addresses that passed the public-address
+ * check in the same attempt (the pinnedFetch pattern of the outbound integrations): the name is
+ * resolved once by resolveWebhookUrl and the socket is pinned to those addresses, so a second DNS
+ * answer (rebinding) can never steer the request to a private address. Redirects are never followed.
+ * With a body cap the answer is streamed and refused past the cap; with no cap the body is discarded
+ * and only the status returns (the workspace root page itself is never read).
+ */
+async function pinnedFetch(url: string, maxResponseBytes: number | null): Promise<{ status: number; body: Buffer }> {
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new ProbeResolveError(resolved.error);
+  const opts = { method: 'GET', headers: { accept: 'application/json, text/html;q=0.5' }, timeoutMs: PROBE_TIMEOUT_MS };
+  if (maxResponseBytes === null) return { status: await requestPinnedHttps(resolved.target, opts), body: Buffer.alloc(0) };
+  return requestPinnedHttpsBody(resolved.target, { ...opts, maxResponseBytes });
+}
+
+type PinnedFetch = typeof pinnedFetch;
 
 const probeResult = (base: Partial<PasskeyConnectionTestDto> & Pick<PasskeyConnectionTestDto, 'ok' | 'reason' | 'detail_en' | 'detail_ar'>): PasskeyConnectionTestDto => ({
   base_url: null, rp_id: null, origin: null, http_status: null, webauthn_discovery: 'not_checked',
   checked_at: new Date().toISOString(), ...base,
 });
+
+/** Reads a localhost (development only) answer body under the same cap, streaming when the fetch offers a stream. */
+async function readCapped(res: { text(): Promise<string>; body?: ReadableStream<Uint8Array> | null }): Promise<string> {
+  const reader = res.body?.getReader?.();
+  if (!reader) {
+    const text = await res.text();
+    if (Buffer.byteLength(text) > PROBE_MAX_BODY_BYTES) throw new Error(`response body larger than ${PROBE_MAX_BODY_BYTES} bytes`);
+    return text;
+  }
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > PROBE_MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error(`response body larger than ${PROBE_MAX_BODY_BYTES} bytes`);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks, total).toString('utf8');
+}
 
 /**
  * Live connection test for the workspace address (migration 9634): a real HTTPS request from the server to the
@@ -156,13 +195,17 @@ const probeResult = (base: Partial<PasskeyConnectionTestDto> & Pick<PasskeyConne
  * in force), falling back to the address itself when no discovery document exists. The result is honest: a
  * redirect, an HTTP error, a discovery document that does not list this origin, a private address or an
  * unreachable host all report ok=false with the reason; nothing is saved and no secret is sent or returned.
- * SSRF guard: https only (http for localhost), no credentials/query/fragment (parsePasskeyBaseUrl), redirects
- * are never followed, the answer body is read only to check the listed origins, and a hostname resolving to a
- * non-public address is refused before any request (localhost itself is allowed for development installs).
+ * SSRF guard: https only (http for localhost outside production), no credentials/query/fragment
+ * (parsePasskeyBaseUrl), redirects are never followed, and every public request goes through pinnedFetch —
+ * resolved once, checked public, connected only to those pinned addresses, so DNS rebinding between the
+ * check and the connect cannot reach a private address. The discovery body is capped at 64 KiB while it
+ * streams; the root answer body is discarded unread. A localhost address is refused in production, so the
+ * probe can never be aimed at a service on the server itself; outside production it stays available for
+ * development installs, under the same body cap.
  */
 export async function probePasskeyBaseUrl(
   baseUrl: string | null,
-  deps: { fetchFn?: ProbeFetch; lookupFn?: ProbeLookup } = {},
+  deps: { pinnedFetchFn?: PinnedFetch; fetchFn?: ProbeFetch; nodeEnv?: string } = {},
 ): Promise<PasskeyConnectionTestDto> {
   if (!baseUrl) {
     return probeResult({ ok: false, reason: 'base_url_missing',
@@ -178,25 +221,25 @@ export async function probePasskeyBaseUrl(
   const u = new URL(baseUrl);
   const here = { base_url: baseUrl, rp_id: rp.rpId, origin: u.origin };
   const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-  if (!local) {
-    try {
-      const lookupFn = deps.lookupFn ?? (async (h: string) => lookup(h, { all: true }));
-      const addrs = isIP(u.hostname) ? [{ address: u.hostname }] : await lookupFn(u.hostname);
-      if (addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {
-        return probeResult({ ...here, ok: false, reason: 'private_address',
-          detail_en: 'This address resolves to a private or non-public network address, so it was not contacted. Enter the public https address of the workspace.',
-          detail_ar: 'هذا العنوان يشير إلى عنوان شبكة خاص أو غير عام، فلم يتم الاتصال به. أدخل عنوان https العام لمساحة العمل.' });
-      }
-    } catch {
-      return probeResult({ ...here, ok: false, reason: 'unreachable',
-        detail_en: 'The address could not be resolved (DNS). Check the spelling and that the name exists publicly.',
-        detail_ar: 'تعذر حلّ العنوان (DNS). تحقق من كتابته ومن وجود الاسم علناً.' });
-    }
+  const nodeEnv = deps.nodeEnv ?? process.env.NODE_ENV ?? 'production';
+  if (local && nodeEnv === 'production') {
+    return probeResult({ ...here, ok: false, reason: 'private_address',
+      detail_en: 'A localhost address is not tested in production, so the server is never aimed at itself. Enter the public https address of the workspace.',
+      detail_ar: 'لا يُختبر عنوان المضيف المحلي في الإنتاج حتى لا يُوجَّه الخادم إلى نفسه. أدخل عنوان https العام لمساحة العمل.' });
   }
-  const fetchFn: ProbeFetch = deps.fetchFn ?? ((url, init) => fetch(url, init));
-  const get = (url: string) => fetchFn(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), headers: { accept: 'application/json, text/html;q=0.5' } });
+  const pinned = deps.pinnedFetchFn ?? pinnedFetch;
+  const localFetch: ProbeFetch = deps.fetchFn ?? ((url, init) => fetch(url, init));
+  /** One probe GET: pinned for a public address; plain fetch only for a development localhost. Body read only when capped. */
+  const get = async (url: string, capped: boolean): Promise<{ status: number; text: string }> => {
+    if (!local) {
+      const res = await pinned(url, capped ? PROBE_MAX_BODY_BYTES : null);
+      return { status: res.status, text: res.body.toString('utf8') };
+    }
+    const res = await localFetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), headers: { accept: 'application/json, text/html;q=0.5' } });
+    return { status: res.status, text: capped && res.status === 200 ? await readCapped(res) : '' };
+  };
   try {
-    const wellKnown = await get(`${u.origin}/.well-known/webauthn`);
+    const wellKnown = await get(`${u.origin}/.well-known/webauthn`, true);
     if (wellKnown.status >= 300 && wellKnown.status < 400) {
       return probeResult({ ...here, ok: false, reason: 'redirect', http_status: wellKnown.status,
         detail_en: `The address redirects (HTTP ${wellKnown.status}). Passkeys need the final https address itself, without a redirect.`,
@@ -204,7 +247,7 @@ export async function probePasskeyBaseUrl(
     }
     if (wellKnown.status === 200) {
       let origins: unknown = null;
-      try { origins = (JSON.parse(await wellKnown.text()) as { origins?: unknown }).origins; } catch { origins = null; }
+      try { origins = (JSON.parse(wellKnown.text) as { origins?: unknown }).origins; } catch { origins = null; }
       if (Array.isArray(origins) && origins.includes(u.origin)) {
         return probeResult({ ...here, ok: true, reason: 'ok', http_status: 200, webauthn_discovery: 'found',
           detail_en: `Reachable over HTTPS and the WebAuthn discovery document lists this origin. Relying party: ${rp.rpId}.`,
@@ -219,7 +262,7 @@ export async function probePasskeyBaseUrl(
         detail_en: `The address answered HTTP ${wellKnown.status} for the WebAuthn discovery document. Check that the workspace is served at this address.`,
         detail_ar: `ردّ العنوان بـ HTTP ${wellKnown.status} على مستند اكتشاف WebAuthn. تحقق أن مساحة العمل تُقدَّم على هذا العنوان.` });
     }
-    const root = await get(baseUrl);
+    const root = await get(baseUrl, false);
     if (root.status >= 300 && root.status < 400) {
       return probeResult({ ...here, ok: false, reason: 'redirect', http_status: root.status, webauthn_discovery: 'not_found',
         detail_en: `The address redirects (HTTP ${root.status}). Passkeys need the final https address itself, without a redirect.`,
@@ -233,7 +276,22 @@ export async function probePasskeyBaseUrl(
     return probeResult({ ...here, ok: false, reason: 'http_error', http_status: root.status, webauthn_discovery: 'not_found',
       detail_en: `The address answered HTTP ${root.status}. Check that the workspace is served at this address.`,
       detail_ar: `ردّ العنوان بـ HTTP ${root.status}. تحقق أن مساحة العمل تُقدَّم على هذا العنوان.` });
-  } catch {
+  } catch (e) {
+    if (e instanceof ProbeResolveError && e.resolveError !== 'host not found') {
+      return probeResult({ ...here, ok: false, reason: 'private_address',
+        detail_en: 'This address resolves to a private or non-public network address, so it was not contacted. Enter the public https address of the workspace.',
+        detail_ar: 'هذا العنوان يشير إلى عنوان شبكة خاص أو غير عام، فلم يتم الاتصال به. أدخل عنوان https العام لمساحة العمل.' });
+    }
+    if (e instanceof Error && e.message.includes('response body larger than')) {
+      return probeResult({ ...here, ok: false, reason: 'discovery_invalid', webauthn_discovery: 'invalid',
+        detail_en: 'The WebAuthn discovery document is larger than the accepted limit, so it was not read. Check that the workspace is served at this address.',
+        detail_ar: 'مستند اكتشاف WebAuthn أكبر من الحد المقبول فلم يُقرأ. تحقق أن مساحة العمل تُقدَّم على هذا العنوان.' });
+    }
+    if (e instanceof ProbeResolveError) {
+      return probeResult({ ...here, ok: false, reason: 'unreachable',
+        detail_en: 'The address could not be resolved (DNS). Check the spelling and that the name exists publicly.',
+        detail_ar: 'تعذر حلّ العنوان (DNS). تحقق من كتابته ومن وجود الاسم علناً.' });
+    }
     return probeResult({ ...here, ok: false, reason: 'unreachable',
       detail_en: 'The address could not be reached over HTTPS (connection or TLS failure, or it timed out). Check the address, its certificate and that it is reachable from the server.',
       detail_ar: 'تعذر الوصول إلى العنوان عبر HTTPS (فشل اتصال أو شهادة، أو انتهت المهلة). تحقق من العنوان وشهادته ومن إمكان الوصول إليه من الخادم.' });
@@ -304,18 +362,27 @@ export class PasskeyService {
   /**
    * POST /settings/passkeys/test-connection (migration 9634): the live test from the screen. Tests the address
    * typed in the form when one is sent, otherwise the address in force (stored setting first, APP_BASE_URL
-   * second). Admin only, step-up, rate-limited; saves nothing and returns an honest result either way.
+   * second). Settings edit (not view: the caller makes the server request an address), step-up, rate-limited;
+   * saves no setting, and every result — success or honest failure — is recorded in the audit log through
+   * passkey_test_audit (which repeats the edit check in the database) with no secret.
    */
   async testConnection(auth: AuthContext, raw: unknown): Promise<PasskeyConnectionTestDto> {
     const b = parse(testBody, raw ?? {});
     const wait = await this.limiter.hit(`passkey-test:${auth.user.id}`, SETTING_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
-    await this.access.requireSecuritySettingsView();
+    await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     const typed = b.base_url === undefined ? undefined : parsePasskeyBaseUrl(b.base_url);
-    if (typed !== undefined) return probePasskeyBaseUrl(typed);
-    const cur = await this.db.tx.$queryRaw<{ r: { base_url: string | null } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
-    return probePasskeyBaseUrl(resolvePasskeyBaseUrl(cur[0]!.r.base_url ?? null, this.config.appBaseUrl));
+    let result: PasskeyConnectionTestDto;
+    if (typed !== undefined) {
+      result = await probePasskeyBaseUrl(typed, { nodeEnv: this.config.nodeEnv });
+    } else {
+      const cur = await this.db.tx.$queryRaw<{ r: { base_url: string | null } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+      result = await probePasskeyBaseUrl(resolvePasskeyBaseUrl(cur[0]!.r.base_url ?? null, this.config.appBaseUrl), { nodeEnv: this.config.nodeEnv });
+    }
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT passkey_test_audit(${result.ok}::boolean, ${result.reason}::text,
+      ${result.base_url}::text, ${result.http_status}::int, ${result.webauthn_discovery}::text, ${result.detail_en}::text) AS r`);
+    return result;
   }
 
   /** POST /users/{id}/passkeys/revoke: every passkey of one account (lost device). The authenticator code keeps working. */

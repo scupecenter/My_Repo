@@ -15,7 +15,12 @@
 --      query or fragment; at most 253 characters; a trailing slash is dropped) and stored; null (or blank) clears it back to the server env. The
 --      three-argument form stays and keeps the stored address, so every existing caller is unchanged. A save that changes neither the switch nor
 --      the address is refused, as before. Every change is audited (passkeys_update, before and after).
---   5. No table, no trigger, no permission key, no role change. The guarded-key triggers of 0294 already cover the key; the guard checks the admin
+--   5. passkey_test_audit(): the live test-connection result is recorded in the audit log (ok, reason, the tested
+--      public address, HTTP status, discovery state, detail; never a secret). The door repeats the settings-edit
+--      check in the database, so a view-only delegate can neither run the probe through the API nor record one.
+--      The probe itself is pinned to the checked public addresses with a capped body, and a localhost address
+--      is refused in production (API side, passkeys.service).
+--   6. No table, no trigger, no permission key, no role change. The guarded-key triggers of 0294 already cover the key; the guard checks the admin
 --      path only, never the value shape (0072). No data-reset change: no new table, and the setting row is already covered by the reset of the
 --      settings table. The mail links keep reading APP_BASE_URL from the server environment only: this setting feeds the passkey relying party alone.
 --
@@ -114,11 +119,29 @@ BEGIN
   RETURN public.admin_set_passkeys(p_enabled, p_reason, p_version, public.passkey_cfg() ->> 'base_url');
 END $$;
 
+-- Test-connection audit: every admin test result is recorded (ok, reason, tested address, status, discovery, detail; never a secret).
+CREATE OR REPLACE FUNCTION passkey_test_audit(p_ok boolean, p_reason text, p_base_url text, p_http_status integer,
+                                              p_webauthn_discovery text, p_detail text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL OR NOT coalesce(public.app_actor_is_admin('settings', 'edit'), false) THEN
+    RAISE EXCEPTION 'permission denied: only a settings editor records a passkey test' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.log_audit_write('passkeys_test_connection', 'setting', 'security.passkeys', NULL,
+    jsonb_build_object('ok', coalesce(p_ok, false), 'reason', left(coalesce(p_reason, ''), 40),
+                       'base_url', left(p_base_url, 253), 'http_status', p_http_status,
+                       'webauthn_discovery', left(coalesce(p_webauthn_discovery, ''), 20),
+                       'detail', left(coalesce(p_detail, ''), 500), 'checked_at', now()),
+    'Passkey test connection from Settings.');
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['passkey_base_url_valid(text)', 'passkey_cfg()', 'passkey_base_url()', 'passkey_state()',
-                           'admin_set_passkeys(boolean,text,integer,text)', 'admin_set_passkeys(boolean,text,integer)'] LOOP
+                           'admin_set_passkeys(boolean,text,integer,text)', 'admin_set_passkeys(boolean,text,integer)',
+                           'passkey_test_audit(boolean,text,text,integer,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -126,12 +149,12 @@ BEGIN
   GRANT EXECUTE ON FUNCTION passkey_base_url() TO pmis_identity_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION passkey_state(), admin_set_passkeys(boolean, text, integer, text), admin_set_passkeys(boolean, text, integer),
-      passkey_base_url() TO pmis_app;
+      passkey_base_url(), passkey_test_audit(boolean, text, text, integer, text, text) TO pmis_app;
   END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('passkeys_base_url_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.passkeys', 'base_url', jsonb_build_object('stored', 'passkey_base_url', 'fallback', 'APP_BASE_URL', 'default', 'null'),
-          'read', 'passkey_state', 'write', 'admin_set_passkeys', 'audit', jsonb_build_array('passkeys_update')),
+          'read', 'passkey_state', 'write', 'admin_set_passkeys', 'audit', jsonb_build_array('passkeys_update', 'passkeys_test_connection')),
         'Passkeys: the public address of the workspace is a setting now (migration 9634), stored in security.passkeys; the relying party reads the stored address first and APP_BASE_URL second. Off by default.');

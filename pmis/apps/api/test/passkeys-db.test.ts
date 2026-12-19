@@ -119,4 +119,21 @@ describe('passkey doors', () => {
       expect(a.rows[0].after).toMatchObject({ base_url: null });
     });
   });
+
+  it('the test-connection audit door (9634) records for a settings editor and refuses everyone else', async () => {
+    const adm = admin.user;
+    const u = await makeUser(db, { assigned: true });
+    await tx(async (c) => {
+      await beginAs(c, u.id);
+      await c.query('SAVEPOINT t');
+      await expect(c.query(`SELECT passkey_test_audit(false, 'private_address', 'https://10.0.0.5', NULL, 'not_checked', 'refused')`))
+        .rejects.toMatchObject({ code: '42501' });
+      await c.query('ROLLBACK TO t');
+      await beginAs(c, adm.id);
+      const r = (await c.query(`SELECT passkey_test_audit(true, 'ok', 'https://passkeys.example.test', 200, 'found', 'reachable') AS r`)).rows[0].r;
+      expect(r).toEqual({ ok: true });
+      const a = await c.query(`SELECT after FROM audit_log WHERE action = 'passkeys_test_connection' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+      expect(a.rows[0].after).toMatchObject({ ok: true, reason: 'ok', base_url: 'https://passkeys.example.test', http_status: 200, webauthn_discovery: 'found' });
+    });
+  });
 });
