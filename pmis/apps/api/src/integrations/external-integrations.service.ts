@@ -324,10 +324,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         } catch {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The Teams secret must be a JSON envelope.' }]);
         }
-        env = { ...existingEnv };
-        for (const [k, v] of Object.entries(incoming)) {
-          if (typeof v === 'string' && v) env[k] = v;
-          else delete env[k];
+        // Only the three known envelope fields may be carried or written: an unknown or
+        // prototype-polluting key in a submitted (or previously stored) envelope is dropped,
+        // never stored. A field absent from the submission keeps its stored value (partial
+        // rotation); a field submitted empty is cleared.
+        env = {};
+        for (const k of ['webhook_url', 'security_token', 'client_secret'] as const) {
+          const stored = existingEnv[k];
+          if (typeof stored === 'string' && stored) env[k] = stored;
+          if (k in incoming) {
+            const v = incoming[k];
+            if (typeof v === 'string' && v) env[k] = v;
+            else delete env[k];
+          }
         }
         secretToStore = JSON.stringify(env);
       }

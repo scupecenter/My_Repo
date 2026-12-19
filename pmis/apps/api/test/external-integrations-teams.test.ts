@@ -288,9 +288,11 @@ describe('team chat integration (9619)', () => {
     expect(cleared.status).toBe(422);
     // Partial rotation: only the client secret is re-entered; the webhook URL and the
     // inbound security token survive (the signed inbound door still answers).
+    // Unknown and prototype-polluting envelope keys are dropped, never stored.
     const rotated = await api.call('put', '/settings/integrations/external/teams',
-      { enabled: true, config, secret: JSON.stringify({ client_secret: 'rotated-client-secret' }), reason });
+      { enabled: true, config, secret: '{"client_secret":"rotated-client-secret","__proto__":{"polluted":"yes"},"extra_key":"drop-me"}', reason });
     expect(rotated.status).toBe(200);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(rotated.body.has_secret).toBe(true);
     const inbound = await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `rotation ${TAG}` });
     expect(inbound.status).toBe(200);
