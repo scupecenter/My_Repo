@@ -1,0 +1,98 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ApiError } from './client';
+
+/** Activation settings: payment gateway, signed-license vendor key, added languages. */
+export type PaymentSettings = {
+  enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
+  has_secret: boolean; currency: string; test_path: string; checkout_path: string;
+  has_webhook_secret: boolean; status_path: string; settlement_timeout_minutes: number; version: number;
+};
+type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
+type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret'> & { secret?: string; clear_secret?: boolean;
+  webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
+export const usePaymentSettings = () =>
+  useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings & PaymentSecretMeta>('/settings/payment') });
+export const useSavePayment = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings, ApiError, PaymentSave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/payment', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
+export const useTestPayment = () => useMutation<{ ok: boolean; detail: string }, ApiError, Omit<PaymentSave, 'enabled' | 'reason' | 'version'>>({
+  mutationFn: (body) => api.post('/settings/payment/test', { body }),
+});
+export const useRotatePaymentSecret = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { secret: string; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.post('/settings/payment/rotate-secret', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
+export const useRevokePaymentSecret = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { reason: string; version: number }>({
+    mutationFn: ({ version, reason }) => api.post('/settings/payment/revoke-secret', { body: { confirm: true, reason }, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
+type PaymentCheckout = { id: string | null; url: string; provider: string;
+  invoice_id: string; settlement_state: string; duplicate: boolean };
+export const useCheckout = () => useMutation<PaymentCheckout, ApiError,
+  { invoice_id: string; idempotency_key: string; success_url: string; cancel_url: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/checkout', { body }),
+});
+export const useSettlementStatus = () => useMutation<{ invoice_id: string; settlement_state: string }, ApiError,
+  { invoice_id: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/settlement/status', { body }),
+});
+
+export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };
+export const useLicenseKey = () =>
+  useQuery({ queryKey: ['activation-license-key'], retry: false, queryFn: () => api.get<LicenseKeySettings>('/settings/license-key') });
+export const useSaveLicenseKey = () => {
+  const qc = useQueryClient();
+  return useMutation<LicenseKeySettings, ApiError, { enabled: boolean; public_key_pem: string; clear_key?: boolean; confirm_replace?: boolean; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/license-key', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-license-key'] }),
+  });
+};
+export const useTestLicenseKey = () => useMutation<{ ok: boolean; detail: string; fingerprint?: string }, ApiError, { public_key_pem: string }>({
+  mutationFn: (body) => api.post('/settings/license-key/test', { body }),
+});
+
+export type LanguageCompleteness = {
+  complete: boolean; total: number; valid: number; percent: number;
+  missing_count: number; extra_count: number; error_count: number;
+  missing: string[]; extra: string[]; errors: string[];
+  reference_fingerprint: string; stale?: boolean; checked_at?: string | null;
+};
+export type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number;
+  completeness: LanguageCompleteness };
+export const useLanguages = () =>
+  useQuery({ queryKey: ['activation-languages'], retry: false,
+    queryFn: () => api.get<{ items: LanguagePackInfo[]; version: number }>('/settings/languages') });
+export const useTestLanguage = () => useMutation<{ ok: boolean; detail: string; keys: number; completeness?: LanguageCompleteness }, ApiError, { pack: unknown }>({
+  mutationFn: (body) => api.post('/settings/languages/test', { body }),
+});
+export const useSaveLanguage = () => {
+  const qc = useQueryClient();
+  return useMutation<{ code: string; enabled: boolean; version: number; completeness: LanguageCompleteness }, ApiError, { pack: unknown; enabled: boolean; reason: string }>({
+    mutationFn: (body) => api.post('/settings/languages', { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};
+export const useSetLanguageEnabled = () => {
+  const qc = useQueryClient();
+  return useMutation<{ code: string; enabled: boolean; version: number; completeness: LanguageCompleteness }, ApiError, { code: string; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, enabled, reason }) => api.put(`/settings/languages/${code}/enabled`, { body: { enabled, reason } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};
+export const useWipeLanguage = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { code: string; reason: string }>({
+    mutationFn: ({ code, reason }) => api.del(`/settings/languages/${code}`, { body: { reason } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};

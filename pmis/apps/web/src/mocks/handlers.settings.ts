@@ -296,6 +296,17 @@ const fields = (...errors: { path: string; code: string }[]) => problem(422, 'va
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
+let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', has_webhook_secret: false, status_path: '/status', settlement_timeout_minutes: 1440, secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
+let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
+type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
+  completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
+    extra_count: number; error_count: number; missing: string[]; extra: string[]; errors: string[];
+    reference_fingerprint: string; stale: boolean; checked_at: string | null } };
+const langCompleteness = (keys: number): LangMock['completeness'] => ({
+  complete: false, total: keys, valid: keys, percent: 0, missing_count: 0, extra_count: 0, error_count: 0,
+  missing: [], extra: [], errors: [], reference_fingerprint: 'mock', stale: false, checked_at: null });
+let langState: LangMock[] = [];
+let langVersion = 0;
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
@@ -4227,6 +4238,82 @@ export const settingsHandlers = [
   http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
   http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
+  http.get(`${B}/settings/payment`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(payState, tag(payState.version)); }),
+  http.put(`${B}/settings/payment`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    payState = { ...payState, enabled: b.enabled === true, provider: String(b.provider ?? 'stripe'),
+      base_url: String(b.base_url ?? payState.base_url), client_id: String(b.client_id ?? ''),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret) || payState.has_secret,
+      currency: String(b.currency ?? 'USD'),
+      has_webhook_secret: b.clear_webhook_secret === true ? false : Boolean(b.webhook_secret) || payState.has_webhook_secret,
+      status_path: String(b.status_path ?? payState.status_path),
+      settlement_timeout_minutes: Number(b.settlement_timeout_minutes ?? payState.settlement_timeout_minutes),
+      version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Connected: the gateway answered with the entered credentials.' }); }),
+  http.post(`${B}/settings/payment/rotate-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!payState.has_secret || !b.secret) return problem(400, 'bad_request', 'No stored secret to rotate.');
+    payState = { ...payState, has_secret: true, secret_generation: payState.secret_generation + 1,
+      secret_rotated_at: new Date().toISOString(), secret_revoked_at: null, version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/revoke-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (b.confirm !== true || !payState.has_secret) return problem(400, 'bad_request', 'No stored secret to revoke.');
+    payState = { ...payState, enabled: false, has_secret: false, secret_generation: payState.secret_generation + 1,
+      secret_revoked_at: new Date().toISOString(), version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/checkout`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || !b.idempotency_key) return problem(400, 'bad_request', 'An invoice and idempotency key are required.');
+    return HttpResponse.json({ id: 'cs_mock', url: 'https://pay.example.test/checkout/cs_mock',
+      provider: payState.provider, invoice_id: String(b.invoice_id), settlement_state: 'pending', duplicate: false }); }),
+  http.post(`${B}/settings/payment/settlement/status`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ invoice_id: String(b.invoice_id ?? ''), settlement_state: 'paid', duplicate: false }); }),
+  http.post(`${B}/settings/payment/webhook`, () =>
+    HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
+  http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
+  http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    licState = { enabled: b.enabled === true, has_key: b.clear_key === true ? false : Boolean(b.public_key_pem) || licState.has_key,
+      fingerprint: b.clear_key === true ? null : 'a'.repeat(64), version: licState.version + 1 };
+    return HttpResponse.json(licState, tag(licState.version)); }),
+  http.post(`${B}/settings/license-key/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'The key is a readable Ed25519 public key.', fingerprint: 'a'.repeat(64) }); }),
+  http.get(`${B}/settings/languages`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: langState, version: langVersion }); }),
+  http.get(`${B}/settings/languages/:code`, ({ params }) => { const g = guard(); if (g) return g;
+    const pack = langState.find((x) => x.code === params.code && x.enabled);
+    return pack ? HttpResponse.json({ code: pack.code, name: pack.name, dir: pack.dir, translations: { 'nav.home': 'Accueil' } })
+      : problem(404, 'not_found', 'Not found'); }),
+  http.post(`${B}/settings/languages/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'Draft only: 0% complete against English.', keys: 1,
+      completeness: langCompleteness(1) }); }),
+  http.post(`${B}/settings/languages`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { pack?: { code?: string; name?: string; dir?: string; translations?: Record<string, string> }; enabled?: boolean };
+    const pack = b.pack ?? {};
+    langState = [...langState.filter((x) => x.code !== pack.code),
+      { code: String(pack.code ?? 'fr'), name: String(pack.name ?? 'Français'), dir: pack.dir === 'rtl' ? 'rtl' : 'ltr',
+        enabled: false, keys: Object.keys(pack.translations ?? {}).length,
+        completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }];
+    langVersion += 1;
+    return HttpResponse.json({ code: String(pack.code ?? 'fr'), enabled: false, version: langVersion,
+      completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }); }),
+  http.put(`${B}/settings/languages/:code/enabled`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: boolean };
+    const target = langState.find((x) => x.code === params.code);
+    if (b.enabled === true && target && !target.completeness.complete) {
+      return problem(422, 'validation_failed', 'The language pack was not enabled: it is incomplete against English.');
+    }
+    langState = langState.map((x) => x.code === params.code ? { ...x, enabled: b.enabled === true } : x);
+    langVersion += 1;
+    return HttpResponse.json({ code: String(params.code), enabled: b.enabled === true, version: langVersion,
+      completeness: target?.completeness ?? langCompleteness(0) }); }),
+  http.delete(`${B}/settings/languages/:code`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    langState = langState.filter((x) => x.code !== params.code); langVersion += 1;
+    return HttpResponse.json({ code: String(params.code), wiped: true, version: langVersion }); }),
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -6213,6 +6300,28 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     s.license = { ...s.license, status: 'revoked' };
     return HttpResponse.json(s.license);
   }),
+  http.post(`${B}/sales-readiness/license/verify`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; document?: { payload?: Record<string, unknown>; signature?: string } }>(request);
+    const keyOk = b.key ? /^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key) : null;
+    return HttpResponse.json({ require_signed_license: true,
+      key: b.key ? { ok: keyOk, fingerprint_prefix: '00000000', would_activate: false,
+        detail: 'The key format is valid, but a text key alone does not activate while a signed license is required.' } : null,
+      document: b.document ? { ok: Boolean(b.document.payload && b.document.signature),
+        license_id: b.document.payload?.license_id, issued_to: b.document.payload?.issued_to,
+        detail: 'The signed license verifies against the installed vendor public key. Nothing was imported.' } : null });
+  }),
+  http.get(`${B}/sales-readiness/license/expiry-job`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob === true, cadence: 'hourly', updated_at: null }); }),
+  http.put(`${B}/sales-readiness/license/expiry-job`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    s.expiryJob = b.enabled === true;
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob, cadence: 'hourly', updated_at: new Date().toISOString() });
+  }),
   http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
   http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -6942,3 +7051,4 @@ export const gisHandlers = [
     return HttpResponse.json({ id: params.id, state: b.state, draft: { applied: false } });
   }),
 ];
+
