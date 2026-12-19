@@ -8445,7 +8445,7 @@ export interface paths {
         };
         /**
          * Recently removed admin objects (read only, derived)
-         * @description 0.15.4981 (WH-29), switch 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens. The index is OFF by default (setting `recently_removed`); while off, `items` is empty and the page offers the enable control instead.
+         * @description 0.15.1515 (WH-29), switch 0.15.1603 (migration 1603). A System Admin, or a delegate of `admin.settings` view (403 `action_forbidden`). A removal is a row left inactive, retired or tombstoned, never a hard delete; restores stay on the owning screens. The index is OFF by default (setting `recently_removed`); while off, `items` is empty and the page offers the enable control instead.
          */
         get: operations["getRecentlyRemoved"];
         /**
@@ -19562,7 +19562,7 @@ export interface components {
             enabled: boolean;
             reason: string;
         };
-        /** @description 0.15.4981, switch 0.15.1603. The derived list of recently removed admin objects and its OFF-by-default switch. */
+        /** @description 0.15.1515, switch 0.15.1603. The derived list of recently removed admin objects and its OFF-by-default switch. */
         RecentlyRemoved: {
             /** @description 0.15.1603. The setting recently_removed (default off). */
             enabled: boolean;
