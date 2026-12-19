@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { suggestDocMeta } from './doc-meta-suggest';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
@@ -829,6 +830,37 @@ export class DocumentsService {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
+  }
+
+  /**
+   * REG-PROP-7 (contract 0.15.4094): a suggestion of the document number and date from the indexed or OCR text of one file, for the
+   * scan and date columns of the slot's register. A suggestion only: nothing is stored and nothing is filled; the person confirms.
+   * View scope of the Documents screen, same region rule as a download. The text read is capped.
+   */
+  async ocrSuggest(auth: AuthContext, fileId: string) {
+    const regions = await this.access.requireRegions(SITE_DOCS, 'view');
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ id: string; region_id: number | null; register_key: string | null; register_entity_id: string | null }[]>(Prisma.sql`
+      SELECT f.id::text AS id, s.region_id, s.register_key, s.register_entity_id::text
+      FROM document_files f JOIN document_slots s ON s.id = f.slot_id
+      WHERE f.id = ${fileId}::uuid AND f.is_current AND ${await this.registerScopeSql()}`);
+    const f = rows[0];
+    if (!f || (regions !== null && f.region_id !== null && !regions.includes(f.region_id))) throw problems.notFound('The file does not exist or is not visible to you.');
+    const t = (await this.db.tx.$queryRaw<{ status: string; text_norm: string }[]>(Prisma.sql`
+      SELECT status, left(text_norm, 50000) AS text_norm FROM document_texts WHERE file_id = ${fileId}::uuid`))[0];
+    const usable = t && (t.status === 'done' || t.status === 'ocr') && t.text_norm.length > 0;
+    const suggestion = usable ? suggestDocMeta(t.text_norm) : null;
+    let fields: { number_fields: { code: string; label_en: string; label_ar: string | null }[]; date_fields: { code: string; label_en: string; label_ar: string | null }[] } | null = null;
+    if (f.register_key) {
+      // the effective type inline (rcol_eff_type is definer-only): a scan column is a text column with options {"format":"scan"}
+      const fs = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; eff: string }[]>(Prisma.sql`
+        SELECT x.code, x.label_en, x.label_ar, CASE WHEN x.field_type = 'date' THEN 'date' ELSE 'scan' END AS eff
+        FROM register_fields x WHERE x.register_key = ${f.register_key} AND NOT x.derived
+          AND (x.field_type = 'date' OR (x.field_type = 'text' AND x.options ->> 'format' = 'scan')) ORDER BY x.sort_order`);
+      fields = { number_fields: fs.filter((x) => x.eff === 'scan').map(({ code, label_en, label_ar }) => ({ code, label_en, label_ar })),
+                 date_fields: fs.filter((x) => x.eff === 'date').map(({ code, label_en, label_ar }) => ({ code, label_en, label_ar })) };
+    }
+    return { file_id: f.id, text_status: t?.status ?? null, suggestion, register_key: f.register_key, register_entity_id: f.register_entity_id, fields };
   }
 
   /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
