@@ -4,12 +4,12 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
+import { CONTENT_KINDS, renderTemplate, templateVariables } from './content-library.rules';
 import { RegistersService } from '../registers/registers.service';
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/);
@@ -89,42 +89,37 @@ interface DefRow {
 @Injectable()
 export class PmoRegisterTemplatesService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     private readonly registers: RegistersService,
   ) {}
 
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  // The one SQL door (DbCallService): every definer-function call goes through
+  // it, so this folder adds no direct database access of its own.
+  private run<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
+    return this.dbCall.call<T>(auth, sql);
   }
 
-  private async definition(key: string): Promise<DefRow> {
-    const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, module_key, site_scoped
-      FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
-    const d = rows[0];
-    if (!d) throw problems.notFound('This register does not exist.');
-    return d;
+  private async definition(auth: AuthContext, key: string): Promise<DefRow> {
+    const d = await this.run<Partial<DefRow>>(auth, Prisma.sql`
+      SELECT COALESCE((SELECT to_jsonb(x) FROM (
+        SELECT register_key, module_key, site_scoped
+        FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled) x), '{}'::jsonb) AS r`);
+    if (!d.register_key) throw problems.notFound('This register does not exist.');
+    return d as DefRow;
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ register_key: string; current_pmo_type: string; items: PmoRegisterTemplateDto[] }> {
     const key = parse(KEY, oneParam(q, 'register_key'));
-    const def = await this.definition(key);
+    const def = await this.definition(auth, key);
     if (!(await this.access.hasGrant(auth, def.module_key, 'read'))) throw problems.forbidden();
-    return this.run(Prisma.sql`SELECT pmo_tpl_list(${key}::text) AS r`);
+    return this.run(auth, Prisma.sql`SELECT pmo_tpl_list(${key}::text) AS r`);
   }
 
   async save(auth: AuthContext, raw: unknown): Promise<PmoRegisterTemplateDto> {
     await this.access.requireAdmin('fields', 'edit');
     const b = parse(saveSchema, raw);
-    return this.run(
+    return this.run(auth,
       Prisma.sql`SELECT pmo_tpl_save(${b.register_key}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.record_type ?? null}::text, ${b.pmo_types ?? []}::text[], ${JSON.stringify(b.rows)}::jsonb, ${b.reason}::text) AS r`,
     );
   }
@@ -134,7 +129,7 @@ export class PmoRegisterTemplatesService {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const version = parseIfMatch(ifMatch);
     const b = parse(updateSchema, raw);
-    return this.run(
+    return this.run(auth,
       Prisma.sql`SELECT pmo_tpl_update(${id}::uuid, ${version}::int, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.record_type ?? null}::text, ${b.pmo_types ?? []}::text[], ${JSON.stringify(b.rows)}::jsonb, ${b.reason}::text) AS r`,
     );
   }
@@ -143,23 +138,23 @@ export class PmoRegisterTemplatesService {
     await this.access.requireAdmin('fields', 'edit');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(reasonSchema, raw);
-    return this.run(Prisma.sql`SELECT pmo_tpl_set_default(${id}::uuid, ${b.reason}::text) AS r`);
+    return this.run(auth, Prisma.sql`SELECT pmo_tpl_set_default(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<PmoRegisterTemplateDto> {
     await this.access.requireAdmin('fields', 'edit');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(reasonSchema, raw);
-    return this.run(Prisma.sql`SELECT pmo_tpl_archive(${id}::uuid, ${b.reason}::text) AS r`);
+    return this.run(auth, Prisma.sql`SELECT pmo_tpl_archive(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
   async apply(auth: AuthContext, id: string, raw: unknown): Promise<PmoRegisterTemplateApplyResult> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(applySchema, raw);
-    const tpl = await this.run<PmoRegisterTemplateDto>(Prisma.sql`SELECT pmo_tpl_get(${id}::uuid) AS r`);
-    const def = await this.definition(tpl.register_key);
+    const tpl = await this.run<PmoRegisterTemplateDto>(auth, Prisma.sql`SELECT pmo_tpl_get(${id}::uuid) AS r`);
+    const def = await this.definition(auth, tpl.register_key);
     if (!(await this.access.hasGrant(auth, def.module_key, 'create'))) throw problems.forbidden();
-    const cur = await this.run<string>(Prisma.sql`SELECT pmo_tpl_current_type() AS r`);
+    const cur = await this.run<string>(auth, Prisma.sql`SELECT pmo_tpl_current_type() AS r`);
     if (tpl.pmo_types.length > 0 && !tpl.pmo_types.includes(cur)) {
       throw problems.validation([{ path: '/template', code: 'wrong_pmo_type' }], 'This template is not enabled for the current PMO type.');
     }
@@ -184,11 +179,7 @@ export class PmoRegisterTemplatesService {
     // One apply is one bulk-operation row; the records are the deliverable, so a failure here never fails the apply.
     try {
       const status = createdIds.length === 0 ? 'failed' : rejected.length === 0 ? 'done' : 'partial';
-      await this.db.tx.$queryRaw(
-        Prisma.sql`INSERT INTO register_bulk_operations (bulk_action_id, register_key, kind, actor_id, created_at, rows_created, rows_rejected, status)
-          VALUES (${bulkActionId}::uuid, ${tpl.register_key}::text, 'template_apply', ${auth.user.id}::uuid, now(), ${createdIds.length}::int, ${rejected.length}::int, ${status}::text)
-          ON CONFLICT (bulk_action_id) DO NOTHING`,
-      );
+      await this.run(auth, Prisma.sql`SELECT pmo_tpl_record_bulk(${bulkActionId}::uuid, ${tpl.register_key}::text, ${auth.user.id}::uuid, ${createdIds.length}::int, ${rejected.length}::int, ${status}::text) AS r`);
     } catch {
       // Best effort only.
     }
@@ -204,18 +195,34 @@ export class PmoRegisterTemplatesService {
   }
 
   // --- Content library (9928) ---
-  async contentSettings() { return this.run(Prisma.sql`SELECT content_library_settings_state() AS r`); }
+  async contentSettings(auth: AuthContext) { return this.run(auth, Prisma.sql`SELECT content_library_settings_state() AS r`); }
   async saveContentSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('fields', 'edit');
     const b = parse(contentSettingsSchema, raw);
-    return this.run(Prisma.sql`SELECT admin_set_content_library_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
+    return this.run(auth, Prisma.sql`SELECT admin_set_content_library_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
   }
-  async content(q: Record<string, unknown>) {
-    return this.run(Prisma.sql`SELECT content_library_json(${typeof q.kind === 'string' ? q.kind : null}::text, ${typeof q.q === 'string' ? q.q : null}::text) AS r`);
+  async content(auth: AuthContext, q: Record<string, unknown>) {
+    const kind = typeof q.kind === 'string' ? q.kind : null;
+    if (kind !== null && !(CONTENT_KINDS as readonly string[]).includes(kind)) {
+      throw problems.validation([{ path: '/kind', code: 'invalid' }], 'Unknown content kind.');
+    }
+    return this.run(auth, Prisma.sql`SELECT content_library_json(${kind}::text, ${typeof q.q === 'string' ? q.q : null}::text) AS r`);
   }
   async saveContent(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('fields', 'edit');
     const b = parse(contentSaveSchema, raw);
-    return this.run(Prisma.sql`SELECT content_library_save(${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS r`);
+    const kind = b.record.kind;
+    if (typeof kind !== 'string' || !(CONTENT_KINDS as readonly string[]).includes(kind)) {
+      throw problems.validation([{ path: '/record/kind', code: 'invalid' }], 'Unknown content kind.');
+    }
+    // Bilingual parity: every {{variable}} in the Arabic body must exist in the
+    // English body, so one rendering context fills both.
+    const bodyEn = typeof b.record.body_en === 'string' ? b.record.body_en : '';
+    const bodyAr = typeof b.record.body_ar === 'string' ? b.record.body_ar : '';
+    const enVars = Object.fromEntries(templateVariables(bodyEn).map((v) => [v, 'x']));
+    if (renderTemplate(bodyAr, enVars).missing.length > 0) {
+      throw problems.validation([{ path: '/record/body_ar', code: 'variables_mismatch' }], 'Arabic body variables must match the English body.');
+    }
+    return this.run(auth, Prisma.sql`SELECT content_library_save(${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS r`);
   }
 }

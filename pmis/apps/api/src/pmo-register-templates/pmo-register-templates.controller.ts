@@ -51,11 +51,11 @@ export class PmoRegisterTemplatesController {
 
   // --- Content library (9928): AI prompts, letters, minutes, reports, common mistakes ---
   @Get('content/settings')
-  contentSettings() { return this.svc.contentSettings(); }
+  contentSettings(@Auth() auth: AuthContext) { return this.svc.contentSettings(auth); }
   @Put('content/settings')
   saveContentSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveContentSettings(auth, body); }
   @Get('content')
-  content(@Query() q: Record<string, unknown>) { return this.svc.content(q); }
+  content(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.content(auth, q); }
   @Post('content')
   @HttpCode(200)
   saveContent(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveContent(auth, body); }

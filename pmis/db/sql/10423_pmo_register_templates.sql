@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS public.pmo_register_templates (
 );
 ALTER TABLE public.pmo_register_templates OWNER TO pmis_definer;
 REVOKE ALL ON TABLE public.pmo_register_templates FROM PUBLIC;
+ALTER TABLE public.pmo_register_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_register_templates FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.pmo_register_templates FOR SELECT USING (true);
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_register_templates_name_uq ON public.pmo_register_templates (register_key, lower(btrim(name_en))) WHERE is_active;
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_register_templates_default_uq ON public.pmo_register_templates (register_key) WHERE is_default AND is_active;
 CREATE INDEX IF NOT EXISTS pmo_register_templates_register_idx ON public.pmo_register_templates (register_key, is_active);
@@ -238,6 +241,25 @@ CREATE TABLE IF NOT EXISTS public.register_bulk_operations (
 ALTER TABLE public.register_bulk_operations OWNER TO pmis_definer;
 REVOKE ALL ON TABLE public.register_bulk_operations FROM PUBLIC;
 GRANT SELECT, INSERT ON TABLE public.register_bulk_operations TO pmis_definer;
+ALTER TABLE public.register_bulk_operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.register_bulk_operations FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'register_bulk_operations' AND policyname = 'rls_select') THEN
+    CREATE POLICY rls_select ON public.register_bulk_operations FOR SELECT USING (true);
+  END IF;
+END $$;
+
+-- The bulk-operation row for one template apply, through the definer door
+-- (the app role holds no direct grant on the table).
+CREATE OR REPLACE FUNCTION pmo_tpl_record_bulk(p_bulk_action_id uuid, p_register text, p_actor uuid, p_created integer, p_rejected integer, p_status text) RETURNS jsonb
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  WITH ins AS (
+    INSERT INTO public.register_bulk_operations (bulk_action_id, register_key, kind, actor_id, created_at, rows_created, rows_rejected, status)
+    VALUES (p_bulk_action_id, p_register, 'template_apply', p_actor, now(), p_created, p_rejected, p_status)
+    ON CONFLICT (bulk_action_id) DO NOTHING
+    RETURNING jsonb_build_object('bulk_action_id', bulk_action_id) AS r)
+  SELECT COALESCE((SELECT r FROM ins), '{}'::jsonb)
+$$;
 CREATE INDEX IF NOT EXISTS register_bulk_operations_register_idx ON public.register_bulk_operations (register_key, created_at DESC);
 
 DO $$
@@ -262,7 +284,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_tpl_json(public.pmo_register_templates)', 'pmo_tpl_current_type()', 'pmo_tpl_list(text)', 'pmo_tpl_get(uuid)', 'pmo_tpl_check_rows(text,jsonb)', 'pmo_tpl_save(text,text,text,text,text[],jsonb,text)', 'pmo_tpl_update(uuid,integer,text,text,text,text[],jsonb,text)', 'pmo_tpl_set_default(uuid,text)', 'pmo_tpl_archive(uuid,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pmo_tpl_json(public.pmo_register_templates)', 'pmo_tpl_current_type()', 'pmo_tpl_list(text)', 'pmo_tpl_get(uuid)', 'pmo_tpl_check_rows(text,jsonb)', 'pmo_tpl_save(text,text,text,text,text[],jsonb,text)', 'pmo_tpl_update(uuid,integer,text,text,text,text[],jsonb,text)', 'pmo_tpl_set_default(uuid,text)', 'pmo_tpl_archive(uuid,text)', 'pmo_tpl_record_bulk(uuid,text,uuid,integer,integer,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -274,6 +296,7 @@ BEGIN
   EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_tpl_update(uuid, integer, text, text, text, text[], jsonb, text) TO pmis_app';
   EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_tpl_set_default(uuid, text) TO pmis_app';
   EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_tpl_archive(uuid, text) TO pmis_app';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_tpl_record_bulk(uuid, text, uuid, integer, integer, text) TO pmis_app';
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
