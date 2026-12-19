@@ -1,4 +1,4 @@
--- Work package P9 (migration 0055): the mail outbox, the role capabilities, the alert severities and the integrity runs. pmis_app reads none of the new
+-- Work package P9 (migration 0055): the mail outbox, the role capabilities, the alert severities and the integrity runs. sham_app reads none of the new
 -- tables directly and changes them only through the SECURITY DEFINER functions; the functions check the actor (System Admin, view on
 -- admin.system_log, reports view and the Audit Log scope). Alice holds one CW entry assignment and no admin, log or settings right.
 
