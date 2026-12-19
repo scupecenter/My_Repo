@@ -30,9 +30,16 @@ the PMO dashboard and the central money modules (`financial_advances`,
 all-modules default; an admin sets scope in Settings).
 
 `pmo_financial_advisor_ids()` is the one holder door: active users
-(`status = 'active'`, not deleted) with a currently valid `FIN_ADVISOR`
-assignment on an active role, each holder once. `pmo_assert_financial_advisor(actor)`
-refuses anyone else at database level; the disbursement door that calls it
-and the per-project scope check live in the money-request carrier, not here.
-Both functions are `SECURITY DEFINER`, revoked from PUBLIC, granted only to
-`pmis_definer`.
+(`status = 'active'`, not deleted, not break-glass) with a currently valid
+`FIN_ADVISOR` assignment on an active role, inside the scope the admin gave
+that assignment (a region scope, and the `financial_advances` module or all
+modules), each holder once. `pmo_financial_advisor_ids(project)` narrows the
+same door to one project: the assignment region scope must cover the
+project's region (a project with no region needs an all-regions assignment;
+an unknown or null project covers nobody), so an advisor scoped to one
+project's region is refused for another project.
+`pmo_assert_financial_advisor(actor)` and
+`pmo_assert_financial_advisor(actor, project)` refuse anyone else at database
+level; the disbursement door in the money-request carrier must call the
+project form before giving project money. All four functions are
+`SECURITY DEFINER`, owned by `pmis_definer`, revoked from PUBLIC.
