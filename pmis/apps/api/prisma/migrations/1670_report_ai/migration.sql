@@ -325,7 +325,7 @@ GRANT EXECUTE ON FUNCTION admin_set_report_ai_config(jsonb, text, integer) TO pm
 -- The guarded metric read. When the PMO-09 dictionary is present it returns the dictionary values for the asked
 -- keys (the caller's own regions, through pmo_metric_value); when it is not present it returns an empty list.
 -- A metric with no computation yet is skipped, never fails the read.
-CREATE OR REPLACE FUNCTION report_ai_metric_values(p_keys text[]) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_ai_metric_values(p_keys text[], p_region_id int, p_as_of date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE out jsonb := '[]'::jsonb; v jsonb; k text; has_dict boolean;
 BEGIN
@@ -334,7 +334,7 @@ BEGIN
   IF NOT has_dict THEN RETURN '[]'::jsonb; END IF;
   FOREACH k IN ARRAY coalesce(p_keys, ARRAY[]::text[]) LOOP
     BEGIN
-      SELECT public.pmo_metric_value(k, NULL::int, NULL::date) INTO v;
+      SELECT public.pmo_metric_value(k, p_region_id, p_as_of) INTO v;
       out := out || jsonb_build_array(v);
     EXCEPTION WHEN OTHERS THEN
       CONTINUE;
@@ -342,6 +342,14 @@ BEGIN
   END LOOP;
   RETURN out;
 END $$;
+REVOKE ALL ON FUNCTION report_ai_metric_values(text[], int, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_ai_metric_values(text[], int, date) TO pmis_app;
+
+-- The key-only read is the same door with no region/as-of narrowing.
+CREATE OR REPLACE FUNCTION report_ai_metric_values(p_keys text[]) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.report_ai_metric_values(p_keys, NULL::int, NULL::date)
+$$;
 REVOKE ALL ON FUNCTION report_ai_metric_values(text[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_metric_values(text[]) TO pmis_app;
 
@@ -378,14 +386,16 @@ END $$;
 REVOKE ALL ON FUNCTION report_ai_output_record(text, uuid, jsonb, uuid, text, jsonb, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_output_record(text, uuid, jsonb, uuid, text, jsonb, text, text) TO pmis_app;
 
--- A human confirms a draft output for sending. Only a draft can be confirmed.
+-- A human confirms a draft output for sending. Only a draft can be confirmed, and only by its creator or a
+-- System Admin (the same scope as the outputs list); anyone else sees not_found.
 CREATE OR REPLACE FUNCTION report_ai_output_confirm(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); v record;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id;
+  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id
+    AND (created_by = a OR public.app_actor_is_system_admin());
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status <> 'draft' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft output can be confirmed.')); END IF;
   UPDATE public.report_ai_outputs SET status = 'confirmed', confirmed_by = a, confirmed_at = now() WHERE id = p_id;
@@ -396,7 +406,7 @@ END $$;
 REVOKE ALL ON FUNCTION report_ai_output_confirm(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_output_confirm(uuid, text) TO pmis_app;
 
--- Sends a confirmed output onward (into a scheduled pack or a notice). A draft is refused: a human must confirm
+-- Sends a confirmed output onward (into a scheduled pack or a notice), creator or System Admin only. A draft is refused: a human must confirm
 -- generated content before it is sent anywhere. The kill switch and require_confirmation are enforced here too.
 CREATE OR REPLACE FUNCTION report_ai_output_send(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -407,7 +417,8 @@ BEGIN
   IF coalesce((cfg ->> 'kill_switch')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Report AI is switched off (kill switch).'));
   END IF;
-  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id;
+  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id
+    AND (created_by = a OR public.app_actor_is_system_admin());
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF coalesce((cfg ->> 'require_confirmation')::boolean, true) AND v.status <> 'confirmed' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A human must confirm generated content before it is sent.'));
@@ -421,14 +432,15 @@ END $$;
 REVOKE ALL ON FUNCTION report_ai_output_send(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_output_send(uuid, text) TO pmis_app;
 
--- Discards a draft or confirmed output.
+-- Discards a draft or confirmed output, creator or System Admin only.
 CREATE OR REPLACE FUNCTION report_ai_output_discard(p_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); v record;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id;
+  SELECT * INTO v FROM public.report_ai_outputs WHERE id = p_id
+    AND (created_by = a OR public.app_actor_is_system_admin());
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status NOT IN ('draft', 'confirmed') THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft or confirmed output can be discarded.')); END IF;
   UPDATE public.report_ai_outputs SET status = 'discarded' WHERE id = p_id;
@@ -560,7 +572,7 @@ BEGIN
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY['ai_cfg()','admin_set_ai_config(jsonb,text,integer)','ai_call_begin(text,text,text,integer,text)',
-    'report_ai_cfg()','admin_set_report_ai_config(jsonb,text,integer)','report_ai_metric_values(text[])',
+    'report_ai_cfg()','admin_set_report_ai_config(jsonb,text,integer)','report_ai_metric_values(text[])','report_ai_metric_values(text[],integer,date)',
     'report_ai_output_record(text,uuid,jsonb,uuid,text,jsonb,text,text)','report_ai_output_confirm(uuid,text)',
     'report_ai_output_send(uuid,text)','report_ai_output_discard(uuid,text)','report_ai_outputs_json()',
     'report_ai_anomaly_record(text,date,numeric,numeric,numeric,text,uuid)','report_ai_anomalies_json()',

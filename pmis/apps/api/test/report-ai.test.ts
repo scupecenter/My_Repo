@@ -137,6 +137,29 @@ describe('report AI and conversation (11721)', () => {
     expect(sent.body.status).toBe('sent');
   });
 
+  it('another reports user cannot confirm, send or discard an output they did not create', async () => {
+    const owner = await aiUser();
+    const other = await aiUser();
+    const viewId = await makeView(owner.user.id, 'Report AI test isolation');
+    const made = await owner.api.call('post', '/reports/ai/summary', { report_view_id: viewId });
+    const id = made.body.output_id as string;
+    for (const action of ['confirm', 'send', 'discard']) {
+      const refused = await other.api.call('post', `/reports/ai/outputs/${id}/${action}`, { reason: 'not my output' });
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(refused.body)).toMatch(/not_found/);
+    }
+    const stillDraft = await owner.api.call('get', `/reports/ai/outputs/${id}`);
+    expect(stillDraft.body.status).toBe('draft');
+    const confirmed = await owner.api.call('post', `/reports/ai/outputs/${id}/confirm`, { reason: 'read and approved' });
+    expect(confirmed.status).toBe(200);
+    const otherSend = await other.api.call('post', `/reports/ai/outputs/${id}/send`, { reason: 'not my output' });
+    expect(otherSend.status).toBeGreaterThanOrEqual(400);
+    const admin = await aiAdmin();
+    const adminSent = await admin.api.call('post', `/reports/ai/outputs/${id}/send`, { reason: 'system admin sends' });
+    expect(adminSent.status).toBe(200);
+    expect(adminSent.body.status).toBe('sent');
+  });
+
   it('A5: the kill switch stops every report AI endpoint at once', async () => {
     const a = await aiUser();
     await setReportAiCfg({ ...REPORT_AI_OFF, kill_switch: true });

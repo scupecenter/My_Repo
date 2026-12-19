@@ -155,12 +155,13 @@ export class ReportAiService {
     return rows[0]!;
   }
 
-  private async metricValues(keys: string[]): Promise<MetricValue[]> {
+  private async metricValues(keys: string[], regionId?: number, asOf?: string): Promise<MetricValue[]> {
     if (keys.length === 0) return [];
     // Bind the key list as JSON, not as a JS array parameter: the driver does not
     // bind a JS array to text[] here, which answered 500 for summary/variance.
+    // The requested region/as-of narrow the dictionary read itself, not only the recorded scope.
     const rows = await this.db.queryRows<{ r: MetricValue[] }[]>(
-      Prisma.sql`SELECT report_ai_metric_values(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) AS r`,
+      Prisma.sql`SELECT report_ai_metric_values(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb)), ${regionId ?? null}::int, ${asOf ?? null}::date) AS r`,
     );
     return (rows[0]?.r ?? []).filter((v) => v && typeof v === 'object');
   }
@@ -289,7 +290,7 @@ export class ReportAiService {
     const c = await this.assertNotKilled();
     await this.access.requireRegions('reports', 'view');
     const view = await this.readableView(b.report_view_id);
-    const values = await this.metricValues(b.metric_keys ?? []);
+    const values = await this.metricValues(b.metric_keys ?? [], b.region_id, b.as_of);
     const grounding = values.some((v) => typeof v.value === 'number')
       ? 'system_data_only' : 'report_definition_only';
     const lines = [
@@ -325,7 +326,7 @@ export class ReportAiService {
     const b = parse(varianceBody, raw);
     await this.assertNotKilled();
     await this.access.requireRegions('reports', 'view');
-    const values = await this.metricValues([b.metric_key]);
+    const values = await this.metricValues([b.metric_key], b.region_id, b.as_of);
     const v = values[0];
     if (!v) {
       throw problems.notFound('The metric is not available yet (the PMO metrics dictionary is not present, or the metric has no computation yet).');
