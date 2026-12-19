@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, items 25+31): meetings and as-built one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage; no second register.
