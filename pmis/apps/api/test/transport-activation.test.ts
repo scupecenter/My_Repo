@@ -1,8 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config/config';
+import { MailService } from '../src/mail/mail.service';
+import { PushService } from '../src/push/push.service';
 import { FakeSmtp } from './fake-smtp';
-import { startApp, superDb } from './helpers';
+import { TEST_CONTEXT_KEY } from './global-setup';
+import { TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -40,6 +44,29 @@ afterAll(async () => {
 });
 
 describe('transport activation from Settings (12412)', () => {
+  it('environment alone never activates SMTP or VAPID: no fallback, fail closed', async () => {
+    const c = loadConfig({
+      NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef',
+      TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
+      SMTP_HOST: 'relay.example.test', SMTP_PORT: '587', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'pmis@example.test',
+      VAPID_PUBLIC_KEY: PUBLIC_KEY, VAPID_PRIVATE_KEY: PRIVATE_KEY, VAPID_SUBJECT: 'mailto:ops@example.test',
+    });
+    expect('mail' in c).toBe(false);
+    expect('webPush' in c).toBe(false);
+    // Even a legacy config object still carrying environment values cannot send while the sealed
+    // Settings row is off/unreadable: both services fail closed instead of falling back.
+    const legacy = {
+      ...c,
+      mail: { enabled: true, host: 'relay.example.test', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test', fromHeader: 'pmis@example.test', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test' },
+      webPush: { enabled: true, publicKey: PUBLIC_KEY, privateKey: PRIVATE_KEY, subject: 'mailto:ops@example.test' },
+    } as never;
+    const noSettings = { client: { $transaction: async () => { throw new Error('settings row unreadable'); } } } as never;
+    const mailSvc = new MailService(noSettings, legacy, {} as never);
+    expect((await mailSvc.effectiveCfg()).enabled).toBe(false);
+    const pushSvc = new PushService(noSettings, {} as never, {} as never, legacy);
+    expect((await pushSvc.effectiveVapid()).enabled).toBe(false);
+  });
+
   it('SMTP: off, then entered and switched on in Settings, the test mail sends; off again stops it', async () => {
     const before = await admin.api.call('get', '/admin/mail/status');
     expect(before.body).toMatchObject({ enabled: false, state: 'disabled', settings: null });

@@ -32,7 +32,6 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     totpEncKey: TEST_TOTP_ENC_KEY,
     contextKey: TEST_CONTEXT_KEY,
     jobsEnabled: false,
-    webPush: { enabled: false, publicKey: '', privateKey: '', subject: '' },
     pushRegistration: {
       firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
       supabase: { registered: false, url: '', anonKey: '' },

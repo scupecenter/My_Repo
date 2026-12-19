@@ -63,8 +63,8 @@ describe('push registration config (9496)', () => {
 describe('web push', () => {
   it('environment VAPID values are ignored: push stays off until Settings switch it on (fail-closed)', () => {
     const c = loadConfig({ ...BASE_ENV, VAPID_PUBLIC_KEY: 'B' + 'A'.repeat(86), VAPID_PRIVATE_KEY: 'a'.repeat(43), VAPID_SUBJECT: 'mailto:ops@example.test' });
-    expect(c.webPush.enabled).toBe(false);
-    expect(c.webPush.publicKey).toBe('');
+    expect('webPush' in c).toBe(false);
+    expect('mail' in c).toBe(false);
   });
 
   it('keeps browsers per person, refuses bad input and shows the admin counts to a System Admin only', async () => {

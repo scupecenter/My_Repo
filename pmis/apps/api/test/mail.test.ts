@@ -80,11 +80,11 @@ const BASE_ENV = {
 describe('SMTP settings: Settings only, no server-environment fallback (12412)', () => {
   it('environment SMTP values are ignored: mail stays off (fail-closed)', () => {
     const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham EPM <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
-    expect(c.mail?.enabled).toBe(false);
-    expect(c.mail?.host).toBe('');
+    expect('mail' in c).toBe(false);
+    expect('webPush' in c).toBe(false);
     expect(c.appBaseUrl).toBe('https://pmis.sham.local');
-    expect(loadConfig({ ...BASE_ENV }).mail?.enabled).toBe(false);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465' }).mail?.enabled).toBe(false);
+    expect('mail' in loadConfig({ ...BASE_ENV })).toBe(false);
+    expect('mail' in loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465' })).toBe(false);
   });
 });
 

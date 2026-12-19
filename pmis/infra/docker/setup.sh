@@ -28,13 +28,7 @@ TOTP_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
 SHAM_CONTEXT_KEY=$(openssl rand -hex 32)
-# Optional: outbound mail (empty SMTP_HOST means mail is recorded, not sent), virus scan (off until a scanner is added).
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_TLS=starttls
-SMTP_USER=
-SMTP_PASS=
-SMTP_FROM=
+# Outbound mail (SMTP) and Web Push (VAPID) are activated in Settings only; virus scan is off until a scanner is added.
 MALWARE_SCAN=off
 EOT
 echo "Wrote $ENV_FILE. Next: ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f $HERE/docker-compose.yml up -d --build"

@@ -110,13 +110,6 @@ interface MobilePushConfig {
   fcmServiceAccountJson: string;
 }
 
-interface WebPushConfig {
-  enabled: boolean;
-  publicKey: string;
-  privateKey: string;
-  subject: string;
-}
-
 /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the external registrations Web Push delivery depends on, status only; never shown beyond identity. */
 export interface PushRegistrationConfig {
   firebase: { registered: boolean; projectId: string; clientEmail: string; privateKey: string };
@@ -142,7 +135,6 @@ export interface AppConfig {
   jobsEnabled: boolean;
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
-  webPush: WebPushConfig;
   /** Push provider registration status (9496). Optional: test literals may omit it (treated as nothing registered). */
   pushRegistration?: PushRegistrationConfig;
   /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
@@ -153,20 +145,17 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
-  /** Outbound mail: always the fail-closed disabled default from the environment; the active SMTP values come only from Settings (12412). */
-  mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
 }
 
-/** Fail-closed defaults: mail and Web Push read their active values only from Settings (12412). DISABLED_MAIL is the one shared SMTP-off value (MailService imports it; no second copy). */
+/** Fail-closed SMTP-off value: mail reads its active values only from Settings (12412); AppConfig carries no mail/Web Push environment values at all. DISABLED_MAIL is the one shared SMTP-off value (MailService imports it; no second copy). */
 export const DISABLED_MAIL: MailConfig = {
   enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
   rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
 };
-const DISABLED_WEB_PUSH: WebPushConfig = { enabled: false, publicKey: '', privateKey: '', subject: '' };
 
 /** The Firebase and Supabase registrations (AUTO-ACT). Each is registered only when its own set is complete; a half-set registration stays off. */
 function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig {
@@ -247,8 +236,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
-    mail: DISABLED_MAIL,
-    webPush: DISABLED_WEB_PUSH,
     pushRegistration: pushRegistrationFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),

@@ -234,7 +234,7 @@ export async function smtpSend(cfg: MailConfig, m: OutgoingMail): Promise<{ mess
     await c.expect([220], 'greeting');
     let caps = ehloCaps(await c.cmd(`EHLO ${cfg.heloName}`, [250], 'EHLO'));
     if (cfg.tls === 'starttls') {
-      if (!caps.has('STARTTLS')) throw new SmtpError('the mail server does not offer STARTTLS (set SMTP_TLS=tls or fix the relay; no downgrade)', null, true);
+      if (!caps.has('STARTTLS')) throw new SmtpError('the mail server does not offer STARTTLS (set the TLS mode to tls in Settings > Alerts > Mail or fix the relay; no downgrade)', null, true);
       await c.cmd('STARTTLS', [220], 'STARTTLS');
       c.assertNoBufferedData();
       c.detach();
