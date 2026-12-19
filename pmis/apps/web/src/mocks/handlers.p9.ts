@@ -32,15 +32,47 @@ let runs: LogIntegrityRun[] = [
     anchor_check: { seq: 880, ok: true, ref: 'anchor-audit.jsonl#3:0123456789abcdef' }, anchor_ref: 'anchor-audit.jsonl#4:fedcba9876543210', error: null, job_run_id: null },
 ];
 
+const templateKinds = ['connect.external_digest', 'connect.external_invite', 'export_ready', 'identity.new_device_code',
+  'identity.password_reset', 'identity.password_reset_done', 'identity.user_invitation', 'mail.test', 'notification', 'security_alert'];
+const defaultTemplates = () => templateKinds.map((kind) => ({
+  kind, enabled: true, subject_template: '{{subject}}', body_template: '{{body}}', version: 1, updated_at: null, updated_by: null,
+}));
+let templates = defaultTemplates();
+
 /** Resets the state between tests. */
 export function resetP9Mocks(): void {
   status = { ...status, state: 'unverified', verified_at: null };
   outbox = outbox.map((m) => (m.id.endsWith('3') ? { ...m, status: 'dead' } : m));
   runs = runs.slice(-1);
+  templates = defaultTemplates();
 }
 
 export const p9Handlers = [
   http.get(`${B}/admin/mail/status`, () => needAdmin() ?? HttpResponse.json(status)),
+  http.get(`${B}/admin/mail/templates`, () => needAdmin() ?? HttpResponse.json({ items: templates, placeholders: ['subject', 'body', 'kind', 'app_url'] })),
+  http.put(`${B}/admin/mail/templates/:kind`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; subject_template?: string; body_template?: string; reason?: string };
+    const cur = templates.find((x) => x.kind === params.kind);
+    if (!cur) return problem(404, 'not_found', 'Template not found');
+    if ((b.reason ?? '').trim().length < 3 || !(b.body_template ?? '').includes('{{body}}')) {
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/body_template', code: 'invalid' }] });
+    }
+    const next = { ...cur, enabled: b.enabled === true, subject_template: b.subject_template ?? cur.subject_template,
+      body_template: b.body_template ?? cur.body_template, version: cur.version + 1 };
+    templates = templates.map((x) => (x.kind === cur.kind ? next : x));
+    return HttpResponse.json(next);
+  }),
+  http.post(`${B}/admin/mail/templates/:kind/reset`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const cur = templates.find((x) => x.kind === params.kind);
+    if (!cur) return problem(404, 'not_found', 'Template not found');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'too_small' }] });
+    const next = { ...cur, enabled: true, subject_template: '{{subject}}', body_template: '{{body}}', version: cur.version + 1 };
+    templates = templates.map((x) => (x.kind === cur.kind ? next : x));
+    return HttpResponse.json(next);
+  }),
   http.post(`${B}/admin/mail/test`, () => {
     const g = needAdmin(); if (g) return g;
     if (!status.enabled) return problem(422, 'mail_not_configured', 'Mail is not configured');

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
+import { useMailTemplates, useResetMailTemplate, useSaveMailTemplate } from '@/api/mailTemplates';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -166,6 +167,95 @@ export function EmailChannelSettings() {
           </p>
         )}
       </div>
+
+      <MailTemplatesSection />
     </section>
+  );
+}
+
+/**
+ * Email templates (migration 12413): one per mail kind. A template wraps the subject and body the
+ * system composed — {{subject}}, {{body}}, {{kind}}, {{app_url}} — and the default is exactly
+ * {{subject}} / {{body}}, so mail is unchanged until an admin edits a template here. The body
+ * template must keep {{body}} so a secret link in the composed mail is never edited away.
+ */
+function MailTemplatesSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useMailTemplates();
+  const save = useSaveMailTemplate();
+  const reset = useResetMailTemplate();
+  const items = q.data?.items ?? [];
+  const [kind, setKind] = useState('');
+  const current = items.find((i) => i.kind === kind) ?? items[0];
+  const [enabled, setEnabled] = useState(true);
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [reason, setReason] = useState('');
+  const [seededFor, setSeededFor] = useState('');
+  if (current && seededFor !== `${current.kind}:${current.version}`) {
+    setSeededFor(`${current.kind}:${current.version}`);
+    setEnabled(current.enabled);
+    setSubject(current.subject_template);
+    setBody(current.body_template);
+  }
+  const sample = { subject: t('emailchan.tpl_sample_subject'), body: t('emailchan.tpl_sample_body'), kind: current?.kind ?? '', app_url: 'https://example.test' };
+  const preview = (tpl: string) => tpl.replace(/\{\{\s*(subject|body|kind|app_url)\s*\}\}/g, (_m, k: string) => sample[k as keyof typeof sample]);
+  const bodyBad = !body.includes('{{body}}');
+  const bad = !current || bodyBad || subject.trim() === '' || reason.trim().length < 3;
+  return (
+    <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="mail-templates">
+      <legend className="px-1 text-sm font-semibold">{t('emailchan.tpl_title')}</legend>
+      <p className="text-xs text-mute">{t('emailchan.tpl_note')}</p>
+      {!current ? (
+        <p className="text-xs text-mute" data-testid="mail-templates-loading">{t('emailchan.tpl_loading')}</p>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">{t('emailchan.tpl_kind')}
+              <select className="input mt-1 w-full" dir="ltr" data-testid="mailtpl-kind" value={current.kind}
+                onChange={(e) => { setKind(e.target.value); setSeededFor(''); }}>
+                {items.map((i) => <option key={i.kind} value={i.kind}>{i.kind}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="mailtpl-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              {t('emailchan.tpl_enabled')}
+            </label>
+          </div>
+          <label className="block text-sm">{t('emailchan.tpl_subject')}
+            <input className="input mt-1 w-full" data-testid="mailtpl-subject" value={subject} maxLength={300} onChange={(e) => setSubject(e.target.value)} />
+          </label>
+          <label className="block text-sm">{t('emailchan.tpl_body')}
+            <textarea className="input mt-1 w-full" data-testid="mailtpl-body" rows={5} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+            <span className="text-xs text-mute">{t('emailchan.tpl_placeholders')}</span>
+            {bodyBad && <span className="block text-xs text-danger" data-testid="mailtpl-body-error">{t('emailchan.tpl_err_body')}</span>}
+          </label>
+          <div className="rounded-md border border-line p-3 text-sm" data-testid="mailtpl-preview">
+            <p className="font-semibold">{t('emailchan.tpl_preview')}</p>
+            <p data-testid="mailtpl-preview-subject">{preview(subject)}</p>
+            <p className="whitespace-pre-wrap text-mute" data-testid="mailtpl-preview-body">{preview(body)}</p>
+          </div>
+          <label className="block text-sm">{t('emailchan.reason')}
+            <input className="input mt-1 w-full" data-testid="mailtpl-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <button className="btn" data-testid="mailtpl-save" disabled={bad || save.isPending}
+              onClick={() => save.mutate(
+                { kind: current.kind, body: { enabled, subject_template: subject.trim(), body_template: body, reason: reason.trim(), version: current.version } },
+                { onSuccess: () => toast(t('emailchan.tpl_saved')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.save')}
+            </button>
+            <button className="btn" data-testid="mailtpl-reset" disabled={reason.trim().length < 3 || reset.isPending}
+              onClick={() => reset.mutate(
+                { kind: current.kind, reason: reason.trim(), version: current.version },
+                { onSuccess: () => toast(t('emailchan.tpl_reset_done')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.tpl_reset')}
+            </button>
+          </div>
+          {save.isError && <p className="text-xs text-danger" data-testid="mailtpl-save-error">{errText(save.error, t)}</p>}
+        </>
+      )}
+    </fieldset>
   );
 }

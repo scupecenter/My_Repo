@@ -497,3 +497,48 @@ describe('the typed record context (0.15.4285, links and relations gap 27)', () 
     expect(bad.status).toBe(422);
   });
 });
+
+describe('email templates (12413)', () => {
+  it('lists the seeded templates, applies an edited one at send time, refuses dropping {{body}}, and resets', async () => {
+    const { api } = await adminApi(app, db);
+    const list = await api.call('get', '/admin/mail/templates');
+    expect(list.status).toBe(200);
+    expect(list.body.placeholders).toEqual(['subject', 'body', 'kind', 'app_url']);
+    const kinds = list.body.items.map((i: { kind: string }) => i.kind);
+    expect(kinds).toContain('identity.password_reset');
+    expect(kinds).toContain('mail.test');
+    const cur = list.body.items.find((i: { kind: string }) => i.kind === 'export_ready');
+    expect(cur).toMatchObject({ enabled: true, subject_template: '{{subject}}', body_template: '{{body}}' });
+
+    const bad = await api.call('put', '/admin/mail/templates/export_ready', {
+      enabled: true, subject_template: 'X {{subject}}', body_template: 'no body placeholder', reason: 'template test', version: cur.version,
+    });
+    expect(bad.status).toBe(422);
+    const unknown = await api.call('put', '/admin/mail/templates/export_ready', {
+      enabled: true, subject_template: 'X {{nope}}', body_template: '{{body}}', reason: 'template test', version: cur.version,
+    });
+    expect(unknown.status).toBe(422);
+
+    const saved = await api.call('put', '/admin/mail/templates/export_ready', {
+      enabled: true, subject_template: '[Reports] {{subject}}', body_template: 'Hello,\n\n{{body}}\n\n-- {{kind}} via {{app_url}}',
+      reason: 'template test', version: cur.version,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.version).toBe(cur.version + 1);
+
+    const u = await makeUser(db, { assigned: true });
+    const id = await mail().sendToUser(u.id, { kind: 'export_ready', subject: 'Export ready', text: 'Your file is ready.' });
+    expect(id).not.toBeNull();
+    const got = await deliveredTo(u.email);
+    const msg = got.find((m) => m.subject.includes('Export ready'));
+    expect(msg?.subject).toContain('[Reports] Export ready');
+    expect(msg?.text).toContain('Hello,');
+    expect(msg?.text).toContain('Your file is ready.');
+    expect(msg?.text).toContain('export_ready via https://pmis.sham.test');
+
+    const reset = await api.call('post', '/admin/mail/templates/export_ready/reset', { reason: 'template test reset', version: saved.body.version });
+    expect(reset.status).toBe(200);
+    expect(reset.body).toMatchObject({ enabled: true, subject_template: '{{subject}}', body_template: '{{body}}' });
+    expect((await db.query(`SELECT count(*) FROM audit_log WHERE action IN ('mail_template_save', 'mail_template_reset')`)).rows[0].count).toBe('2');
+  });
+});

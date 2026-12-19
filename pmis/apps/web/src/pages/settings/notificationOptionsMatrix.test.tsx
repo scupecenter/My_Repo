@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -84,5 +84,26 @@ describe('Settings > Alerts > Web push: the complete dormant VAPID settings', ()
     await u.type(within(sec).getByTestId('wps-reason'), 'store the dormant VAPID settings');
     await u.click(within(sec).getByTestId('wps-check'));
     expect(await within(sec).findByTestId('wps-checked')).toBeInTheDocument();
+  });
+});
+
+describe('Settings > Alerts > Mail: email templates (12413)', () => {
+  it('lists a template per kind, previews the wrap, saves an edit and restores the default', async () => {
+    await signIn('pm');
+    mail();
+    const sec = await screen.findByTestId('mail-templates');
+    const kind = await within(sec).findByTestId('mailtpl-kind');
+    expect(kind).toHaveValue('connect.external_digest');
+    expect(within(sec).getByTestId('mailtpl-subject')).toHaveValue('{{subject}}');
+    expect(within(sec).getByTestId('mailtpl-body')).toHaveValue('{{body}}');
+    const u = userEvent.setup();
+    await u.selectOptions(kind, 'export_ready');
+    fireEvent.change(within(sec).getByTestId('mailtpl-subject'), { target: { value: '[Reports] {{subject}}' } });
+    expect(within(sec).getByTestId('mailtpl-preview-subject')).toHaveTextContent('[Reports] Sample subject');
+    await u.type(within(sec).getByTestId('mailtpl-reason'), 'brand the export mail');
+    await u.click(within(sec).getByTestId('mailtpl-save'));
+    expect(await within(sec).findByTestId('mailtpl-subject')).toHaveValue('[Reports] {{subject}}');
+    await u.click(within(sec).getByTestId('mailtpl-reset'));
+    expect(await within(sec).findByTestId('mailtpl-subject')).toHaveValue('{{subject}}');
   });
 });

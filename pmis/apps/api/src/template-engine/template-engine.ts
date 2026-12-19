@@ -29,7 +29,7 @@ export const TEMPLATE_KINDS: readonly TemplateKind[] = [
   { key: 'record_template', label_en: 'Record templates', label_ar: 'قوالب السجلات', module: 'record_templates', status: 'migrated', placeholders: ['*'] },
   { key: 'custom_field', label_en: 'Custom fields', label_ar: 'الحقول المخصصة', module: 'custom_fields', status: 'migrated', placeholders: ['*'] },
   { key: 'register', label_en: 'Register columns', label_ar: 'أعمدة السجلات', module: 'registers', status: 'migrated', placeholders: ['*'] },
-  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
+  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'subject', 'body', 'kind', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
 ];
 
 const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));

@@ -14,7 +14,7 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
-import { renderTemplate } from '../template-engine/template-engine';
+import { placeholderErrors, renderTemplate } from '../template-engine/template-engine';
 import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
@@ -35,6 +35,17 @@ const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
 const retryBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+const templateBody = z.object({
+  enabled: z.boolean(),
+  subject_template: z.string().trim().min(1).max(300),
+  body_template: z.string().min(1).max(4000),
+  reason: z.string().trim().min(3).max(1000),
+  version: z.number().int().min(1).optional(),
+}).strict();
+const templateResetBody = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  version: z.number().int().min(1).optional(),
+}).strict();
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
 /**
@@ -178,14 +189,28 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
+      // Email templates (12413): the enabled template of this kind wraps the composed subject and body
+      // ({{subject}}, {{body}}, {{kind}}, {{app_url}}); the seeded default is exactly {{subject}} / {{body}},
+      // so nothing changes until an admin edits a template in Settings. A lookup failure never blocks mail.
+      let subject = m.subject;
+      let bodyText = m.body_text;
+      try {
+        const tpl = (await this.db.client.$queryRaw<{ j: { subject_template: string; body_template: string } | null }[]>(
+          Prisma.sql`SELECT mail_template_for(${m.kind}::text) AS j`))[0]?.j;
+        if (tpl) {
+          const data = { subject: m.subject, body: m.body_text, kind: m.kind, app_url: this.config.appBaseUrl ?? '' };
+          subject = renderTemplate(tpl.subject_template, data, { mode: 'text', missing: 'keep' }).slice(0, 200);
+          bodyText = renderTemplate(tpl.body_template, data, { mode: 'text', missing: 'keep' }).slice(0, 25000);
+        }
+      } catch { /* no template: send as composed */ }
       // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
-      const rendered = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
+      const rendered = renderTemplate(bodyText, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
       // 10860: the client fingerprint (name, short name, footer text, support email, website) closes every
       // outbound email while branding is on and may show in emails; '' otherwise, so nothing changes.
       const foot = await this.db.client.$queryRaw<{ f: string }[]>(Prisma.sql`SELECT client_branding_email_footer() AS f`);
       const footer = foot[0]?.f?.trim() ?? '';
       const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
-      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject, text, kind: m.kind, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
@@ -230,6 +255,29 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   /** The sealed SMTP settings (migrations 12225/12412): entered and switched on in Settings, they activate mail at once. */
   transport() { return getTransport(this.db, 'smtp'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
+
+  /** Email templates (migration 12413): one per mail kind, edited in Settings; admin.settings, reason, audited in the database. */
+  async templates() {
+    const r = await this.db.tx.$queryRaw<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT admin_mail_templates() AS j`);
+    return { ...r[0]!.j, placeholders: ['subject', 'body', 'kind', 'app_url'] };
+  }
+
+  async saveTemplate(kind: string, raw: unknown) {
+    const b = parse(templateBody, raw);
+    const errs = [...placeholderErrors('mail', b.subject_template), ...placeholderErrors('mail', b.body_template)];
+    if (errs.length > 0) throw problems.validation(errs);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_save_mail_template(${kind}::text, ${b.enabled}::boolean, ${b.subject_template}::text,
+        ${b.body_template}::text, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  async resetTemplate(kind: string, raw: unknown) {
+    const b = parse(templateResetBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_reset_mail_template(${kind}::text, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return r[0]!.j;
+  }
 
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {
