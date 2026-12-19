@@ -23,9 +23,9 @@ vi.mock('@/api/pmoDashboards', () => ({
   usePmoPrefs: () => ({ data: { favourite_dashboard: null, pmo_role: 'executive', last_filter: {}, updated_at: null }, isLoading: false }),
   useSavePmoPrefs: () => ({ mutate: (body: unknown, opts: { onSuccess?: () => void }) => { prefed(body); opts.onSuccess?.(); }, isPending: false }),
   usePmoHubDashboard: () => ({ data: { generated_at: '2026-12-19T08:00:00Z',
-    finance: { committed: 1000, received: 400, remaining_to_receive: 600, allocated_total: 150, available_balance: 250, disbursed_total: 50, advances_open: 3, advances_overdue: 1, advances_open_amount: 50, expenses_total: 20, sources_active: 2, outstanding_by_site: [] },
-    cars: { vehicles_total: 10, vehicles_available: 6, vehicles_maintenance: 1, bookings_reserved: 2, bookings_on_trip: 1, bookings_waiting: 1, bookings_overdue_return: 0, booked_days_month: 12, fleet_expenses: 5, by_region: [] },
-    requests: { at_financial_advisor: 2, at_car_dispatcher: 1, letters_awaiting_pmo: 1, open_field_trips: 3, closed_today: 1, work_in_progress: 4, three_requests: { car: { by_state: { reserved: 2, returned: 5 }, open: 3, closed: 5 }, money: { by_state: { disbursed: 2, settled: 4 }, open: 3, closed: 4 }, letter: { by_state: { reserved: 1 }, open: 1, closed: 0 } } } }, isLoading: false, isError: false }),
+    finance: { committed: 1000, received: 400, remaining_to_receive: 600, allocated_total: 150, available_balance: 250, disbursed_total: 50, advances_open: 3, advances_overdue: 1, advances_open_amount: 50, expenses_total: 20, advances_due_7d: 1, advances_overdue_period: 0, released_today: 1, by_work_reason: [{ reason: 'survey', count: 2 }], sources_active: 2, outstanding_by_site: [] },
+    cars: { vehicles_total: 10, vehicles_available: 6, vehicles_maintenance: 1, bookings_reserved: 2, bookings_on_trip: 1, bookings_waiting: 1, bookings_overdue_return: 0, booked_days_month: 12, due_return_3d: 1, freed_today: 2, freeing_today: 1, by_work_reason: [{ reason: 'survey', count: 2 }], fleet_expenses: 5, by_region: [] },
+    requests: { at_financial_advisor: 2, at_car_dispatcher: 1, letters_awaiting_pmo: 1, open_field_trips: 3, closed_today: 1, work_in_progress: 4, deadlines_7d: 2, escalations: 1, plan_released_today: 3, by_work_reason: [{ reason: 'survey', count: 4 }, { reason: 'installation', count: 3 }], three_requests: { car: { by_state: { reserved: 2, returned: 5 }, open: 3, closed: 5 }, money: { by_state: { disbursed: 2, settled: 4 }, open: 3, closed: 4 }, letter: { by_state: { reserved: 1 }, open: 1, closed: 0 } } } }, isLoading: false, isError: false }),
 }));
 
 const page = () => renderApp(<Routes><Route path="/pmo/dashboards" element={<PmoDashboardsPage />} /></Routes>, { route: '/pmo/dashboards' });
@@ -60,6 +60,8 @@ describe('PMO dashboard additions', () => {
     expect(screen.getByTestId('pmo-hub-letters')).toHaveTextContent('1');
     expect(screen.getByTestId('pmo-hub-wip')).toHaveTextContent('4');
     expect(screen.getByTestId('pmo-hub-three-requests')).toHaveTextContent('reserved: 2');
+    expect(screen.getByTestId('pmo-hub-escalations')).toHaveTextContent('1');
+    expect(screen.getByTestId('pmo-hub-work-reasons')).toHaveTextContent('survey');
   });
 
   it('applies the shared filter and saves it as the last filter', async () => {

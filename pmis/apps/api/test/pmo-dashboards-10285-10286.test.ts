@@ -119,7 +119,9 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
     for (const k of ['committed', 'received', 'remaining_to_receive', 'advances_open', 'advances_overdue',
       'vehicles_total', 'vehicles_available', 'bookings_reserved', 'bookings_on_trip', 'bookings_overdue_return',
       'booked_days_month', 'at_financial_advisor', 'at_car_dispatcher', 'letters_awaiting_pmo', 'open_field_trips', 'closed_today',
-      'allocated_total', 'available_balance', 'work_in_progress', 'three_requests']) {
+      'allocated_total', 'available_balance', 'work_in_progress', 'three_requests',
+      'advances_due_7d', 'advances_overdue_period', 'released_today', 'due_return_3d', 'freed_today', 'freeing_today',
+      'deadlines_7d', 'escalations', 'plan_released_today', 'by_work_reason', 'work_reasons']) {
       expect(hub).toContain(`'${k}'`);
     }
   });

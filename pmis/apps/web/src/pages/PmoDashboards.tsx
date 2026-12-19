@@ -102,6 +102,9 @@ export function PmoDashboardsPage() {
               <HubCard label={t('pmoDashboards.hub_advances_overdue')} value={hubs.data.finance.advances_overdue} to="/registers/financial_advances" testid="pmo-hub-advances-overdue" />
               <HubCard label={t('pmoDashboards.hub_advances_amount')} value={hubs.data.finance.advances_open_amount} to="/finance-hub" testid="pmo-hub-advances-amount" />
               <HubCard label={t('pmoDashboards.hub_expenses')} value={hubs.data.finance.expenses_total} to="/registers/financial_advances" testid="pmo-hub-expenses" />
+              <HubCard label={t('pmoDashboards.hub_due_7d')} value={hubs.data.finance.advances_due_7d} to="/registers/financial_advances" testid="pmo-hub-due-7d" />
+              <HubCard label={t('pmoDashboards.hub_overdue_period')} value={hubs.data.finance.advances_overdue_period} to="/registers/financial_advances" testid="pmo-hub-overdue-period" />
+              <HubCard label={t('pmoDashboards.hub_released_today')} value={hubs.data.finance.released_today} to="/registers/financial_advances" testid="pmo-hub-released-today" />
               <HubCard label={t('pmoDashboards.hub_sources')} value={hubs.data.finance.sources_active} to="/finance-hub" testid="pmo-hub-sources" />
             </dl>
             {Array.isArray(hubs.data.finance.outstanding_by_site) && (hubs.data.finance.outstanding_by_site as Record<string, unknown>[]).length > 0 && (
@@ -123,6 +126,9 @@ export function PmoDashboardsPage() {
               <HubCard label={t('pmoDashboards.hub_bookings_waiting')} value={hubs.data.cars.bookings_waiting} to="/registers/car_dispatcher" testid="pmo-hub-bookings-waiting" />
               <HubCard label={t('pmoDashboards.hub_bookings_overdue')} value={hubs.data.cars.bookings_overdue_return} to="/registers/car_dispatcher" testid="pmo-hub-bookings-overdue" />
               <HubCard label={t('pmoDashboards.hub_booked_days')} value={hubs.data.cars.booked_days_month} to="/registers/car_dispatcher" testid="pmo-hub-booked-days" />
+              <HubCard label={t('pmoDashboards.hub_due_return_3d')} value={hubs.data.cars.due_return_3d} to="/registers/car_dispatcher" testid="pmo-hub-due-return" />
+              <HubCard label={t('pmoDashboards.hub_freed_today')} value={hubs.data.cars.freed_today} to="/registers/car_dispatcher" testid="pmo-hub-freed-today" />
+              <HubCard label={t('pmoDashboards.hub_freeing_today')} value={hubs.data.cars.freeing_today} to="/registers/car_dispatcher" testid="pmo-hub-freeing-today" />
               <HubCard label={t('pmoDashboards.hub_fleet_expenses')} value={hubs.data.cars.fleet_expenses} to="/registers/financial_advances" testid="pmo-hub-fleet-expenses" />
             </dl>
             {Array.isArray(hubs.data.cars.by_region) && (hubs.data.cars.by_region as Record<string, unknown>[]).length > 0 && (
@@ -142,7 +148,17 @@ export function PmoDashboardsPage() {
               <HubCard label={t('pmoDashboards.hub_open_trips')} value={hubs.data.requests.open_field_trips} to="/my-work/daily-plan" testid="pmo-hub-open-trips" />
               <HubCard label={t('pmoDashboards.hub_closed_today')} value={hubs.data.requests.closed_today} to="/my-work/daily-plan" testid="pmo-hub-closed-today" />
               <HubCard label={t('pmoDashboards.hub_work_in_progress')} value={hubs.data.requests.work_in_progress} to="/my-work/daily-plan" testid="pmo-hub-wip" />
+              <HubCard label={t('pmoDashboards.hub_deadlines_7d')} value={hubs.data.requests.deadlines_7d} to="/my-work/daily-plan" testid="pmo-hub-deadlines" />
+              <HubCard label={t('pmoDashboards.hub_escalations')} value={hubs.data.requests.escalations} to="/my-work/daily-plan" testid="pmo-hub-escalations" />
+              <HubCard label={t('pmoDashboards.hub_plan_released')} value={hubs.data.requests.plan_released_today} to="/my-work/daily-plan" testid="pmo-hub-plan-released" />
             </dl>
+            {Array.isArray(hubs.data.requests.by_work_reason) && (hubs.data.requests.by_work_reason as Record<string, unknown>[]).length > 0 && (
+              <ul className="space-y-1 text-sm" data-testid="pmo-hub-work-reasons">
+                {(hubs.data.requests.by_work_reason as Record<string, unknown>[]).map((r, i) => (
+                  <li key={i}>{t('pmoDashboards.hub_work_reason')}: {String(r.reason)} — {String(r.count)}</li>
+                ))}
+              </ul>
+            )}
             {hubs.data.requests.three_requests !== null && typeof hubs.data.requests.three_requests === 'object' && (
               <ul className="space-y-1 text-sm" data-testid="pmo-hub-three-requests">
                 {(['car', 'money', 'letter'] as const).map((k) => {

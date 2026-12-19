@@ -53,6 +53,19 @@ BEGIN
       'allocated_total', coalesce((SELECT sum(coalesce(nullif(data ->> 'approved_amount', '')::numeric, nullif(data ->> 'requested_amount', '')::numeric, 0)) FROM advances
         WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')), 0),
       'expenses_total', coalesce((SELECT sum(nullif(data ->> 'amount', '')::numeric) FROM expenses), 0),
+      'advances_due_7d', (SELECT count(*) FROM advances
+        WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+          AND nullif(data ->> 'period_to', '')::date BETWEEN today AND today + 7),
+      'advances_overdue_period', (SELECT count(*) FROM advances
+        WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+          AND nullif(data ->> 'period_to', '')::date < today),
+      'released_today', (SELECT count(*) FROM advances
+        WHERE data ->> 'advance_state' IN ('settled', 'closed') AND updated_at::date = today),
+      'by_work_reason', coalesce((SELECT jsonb_agg(jsonb_build_object('reason', reason, 'count', n) ORDER BY n DESC)
+        FROM (SELECT reason, count(*) AS n FROM (
+                SELECT jsonb_array_elements_text(coalesce(data -> 'work_reasons', '[]'::jsonb)) AS reason FROM advances
+                UNION ALL SELECT data ->> 'purpose' FROM advances WHERE nullif(data ->> 'purpose', '') IS NOT NULL
+              ) r WHERE nullif(reason, '') IS NOT NULL GROUP BY reason) g), '[]'::jsonb),
       'expenses_by_kind', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', kind, 'amount', amount, 'count', n) ORDER BY amount DESC)
         FROM (SELECT coalesce(data ->> 'expense_kind', 'Other') AS kind, sum(nullif(data ->> 'amount', '')::numeric) AS amount, count(*) AS n
               FROM expenses GROUP BY 1) e), '[]'::jsonb),
@@ -81,6 +94,17 @@ BEGIN
           AND nullif(data ->> 'to_date', '')::date >= date_trunc('month', today)::date), 0),
       'fleet_expenses', coalesce((SELECT sum(nullif(data ->> 'amount', '')::numeric) FROM expenses
         WHERE data ->> 'expense_kind' IN ('Fuel', 'Transport')), 0),
+      'due_return_3d', (SELECT count(*) FROM bookings
+        WHERE data ->> 'booking_state' IN ('reserved', 'on_trip')
+          AND nullif(data ->> 'to_date', '')::date BETWEEN today AND today + 3),
+      'freed_today', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' = 'returned' AND updated_at::date = today),
+      'freeing_today', (SELECT count(*) FROM bookings
+        WHERE data ->> 'booking_state' IN ('reserved', 'on_trip') AND nullif(data ->> 'to_date', '')::date = today),
+      'by_work_reason', coalesce((SELECT jsonb_agg(jsonb_build_object('reason', reason, 'count', n) ORDER BY n DESC)
+        FROM (SELECT reason, count(*) AS n FROM (
+                SELECT jsonb_array_elements_text(coalesce(data -> 'work_reasons', '[]'::jsonb)) AS reason FROM bookings
+                UNION ALL SELECT data ->> 'purpose' FROM bookings WHERE nullif(data ->> 'purpose', '') IS NOT NULL
+              ) r WHERE nullif(reason, '') IS NOT NULL GROUP BY reason) g), '[]'::jsonb),
       'by_region', coalesce((SELECT jsonb_agg(jsonb_build_object('region', region, 'vehicles', n) ORDER BY n DESC)
         FROM (SELECT coalesce(data ->> 'home_region', 'unknown') AS region, count(*) AS n FROM vehicles GROUP BY 1) r), '[]'::jsonb),
       'by_site', coalesce((SELECT jsonb_agg(jsonb_build_object('site_id', site_id, 'bookings', n) ORDER BY n DESC)
@@ -104,6 +128,28 @@ BEGIN
           AND updated_at::date = today),
       'work_in_progress', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' IN ('reserved', 'on_trip'))
         + (SELECT count(*) FROM advances WHERE data ->> 'advance_state' IN ('disbursed', 'settlement_in_progress')),
+      'deadlines_7d', (SELECT count(*) FROM bookings
+          WHERE data ->> 'booking_state' IN ('reserved', 'on_trip')
+            AND nullif(data ->> 'to_date', '')::date BETWEEN today AND today + 7)
+        + (SELECT count(*) FROM advances
+          WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+            AND nullif(data ->> 'period_to', '')::date BETWEEN today AND today + 7),
+      'escalations', (SELECT count(*) FROM bookings
+          WHERE data ->> 'booking_state' IN ('reserved', 'on_trip') AND nullif(data ->> 'to_date', '')::date < today)
+        + (SELECT count(*) FROM advances
+          WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')
+            AND nullif(data ->> 'period_to', '')::date < today)
+        + (SELECT count(*) FROM bookings
+          WHERE coalesce((data ->> 'assignment_letter')::boolean, false)
+            AND coalesce(data ->> 'booking_state', '') NOT IN ('returned', 'cancelled')),
+      'plan_released_today', (SELECT count(*) FROM latest
+        WHERE (data ->> 'booking_state' = 'returned' OR data ->> 'advance_state' IN ('settled', 'closed'))
+          AND updated_at::date = today),
+      'by_work_reason', coalesce((SELECT jsonb_agg(jsonb_build_object('reason', reason, 'count', n) ORDER BY n DESC)
+        FROM (SELECT reason, count(*) AS n FROM (
+                SELECT jsonb_array_elements_text(coalesce(data -> 'work_reasons', '[]'::jsonb)) AS reason FROM latest
+                UNION ALL SELECT data ->> 'purpose' FROM latest WHERE nullif(data ->> 'purpose', '') IS NOT NULL
+              ) r WHERE nullif(reason, '') IS NOT NULL GROUP BY reason) g), '[]'::jsonb),
       'three_requests', jsonb_build_object(
         'car', jsonb_build_object(
           'by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'booking_state', 'unknown'), n)
