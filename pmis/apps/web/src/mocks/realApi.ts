@@ -1081,6 +1081,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/storage-driver/requests/:id/mark-applied'],
   ['get', '/settings/storage-protection'],
   ['put', '/settings/storage-protection'],
+  ['post', '/files/:id/download-link'],
+  ['get', '/files/download'],
   ['get', '/settings/backup/archiving'],
   ['put', '/settings/backup/archiving/:domain'],
   ['post', '/settings/backup/archiving/:domain/test'],
