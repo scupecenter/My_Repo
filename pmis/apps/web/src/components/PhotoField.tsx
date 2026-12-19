@@ -13,7 +13,7 @@ import { Select } from '@/components/Select';
  * Same slots as every document: versions, withdraw (hidden, never deleted), audit, Media gallery. Shown only when its document type is on in
  * Settings > Documents; the minimum and the formats come from that type. A missing photo only informs, it blocks nothing.
  */
-export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos | undefined; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
+function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos | undefined; target: SlotTarget; sites: { id: string; label: string }[]; testid: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const add = useNewPhoto(target);

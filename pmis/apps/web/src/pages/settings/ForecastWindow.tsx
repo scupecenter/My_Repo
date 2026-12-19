@@ -9,6 +9,8 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { Select } from '@/components/Select';
+import { useForecastWindow, useSetForecastWindow } from "@/api/dashboardSettings";
+import { VersionedSelectSetting } from "./VersionedSelectSetting";
 
 const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -18,98 +20,27 @@ const WEEKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
  * saved snapshots when the card opens, so nothing stored is recomputed or rewritten.
  */
 export function ForecastWindow() {
-  const { t } = useTranslation();
-  const toast = useToast();
   const q = useForecastWindow();
   const set = useSetForecastWindow();
-  const [draft, setDraft] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
-  if (!q.data)
-    return (
-      <fieldset className="rounded-md border border-line p-3">
-        <QueryFallback queries={[q]} testid="forecast-window-loading" />
-      </fieldset>
-    );
-  const s = q.data;
-  const cur = draft ?? s.weeks;
-  const changed = cur !== s.weeks;
   return (
-    <fieldset
-      className="space-y-2 rounded-md border border-line p-3"
-      data-testid="forecast-window"
-    >
-      <legend className="px-1 text-sm font-semibold">
-        {t("forecastWindow.title")}
-      </legend>
-      <p className="text-xs text-mute">{t("forecastWindow.note")}</p>
-      <p className="mono text-xs text-mute" data-testid="forecast-window-version">
-        {t("scopeMatch.version", { version: s.version })}
-      </p>
-      <label className="block text-sm">
-        {t("forecastWindow.weeks")}
-        <Select
-          className="input mt-1 w-48"
-          data-testid="forecast-window-weeks"
-          value={cur}
-          onChange={(e) => setDraft(Number(e.target.value))}
-        >
-          {WEEKS.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <UnsavedGuard
-        scope="settings"
-        dirty={draft !== null && changed}
-        needsReason
-        label={t("ui.guard_settings")}
-        onSave={(reason) =>
-          new Promise<boolean>((res) =>
-            set.mutate(
-              { version: s.version, body: { weeks: cur, reason } },
-              {
-                onSuccess: () => {
-                  setDraft(null);
-                  res(true);
-                },
-                onError: () => res(false),
-              },
-            ),
-          )
-        }
-      />
-      <button
-        className="btn btn-accent"
-        data-testid="forecast-window-save"
-        disabled={draft === null || !changed}
-        onClick={() => setOpen(true)}
-      >
-        {t("scopeMatch.save")}
-      </button>
-      {open && (
-        <FormDialog
-          open
-          onClose={() => setOpen(false)}
-          testid="forecast-window-dialog"
-          title={t("forecastWindow.title")}
-          busy={set.isPending}
-          error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) =>
-            set.mutate(
-              { version: s.version, body: { weeks: cur, reason } },
-              {
-                onSuccess: () => {
-                  toast(t("settings.audited"));
-                  setOpen(false);
-                  setDraft(null);
-                },
-              },
-            )
-          }
-        />
-      )}
-    </fieldset>
+    <VersionedSelectSetting
+      prefix="forecast-window"
+      i18nPrefix="forecastWindow"
+      fieldLabelKey="forecastWindow.weeks"
+      fieldTestidSuffix="weeks"
+      loading={!q.data}
+      queries={[q]}
+      version={q.data?.version}
+      value={q.data?.weeks ?? WEEKS[0]!}
+      savedValue={q.data?.weeks ?? WEEKS[0]!}
+      options={WEEKS}
+      optionLabel={(d) => String(d)}
+      parse={Number}
+      body={(weeks, reason) => ({ weeks, reason })}
+      mutate={set.mutate}
+      isPending={set.isPending}
+      isError={set.isError}
+      error={set.error}
+    />
   );
 }

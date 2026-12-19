@@ -36,7 +36,7 @@ function DateRefInput({ value, onChange, tasks, prefix }: { value: string | unde
 }
 
 /** A fresh condition of a type, with the first valid reference. */
-export function newCondition(type: string, tasks: P[], milestones: M[]): GateCondition {
+function newCondition(type: string, tasks: P[], milestones: M[]): GateCondition {
   const base: GateCondition = { type };
   if (type === 'task') base.ref = tasks[0]?.task_code ?? '';
   if (type === 'milestone') base.ref = milestones[0]?.code ?? '';
@@ -99,12 +99,3 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
   );
 }
 
-/** One line for a condition, for the gate card and the detail panel. */
-export function conditionLabel(c: GateCondition, t: (k: string, o?: Record<string, unknown>) => string): string {
-  if (c.type === 'stop_work_blocks') return t('wfe.cond.line_stop', { ref: c.ref ?? '' });
-  if (c.type === 'date_field') {
-    const n = c.offset_wd ?? 0;
-    return t('wfe.cond.line_date', { ref: c.ref ?? '', offset: n > 0 ? `+${n}` : String(n) });
-  }
-  return t(`wfe.cond.line_${c.type}`, { ref: c.ref ?? '' });
-}
