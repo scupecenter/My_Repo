@@ -133,7 +133,7 @@ SELECT calc_gate_watch('{{SITE_TRI}}');
 -- @end
 
 -- @case P1-15
--- @title Alice untags B-6 as inherited in the SLA sheet column map (the parallel run would compare it as a real cycle)
+-- @title Alice untags B-6 as inherited in the SLA sheet column map (the comparison would treat it as a real cycle)
 -- @category p1-sla
 -- @actor ALICE
 -- @region 1

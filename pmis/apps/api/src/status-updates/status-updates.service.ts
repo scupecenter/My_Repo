@@ -1,23 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { DoorService } from '../platform/db-door';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
     region_id: z.number().int().min(1).max(99).optional(),
-    team: z.enum(['cw', 'te']).optional(),
+    // audit B7 (migration 1501): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post; the list seeds cw and te, so existing codes stay valid
+    team: z.string().min(1).max(50).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
   })
@@ -68,8 +66,10 @@ interface RegionHealthRow {
 
 /** X7: weekly status updates. Reads follow the Sites regions of the caller; writes go through x_status_post / x_status_edit (lead only, audited). */
 @Injectable()
-export class StatusUpdatesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly view: TaskViewService) {}
+export class StatusUpdatesService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly view: TaskViewService) {
+    super(db);
+  }
 
   private select(auth: AuthContext, where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<Row[]> {
     return this.db.tx.$queryRaw<Row[]>(Prisma.sql`
@@ -97,22 +97,24 @@ export class StatusUpdatesService {
     if (regions !== null) conds.push(Prisma.sql`(u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`);
     const scope = oneParam(q, 'scope');
     if (scope) {
-      if (!['region', 'team'].includes(scope)) throw problems.validation([{ path: '/scope', code: 'invalid', message: 'scope is region or team.' }]);
+      if (!['region', 'team'].includes(scope)) throw this.problems.validation([{ path: '/scope', code: 'invalid', message: 'scope is region or team.' }]);
       conds.push(Prisma.sql`u.scope = ${scope}`);
     }
     const region = oneParam(q, 'region_id');
     if (region) {
-      if (!/^([1-9]|[1-9][0-9])$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
+      if (!/^([1-9]|[1-9][0-9])$/.test(region)) throw this.problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
       conds.push(Prisma.sql`u.region_id = ${Number(region)}`);
     }
     const team = oneParam(q, 'team');
     if (team) {
-      if (!['cw', 'te'].includes(team)) throw problems.validation([{ path: '/team', code: 'invalid', message: 'team is cw or te.' }]);
+      // audit B7 (migration 1501): the team filter accepts any code of the StatusUpdateTeam list (active or not: a deactivated team keeps its updates)
+      const known = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = 'StatusUpdateTeam' AND code = ${team}`);
+      if (!known[0]?.n) throw this.problems.validation([{ path: '/team', code: 'not_in_list', message: 'Not a team of the Status update teams list.' }]);
       conds.push(Prisma.sql`u.team = ${team}`);
     }
     const week = oneParam(q, 'week_start');
     if (week) {
-      if (!isCalendarDate(week)) throw problems.validation([{ path: '/week_start', code: 'invalid', message: 'week_start is a date.' }]);
+      if (!isCalendarDate(week)) throw this.problems.validation([{ path: '/week_start', code: 'invalid', message: 'week_start is a date.' }]);
       conds.push(Prisma.sql`u.week_start = ${week}::date`);
     }
     if (cursor) conds.push(Prisma.sql`(u.week_start, u.created_at, u.id) < (${cursor[0] as string}::date, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`);
@@ -146,39 +148,29 @@ export class StatusUpdatesService {
     return { week_start, items };
   }
 
-  private async one(auth: AuthContext, id: string): Promise<StatusUpdateDto> {
+  private async oneDto(auth: AuthContext, id: string): Promise<StatusUpdateDto> {
     const rows = await this.select(auth, Prisma.sql`u.id = ${id}::uuid`);
     const [dto] = await this.dtos(rows);
-    if (!dto) throw problems.notFound();
+    if (!dto) throw this.problems.notFound();
     return dto;
   }
 
-  private async call<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 
   async post(auth: AuthContext, raw: unknown): Promise<StatusUpdateDto> {
-    const b = parse(postSchema, raw);
+    const b = this.parseBody(postSchema, raw);
     await this.access.requireRegions('sites', 'view');
-    const id = await this.call<string>(
+    const id = await this.run<string>(
       Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text)::text AS r`);
-    return this.one(auth, id);
+    return this.oneDto(auth, id);
   }
 
   async patch(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<StatusUpdateDto> {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(patchSchema, raw);
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(patchSchema, raw);
     await this.access.requireRegions('sites', 'view');
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<unknown>(
+    if (!this.isUuid(id)) throw this.problems.notFound();
+    await this.run<unknown>(
       Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text)) v`);
-    return this.one(auth, id);
+    return this.oneDto(auth, id);
   }
 }

@@ -1,12 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { parseIfMatch } from "../common/etag";
-import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { StepUpSettingService } from "./versioned-setting.service";
 
 const putBody = z
   .object({
@@ -29,31 +27,13 @@ export interface DashboardTargetPolicyDto {
  * System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match; the database checks the right again and writes the audit row.
  */
 @Injectable()
-export class DashboardTargetPolicyService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-  ) {}
-
-  private async one(sql: Prisma.Sql): Promise<DashboardTargetPolicyDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: DashboardTargetPolicyDto }[]>(sql);
-    return rows[0]!.r;
-  }
-
-  /** GET /settings/dashboard-target-policy */
-  get(): Promise<DashboardTargetPolicyDto> {
-    return this.one(Prisma.sql`SELECT dashboard_target_policy_state() AS r`);
-  }
-
-  /** PUT /settings/dashboard-target-policy */
-  async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DashboardTargetPolicyDto> {
-    const b = parse(putBody, raw);
-    await this.access.requireAdmin("settings", "edit");
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    return this.one(
-      Prisma.sql`SELECT admin_set_dashboard_target_policy(${b.manual_override}::boolean, ${b.reason}::text, ${etag}::int) AS r`,
-    );
+export class DashboardTargetPolicyService extends StepUpSettingService<DashboardTargetPolicyDto, typeof putBody> {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+    super(db, access, stepUp, {
+      schema: putBody,
+      read: async (db) => (await db.tx.$queryRaw<{ r: DashboardTargetPolicyDto }[]>(Prisma.sql`SELECT dashboard_target_policy_state() AS r`))[0]!.r,
+      save: async (db, b, etag) => (await db.tx.$queryRaw<{ r: DashboardTargetPolicyDto }[]>(
+        Prisma.sql`SELECT admin_set_dashboard_target_policy(${b.manual_override}::boolean, ${b.reason}::text, ${etag}::int) AS r`))[0]!.r,
+    });
   }
 }
