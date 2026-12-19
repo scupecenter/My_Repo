@@ -17466,6 +17466,8 @@
   },
   "extint": {
     "kind_erp": "ERP",
+    "erp_provider": "ERP provider",
+    "provider_generic": "Generic",
     "desc_erp": "Mirror the ERP item master (materials and equipment with quantity on hand) into the warehouse view. Enter the base URL, auth and secret, map the read path and response fields, test, then enable.",
     "base_url": "Base URL",
     "system_name": "System name",

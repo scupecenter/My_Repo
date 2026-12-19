@@ -22,7 +22,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
-    { key: 'erp_provider', label: 'extint.system_name', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'Generic' }] },
+    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'extint.provider_generic' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: [{ value: 'manual', label: 'extint.cp_manual' }, { value: 'external_wins', label: 'extint.cp_external_wins' }, { value: 'local_wins', label: 'extint.cp_local_wins' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },

@@ -133,7 +133,8 @@ describe('erp sync', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
     expect(svc).toContain('method: cfg.readMethod');
     expect(svc).toContain('erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam)');
-    expect(svc).toContain('parseErpItems(JSON.parse(res.body.toString("utf8")) as unknown, cfg.mapping)');
+    expect(svc).toContain('parseErpItems(payload, cfg.mapping)');
+    expect(svc).toContain('erpCompanyMismatch(payload, cfg.provider, cfg.companyCode, cfg.mapping)');
   });
 
   it('any ERP: the field mapping reads the envelope and nested ERP field names into system fields', () => {
