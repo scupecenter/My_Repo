@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { z } from 'zod';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
@@ -153,14 +153,14 @@ const SETTING_AUDIT_KEYS = ['ui.features', 'integrations.external_suspended', ..
  */
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   /** GET /settings/marketplace */
   async get(): Promise<{ cards: MarketplaceCard[]; counts: { total: number; on: number; off: number; restricted: number }; external_suspended: ExternalSuspended }> {
     // The read needs View on admin.settings; a settings editor may view too (N-050: edit implies view for settings reads,
     // as app_may_view_security_settings does for the security pages). The catalogue is global, so a region-limited delegation
     // does not count: the same global test library.service and team-scope-match apply (is_admin AND region filter IS NULL).
-    const gate = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT (
+    const gate = await this.door.queryRows<{ ok: boolean }[]>`SELECT (
       (app_actor_is_admin('admin.settings', 'view'::"PermissionAction") AND app_actor_region_filter('admin.settings', 'view'::"PermissionAction") IS NULL)
       OR (app_actor_is_admin('admin.settings', 'edit'::"PermissionAction") AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL)
     ) AS ok`;
@@ -170,7 +170,7 @@ export class MarketplaceService {
     const sysAdmin = await this.access.isSystemAdmin();
     const can = (right: Exclude<OwnerRight, null>): boolean =>
       right === 'system_admin' ? sysAdmin : right === 'fields:edit' ? fieldsEdit : settingsEdit;
-    const killRows = await this.db.tx.$queryRaw<{ value: unknown }[]>(Prisma.sql`
+    const killRows = await this.door.queryRows<{ value: unknown }[]>(Prisma.sql`
       SELECT value FROM public.settings WHERE key = 'integrations.external_suspended'`);
     const killValue = killRows[0]?.value as { suspended?: unknown; version?: unknown } | boolean | undefined;
     const suspended = killValue === true || (typeof killValue === 'object' && killValue !== null && killValue.suspended === true);
@@ -191,7 +191,7 @@ export class MarketplaceService {
     }
 
     // 2. Custom registers: enabled is the live switch, is_active the hidden flag; a hidden or not-yet-enabled register reads off (the Custom registers screen owns both).
-    const custom = await this.db.tx.$queryRaw<{ module_key: string; register_key: string; name_en: string; name_ar: string | null; enabled: boolean; is_active: boolean; version: number }[]>(Prisma.sql`
+    const custom = await this.door.queryRows<{ module_key: string; register_key: string; name_en: string; name_ar: string | null; enabled: boolean; is_active: boolean; version: number }[]>(Prisma.sql`
       SELECT module_key, register_key, name_en, name_ar, enabled, is_active, version FROM public.register_definitions WHERE is_custom ORDER BY sort_order, register_key`);
     for (const r of custom) {
       const live = r.enabled && r.is_active;
@@ -206,7 +206,7 @@ export class MarketplaceService {
     }
 
     // 3. Interface features (ui.features): one card per section; a section with an `enabled` flag reads it, every other section is on.
-    const ui = (await this.db.tx.$queryRaw<{ j: { sections?: Record<string, Record<string, unknown>> | null; version?: number } }[]>(Prisma.sql`SELECT ui_features_json() AS j`))[0]?.j;
+    const ui = (await this.door.queryRows<{ j: { sections?: Record<string, Record<string, unknown>> | null; version?: number } }[]>(Prisma.sql`SELECT ui_features_json() AS j`))[0]?.j;
     for (const [section, value] of Object.entries(ui?.sections ?? {})) {
       const known = UI_FEATURES[section];
       const enabled = value && typeof value.enabled === 'boolean' ? value.enabled : true;
@@ -221,7 +221,7 @@ export class MarketplaceService {
     }
 
     // 4. Module switches of the settings table (all off by default until an admin turns them on).
-    const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ key: string; value: unknown }[]>(Prisma.sql`
       SELECT key, value FROM public.settings WHERE key IN ('weather.config', 'documents.ocr_enabled', 'integrations.outbound_enabled')`);
     const values = new Map(rows.map((r) => [r.key, r.value]));
     for (const s of MODULE_SWITCHES) {
@@ -265,7 +265,7 @@ export class MarketplaceService {
     // The last change of every card with an owner that writes audit: one query over the audit log (the owning routes already write the rows).
     const registerKeys = custom.map((r) => r.register_key);
     if (registerKeys.length || SETTING_AUDIT_KEYS.length) {
-      const lastRows = await this.db.tx.$queryRaw<{ entity_type: string; entity_id: string; action: string; at: Date; by: string | null }[]>(Prisma.sql`
+      const lastRows = await this.door.queryRows<{ entity_type: string; entity_id: string; action: string; at: Date; by: string | null }[]>(Prisma.sql`
         SELECT s.entity_type, s.entity_id, s.action, s.at, u.display_name AS by
         FROM (
           SELECT a.entity_type, a.entity_id, a.action, a.at, a.actor_id,
@@ -301,7 +301,7 @@ export class MarketplaceService {
   /** GET /settings/marketplace/external-suspended (System Admin only). */
   async getExternalSuspended(): Promise<ExternalSuspended> {
     await this.requireSystemAdmin();
-    const rows = await this.db.tx.$queryRaw<{ j: { suspended: boolean; version: number } }[]>`SELECT admin_external_suspended_json() AS j`;
+    const rows = await this.door.queryRows<{ j: { suspended: boolean; version: number } }[]>`SELECT admin_external_suspended_json() AS j`;
     return { ...rows[0]!.j, can_edit: true };
   }
 
@@ -310,7 +310,7 @@ export class MarketplaceService {
     await this.requireSystemAdmin();
     const version = parseIfMatch(ifMatch);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), suspended: z.boolean() }).strict(), raw);
-    const rows = await this.db.tx.$queryRaw<{ j: { suspended: boolean; version: number } }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: { suspended: boolean; version: number } }[]>(Prisma.sql`
       SELECT admin_save_external_suspended(${b.suspended}::boolean, ${b.reason}::text, ${version}::int) AS j`);
     return { ...rows[0]!.j, can_edit: true };
   }
@@ -319,11 +319,11 @@ export class MarketplaceService {
     // No catch-all: inside the request transaction a failed read aborts the
     // transaction anyway, and masking it as "no packages" would turn a database
     // failure into a false not-installed answer (or a duplicate register).
-    const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>`SELECT marketplace_packages_json() AS j`;
+    const rows = await this.door.queryRows<{ j: { items: PackageRecord[]; version: number } }[]>`SELECT marketplace_packages_json() AS j`;
     return rows[0]?.j ?? { items: [], version: 0 };
   }
   private async savePackages(items: PackageRecord[], reason: string, version: number): Promise<{ items: PackageRecord[]; version: number }> {
-    const rows = await this.db.tx.$queryRaw<{ j: { items: PackageRecord[]; version: number } }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: { items: PackageRecord[]; version: number } }[]>(Prisma.sql`
       SELECT admin_save_marketplace_packages(${JSON.stringify(items)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return rows[0]!.j;
   }
@@ -348,7 +348,7 @@ export class MarketplaceService {
     if (existing?.register_key && pkg.kind !== 'custom_register') {
       // The key is being replaced by a different kind: hide the old register
       // (its data is kept) instead of leaving it active with no package owning it.
-      await this.db.tx.$queryRaw(Prisma.sql`
+      await this.door.queryRows(Prisma.sql`
         SELECT admin_register_update(${existing.register_key}::text, ${JSON.stringify({ is_active: false })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
       registerKey = null;
     }
@@ -362,13 +362,13 @@ export class MarketplaceService {
           detail: 'This package changes the register scope (site_scoped/multiple_per_site), which cannot change after creation. Wipe the package first, then install.',
         });
       }
-      await this.db.tx.$queryRaw(Prisma.sql`
+      await this.door.queryRows(Prisma.sql`
         SELECT admin_register_update(${existing.register_key}::text,
           ${JSON.stringify({ name_en: pkg.payload.name_en, name_ar: pkg.payload.name_ar ?? null, is_active: true })}::jsonb,
           ${b.reason}::text, ${null}::int) AS r`);
     }
     if (pkg.kind === 'custom_register' && !registerKey) {
-      const made = await this.db.tx.$queryRaw<{ r: { register_key?: string } }[]>(Prisma.sql`
+      const made = await this.door.queryRows<{ r: { register_key?: string } }[]>(Prisma.sql`
         SELECT admin_register_create(${pkg.payload.name_en}::text, ${pkg.payload.name_ar ?? null}::text,
           ${pkg.payload.site_scoped}::boolean, ${pkg.payload.multiple_per_site}::boolean, ${b.reason}::text) AS r`);
       registerKey = made[0]?.r.register_key ?? null;
@@ -397,7 +397,7 @@ export class MarketplaceService {
     const pkg = reg.items.find((x) => x.key === key);
     if (!pkg) throw new ProblemException(404, 'not_found', { detail: 'This package is not installed.' });
     if (pkg.kind === 'custom_register' && pkg.register_key) {
-      await this.db.tx.$queryRaw(Prisma.sql`
+      await this.door.queryRows(Prisma.sql`
         SELECT admin_register_update(${pkg.register_key}::text, ${JSON.stringify({ is_active: b.enabled })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
     }
     const items = reg.items.map((x) => x.key === key ? { ...x, enabled: b.enabled } : x);
@@ -413,7 +413,7 @@ export class MarketplaceService {
     const pkg = reg.items.find((x) => x.key === key);
     if (!pkg) throw new ProblemException(404, 'not_found', { detail: 'This package is not installed.' });
     if (pkg.kind === 'custom_register' && pkg.register_key) {
-      await this.db.tx.$queryRaw(Prisma.sql`
+      await this.door.queryRows(Prisma.sql`
         SELECT admin_register_update(${pkg.register_key}::text, ${JSON.stringify({ is_active: false })}::jsonb, ${b.reason}::text, ${null}::int) AS r`);
     }
     const saved = await this.savePackages(reg.items.filter((x) => x.key !== key), b.reason, reg.version);
