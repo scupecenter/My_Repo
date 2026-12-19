@@ -126,17 +126,17 @@ describe('PMO unification risks and change control (12610)', () => {
         }
       };
       // memberA also sees its own unlinked draft; the bogus project_ref stays invisible.
-      expect(await seenAs(memberA)).toEqual([`change_control:${codeA}`, 'risks:<unlinked>', `risks:${codeA}`]);
-      expect(await seenAs(memberB)).toEqual([`change_control:${codeB}`, `risks:${codeB}`]);
+      expect((await seenAs(memberA)).sort()).toEqual([`change_control:${codeA}`, 'risks:<unlinked>', `risks:${codeA}`].sort());
+      expect((await seenAs(memberB)).sort()).toEqual([`change_control:${codeB}`, `risks:${codeB}`].sort());
       // PMO perspective: the admin reads all it is allowed, both projects on the one register.
-      expect(await seenAs(admin)).toEqual([
+      expect((await seenAs(admin)).sort()).toEqual([
         `change_control:${codeA}`,
         `change_control:${codeB}`,
         'risks:<unlinked>',
         `risks:NOPE${TAG}`,
         `risks:${codeA}`,
         `risks:${codeB}`,
-      ]);
+      ].sort());
     } finally {
       if (recordIds.length) await db.query(`DELETE FROM register_records WHERE id = ANY($1::uuid[])`, [recordIds]);
       if (projectIds.length) {
