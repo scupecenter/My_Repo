@@ -548,7 +548,7 @@ export class FilterCatalogService {
         field('master_col', 'Master column', 'عمود الماستر', 'text', Prisma.sql`d.master_col`, undefined, g),
         field('header', 'Field', 'الحقل', 'text', Prisma.sql`coalesce(d.header, d.field)`, undefined, g),
         field('master_value', 'Master value', 'قيمة الماستر', 'text', Prisma.sql`d.master_value`, undefined, g),
-        field('pmis_value', 'Workspace value', 'قيمة النظام', 'text', Prisma.sql`d.pmis_value`, undefined, g),
+        field('sham_value', 'Workspace value', 'قيمة النظام', 'text', Prisma.sql`d.sham_value`, undefined, g),
         field('kind', 'Kind', 'النوع', 'enum', Prisma.sql`d.kind`, opts(['diff', 'missing_in_pmis', 'missing_in_master', 'exception']), g),
         field('reason', 'Reason', 'السبب', 'text', Prisma.sql`d.reason`, undefined, g),
         field('resolution', 'Resolution', 'القرار', 'enum', Prisma.sql`d.resolution`, opts(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']), g),

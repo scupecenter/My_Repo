@@ -8,9 +8,9 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat: unified filter on Reconciliation and Manual items (item 8, part 5)
 - Base branch: `main`
-- Size: 15 files changed, 144 insertions(+), 20 deletions(-)
+- Size: 24 files changed
 - Class: Behavior-changing: touches apps/api, apps/web
-- Migration: none
+- Migration: 12621_pmo_unification_reconciliation (PMO linkage columns on the one central register)
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 

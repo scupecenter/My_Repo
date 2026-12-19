@@ -28,8 +28,9 @@ describe('PMO unification manual items and reconciliation (12621)', () => {
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_name IN ('ps_manual_values','ps_manual_plans','pmo_reconciliation_runs')`,
     );
-    // On a carrier base that predates a table the guarded migration is a no-op for it;
-    // once the carrier restacks on main the table exists and every linkage column must be there.
+    // All three tables exist on main (ps_manual_values, ps_manual_plans,
+    // pmo_reconciliation_runs), so migration 12621 must have added every
+    // linkage column to each of them; a missing table is a failure.
     for (const row of present.rows) {
       const c = await db.query(
         `SELECT column_name FROM information_schema.columns
@@ -39,6 +40,6 @@ describe('PMO unification manual items and reconciliation (12621)', () => {
       );
       expect(c.rows).toHaveLength(5);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+    expect(present.rows).toHaveLength(3);
   });
 });
