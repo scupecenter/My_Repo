@@ -176,8 +176,10 @@ function safeEqual(a: string, b: string): boolean {
 }
 /**
  * Verify a payment webhook signature with the sealed webhook secret. Stripe signs
- * `<timestamp>.<raw body>` (Stripe-Signature t=,v1=); PayPal/generic gateways sign the
- * raw body and send `x-payment-signature: sha256=<hex>`. A stale timestamp is refused.
+ * `<timestamp>.<raw body>` (Stripe-Signature t=,v1=); a generic gateway signs the raw
+ * body and sends `x-payment-signature: sha256=<hex>`. A stale timestamp is refused.
+ * PayPal sends neither header, so a PayPal webhook is never trusted as signed here:
+ * paymentWebhook settles it only from an authenticated query to PayPal itself.
  */
 export function verifyPaymentWebhook(
   provider: string, secret: string, rawBody: string,
@@ -201,10 +203,13 @@ export function verifyPaymentWebhook(
 export function settlementStateOf(provider: string, data: Json): string {
   const raw = String(data.payment_status ?? data.status ?? data.state ?? data.type ?? '').toLowerCase();
   if (['paid', 'complete', 'completed', 'succeeded', 'success', 'captured', 'checkout.session.completed',
-    'payment_intent.succeeded', 'checkout.order.approved', 'payment.capture.completed'].includes(raw)) return 'paid';
+    'checkout.session.async_payment_succeeded', 'payment_intent.succeeded',
+    'checkout.order.approved', 'payment.capture.completed'].includes(raw)) return 'paid';
   if (['refunded', 'refund', 'payment.capture.refunded'].includes(raw)) return 'refunded';
-  if (['cancelled', 'canceled', 'expired', 'checkout.session.expired'].includes(raw)) return 'cancelled';
-  if (['failed', 'failure', 'denied', 'declined', 'payment_intent.payment_failed'].includes(raw)) return 'failed';
+  if (['cancelled', 'canceled', 'expired', 'checkout.session.expired',
+    'payment_intent.canceled'].includes(raw)) return 'cancelled';
+  if (['failed', 'failure', 'denied', 'declined', 'payment_intent.payment_failed',
+    'checkout.session.async_payment_failed'].includes(raw)) return 'failed';
   return 'pending';
 }
 
@@ -379,6 +384,8 @@ export class ActivationService {
       provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
       secret: b.secret, currency: cur.currency ?? 'USD',
       test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
+      status_path: cur.status_path ?? '/status',
+      settlement_timeout_minutes: Number(cur.settlement_timeout_minutes ?? 1440),
     });
     const result = await this.probePayment(candidate);
     if (!result.ok) throw problems.validation([{ path: '/secret', code: 'connection_failed', message: result.detail }],
@@ -460,13 +467,40 @@ export class ActivationService {
     const { c } = await this.gatewaySettings();
     const inv = await this.invoiceById(b.invoice_id);
     const data = (inv.data ?? {}) as Json;
-    if (data.gateway_idempotency_key === b.idempotency_key && data.gateway_url) {
-      return { id: data.gateway_ref ?? null, url: data.gateway_url, provider: c.provider,
-        invoice_id: b.invoice_id, settlement_state: data.settlement_state ?? 'pending', duplicate: true };
+    if (data.settlement_state === 'paid') {
+      throw problems.badRequest('This invoice is already settled as paid through the gateway.');
     }
-    if (data.settlement_state === 'pending' && data.gateway_ref) {
+    // A repeat of the same request returns the live session only while it is still
+    // pending; a failed, cancelled or excepted attempt never replays its dead URL,
+    // so the invoice can be checked out again.
+    if (data.gateway_idempotency_key === b.idempotency_key && data.gateway_url
+        && data.settlement_state === 'pending') {
+      return { id: data.gateway_ref ?? null, url: data.gateway_url, provider: c.provider,
+        invoice_id: b.invoice_id, settlement_state: 'pending', duplicate: true };
+    }
+    const checkoutAt = Date.parse(String(data.gateway_checkout_at ?? ''));
+    const timedOut = Number.isFinite(checkoutAt)
+      && Date.now() - checkoutAt > c.settlement_timeout_minutes * 60_000;
+    if (data.settlement_state === 'pending' && data.gateway_ref && !timedOut) {
       throw problems.badRequest('This invoice already has a pending checkout. Check its settlement status before creating another.');
     }
+    if (data.settlement_state === 'pending' && data.gateway_ref && timedOut) {
+      // The settlement timeout is the admin's bound on a pending session: ask the
+      // provider first, and only supersede a session it still reports as pending.
+      const checked = await this.querySettlement(b.invoice_id);
+      if (checked.settlement_state === 'paid') {
+        throw problems.badRequest('This invoice is already settled as paid through the gateway.');
+      }
+      if (checked.settlement_state === 'pending') {
+        await this.applySettlement(b.invoice_id, String(data.gateway_ref), 'cancelled',
+          null, null, 'settlement_timeout', null);
+      }
+    }
+    // Reusing the key of a dead attempt would replay that session at the provider,
+    // so a fresh attempt after failure/cancellation/timeout gets a derived key.
+    const idempotencyKey = data.gateway_idempotency_key === b.idempotency_key && data.gateway_ref
+      ? `${b.idempotency_key}-${String(data.gateway_ref)}`.slice(0, 128)
+      : b.idempotency_key;
     if (data.invoice_state !== 'Approved' || inv.record_state !== 'approved') {
       throw problems.badRequest('Only an approved invoice can be paid through the gateway.');
     }
@@ -482,19 +516,19 @@ export class ActivationService {
         'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': currency.toLowerCase(),
         'line_items[0][price_data][unit_amount]': String(minor),
         'line_items[0][price_data][product_data][name]': description,
-        'metadata[invoice_id]': b.invoice_id, 'metadata[idempotency_key]': b.idempotency_key,
+        'metadata[invoice_id]': b.invoice_id, 'metadata[idempotency_key]': idempotencyKey,
       });
       res = await this.gatewayCall(c.base_url, '/v1/checkout/sessions', {
         method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/x-www-form-urlencoded',
-          'Idempotency-Key': b.idempotency_key }, body: form.toString(),
+          'Idempotency-Key': idempotencyKey }, body: form.toString(),
       });
     } else if (c.provider === 'paypal') {
       const token = await this.paypalToken(c);
       res = await this.gatewayCall(c.base_url, '/v2/checkout/orders', {
         method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
-          'PayPal-Request-Id': b.idempotency_key },
+          'PayPal-Request-Id': idempotencyKey },
         body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description,
           custom_id: b.invoice_id,
           amount: { currency_code: currency, value: paypalAmount(minor, currency) } }],
@@ -504,8 +538,8 @@ export class ActivationService {
       res = await this.gatewayCall(c.base_url, c.checkout_path, {
         method: 'POST', timeoutMs: 20_000,
         headers: { Authorization: `Bearer ${c.secret}`, 'Content-Type': 'application/json',
-          'Idempotency-Key': b.idempotency_key },
-        body: JSON.stringify({ invoice_id: b.invoice_id, idempotency_key: b.idempotency_key,
+          'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ invoice_id: b.invoice_id, idempotency_key: idempotencyKey,
           amount_minor: minor, currency, description,
           success_url: b.success_url, cancel_url: b.cancel_url }),
       });
@@ -515,9 +549,12 @@ export class ActivationService {
     const url = out.url ?? (Array.isArray(out.links) ? out.links.find((l: Json) => l.rel === 'approve')?.href : null);
     if (!url || !out.id) throw problems.badRequest('The gateway created no payment URL.');
     const recorded = await this.door.doorJ<Json>(Prisma.sql`
-      SELECT payment_checkout_record(${b.invoice_id}::uuid, ${b.idempotency_key}::text,
+      SELECT payment_checkout_record(${b.invoice_id}::uuid, ${idempotencyKey}::text,
         ${String(out.id)}::text, ${minor}::bigint, ${currency}::text, ${String(url)}::text,
         ${c.provider}::text) AS j`);
+    if (recorded.duplicate === true && recorded.gateway_ref !== String(out.id)) {
+      throw problems.badRequest('This invoice already has a pending checkout. Check its settlement status before creating another.');
+    }
     return { id: String(out.id), url: String(url), provider: c.provider, invoice_id: b.invoice_id,
       settlement_state: recorded.settlement_state ?? 'pending', duplicate: recorded.duplicate === true };
   }
@@ -531,8 +568,11 @@ export class ActivationService {
   async settlementStatus(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(settlementStatusSchema, raw);
+    return this.querySettlement(b.invoice_id);
+  }
+  private async querySettlement(invoiceId: string) {
     const { c } = await this.gatewaySettings();
-    const inv = await this.invoiceById(b.invoice_id);
+    const inv = await this.invoiceById(invoiceId);
     const data = (inv.data ?? {}) as Json;
     const ref = String(data.gateway_ref ?? '');
     if (!ref) throw problems.badRequest('This invoice has no gateway checkout to check.');
@@ -562,14 +602,15 @@ export class ActivationService {
     if (!res.ok) throw problems.badRequest(`The gateway refused the status query (${res.status}).`);
     const unit = Array.isArray(out.purchase_units) ? out.purchase_units[0] : undefined;
     const minor = typeof out.amount_total === 'number' ? out.amount_total
+      : typeof out.amount_received === 'number' ? out.amount_received
       : typeof out.amount_minor === 'number' ? out.amount_minor
       : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? data.gateway_currency ?? c.currency))
       : null;
     const currency = String(out.currency ?? out.currency_code ?? unit?.amount?.currency_code
       ?? data.gateway_currency ?? c.currency).toUpperCase();
-    const applied = await this.applySettlement(b.invoice_id, ref,
+    const applied = await this.applySettlement(invoiceId, ref,
       settlementStateOf(c.provider, out), minor, currency, 'status_query', null);
-    return { invoice_id: b.invoice_id, provider: c.provider, gateway_ref: ref, ...applied };
+    return { invoice_id: invoiceId, provider: c.provider, gateway_ref: ref, ...applied };
   }
   /**
    * Signed payment webhook (activation 33). Public route, authenticated only by the
@@ -579,6 +620,25 @@ export class ActivationService {
   async paymentWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
     const cur = (await this.setting('payment.gateway')).value;
     const provider = String(cur.provider ?? 'stripe');
+    if (provider === 'paypal') {
+      // PayPal does not sign webhooks with the sealed secret, so the payload is only
+      // a hint naming the invoice; settlement is read back from PayPal itself with
+      // the sealed credentials and applied from that answer alone. A forged webhook
+      // can therefore trigger a status query, never a payment.
+      const event = ((): Json => { try { return JSON.parse(rawBody?.toString('utf8') ?? ''); } catch { return {}; } })();
+      const obj = (event.resource ?? event) as Json;
+      const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
+      const invoiceId = String(unit?.custom_id ?? obj.custom_id ?? event.invoice_id ?? '');
+      const ref = String(obj.supplementary_data?.related_ids?.order_id ?? obj.id ?? '');
+      let inv: Json | null = null;
+      if (invoiceId) inv = await this.door.doorJ<Json | null>(
+        Prisma.sql`SELECT payment_invoice_json(${invoiceId}::uuid) AS j`).catch(() => null);
+      if (!inv && ref) inv = await this.door.doorJ<Json | null>(
+        Prisma.sql`SELECT payment_invoice_by_ref_json(${ref}::text) AS j`);
+      if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
+      const applied = await this.querySettlement(String(inv.id));
+      return { received: true, ...applied };
+    }
     if (!cur.webhook_secret_enc) throw problems.badRequest('No webhook secret is stored. Enter one in Settings first.');
     const raw = rawBody?.toString('utf8') ?? '';
     const secret = this.unseal('payment:webhook', cur.webhook_secret_enc);
@@ -597,6 +657,7 @@ export class ActivationService {
     if (!inv) throw problems.notFound('The webhook names no known invoice checkout.');
     const unit = Array.isArray(obj.purchase_units) ? obj.purchase_units[0] : undefined;
     const minor = typeof obj.amount_total === 'number' ? obj.amount_total
+      : typeof obj.amount_received === 'number' ? obj.amount_received
       : typeof obj.amount_minor === 'number' ? obj.amount_minor
       : typeof obj.amount?.value === 'string' ? amountMinor(Number(obj.amount.value), String(obj.amount.currency_code ?? 'USD'))
       : unit?.amount?.value ? amountMinor(Number(unit.amount.value), String(unit.amount.currency_code ?? 'USD'))

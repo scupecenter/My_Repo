@@ -110,7 +110,7 @@ function PaymentSection() {
         <button type="button" className="btn" data-testid="pay-checkout"
           disabled={checkout.isPending || !invoiceId || reason.trim().length < 3}
           onClick={() => checkout.mutate({ invoice_id: invoiceId,
-            idempotency_key: `invoice-${invoiceId}`,
+            idempotency_key: `invoice-${invoiceId}-${Date.now().toString(36)}`,
             success_url: `${window.location.origin}/admin/settings/data/activation`,
             cancel_url: `${window.location.origin}/admin/settings/data/activation`, reason },
             { onSuccess: (r) => setResult(`${r.settlement_state}: ${r.url}`), onError: err })}>

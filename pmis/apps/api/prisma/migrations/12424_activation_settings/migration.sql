@@ -94,9 +94,9 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   d := coalesce(r.data, '{}'::jsonb);
-  IF d ->> 'gateway_idempotency_key' = p_idempotency AND d ? 'gateway_ref' THEN
+  IF d ->> 'settlement_state' = 'pending' AND d ? 'gateway_ref' THEN
     RETURN jsonb_build_object('duplicate', true,
-      'settlement_state', coalesce(d ->> 'settlement_state', 'pending'),
+      'settlement_state', 'pending',
       'gateway_ref', d ->> 'gateway_ref');
   END IF;
   UPDATE public.register_records SET data = d || jsonb_build_object(
@@ -142,8 +142,16 @@ BEGIN
   ELSIF p_currency IS NOT NULL AND p_currency <> ''
       AND upper(coalesce(d ->> 'gateway_currency', '')) <> upper(p_currency) THEN
     v_state := 'exception';
+  ELSIF p_state = 'paid' AND (p_amount_minor IS NULL OR p_currency IS NULL OR p_currency = '') THEN
+    -- Paid is never approved without the amount and currency to match the invoice.
+    v_state := 'exception';
   ELSE
     v_state := p_state;
+  END IF;
+  IF d ->> 'settlement_state' = 'paid' AND v_state NOT IN ('paid', 'refunded') THEN
+    -- A verified payment never regresses on a later pending/failed/mismatched event;
+    -- only a refund moves it, and the event id above is still recorded and audited.
+    v_state := 'paid';
   END IF;
   IF p_event_id IS NOT NULL THEN v_events := v_events || to_jsonb(p_event_id); END IF;
   UPDATE public.register_records SET data = d || jsonb_build_object(
