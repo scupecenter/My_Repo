@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Switch } from '@/components/ui/Switch';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -397,24 +398,15 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           {offer && <HistoricalLoadOption waiver={offer} value={hist} onChange={setHist} testid="hl" />}
           {offer && hist.on && (
             <div className="space-y-1 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid="mi-direct-option">
-              <label className="flex items-start gap-2">
-                <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
-                <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
-              </label>
+              <div className="flex items-start gap-2"><Switch data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} label={<><span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span></>} /></div>
               {(directChoice || reapplyMode) && <InfoBanner tone="notice" inline testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</InfoBanner>}
-              <label className="flex items-start gap-2 pt-1">
-                <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
-                <span>{t('mi.load_registers')}</span>
-              </label>
+              <div className="flex items-start gap-2 pt-1"><Switch data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} label={<><span>{t('mi.load_registers')}</span></>} /></div>
               {registersChoice && <p role="note" className="text-xs text-mute" data-testid="mi-load-registers-note">{t('mi.load_registers_note')}</p>}
             </div>
           )}
           <div className="space-y-1 rounded-md border border-line p-3 text-sm" data-testid="mi-create-sites-option">
-            <label className="flex items-start gap-2">
-              <input type="checkbox" data-testid="mi-create-sites" checked={createSites && csAllowed} disabled={!csAllowed}
-                aria-describedby="mi-create-sites-note" onChange={(e) => setCreateSites(e.target.checked)} />
-              <span className="font-semibold">{t('mi.create_sites')}</span>
-            </label>
+            <div className="flex items-start gap-2"><Switch data-testid="mi-create-sites" checked={createSites && csAllowed} disabled={!csAllowed}
+                aria-describedby="mi-create-sites-note" onChange={(e) => setCreateSites(e.target.checked)} label={<><span className="font-semibold">{t('mi.create_sites')}</span></>} /></div>
             <p id="mi-create-sites-note" className="text-xs text-mute" data-testid="mi-create-sites-note">
               {!csOffer?.allowed ? t('mi.create_sites_disabled', { reason: csOffer?.reason ?? '' })
                 : missingSites === 0 ? t('mi.create_sites_none')

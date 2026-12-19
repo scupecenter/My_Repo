@@ -15202,6 +15202,7 @@
     "fn_for": "Function for the total of {{col}}"
   },
   "ui": {
+    "saved": "Saved",
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",

@@ -154,10 +154,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.dd_note')}</p>
         </div>
         {(['warranty_end', 'equipment_next_due', 'template_tokens'] as const).map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}>
-            <input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />
-            <span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span>
-          </label>
+          <div key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}><Switch disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} label={<><span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span></>} /></div>
         ))}
         <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
           <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
@@ -173,7 +170,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.cw_note')}</p>
         </div>
         {([['enabled', 'cw_enabled'], ['include_expiring', 'cw_expiring'], ['include_missing', 'cw_missing'], ['show_ok', 'cw_show_ok']] as const).map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid={`ui-cw-${k}`} checked={v.contractor_watch?.[k] !== false && (k !== 'show_ok' || v.contractor_watch?.show_ok === true)} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, [k]: e.target.checked })} />{t(`ui.${label}`)}</label>
+          <Switch key={k} label={t(`ui.${label}`)} disabled={!can} data-testid={`ui-cw-${k}`} checked={v.contractor_watch?.[k] !== false && (k !== 'show_ok' || v.contractor_watch?.show_ok === true)} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, [k]: e.target.checked })} />
         ))}
         <label className="block text-sm font-semibold">{t('ui.cw_min_score')}
           <input type="number" min={0} max={100} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-score" value={v.contractor_watch?.min_score ?? 60} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_score: Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
@@ -199,7 +196,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.triage_title')}</h2>
           <p className="text-sm text-mute">{t('ui.triage_note')}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-triage-keys" checked={v.triage?.keys !== false} onChange={(e) => set('triage', { ...v.triage, keys: e.target.checked })} />{t('ui.triage_keys')}</label>
+        <Switch label={t('ui.triage_keys')} disabled={!can} data-testid="ui-triage-keys" checked={v.triage?.keys !== false} onChange={(e) => set('triage', { ...v.triage, keys: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.triage_later')}
           <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-later" value={v.triage?.later ?? 'tomorrow'} onChange={(e) => set('triage', { ...v.triage, later: e.target.value as 'tomorrow' | 'next_sunday' | 'in_a_week' })}>
             {(['tomorrow', 'next_sunday', 'in_a_week'] as const).map((w) => <option key={w} value={w}>{t(`inbox.snooze_${w}`)}</option>)}
@@ -235,8 +232,8 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.cpm_title')}</h2>
           <p className="text-sm text-mute">{t('ui.cpm_note')}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-enabled" checked={v.cpm?.enabled !== false} onChange={(e) => set('cpm', { ...v.cpm, enabled: e.target.checked })} />{t('ui.cpm_enabled')}</label>
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-show-float" checked={v.cpm?.show_float !== false} onChange={(e) => set('cpm', { ...v.cpm, show_float: e.target.checked })} />{t('ui.cpm_show_float')}</label>
+        <Switch label={t('ui.cpm_enabled')} disabled={!can} data-testid="ui-cpm-enabled" checked={v.cpm?.enabled !== false} onChange={(e) => set('cpm', { ...v.cpm, enabled: e.target.checked })} />
+        <Switch label={t('ui.cpm_show_float')} disabled={!can} data-testid="ui-cpm-show-float" checked={v.cpm?.show_float !== false} onChange={(e) => set('cpm', { ...v.cpm, show_float: e.target.checked })} />
         <label className="block text-sm font-semibold">{t('ui.cpm_deadline')}
           <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-cpm-deadline" value={v.cpm?.deadline ?? 'baseline'} onChange={(e) => set('cpm', { ...v.cpm, deadline: e.target.value as 'baseline' | 'none' })}>
             {(['baseline', 'none'] as const).map((w) => <option key={w} value={w}>{t(`ui.cpm_deadline_${w}`)}</option>)}
@@ -259,7 +256,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.ff_note')}</p>
         </div>
         {(['tab_bar', 'pull_refresh', 'one_hand'] as const).map((k) => (
-          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} />{t(`ui.ff_${k}`)}</label>
+          <div key={k} className="flex items-center gap-2 text-sm font-semibold"><Switch disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} label={<>{t(`ui.ff_${k}`)}</>} /></div>
         ))}
         <FieldErr errs={errs} path="/sections/field_first" />
       </section>
@@ -270,7 +267,7 @@ export function InterfaceSettings() {
         </div>
         <div className="grid gap-1 sm:grid-cols-2">
           {NAV_GADGET_KEYS.map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.gadget_${k}_hint`)}><input type="checkbox" data-testid={`ui-gadget-${k}`} checked={gadgets[k]} onChange={(e) => setGadgets({ [k]: e.target.checked })} />{t(`ui.gadget_${k}`)}</label>
+            <div key={k} className="flex items-center gap-2 text-sm" title={t(`ui.gadget_${k}_hint`)}><Switch data-testid={`ui-gadget-${k}`} checked={gadgets[k]} onChange={(e) => setGadgets({ [k]: e.target.checked })} label={<>{t(`ui.gadget_${k}`)}</>} /></div>
           ))}
         </div>
       </section>
@@ -311,10 +308,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.cf_note')}</p>
         </div>
         {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
-            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
-            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
-          </label>
+          <div key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}><Switch disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} label={<><span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span></>} /></div>
         ))}
         <FieldErr errs={errs} path="/sections/calendar_feed" />
       </section>
