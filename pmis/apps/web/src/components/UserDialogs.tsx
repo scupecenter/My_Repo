@@ -12,7 +12,7 @@ import { useToast } from './Toast';
 import { PasswordMode, TempPasswordDialog } from './TempPassword';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const compact = (s: string) => s.replace(/[\s-]/g, '');
 

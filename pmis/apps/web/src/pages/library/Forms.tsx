@@ -1,19 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
-import { useDownloadGate } from '@/lib/downloadGate';
-import * as Dialog from '@radix-ui/react-dialog';
-import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { makeSetParams } from "@/lib/searchParams";
+import { Download, FilePlus2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, downloadFile, type ApiError } from '@/api/client';
-import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
-import { useTaskSlots } from '@/api/documents';
+import { downloadFile, type ApiError } from '@/api/client';
+import { useLibraryForms } from '@/api/library';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
+import { GenerateDialog, errText } from '@/components/GenerateDialog';
+
+export { SitePicker } from '@/components/GenerateDialog';
 import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
@@ -139,7 +138,7 @@ export function LibraryForms() {
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
-  const setParam = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParam = makeSetParams(setSp);
   return (
     <div data-testid="page-library-forms">
       <PageHeader title={t('lib.forms_title')} subtitle={t('lib.forms_sub')} settings="library_forms" context={forms.data?.can_configure ? (

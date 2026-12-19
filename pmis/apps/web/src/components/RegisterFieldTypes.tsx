@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api } from '@/api/client';
-import { usePicker } from '@/api/sites';
-import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
+import type { RecordRefs, RegisterField, RegisterFieldColumn } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
+import { EntitySearch, usePeopleSearch, useSiteSearch } from './EntityPicker';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -34,15 +32,13 @@ function Chips({ items, onRemove, testid, disabled }: { items: { id: string; tex
 
 /** Several people (attendees): search by name or employee ID, add as a chip. */
 export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string[]) => void; ctx?: FieldCtx; disabled?: boolean }) {
-  const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
-  const res = usePicker(q);
   const ids = Array.isArray(value) ? (value as string[]) : [];
   const text = (u: string) => names[u] ?? ctx?.refs?.users?.[u]?.display_name ?? u;
   return (
     <div className="space-y-1">
       <Chips testid={id} disabled={disabled} items={ids.map((u) => ({ id: u, text: text(u) }))} onRemove={(u) => onChange(ids.filter((x) => x !== u))} />
+      {!disabled && <EntitySearch id={id} useSearch={usePeopleSearch} exclude={ids} onPick={(h) => { setNames((n) => ({ ...n, [h.id]: h.label })); onChange([...ids, h.id]); }} />}
       {!disabled && (
         <div className="relative">
           <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ id: id, testid: id, className: "input", placeholder: t('picker.search') }} />
@@ -64,14 +60,13 @@ export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: str
 /** Several sites (a meeting's linked sites): none = a project-wide record. */
 export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string[]) => void; ctx?: FieldCtx; disabled?: boolean }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [codes, setCodes] = useState<Record<string, string>>({});
-  const res = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
   const ids = Array.isArray(value) ? (value as string[]) : [];
   return (
     <div className="space-y-1">
       <Chips testid={id} disabled={disabled} items={ids.map((s) => ({ id: s, text: codes[s] ?? ctx?.refs?.sites?.[s] ?? s }))} onRemove={(s) => onChange(ids.filter((x) => x !== s))} />
       {!ids.length && <p className="text-xs text-mute" data-testid={`${id}-project`}>{t('fieldTypes.project_wide')}</p>}
+      {!disabled && <EntitySearch id={id} useSearch={useSiteSearch} exclude={ids} placeholder={t('registers.site_search')} onPick={(h) => { setCodes((c) => ({ ...c, [h.id]: h.key ?? h.id })); onChange([...ids, h.id]); }} />}
       {!disabled && (
         <div className="relative">
           <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ id: id, testid: id, className: "input", placeholder: t('registers.site_search') }} />
@@ -108,13 +103,12 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
 /** One person of a child-list row: a small search that stores the id. */
 export function CellUser({ id, value, onChange, ctx }: { id: string; value: unknown; onChange: (v: string | null) => void; ctx?: FieldCtx }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [name, setName] = useState<string | null>(null);
-  const res = usePicker(q);
   if (typeof value === 'string' && value) {
     return <span className="chip bg-openBg text-openInk" data-testid={`${id}-chosen`}>{name ?? ctx?.refs?.users?.[value]?.display_name ?? value}
       <button type="button" className="ms-1" aria-label={t('common.clear')} onClick={() => onChange(null)}><X size={12} /></button></span>;
   }
+  return <EntitySearch id={id} ariaLabel={t('fieldTypes.person')} useSearch={usePeopleSearch} maxHeight="max-h-40" onPick={(h) => { setName(h.label); onChange(h.id); }} />;
   return (
     <div className="relative">
       <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ testid: id, 'aria-label': t('fieldTypes.person'), className: "input", placeholder: t('picker.search') }} />
@@ -185,7 +179,7 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
   );
 }
 
-export function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx): string {
+function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx): string {
   if (v === undefined || v === null || v === '') return '—';
   if (c.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (c.type === 'user' && typeof v === 'string') return ctx?.refs?.users?.[v]?.display_name ?? v;

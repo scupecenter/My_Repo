@@ -8,6 +8,7 @@ import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
+import { SiteLifecycle } from '@/components/SiteLifecycle';
 import { SiteLifecycle } from '@/pages/library/Archive';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
