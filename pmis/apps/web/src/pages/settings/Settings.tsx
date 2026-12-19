@@ -671,4 +671,3 @@ export function SettingsRoutes() {
     </Routes>
   );
 }
-

@@ -2,7 +2,9 @@
 -- added languages become Settings (payment.gateway, license.vendor_key, i18n.packs). Secrets are
 -- sealed in the API and never returned by these doors. Changed only through
 -- admin_save_activation_setting: admin.settings edit, reason, If-Match, audited as
--- activation_setting_update (the audit row never carries a secret: counts and flags only).
+-- activation_setting_update. The stored value carries a version counter incremented on every
+-- save (never wall-clock seconds, so two saves inside one second still change If-Match).
+-- The audit row never carries a secret: counts and flags only.
 -- Mirror: db/sql/12424_activation_settings.sql (kept identical).
 
 CREATE OR REPLACE FUNCTION activation_setting_json(p_key text) RETURNS jsonb
@@ -15,7 +17,8 @@ BEGIN
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = p_key;
   RETURN jsonb_build_object(
     'value', coalesce(s.value, '{}'::jsonb),
-    'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END);
+    'version', coalesce((s.value ->> 'version')::int,
+      CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END));
 END
 $$;
 
@@ -37,7 +40,7 @@ BEGIN
   cur := public.activation_setting_json(p_key);
   v := (cur ->> 'version')::int;
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  UPDATE public.settings SET value = p_value,
+  UPDATE public.settings SET value = p_value || jsonb_build_object('version', v + 1),
     updated_by = public.app_actor(), updated_at = clock_timestamp()
    WHERE key = p_key;
   after := public.activation_setting_json(p_key);

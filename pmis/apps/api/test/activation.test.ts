@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ActivationService } from '../src/settings/activation.service';
+import { ActivationService, paymentHostProblem, paypalAmount } from '../src/settings/activation.service';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
 
 /** Activation (12424): license-key test and language-pack test, without a database. */
@@ -36,5 +36,31 @@ describe('activation settings', () => {
     const bad = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
       translations: { 'nav.home': 'Accueil {{name}' } } });
     expect(bad.ok).toBe(false);
+    const dangerous = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',
+      translations: { constructor: 'x' } } });
+    expect(dangerous.ok).toBe(false);
+  });
+
+  it('sends the sealed secret only to the provider host and formats PayPal amounts by currency', () => {
+    expect(paymentHostProblem('stripe', 'https://api.stripe.com')).toBeNull();
+    expect(paymentHostProblem('stripe', 'https://collect.example.com')).toMatch(/only sent to/);
+    expect(paymentHostProblem('paypal', 'https://api-m.sandbox.paypal.com')).toBeNull();
+    expect(paymentHostProblem('paypal', 'https://api.paypal.com.evil.example.com')).toMatch(/only sent to/);
+    expect(paymentHostProblem('generic', 'https://pay.example.com')).toBeNull();
+    expect(paypalAmount(100, 'USD')).toBe('1.00');
+    expect(paypalAmount(100, 'JPY')).toBe('100');
+    expect(paypalAmount(1000, 'KWD')).toBe('1.000');
+  });
+
+  it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {
+    const emptyDb = { tx: { $queryRaw: async () => [{ j: { value: { items: [] }, version: 0 } }] } };
+    const service = new ActivationService(
+      emptyDb as never,
+      { requireAdmin: async () => undefined } as never,
+      { totpEncKey: '' } as never,
+    );
+    await expect(service.putLicenseKey('"0"', { enabled: false, public_key_pem: 'garbage', reason: 'acceptance test' }))
+      .rejects.toThrow();
+    await expect(service.wipeLanguage('fr', { reason: 'acceptance test' })).rejects.toThrow();
   });
 });

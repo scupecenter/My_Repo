@@ -50,6 +50,33 @@ const packSaveSchema = z.object({ pack: packSchema, enabled: z.boolean().default
 
 type Json = Record<string, any>;
 const DEFAULT_BASE: Record<string, string> = { stripe: 'https://api.stripe.com', paypal: 'https://api-m.paypal.com' };
+/**
+ * The sealed secret is only ever sent to the provider's own host (PayPal sandbox included).
+ * A settings editor must not be able to point Stripe/PayPal at another https host and collect
+ * the stored secret there; only the generic provider takes an admin-chosen https base URL,
+ * and that stays SSRF-checked by checkWebhookUrl before every call.
+ */
+const OFFICIAL_HOSTS: Record<string, string[]> = {
+  stripe: ['api.stripe.com'],
+  paypal: ['api-m.paypal.com', 'api-m.sandbox.paypal.com'],
+};
+export function paymentHostProblem(provider: string, baseUrl: string): string | null {
+  const hosts = OFFICIAL_HOSTS[provider];
+  if (!hosts) return null;
+  let host = '';
+  try { host = new URL(baseUrl).hostname; } catch { return 'The payment gateway base URL is not a valid URL.'; }
+  return hosts.includes(host) ? null
+    : `The ${provider} secret is only sent to ${hosts.join(' or ')}; ${host} was refused. Use the generic provider for another https gateway.`;
+}
+/** PayPal amounts are decimal strings; the minor-unit exponent depends on the currency. */
+export function paypalAmount(amountMinor: number, currency: string): string {
+  const zeroDecimal = ['HUF', 'JPY', 'TWD'];
+  const threeDecimal = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
+  const code = currency.toUpperCase();
+  if (zeroDecimal.includes(code)) return String(amountMinor);
+  if (threeDecimal.includes(code)) return (amountMinor / 1000).toFixed(3);
+  return (amountMinor / 100).toFixed(2);
+}
 
 /**
  * Activation settings (migration 12424): payment gateway, signed-license vendor key and added
@@ -109,6 +136,8 @@ export class ActivationService {
   }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
     if (!c.base_url || !c.secret) return { ok: false, detail: 'Base URL and secret are both needed to test.' };
+    const hostProblem = paymentHostProblem(c.provider, c.base_url);
+    if (hostProblem) return { ok: false, detail: hostProblem };
     const blocked = await checkWebhookUrl(c.base_url);
     if (blocked) return { ok: false, detail: blocked };
     try {
@@ -163,6 +192,8 @@ export class ActivationService {
       provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
       currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
     });
+    const hostProblem = paymentHostProblem(c.provider, c.base_url);
+    if (hostProblem) throw problems.badRequest(hostProblem);
     const blocked = await checkWebhookUrl(c.base_url);
     if (blocked) throw problems.badRequest(`The payment gateway address was refused: ${blocked}`);
     const currency = (b.currency ?? c.currency).toUpperCase();
@@ -191,7 +222,7 @@ export class ActivationService {
         method: 'POST', signal: AbortSignal.timeout(20_000),
         headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description: b.description,
-          amount: { currency_code: currency, value: (b.amount_minor / 100).toFixed(2) } }],
+          amount: { currency_code: currency, value: paypalAmount(b.amount_minor, currency) } }],
           application_context: { return_url: b.success_url, cancel_url: b.cancel_url } }),
       });
     } else {
@@ -243,10 +274,15 @@ export class ActivationService {
     const b = parse(licenseKeySchema, raw);
     const cur = (await this.setting('license.vendor_key')).value;
     const pem = b.clear_key ? '' : b.public_key_pem || cur.public_key_pem || '';
-    if (b.enabled) {
+    // A non-empty key is validated even while disabled: garbage is never stored to fail later
+    // at enable or import time, and enabling still requires a passing test on the same value.
+    if (pem) {
       const result = await this.testLicenseKey({ public_key_pem: pem });
       if (!result.ok) throw problems.validation([{ path: '/public_key_pem', code: 'invalid', message: result.detail }],
-        'The vendor key was not enabled: the test failed, so nothing was saved.');
+        'The vendor key was not saved: the test failed, so nothing was saved.');
+    } else if (b.enabled) {
+      throw problems.validation([{ path: '/public_key_pem', code: 'invalid', message: 'Paste the vendor public key before enabling it.' }],
+        'The vendor key was not enabled: no key was entered, so nothing was saved.');
     }
     const saved = await this.save('license.vendor_key', { enabled: b.enabled, public_key_pem: pem }, b.reason, version);
     return this.licenseDto(saved.value, saved.version);
@@ -281,6 +317,10 @@ export class ActivationService {
     if (keys.length === 0 || keys.length > 20000) {
       return { ok: false, detail: 'A language pack needs from 1 to 20000 translations.', keys: keys.length };
     }
+    const dangerous = keys.filter((k) => k === '__proto__' || k === 'constructor' || k === 'prototype');
+    if (dangerous.length) {
+      return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length };
+    }
     const bad = keys.filter((k) => (pack.translations[k]!.match(/\{\{/g) ?? []).length !== (pack.translations[k]!.match(/\}\}/g) ?? []).length);
     return bad.length
       ? { ok: false, detail: `Unbalanced {{placeholders}} in: ${bad.slice(0, 5).join(', ')}`, keys: keys.length }
@@ -309,6 +349,7 @@ export class ActivationService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(z.object({ reason }).strict(), raw);
     const s = await this.setting('i18n.packs');
+    if (!this.packs(s.value).some((p) => p.code === code)) throw problems.notFound();
     const items = this.packs(s.value).filter((p) => p.code !== code);
     const saved = await this.save('i18n.packs', { items }, b.reason, s.version);
     return { code, wiped: true, version: saved.version };
