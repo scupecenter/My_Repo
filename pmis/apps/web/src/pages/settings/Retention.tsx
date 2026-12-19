@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,8 @@ import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 
 export function Retention() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useRetention(), set = useSetRetention();
@@ -32,7 +35,7 @@ export function Retention() {
         <div className="text-sm font-semibold">{t('ret.audit')}<div className="input mt-1 bg-card2 font-normal" data-testid="ret-audit">{t('ret.audit_fixed', { years: cur.audit_log_years })}</div><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></div>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? <PageBarSlot id="ret" dirty={f !== null} saveDisabled={Object.keys(retentionErrors(next)).length > 0} saveTestId="ret-save" onSave={() => setOpen(true)} onDiscard={() => setF(null)} /> : <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { toast(t(reduce ? 'ret.saved_reduced' : 'settings.audited')); setOpen(false); setF(null); } })}>
