@@ -507,6 +507,9 @@ describe('email templates (12413)', () => {
     const kinds = list.body.items.map((i: { kind: string }) => i.kind);
     expect(kinds).toContain('identity.password_reset');
     expect(kinds).toContain('mail.test');
+    for (const k of ['identity.security_notice', 'identity.assignment_request', 'outbound.event', 'outbound.test', 'notification']) {
+      expect(kinds).toContain(k);
+    }
     const cur = list.body.items.find((i: { kind: string }) => i.kind === 'export_ready');
     expect(cur).toMatchObject({ enabled: true, subject_template: '{{subject}}', body_template: '{{body}}' });
 
@@ -540,5 +543,51 @@ describe('email templates (12413)', () => {
     expect(reset.status).toBe(200);
     expect(reset.body).toMatchObject({ enabled: true, subject_template: '{{subject}}', body_template: '{{body}}' });
     expect((await db.query(`SELECT count(*) FROM audit_log WHERE action IN ('mail_template_save', 'mail_template_reset')`)).rows[0].count).toBe('2');
+  });
+
+  it('refuses a stale version and a non-admin, a disabled template sends as composed, and notification.<kind> uses the notification template', async () => {
+    const { api } = await adminApi(app, db);
+    const list = await api.call('get', '/admin/mail/templates');
+    const cur = list.body.items.find((i: { kind: string }) => i.kind === 'export_ready');
+
+    const stale = await api.call('put', '/admin/mail/templates/export_ready', {
+      enabled: true, subject_template: '{{subject}}', body_template: '{{body}}', reason: 'template test stale', version: cur.version + 99,
+    });
+    expect(stale.status).toBe(412);
+
+    const plain = await makeUser(db, { assigned: true });
+    const plainApi = await loggedIn(app, plain);
+    expect((await plainApi.call('get', '/admin/mail/templates')).status).toBe(403);
+    expect((await plainApi.call('put', '/admin/mail/templates/export_ready', {
+      enabled: true, subject_template: '{{subject}}', body_template: '{{body}}', reason: 'template test plain', version: cur.version,
+    })).status).toBe(403);
+    expect((await plainApi.call('post', '/admin/mail/templates/export_ready/reset', { reason: 'template test plain' })).status).toBe(403);
+
+    const off = await api.call('put', '/admin/mail/templates/export_ready', {
+      enabled: false, subject_template: '[Off] {{subject}}', body_template: 'Off\n\n{{body}}', reason: 'template test off', version: cur.version,
+    });
+    expect(off.status).toBe(200);
+    const u = await makeUser(db, { assigned: true });
+    await mail().sendToUser(u.id, { kind: 'export_ready', subject: 'Composed subject', text: 'Composed body.' });
+    const gotOff = await deliveredTo(u.email);
+    const msgOff = gotOff.find((m) => m.subject.includes('Composed subject'));
+    expect(msgOff?.subject).not.toContain('[Off]');
+    expect(msgOff?.text).toContain('Composed body.');
+    const back = await api.call('post', '/admin/mail/templates/export_ready/reset', { reason: 'template test restore', version: off.body.version });
+    expect(back.status).toBe(200);
+
+    const nList = await api.call('get', '/admin/mail/templates');
+    const nCur = nList.body.items.find((i: { kind: string }) => i.kind === 'notification');
+    const nSaved = await api.call('put', '/admin/mail/templates/notification', {
+      enabled: true, subject_template: '[Notice] {{subject}}', body_template: 'Notice\n\n{{body}}', reason: 'template test notice', version: nCur.version,
+    });
+    expect(nSaved.status).toBe(200);
+    await mail().sendToUser(u.id, { kind: 'notification.task_assigned', subject: 'Task assigned', text: 'You have a task.' });
+    const gotN = await deliveredTo(u.email);
+    const msgN = gotN.find((m) => m.subject.includes('Task assigned'));
+    expect(msgN?.subject).toContain('[Notice] Task assigned');
+    expect(msgN?.text).toContain('You have a task.');
+    const nBack = await api.call('post', '/admin/mail/templates/notification/reset', { reason: 'template test notice restore', version: nSaved.body.version });
+    expect(nBack.status).toBe(200);
   });
 });
