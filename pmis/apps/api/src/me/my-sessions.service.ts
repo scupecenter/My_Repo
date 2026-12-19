@@ -48,4 +48,21 @@ export class MySessionsService {
     }
     return { revoked_count: n };
   }
+
+  /** 9632 (card 16): my known (trusted) browsers, from the one auth_known_device register (0292). Own rows only. */
+  async trustedDevices() {
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT my_trusted_devices() AS r`);
+    return { items: rows[0]?.r ?? [] };
+  }
+
+  async revokeTrustedDevice(auth: AuthContext, deviceId: string) {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT my_trusted_device_revoke(${deviceId}::text) AS n`);
+    if (!rows[0] || rows[0].n === 0) throw problems.notFound('The trusted device does not exist.');
+    return { revoked_count: rows[0].n };
+  }
+
+  async revokeAllTrustedDevices() {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT my_trusted_devices_revoke_all() AS n`);
+    return { revoked_count: rows[0]?.n ?? 0 };
+  }
 }

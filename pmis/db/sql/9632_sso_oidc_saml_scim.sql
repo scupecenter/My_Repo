@@ -1320,3 +1320,92 @@ BEGIN
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_definer';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_app';
 END $$;
+
+-- 9632 (activation card 16, sessions/trusted devices): the caller's own known (trusted) devices become
+-- visible and revocable from the profile screen, and two session limits join ops.limits so a System Admin
+-- sets them from Settings with no server environment and no code after entry:
+--   session.max_concurrent (0 = unlimited, the previous behaviour) enforced at session creation, and
+--   session.trusted_device_days (0 = a known device never expires, the previous behaviour) enforced in
+--   auth_device_check. Revoking a known device deletes its row, so the next sign-in from that browser
+--   is challenged again exactly like a new device. Own rows only: every door checks app_actor().
+SELECT set_config('app.region_ids', '*', true);
+
+DO $$
+DECLARE d text; anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
+  entry text := E'jsonb_build_object(''key'', ''session.max_concurrent'', ''group'', ''security'', ''unit'', ''sessions'', ''default'', 0, ''min'', 0, ''max'', 50),\n    jsonb_build_object(''key'', ''session.trusted_device_days'', ''group'', ''security'', ''unit'', ''days'', ''default'', 0, ''min'', 0, ''max'', 365),\n    ';
+BEGIN
+  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
+  IF position('session.max_concurrent' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): session.idle_hours anchor not found'; END IF;
+  EXECUTE replace(d, anchor, entry || anchor);
+END $$;
+
+-- Trusted-device expiry inside the existing sign-in door, patched in place on its stored text.
+DO $$
+DECLARE d text;
+  anchor text := 'UPDATE public.auth_known_device SET last_seen = now() WHERE user_id = p_user AND device_hash = p_device;';
+  patched text := 'UPDATE public.auth_known_device SET last_seen = now() WHERE user_id = p_user AND device_hash = p_device'
+    || ' AND (public.ops_limit(''session.trusted_device_days'') = 0'
+    || ' OR last_seen > now() - make_interval(days => public.ops_limit(''session.trusted_device_days'')));';
+BEGIN
+  d := pg_get_functiondef('public.auth_device_check(uuid,text,boolean)'::regprocedure);
+  IF position('session.trusted_device_days' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'auth_device_check(): known-device update anchor not found'; END IF;
+  EXECUTE replace(d, anchor, patched);
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_devices() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); days int := public.ops_limit('session.trusted_device_days');
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'device_id', k.device_hash, 'first_seen_at', k.first_seen, 'last_seen_at', k.last_seen,
+      'ip', host(k.ip), 'expires_at', CASE WHEN days > 0 THEN k.last_seen + make_interval(days => days) END,
+      'expired', days > 0 AND k.last_seen <= now() - make_interval(days => days))
+      ORDER BY k.last_seen DESC)
+    FROM public.auth_known_device k WHERE k.user_id = a), '[]'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_device_revoke(p_device text) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); n int;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_device IS NULL OR p_device !~ '^[0-9a-f]{64}$' THEN RETURN 0; END IF;
+  DELETE FROM public.auth_known_device WHERE user_id = a AND device_hash = p_device;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.log_audit_write('trusted_device_revoked', 'user', a::text, NULL,
+      jsonb_build_object('device', left(p_device, 12)), 'self');
+  END IF;
+  RETURN n;
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_devices_revoke_all() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); n int;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  DELETE FROM public.auth_known_device WHERE user_id = a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.log_audit_write('trusted_device_revoked', 'user', a::text, NULL,
+      jsonb_build_object('count', n), 'self');
+  END IF;
+  RETURN n;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['my_trusted_devices()', 'my_trusted_device_revoke(text)', 'my_trusted_devices_revoke_all()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION my_trusted_devices(), my_trusted_device_revoke(text),
+      my_trusted_devices_revoke_all() TO pmis_app;
+  END IF;
+END $$;
