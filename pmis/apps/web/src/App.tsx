@@ -153,7 +153,7 @@ export function SettingsAlias() {
 
 /** Dismantle is a Site Hub sub-menu (project execution, like CW), not an independent register: its old register address opens the Hub with the Dismantle
  * scope on. A record link (`?record=`) still opens that record page, so existing links and relations keep working. */
-export function DismantleRedirect() {
+function DismantleRedirect() {
   const { search } = useLocation();
   const record = new URLSearchParams(search).get('record');
   // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.

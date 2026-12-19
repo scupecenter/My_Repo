@@ -9,15 +9,15 @@ export const SITE_MASTER_NAV: { key: string; en: string; ar: string }[] = [
   { key: "cw", en: "CW", ar: "الأعمال المدنية" },
   { key: "te", en: "TE", ar: "التركيبات" },
   { key: "hoto", en: "HOTO", ar: "التسليم والإغلاق" },
-  { key: "dismantle", en: "Dismantle", ar: "الفك" },
   { key: "om", en: "O&M", ar: "التشغيل والصيانة" },
+  { key: "dismantle", en: "Dismantle", ar: "الفك" },
 ];
 
 /** The section key of the Master menu. It is the parent entry "Site Master" (the default view of /sites), not one of the sub-menus. */
 export const SITE_MASTER_MASTER = 'master';
 
 /**
- * The seven sub-menus shown under the Site Master entry and as the Site Hub scopes, in menu order: Design & Acquisition, SOW, CW, TE, HOTO, Dismantle and O&M.
+ * The seven sub-menus shown under the Site Master entry and as the Site Hub scopes, in menu order: Design & Acquisition, SOW, CW, TE, HOTO, O&M and Dismantle seventh and last.
  * Dismantle is project execution work inside the Site Hub, like CW: it has no independent register entry outside the Hub. Its columns and values come from the
  * same Site Master sections/rows endpoints as the other sub-menus, so a reader (the PMO included) sees only the values their grants allow: a register-owned
  * Dismantle value stays hidden without view on the dismantle module (site-master.service registerVisibility).
@@ -28,9 +28,11 @@ export const SITE_MASTER_SUBMENUS = SITE_MASTER_NAV.filter((m) => m.key !== SITE
 export type SiteHubName = { key: string; en: string; ar: string };
 
 /**
- * The names an admin may set in Settings > Screens > Interface (`ui.features` section `site_hub`, key `names`): the Site Hub itself (`hub`) and its seven
- * sub-menus, in menu order, each in the same {key, en, ar} format as the menus above. These defaults are the names shown until an admin saves others;
- * the keys never change, so routes, scopes and saved views keep working whatever the names are.
+ * The names an admin may set in Settings > Screens > Interface (`ui.features` section `site_hub`, key `names`): the Site Hub itself (`hub`, never
+ * deletable) and its sub-menus, in menu order, each in the same {key, en, ar} format as the menus above. An admin may rename any of them (1 to 60
+ * characters, unique in each language), delete a sub-menu row (its entry leaves the sidebar and the Hub scopes; its data and direct route stay) and
+ * add a custom sub-menu row (a new key, opening the Hub). These defaults are the names shown until an admin saves others; a built-in key never
+ * changes, so routes, scopes and saved views keep working whatever the names are.
  */
 export const SITE_HUB_NAMES: SiteHubName[] = [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, ...SITE_MASTER_SUBMENUS];
 
@@ -39,4 +41,18 @@ export function siteHubName(names: readonly SiteHubName[] | undefined, key: stri
   const saved = names?.find((n) => n.key === key);
   const dflt = SITE_HUB_NAMES.find((n) => n.key === key);
   return (ar ? saved?.ar?.trim() || dflt?.ar : saved?.en?.trim() || dflt?.en) ?? key;
+}
+
+/**
+ * The sub-menus actually shown, in saved order: the saved name rows (built-in and admin-added, minus the Hub itself and minus any row the admin
+ * deleted), or the seven defaults when nothing is saved. A custom row has no Site Master section of its own: it opens the Hub.
+ */
+export function siteHubSubmenus(names: readonly SiteHubName[] | undefined): SiteHubName[] {
+  if (!names?.length) return [...SITE_MASTER_SUBMENUS];
+  return names.filter((n) => n.key !== 'hub');
+}
+
+/** True for one of the seven built-in sub-menu keys (each has its own Site Master section); false for an admin-added custom row. */
+export function isSiteHubBuiltin(key: string): boolean {
+  return SITE_MASTER_SUBMENUS.some((m) => m.key === key);
 }

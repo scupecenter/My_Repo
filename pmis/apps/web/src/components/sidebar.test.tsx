@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { db, save } from '@/mocks/db';
 
 /** The seven sub-menus under "Site Master", Dismantle included (project execution in the Site Hub): the Master section is the parent entry, not a sub-menu. */
-const SUBMENU_KEYS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'] as const;
+const SUBMENU_KEYS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle'] as const; // Dismantle seventh and last
 const SUBMENU_TESTIDS = SUBMENU_KEYS.map((k) => `nav-site-master-${k}`);
 
 const app = (route = '/my-work', locale: 'en' | 'ar' = 'en') =>
@@ -262,7 +262,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-site-master-master')).not.toBeInTheDocument();
     const menus = screen.getByTestId('nav-site-master-menus');
     expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
-    expect([...menus.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Design & Acquisition', 'SOW', 'CW', 'TE', 'HOTO', 'Dismantle', 'O&M']);
+    expect([...menus.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Design & Acquisition', 'SOW', 'CW', 'TE', 'HOTO', 'O&M', 'Dismantle']);
     expect(screen.getByTestId('nav-site-master-dismantle')).toHaveAttribute('href', '/sites?section=dismantle');
     expect(SUBMENU_KEYS).toHaveLength(7);
     expect([...menus.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(SUBMENU_KEYS.map((k) => `/sites?section=${k}`));

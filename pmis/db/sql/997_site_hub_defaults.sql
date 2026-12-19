@@ -1,7 +1,8 @@
 -- 0997_site_hub_defaults: the Site Hub (one table of full site data with a scope filter). One additive change: the section "site_hub" of the guarded ui.features setting
 --   (Settings > Screens > Interface): `pinned` is the number of pinned columns (0 to 6, default 2), `scopes` the order of the scope filter (keys of the Site Master menus), `default_scopes` the scopes on when
---   nobody chose (empty = all), `hidden_cols` the Master column numbers hidden in the Hub, `names` the display names of the Hub (`hub`) and its seven sub-menus, each a {key, en, ar} row in the
---   owner format of apps/web/src/lib/siteMasterMenus.ts (keys fixed: hub, design_acq, sow, cw, te, hoto, dismantle, om; en/ar 1 to 80 characters). Presentation only:
+--   nobody chose (empty = all), `hidden_cols` the Master column numbers hidden in the Hub, `names` the display names of the Hub (`hub`, never deletable) and its sub-menus, each a {key, en, ar} row in the
+--   owner format of apps/web/src/lib/siteMasterMenus.ts (built-in keys hub, design_acq, sow, cw, te, hoto, om, dismantle seventh and last; an admin may
+--   rename any row, delete a sub-menu row and add a custom row with a new key, at most 20 rows; en/ar 1 to 60 characters, unique in each language). Presentation only:
 --   no table and no permission change. Patched IN PLACE and idempotently.
 --   Presentation only: no table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and
 --   idempotently, so every section added by other migrations stays.
@@ -13,7 +14,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"site_hub": {"pinned": 2, "scopes": [], "default_scopes": [], "hidden_cols": [], "names": [{"key": "hub", "en": "Site Hub", "ar": "مركز المواقع"}, {"key": "design_acq", "en": "Design & Acquisition", "ar": "التصميم والاستحواذ"}, {"key": "sow", "en": "SOW", "ar": "نطاق العمل"}, {"key": "cw", "en": "CW", "ar": "الأعمال المدنية"}, {"key": "te", "en": "TE", "ar": "التركيبات"}, {"key": "hoto", "en": "HOTO", "ar": "التسليم والإغلاق"}, {"key": "dismantle", "en": "Dismantle", "ar": "الفك"}, {"key": "om", "en": "O&M", "ar": "التشغيل والصيانة"}]}, ';
+  seed_add text := '"site_hub": {"pinned": 2, "scopes": [], "default_scopes": [], "hidden_cols": [], "names": [{"key": "hub", "en": "Site Hub", "ar": "مركز المواقع"}, {"key": "design_acq", "en": "Design & Acquisition", "ar": "التصميم والاستحواذ"}, {"key": "sow", "en": "SOW", "ar": "نطاق العمل"}, {"key": "cw", "en": "CW", "ar": "الأعمال المدنية"}, {"key": "te", "en": "TE", "ar": "التركيبات"}, {"key": "hoto", "en": "HOTO", "ar": "التسليم والإغلاق"}, {"key": "om", "en": "O&M", "ar": "التشغيل والصيانة"}, {"key": "dismantle", "en": "Dismantle", "ar": "الفك"}]}, ';
   list_marker text := '''panel'', ''data_hub''';
   list_add text := '''panel'', ''data_hub'', ''site_hub''';
   block_marker text := '  s := p_sections -> ''panel'';';
@@ -62,16 +63,19 @@ DECLARE
       IF s -> 'names' IS NOT NULL THEN
         IF jsonb_typeof(s -> 'names') <> 'array' THEN
           errs := errs || public.reg_err_item('/sections/site_hub/names', 'invalid', 'A list of {key, en, ar} names.');
-        ELSIF jsonb_array_length(s -> 'names') > 8 THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/names', 'out_of_range', 'At most 8 names: the Hub and its seven sub-menus.');
-        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'names') e
+        ELSIF jsonb_array_length(s -> 'names') > 20 THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/names', 'out_of_range', 'At most 20 names: the Hub, its seven sub-menus and admin-added rows.');
+        ELSIF (SELECT count(*) FROM jsonb_array_elements(s -> 'names') e WHERE e ->> 'key' = 'hub') <> 1
+           OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'names') e
                       WHERE jsonb_typeof(e) <> 'object'
-                         OR (e ->> 'key') NOT IN ('hub', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om')
+                         OR (e ->> 'key') !~ '^[a-z][a-z0-9_]{0,40}$'
                          OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(e) = 'object' THEN e ELSE '{}'::jsonb END) k WHERE k NOT IN ('key', 'en', 'ar'))
-                         OR jsonb_typeof(e -> 'en') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'en')) NOT BETWEEN 1 AND 80
-                         OR jsonb_typeof(e -> 'ar') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'ar')) NOT BETWEEN 1 AND 80
-                         OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE d ->> 'key' = e ->> 'key') > 1) THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/names', 'invalid', 'Names are {key, en, ar} rows: a fixed Hub or sub-menu key once, en and ar 1 to 80 characters.');
+                         OR jsonb_typeof(e -> 'en') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'en')) NOT BETWEEN 1 AND 60
+                         OR jsonb_typeof(e -> 'ar') IS DISTINCT FROM 'string' OR char_length(btrim(e ->> 'ar')) NOT BETWEEN 1 AND 60
+                         OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE d ->> 'key' = e ->> 'key') > 1
+                         OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE lower(regexp_replace(btrim(d ->> 'en'), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(e ->> 'en'), '\s+', ' ', 'g'))) > 1
+                         OR (SELECT count(*) FROM jsonb_array_elements(s -> 'names') d WHERE lower(regexp_replace(btrim(d ->> 'ar'), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(e ->> 'ar'), '\s+', ' ', 'g'))) > 1) THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/names', 'invalid', 'Names are {key, en, ar} rows: the Hub row once and never deleted, every key once, en and ar 1 to 60 characters and unique in each language.');
         END IF;
       END IF;
     END IF;

@@ -61,7 +61,7 @@ const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true,
 const FREG_SEED = { keys: [] as string[] };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
-const HUB2_SEED = { pinned: 2, scopes: [], default_scopes: [], hidden_cols: [], names: [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, { key: 'design_acq', en: 'Design & Acquisition', ar: 'التصميم والاستحواذ' }, { key: 'sow', en: 'SOW', ar: 'نطاق العمل' }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'te', en: 'TE', ar: 'التركيبات' }, { key: 'hoto', en: 'HOTO', ar: 'التسليم والإغلاق' }, { key: 'dismantle', en: 'Dismantle', ar: 'الفك' }, { key: 'om', en: 'O&M', ar: 'التشغيل والصيانة' }] };
+const HUB2_SEED = { pinned: 2, scopes: [], default_scopes: [], hidden_cols: [], names: [{ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }, { key: 'design_acq', en: 'Design & Acquisition', ar: 'التصميم والاستحواذ' }, { key: 'sow', en: 'SOW', ar: 'نطاق العمل' }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'te', en: 'TE', ar: 'التركيبات' }, { key: 'hoto', en: 'HOTO', ar: 'التسليم والإغلاق' }, { key: 'om', en: 'O&M', ar: 'التشغيل والصيانة' }, { key: 'dismantle', en: 'Dismantle', ar: 'الفك' }] };
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const VIEW_SEED = { enabled: true };
@@ -245,9 +245,20 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['Bad Key'], hidden_cols: ['x'], names: [{ key: 'bad', en: '', ar: 'x', extra: 1 }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'cw', en: 'CW2', ar: 'x' }], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/site_hub/pinned:out_of_range', '/sections/site_hub/scopes:invalid', '/sections/site_hub/hidden_cols:invalid', '/sections/site_hub/names:invalid', '/sections/site_hub/extra:unknown_key']));
-    const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }] } }, reason: 'Hub' }, etag(cur));
+    // a deleted sub-menu row and an admin-added custom row are accepted; the Hub row stays
+    const ok = await put(admin, { sections: { site_hub: { pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] } }, reason: 'Hub' }, etag(cur));
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }] });
+    expect(ok.body.sections.site_hub).toEqual({ pinned: 3, scopes: ['cw', 'te'], default_scopes: ['cw'], hidden_cols: [12, 13], names: [{ key: 'hub', en: 'Sites Centre', ar: 'مركز مواقعنا' }, { key: 'cw', en: 'Civil', ar: 'مدني' }, { key: 'custom_1', en: 'Custom 1', ar: 'مخصص 1' }] });
+    // no Hub row, a duplicate name in one language, and a name over 60 characters are each refused
+    for (const names of [
+      [{ key: 'cw', en: 'Civil', ar: 'مدني' }],
+      [{ key: 'hub', en: 'Civil', ar: 'مركز' }, { key: 'cw', en: ' civil ', ar: 'مدني' }],
+      [{ key: 'hub', en: 'x'.repeat(61), ar: 'مركز' }],
+    ]) {
+      const refused = await put(admin, { sections: { site_hub: { names } }, reason: 'Bad names' }, etag(ok));
+      expect(refused.status).toBe(422);
+      expect(codes(refused)).toContain('/sections/site_hub/names:invalid');
+    }
     const back = await put(admin, { sections: { site_hub: HUB2_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });

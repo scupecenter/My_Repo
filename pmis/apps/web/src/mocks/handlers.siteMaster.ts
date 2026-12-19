@@ -25,7 +25,7 @@ const COLS: Col[] = [
 const MENUS = [
   ['master', 'Master', 'الماستر'], ['design_acq', 'Design & Acquisition', 'التصميم والاستحواذ'], ['sow', 'SOW', 'نطاق العمل'],
   ['cw', 'CW', 'الأعمال المدنية'], ['te', 'TE', 'التركيبات'], ['hoto', 'HOTO', 'التسليم والإغلاق'],
-  ['dismantle', 'Dismantle', 'الفك'], ['om', 'O&M', 'التشغيل والصيانة'],
+  ['om', 'O&M', 'التشغيل والصيانة'], ['dismantle', 'Dismantle', 'الفك'],
 ] as const;
 const IDENT = [1, 2, 3, 4];
 

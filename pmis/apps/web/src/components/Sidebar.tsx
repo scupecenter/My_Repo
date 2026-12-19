@@ -8,7 +8,7 @@ import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { loadPref, savePref } from '@/lib/localPref';
 import { headingIcon, headingName, keysOf, NO_PAGE_GROUPS, resolveLayout, type NavHead, type NavSub } from '@/lib/navLayout';
 import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
-import { SITE_MASTER_SUBMENUS, siteHubName } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_SUBMENUS, isSiteHubBuiltin, siteHubName, siteHubSubmenus } from '@/lib/siteMasterMenus';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
@@ -30,7 +30,7 @@ function siteSelection(pathname: string, search: string): { stream: string; view
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
 }
 
-/** The seven Site Master sub-menus under "Site Master" (the Master parent is the entry itself), Dismantle included as project execution work. Each opens `/sites?section=`; in the Site Hub the same keys are the scope filter. */
+/** The Site Master sub-menus under "Site Master" (the Master parent is the entry itself), Dismantle seventh and last as project execution work. The saved name rows decide which show and in what order: a deleted row leaves, an admin-added custom row opens the Hub. Each built-in opens `/sites?section=`; in the Site Hub the same keys are the scope filter. */
 function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
   const hubNames = useUiFeatures().site_hub?.names;
@@ -42,7 +42,7 @@ function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <div className="carbon-nav-submenu ms-6 ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
-      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, siteHubName(hubNames, m.key, i18n.language === 'ar')))}
+      {siteHubSubmenus(hubNames).map((m) => item(`nav-site-master-${m.key}`, isSiteHubBuiltin(m.key) ? `/sites?section=${m.key}` : `/sites?layout=hub&scope=${m.key}`, sel.section === m.key, siteHubName(hubNames, m.key, i18n.language === 'ar')))}
     </div>
   );
 }

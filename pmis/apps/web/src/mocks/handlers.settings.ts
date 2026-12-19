@@ -4977,13 +4977,16 @@ export const settingsHandlers = [
         }
         if (o.names !== undefined) {
           const v = o.names as { key?: unknown; en?: unknown; ar?: unknown }[];
-          const keys = ['hub', 'design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'];
+          const norm = (x: unknown) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
           const badName = (x: { key?: unknown; en?: unknown; ar?: unknown }) => !x || typeof x !== 'object' || Array.isArray(x)
-            || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || !keys.includes(x.key as string)
-            || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 80
-            || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 80;
-          if (!Array.isArray(v) || v.some(badName) || new Set(v.map((x) => x.key)).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
-          else if (v.length > 8) errs.push({ path: `${path}/names`, code: 'out_of_range' });
+            || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || typeof x.key !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x.key)
+            || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 60
+            || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 60;
+          if (!Array.isArray(v) || v.some(badName) || v.filter((x) => x.key === 'hub').length !== 1
+            || new Set(v.map((x) => x.key)).size !== v.length
+            || new Set(v.map((x) => norm(x.en))).size !== v.length
+            || new Set(v.map((x) => norm(x.ar))).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/names`, code: 'out_of_range' });
         }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

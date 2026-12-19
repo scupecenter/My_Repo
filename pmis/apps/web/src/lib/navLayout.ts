@@ -116,7 +116,7 @@ function addLibrary(out: NavHead[], nav: readonly NavItem[], used: Set<string>) 
   for (const k of keys) used.add(k);
 }
 
-export const otherHeading = (): NavHead => ({ id: OTHER_ID, name_en: en.navEdit.other, name_ar: ar.navEdit.other, icon: null, children: [] });
+const otherHeading = (): NavHead => ({ id: OTHER_ID, name_en: en.navEdit.other, name_ar: ar.navEdit.other, icon: null, children: [] });
 
 /** A main or a sub-heading by id. */
 function findHeading(l: Layout, id: string): NavHead | NavSub | undefined {

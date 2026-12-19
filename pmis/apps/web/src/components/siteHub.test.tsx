@@ -30,10 +30,18 @@ describe('Site Hub (0997)', () => {
     const onChange = vi.fn();
     renderApp(<SiteHubEditor value={{}} onChange={onChange} />);
     await u.click(screen.getByTestId('ui-site-hub-down-design_acq'));
-    expect(onChange).toHaveBeenLastCalledWith({ scopes: ['sow', 'design_acq', 'cw', 'te', 'hoto', 'dismantle', 'om'] });
+    expect(onChange).toHaveBeenLastCalledWith({ scopes: ['sow', 'design_acq', 'cw', 'te', 'hoto', 'om', 'dismantle'] });
     await u.type(screen.getByTestId('ui-site-hub-name-cw-en'), 'X');
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.arrayContaining([expect.objectContaining({ key: 'hub', en: 'Site Hub', ar: 'مركز المواقع' }), expect.objectContaining({ key: 'cw', en: 'CWX', ar: 'الأعمال المدنية' }), expect.objectContaining({ key: 'dismantle', en: 'Dismantle' })]) }));
+    // names are editable, deletable and addable from settings; the Hub row itself has no delete
+    expect(screen.queryByTestId('ui-site-hub-name-hub-delete')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('ui-site-hub-name-sow-delete'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.not.arrayContaining([expect.objectContaining({ key: 'sow' })]) }));
+    await u.click(screen.getByTestId('ui-site-hub-name-add'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.arrayContaining([expect.objectContaining({ key: 'custom_1', en: 'Custom 1' })]) }));
+    await u.click(screen.getByTestId('ui-site-hub-names-reset'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ names: expect.arrayContaining([expect.objectContaining({ key: 'dismantle', en: 'Dismantle' }), expect.objectContaining({ key: 'om', en: 'O&M' })]), scopes: [], default_scopes: [] }));
     await u.click(screen.getByTestId('ui-site-hub-default-cw'));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'], default_scopes: ['cw'] }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ scopes: ['design_acq', 'sow', 'cw', 'te', 'hoto', 'om', 'dismantle'], default_scopes: ['cw'] }));
   });
 });

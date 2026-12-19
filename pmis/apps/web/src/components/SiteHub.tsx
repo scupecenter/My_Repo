@@ -6,7 +6,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { fmtDate } from '@/lib/time';
-import { SITE_MASTER_SUBMENUS, siteHubName } from '@/lib/siteMasterMenus';
+import { isSiteHubBuiltin, siteHubName, siteHubSubmenus } from '@/lib/siteMasterMenus';
 import { SavedViews } from './SavedViews';
 import { StandardTable, type StdCol } from './StandardTable';
 import { UnifiedFilter } from './UnifiedFilter';
@@ -14,7 +14,7 @@ import { UnifiedFilter } from './UnifiedFilter';
 type HubRow = { site_id: string; site_code: string; values: Record<string, string | null> };
 
 /**
- * The Site Hub: ONE table of full site data. The scope filter (multi-select of the Site Master menus: Design & Acquisition, SOW, CW, TE, HOTO, Dismantle, O&M) decides
+ * The Site Hub: ONE table of full site data. The scope filter (multi-select of the Site Master menus: Design & Acquisition, SOW, CW, TE, HOTO, O&M, Dismantle seventh and last, plus any admin-added custom row) decides
  * which columns show, in the order the scopes were chosen (an admin sets the default order and the default scopes in Settings > Screens > Interface); with no
  * scope chosen every column of the Master shows. The old sub-menu routes (`/sites?section=cw`) keep working and `scope=cw` here is the same menu as a preset.
  * It is built on StandardTable (column menu, group by, summary, export, saved views) and the + Filter tree, over the same rows endpoint as the menus
@@ -28,7 +28,7 @@ export function SiteHub() {
   const hub = useUiFeatures().site_hub;
   const sections = useSiteMasterSections();
   const menus = sections.data?.items ?? [];
-  const scopeKeys = SITE_MASTER_SUBMENUS.map((m) => m.key);
+  const scopeKeys = siteHubSubmenus(hub?.names).map((m) => m.key);
   // Settings order first, then any scope the setting does not name
   const ordered = useMemo(() => {
     const first = (hub?.scopes ?? []).filter((k) => scopeKeys.includes(k));
@@ -53,7 +53,7 @@ export function SiteHub() {
     const out: NonNullable<typeof master>['columns'] = [];
     const add = (cs: NonNullable<typeof master>['columns']) => { for (const c of cs) if (!seen.has(c.ord) && !hidden.has(c.ord)) { seen.add(c.ord); out.push(c); } };
     if (!chosen.length) add(master?.columns ?? []);
-    else for (const k of chosen) add(menus.find((m) => m.key === k)?.columns ?? []);
+    else for (const k of chosen) add(isSiteHubBuiltin(k) ? (menus.find((m) => m.key === k)?.columns ?? []) : (master?.columns ?? [])); // a custom row has no section: it shows every Master column
     return out;
   }, [menus, master, chosenKey, hiddenKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols: StdCol<HubRow>[] = columns.map((c, i) => {
