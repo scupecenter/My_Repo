@@ -119,12 +119,3 @@ export function verifySvcAssertion(macMaterial: Buffer, token: string, now = Dat
   } catch { return null; }
 }
 
-// Compatibility aliases for the grant-protocol names; new code uses the svc names above.
-export type OAuthSettings = SvcSettings;
-export const OAUTH_DEFAULTS = SVC_DEFAULTS;
-export const normalizeOAuthSettings = normalizeSvcSettings;
-export const authorizeVerifiedClient = checkVerifiedSvcClient;
-export const authorizeClient = checkSvcClient;
-export type AccessTokenClaims = SvcAssertionClaims;
-export const issueAccessToken = issueSvcAssertion;
-export const verifyAccessToken = verifySvcAssertion;
