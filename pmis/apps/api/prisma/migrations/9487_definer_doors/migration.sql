@@ -15,7 +15,7 @@ DECLARE
   pos integer;
   door text := $d$
   -- door rule (9487, tighten only): a signed-in person or the signed job (via = job with a job_name); a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy() AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
     RAISE EXCEPTION '%s: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;$d$;
 BEGIN

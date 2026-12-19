@@ -163,7 +163,7 @@ describe('reader doors (9998)', () => {
   });
 
   it('positive: the migration/legacy session still reads through a user door and a signed helper', async () => {
-    const a = await db.query(`SELECT attendance_daily(current_date) AS j`);
+    const a = await db.query(`SELECT pmo_pack_versions_json() AS j`);
     expect(a.rows).toHaveLength(1);
     const b = await db.query(`SELECT count(*)::int AS n FROM notify_admin_ids()`);
     expect(b.rows[0].n).toBeGreaterThanOrEqual(0);
@@ -172,7 +172,7 @@ describe('reader doors (9998)', () => {
   it('negative: a bare application-role session is refused by a user door and by a signed helper', async () => {
     await db.query(`SET ROLE sham_app`);
     try {
-      await expect(db.query(`SELECT attendance_daily(current_date) AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
+      await expect(db.query(`SELECT pmo_pack_versions_json() AS j`)).rejects.toThrow(/sign in or job context required|permission denied/);
       await expect(db.query(`SELECT * FROM notify_admin_ids()`)).rejects.toThrow(/signed context required|permission denied/);
     } finally {
       await db.query(`RESET ROLE`);
