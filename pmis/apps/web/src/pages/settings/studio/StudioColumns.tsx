@@ -11,13 +11,12 @@ import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
-import { StudioCard } from './StudioForms';
 import { Select } from '@/components/Select';
-import { ChooserSelect } from '@/components/ui/ChooserSelect';
+import { StudioCard } from './StudioCard';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
-export const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
+const COLUMN_TYPE_LIST: ColumnType[] = ['text', 'number', 'date', 'list', 'yes_no'];
 
 /** The column as people name it: the letter and the name of the language in use. */
 export const colName = (c: Pick<ColumnAdmin, 'name_en' | 'name_ar' | 'header'>, ar: boolean) => (ar && c.name_ar ? c.name_ar : c.name_en ?? c.header);
@@ -226,7 +225,8 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
         )}
         {type === 'list' && (
           <label className={lbl}>{t('studio.columns.new_list')}
-            <ChooserSelect testid="studio-col-list-select" label={t('studio.columns.new_list')} value={list} onChange={(x) => { setList(x); reset(); }} placeholder={t('studio.columns.new_list')} noneLabel={t('studio.columns.pick_list')} options={lists.map((l) => ({ id: l.code, label: `${nm(l)} (${l.code})` }))} /></label>
+            <Select className={field} data-testid="studio-col-list-select" value={list} onChange={(e) => { setList(e.target.value); reset(); }}>
+              <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</Select></label>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
