@@ -211,6 +211,7 @@ export interface SsoSettings {
   redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; saml_slo?: string } | null;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  is_set: boolean;
   version: number;
   can_edit: boolean;
 }
@@ -287,16 +288,16 @@ export interface SsoTestResult {
   provisioned_users?: number;
   provisioned_groups?: number;
   secret_expired?: boolean;
+  client_secret_valid?: boolean;
   checked_at?: string;
 }
 export interface SsoPublic {
   oidc_enabled: boolean;
   saml_enabled: boolean;
   ldap_enabled: boolean;
-  saml_available: boolean;
   saml_login_url: string | null;
-  saml_button_text_en: string;
-  saml_button_text_ar: string;
+  saml_button_text_en: string | null;
+  saml_button_text_ar: string | null;
   oidc_login_url: string | null;
   ldap_login_url: string | null;
 }

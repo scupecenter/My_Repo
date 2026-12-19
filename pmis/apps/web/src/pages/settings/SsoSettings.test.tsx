@@ -22,7 +22,7 @@ describe('SSO settings', () => {
       ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
       ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
       oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', saml_idp_slo_url: '',
-      version: 1, updated_at: null, updated_by: null });
+      is_set: false, version: 1, updated_at: null, updated_by: null });
   });
 
   it('a System Admin turns OIDC on with tenant, client id and a secret; the state shows it and the secret is never returned', async () => {
@@ -63,6 +63,29 @@ describe('SSO settings', () => {
     expect(screen.getByTestId('sso-oidc-issuer')).toBeInTheDocument();
     expect(screen.getByTestId('sso-ldap-ca')).toBeInTheDocument();
     expect(screen.getByTestId('sso-saml-logout')).toBeInTheDocument();
+  });
+
+  it('the whole configuration can be deleted from the screen and nothing revives', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
+    await screen.findByTestId('page-sso-settings');
+    expect(screen.queryByTestId('sso-delete')).not.toBeInTheDocument();
+    await u.type(screen.getByTestId('sso-tenant'), '11111111-1111-1111-1111-111111111111');
+    await u.click(screen.getByTestId('sso-save'));
+    await screen.findByTestId('sso-dialog');
+    await u.type(screen.getByTestId('sso-dialog-reason'), 'save before delete');
+    await u.click(screen.getByTestId('sso-dialog-submit'));
+    await screen.findByTestId('toast');
+    await u.click(await screen.findByTestId('sso-delete'));
+    await screen.findByTestId('sso-delete-dialog');
+    await u.type(screen.getByTestId('sso-delete-dialog-reason'), 'delete whole configuration');
+    await u.click(screen.getByTestId('sso-delete-dialog-submit'));
+    const st = await api.get<{ is_set: boolean; tenant_id: string; enabled: boolean }>('/settings/sso');
+    expect(st.is_set).toBe(false);
+    expect(st.tenant_id).toBe('');
+    expect(st.enabled).toBe(false);
   });
 
   it('is listed under the Security tab for a System Admin', async () => {

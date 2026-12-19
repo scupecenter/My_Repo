@@ -25,6 +25,7 @@ export const sso: {
   ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
   ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
   ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
+  is_set: boolean;
   version: number; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
 } = {
@@ -43,8 +44,11 @@ export const sso: {
   ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
   ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
   ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
+  is_set: false,
   version: 1, updated_at: null, updated_by: null,
 };
+/** The off-by-default SSO preset the delete returns to (nothing deleted revives). */
+const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -3587,7 +3591,7 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
-  http.get(`${B}/settings/sso/public`, () => HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: sso.enabled && sso.saml_enabled, saml_available: true, saml_login_url: sso.enabled && sso.saml_enabled ? `${B}/auth/sso/saml/login` : null, saml_button_text_en: sso.saml_button_text_en, saml_button_text_ar: sso.saml_button_text_ar, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/login` : null })),
+  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/login` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/login` : null }); }),
   http.post(`${B}/auth/sso/ldap/login`, () => (sso.enabled && sso.ldap_enabled
     ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
     : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
@@ -3658,9 +3662,23 @@ export const settingsHandlers = [
       saml_idp_slo_url: ((b as Record<string, unknown>).saml_idp_slo_url as string ?? sso.saml_idp_slo_url).trim(),
       oidc_issuer_url: ((b as Record<string, unknown>).oidc_issuer_url as string ?? sso.oidc_issuer_url).trim(),
       ldap_ca_certificate_set: (b as Record<string, unknown>).clear_ldap_ca_certificate ? false : sso.ldap_ca_certificate_set || !!((b as Record<string, unknown>).ldap_ca_certificate as string)?.trim(),
+      is_set: true,
       version: sso.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
     });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    const reason = (b.reason ?? new URL(request.url).searchParams.get('reason') ?? '').trim();
+    if (reason.length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (!sso.is_set) return problem(409, 'invalid_transition', 'The SSO settings are not saved, so there is nothing to delete.');
+    Object.assign(sso, JSON.parse(JSON.stringify(SSO_DEFAULTS)) as typeof sso, { is_set: false, version: 0, updated_at: null, updated_by: null });
     const j = ssoView();
     return HttpResponse.json(j, tag(j.version));
   }),
@@ -3668,8 +3686,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ provider?: unknown }>(request);
     if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim' && b.provider !== 'ldap') return fields({ path: '/provider', code: 'invalid' });
-    const ok = b.provider === 'oidc' ? !!(sso.tenant_id || sso.oidc_issuer_url) && !!sso.oidc_client_id && sso.client_secret_set : b.provider === 'ldap' ? !!sso.ldap_url : false;
-    return HttpResponse.json({ provider: b.provider, ok, detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
+    const ok = b.provider === 'oidc' ? !!(sso.tenant_id || sso.oidc_issuer_url) && !!sso.oidc_client_id && sso.client_secret_set
+      : b.provider === 'ldap' ? !!sso.ldap_url
+      : b.provider === 'saml' ? !!sso.saml_idp_sso_url && !!sso.saml_idp_entity_id && sso.saml_idp_cert_set
+      : false;
+    return HttpResponse.json({ provider: b.provider, ok, ...(b.provider === 'oidc' ? { client_secret_valid: ok } : {}), detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {

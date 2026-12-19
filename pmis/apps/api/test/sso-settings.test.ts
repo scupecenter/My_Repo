@@ -356,16 +356,18 @@ describe('SSO settings (9632)', () => {
 
   it('the test verifies saved data before activation, and the settings read is admin-only', async () => {
     const { api } = await adminApi(app, db);
-    // SCIM off with a stored token: the token itself is verified, the endpoint probe waits for activation.
+    // SCIM off with a stored token: the whole check (token + endpoint counts) passes before
+    // activation, like the other carriers; the inbound doors themselves stay shut while off.
     const off = await api.call('put', '/settings/integrations/external/scim', {
       enabled: false, config: { issuer: 'test-idp' }, secret: SECRET, reason: 'scim test before activation',
     });
     expect(off.status).toBe(200);
     const tested = await api.call('post', '/settings/sso/test-connection', { provider: 'scim' });
     expect(tested.status).toBe(200);
-    expect(tested.body.ok).toBe(false);
-    expect(tested.body.code).toBe('scim_disabled');
-    expect(tested.body.checks).toEqual({ enabled: false, has_secret: true, token_valid: true, endpoint_ok: false });
+    expect(tested.body.ok).toBe(true);
+    expect(tested.body.code).toBe('ok');
+    expect(tested.body.checks).toEqual({ enabled: false, has_secret: true, token_valid: true, endpoint_ok: true });
+    expect(tested.body.detail).toContain('still off');
     expect(JSON.stringify(tested.body)).not.toContain(SECRET);
     // Restore SCIM on for any later suite sharing this database.
     const on = await api.call('put', '/settings/integrations/external/scim', {
@@ -387,5 +389,58 @@ describe('SSO settings (9632)', () => {
       expect(r.relrowsecurity).toBe(true);
       expect(r.relforcerowsecurity).toBe(true);
     }
+  });
+
+  it('the public door names nothing of a carrier that is off (9632)', async () => {
+    const { api } = await adminApi(app, db);
+    const got = await api.call('get', '/settings/sso');
+    const off = await api.call('put', '/settings/sso', {
+      ...writable(got.body), enabled: false, oidc_enabled: false, saml_enabled: false, ldap_enabled: false,
+      saml_button_text_en: 'Custom SAML button', reason: 'public door leak test',
+    }, { 'If-Match': `"${got.body.version}"` });
+    expect(off.status).toBe(200);
+    const pub = await request(app.getHttpServer()).get(`${API}/settings/sso/public`);
+    expect(pub.status).toBe(200);
+    expect(pub.body.oidc_enabled).toBe(false);
+    expect(pub.body.saml_enabled).toBe(false);
+    expect(pub.body.ldap_enabled).toBe(false);
+    expect(pub.body).not.toHaveProperty('saml_available');
+    expect(pub.body.saml_login_url).toBeNull();
+    expect(pub.body.saml_button_text_en).toBeNull();
+    expect(pub.body.saml_button_text_ar).toBeNull();
+    expect(JSON.stringify(pub.body)).not.toContain('Custom SAML button');
+  });
+
+  it('DELETE removes the whole configuration, nothing revives, and a second delete is refused (9632)', async () => {
+    const { api } = await adminApi(app, db);
+    const got = await api.call('get', '/settings/sso');
+    expect(got.body.is_set).toBe(true);
+    const noReason = await api.call('delete', '/settings/sso', { reason: '' },
+      { 'If-Match': `"${got.body.version}"` });
+    expect(noReason.status).toBe(422);
+    const deleted = await api.call('delete', '/settings/sso', { reason: 'delete whole sso configuration' },
+      { 'If-Match': `"${got.body.version}"` });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.is_set).toBe(false);
+    expect(deleted.body.version).toBe(0);
+    expect(deleted.body.enabled).toBe(false);
+    expect(deleted.body.oidc_enabled).toBe(false);
+    expect(deleted.body.saml_enabled).toBe(false);
+    expect(deleted.body.ldap_enabled).toBe(false);
+    expect(deleted.body.tenant_id).toBe('');
+    expect(deleted.body.client_secret_set).toBe(false);
+    expect(deleted.body.saml_idp_cert_set).toBe(false);
+    expect(deleted.body.ldap_bind_password_set).toBe(false);
+    const again = await api.call('get', '/settings/sso');
+    expect(again.body.is_set).toBe(false);
+    expect(again.body.client_secret_set).toBe(false);
+    const row = await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'security.m365_sso'");
+    expect(row.rows[0].n).toBe(0);
+    const audit = await db.query(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action = 'sso_settings_delete'");
+    expect(audit.rows[0].n).toBeGreaterThan(0);
+    const second = await api.call('delete', '/settings/sso', { reason: 'delete again' },
+      { 'If-Match': `"${again.body.version}"` });
+    expect(second.status).toBe(409);
   });
 });

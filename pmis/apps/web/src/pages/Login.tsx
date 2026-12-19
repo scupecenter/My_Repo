@@ -119,7 +119,7 @@ export function Login() {
       {ssoPublic?.saml_enabled && ssoPublic.saml_login_url && (
         <div className="card auth-card auth-enter mt-4 p-6 sm:p-8" data-testid="saml-login">
           <a className="btn w-full gap-2" data-testid="saml-login-button" href={ssoPublic.saml_login_url}>
-            <LogIn size={16} aria-hidden />{arLang ? ssoPublic.saml_button_text_ar : ssoPublic.saml_button_text_en}
+            <LogIn size={16} aria-hidden />{(arLang ? ssoPublic.saml_button_text_ar : ssoPublic.saml_button_text_en) ?? t('login.saml')}
           </a>
         </div>
       )}

@@ -1,7 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
+import { useDeleteSsoSettings, useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
 import type { SsoTestResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -46,9 +46,10 @@ const NAMEID_FORMATS = [
 export function SsoSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection();
+  const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection(), del = useDeleteSsoSettings();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [results, setResults] = useState<Partial<Record<'oidc' | 'saml' | 'scim' | 'ldap', SsoTestResult>>>({});
   if (!q.data) return <QueryFallback queries={[q]} testid="sso-loading" />;
   const cur = q.data;
@@ -542,12 +543,28 @@ export function SsoSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="sso-readonly">{t('sso.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="sso-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-accent" data-testid="sso-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            {cur.is_set && (
+              <button className="btn" data-testid="sso-delete" disabled={del.isPending} onClick={() => setDeleteOpen(true)}>{t('sso.delete')}</button>
+            )}
+          </div>
+        )}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('sso.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="sso-dialog" title={t('sso.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => save(reason)}>
           <p className="text-sm text-mute" data-testid="sso-confirm">{t('sso.confirm')}</p>
+        </FormDialog>
+      )}
+      {deleteOpen && (
+        <FormDialog open onClose={() => setDeleteOpen(false)} testid="sso-delete-dialog" title={t('sso.delete')} busy={del.isPending}
+          error={del.isError ? errText(del.error, t) : null}
+          onSubmit={(reason) => del.mutate({ version: cur.version, reason }, {
+            onSuccess: () => { toast(t('settings.audited')); setDeleteOpen(false); setDraft(null); setResults({}); },
+          })}>
+          <p className="text-sm text-mute" data-testid="sso-delete-confirm">{t('sso.delete_confirm')}</p>
         </FormDialog>
       )}
     </section>

@@ -106,11 +106,26 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   membership and audits `groups_overage` instead of guessing.
 - Client-secret expiry date: recorded beside the write-only secret; the
   test connection refuses an expired secret and names the date otherwise.
-- SCIM test/verify (the #3895 door): the SCIM test checks configuration,
-  decrypts and validates the stored token server-side (never returned) and
-  probes the real SCIM user/group list doors, answering structured checks,
-  provisioned counts and `checked_at`. Every test result (all carriers) is
-  recorded in the audit log (`sso_test_connection`).
+- Test before activation, every carrier on the saved data: the OIDC test
+  loads discovery and JWKS and presents the stored client secret to the
+  provider token endpoint with a deliberately bogus code, so a wrong secret
+  (or an unregistered redirect URI) fails the test, not the first sign-in;
+  the SAML test drift-checks the metadata URL when one is set and otherwise
+  probes the IdP SSO (and SLO) endpoints live over pinned https; the LDAP
+  test binds live; the SCIM test decrypts and validates the stored token
+  server-side (never returned) and counts what the list doors would return
+  through the admin probe door, so it answers `ok` while SCIM is still off
+  (the inbound doors themselves stay shut until activation). Every test
+  result is recorded in the audit log (`sso_test_connection`).
+- Whole-configuration delete: `DELETE /settings/sso` (reason, step-up,
+  If-Match, audited `sso_settings_delete`) removes the settings row with
+  every sealed secret and all pending login states; the off-by-default
+  preset answers again (`is_set` false, version 0), nothing deleted can
+  revive, and deleting when nothing is saved answers 409. Linked
+  identities and the SCIM token (its own Integrations setting) stay.
+- Public door: `GET /settings/sso/public` names only carriers that are on;
+  a carrier that is off returns no availability flag, no button text and no
+  login URL.
 - Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/logout`,
   issuer + sid stored at sign-in), OIDC RP-initiated logout
   (`GET /auth/sso/oidc/rp-logout`, signed-in: local sessions are revoked

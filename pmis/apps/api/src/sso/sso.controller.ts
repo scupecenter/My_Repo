@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, Inject, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, Inject, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -10,7 +10,7 @@ import { safeRedirectAfter } from './oidc';
 import { SAML_STATE_COOKIE, SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
 
 /**
- * Contract `settings` (migration 9632): GET and PUT /settings/sso, the SSO settings, POST /settings/sso/test-connection,
+ * Contract `settings` (migration 9632): GET, PUT and DELETE /settings/sso, the SSO settings, POST /settings/sso/test-connection,
  * and GET /settings/sso/public, the public read of only which carriers are on. Secrets are write-only and never
  * returned. The OIDC carrier is Microsoft Entra ID; the SAML 2.0 carrier works against any IdP.
  */
@@ -36,6 +36,13 @@ export class SsoSettingsController {
   @Put()
   async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
     const r = await this.svc.set(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Delete()
+  async delete(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Query('reason') reason: string | undefined, @Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
+    const r = await this.svc.delete(auth, ifMatch, body && typeof body === 'object' && Object.keys(body as object).length > 0 ? body : { reason });
     res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
     return r;
   }

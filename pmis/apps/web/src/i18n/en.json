@@ -2427,6 +2427,7 @@
     "rate": "Too many attempts. Wait a minute and try again.",
     "or": "or",
     "m365": "Sign in with your company account",
+    "saml": "Sign in with SAML",
     "remember": "Remember my ID on this device",
     "remember_hint": "Saves only the ID or email you typed, for 30 days. Never the password.",
     "forgot": "Forgot password?",
@@ -20479,6 +20480,8 @@
     "ldap_ca_certificate_clear": "Clear the stored CA certificate",
     "saml_logout": "Single logout (SAML)",
     "oidc_rp_logout": "Single logout (OIDC)",
-    "oidc_post_logout_url": "OIDC post-logout redirect URI"
+    "oidc_post_logout_url": "OIDC post-logout redirect URI",
+    "delete": "Delete the whole SSO configuration",
+    "delete_confirm": "This deletes the whole single sign-on configuration: every carrier, every stored secret and every pending sign-in. The off-by-default settings return and nothing deleted can come back. Linked identities and the SCIM token in Integrations stay. Your password is asked again and the deletion is written to the audit log."
   }
 }

@@ -1,6 +1,6 @@
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { entraDiscoveryIssuerOk, entraIssuerTenant, safeRedirectAfter, verifyIdTokenWithKeys, type IdTokenOpts } from '../src/sso/oidc';
+import { classifyClientSecretProbe, entraDiscoveryIssuerOk, entraIssuerTenant, safeRedirectAfter, verifyIdTokenWithKeys, type IdTokenOpts } from '../src/sso/oidc';
 
 /**
  * Migration 9632 OIDC acceptance: the id_token rejection cases, against a TEST-ONLY RSA
@@ -87,5 +87,27 @@ describe('post-sign-in redirect guard (9632)', () => {
     expect(safeRedirectAfter('//evil.example.invalid')).toBe('/');
     expect(safeRedirectAfter('/\\evil.example.invalid')).toBe('/');
     expect(safeRedirectAfter('/ok path')).toBe('/');
+  });
+});
+
+describe('OIDC client-secret test probe (9632)', () => {
+  it('a bogus code refused after client authentication proves the stored secret', () => {
+    expect(classifyClientSecretProbe(400, { error: 'invalid_grant', error_description: 'AADSTS70000: code is not valid' }))
+      .toEqual({ ok: true, code: 'secret_accepted' });
+    expect(classifyClientSecretProbe(400, { error: 'invalid_grant' })).toEqual({ ok: true, code: 'secret_accepted' });
+  });
+
+  it('a wrong secret is refused as invalid_client and fails the test before activation', () => {
+    expect(classifyClientSecretProbe(401, { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret provided.' }))
+      .toEqual({ ok: false, code: 'secret_rejected' });
+    expect(classifyClientSecretProbe(400, { error: 'unauthorized_client' }))
+      .toEqual({ ok: false, code: 'secret_rejected' });
+  });
+
+  it('a redirect URI complaint, a 5xx and an unexpected token never prove the secret', () => {
+    expect(classifyClientSecretProbe(400, { error: 'invalid_request', error_description: 'redirect_uri is not registered' }))
+      .toEqual({ ok: false, code: 'redirect_uri_mismatch' });
+    expect(classifyClientSecretProbe(502, null)).toEqual({ ok: false, code: 'probe_unreachable' });
+    expect(classifyClientSecretProbe(200, { access_token: 'x' })).toEqual({ ok: false, code: 'probe_unexpected' });
   });
 });

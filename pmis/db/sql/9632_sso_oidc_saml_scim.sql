@@ -194,6 +194,11 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE s public.settings%ROWTYPE; c jsonb := public.sso_settings_cfg();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- Defence in depth, like the write door: the state names the tenant, client id, LDAP bind DN
+  -- and group mappings, so the database itself re-checks the settings view/edit right.
+  IF NOT (public.app_actor_is_admin('settings', 'view') OR public.app_actor_is_admin('settings', 'edit')) THEN
+    RAISE EXCEPTION 'permission denied: the SSO settings are read only by a settings admin' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'security.m365_sso';
   RETURN jsonb_build_object(
     'enabled', (c ->> 'enabled')::boolean,
@@ -266,6 +271,7 @@ BEGIN
       'has_token', EXISTS (SELECT 1 FROM public.ext_integration_settings WHERE kind = 'scim' AND secret_enc IS NOT NULL)),
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
     'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
+    'is_set', s.key IS NOT NULL,
     'version', public.settings_etag('security.m365_sso'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
 END $$;
@@ -619,6 +625,59 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
   RETURN res;
+END $$;
+
+-- The whole-configuration delete (Settings > Security > SSO): the settings row with every sealed
+-- secret and all pending login states are removed, the safe off-by-default preset answers again
+-- (is_set false, version 0) and nothing of the deleted configuration can revive. Linked
+-- identities and the SCIM token (its own Integrations setting) are not configuration and stay.
+-- System Admin or a settings-edit delegate for all regions, a reason, a step-up (API) and
+-- If-Match; audited sso_settings_delete with the before state masked; deleting when nothing is
+-- saved is refused.
+CREATE OR REPLACE FUNCTION public.admin_delete_sso_settings(p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb := public.sso_settings_cfg(); res jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM 1 FROM public.settings WHERE key = 'security.m365_sso' FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The SSO settings are not saved, so there is nothing to delete.'));
+  END IF;
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('security.m365_sso') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  DELETE FROM public.sso_auth_states;
+  DELETE FROM public.settings WHERE key = 'security.m365_sso';
+  res := public.sso_settings_state();
+  PERFORM public.log_audit_write('sso_settings_delete', 'setting', 'security.m365_sso',
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
+      || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
+                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', cur ->> 'ldap_ca_certificate_enc' IS NOT NULL),
+    jsonb_build_object('is_set', false, 'enabled', false, 'oidc_enabled', false, 'saml_enabled', false, 'ldap_enabled', false),
+    btrim(p_reason));
+  BEGIN
+    PERFORM public.notify_admins('sso_settings_changed', 'setting', public.app_actor(),
+      'SSO settings deleted / حُذفت إعدادات تسجيل الدخول الموحّد',
+      'A System Admin deleted the whole single sign-on configuration. / حذف مسؤول النظام ضبط تسجيل الدخول الموحّد كاملا.',
+      '/admin/settings/security/sso');
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  RETURN res;
+END $$;
+
+-- The SCIM test probe for a settings admin: what the inbound list doors would return (provisioned
+-- user and group counts), without the enable gate, so the test passes on the saved token before
+-- activation. The inbound SCIM doors themselves stay shut while SCIM is off; this door needs a
+-- signed-in settings-edit admin and returns counts only, never a secret.
+CREATE OR REPLACE FUNCTION public.sso_scim_test_probe() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL OR NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'permission denied: only a System Admin tests SCIM' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'provisioned_users', (SELECT count(*)::int FROM public.scim_identities),
+    'provisioned_groups', (SELECT count(*)::int FROM public.groups WHERE is_active));
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -1222,7 +1281,8 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'sso_settings_cfg()', 'sso_audit(text,text,text,jsonb,jsonb,text)', 'sso_settings_state()', 'sso_settings_for()',
-    'admin_set_sso_settings(jsonb,text,integer)', 'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
+    'admin_set_sso_settings(jsonb,text,integer)', 'admin_delete_sso_settings(text,integer)', 'sso_scim_test_probe()',
+    'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
     'auth_sso_result(uuid,text,text)', 'sso_signin_audit(uuid,text,text,text,text)',
     'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])', 'sso_oidc_groups_sync(uuid,text[])',
     'sso_identity_sid(text,text,text)', 'sso_logout_revoke(text,text,text)', 'sso_test_audit(text,boolean,text)',
@@ -1249,6 +1309,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
       'sso_settings_state()', 'sso_settings_for()', 'admin_set_sso_settings(jsonb,text,integer)',
+      'admin_delete_sso_settings(text,integer)', 'sso_scim_test_probe()',
       'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)', 'sso_identity_lookup(text,text)',
       'sso_identity_provision(text,text,text,text,boolean)', 'auth_sso_result(uuid,text,text)',
       'sso_signin_audit(uuid,text,text,text,text)', 'sso_ldap_groups_sync(uuid,text[])',
@@ -1274,7 +1335,8 @@ VALUES ('sso_carriers_applied', 'workflow', NULL,
           'scim_groups', jsonb_build_object('list', '/scim/v2/Groups', 'create', '/scim/v2/Groups', 'patch', '/scim/v2/Groups/:id'),
           'ldap', jsonb_build_object('login', '/auth/sso/ldap/login', 'bind_modes', jsonb_build_array('search', 'direct'),
             'group_sync', 'sso_ldap_groups_sync'),
-          'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'audit', jsonb_build_array('sso_settings_update')),
+          'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'delete', 'admin_delete_sso_settings',
+          'audit', jsonb_build_array('sso_settings_update', 'sso_settings_delete', 'sso_test_connection')),
         'Migration 9632: OIDC carrier (Entra ID, PKCE) + SAML 2.0 sign-in (SP-initiated, signed assertions, group mapping, JIT) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors. All carriers off by default.');
 
 

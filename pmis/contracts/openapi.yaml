@@ -5598,7 +5598,9 @@ paths:
       operationId: getSsoPublic
       summary: Which SSO carriers are on (public, migration 9632)
       description: |
-        No session; only the on/off flags, login URLs and SAML button texts the sign-in page needs.
+        No session; only the on/off flags and, for a carrier that is on, its login URL (and the
+        SAML button texts). A carrier that is off names nothing: no availability flag, no button
+        text, no login URL.
       security: []
       responses:
         '200':
@@ -5614,6 +5616,8 @@ paths:
                   ldap_enabled: {type: boolean}
                   oidc_login_url: {type: [string, 'null']}
                   saml_login_url: {type: [string, 'null']}
+                  saml_button_text_en: {type: [string, 'null'], description: 'Only while SAML is on; null otherwise.'}
+                  saml_button_text_ar: {type: [string, 'null'], description: 'Only while SAML is on; null otherwise.'}
                   ldap_login_url: {type: [string, 'null']}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/sso:
@@ -5643,11 +5647,41 @@ paths:
         '412': {description: Stale If-Match}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {description: If-Match missing}
+    delete:
+      tags: [settings]
+      operationId: deleteSsoSettings
+      summary: Delete the whole SSO configuration (settings admin, reason, step-up, If-Match)
+      description: |
+        Removes the settings row with every sealed secret and all pending login states; the
+        off-by-default preset answers again (is_set false, version 0) and nothing deleted can
+        revive. Linked identities and the SCIM token (its own Integrations setting) stay.
+        Audited sso_settings_delete; deleting when nothing is saved answers 409.
+      x-step-up: true
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The off-by-default settings after the delete, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Nothing saved to delete}
+        '412': {description: Stale If-Match}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {description: If-Match missing}
   /settings/sso/test-connection:
     post:
       tags: [settings]
       operationId: testSsoConnection
-      summary: Test one carrier (oidc, saml, scim or ldap bind) without changing anything
+      summary: Test one carrier (oidc incl. the client secret, saml live endpoint, scim, ldap bind) on the saved data before activation
       requestBody:
         required: true
         content:
@@ -5674,6 +5708,7 @@ paths:
                   provisioned_users: {type: integer}
                   provisioned_groups: {type: integer}
                   secret_expired: {type: boolean}
+                  client_secret_valid: {type: boolean, description: 'OIDC only: the provider token endpoint accepted the stored client secret.'}
                   checked_at: {type: string, format: date-time}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -60883,6 +60918,7 @@ components:
         ldap_direct_bind_dn: {type: string, description: 'Direct-bind DN template; contains {username}.'}
         ldap_group_sync_enabled: {type: boolean, description: 'Map directory groups to local groups of the same name on each sign-in. Off by default.'}
         ldap_group_name_attribute: {type: string, description: 'Group attribute that names the local group, for example cn.'}
+        is_set: {type: boolean, description: 'A configuration is saved; false is the off-by-default preset (also after the whole-configuration delete).'}
         version: {type: integer}
         can_edit: {type: boolean}
     SsoSettingsInput:

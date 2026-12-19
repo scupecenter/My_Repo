@@ -1409,6 +1409,7 @@ export const REAL_API_AUTH_USERS = [
   // SSO settings (migration 9632; apps/api: sso): Settings > Security > SSO, off by default; secrets write-only.
   ['get', '/settings/sso'],
   ['put', '/settings/sso'],
+  ['delete', '/settings/sso'],
   ['post', '/settings/sso/test-connection'],
   ['get', '/settings/sso/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).

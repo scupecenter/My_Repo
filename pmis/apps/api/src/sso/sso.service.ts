@@ -13,7 +13,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
+import { buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, probeOidcClientSecret, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
@@ -348,20 +348,37 @@ export class SsoService {
     return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
   }
 
+  /** DELETE /settings/sso: the whole SSO configuration is removed (settings row, every sealed
+   *  secret, pending login states) and the safe off-by-default preset answers again; nothing of
+   *  the deleted configuration can revive. Linked identities and the SCIM token (its own
+   *  Integrations setting) are not configuration and stay. Reason, step-up and If-Match, audited
+   *  sso_settings_delete; deleting when nothing is saved is a 409. */
+  async delete(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<SsoSettingsDto> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(
+      Prisma.sql`SELECT admin_delete_sso_settings(${b.reason}::text, ${etag}::int) AS r`);
+    return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
+  }
+
   /** GET /settings/sso/public (no session): only which carriers are on and where the OIDC login starts. */
   async publicConfig(ip: string | null): Promise<Json> {
     const wait = await this.limiter.hit(`sso:public:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const cfg = await this.settingsForJob('sso_verify');
     const on = cfg.enabled === true;
+    const samlOn = on && cfg.saml_enabled === true;
+    // Only what the sign-in page renders for a carrier that is actually on: a carrier that is
+    // off names nothing here (no availability flag, no button text, no login URL).
     return {
       oidc_enabled: on && cfg.oidc_enabled === true,
-      saml_enabled: on && cfg.saml_enabled === true,
+      saml_enabled: samlOn,
       ldap_enabled: on && cfg.ldap_enabled === true,
-      saml_available: true,
-      saml_login_url: on && cfg.saml_enabled === true ? '/api/v1/auth/sso/saml/login' : null,
-      saml_button_text_en: cfg.saml_button_text_en || 'Sign in with SAML',
-      saml_button_text_ar: cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML',
+      saml_login_url: samlOn ? '/api/v1/auth/sso/saml/login' : null,
+      saml_button_text_en: samlOn ? (cfg.saml_button_text_en || 'Sign in with SAML') : null,
+      saml_button_text_ar: samlOn ? (cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML') : null,
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
       ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
     };
@@ -407,9 +424,29 @@ export class SsoService {
       }
       try {
         const d = await checkDiscovery(cfg.tenant_id, cfg.oidc_issuer_url ?? '');
-        return d.jwksOk
-          ? { provider: 'oidc', ok: true, issuer: d.issuer, jwks_reachable: true, detail: 'The identity provider answered and its signing keys load.' + (expiry ? ` The client secret expires on ${expiry}.` : '') + (cfg.enabled && cfg.oidc_enabled ? '' : ' OIDC is still off; turn it on in Settings to let people sign in.') }
-          : { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, detail: 'The identity provider answered, but its signing keys do not load.' };
+        if (!d.jwksOk) {
+          return { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, client_secret_valid: false, detail: 'The identity provider answered, but its signing keys do not load.' };
+        }
+        // The stored client secret itself is judged by the provider token endpoint (a bogus
+        // code is refused only after the client authenticated), before activation: a wrong
+        // secret fails here, not at the first sign-in.
+        const clientSecret = this.secret(cfg.oidc_client_secret_enc, 'sso:oidc');
+        if (!clientSecret) {
+          return { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: true, client_secret_valid: false, detail: 'The stored client secret cannot be read. Enter it again, then test again.' };
+        }
+        const redirectUri = this.redirectUris()?.oidc_callback ?? '';
+        const probe = await probeOidcClientSecret(d.tokenEndpoint, cfg.oidc_client_id, clientSecret, redirectUri);
+        if (!probe.ok) {
+          const detail = probe.code === 'secret_rejected'
+            ? 'The identity provider refused the client id or the client secret. Check both against the app registration, save, then test again.'
+            : probe.code === 'redirect_uri_mismatch'
+              ? `The identity provider does not know the redirect URI ${redirectUri || '(the public app URL is not set)'}. Register exactly that URI in the app registration, then test again.`
+              : probe.code === 'probe_unreachable'
+                ? 'The identity provider token endpoint cannot be reached, so the client secret could not be checked. Test again when it answers.'
+                : 'The identity provider token endpoint answered in a way that does not prove the client secret. Check the app registration, then test again.';
+          return { provider: 'oidc', ok: false, code: probe.code, issuer: d.issuer, jwks_reachable: true, client_secret_valid: false, detail };
+        }
+        return { provider: 'oidc', ok: true, code: 'ok', issuer: d.issuer, jwks_reachable: true, client_secret_valid: true, detail: 'The identity provider answered, its signing keys load, and it accepted the client secret.' + (expiry ? ` The client secret expires on ${expiry}.` : '') + (cfg.enabled && cfg.oidc_enabled ? '' : ' OIDC is still off; turn it on in Settings to let people sign in.') };
       } catch (e) {
         return { provider: 'oidc', ok: false, detail: e instanceof Error ? e.message : 'The identity provider cannot be reached.' };
       }
@@ -452,8 +489,23 @@ export class SsoService {
             detail: e instanceof Error ? e.message : 'The IdP metadata URL cannot be reached.' };
         }
       }
-      return { provider: 'saml', ok: true, metadata_url: this.redirectUris()?.saml_metadata ?? null,
-        detail: `The SAML settings are complete; ${certDetail}.` };
+      // No metadata URL to drift-check: the IdP endpoints themselves are probed live (pinned
+      // https, public addresses only, no redirect followed). Any answer below a server error
+      // proves the endpoint is there; silence or a 5xx fails the test before activation.
+      const ssoProbe = await probeIdpEndpoint(cfg.saml_idp_sso_url);
+      if (!ssoProbe.ok) {
+        return { provider: 'saml', ok: false, code: 'idp_unreachable', metadata_url: this.redirectUris()?.saml_metadata ?? null,
+          detail: `The IdP SSO URL cannot be reached (${ssoProbe.detail}). Check the address from the IdP metadata, then test again.` };
+      }
+      if (cfg.saml_idp_slo_url) {
+        const sloProbe = await probeIdpEndpoint(cfg.saml_idp_slo_url);
+        if (!sloProbe.ok) {
+          return { provider: 'saml', ok: false, code: 'idp_unreachable', metadata_url: this.redirectUris()?.saml_metadata ?? null,
+            detail: `The IdP single-logout URL cannot be reached (${sloProbe.detail}). Check it against the IdP metadata, then test again.` };
+        }
+      }
+      return { provider: 'saml', ok: true, code: 'ok', metadata_url: this.redirectUris()?.saml_metadata ?? null,
+        detail: `The SAML settings are complete, the IdP SSO endpoint answers live (${ssoProbe.detail}); ${certDetail}.` + (cfg.enabled && cfg.saml_enabled ? '' : ' SAML is still off; turn it on in Settings to let people sign in.') };
     }
     if (b.provider === 'ldap') {
       const cfg = await this.settingsForActor();
@@ -513,23 +565,23 @@ export class SsoService {
         checks: { enabled, has_secret: true, token_valid: false, endpoint_ok: false },
         detail: 'The stored SCIM token cannot be read. Save a new bearer token in Settings > Integrations, then test again.' };
     }
-    if (!enabled) {
-      return { provider: 'scim', ok: false, code: 'scim_disabled', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: false, has_secret: true, token_valid: true, endpoint_ok: false },
-        detail: 'The stored SCIM token is valid, but SCIM is off. Turn it on in Settings > Integrations, then test again to probe the endpoint.' };
-    }
     try {
-      const users = await this.doorJob(Prisma.sql`SELECT scim_list(${null}::text) AS r`, 'scim_inbound');
-      const groups = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
-      const userCount = Array.isArray(users.items) ? users.items.length : 0;
-      const groupCount = Array.isArray(groups.items) ? groups.items.length : 0;
+      // The admin probe door counts what the list doors would return, without the enable gate:
+      // the whole SCIM check passes on the saved data before activation, exactly like the other
+      // carriers, and only then does the admin turn SCIM on. The inbound doors themselves stay
+      // shut while it is off.
+      const rows2 = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_scim_test_probe() AS r`);
+      const probe = rows2[0]?.r ?? {};
+      const userCount = typeof probe.provisioned_users === 'number' ? probe.provisioned_users : 0;
+      const groupCount = typeof probe.provisioned_groups === 'number' ? probe.provisioned_groups : 0;
       return { provider: 'scim', ok: true, code: 'ok', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: true, has_secret: true, token_valid: true, endpoint_ok: true },
+        checks: { enabled, has_secret: true, token_valid: true, endpoint_ok: true },
         provisioned_users: userCount, provisioned_groups: groupCount,
-        detail: `SCIM answers: the token is valid and the endpoint lists ${userCount} provisioned user(s) and ${groupCount} group(s). Enter the endpoint and the same token in Entra provisioning.` };
+        detail: `SCIM answers: the token is valid and the endpoint lists ${userCount} provisioned user(s) and ${groupCount} group(s). Enter the endpoint and the same token in Entra provisioning.`
+          + (enabled ? '' : ' SCIM is still off; turn it on in Settings > Integrations to let Entra provision.') };
     } catch {
       return { provider: 'scim', ok: false, code: 'endpoint_failed', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: true, has_secret: true, token_valid: true, endpoint_ok: false },
+        checks: { enabled, has_secret: true, token_valid: true, endpoint_ok: false },
         detail: 'The SCIM token is stored, but the SCIM endpoint door did not answer. Check the database doors, then test again.' };
     }
   }
@@ -1174,6 +1226,31 @@ export class SsoService {
     };
   }
 
+}
+
+/**
+ * Live reachability of one IdP endpoint (SAML SSO/SLO) when no metadata URL is configured:
+ * https only, resolved once, connected only to the checked public addresses, no redirect
+ * followed, 10 seconds. The body is discarded; the status alone is the proof.
+ */
+export async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: string }> {
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) {
+    return { ok: false, detail: resolved.error === 'host not found'
+      ? 'the host cannot be resolved'
+      : 'the address must be a public https address without a user name or password' };
+  }
+  try {
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: 'GET', headers: { Accept: 'text/html, application/xml' },
+      timeoutMs: 10_000, maxResponseBytes: 512_000,
+    });
+    return res.status < 500
+      ? { ok: true, detail: `answered ${res.status}` }
+      : { ok: false, detail: `answered ${res.status}` };
+  } catch {
+    return { ok: false, detail: 'no answer' };
+  }
 }
 
 /**

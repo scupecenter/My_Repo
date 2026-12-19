@@ -160,6 +160,13 @@ export const useSetSsoSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/sso', { version, body }), onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
   });
 };
+export const useDeleteSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del<SsoSettings>('/settings/sso', { version, body: { reason } }),
+    onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
 export const useTestSsoConnection = () => {
   return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
     mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),

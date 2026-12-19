@@ -168,7 +168,7 @@ export function buildOidcLogoutUrl(endSessionEndpoint: string, clientId: string,
 }
 
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
-export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean }> {
+export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean; tokenEndpoint: string }> {
   const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl) : await fetchDiscovery(tenant);
   let jwksOk = false;
   try {
@@ -177,7 +177,63 @@ export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ 
   } catch {
     jwksOk = false;
   }
-  return { issuer: d.issuer, jwksOk };
+  return { issuer: d.issuer, jwksOk, tokenEndpoint: d.token_endpoint };
+}
+
+export type ClientSecretProbe =
+  | { ok: true; code: 'secret_accepted' }
+  | { ok: false; code: 'secret_rejected' | 'redirect_uri_mismatch' | 'probe_unreachable' | 'probe_unexpected' };
+
+/**
+ * Reads the token-endpoint answer to a deliberately bogus authorization code. A provider that
+ * authenticated the client (the stored secret is right) refuses the code itself
+ * (invalid_grant); a wrong secret is refused as invalid_client before the code is looked at.
+ * A redirect_uri complaint means the secret was never judged, so it is its own failure: the
+ * admin registers the redirect URI shown in Settings at the provider, then tests again.
+ */
+export function classifyClientSecretProbe(status: number, body: Record<string, unknown> | null): ClientSecretProbe {
+  const error = typeof body?.error === 'string' ? body.error : '';
+  const description = typeof body?.error_description === 'string' ? body.error_description : '';
+  if (status >= 200 && status < 300) return { ok: false, code: 'probe_unexpected' };
+  if (/redirect/i.test(description) && (error === 'invalid_request' || error === 'invalid_grant')) {
+    return { ok: false, code: 'redirect_uri_mismatch' };
+  }
+  if (error === 'invalid_client' || error === 'unauthorized_client' || /AADSTS7000215|AADSTS7000222/.test(description)) {
+    return { ok: false, code: 'secret_rejected' };
+  }
+  if (error === 'invalid_grant') return { ok: true, code: 'secret_accepted' };
+  if (status >= 500) return { ok: false, code: 'probe_unreachable' };
+  return { ok: false, code: 'probe_unexpected' };
+}
+
+/**
+ * The live client-secret check behind the OIDC test connection: the stored secret is presented
+ * to the verified discovery token endpoint with a random, invalid code (client_secret_post,
+ * exactly like the callback). Nothing is issued and no secret leaves this server except to the
+ * provider it belongs to; a wrong secret now fails the test instead of the first sign-in.
+ */
+export async function probeOidcClientSecret(
+  tokenEndpoint: string, clientId: string, clientSecret: string, redirectUri: string,
+): Promise<ClientSecretProbe> {
+  if (!isHttpsPublicUrl(tokenEndpoint)) return { ok: false, code: 'probe_unreachable' };
+  let res: Response;
+  try {
+    res = await fetch(tokenEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: `settings-test-${randomBytes(24).toString('base64url')}`,
+        redirect_uri: redirectUri, client_id: clientId, client_secret: clientSecret,
+      }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      redirect: 'error',
+    });
+  } catch {
+    return { ok: false, code: 'probe_unreachable' };
+  }
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return classifyClientSecretProbe(res.status, body);
 }
 
 async function fetchJwks(uri: string, force = false): Promise<Jwk[]> {

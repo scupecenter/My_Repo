@@ -85,7 +85,9 @@ export interface paths {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get: operations["getSsoSettings"];
         put: operations["putSsoSettings"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        post?: never;
+        delete: operations["deleteSsoSettings"];
+        options?: never; head?: never; patch?: never; trace?: never;
     };
     "/settings/sso/test-connection": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
@@ -42633,6 +42635,8 @@ export interface components {
             oidc_client_secret_expires_at?: string;
             oidc_issuer_url?: string;
             saml_idp_slo_url?: string;
+            /** @description A configuration is saved; false is the off-by-default preset (also after the whole-configuration delete). */
+            is_set?: boolean;
             version: number;
             can_edit: boolean;
         };
@@ -72773,6 +72777,11 @@ export interface operations {
     putSsoSettings: {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         requestBody: { content: { "application/json": components["schemas"]["SsoSettingsInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    deleteSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { reason: string } } };
         responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
     };
     testSsoConnection: {
