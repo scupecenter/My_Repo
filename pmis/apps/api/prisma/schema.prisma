@@ -261,6 +261,8 @@ enum PermissionAction {
   administer
   manage_users // migration 0045
   view_security_log // migration 0045
+  comment // migration 12310: independent of approve
+  recommend // migration 12310: independent of approve
 }
 
 enum LogLevel {
@@ -423,7 +425,7 @@ model User {
   status               UserStatus  @default(pending_assignment)
   locale               String      @default("en")
   theme                String      @default("light")
-  ui_brand             String? // 0130/9731: current | sapphire | executive | field | obsidian | sahara (0164) | primer (9667); null = the organization default (setting ui.identity). Only through idm_update_own_profile
+  ui_brand             String? // 0130/9731: current | sapphire | executive | field | obsidian | sahara (0164) | carbon (9667); null = the organization default (setting ui.identity). Only through idm_update_own_profile
   is_break_glass       Boolean     @default(false)
   totp_secret_enc      String? // break-glass admin only, encrypted
   last_login_at        DateTime?   @db.Timestamptz(6)
@@ -3163,6 +3165,7 @@ model ListValue {
   groups         String[] @default([])
   sort_order     Int      @default(0)
   is_active      Boolean  @default(true)
+  kind           String   @default("neutral") // 1382 (FR-4): open, progress, waiting, done, late, rejected, neutral
   version        Int      @default(1)
   created_at     DateTime @default(now()) @db.Timestamptz(6)
   updated_at     DateTime @default(now()) @db.Timestamptz(6)
@@ -4795,4 +4798,24 @@ model PmoPortfolioReview {
   updated_at   DateTime  @default(now()) @db.Timestamptz(6)
 
   @@map("pmo_portfolio_reviews")
+}
+// 10300 (C1-9): one row per recorded version of a scheduled PMO pack. Written only by pmo_pack_version_record(); never updated (trigger).
+model PmoPackVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pack_key   String
+  version_no Int
+  as_of      DateTime @db.Date
+  scope      String   @default("portfolio")
+  scope_ref  String?
+  kind       String   @default("weekly")
+  format     String   @default("xlsx")
+  owner_id   String?  @db.Uuid
+  snapshot   Json     @default("{}")
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([pack_key, version_no])
+  @@index([pack_key, created_at(sort: Desc)])
+  @@index([scope, kind, as_of(sort: Desc)])
+  @@map("pmo_pack_versions")
 }

@@ -346,8 +346,8 @@ if [[ $API_PORT != "${PREV_API_PORT:-}" ]] && port_busy "$API_PORT"; then die "P
 say "Document storage (uploaded documents and photos)"
 echo "Files are kept outside the database, under random names, never in a public place; every download goes through the API and is audited."
 echo "  1) A directory on this server's disk (simple; fine for small installations)"
-echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs to download the MinIO program"
-echo "     from dl.min.io, or a copy you place at /usr/local/bin/minio and /usr/local/bin/mc first)"
+echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs the MinIO programs placed at"
+echo "     /usr/local/bin/minio and /usr/local/bin/mc first, or a download address with its sha256 in the environment)"
 case ${PREV_STORAGE_MODE:-} in minio) DEF_STORAGE=2 ;; *) DEF_STORAGE=1 ;; esac
 ask STORAGE_CHOICE "Choose" "$DEF_STORAGE"
 case $STORAGE_CHOICE in
@@ -530,56 +530,9 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
-# Official migration order is lexicographic (byte order), decided 2026-12-14:
-# pin collation so the folder glob below sorts exactly like CI's LC_ALL=C sort
-# and the API test setup, on any server locale. Numbers are reservations, not
-# a dependency order; migrations guard references to later-sorting objects.
-export LC_COLLATE=C
-# Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
-# The tracking schema is sham_admin when it exists, else pmis_admin.
-# It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
-track_schema() {
-  if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
-}
-if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regnamespace('sham_admin') IS NULL AND to_regnamespace('pmis_admin') IS NULL") == t ]]; then
-  psql_su -d "$DB_NAME" -c "CREATE SCHEMA pmis_admin"
-fi
-TRACK=$(psql_su -d "$DB_NAME" -c "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
-psql_su -d "$DB_NAME" -c "CREATE TABLE IF NOT EXISTS $TRACK.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-sham_ensure_table
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM $(track_schema).migrations")
-HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
-if (( RECORDED == 0 && HAS_USERS == 1 )); then
-  echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-    n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
-  done
-fi
-SHAM_BACKFILL=1 sham_verify
-# pgvector preflight (migration 9735): stop before applying anything when the
-# semantic-index migration is present but the extension is not available on
-# this server, naming the remedy. The migration itself carries the same guard.
-if [[ -d "$MIGRATIONS_DIR/9735_ai_semantic_index" ]] \
-   && [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'") != 1 ]]; then
-  die "Migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run. No migration was applied in this run."
-fi
-APPLIED=0
-APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-  n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
-  echo "   $n"
-  # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
-  # migration ran, so the inserts are built at run time instead of naming a fixed schema.
-  sum=$(sham_sha "$d/migration.sql")
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo
-    echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
-    echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
-  APPLIED=$((APPLIED + 1))
-  APPLIED_NAMES+=("$n")
-done
-(( APPLIED )) || echo "   Nothing new."
+# shellcheck source=lib-migrate.sh
+. "$SCRIPT_DIR/lib-migrate.sh"
+sham_apply_migrations
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 # The level is the last migration in the official lexicographic order (every
 # numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
@@ -644,11 +597,15 @@ if [[ $STORAGE_MODE == minio ]]; then
   say "Setting up MinIO"
   MINIO_ARCH=$(uname -m)
   case $MINIO_ARCH in x86_64) MINIO_ARCH=amd64 ;; aarch64) MINIO_ARCH=arm64 ;; *) die "MinIO is not set up for $MINIO_ARCH: use local disk storage." ;; esac
+  # L-5: the installer no longer downloads MinIO by itself (dl.min.io no longer serves the programs, and an unpinned download cannot be checked). Place minio and mc at /usr/local/bin (chmod 755) first, or give a
+  # download address AND its sha256 for each (MINIO_URL, MINIO_SHA256, MC_URL, MC_SHA256, in the environment): the file is kept only when sha256sum -c passes.
   for tool in minio mc; do
     if ! command -v "$tool" >/dev/null && [[ ! -x /usr/local/bin/$tool ]]; then
-      if [[ $tool == minio ]]; then url="https://dl.min.io/server/minio/release/linux-$MINIO_ARCH/minio"; else url="https://dl.min.io/client/mc/release/linux-$MINIO_ARCH/mc"; fi
-      echo "   Downloading $tool from dl.min.io"
-      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or choose local disk storage."; }
+      if [[ $tool == minio ]]; then url=${MINIO_URL:-}; sum=${MINIO_SHA256:-}; else url=${MC_URL:-}; sum=${MC_SHA256:-}; fi
+      [[ -n $url && $sum =~ ^[0-9a-f]{64}$ ]] || die "$tool is not installed. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or give the environment values for its download address and its sha256 (see docs/ops/installer-downloads.md), or choose local disk storage."
+      echo "   Downloading $tool (sha256 checked)"
+      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool."; }
+      echo "$sum  /usr/local/bin/$tool.part" | sha256sum -c --status || { rm -f "/usr/local/bin/$tool.part"; die "The $tool download does not match the given sha256. Nothing was installed."; }
       chmod 755 "/usr/local/bin/$tool.part"; mv "/usr/local/bin/$tool.part" "/usr/local/bin/$tool"
     fi
   done
@@ -884,12 +841,9 @@ say "Configuring nginx"
 # SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
-case $CSP_MODE in
-  report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
-  enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
-  off)         CSP_DIRECTIVE='' ;;
-esac
+# shellcheck source=lib-csp.sh
+. "$SCRIPT_DIR/lib-csp.sh"
+CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -908,7 +862,7 @@ fi
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
-  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
