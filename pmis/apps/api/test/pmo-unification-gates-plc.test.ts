@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -39,6 +41,20 @@ describe('PMO unification gates-plc (12633)', () => {
       );
       expect(c.rows).toHaveLength(5);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+    // The steering-committee link rides the decisions register when it exists.
+    if (present.rows.some((r: { table_name: string }) => r.table_name === 'pmo_stage_gate_decisions')) {
+      const c = await db.query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'pmo_stage_gate_decisions'
+           AND column_name = 'committee_decision_ref'`);
+      expect(c.rows).toHaveLength(1);
+    }
+  });
+  it('keeps the 12633 prisma migration and its db/sql mirror byte-identical', () => {
+    const mig = readFileSync(
+      join(__dirname, '..', 'prisma', 'migrations', '12633_pmo_unification_gates_plc', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(
+      join(__dirname, '..', '..', '..', 'db', 'sql', '12633_pmo_unification_gates_plc.sql'), 'utf8');
+    expect(mig).toBe(mirror);
   });
 });
