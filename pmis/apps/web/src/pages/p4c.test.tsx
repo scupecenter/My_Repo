@@ -45,7 +45,7 @@ describe('Q150: the HLC purchase requests of an HLC record', () => {
     const box = await screen.findByTestId('reg-hlc-prs', {}, { timeout: 15000 });
     expect(within(box).getByTestId('reg-hlc-prs-status')).toHaveAttribute('data-complete', 'true');
     expect(within(box).getByTestId('reg-hlc-prs-status')).toHaveTextContent('2026-09-14');
-    expect(within(box).getByTestId('reg-hlc-prs-mode')).toHaveTextContent(/every submitted HLC request/);
+    expect(within(box).getByTestId('reg-hlc-prs-mode')).toHaveTextContent(/every submitted optical fiber request/);
     expect(within(box).queryByTestId('reg-hlc-prs-picker')).not.toBeInTheDocument();   // in review: nothing to name
   });
 
@@ -138,7 +138,7 @@ describe('Q151: the GECOL order warnings (Settings)', () => {
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol' });
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
-    expect(screen.getByTestId('settings-section-registers-gecol')).toHaveTextContent('GECOL order warnings');
+    expect(screen.getByTestId('settings-section-registers-gecol')).toHaveTextContent('Grid power order warnings');
     expect(on).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('gow-step-0-1')).toHaveTextContent('Survey Date');
     const g = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id: siteIdOf(3), data: { pr_no: 'GP-T', request_date: '2026-10-05', survey_date: '2026-10-01' } } });
