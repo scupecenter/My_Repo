@@ -1892,7 +1892,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
-  // Channel chat (migration 12402).
+  // Channel chat (migration 9986).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-connection'],
   ['get', '/settings/integrations/external/slack/messages'],
@@ -1907,7 +1907,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/teams/meetings/:id/update'],
   ['post', '/settings/integrations/external/teams/meetings/:id/cancel'],
   ['post', '/settings/integrations/external/teams/meetings/:id/sync'],
-  // Zoom connector (migration 12403).
+  // Zoom connector (migration 9987).
   ['post', '/settings/integrations/external/zoom/test'],
   ['post', '/settings/integrations/external/zoom/oauth/start'],
   ['get', '/settings/integrations/external/zoom/meetings'],
@@ -1918,7 +1918,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/zoom/queue/process'],
   ['post', '/integrations/zoom/webhook'],
   ['get', '/integrations/zoom/oauth/callback'],
-  // Calendar sync (migration 12404).
+  // Calendar sync (migration 9993).
   ['post', '/settings/integrations/external/calendar/links'],
   ['get', '/settings/integrations/external/calendar/links'],
   ['post', '/settings/integrations/external/calendar/links/:id/push'],

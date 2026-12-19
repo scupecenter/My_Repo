@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 
-/** Calendar sync (migration 12404): off by default, testable before activation, split credential fields with partial rotation, delete with no resurrection, links verify the local row, provider unreachable is 502. */
+/** Calendar sync (migration 9993): off by default, testable before activation, split credential fields with partial rotation, delete with no resurrection, links verify the local row, provider unreachable is 502. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -27,7 +27,7 @@ async function viewer(): Promise<Api> {
   return loggedIn(app, u);
 }
 
-describe('calendar sync integration (12404)', () => {
+describe('calendar sync integration (9993)', () => {
   it('off refuses links and pull; the connection test runs before activation; enabling names every missing field and credential part', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',

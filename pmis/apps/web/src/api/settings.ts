@@ -985,7 +985,7 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
-/** Teams Graph (12401): connection test, dispatch, meeting link create/update/cancel/sync. */
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
 type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
 type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
@@ -1020,7 +1020,7 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** Zoom (migration 12403): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+/** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
 export const useZoomTest = () => useMutation<{ ok: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
@@ -1051,8 +1051,8 @@ export const useZoomProcessQueue = () => {
   });
 };
 
-/** Channel chat (migration 12402): message log + post a notification now. */
-/** Calendar sync (migration 12404): links, push, pull, busy times. */
+/** Channel chat (migration 9986): message log + post a notification now. */
+/** Calendar sync (migration 9993): links, push, pull, busy times. */
 type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
 type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
 export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });

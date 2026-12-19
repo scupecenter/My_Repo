@@ -216,7 +216,7 @@ export class TeamsSettingsController {
   }
 }
 
-/** Channel chat (migration 12402): channel messages out, channel events in (public, Slack-signed). */
+/** Channel chat (migration 9986): channel messages out, channel events in (public, Slack-signed). */
 @Controller('integrations/slack')
 export class SlackEventsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -257,7 +257,7 @@ export class SlackSettingsController {
 }
 
 
-/** Zoom (migration 12403): webhook + OAuth callback (public, signature/state verified). */
+/** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
 @Controller('integrations/zoom')
 export class ZoomWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -333,7 +333,7 @@ export class ZoomSettingsController {
   }
 }
 
-/** Calendar sync settings (System Admin; migration 12404): links, push, pull, busy times. */
+/** Calendar sync settings (System Admin; migration 9993): links, push, pull, busy times. */
 @Controller('settings/integrations/external/calendar')
 export class CalendarSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}

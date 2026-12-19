@@ -1,6 +1,6 @@
--- 12403_external_integrations_zoom: Zoom as an external integration kind (off by default).
--- Mirror: db/sql/12403_external_integrations_zoom.sql (kept identical to
--- prisma/migrations/12403_external_integrations_zoom/migration.sql).
+-- 9987_external_integrations_zoom: Zoom as an external integration kind (off by default).
+-- Mirror: db/sql/9987_external_integrations_zoom.sql (kept identical to
+-- prisma/migrations/9987_external_integrations_zoom/migration.sql).
 --
 -- WHAT THIS CHANGES. Zoom joins the external integrations (migration 4296) as kind 'zoom', on the
 -- same framework as Teams (9619): nothing works until a System Admin enters the data in
@@ -756,4 +756,4 @@ VALUES ('external_integrations_zoom_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_zoom',
           'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts',
             'zoom_events', 'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states')),
-        'External integration kind zoom (migration 12403).');
+        'External integration kind zoom (migration 9987).');

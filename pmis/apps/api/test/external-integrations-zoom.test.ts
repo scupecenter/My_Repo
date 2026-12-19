@@ -7,7 +7,7 @@ import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /**
- * Zoom (migration 12403): off by default, admin-activated, encrypted secret, OAuth token,
+ * Zoom (migration 9987): off by default, admin-activated, encrypted secret, OAuth token,
  * connection test, meeting + invites through the API, recording/transcript sync, signed
  * webhook with dedup, queue processing. The Zoom provider is stubbed in-process; no real keys.
  */
@@ -87,7 +87,7 @@ function zoomWebhook(payload: Record<string, unknown>, opts: { sign?: boolean; t
   return req.send(raw);
 }
 
-describe('zoom integration (12403)', () => {
+describe('zoom integration (9987)', () => {
   it('off refuses test/create; enabling needs client_id, account_id and a secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).status).toBe(403);

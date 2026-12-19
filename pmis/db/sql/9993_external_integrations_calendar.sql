@@ -1,5 +1,5 @@
--- 12404_external_integrations_calendar: calendar sync as an external integration kind (off by default).
--- Mirror: db/sql/12404_external_integrations_calendar.sql (kept identical to prisma/migrations/12404_external_integrations_calendar/migration.sql).
+-- 9993_external_integrations_calendar: calendar sync as an external integration kind (off by default).
+-- Mirror: db/sql/9993_external_integrations_calendar.sql (kept identical to prisma/migrations/9993_external_integrations_calendar/migration.sql).
 --
 -- WHAT THIS CHANGES. Calendar sync joins the external integrations (migration 4296) as kind 'calendar'.
 -- This closes the "calendar sync is not built" gap noted in HANDOVER (N-094).
@@ -33,7 +33,7 @@
 --     Output: outbound writes the provider event (Google Calendar events.insert/patch or Graph
 --     /calendars/{id}/events) and stores the provider event id on the link; inbound upserts links and
 --     writes calendar_events rows, flagging conflicts on the link.
--- Additive and safe to repeat, in any order with the other external-integration-kind migrations (12401-12404):
+-- Additive and safe to repeat, in any order with the other external-integration-kind migrations (9993/9986/9987/99986):
 -- the settings-kind CHECK is rebuilt additively from the kinds already present in the live constraint plus
 -- 'calendar', and ext_settings_json() / ext_setting_save() are patched from pg_get_functiondef() (9611 style),
 -- so no kind added by another migration is ever dropped.
@@ -451,4 +451,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_calendar_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_calendar',
           'tables', jsonb_build_array('calendar_links', 'calendar_events')),
-        'External integration kind calendar (migration 12404).');
+        'External integration kind calendar (migration 9993).');

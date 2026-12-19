@@ -307,9 +307,9 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
-| slack_messages | KEEP | Channel chat messages (migration 12402): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
-| calendar_events | KEEP | Calendar sync events (migration 12404): the deduplicated inbound/outbound event log. Integration audit history. |
-| calendar_links | KEEP | Calendar links (migration 12404): local rows linked to provider events, dates and sync state. Integration history. |
+| slack_messages | KEEP | Channel chat messages (migration 9986): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
+| calendar_events | KEEP | Calendar sync events (migration 9993): the deduplicated inbound/outbound event log. Integration audit history. |
+| calendar_links | KEEP | Calendar links (migration 9993): local rows linked to provider events, dates and sync state. Integration history. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |

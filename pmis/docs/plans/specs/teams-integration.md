@@ -91,7 +91,7 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 - Inbound: unsigned 401, bad signature 401, signed event recorded once, replay is a
   duplicate.
 
-## Microsoft Graph completion (migration 12401)
+## Microsoft Graph completion (migration 99986)
 
 Off by default like the kind itself; the admin enters data and activates, nothing else.
 Config adds `graph_enabled`, `tenant_id`, `client_id`, `organizer_upn`, `team_id`,

@@ -39,7 +39,7 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
-  // Teams Graph (12401): tenant/client/organizer/team/channel ids are data, the client secret
+  // Teams Graph (99986): tenant/client/organizer/team/channel ids are data, the client secret
   // lives in the encrypted secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
   graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
@@ -237,7 +237,7 @@ const PUBLIC_LIMIT = 120;
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migration 12402): channel messages (Block Kit) and inbound channel events, via
+ * Channel chat (migration 9986): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
  * base URL after the same public-address check the outbound webhooks use.
@@ -292,7 +292,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
     }, 60_000);
     this.zoomTimer.unref();
-    // 12401 scheduler: queued Teams events and automatic meetings drain every minute once the
+    // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
     this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
     this.teamsTimer.unref();
@@ -796,7 +796,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
-  // ---- Teams Graph (12401): OAuth client-credentials, meetings, recordings, transcripts ----
+  // ---- Teams Graph (99986): OAuth client-credentials, meetings, recordings, transcripts ----
   private teamsTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
   private teamsCloud(config: Json): (typeof TEAMS_CLOUDS)[TeamsCloud] {
@@ -1217,7 +1217,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  // ---- Channel chat (migration 12402) ----
+  // ---- Channel chat (migration 9986) ----
   private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
     const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
@@ -1421,7 +1421,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
   }
 
-  // ---- Zoom (migration 12403) ----
+  // ---- Zoom (migration 9987) ----
   // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
   // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
   // returned), tests the connection, and flips the toggle. After that data entry it is
@@ -1906,7 +1906,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return recorded;
   }
 
-  // ---- Calendar sync (migration 12404) ----
+  // ---- Calendar sync (migration 9993) ----
   private calTokenCache = new Map<string, { token: string; exp: number }>();
 
   /**
