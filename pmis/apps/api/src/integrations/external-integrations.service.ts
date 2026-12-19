@@ -1780,8 +1780,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     })}::jsonb) AS r`);
   }
 
-  /** Syncs cloud recordings + transcript for one meeting into zoom_artifacts (the minutes source). */
-  async zoomSyncArtifacts(meetingRowId: string, raw: unknown): Promise<Json> {
+  /** Shared prologue of the two per-meeting Zoom syncs: audited reason, setting, config,
+   *  the local meeting row with its Zoom id, and a provider token. */
+  private async zoomSyncContext(meetingRowId: string, raw: unknown) {
     const b = parse(z.object({ reason }).strict(), raw);
     const s = await this.zoomSetting();
     const cfg = this.zoomConfig(s);
@@ -1791,8 +1792,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.notFound();
     }
     const token = await this.zoomAccessToken(s);
+    return { b, s, cfg, zoomMeetingId: meeting.zoom_meeting_id, token };
+  }
+
+  /** Syncs cloud recordings + transcript for one meeting into zoom_artifacts (the minutes source). */
+  async zoomSyncArtifacts(meetingRowId: string, raw: unknown): Promise<Json> {
+    const { b, s, cfg, zoomMeetingId, token } = await this.zoomSyncContext(meetingRowId, raw);
     const res = await this.zoomFetch(
-      `${cfg.apiBase}/v2/meetings/${encodeURIComponent(meeting.zoom_meeting_id)}/recordings`,
+      `${cfg.apiBase}/v2/meetings/${encodeURIComponent(zoomMeetingId)}/recordings`,
       { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const data = (await res.json()) as Json;
@@ -1813,10 +1820,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         } catch { /* the artifact row still records the file; text sync retries on the next run */ }
       }
       await this.door(Prisma.sql`SELECT zoom_artifact_record(${JSON.stringify({
-        zoom_meeting_id: meetingRowId, zoom_meeting_ref: meeting.zoom_meeting_id, kind,
+        zoom_meeting_id: meetingRowId, zoom_meeting_ref: zoomMeetingId, kind,
         zoom_file_id: typeof f.id === 'string' ? f.id : undefined, file_type: fileType,
         download_url: downloadUrl, transcript_text: transcriptText, status: 'available',
-        dedup_key: `zoom:${meeting.zoom_meeting_id}:${typeof f.id === 'string' ? f.id : fileType}`,
+        dedup_key: `zoom:${zoomMeetingId}:${typeof f.id === 'string' ? f.id : fileType}`,
         payload: { recording_type: f.recording_type, file_size: f.file_size },
       })}::jsonb, ${b.reason}::text) AS r`);
       synced += 1;
@@ -1826,17 +1833,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Syncs actual attendance (past-meeting participants) into zoom_attendance for the minutes. */
   async zoomSyncAttendance(meetingRowId: string, raw: unknown): Promise<Json> {
-    const b = parse(z.object({ reason }).strict(), raw);
-    const s = await this.zoomSetting();
-    const cfg = this.zoomConfig(s);
-    const all = await this.zoomMeetings();
-    const meeting = (all.items as Json[]).find((m) => m.id === meetingRowId);
-    if (!meeting || typeof meeting.zoom_meeting_id !== 'string' || !meeting.zoom_meeting_id) {
-      throw problems.notFound();
-    }
-    const token = await this.zoomAccessToken(s);
+    const { b, cfg, zoomMeetingId, token } = await this.zoomSyncContext(meetingRowId, raw);
     const res = await this.zoomFetch(
-      `${cfg.apiBase}/v2/past_meetings/${encodeURIComponent(meeting.zoom_meeting_id)}/participants?page_size=300`,
+      `${cfg.apiBase}/v2/past_meetings/${encodeURIComponent(zoomMeetingId)}/participants?page_size=300`,
       { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const data = (await res.json()) as Json;
@@ -1847,13 +1846,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const join = typeof part.join_time === 'string' ? part.join_time : '';
       const key = String(part.id ?? part.user_id ?? `${email}:${join}`);
       await this.door(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
-        zoom_meeting_id: meetingRowId, zoom_meeting_ref: meeting.zoom_meeting_id,
+        zoom_meeting_id: meetingRowId, zoom_meeting_ref: zoomMeetingId,
         participant_key: key, email: email || undefined,
         name: typeof part.name === 'string' ? part.name : undefined,
         join_time: join || undefined,
         leave_time: typeof part.leave_time === 'string' ? part.leave_time : undefined,
         duration_seconds: typeof part.duration === 'number' ? part.duration : undefined,
-        source: 'api', dedup_key: `zoom-att:${meeting.zoom_meeting_id}:${key}`,
+        source: 'api', dedup_key: `zoom-att:${zoomMeetingId}:${key}`,
         payload: { status: part.status, registrant_id: part.registrant_id },
       })}::jsonb, ${b.reason}::text) AS r`);
       synced += 1;

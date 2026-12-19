@@ -64,6 +64,13 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Literal enable/force for both tables (the loop above applies them dynamically): RLS is
+-- fail-closed for the owner too, and the static RLS-coverage gate reads these statements.
+ALTER TABLE public.teams_meeting_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_meeting_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_connection_tests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.teams_connection_tests FORCE ROW LEVEL SECURITY;
+
 CREATE OR REPLACE FUNCTION public.teams_config() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT COALESCE((SELECT s.config FROM public.ext_integration_settings s WHERE s.kind = 'teams'), '{}'::jsonb)

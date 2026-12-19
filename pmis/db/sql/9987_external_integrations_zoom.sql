@@ -235,6 +235,28 @@ CREATE TABLE IF NOT EXISTS public.zoom_oauth_states (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Explicit (static) RLS enable+force for every Zoom table: 9987 sorts after the 9979
+-- blanket force, so these tables cannot rely on it; the dynamic loop below repeats it
+-- idempotently, and the static RLS-coverage gate reads these statements.
+ALTER TABLE public.zoom_meetings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_meetings FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_invites FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_artifacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_artifacts FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_attendance FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_sync_queue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_sync_queue FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_decision_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_decision_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_oauth_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_oauth_tokens FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_oauth_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zoom_oauth_states FORCE ROW LEVEL SECURITY;
+
 DO $$
 DECLARE t text;
 BEGIN
