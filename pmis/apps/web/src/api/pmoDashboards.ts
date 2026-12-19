@@ -6,8 +6,6 @@ interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_b
 interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 export interface PmoDashboard { id: string; key: string; template_key: string; scope: string; definition: Record<string, unknown>; owner_id: string; created_at: string; updated_at: string }
 export interface PmoBoardRead { key: string; kind: 'base' | 'created'; base_board?: string; template_key?: string; scope?: string; definition?: Record<string, unknown>; filter: Record<string, unknown>; filter_applied: boolean; visible: boolean }
-interface PmoDefaults { executive: string; pmo: string; delivery: string; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
-interface PmoCrossFilter { enabled: boolean; boards: string[]; version: number; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 interface PmoPrefs { favourite_dashboard: string | null; pmo_role: 'executive' | 'pmo' | 'delivery'; last_filter: Record<string, unknown>; updated_at: string | null }
 export interface CrossFilter { project?: string; program?: string; portfolio?: string; from?: string; to?: string }
 
