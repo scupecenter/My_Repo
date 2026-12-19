@@ -1,3 +1,5 @@
 # PMO unification — meetings and as-built (decision 397, items 25+31)
 
 One central register per topic under PMO; PMO sees all it is allowed, a project sees only its own records filtered server- and database-side. Site Hub and the plan stay under the project; the steering committee stays above PMO. Acceptance: two projects on the one register with no leakage, closure by the specialist reflected in the plan.
+
+Consumer: `RegistersService` reads `rules.pmo_unification` — the catalogue exposes `owner_unit`/`pmo_unification`, `GET /registers/{key}/records?project_ref=` is the project perspective (rows and counts narrowed server-side), the same parameter on the single-record read 404s another project's record, and no parameter is the central PMO perspective. The five linkage fields are seeded `required = true` (enforced on conflict too). Proof: `pmo-unification-meetings-asbuilt.test.ts` seeds two projects on each register and asserts central visibility, project-only rows/counts and the cross-project 404.
