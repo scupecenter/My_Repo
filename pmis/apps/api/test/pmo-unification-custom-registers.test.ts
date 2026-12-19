@@ -40,5 +40,23 @@ describe('PMO unification custom registers (12637)', () => {
        WHERE tgname = 'trg_pmo_unification_custom_register' AND NOT tgisinternal`,
     );
     expect(t.rows).toHaveLength(1);
+    // Exercise the trigger, not only its existence: nulling rules on a custom
+    // register inside a rolled-back transaction must re-stamp it PMO-owned
+    // (the NULL path is the one the backfill coalesce also guards).
+    await db.query('BEGIN');
+    try {
+      const u = await db.query(
+        `UPDATE register_definitions SET rules = NULL
+          WHERE register_key = (SELECT register_key FROM register_definitions WHERE is_custom LIMIT 1)
+          RETURNING rules->>'owner_unit' AS owner,
+                    rules->'pmo_unification'->>'one_register' AS one_register`,
+      );
+      if (u.rows.length > 0) {
+        expect(u.rows[0].owner).toBe('PMO');
+        expect(u.rows[0].one_register).toBe('true');
+      }
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

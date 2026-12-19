@@ -9,11 +9,11 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- Every custom register is born PMO-owned, one central register read from two perspectives;
 -- existing custom registers are marked the same way. No per-project copy of a custom register.
-UPDATE register_definitions
-SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true}}'::jsonb
+UPDATE public.register_definitions
+SET rules = coalesce(rules, '{}'::jsonb) || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true}}'::jsonb
 WHERE is_custom;
 
-CREATE OR REPLACE FUNCTION pmo_unification_custom_register() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.pmo_unification_custom_register() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NEW.is_custom THEN
@@ -23,7 +23,7 @@ BEGIN
   RETURN NEW;
 END $$;
 
-DROP TRIGGER IF EXISTS trg_pmo_unification_custom_register ON register_definitions;
+DROP TRIGGER IF EXISTS trg_pmo_unification_custom_register ON public.register_definitions;
 CREATE TRIGGER trg_pmo_unification_custom_register
-  BEFORE INSERT OR UPDATE OF is_custom, rules ON register_definitions
-  FOR EACH ROW EXECUTE FUNCTION pmo_unification_custom_register();
+  BEFORE INSERT OR UPDATE OF is_custom, rules ON public.register_definitions
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_unification_custom_register();
