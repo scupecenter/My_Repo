@@ -30,7 +30,7 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
 };
 
 /** The saved views screen of this grid (U-14, migration 3990), the name of the person's own column view and the one-time import key of the old column set. */
-export const DOCS_GRID_SCREEN = 'documents-grid';
+const DOCS_GRID_SCREEN = 'documents-grid';
 const MY_COLUMNS = 'My columns';
 type GridViewValue = { site_code: string; status: string; from: string; to: string; cols: string[] };
 const GRID_EMPTY: GridViewValue = { site_code: '', status: '', from: '', to: '', cols: [] };
