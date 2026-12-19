@@ -1903,6 +1903,23 @@ export const settingsHandlers = [
     inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) };
     return HttpResponse.json(inView());
   }),
+  http.put(`${B}/settings/integrations/inbound/sources/:id/retry-policy`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x,
+      retry_policy_enabled: b.retry_policy_enabled === true,
+      retry_max_attempts: (b.retry_max_attempts as number) ?? x.retry_max_attempts ?? 5,
+      retry_backoff_base_seconds: (b.retry_backoff_base_seconds as number) ?? x.retry_backoff_base_seconds ?? 60,
+      retry_backoff_multiplier: (b.retry_backoff_multiplier as number) ?? x.retry_backoff_multiplier ?? 3,
+      retry_backoff_max_seconds: (b.retry_backoff_max_seconds as number) ?? x.retry_backoff_max_seconds ?? 1620,
+      retry_jitter_percent: (b.retry_jitter_percent as number) ?? x.retry_jitter_percent ?? 0,
+      retry_dead_letter_enabled: b.retry_dead_letter_enabled !== false,
+      retry_alert_enabled: b.retry_alert_enabled === true,
+      retry_alert_on: (b.retry_alert_on as 'dead' | 'retry' | 'both') ?? x.retry_alert_on ?? 'dead',
+      rev: x.rev + 1 } : x)) };
+    return HttpResponse.json(inView());
+  }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/mode`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { mode?: string; match_field?: string | null; reason?: string };

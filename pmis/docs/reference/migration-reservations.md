@@ -69,6 +69,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 9631 | erp_scheduled_sync | #3896 (renumbered from 9626, outbound_test_whatsapp_template keeper) |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
@@ -177,6 +178,7 @@ migrations are documented exceptions below, not renames.
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
+| 9901 | inbound_retry_policy | #3896 |
 | 9940 | data_quality_registry_guard | main |
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
