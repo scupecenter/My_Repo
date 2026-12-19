@@ -165,7 +165,7 @@ describe('trust activation-only completion (admin screen doors)', () => {
   });
   it('every trust write door is System Admin only and the settings door refuses half-activation', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
-    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider']) {
+    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider', 'wipeSecret', 'issueVc', 'testVc']) {
       const at = svc.indexOf(`async ${door}(`);
       expect(at, door).toBeGreaterThan(-1);
       expect(svc.slice(at, at + 220), door).toContain('this.requireAdmin(auth)');
@@ -175,5 +175,15 @@ describe('trust activation-only completion (admin screen doors)', () => {
     const screen = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'pages', 'settings', 'TrustSettings.tsx'), 'utf8');
     expect(screen).toContain('data-testid="page-trust-settings"');
     expect(screen).toContain('useTestKeyProvider');
+    // Quota 3 entry surface: provider endpoint/key/secret, DID, VC key, wipe, QR issue.
+    for (const id of ['trust-provider-endpoint-', 'trust-provider-secret', 'trust-provider-wipe',
+      'trust-vc-did-input', 'trust-vc-key', 'trust-vc-generate', 'trust-vc-test', 'trust-vc-wipe', 'trust-vc-issue']) {
+      expect(screen, id).toContain(id);
+    }
+    expect(svc).toContain('trust_secret_save');
+    expect(svc).toContain('encryptSecret');
+    const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
+    expect(migration).toContain('trust_activation_secrets');
+    expect(migration).toContain('DELETE FROM public.trust_activation_secrets');
   });
 });

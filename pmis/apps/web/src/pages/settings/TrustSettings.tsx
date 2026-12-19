@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useRevokeDevice, useTestKeyProvider,
+  useCreateOAuthClient, useIssueVc, useRevokeDevice, useTestKeyProvider, useTestVc, useWipeTrustSecret,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -31,6 +31,18 @@ export function TrustSettings() {
   const oauthClient = useCreateOAuthClient();
   const device = useRevokeDevice();
   const test = useTestKeyProvider();
+  const wipe = useWipeTrustSecret();
+  const issueVc = useIssueVc();
+  const testVc = useTestVc();
+  const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string }>>({});
+  const [providerSecret, setProviderSecret] = useState('');
+  const [did, setDid] = useState('');
+  const [statusPath, setStatusPath] = useState('');
+  const [vcKey, setVcKey] = useState('');
+  const [vcFamily, setVcFamily] = useState('');
+  const [vcRef, setVcRef] = useState('');
+  const [vcCode, setVcCode] = useState('');
+  const [qrPayload, setQrPayload] = useState('');
   const [reason, setReason] = useState('');
   const [kid, setKid] = useState('');
   const [purpose, setPurpose] = useState<string>('report_seal');
@@ -41,13 +53,13 @@ export function TrustSettings() {
   const [secret, setSecret] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
-  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || device.isPending || test.isPending;
+  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok); } catch { /* error shown below */ }
   };
   const saveSettings = (patch: Record<string, unknown>) =>
     run(() => save.mutateAsync({ ...patch, reason: reason.trim() }), t('trust.saved'));
-  const err = errText((save.error || register.error || revoke.error || oauthClient.error || device.error || test.error) as ApiError | null);
+  const err = errText((save.error || register.error || revoke.error || oauthClient.error || device.error || test.error || wipe.error || issueVc.error || testVc.error) as ApiError | null);
   return (
     <section className="card space-y-4 p-4" data-testid="page-trust-settings">
       <div>
@@ -77,10 +89,19 @@ export function TrustSettings() {
         <ul className="space-y-1 text-sm">
           {PURPOSES.map((p) => {
             const c = s.key_provider.by_purpose[p];
+            const d = providerDraft[p] ?? { provider: c?.provider ?? 'local', key_id: c?.key_id ?? '', endpoint: c?.endpoint ?? '' };
+            const setD = (patch: Partial<typeof d>) => setProviderDraft((cur) => ({ ...cur, [p]: { ...d, ...patch } }));
             return (
               <li key={p} className="flex flex-wrap items-center gap-2" data-testid={`trust-provider-${p}`}>
                 <span className="mono w-36">{p}</span>
-                <span className="flex-1">{c ? `${c.provider}${c.key_id ? ` · ${c.key_id}` : ''}` : t('trust.provider_local')}</span>
+                <select className="input w-auto" data-testid={`trust-provider-kind-${p}`} value={d.provider} onChange={(e) => setD({ provider: e.target.value })}>
+                  {['local', 'hsm', 'kms', 'pkcs11'].map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+                <input className="input w-36" data-testid={`trust-provider-key-${p}`} placeholder={t('trust.provider_key_id')} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
+                <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://…" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
+                <button type="button" className="btn" data-testid={`trust-provider-save-${p}`} disabled={busy || reason.trim().length < 3}
+                  onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: d } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
+                  {t('trust.save')}</button>
                 {c && c.provider !== 'local' && (
                   <button type="button" className="btn" data-testid={`trust-provider-test-${p}`} disabled={busy}
                     onClick={() => void run(() => test.mutateAsync({ purpose: p }), t('trust.provider_test_ok'))}>{t('trust.test')}</button>
@@ -89,12 +110,53 @@ export function TrustSettings() {
             );
           })}
         </ul>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-semibold">{t('trust.provider_secret')}
+            <input className="input mt-1 font-normal" type="password" autoComplete="new-password" data-testid="trust-provider-secret" value={providerSecret} onChange={(e) => setProviderSecret(e.target.value)} /></label>
+          <span className="text-sm text-mute" data-testid="trust-provider-secret-state">{s.activation_secrets?.key_provider ? t('trust.secret_stored') : t('trust.secret_none')}</span>
+          <button type="button" className="btn" data-testid="trust-provider-wipe" disabled={busy || reason.trim().length < 3}
+            onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'key_provider', reason: reason.trim() }); setProviderSecret(''); }, t('trust.wiped'))}>
+            {t('trust.wipe')}</button>
+        </div>
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.vc')}</legend>
         <SwitchRow label={t('trust.vc_enabled')} testid="trust-vc-enabled" checked={s.verifiable_credential.external_consumer_enabled}
           onChange={(on) => void saveSettings({ verifiable_credential: { ...s.verifiable_credential, external_consumer_enabled: on } })} />
         <p className="text-sm text-mute" data-testid="trust-vc-did">{s.verifiable_credential.issuer_did || t('trust.vc_no_did')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-semibold">{t('trust.vc_did')}
+            <input className="input mt-1 font-normal" data-testid="trust-vc-did-input" placeholder="did:web:example.org" value={did} onChange={(e) => setDid(e.target.value)} /></label>
+          <label className="text-sm font-semibold">{t('trust.vc_status_path')}
+            <input className="input mt-1 font-normal" data-testid="trust-vc-status-path" placeholder={s.verifiable_credential.status_path} value={statusPath} onChange={(e) => setStatusPath(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="trust-vc-save" disabled={busy || reason.trim().length < 3}
+            onClick={() => void saveSettings({ verifiable_credential: { ...s.verifiable_credential, issuer_did: did.trim() || s.verifiable_credential.issuer_did, status_path: statusPath.trim() || s.verifiable_credential.status_path }, ...(vcKey ? { vc_signing_key_pem: vcKey } : {}) })}>
+            {t('trust.save')}</button>
+          <button type="button" className="btn" data-testid="trust-vc-generate" disabled={busy || reason.trim().length < 3}
+            onClick={() => void saveSettings({ vc_generate_key: true })}>{t('trust.vc_generate')}</button>
+          <button type="button" className="btn" data-testid="trust-vc-test" disabled={busy}
+            onClick={() => void run(() => testVc.mutateAsync({}), t('trust.vc_test_ok'))}>{t('trust.test')}</button>
+          <button type="button" className="btn" data-testid="trust-vc-wipe" disabled={busy || reason.trim().length < 3}
+            onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'verifiable_credential', reason: reason.trim() }); setVcKey(''); setQrPayload(''); }, t('trust.wiped'))}>
+            {t('trust.wipe')}</button>
+        </div>
+        <label className="block text-sm font-semibold">{t('trust.vc_key')}
+          <textarea className="input mono mt-1 w-full font-normal" rows={3} data-testid="trust-vc-key" value={vcKey} onChange={(e) => setVcKey(e.target.value)} /></label>
+        <p className="text-sm text-mute" data-testid="trust-vc-secret-state">{s.activation_secrets?.verifiable_credential ? t('trust.secret_stored') : t('trust.secret_none')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-semibold">{t('trust.vc_family')}
+            <input className="input mt-1 font-normal" data-testid="trust-vc-family" value={vcFamily} onChange={(e) => setVcFamily(e.target.value)} /></label>
+          <label className="text-sm font-semibold">{t('trust.vc_ref')}
+            <input className="input mt-1 font-normal" data-testid="trust-vc-ref" value={vcRef} onChange={(e) => setVcRef(e.target.value)} /></label>
+          <label className="text-sm font-semibold">{t('trust.vc_code')}
+            <input className="input mt-1 font-normal" data-testid="trust-vc-code" value={vcCode} onChange={(e) => setVcCode(e.target.value)} /></label>
+          <button type="button" className="btn btn-primary" data-testid="trust-vc-issue" disabled={busy || !vcFamily.trim() || !vcRef.trim() || !vcCode.trim()}
+            onClick={() => void run(async () => {
+              const r = (await issueVc.mutateAsync({ family: vcFamily.trim(), ref: vcRef.trim(), code: vcCode.trim() })) as { qr_payload?: string };
+              setQrPayload(r.qr_payload ?? '');
+            }, t('trust.vc_issued'))}>{t('trust.vc_issue')}</button>
+        </div>
+        {qrPayload && <p className="mono break-all text-xs" data-testid="trust-vc-qr">{qrPayload}</p>}
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.oauth')}</legend>

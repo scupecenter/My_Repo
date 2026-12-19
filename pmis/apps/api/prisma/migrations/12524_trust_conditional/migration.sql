@@ -190,3 +190,87 @@ INSERT INTO settings (key, value, description, updated_at) VALUES
  ('trust.oauth_service', '{"enabled": false, "token_ttl_seconds": 900, "default_quota_per_minute": 120}'::jsonb,
   'OAuth client-credentials service API (trust item 21): off by default; scopes, quota, idempotency per client.', now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Trust activation secrets (quota 3): ONE sealed secret slot per activation
+-- kind (key_provider, verifiable_credential). The value is AES-GCM sealed by
+-- the API before it reaches the database; the app role can neither read nor
+-- write the table directly — only the definer doors below, and the read door
+-- answers the sealed text to the server-side service alone. Wipe deletes the
+-- row (the secret is gone, not flagged). No server environment is involved.
+CREATE TABLE IF NOT EXISTS trust_activation_secrets (
+  kind text PRIMARY KEY CHECK (kind IN ('key_provider','verifiable_credential')),
+  secret_enc text NOT NULL,
+  updated_by uuid REFERENCES users (id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE trust_activation_secrets IS 'Quota 3: sealed activation secrets (HSM/KMS credential, VC signing key); definer doors only, wipe deletes.';
+ALTER TABLE trust_activation_secrets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trust_activation_secrets FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON trust_activation_secrets;
+DROP POLICY IF EXISTS rls_definer ON trust_activation_secrets;
+CREATE POLICY rls_seed_write ON trust_activation_secrets FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_definer ON trust_activation_secrets FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+REVOKE ALL ON trust_activation_secrets FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON trust_activation_secrets TO pmis_definer;
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('REVOKE ALL ON trust_activation_secrets FROM %I', r);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON trust_activation_secrets TO pmis_reset_owner;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.trust_secret_save(p_kind text, p_secret_enc text, p_clear boolean)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'trust secret: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_kind NOT IN ('key_provider','verifiable_credential') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF p_clear THEN
+    DELETE FROM public.trust_activation_secrets WHERE kind = p_kind;
+    RETURN false;
+  END IF;
+  IF p_secret_enc IS NULL OR char_length(p_secret_enc) < 10 THEN PERFORM public.wf_err('validation_failed'); END IF;
+  INSERT INTO public.trust_activation_secrets (kind, secret_enc, updated_by)
+  VALUES (p_kind, p_secret_enc, public.app_actor())
+  ON CONFLICT (kind) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, updated_by = EXCLUDED.updated_by, updated_at = now();
+  RETURN true;
+END $$;
+CREATE OR REPLACE FUNCTION public.trust_secret_read(p_kind text)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT secret_enc FROM public.trust_activation_secrets WHERE kind = p_kind
+$$;
+CREATE OR REPLACE FUNCTION public.trust_secret_status()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'key_provider', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'key_provider'),
+    'verifiable_credential', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'verifiable_credential'))
+$$;
+DO $$
+DECLARE r text; f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['trust_secret_save(text, text, boolean)','trust_secret_read(text)','trust_secret_status()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+DO $$
+DECLARE def text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''trust_activation_secrets''' IN def) = 0 AND position('''trust_keys''' IN def) > 0 THEN
+    pos := position('''trust_keys''' IN def);
+    def := substring(def, 1, pos + length('''trust_keys''') - 1)
+        || ', ''trust_activation_secrets''' || substring(def, pos + length('''trust_keys'''));
+    EXECUTE def;
+  END IF;
+END $$;

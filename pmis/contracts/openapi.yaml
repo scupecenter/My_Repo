@@ -60178,6 +60178,95 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /trust/secrets/wipe:
+    post:
+      tags: [settings]
+      operationId: wipeTrustSecret
+      summary: Wipe a sealed trust activation secret and deactivate its slice
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/issue:
+    post:
+      tags: [settings]
+      operationId: issueTrustVc
+      summary: Issue a verifiable credential server-side (QR payload)
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/verify:
+    post:
+      tags: [settings]
+      operationId: verifyTrustVc
+      summary: Verify a presented verifiable credential
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/test:
+    post:
+      tags: [settings]
+      operationId: testTrustVc
+      summary: Live verifiable-credential issue/verify test
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:

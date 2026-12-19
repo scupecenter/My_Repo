@@ -61,14 +61,14 @@ export async function signWithProvider(
  * message_b64} to the endpoint, expecting {signature_b64}. No code change per customer; a provider
  * that cannot answer fails closed through signWithProvider, never a silent local fallback.
  */
-export function httpExternalSigner(fetchFn: typeof fetch = fetch): ExternalSigner {
+export function httpExternalSigner(fetchFn: typeof fetch = fetch, secret?: string | null): ExternalSigner {
   return {
     async sign({ provider, keyId, endpoint, message }) {
       const url = new URL(endpoint);
       if (url.protocol !== 'https:') throw new KeyProviderUnavailable('Key provider endpoint must be https.');
       const res = await fetchFn(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
         body: JSON.stringify({ provider, key_id: keyId, message_b64: message.toString('base64') }),
         signal: AbortSignal.timeout(15000),
       });

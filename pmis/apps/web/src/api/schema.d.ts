@@ -42560,6 +42560,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/secrets/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a trust key by purpose
+         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
+         *     key id for one purpose. The registry holds purposes and key ids only,
+         *     never private material.
+         */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 
 }
 export type webhooks = Record<string, never>;

@@ -28,6 +28,18 @@ export class TrustConditionalController {
   @Public() @Post('oauth/token') @HttpCode(200)
   token(@Body() body: unknown) { return this.svc.oauthToken(body); }
 
+  @Post('secrets/wipe') @HttpCode(200)
+  wipeSecret(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.wipeSecret(auth, body); }
+
+  @Post('vc/issue') @HttpCode(200)
+  issueVc(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.issueVc(auth, body); }
+
+  @Post('vc/verify') @HttpCode(200)
+  verifyVc(@Body() body: unknown) { return this.svc.verifyVc(body); }
+
+  @Post('vc/test') @HttpCode(200)
+  testVc(@Auth() auth: AuthContext) { return this.svc.testVc(auth); }
+
   @Post('devices/revoke') @HttpCode(200)
   revokeDevice(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.revokeDevice(auth, body); }
 

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -7,7 +8,9 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
 import { httpExternalSigner, normalizeKeyProviderSettings, signWithProvider } from './key-provider';
-import { normalizeVcSettings } from './verifiable-credential';
+import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSettings } from './oauth-service';
 
 /**
@@ -17,7 +20,7 @@ import { authorizeVerifiedClient, hashSecret, newClientSecret, normalizeOAuthSet
  */
 @Injectable()
 export class TrustConditionalService {
-  constructor(private readonly db: DbDoorService) {}
+  constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
   private requireAdmin(auth: AuthContext) {
@@ -40,7 +43,84 @@ export class TrustConditionalService {
       key_provider: normalizeKeyProviderSettings(await this.setting('trust.key_provider')),
       verifiable_credential: normalizeVcSettings(await this.setting('trust.verifiable_credential')),
       oauth_service: normalizeOAuthSettings(await this.setting('trust.oauth_service')),
+      activation_secrets: await this.secretStatus(),
     };
+  }
+
+
+  // ---- sealed activation secrets (quota 3): HSM/KMS credential + VC key ----
+  private encKey(): Buffer {
+    const k = parseEncKey(this.config.totpEncKey);
+    if (!k) throw problems.badRequest('The platform secret key is not configured.');
+    return k;
+  }
+  private async secretStatus(): Promise<Record<string, boolean>> {
+    const rows = await this.db.queryRows<{ j: Record<string, boolean> }[]>(
+      Prisma.sql`SELECT trust_secret_status() AS j`).catch(() => []);
+    return rows[0]?.j ?? { key_provider: false, verifiable_credential: false };
+  }
+  private async saveSecret(kind: 'key_provider' | 'verifiable_credential', plain: string | null, clear: boolean) {
+    const enc = plain ? encryptSecret(this.encKey(), `trust:${kind}`, Buffer.from(plain, 'utf8')) : null;
+    await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${enc}::text, ${clear}::boolean) AS j`);
+  }
+  private async readSecret(kind: 'key_provider' | 'verifiable_credential'): Promise<string | null> {
+    const rows = await this.db.queryRows<{ j: string | null }[]>(
+      Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+    const enc = rows[0]?.j;
+    if (!enc) return null;
+    try { return decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8'); }
+    catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
+  }
+  /** Wipe one activation secret (the row is deleted) and deactivate its slice. */
+  async wipeSecret(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      kind: z.enum(['key_provider', 'verifiable_credential']),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    await this.saveSecret(b.kind, null, true);
+    if (b.kind === 'key_provider') {
+      const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+      await this.writeSetting('trust.key_provider', { ...cfg, imposed: false }, b.reason);
+    } else {
+      const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+      await this.writeSetting('trust.verifiable_credential', { ...cfg, external_consumer_enabled: false }, b.reason);
+    }
+    return { kind: b.kind, wiped: true, deactivated: true };
+  }
+  private async writeSetting(key: string, value: unknown, reason: string) {
+    await this.db.execute(Prisma.sql`
+      INSERT INTO settings (key, value, description, updated_at)
+      VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${`Trust setting saved from Settings > Security > Trust: ${reason}`}, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+  }
+  /** Issue a VC server-side with the sealed signing key; the QR payload is the credential JSON. */
+  async issueVc(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      family: z.string().trim().min(1).max(80), ref: z.string().trim().min(1).max(200),
+      code: z.string().trim().min(1).max(200),
+    }).strict(), raw);
+    const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    const keyPem = await this.readSecret('verifiable_credential');
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
+    const credential = issueCredential(cfg, keyPem, { ...b, jti: randomUUID() });
+    return { credential, qr_payload: JSON.stringify(credential) };
+  }
+  /** Verify a presented VC against the stored key's public half (server proof). */
+  async verifyVc(raw: unknown) {
+    const b = parse(z.object({ credential: z.record(z.string(), z.unknown()) }).strict(), raw);
+    const keyPem = await this.readSecret('verifiable_credential');
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored.');
+    const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
+    return verifyCredential(b.credential as unknown as Credential, publicPem);
+  }
+  /** Live VC test: issue a probe credential and verify it back, server-side. */
+  async testVc(auth: AuthContext) {
+    this.requireAdmin(auth);
+    const issued = await this.issueVc(auth, { family: 'trust-test', ref: 'probe', code: 'PROBE' });
+    const verdict = await this.verifyVc({ credential: issued.credential as unknown as Record<string, unknown> });
+    return { ok: verdict.integrity === 'valid', integrity: verdict.integrity, issuer: issued.credential.issuer, tested_at: new Date().toISOString() };
   }
 
   async registerKey(auth: AuthContext, raw: unknown) {
@@ -142,6 +222,11 @@ export class TrustConditionalService {
       key_provider: z.unknown().optional(),
       verifiable_credential: z.unknown().optional(),
       oauth_service: z.unknown().optional(),
+      key_provider_secret: z.string().trim().min(1).max(4000).optional(),
+      clear_key_provider_secret: z.boolean().optional(),
+      vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
+      vc_generate_key: z.boolean().optional(),
+      clear_vc_secret: z.boolean().optional(),
     }).strict(), raw);
     const writes: [string, unknown][] = [];
     if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
@@ -164,7 +249,24 @@ export class TrustConditionalService {
       writes.push(['trust.verifiable_credential', cfg]);
     }
     if (b.oauth_service !== undefined) writes.push(['trust.oauth_service', normalizeOAuthSettings(b.oauth_service)]);
-    if (!writes.length) throw problems.badRequest('No trust setting was given.');
+    if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
+      await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
+    }
+    if (b.vc_generate_key) {
+      const { privateKey } = generateKeyPairSync('ed25519');
+      await this.saveSecret('verifiable_credential',
+        privateKey.export({ type: 'pkcs8', format: 'pem' }) as string, false);
+    } else if (b.vc_signing_key_pem !== undefined || b.clear_vc_secret) {
+      if (b.vc_signing_key_pem) {
+        try { createPrivateKey(b.vc_signing_key_pem); }
+        catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+      }
+      await this.saveSecret('verifiable_credential', b.vc_signing_key_pem ?? null, b.clear_vc_secret === true);
+    }
+    if (!writes.length && b.key_provider_secret === undefined && !b.clear_key_provider_secret
+      && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret) {
+      throw problems.badRequest('No trust setting was given.');
+    }
     for (const [key, value] of writes) {
       await this.db.execute(Prisma.sql`
         INSERT INTO settings (key, value, description, updated_at)
@@ -182,7 +284,7 @@ export class TrustConditionalService {
     const probe = Buffer.from(`trust-key-provider-test:${b.purpose}:${new Date().toISOString()}`, 'utf8');
     const r = await signWithProvider(cfg, b.purpose, probe, {
       localSign: () => { throw new Error('local signing is not a provider test'); },
-      external: httpExternalSigner(),
+      external: httpExternalSigner(fetch, await this.readSecret('key_provider')),
     });
     return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature.length, tested_at: new Date().toISOString() };
   }

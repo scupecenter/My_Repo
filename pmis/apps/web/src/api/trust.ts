@@ -9,6 +9,7 @@ export interface TrustStatus {
   key_provider: { imposed: boolean; by_purpose: Record<string, { provider: string; key_id?: string; endpoint?: string }> };
   verifiable_credential: { external_consumer_enabled: boolean; issuer_did: string; status_path: string };
   oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
+  activation_secrets?: { key_provider: boolean; verifiable_credential: boolean };
 }
 
 export const useTrustStatus = () =>
@@ -28,3 +29,6 @@ export const useRevokeTrustKey = () => useTrustMutation<{ purpose: string; kid: 
 export const useCreateOAuthClient = () => useTrustMutation<{ name: string; scopes: string[]; quota_per_minute?: number }>('/trust/oauth/clients');
 export const useRevokeDevice = () => useTrustMutation<{ device_id: string; reason: string }>('/trust/devices/revoke');
 export const useTestKeyProvider = () => useTrustMutation<{ purpose: string }>('/trust/key-provider/test');
+export const useWipeTrustSecret = () => useTrustMutation<{ kind: string; reason: string }>('/trust/secrets/wipe');
+export const useIssueVc = () => useTrustMutation<{ family: string; ref: string; code: string }>('/trust/vc/issue');
+export const useTestVc = () => useTrustMutation<Record<string, never>>('/trust/vc/test');

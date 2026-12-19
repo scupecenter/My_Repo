@@ -2775,6 +2775,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/trust/oauth/token'],
   ['post', '/trust/devices/revoke'],
   ['post', '/trust/devices/wipe-report'],
+  ['post', '/trust/settings'],
+  ['post', '/trust/key-provider/test'],
+  ['post', '/trust/secrets/wipe'],
+  ['post', '/trust/vc/issue'],
+  ['post', '/trust/vc/verify'],
+  ['post', '/trust/vc/test'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
