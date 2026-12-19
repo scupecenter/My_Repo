@@ -300,6 +300,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| map_google_key | KEEP | The Google Maps API key, encrypted, one row (migration 9635): a service credential with no site data, kept like the other integration secrets so the map keeps working after a reset. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
@@ -481,6 +482,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
+| commercial_checklist_items | KEEP | Commercial checklist steps of Client Setup (migration 10870): client configuration from sale to operation, no project data. |
+| gis_layers | KEEP | GIS layer definitions (migration 12308): seeded layer configuration the admin edits, kept like the other configuration tables so the map layers survive a reset. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
 | pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
@@ -654,6 +657,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
+| report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
 
 ### MIXED
 
@@ -706,6 +710,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
+| gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
+| gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
+| gis_ai_drafts | GIS AI draft reviews (migration 12308): project data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | pmo_risk_appetite | Deleted with the sites part | The risk appetite levels and limits (9924). |
@@ -821,7 +829,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
-| hlc_records | HLC register. |
+| hlc_records | fiber register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
@@ -845,6 +853,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_site_overrides | Document "not required" per site. |
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
+| client_import_runs | Client Setup migration/import runs (migration 10870); they go with the imports part. |
+| client_import_rows | Staged rows of the Client Setup import runs; they follow their run. |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
@@ -865,6 +875,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | pmo_report_runs | Runs of the scheduled PMO reports (migration 9649): report outputs, deleted with the sites part. |
+| pmo_pack_versions | Recorded versions and archive snapshots of the scheduled PMO packs (migration 10300, classified in 9983): project data, deleted with the sites part. |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |

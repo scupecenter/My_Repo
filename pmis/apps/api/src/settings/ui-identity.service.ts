@@ -12,12 +12,17 @@ import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 import { sniff } from '../documents/sniff';
 
-/** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
-export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
+/** The visible UI designs (owner decision 2026-11-19, migration 0130; design list in migration 9731). `current` is today's look and the default. The design is independent of the internal code identifier and of the display name. */
+export const UI_BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 
+/** A design value an upgraded client may still send; it reads as the same design and is stored under the listed name. */
+export const normalizeUiBrand = (b: unknown): UiBrand | null =>
+  b === 'primer' ? 'carbon' : b === 'sham' ? 'sapphire' : typeof b === 'string' && (UI_BRANDS as readonly string[]).includes(b) ? (b as UiBrand) : null;
+export const uiBrandInput = z.preprocess((b) => normalizeUiBrand(b) ?? b, z.enum(UI_BRANDS));
+
 const putBody = z.object({
-  default_brand: z.enum(UI_BRANDS),
+  default_brand: uiBrandInput,
   allow_user_choice: z.boolean(),
   /** 0241: the organization appearance defaults; omitted keeps the current ones. */
   defaults: uiPrefsSchema.optional(),

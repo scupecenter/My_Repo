@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
+  "Report quality alert": "t_report_quality_alert",
   "A new site was approved": "t_a_new_site_was_approved",
   "A report source turned critical": "t_a_report_source_turned_critical",
   "A report certification is expiring soon": "t_a_report_certification_is_expiring_soon",
@@ -12,6 +13,7 @@ const EXACT: Record<string, string> = {
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
+  "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
   "Due date": "t_due_date",
   "Overdue": "t_overdue",
