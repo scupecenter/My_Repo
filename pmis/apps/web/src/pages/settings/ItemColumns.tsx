@@ -5,7 +5,7 @@ import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
 import { Select } from '@/components/Select';
-
+import { LoadingSkeleton } from '@/components/States';
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
 
@@ -22,7 +22,7 @@ export function ItemColumns() {
   const saveName = async (c: ItemColumn, body: Record<string, unknown>) => {
     if (inReason.trim().length < 3) throw new Error(t('itemcols.inline_need_reason'));
     try { await save.mutateAsync({ col: c, body: { ...body, reason: inReason.trim() } as never }); }
-    catch (e) { throw new Error(e instanceof Error ? e.message : t('errors.generic')); }
+    catch (e) { throw new Error(e instanceof Error ? e.message : t('errors.generic'), { cause: e }); }
   };
   const forbidden = q.error instanceof ApiError && q.error.status === 403;
   const cols = q.data ?? [];
@@ -32,7 +32,7 @@ export function ItemColumns() {
   return (
     <div className="space-y-2" data-testid="item-columns">
       <p className="text-sm text-mute">{t('itemcols.note')}</p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <div className="overflow-x-auto">

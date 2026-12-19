@@ -16,7 +16,7 @@ import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
-import { IdempotencyService } from "../common/idempotency.service";
+import { IdempotencyService } from "../db/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
 import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
@@ -44,6 +44,23 @@ export class WarehouseController {
     return this.cfg.dispatchList(q);
   }
 
+  // Migration 2912 (RG-ASB): where the CW PAC form takes its quantities.
+  @Get("pac-settings")
+  pacSettings(@Auth() auth: AuthContext) {
+    return this.cfg.getPacSettings(auth);
+  }
+
+  @Put("pac-settings")
+  async putPacSettings(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.putPacSettings(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Get("dispatch-status/:siteId")
   dispatchSite(@Param("siteId") siteId: string) {
     return this.cfg.dispatchSite(siteId);
@@ -64,6 +81,17 @@ export class WarehouseController {
     const r = await this.cfg.putRegionVendor(regionId, ifMatch, body);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
+  }
+
+  // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
+  @Get("items/:itemId/suppliers")
+  itemSuppliers(@Param("itemId") itemId: string) {
+    return this.cfg.listItemSuppliers(itemId);
+  }
+
+  @Put("items/:itemId/suppliers/:partyId")
+  putItemSupplier(@Param("itemId") itemId: string, @Param("partyId") partyId: string, @Body() body: unknown) {
+    return this.cfg.putItemSupplier(itemId, partyId, body);
   }
 
   // Contract 0.15.342: reorder limits and supplier returns (RMA).

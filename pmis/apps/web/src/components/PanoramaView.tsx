@@ -87,7 +87,7 @@ export function PanoramaView({ src, label }: { src: string; label: string }) {
   const drag = useRef<{ x: number; y: number } | null>(null);
   if (flat) {
     return (
-      <div className="h-full w-full overflow-x-auto overflow-y-hidden bg-card2" data-testid="pano-flat" tabIndex={0} aria-label={label}>
+      <div className="h-full w-full overflow-x-auto overflow-y-hidden bg-card2" data-testid="pano-flat" role="region" tabIndex={0} aria-label={label}>
         <img src={src} alt={label} className="h-full max-w-none" draggable={false} />
       </div>
     );

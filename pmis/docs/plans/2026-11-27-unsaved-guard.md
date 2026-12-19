@@ -1,5 +1,7 @@
 # Unsaved-changes guard (Decision 11) / حماية التغييرات غير المحفوظة
 
+Status (checked against main 2026-12-04): partly built or renamed since, 2 of 3 identifiers and paths it names exist in the code. Check the code before relying on the rest.
+
 **Setting:** `ui.features.unsaved_guard` (Settings > UI features). Migration 0401, contract 0.15.262. Component: `apps/web/src/lib/unsavedGuard.tsx`.
 
 ## Behaviour
