@@ -378,3 +378,5 @@ historical exceptions so the gate can run on any tree.
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
 | 12412 | notification_transport_activation | #3675 (SMTP/VAPID activation from settings) |
 | 12413 | mail_templates | #3675 (editable email templates per mail kind) |
+| 9496 | auto_act_smtp_vapid_jobs | #3675 (SMTP/VAPID activation and jobs; failed test mail is one-shot and never joins the retry ladder; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
+| 9497 | nav_logs_jobs | #3675 (logs.jobs nav catalogue entry for the jobs screen; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
