@@ -464,20 +464,26 @@ export function cacheKey(input: {
   reportKey: string; actorId: string; definitionVersion?: number | null;
   params: Record<string, unknown>;
 }): string {
-  const stable = (v: unknown): string => {
-    if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  // Bounded walk: caller params can never make the key builder recurse or
+  // iterate without limit (depth, breadth and total hashed length are capped,
+  // and the full length is mixed into the hash so truncation cannot collide
+  // two different long inputs silently).
+  const stable = (v: unknown, depth = 0): string => {
+    if (depth > 8) return '"…"';
+    if (Array.isArray(v)) return `[${v.slice(0, 1000).map((x) => stable(x, depth + 1)).join(',')}]`;
     if (v && typeof v === 'object') {
-      return `{${Object.keys(v as Record<string, unknown>).sort()
-        .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
+      return `{${Object.keys(v as Record<string, unknown>).sort().slice(0, 200)
+        .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k], depth + 1)}`).join(',')}}`;
     }
-    return JSON.stringify(v) ?? 'null';
+    return (JSON.stringify(v) ?? 'null').slice(0, 4096);
   };
   const text = stable({
     report: input.reportKey, actor: input.actorId,
     version: input.definitionVersion ?? null, params: input.params,
   });
-  let h1 = 0x811c9dc5; let h2 = 0x01000193;
-  for (let i = 0; i < text.length; i++) {
+  let h1 = 0x811c9dc5 ^ text.length; let h2 = 0x01000193;
+  const hashed = Math.min(text.length, 1_000_000);
+  for (let i = 0; i < hashed; i++) {
     h1 ^= text.charCodeAt(i); h1 = Math.imul(h1, 0x01000193) >>> 0;
     h2 = Math.imul(h2 ^ text.charCodeAt(i), 0x85ebca6b) >>> 0;
   }

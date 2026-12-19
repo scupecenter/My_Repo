@@ -9,15 +9,17 @@ import { ReportsService } from './reports.service';
 import { ReportDesignsService } from './report-designs.service';
 import { ReportAdvancedService } from './report-advanced.service';
 import { ReportCustomService } from './report-custom.service';
+import { ReportAiController } from './report-ai.controller';
+import { ReportAiService } from './report-ai.service';
 import { Design48Report22Controller } from '../ai-design48/report22.controller';
 import { Design48Report22Service } from '../ai-design48/report22.service';
 
 /** Report Center area wiring (architecture gate: app.module imports only shrink). */
 export const REPORTS_CONTROLLERS = [
   ReportLibraryController, ReportTemplatesController, ReportSourceGovernanceController,
-  ReportsController, Design48Report22Controller,
+  ReportsController, ReportAiController, Design48Report22Controller,
 ];
 export const REPORTS_PROVIDERS = [
   ReportLibraryService, ReportTemplatesService, ReportSourceGovernanceService,
-  ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, Design48Report22Service,
+  ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, ReportAiService, Design48Report22Service,
 ];
