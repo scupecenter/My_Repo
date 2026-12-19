@@ -75,6 +75,7 @@ migrations are documented exceptions below, not renames.
 | 9641 | confirm_prefs | #3907 |
 | 9642 | settings_registry_screens | #3907 |
 | 9643 | pmo_projects_portfolio | #3913 (keeper) |
+| 12611 | pmo_unification_issues | #3031 (PMO register unification, Master decision 397, issues register) |
 | 9644 | pmo_strategy | #3913 (keeper) |
 | 9645 | pmo_metrics | #3913 |
 | 9646 | pmo_benefits_contractor_alerts | #3913 |
