@@ -5575,7 +5575,7 @@ paths:
         the stored OIDC identity or the end-session endpoint is absent, redirects to /login
         instead. Every attempt is audited.
       responses:
-        '302': {description: Redirect to the identity provider end-session endpoint, or to /login.}
+        '302': {description: 'Redirect to the identity provider end-session endpoint, or to /login.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/sso/saml/logout:
@@ -5589,7 +5589,7 @@ paths:
         (HTTP-Redirect binding) naming the stored SAML NameID. When SAML, the IdP SLO URL or the
         stored identity is absent, redirects to /login instead. Every attempt is audited.
       responses:
-        '302': {description: Redirect to the identity provider single-logout URL, or to /login.}
+        '302': {description: 'Redirect to the identity provider single-logout URL, or to /login.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/sso/public:
