@@ -11,6 +11,7 @@ import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -114,6 +115,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly dash: DashboardExtrasService,
     private readonly ai: AiService,
     private readonly automation: AutomationFlowsService,
+    private readonly extIntegrations: ExternalIntegrationsService,
   ) {}
 
   // (8078) external-channel digest + expiry state is held in the database; the doors decide everything.
@@ -298,6 +300,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (escalated > 0) result.slaEscalations = escalated;
     const semantic = await this.semanticIngest();
     if (semantic > 0) result.semanticIndexed = semantic;
+    // 12314: e-sign automation every hour (expiry, reminders, escalation, landing retry,
+    // auto-supersede + send). No manual middle step; humans decide sign/decline/void only.
+    const esign = await this.esignSweep();
+    if (esign > 0) result.esignSweep = esign;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -391,6 +397,22 @@ Open the app or reply to this email to answer.
     }
     return mailed;
   }
+  /** 12314: the hourly e-sign sweep as its signed job; registry switch esign_sweep. */
+  private async esignSweep(): Promise<number> {
+    if (!(await this.jobEnabled('esign_sweep'))) return 0;
+    try {
+      const r = await this.extIntegrations.sweepEnvelopes(true);
+      const n = Number(r.expired ?? 0) + Number(r.escalated ?? 0)
+        + ((r.reminders as unknown[]) ?? []).length
+        + ((r.auto_superseded as unknown[]) ?? []).length
+        + ((r.landing_pending as unknown[]) ?? []).length;
+      return n;
+    } catch (e) {
+      this.log.warn(`e-sign sweep failed: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return 0;
+    }
+  }
+
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;
