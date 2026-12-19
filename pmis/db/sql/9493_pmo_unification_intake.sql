@@ -3,7 +3,11 @@
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
 -- (site, state and audit trail already ride the existing tables). Additive only.
--- Mirror: pmis/db/sql/12622_pmo_unification_intake.sql (byte-identical).
+-- Renumbered 12622 -> 9493 (2026-12-19, coordinated migchain renumber): migration order is
+-- lexicographic, so 12622 ran before 1629_intake_staging and the intake_staged half below
+-- silently skipped on a fresh database; 9493 sorts after 0730_public_intake_forms and
+-- 1629_intake_staging (both in main) and before the 9979 blanket-force migration.
+-- Mirror: pmis/db/sql/9493_pmo_unification_intake.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$

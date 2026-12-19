@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12622 (Master decision 397): intake and intake review is one central PMO register, two perspectives,
+/** Migration 9493 (renumbered from 12622; Master decision 397): intake and intake review is one central PMO register, two perspectives,
  * mandatory project/plan/request/responsible/due linkage, no second register and no per-project copy. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification intake and intake review (12622)', () => {
+describe('PMO unification intake and intake review (9493)', () => {
   it('carries the mandatory linkage columns on the one central table(s)', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables
