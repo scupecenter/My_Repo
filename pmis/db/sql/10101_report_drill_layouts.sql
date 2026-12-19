@@ -61,6 +61,91 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT jsonb_build_object('label', p_label, 'path', p_path);
 $$;
 
+
+-- PLAN14-07 project authority for drill-down: a project title/link is sent only to a System
+-- Admin, a member of that project (project_members), or a member of its portfolio
+-- (pmo_can_view_project / pmo_portfolio_members, 9643). Optional tables are probed with
+-- to_regclass because this migration replays before 9643 in lexical order; a missing
+-- membership table never widens access (fail closed, admin excepted).
+CREATE OR REPLACE FUNCTION report_drill_can_view_project(p_user uuid, p_project text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v boolean := false;
+BEGIN
+  IF p_project IS NULL OR btrim(p_project) = '' THEN RETURN false; END IF;
+  IF public.app_user_is_system_admin(p_user) THEN RETURN true; END IF;
+  IF to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id::text = $1 AND pm.user_id = $2)'
+      INTO v USING p_project, p_user;
+    IF v THEN RETURN true; END IF;
+  END IF;
+  IF to_regprocedure('public.pmo_can_view_project(uuid,uuid)') IS NOT NULL
+     AND p_project ~ '^[0-9a-fA-F-]{36}$' THEN
+    EXECUTE 'SELECT public.pmo_can_view_project($1, $2::uuid)' INTO v USING p_user, p_project;
+    IF coalesce(v, false) THEN RETURN true; END IF;
+  END IF;
+  RETURN false;
+END $$;
+
+CREATE OR REPLACE FUNCTION report_drill_can_view_portfolio(p_user uuid, p_portfolio text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v boolean := false;
+BEGIN
+  IF p_portfolio IS NULL OR btrim(p_portfolio) = '' THEN RETURN false; END IF;
+  IF public.app_user_is_system_admin(p_user) THEN RETURN true; END IF;
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id::text = $1 AND m.user_id = $2)'
+      INTO v USING p_portfolio, p_user;
+    IF v THEN RETURN true; END IF;
+  END IF;
+  IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL AND to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_portfolio_projects pp JOIN public.project_members pm ON pm.project_id = pp.project_id WHERE pp.portfolio_id::text = $1 AND pm.user_id = $2)'
+      INTO v USING p_portfolio, p_user;
+    IF v THEN RETURN true; END IF;
+  END IF;
+  RETURN false;
+END $$;
+
+CREATE OR REPLACE FUNCTION report_drill_can_view_programme(p_user uuid, p_programme text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v boolean := false; port text;
+BEGIN
+  IF p_programme IS NULL OR btrim(p_programme) = '' THEN RETURN false; END IF;
+  IF public.app_user_is_system_admin(p_user) THEN RETURN true; END IF;
+  IF to_regclass('public.pmo_programmes') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'pmo_programmes' AND column_name = 'portfolio_id') THEN
+    EXECUTE 'SELECT portfolio_id::text FROM public.pmo_programmes WHERE id::text = $1' INTO port USING p_programme;
+    IF port IS NOT NULL AND public.report_drill_can_view_portfolio(p_user, port) THEN RETURN true; END IF;
+  END IF;
+  IF to_regclass('public.pmo_programme_projects') IS NOT NULL AND to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_programme_projects pp JOIN public.project_members pm ON pm.project_id = pp.project_id WHERE pp.programme_id::text = $1 AND pm.user_id = $2)'
+      INTO v USING p_programme, p_user;
+    IF v THEN RETURN true; END IF;
+  END IF;
+  RETURN false;
+END $$;
+
+-- Scope of a fallback row (pmo_risks / pmo_cost_items): its project, else its portfolio,
+-- else its region against the reports view regions; a row with no scope column value is
+-- admin-only. Reports view alone never opens another project's risk or cost title.
+CREATE OR REPLACE FUNCTION report_drill_row_scope_ok(p_user uuid, p_table text, p_id text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE col text; v text; regs int[];
+BEGIN
+  IF public.app_user_is_system_admin(p_user) THEN RETURN true; END IF;
+  FOREACH col IN ARRAY ARRAY['project_id', 'portfolio_id', 'region_id'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = p_table AND c.column_name = col) THEN
+      EXECUTE format('SELECT %I::text FROM public.%I WHERE id::text = $1', col, p_table) INTO v USING p_id;
+      IF v IS NOT NULL AND btrim(v) <> '' THEN
+        IF col = 'project_id' THEN RETURN public.report_drill_can_view_project(p_user, v); END IF;
+        IF col = 'portfolio_id' THEN RETURN public.report_drill_can_view_portfolio(p_user, v); END IF;
+        regs := public.wf_actor_regions('reports', 'view'::"PermissionAction");
+        RETURN regs IS NULL OR v::int = ANY(regs);
+      END IF;
+    END IF;
+  END LOOP;
+  RETURN false;
+END $$;
+
 -- Resolve a drill-down target, re-checking the caller's grants on open. Raises not_found / action_forbidden.
 CREATE OR REPLACE FUNCTION report_drill_resolve(p_kind text, p_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -84,8 +169,19 @@ BEGIN
     SELECT r.* INTO rec FROM public.register_records r
       WHERE r.register_key = p_kind AND r.is_current AND r.entity_id::text = p_id;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-    IF regs IS NOT NULL AND rec.region_id IS NOT NULL AND NOT (rec.region_id = ANY(regs)) THEN
-      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
+    -- PLAN14-07: a NULL region is not a pass. Only a global record, a region the caller
+    -- holds, the record site's region, or membership of the record's project opens it.
+    IF regs IS NOT NULL AND NOT coalesce(rec.is_global, false) THEN
+      site_region := NULL; proj := nullif(rec.data ->> 'project_id', '');
+      IF rec.site_id IS NOT NULL AND to_regclass('public.sites') IS NOT NULL THEN
+        EXECUTE 'SELECT region_id, project_id::text FROM public.sites WHERE id = $1' INTO site_region, proj USING rec.site_id;
+        proj := coalesce(proj, nullif(rec.data ->> 'project_id', ''));
+      END IF;
+      IF NOT ((rec.region_id IS NOT NULL AND rec.region_id = ANY(regs))
+              OR (rec.region_id IS NULL AND site_region IS NOT NULL AND site_region = ANY(regs))
+              OR (rec.region_id IS NULL AND proj IS NOT NULL AND public.report_drill_can_view_project(me, proj))) THEN
+        PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
+      END IF;
     END IF;
     title := coalesce(rec.data ->> 'code', rec.data ->> 'name', p_id);
     summary := coalesce(rec.data ->> 'name', rec.data ->> 'code', '');
@@ -103,27 +199,35 @@ BEGIN
     regs := public.wf_actor_regions('sites', 'view'::"PermissionAction");
     SELECT s.* INTO rec FROM public.sites s WHERE s.id::text = p_id;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-    IF regs IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'region_id') THEN
+    site_region := NULL; proj := NULL;
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'region_id') THEN
       EXECUTE 'SELECT region_id FROM public.sites WHERE id::text = $1' INTO site_region USING p_id;
-      IF site_region IS NOT NULL AND NOT (site_region = ANY(regs)) THEN
-        PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
-      END IF;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN
+      EXECUTE 'SELECT project_id::text FROM public.sites WHERE id::text = $1' INTO proj USING p_id;
+    END IF;
+    -- PLAN14-07: a NULL site region is not a pass either; project membership is the
+    -- only other door, and the trail below never names a project/portfolio the
+    -- caller may not view.
+    IF regs IS NOT NULL AND NOT ((site_region IS NOT NULL AND site_region = ANY(regs))
+        OR (site_region IS NULL AND proj IS NOT NULL AND public.report_drill_can_view_project(me, proj))) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
     title := public.report_drill_label('sites', p_id);
     path := '/sites/' || p_id;
-    -- site -> project -> portfolio, when those links have landed; the trail reads top-down
-    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN
-      EXECUTE 'SELECT project_id::text FROM public.sites WHERE id::text = $1' INTO proj USING p_id;
-      IF proj IS NOT NULL AND to_regclass('public.projects') IS NOT NULL THEN
-        IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
-          EXECUTE 'SELECT portfolio_id::text FROM public.pmo_portfolio_projects WHERE project_id::text = $1 LIMIT 1' INTO port USING proj;
-          IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port) THEN
-            trail := trail || public.report_drill_step(public.report_drill_label('pmo_portfolios', port), '/reports/drill/portfolio/' || port);
-          END IF;
+    -- site -> project -> portfolio, when those links have landed and the caller may
+    -- view that project/portfolio; the trail reads top-down
+    IF proj IS NOT NULL AND to_regclass('public.projects') IS NOT NULL
+       AND public.report_drill_can_view_project(me, proj) THEN
+      IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+        EXECUTE 'SELECT portfolio_id::text FROM public.pmo_portfolio_projects WHERE project_id::text = $1 LIMIT 1' INTO port USING proj;
+        IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port)
+           AND public.report_drill_can_view_portfolio(me, port) THEN
+          trail := trail || public.report_drill_step(public.report_drill_label('pmo_portfolios', port), '/reports/drill/portfolio/' || port);
         END IF;
-        IF public.report_drill_exists('projects', proj) THEN
-          trail := trail || public.report_drill_step(public.report_drill_label('projects', proj), '/reports/drill/project/' || proj);
-        END IF;
+      END IF;
+      IF public.report_drill_exists('projects', proj) THEN
+        trail := trail || public.report_drill_step(public.report_drill_label('projects', proj), '/reports/drill/project/' || proj);
       END IF;
     END IF;
     trail := trail || public.report_drill_step(title, path);
@@ -142,6 +246,9 @@ BEGIN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
     IF NOT public.report_drill_exists('pmo_risks', p_id) THEN PERFORM public.wf_err('not_found'); END IF;
+    IF NOT public.report_drill_row_scope_ok(me, 'pmo_risks', p_id) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
+    END IF;
     title := public.report_drill_label('pmo_risks', p_id);
     path := '/reports/drill/risk/' || p_id;
     trail := trail || public.report_drill_step(title, path);
@@ -160,6 +267,9 @@ BEGIN
       PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
     END IF;
     IF NOT public.report_drill_exists('pmo_cost_items', p_id) THEN PERFORM public.wf_err('not_found'); END IF;
+    IF NOT public.report_drill_row_scope_ok(me, 'pmo_cost_items', p_id) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
+    END IF;
     title := public.report_drill_label('pmo_cost_items', p_id);
     path := '/reports/drill/cost/' || p_id;
     trail := trail || public.report_drill_step(title, path);
@@ -183,6 +293,13 @@ BEGIN
        OR (p_kind = 'project' AND NOT public.report_drill_exists('projects', p_id)) THEN
       PERFORM public.wf_err('not_found');
     END IF;
+    -- PLAN14-07: reports view alone never opens a project/portfolio/programme title:
+    -- membership of that project, portfolio or programme is required (admin excepted).
+    IF (p_kind = 'project' AND NOT public.report_drill_can_view_project(me, p_id))
+       OR (p_kind = 'portfolio' AND NOT public.report_drill_can_view_portfolio(me, p_id))
+       OR (p_kind = 'programme' AND NOT public.report_drill_can_view_programme(me, p_id)) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You no longer hold read grants on this report.'));
+    END IF;
     IF p_kind = 'portfolio' THEN
       title := public.report_drill_label('pmo_portfolios', p_id);
       path := '/reports/drill/portfolio/' || p_id;
@@ -196,7 +313,8 @@ BEGIN
       path := '/reports/drill/project/' || p_id;
       IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
         EXECUTE 'SELECT portfolio_id::text FROM public.pmo_portfolio_projects WHERE project_id::text = $1 LIMIT 1' INTO port USING p_id;
-        IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port) THEN
+        IF port IS NOT NULL AND to_regclass('public.pmo_portfolios') IS NOT NULL AND public.report_drill_exists('pmo_portfolios', port)
+           AND public.report_drill_can_view_portfolio(me, port) THEN
           trail := trail || public.report_drill_step(public.report_drill_label('pmo_portfolios', port), '/reports/drill/portfolio/' || port);
         END IF;
       END IF;
@@ -315,6 +433,8 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_drill_exists(text,text)', 'report_drill_label(text,text)', 'report_drill_step(text,text)',
+    'report_drill_can_view_project(uuid,text)', 'report_drill_can_view_portfolio(uuid,text)',
+    'report_drill_can_view_programme(uuid,text)', 'report_drill_row_scope_ok(uuid,text,text)',
     'report_drill_resolve(text,text)', 'report_layout_get(text)',
     'report_layout_save(text,jsonb)', 'report_layout_delete(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

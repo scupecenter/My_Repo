@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { plainAdmin } from './wf-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.9908 (migration 10101): drill-down and per-user report layouts. */
 let app: NestExpressApplication;
@@ -90,6 +90,27 @@ describe('drill-down (10101)', () => {
       expect(res.body.trail[1].label).toBe('R14-DRILL');
     } finally {
       await db.query(`DELETE FROM public.register_records WHERE register_key = $1 AND entity_id = $2`, [key, entity]);
+    }
+  });
+
+  it('PLAN14-07: reports view alone never opens an excluded project; membership does', async () => {
+    const has = await db.query(`SELECT to_regclass('public.projects') AS t, to_regclass('public.project_members') AS m`);
+    if (!has.rows[0].t || !has.rows[0].m) return;
+    const reader = await actor(app, db, { grants: [['reports', 'view']], level: 'view' });
+    const proj = randomUUID();
+    const code = `R14${Date.now().toString(36).toUpperCase()}`.slice(0, 30);
+    await db.query(`INSERT INTO public.projects (id, code, name_en) VALUES ($1, $2, 'Excluded drill project')`, [proj, code]);
+    try {
+      const denied = await reader.api.call('get', `/exports/drill/project/${proj}`);
+      expect(denied.status).toBe(403);
+      expect(JSON.stringify(denied.body)).not.toContain('Excluded drill project');
+      await db.query(`INSERT INTO public.project_members (project_id, user_id) VALUES ($1, $2)`, [proj, reader.user.id]);
+      const allowed = await reader.api.call('get', `/exports/drill/project/${proj}`);
+      expect(allowed.status).toBe(200);
+      expect(allowed.body.path).toBe(`/reports/drill/project/${proj}`);
+    } finally {
+      await db.query(`DELETE FROM public.project_members WHERE project_id = $1`, [proj]);
+      await db.query(`DELETE FROM public.projects WHERE id = $1`, [proj]);
     }
   });
 });
