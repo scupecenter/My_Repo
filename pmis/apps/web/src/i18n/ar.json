@@ -3940,7 +3940,8 @@
     "section_screens_pmo-benefits": "المنافع",
     "section_data_report-catalogue": "كتالوج التقارير",
     "section_client-setup_import": "الترحيل / الاستيراد",
-    "section_client-setup_checklist": "قائمة التحقق التجارية"
+    "section_client-setup_checklist": "قائمة التحقق التجارية",
+    "section_data_installation": "التثبيت"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -20438,5 +20439,25 @@
     "landscape": "أفقي",
     "margins": "الهوامش (مم)",
     "print_note": "تخطيط الطباعة A4 المشترك (ترويسة وشعار وجدول وتذييل) يُشتق من العناصر."
+  },
+  "installation": {
+    "title": "التثبيت",
+    "note": "مكوّنات هذا التثبيت. للقراءة فقط: لا يمكن تغيير شيء هنا ولا تُعرض قيمة إعداد أو مسار أو سر.",
+    "app_version": "إصدار التطبيق",
+    "app_build": "البناء",
+    "node": "إصدار Node",
+    "environment": "البيئة",
+    "started": "وقت البدء",
+    "uptime": "مدة التشغيل",
+    "d": "{{n}} يوم",
+    "h": "{{n}} ساعة",
+    "m": "{{n}} دقيقة",
+    "db_version": "إصدار قاعدة البيانات",
+    "db_timezone": "المنطقة الزمنية لقاعدة البيانات",
+    "mig_count": "الترحيلات المطبّقة",
+    "mig_last": "آخر ترحيل",
+    "mig_first_at": "تاريخ أول ترحيل",
+    "mig_last_at": "تاريخ آخر ترحيل",
+    "unknown": "غير متاح"
   }
 }

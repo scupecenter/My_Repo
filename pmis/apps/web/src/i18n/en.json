@@ -3920,7 +3920,8 @@
     "section_screens_pmo-benefits": "Benefits",
     "section_data_report-catalogue": "Report catalogue",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "section_data_installation": "Installation"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -20304,5 +20305,25 @@
     "landscape": "Landscape",
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
+  },
+  "installation": {
+    "title": "Installation",
+    "note": "What this installation is made of. Read only: nothing here can be changed, and no setting value, path or secret is shown.",
+    "app_version": "Application version",
+    "app_build": "Build",
+    "node": "Node version",
+    "environment": "Environment",
+    "started": "Started",
+    "uptime": "Running for",
+    "d": "{{n}} d",
+    "h": "{{n}} h",
+    "m": "{{n}} min",
+    "db_version": "Database version",
+    "db_timezone": "Database time zone",
+    "mig_count": "Migrations applied",
+    "mig_last": "Last migration",
+    "mig_first_at": "First migration applied",
+    "mig_last_at": "Last migration applied",
+    "unknown": "Not available"
   }
 }

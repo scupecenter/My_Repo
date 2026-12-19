@@ -4253,6 +4253,7 @@ export const settingsHandlers = [
   http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
   http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
+  http.get(`${B}/settings/installation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ app: { version: '0.1.0', build: 'a1b2c3d4' }, runtime: { node: 'v22.0.0', environment: 'production', started_at: '2026-12-01T08:00:00Z', uptime_seconds: 273720 }, database: { version: '16.4', timezone: 'Africa/Tripoli' }, migrations: { applied: 2794, last: '2794_installation_info', first_at: '2026-06-01T08:00:00Z', last_at: '2026-12-04T08:00:00Z' } }); }),
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -4267,6 +4268,10 @@ export const settingsHandlers = [
       const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
       const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
+      const re = new RegExp(it.pattern ?? '.*');
+      const good = it.kind === 'int' ? ok(v) : it.kind === 'text' ? typeof v === 'string' && v.trim().length >= (it.min_len ?? 1) && v.trim().length <= (it.max_len ?? 0) : it.kind === 'bool' ? typeof v === 'boolean'
+        : it.kind === 'text_list' ? Array.isArray(v) && v.length <= (it.max_items ?? 0) && v.every((c) => typeof c === 'string' && re.test(c)) && new Set(v).size === v.length
+        : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       const good = it.kind === 'bool' ? typeof v === 'boolean' : it.kind === 'int' ? ok(v) : it.kind === 'enum' ? typeof v === 'string' && (it.values ?? []).includes(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
     }

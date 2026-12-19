@@ -933,6 +933,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  ['get', '/settings/installation'],
   // Connect Mobile (migration 9732; apps/api: connect-mobile): the full settings contract, the sealed push provider keys, the device registry, the app releases and the offline sync ledger.
   ['get', '/settings/connect-mobile-features'],
   ['put', '/settings/connect-mobile-features'],

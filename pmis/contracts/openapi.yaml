@@ -3084,6 +3084,22 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/installation:
+    get:
+      tags: [settings]
+      operationId: getInstallation
+      summary: What the installation is made of (0.15.2794)
+      description: |
+        0.15.2794. Read only. The application version and build label (null when the deployment sets none), the runtime (Node version, environment, start time, uptime), the database version and time zone, and the migration level (count applied, last name, first and last date; null when the history table is not readable). Needs `admin.settings` view (403 `action_forbidden`). Returns no setting value, path or secret.
+      x-db-path: installation_info
+      responses:
+        '200':
+          description: The installation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Installation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/entity-kinds/{kind}:
     patch:
       tags: [settings]
