@@ -6,7 +6,6 @@ import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
 import { RecordLink } from '../components/RecordLink';
 import { NoAccess } from "./dashboardNoAccess";
-import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Aging = NonNullable<
@@ -85,7 +84,9 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-ops-loading" height={443} />
+      <p className="text-mute" role="status" data-testid="dash-ops-loading">
+        {t("common.loading")}
+      </p>
     );
   const pr = ops.procurement;
   if (!pr.available) {

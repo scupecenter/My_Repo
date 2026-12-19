@@ -110,7 +110,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
                 })}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? <LoadingSkeleton rows={1} testid="week-loading" /> : t('week.empty')}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
           </tbody>
         </table>
       </div>

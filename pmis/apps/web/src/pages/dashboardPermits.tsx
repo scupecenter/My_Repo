@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
-import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;
@@ -18,7 +17,9 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-permits-loading" height={230} />
+      <p className="text-mute" role="status" data-testid="dash-permits-loading">
+        {t("common.loading")}
+      </p>
     );
   const p: Permits = ops.permits_hse;
   if (!p.available) {
