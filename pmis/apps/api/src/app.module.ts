@@ -325,6 +325,8 @@ import { VoiceService } from './voice/voice.service';
 import { MediaController } from './media/media.controller';
 import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
+import { WhInspectionController } from './warehouse-inbound/wh-inspection.controller';
+import { WhInspectionService } from './warehouse-inbound/wh-inspection.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
 import { WhPackingService } from './warehouse-inbound/wh-packing.service';
 import { MediaService } from './media/media.service';
@@ -553,6 +555,7 @@ GuestAccessController,
       WhPackingController, // 0.15.3250 (own line)
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
+      WhInspectionController, // 0.15.3430 (own line)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, HubController, // 0.15.538 + engines-hub completion
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -685,6 +688,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       WhInboundService, // 0.15.3240 (own line)
       WhPackingService, // 0.15.3250 (own line)
       MediaAnnotationsService, // 0.15.4266
+      WhInspectionService, // 0.15.3430 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
       SnapshotWeekdayService, // 0.15.430 (own line)
