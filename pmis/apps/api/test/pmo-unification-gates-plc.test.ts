@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
-/** Migration 12627 (Master decision 397, item 21): gates, PLC and initiation is one central PMO register,
+/** Migration 12633 (Master decision 397, item 21): gates, PLC and initiation is one central PMO register,
  * two perspectives, mandatory project/plan/request/responsible/due linkage, no second register. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -22,7 +22,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('PMO unification gates-plc (12627)', () => {
+describe('PMO unification gates-plc (12633)', () => {
   it('carries the mandatory linkage columns on the one central table(s)', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables
