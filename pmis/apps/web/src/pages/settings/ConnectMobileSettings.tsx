@@ -978,23 +978,17 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
       setBusy(null);
     }
   };
-  const stateRow = (testid: string, label: string, value: string) => (
-    <p className="text-sm" data-testid={testid}>
-      <span className="font-semibold">{label}:</span> <span className="break-all">{value || t('cmset.keygen.state_none')}</span>
-    </p>
-  );
   return (
     <fieldset className="space-y-3" data-testid="cmset-keygen">
       <legend className="font-bold">{t('cmset.keygen.title')}</legend>
       <p className="text-sm text-mute" data-testid="cmset-keygen-warning">{t('cmset.keygen.warning')}</p>
       <div className="grid gap-1 md:grid-cols-2" data-testid="cmset-keygen-state">
-        {stateRow('cmset-keygen-state-alias', t('cmset.keygen.state_alias'), settings.release.android.keystoreAlias)}
-        {stateRow('cmset-keygen-state-fingerprint', t('cmset.keygen.fingerprint'), kg.lastFingerprint)}
-        {stateRow('cmset-keygen-state-serial', t('cmset.keygen.state_serial'), kg.lastSerial)}
-        {stateRow('cmset-keygen-state-source', t('cmset.keygen.state_source'),
-          kg.source ? t(`cmset.keygen.source_${kg.source}`) : '')}
-        {stateRow('cmset-keygen-state-persisted', t('cmset.keygen.state_persisted'),
-          t(kg.persisted ? 'cmset.keygen.persisted_yes' : 'cmset.keygen.persisted_no'))}
+        <PanelStateRow testid="cmset-keygen-state-alias\" label={t('cmset.keygen.state_alias')} value={settings.release.android.keystoreAlias} />
+        <PanelStateRow testid="cmset-keygen-state-fingerprint\" label={t('cmset.keygen.fingerprint')} value={kg.lastFingerprint} />
+        <PanelStateRow testid="cmset-keygen-state-serial\" label={t('cmset.keygen.state_serial')} value={kg.lastSerial} />
+        <PanelStateRow testid="cmset-keygen-state-source" label={t('cmset.keygen.state_source')}
+          value={kg.source ? t(`cmset.keygen.source_${kg.source}`) : ''} />
+        <PanelStateRow testid="cmset-keygen-state-persisted\" label={t('cmset.keygen.state_persisted')} value={t(kg.persisted ? 'cmset.keygen.persisted_yes' : 'cmset.keygen.persisted_no')} />
       </div>
       {hasStoredKey && (
         <div className="space-y-2">
@@ -1077,6 +1071,44 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
   );
 }
 
+
+/** Shared state for the sealed-entry panels below: reason guard, busy/error, audited save/clear runs. */
+function useSealedEntryPanel(successKey: string, reasonRequiredKey: string, refresh: () => void) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const guard = (): boolean => {
+    setError(null);
+    if (reason.trim().length < 3) { setError(t(reasonRequiredKey)); return false; }
+    return true;
+  };
+  const run = async (id: string, fn: () => Promise<unknown>, clear: () => void) => {
+    setBusy(id);
+    try {
+      await fn();
+      clear();
+      toast(t(successKey));
+      refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { reason, setReason, busy, error, setError, guard, run };
+}
+
+function PanelStateRow({ testid, label, value }: { testid: string; label: string; value: string }) {
+  const { t } = useTranslation();
+  return (
+    <p className="text-sm" data-testid={testid}>
+      <span className="font-semibold">{label}:</span> <span className="break-all">{value || t('cmset.keygen.state_none')}</span>
+    </p>
+  );
+}
+
 /**
  * Push provider keys and the Android client file, entered once from this
  * screen: the APNs key (.p8), the FCM service-account JSON and
@@ -1088,37 +1120,20 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
  */
 function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const qc = useQueryClient();
   const state = useConnectMobilePushKeys();
   const [apnsKey, setApnsKey] = useState('');
   const [fcmKey, setFcmKey] = useState('');
   const [googleServices, setGoogleServices] = useState('');
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ['connect-mobile-push-keys'] });
-    void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
-  };
+  const { reason, setReason, busy, error, setError, guard: reasonGuard, run } = useSealedEntryPanel(
+    'cmset.pushkeys.success', 'cmset.pushkeys.reason_required', () => {
+      void qc.invalidateQueries({ queryKey: ['connect-mobile-push-keys'] });
+      void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
+    });
   const guard = (value: string): boolean => {
-    setError(null);
-    if (reason.trim().length < 3) { setError(t('cmset.pushkeys.reason_required')); return false; }
+    if (!reasonGuard()) return false;
     if (!value.trim()) { setError(t('cmset.pushkeys.required')); return false; }
     return true;
-  };
-  const run = async (id: string, fn: () => Promise<unknown>, clear: () => void) => {
-    setBusy(id);
-    try {
-      await fn();
-      clear();
-      toast(t('cmset.pushkeys.success'));
-      refresh();
-    } catch (e) {
-      setError(errText(e, t));
-    } finally {
-      setBusy(null);
-    }
   };
   const readFile = (file: File | null, set: (v: string) => void) => {
     if (!file) return;
@@ -1210,56 +1225,29 @@ function PushKeysPanel({ settings }: { settings: ConnectMobileSettings }) {
  */
 function IosSigningPanel({ settings }: { settings: ConnectMobileSettings }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const qc = useQueryClient();
   const ios = settings.release.ios;
   const [certFile, setCertFile] = useState<File | null>(null);
   const [certPassword, setCertPassword] = useState('');
   const [profileFile, setProfileFile] = useState<File | null>(null);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
-  const guard = (): boolean => {
-    setError(null);
-    if (reason.trim().length < 3) { setError(t('cmset.iossign.reason_required')); return false; }
-    return true;
-  };
+  const { reason, setReason, busy, error, setError, guard, run } = useSealedEntryPanel(
+    'cmset.iossign.success', 'cmset.iossign.reason_required',
+    () => void qc.invalidateQueries({ queryKey: ['connect-mobile-features'] }));
   const toBase64 = (file: File): Promise<string> => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? '').split(',')[1] ?? '');
     reader.onerror = () => reject(reader.error ?? new Error('File read failed'));
     reader.readAsDataURL(file);
   });
-  const run = async (id: string, fn: () => Promise<unknown>, clear: () => void) => {
-    setBusy(id);
-    try {
-      await fn();
-      clear();
-      toast(t('cmset.iossign.success'));
-      refresh();
-    } catch (e) {
-      setError(errText(e, t));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const stateRow = (testid: string, label: string, value: string) => (
-    <p className="text-sm" data-testid={testid}>
-      <span className="font-semibold">{label}:</span> <span className="break-all">{value || t('cmset.keygen.state_none')}</span>
-    </p>
-  );
   return (
     <fieldset className="space-y-3" data-testid="cmset-iossign">
       <legend className="font-bold">{t('cmset.iossign.title')}</legend>
       <p className="text-sm text-mute">{t('cmset.iossign.note')}</p>
       <div className="grid gap-1 md:grid-cols-2" data-testid="cmset-iossign-state">
-        {stateRow('cmset-iossign-state-cert', t('cmset.iossign.cert_title'),
-          t(ios.certificate.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no'))}
-        {stateRow('cmset-iossign-state-fingerprint', t('cmset.f.release.ios.certificate.fingerprint'), ios.certificate.fingerprint)}
-        {stateRow('cmset-iossign-state-profile', t('cmset.iossign.profile_title'),
-          t(ios.provisioningProfile.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no'))}
-        {stateRow('cmset-iossign-state-profile-name', t('cmset.f.release.ios.provisioningProfile.name'), ios.provisioningProfile.name)}
+        <PanelStateRow testid="cmset-iossign-state-cert\" label={t('cmset.iossign.cert_title')} value={t(ios.certificate.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no')} />
+        <PanelStateRow testid="cmset-iossign-state-fingerprint\" label={t('cmset.f.release.ios.certificate.fingerprint')} value={ios.certificate.fingerprint} />
+        <PanelStateRow testid="cmset-iossign-state-profile\" label={t('cmset.iossign.profile_title')} value={t(ios.provisioningProfile.configured ? 'cmset.pushkeys.configured_yes' : 'cmset.pushkeys.configured_no')} />
+        <PanelStateRow testid="cmset-iossign-state-profile-name\" label={t('cmset.f.release.ios.provisioningProfile.name')} value={ios.provisioningProfile.name} />
       </div>
       <label className="block text-sm">
         <span className="font-semibold">{t('cmset.iossign.reason')}</span>
