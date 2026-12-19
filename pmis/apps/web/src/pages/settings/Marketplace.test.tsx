@@ -207,4 +207,21 @@ describe('Settings, Marketplace (FT-32)', () => {
     await u.click(screen.getByTestId('mp-killswitch-dialog-submit'));
     expect(await screen.findByTestId('mp-killswitch')).toHaveTextContent('not suspended');
   });
+
+  it('applies an installed language pack: the UI language switches and the choice is remembered', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    const fd = new FormData();
+    fd.append('file', new File(['{}'], 'demo.json', { type: 'application/json' }));
+    fd.append('reason', 'Marketplace language test');
+    await api.post('/settings/marketplace/packages/install', { body: fd });
+    page();
+    await u.click(await screen.findByTestId('mp-pkg-apply-demo-pack'));
+    expect(await screen.findByTestId('mp-pkg-result')).toHaveTextContent('Language applied.');
+    expect(i18n.language).toBe('fr');
+    expect(localStorage.getItem('sham.locale')).toBe('fr');
+    expect(localStorage.getItem('sham.marketplacePackage')).toBe('demo-pack');
+    localStorage.removeItem('sham.marketplacePackage');
+    localStorage.setItem('sham.locale', 'en');
+  });
 });

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
+import { api } from '@/api/client';
 import { useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister } from '@/api/customRegisters';
 import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
 import { useInstallPackage, useMarketplace, usePackages, useSetExternalSuspended, useSetPackageEnabled, useTestPackage, useWipePackage, type MarketplaceCard } from '@/api/marketplace';
@@ -11,6 +12,7 @@ import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { applyLanguagePack, forgetMarketplacePackage, rememberMarketplacePackage } from '@/i18n';
 import { fmtDateTime } from '@/lib/time';
 
 const KINDS = ['module', 'custom_register', 'ui_feature', 'module_switch', 'package'] as const;
@@ -268,6 +270,15 @@ function InstallFromFile() {
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
+  const applyPack = async (key: string) => {
+    try {
+      const pack = await api.get<{ code: string; dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(
+        `/settings/marketplace/packages/${key}/translations`);
+      rememberMarketplacePackage(key);
+      await applyLanguagePack(pack.code, pack.dir, pack.translations);
+      setResult(t('marketplace.pkg_applied'));
+    } catch (e) { err(e as { problem?: { detail?: string; code?: string } }); }
+  };
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="mp-install-file">
       <div><h3 className="font-semibold">{t('marketplace.pkg_title')}</h3>
@@ -294,13 +305,17 @@ function InstallFromFile() {
           <span className="font-semibold">{pkg.name_en}</span>
           <span className="font-mono text-xs">{pkg.key} {pkg.version} {pkg.kind}</span>
           <span className="chip bg-card2 text-mute">{t(pkg.enabled ? 'marketplace.on' : 'marketplace.off')}</span>
+          {pkg.kind === 'language_pack' && pkg.enabled && (
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-pkg-apply-${pkg.key}`}
+              onClick={() => void applyPack(pkg.key)}>{t('marketplace.pkg_apply')}</button>
+          )}
           <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-pkg-toggle-${pkg.key}`}
             disabled={toggle.isPending || reason.trim().length < 3}
-            onClick={() => toggle.mutate({ key: pkg.key, enabled: !pkg.enabled, reason }, { onError: err })}>
+            onClick={() => { if (pkg.enabled) forgetMarketplacePackage(); toggle.mutate({ key: pkg.key, enabled: !pkg.enabled, reason }, { onError: err }); }}>
             {t(pkg.enabled ? 'marketplace.turn_off' : 'marketplace.turn_on')}</button>
           <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mp-pkg-wipe-${pkg.key}`}
             disabled={wipe.isPending || reason.trim().length < 3}
-            onClick={() => wipe.mutate({ key: pkg.key, reason }, { onError: err })}>{t('marketplace.pkg_wipe')}</button>
+            onClick={() => { forgetMarketplacePackage(); wipe.mutate({ key: pkg.key, reason }, { onError: err }); }}>{t('marketplace.pkg_wipe')}</button>
         </div>
       ))}
     </div>
