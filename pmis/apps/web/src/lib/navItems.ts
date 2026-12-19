@@ -95,12 +95,12 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'logs.system', to: '/admin/logs/system', icon: 'issue', group: 'logs' },
   { key: 'logs.online', to: '/admin/logs/online', icon: 'online', group: 'logs' },
   { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'logs' },
-  { key: 'logs.jobs', to: '/admin/jobs', icon: 'jobRuns', group: 'logs' },
   { key: 'logs.job_runs', to: '/admin/logs/job-runs', icon: 'jobRuns', group: 'logs' },
   { key: 'logs.deployments', to: '/admin/logs/deployments', icon: 'deployments', group: 'logs' },
   { key: 'logs.activity_report', to: '/admin/logs/activity-report', icon: 'report', group: 'logs' },
   { key: 'logs.integrity', to: '/admin/logs/integrity', icon: 'integrity', group: 'logs' },
   { key: 'logs.mail', to: '/admin/logs/mail', icon: 'mail', group: 'logs' },
+  { key: 'logs.jobs', to: '/admin/jobs', icon: 'jobRuns', group: 'logs' },
 ];
 
 /** Entries opened by a grant rather than by the server's module list (security log, online now). */
