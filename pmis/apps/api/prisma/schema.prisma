@@ -1671,7 +1671,7 @@ model MasterReconciliationDiff {
   header          String?
   field           String?
   master_value    String?
-  pmis_value      String?
+  sham_value      String?
   kind            String // diff, missing_in_pmis, missing_in_master, exception
   reason          String
   applicable      Boolean   @default(false)
