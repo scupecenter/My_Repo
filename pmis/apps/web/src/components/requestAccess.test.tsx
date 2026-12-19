@@ -32,13 +32,14 @@ describe('Access requests', () => {
 
 const PROFILE = '93000000-0000-4000-8000-000000000001';
 const captured = () => {
-  const seen = { put: null as null | { url: string; body: { grants: { module_key: string; action: string }[]; reason: string } }, decision: null as null | Record<string, unknown> };
+  const seen = { put: null as null | { url: string; body: { grants: { module_key: string; action: string }[]; reason: string } }, decision: null as null | Record<string, unknown>, grant: null as null | { url: string; body: Record<string, unknown> } };
   server.use(
     http.put(`${API_BASE}/permission-profiles/:id`, async ({ request }) => {
       seen.put = { url: request.url, body: (await request.json()) as never };
       return HttpResponse.json({ id: PROFILE, code: 'ENTRY_STD', name_en: 'Data entry standard', name_ar: '', description: null, is_active: true, grants: [], field_rules: [], version: 2, assignment_count: 0 }, { headers: { ETag: '"2"' } });
     }),
     http.post(`${API_BASE}/access-requests/:id/decision`, async ({ request }) => { seen.decision = (await request.json()) as never; return new HttpResponse(null, { status: 204 }); }),
+    http.post(`${API_BASE}/access-requests/:id/grant`, async ({ request }) => { seen.grant = { url: request.url, body: (await request.json()) as never }; return new HttpResponse(null, { status: 204 }); }),
   );
   return seen;
 };
@@ -46,9 +47,9 @@ const heldBy = (profileIds: string[]) => server.use(http.get(`${API_BASE}/users/
   user_id: params.id, effective: { grants: [], nav: [] }, assignments: profileIds.length ? [{ id: 'a1', profile_ids: profileIds, is_active_now: true }] : [],
 })));
 
-/** N-045G: one click adds View on the requested module to the profile the requester already holds, through the profile PUT, then records the decision. */
+/** N-045G/K-4: one click grants View on the requested module to the profile the requester already holds in one server call (POST /access-requests/:id/grant), which also records the decision. */
 describe('Access requests: one-click grant (N-045G)', () => {
-  it('adds View on the requested module to the one profile the requester holds, then records the decision with that profile', async () => {
+  it('grants View on the requested module to the one profile the requester holds in one call', async () => {
     const u = userEvent.setup();
     const seen = captured();
     heldBy([PROFILE]);
@@ -59,11 +60,10 @@ describe('Access requests: one-click grant (N-045G)', () => {
     expect(screen.queryByTestId('access-profile')).toBeNull(); // no profile choice
     await u.type(await screen.findByTestId('access-grant-dialog-reason'), 'Needs the reports for the monthly review');
     await u.click(screen.getByTestId('access-grant-dialog-submit'));
-    await vi.waitFor(() => expect(seen.decision).not.toBeNull());
-    expect(seen.put?.body.grants).toContainEqual({ module_key: 'reports', action: 'view' });
-    expect(seen.put?.body.grants).toContainEqual({ module_key: 'sites', action: 'view' }); // what the profile had stays
-    expect(seen.put?.body.reason).toBe('Needs the reports for the monthly review');
-    expect(seen.decision).toMatchObject({ status: 'granted', profile_id: PROFILE });
+    await vi.waitFor(() => expect(seen.grant).not.toBeNull());
+    expect(seen.grant?.body).toMatchObject({ profile_id: PROFILE, reason: 'Needs the reports for the monthly review' });
+    expect(seen.put).toBeNull(); // one server call, no separate profile PUT
+    expect(seen.decision).toBeNull(); // the grant call records the decision itself
   });
   it('a requester without exactly one active profile gets no one-click grant: the dialog says to use Approve and nothing is sent', async () => {
     const u = userEvent.setup();
@@ -76,6 +76,7 @@ describe('Access requests: one-click grant (N-045G)', () => {
     expect(screen.getByTestId('access-grant-dialog-submit')).toBeDisabled();
     expect(seen.put).toBeNull();
     expect(seen.decision).toBeNull();
+    expect(seen.grant).toBeNull();
   });
   it('the unopenable-modules note offers one click on its suggested profile and sends the same profile PUT', async () => {
     const u = userEvent.setup();
