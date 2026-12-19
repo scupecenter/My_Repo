@@ -5881,7 +5881,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.put(`${B}/settings/pmo-exports`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
-    const { reason: _reason, ...values } = b;
+    const values = { ...b }; delete values.reason;
     pmoExportState = { ...pmoExportState, ...values, pdf_chromium_path: values.pdf_chromium_path === undefined ? pmoExportState.pdf_chromium_path : (typeof values.pdf_chromium_path === 'string' && values.pdf_chromium_path.trim() ? values.pdf_chromium_path.trim() : null), updated_at: new Date().toISOString(), updated_by: null, version: pmoExportState.version + 1, can_edit: true } as typeof pmoExportState;
     return HttpResponse.json(pmoExportView());
   }),
