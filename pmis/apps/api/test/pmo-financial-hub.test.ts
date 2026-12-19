@@ -1,0 +1,313 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, makeAdmin, startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor, plainAdmin } from './wf-helpers';
+
+/**
+ * Central Financial Hub (PMO), database contract 12323_pmo_financial_hub.sql, literally:
+ *   pmo_hub_allocation_create(funding_source_id, project_id, currency, allocated_amount, reason)
+ *   pmo_hub_allocation_update(id, allocated_amount, status, reason)   -- null keeps current (API)
+ *   pmo_hub_disburse(allocation, amount, currency, advance_ref, invoice_ref, reason)
+ *   pmo_hub_report_json()  -> { is_advisor, can_disburse, can_edit,
+ *                               projects[{project_id,currency,allocated,given,remaining,allocations,disbursements}],
+ *                               totals[], sources[], allocations[] }
+ *   pmo_hub_advisor_json() -> { role, is_advisor, can_assign,
+ *                               advisors[{assignment_id,user_id,valid_from,valid_to,active}] }
+ *   pmo_hub_advisor_assign(user_id, all_regions, region_ids, all_modules, module_keys, reason)
+ * Routes: GET /pmo-finance/hub/report, POST /pmo-finance/hub/allocations,
+ * PATCH /pmo-finance/hub/allocations/:id, POST /pmo-finance/hub/allocations/:id/disburse,
+ * GET|PUT /pmo-finance/hub/advisor. Every write is zod-strict with a mandatory reason.
+ * Allocations are set by the Financial Advisor or an admin; only an active
+ * FINANCIAL_ADVISOR assignment gives money out, admins included in the refusal — so no
+ * admin gate sits in the API and the doors decide. Giving never passes the allocation
+ * cap or the funding source balance (received minus already given, source currency);
+ * an allocation's currency is its funding source's currency, and one active allocation
+ * caps each (funding source, project, currency). project_id is an opaque uuid (no FK).
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let adminId: string;
+let admin: Actor;
+let advisor: Actor;
+let advisorId: string;
+let plain: Actor;
+let currency: string;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  adminId = (await makeAdmin(db)).id;
+  admin = await plainAdmin(app, db);
+  // The advisor is deliberately NOT an admin: allocating and disbursing must work anyway.
+  advisor = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+  advisorId = (advisor as unknown as { id: string }).id;
+  plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+  currency = (await admin.api.call('get', '/settings/pmo-finance')).body.base_currency as string;
+});
+// A failed assertion must never leak its transaction into the next test.
+afterEach(async () => {
+  await db.query('ROLLBACK').catch(() => undefined);
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+const fails = async (run: () => Promise<unknown>, re: RegExp) => {
+  await db.query('SAVEPOINT s');
+  await expect(run()).rejects.toThrow(re);
+  await db.query('ROLLBACK TO s');
+};
+
+/** A funding source with real money received against it, through the existing funding doors. */
+const seedSource = async (received: number): Promise<string> => {
+  const name = `HUB seed ${randomUUID().slice(0, 8)}`;
+  const created = await admin.api.call('post', '/pmo-finance/funding',
+    { reason: 'Seed a funding source for the test', name, currency, committed_amount: received });
+  expect(created.status).toBe(200);
+  const got = await admin.api.call('post', `/pmo-finance/funding/${created.body.id}/disbursements`,
+    { reason: 'Receive the seed money', amount: received, currency, received_date: '2026-11-20' });
+  expect(got.status).toBe(200);
+  return created.body.id as string;
+};
+
+const report = async (who: Actor = admin) => {
+  const r = await who.api.call('get', '/pmo-finance/hub/report');
+  expect(r.status).toBe(200);
+  return r.body as {
+    is_advisor: boolean; can_disburse: boolean; can_edit: boolean;
+    projects: { project_id: string; currency: string; allocated: number; given: number; remaining: number; allocations: number; disbursements: number }[];
+    totals: { currency: string; allocated: number; given: number; remaining: number; projects: number; allocations: number; disbursements: number }[];
+    sources: { id: string; name: string; currency: string; status: string; committed_amount: number; received: number | null; allocated: number; given: number; balance: number | null; rates_missing: boolean }[];
+    allocations: { id: string; funding_source_id: string; funding_source_name: string; project_id: string; currency: string; allocated_amount: number; given: number; remaining: number; disbursements: number; status: string }[];
+  };
+};
+
+/** Assign the advisor position once (all regions, all modules, named explicitly); re-assigning an active holder is refused by the door, so later tests reuse it. */
+const assignAdvisor = async () => {
+  const seen = await admin.api.call('get', '/pmo-finance/hub/advisor');
+  expect(seen.status).toBe(200);
+  if ((seen.body.advisors as { user_id: string; active: boolean }[]).some((a) => a.user_id === advisorId && a.active)) return seen.body;
+  const r = await admin.api.call('put', '/pmo-finance/hub/advisor', {
+    reason: 'Assign the Financial Advisor for the test', user_id: advisorId,
+    all_regions: true, region_ids: [], all_modules: true, module_keys: [],
+  });
+  expect(r.status).toBe(200);
+  return r.body;
+};
+
+const allocate = (who: Actor, sourceId: string, projectId: string, allocatedAmount: number, cur: string = currency) =>
+  who.api.call('post', '/pmo-finance/hub/allocations',
+    { reason: 'Allocate against the funding source', funding_source_id: sourceId, project_id: projectId, currency: cur, allocated_amount: allocatedAmount });
+
+describe('pmo financial hub', () => {
+  it('advisor disburses without being admin; everyone else is refused, admin included', async () => {
+    const sourceId = await seedSource(10_000);
+    const projectId = randomUUID();
+    const created = await allocate(admin, sourceId, projectId, 2_000);
+    expect(created.status).toBe(200);
+    expect(created.body).toMatchObject({
+      funding_source_id: sourceId, project_id: projectId, currency,
+      allocated_amount: 2000, given: 0, remaining: 2000, disbursements: 0, status: 'active',
+    });
+    const allocationId = created.body.id as string;
+    const advanceRef = randomUUID();
+    const invoiceRef = randomUUID();
+    const disburse = (who: Actor, amount: number, extra: Record<string, unknown> = {}) =>
+      who.api.call('post', `/pmo-finance/hub/allocations/${allocationId}/disburse`,
+        { reason: 'Give expense money to the project', amount, currency, advance_ref: null, invoice_ref: null, ...extra });
+
+    // Assigning is an admin act with a mandatory reason and an explicitly named scope;
+    // a plain user cannot assign, nobody assigns without a reason, with smuggled keys,
+    // or with an unnamed scope (all_regions false and no region named).
+    expect((await plain.api.call('put', '/pmo-finance/hub/advisor',
+      { reason: 'Assign myself', user_id: advisorId, all_regions: true, region_ids: [], all_modules: true, module_keys: [] })).status).toBe(403);
+    expect([400, 422]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor',
+      { user_id: advisorId, all_regions: true, region_ids: [], all_modules: true, module_keys: [] })).status);
+    expect([400, 422]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor',
+      { reason: 'Assign with a smuggled key', user_id: advisorId, all_regions: true, region_ids: [], all_modules: true, module_keys: [], is_admin: true })).status);
+    expect([400, 422]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor',
+      { reason: 'Assign with no scope named', user_id: advisorId, all_regions: false, region_ids: [], all_modules: false, module_keys: [] })).status);
+    // Allocation writes are advisor-or-admin at the door: a plain user is refused.
+    expect((await allocate(plain, sourceId, randomUUID(), 1)).status).toBe(403);
+
+    await assignAdvisor();
+    const advisorJson = (await admin.api.call('get', '/pmo-finance/hub/advisor')).body;
+    expect(advisorJson).toMatchObject({ is_advisor: false, can_assign: true });
+    expect(advisorJson.role).toMatchObject({ code: 'FINANCIAL_ADVISOR', is_active: true });
+    expect(advisorJson.advisors).toContainEqual(expect.objectContaining({ user_id: advisorId, active: true, valid_to: null }));
+    // Assigning an active holder again is refused, never stacked.
+    expect([400, 422, 409]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor',
+      { reason: 'Assign the same advisor again', user_id: advisorId, all_regions: true, region_ids: [], all_modules: true, module_keys: [] })).status);
+
+    const seenByAdvisor = await advisor.api.call('get', '/pmo-finance/hub/advisor');
+    expect(seenByAdvisor.status).toBe(200);
+    expect(seenByAdvisor.body).toMatchObject({ is_advisor: true, can_assign: false });
+    expect(await report(advisor)).toMatchObject({ is_advisor: true, can_disburse: true, can_edit: true });
+    expect(await report(admin)).toMatchObject({ is_advisor: false, can_disburse: false, can_edit: true });
+    expect(await report(plain)).toMatchObject({ is_advisor: false, can_disburse: false, can_edit: false });
+
+    // The advisor, not an admin, also sets allocations, and disburses with both refs.
+    const byAdvisor = await allocate(advisor, sourceId, randomUUID(), 500);
+    expect(byAdvisor.status).toBe(200);
+    const paid = await disburse(advisor, 700, { advance_ref: advanceRef, invoice_ref: invoiceRef });
+    expect(paid.status).toBe(200);
+    expect(paid.body).toMatchObject({
+      allocation_id: allocationId, funding_source_id: sourceId, project_id: projectId,
+      amount: 700, currency, advance_ref: advanceRef, invoice_ref: invoiceRef, given_by: advisorId,
+      source_received: 10000, source_given: 700, source_balance: 9300,
+    });
+    expect(paid.body.allocation).toMatchObject({ id: allocationId, given: 700, remaining: 1300, disbursements: 1 });
+
+    // A plain user does not disburse, and neither does an admin who is not the advisor.
+    expect((await disburse(plain, 100)).status).toBe(403);
+    expect((await disburse(admin, 100)).status).toBe(403);
+
+    // Reason is mandatory and unknown keys are refused, advisor included.
+    expect([400, 422]).toContain((await advisor.api.call('post',
+      `/pmo-finance/hub/allocations/${allocationId}/disburse`, { amount: 1, currency })).status);
+    expect([400, 422]).toContain((await disburse(advisor, 1, { project_limit: 999_999 })).status);
+
+    // The door itself, not only the API, refuses a non-advisor and pays the advisor.
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await fails(
+      () => db.query(`SELECT pmo_hub_disburse($1::uuid, 50, $2, NULL, NULL, 'admin is not the advisor')`,
+        [allocationId, currency]),
+      /advisor/i,
+    );
+    await beginAs(db, advisorId);
+    const direct = (await db.query(
+      `SELECT pmo_hub_disburse($1::uuid, 300, $2, NULL, NULL, 'advisor at the door') AS j`,
+      [allocationId, currency])).rows[0].j as { amount: number; allocation: { given: number; remaining: number }; source_balance: number };
+    expect(direct).toMatchObject({ amount: 300, source_balance: 9000 });
+    expect(direct.allocation).toMatchObject({ given: 1000, remaining: 1000 });
+    await db.query('ROLLBACK');
+  });
+
+  it('one active allocation per source, project and currency; currency is the source currency; null update keeps current', async () => {
+    await assignAdvisor();
+    const sourceId = await seedSource(10_000);
+    const projectId = randomUUID();
+
+    // A currency other than the funding source's is refused.
+    const other = currency === 'USD' ? 'EUR' : 'USD';
+    const mismatch = await allocate(admin, sourceId, projectId, 500, other);
+    expect([400, 422]).toContain(mismatch.status);
+    expect(JSON.stringify(mismatch.body)).toMatch(/currency/i);
+
+    const created = await allocate(admin, sourceId, projectId, 500);
+    expect(created.status).toBe(200);
+    // A second active cap for the same source, project and currency is refused, not stacked.
+    const duplicate = await allocate(admin, sourceId, projectId, 1);
+    expect([400, 422]).toContain(duplicate.status);
+    expect(JSON.stringify(duplicate.body)).toMatch(/duplicate|one active/i);
+
+    const id = created.body.id as string;
+    const patch = (who: Actor, body: Record<string, unknown>) =>
+      who.api.call('patch', `/pmo-finance/hub/allocations/${id}`, { reason: 'Update the allocation', ...body });
+
+    // Null status keeps the status while the cap changes; null cap keeps the cap while it closes.
+    const raised = await patch(advisor, { allocated_amount: 800, status: null });
+    expect(raised.status).toBe(200);
+    expect(raised.body).toMatchObject({ allocated_amount: 800, status: 'active' });
+    const closed = await patch(admin, { allocated_amount: null, status: 'closed' });
+    expect(closed.status).toBe(200);
+    expect(closed.body).toMatchObject({ allocated_amount: 800, status: 'closed' });
+    // A closed allocation gives no more money, even to the advisor.
+    const giveClosed = await advisor.api.call('post', `/pmo-finance/hub/allocations/${id}/disburse`,
+      { reason: 'Give from a closed allocation', amount: 1, currency, advance_ref: null, invoice_ref: null });
+    expect([400, 422]).toContain(giveClosed.status);
+    // Reopening with both fields named works; an empty patch and a plain user do not.
+    const reopened = await patch(admin, { allocated_amount: 800, status: 'active' });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body).toMatchObject({ allocated_amount: 800, status: 'active' });
+    expect([400, 422]).toContain((await patch(admin, {})).status);
+    expect((await patch(plain, { allocated_amount: 1 })).status).toBe(403);
+  });
+
+  it('giving never passes the allocation cap or the funding source balance', async () => {
+    await assignAdvisor();
+    const sourceId = await seedSource(1_000);
+    const projectId = randomUUID();
+    // The cap may exceed what the source has received; giving is where both limits bite.
+    const created = await allocate(admin, sourceId, projectId, 2_000);
+    expect(created.status).toBe(200);
+    const id = created.body.id as string;
+    const give = (amount: number) => advisor.api.call('post', `/pmo-finance/hub/allocations/${id}/disburse`,
+      { reason: 'Give expense money', amount, currency, advance_ref: null, invoice_ref: null });
+
+    // Past the source balance (1000 received) though inside the cap: refused.
+    const overSource = await give(1_001);
+    expect([400, 422]).toContain(overSource.status);
+    expect(JSON.stringify(overSource.body)).toMatch(/balance|exceed/i);
+
+    const paid = await give(400);
+    expect(paid.status).toBe(200);
+    expect(paid.body).toMatchObject({ source_received: 1000, source_given: 400, source_balance: 600 });
+    expect(paid.body.allocation).toMatchObject({ given: 400, remaining: 1600 });
+    // 600 of source balance remains: 601 is refused, 600 exactly is given.
+    expect([400, 422]).toContain((await give(601)).status);
+    expect((await give(600)).status).toBe(200);
+    expect([400, 422]).toContain((await give(1)).status);
+    // The cap cannot shrink below what was already given (1000).
+    expect([400, 422]).toContain((await admin.api.call('patch', `/pmo-finance/hub/allocations/${id}`,
+      { reason: 'Shrink below given', allocated_amount: 999, status: null })).status);
+
+    // Past the allocation cap itself, on a source with plenty received: refused.
+    const richSource = await seedSource(10_000);
+    const small = await allocate(admin, richSource, randomUUID(), 300);
+    expect(small.status).toBe(200);
+    const overCap = await advisor.api.call('post', `/pmo-finance/hub/allocations/${small.body.id}/disburse`,
+      { reason: 'Give past the cap', amount: 301, currency, advance_ref: null, invoice_ref: null });
+    expect([400, 422]).toContain(overCap.status);
+    expect(JSON.stringify(overCap.body)).toMatch(/allocation|exceed/i);
+  });
+
+  it('the report carries exact per-project, per-currency and per-source rows', async () => {
+    await assignAdvisor();
+    const before = await report();
+    const beforeTotal = before.totals.find((t) => t.currency === currency);
+    const sourceId = await seedSource(20_000);
+    const otherSource = await seedSource(5_000);
+    const a = randomUUID();
+    const b = randomUUID();
+    const allocA = await allocate(admin, sourceId, a, 2_500);
+    const allocA2 = await allocate(admin, otherSource, a, 500);
+    const allocB = await allocate(admin, sourceId, b, 1_200);
+    expect([allocA.status, allocA2.status, allocB.status]).toEqual([200, 200, 200]);
+
+    const paid = await advisor.api.call('post', `/pmo-finance/hub/allocations/${allocA.body.id}/disburse`,
+      { reason: 'Give part of project A', amount: 900, currency, advance_ref: null, invoice_ref: null });
+    expect(paid.status).toBe(200);
+
+    const after = await report();
+    expect(after.projects.find((p) => p.project_id === a && p.currency === currency)).toMatchObject({
+      allocated: 3000, given: 900, remaining: 2100, allocations: 2, disbursements: 1,
+    });
+    expect(after.projects.find((p) => p.project_id === b && p.currency === currency)).toMatchObject({
+      allocated: 1200, given: 0, remaining: 1200, allocations: 1, disbursements: 0,
+    });
+    // Per-currency totals move by exactly this test's money (4200 allocated, 900 given).
+    const afterTotal = after.totals.find((t) => t.currency === currency)!;
+    expect(afterTotal.allocated - (beforeTotal?.allocated ?? 0)).toBe(4200);
+    expect(afterTotal.given - (beforeTotal?.given ?? 0)).toBe(900);
+    expect(afterTotal.remaining).toBe(afterTotal.allocated - afterTotal.given);
+    // Per-source rows are exact for the two fresh sources.
+    expect(after.sources.find((s) => s.id === sourceId)).toMatchObject({
+      currency, status: 'active', committed_amount: 20000, received: 20000,
+      allocated: 3700, given: 900, balance: 19100, rates_missing: false,
+    });
+    expect(after.sources.find((s) => s.id === otherSource)).toMatchObject({
+      currency, received: 5000, allocated: 500, given: 0, balance: 5000, rates_missing: false,
+    });
+    const listed = after.allocations.filter((x) => x.project_id === a);
+    expect(listed).toHaveLength(2);
+    expect(listed.reduce((sum, x) => sum + Number(x.allocated_amount), 0)).toBe(3000);
+    expect(listed.reduce((sum, x) => sum + Number(x.given), 0)).toBe(900);
+    expect(listed.every((x) => typeof x.funding_source_name === 'string' && x.funding_source_name.length > 0)).toBe(true);
+  });
+});
