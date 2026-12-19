@@ -10,7 +10,8 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
-import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { assertAskProjectScope } from '../db/db-call.service';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface

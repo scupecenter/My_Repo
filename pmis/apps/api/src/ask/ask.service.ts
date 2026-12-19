@@ -15,7 +15,8 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectRecordKeys, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertAskProjectScope, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
+import { askProjectRecordKeys, assertAskProjectScope } from '../db/db-call.service';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,

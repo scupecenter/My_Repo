@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASK_DOORS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskConfirmedNotProjectScoped,
+  ASK_DOORS, askAuditContext, assertAskConfirmedNotProjectScoped,
   assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope,
   resolveAskCaps,
 } from '../src/ask/ask-contract';
+import { askProjectMemberQuery, askProjectScopeQuery } from '../src/db/db-call.service';
 import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 import { AiAskService } from '../src/ai/ai-ask.service';
