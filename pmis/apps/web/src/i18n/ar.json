@@ -10811,7 +10811,11 @@
     "partial_credit_on": "الاحتساب الجزئي مفعل.",
     "partial_credit_off": "الاحتساب الجزئي متوقف (الافتراضي).",
     "partial_credit_turn_on": "تفعيل",
-    "partial_credit_turn_off": "إيقاف"
+    "partial_credit_turn_off": "إيقاف",
+    "ops_thresholds": "عتبات بطاقة العمليات",
+    "ops_thresholds_note": "متى تَعُد بطاقة العمليات L4 الخطر أو المشكلة المفتوحة راكدة، والفاتورة المفتوحة قريبة الاستحقاق.",
+    "ops_stale_days": "يُعد راكداً بعد (أيام)",
+    "invoice_due_soon_days": "تُعد الفاتورة قريبة الاستحقاق خلال (أيام)"
   },
   "readyNotify": {
     "title": "إشعارات الجاهزية",

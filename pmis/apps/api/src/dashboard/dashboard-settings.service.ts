@@ -17,6 +17,8 @@ interface SettingsJson {
   thresholds: Record<string, { green: number; amber: number }>;
   tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string> }>;
   stale_idle_days: number;
+  ops_stale_days: number;
+  invoice_due_soon_days: number;
   updated_at: string | null;
   updated_by: string | null;
   catalogue: unknown;
@@ -90,6 +92,34 @@ export class DashboardSettingsService extends VersionedSettingService<SettingsJs
     });
   }
 
+  private async dto(j: SettingsJson) {
+    let updated_by: {
+      id: string;
+      display_name: string;
+      employee_id: string | null;
+    } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<
+        { display_name: string; employee_id: string | null }[]
+      >`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = {
+        id: j.updated_by,
+        display_name: u[0]?.display_name ?? "",
+        employee_id: u[0]?.employee_id?.trim() ?? null,
+      };
+    }
+    return {
+      version: j.version,
+      targets: j.targets,
+      thresholds: j.thresholds,
+      tabs: j.tabs,
+      stale_idle_days: j.stale_idle_days,
+      ops_stale_days: j.ops_stale_days,
+      invoice_due_soon_days: j.invoice_due_soon_days,
+      catalogue: j.catalogue,
+      updated_at: j.updated_at,
+      updated_by,
+    };
   /** GET /settings/dashboard/health-bands (0.15.435) */
   async getHealthBands(auth: AuthContext) {
     return this.readSetting(auth, "dashboard",
@@ -105,6 +135,29 @@ export class DashboardSettingsService extends VersionedSettingService<SettingsJs
       (j) => ({ green: j.green, amber: j.amber }));
   }
 
+  /** PUT /settings/dashboard */
+  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(dashboardSettingsPutSchema, raw);
+    const config = {
+      targets: b.targets,
+      thresholds: b.thresholds,
+      tabs: b.tabs,
+      // absent = the stored value (the database keeps it)
+      ...(b.stale_idle_days !== undefined
+        ? { stale_idle_days: b.stale_idle_days }
+        : {}),
+      ...(b.ops_stale_days !== undefined
+        ? { ops_stale_days: b.ops_stale_days }
+        : {}),
+      ...(b.invoice_due_soon_days !== undefined
+        ? { invoice_due_soon_days: b.invoice_due_soon_days }
+        : {}),
+    };
+    const r = await this.db.tx.$queryRaw<{ j: SettingsJson }[]>(Prisma.sql`
+      SELECT admin_save_dashboard_settings(${JSON.stringify(config)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.dto(r[0]!.j);
   /** GET /settings/dashboard/portfolio-exceptions (0.15.11614): the exception-first settings, off by default. */
   async getPortfolioExceptions(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");

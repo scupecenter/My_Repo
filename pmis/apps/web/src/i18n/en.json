@@ -10747,7 +10747,11 @@
     "partial_credit_on": "Partial credit is ON.",
     "partial_credit_off": "Partial credit is OFF (default).",
     "partial_credit_turn_on": "Turn on",
-    "partial_credit_turn_off": "Turn off"
+    "partial_credit_turn_off": "Turn off",
+    "ops_thresholds": "Ops card thresholds",
+    "ops_thresholds_note": "When the L4 ops card counts an open risk or issue as stale, and an open invoice as due soon.",
+    "ops_stale_days": "Stale after (days)",
+    "invoice_due_soon_days": "Invoice due soon within (days)"
   },
   "readyNotify": {
     "title": "Ready notices",

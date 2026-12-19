@@ -202,6 +202,12 @@ export class DashboardOpsService {
     const approvals = approvalsOk
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
+    // 0.15.2775 (migration 2775): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
+    const opsTh = invoicesOk || risksOk || issuesOk ? await this.opsThresholds() : null;
+    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, opsTh!.soon) : null;
+    const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;
+    const stale = risksOk || issuesOk
+      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, opsTh!.stale)
     const asOf = asOfSql(p.ref_date);
     const invoices = invoicesOk ? await this.invoicesSection(intersectRegions(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null, asOf) : null;
@@ -678,6 +684,14 @@ export class DashboardOpsService {
   }
 
   /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
+  /** The L4 thresholds in force (dashboard settings ops_stale_days and invoice_due_soon_days, defaults of 2775). */
+  private async opsThresholds(): Promise<{ stale: number; soon: number }> {
+    const r = await this.db.tx.$queryRaw<{ s: string | null; d: string | null }[]>(Prisma.sql`
+      SELECT dashboard_settings_json() ->> 'ops_stale_days' AS s, dashboard_settings_json() ->> 'invoice_due_soon_days' AS d`);
+    return { stale: Number(r[0]?.s ?? 30) || 30, soon: Number(r[0]?.d ?? 7) };
+  }
+
+  private async invoicesSection(scope: number[] | null, region: number | null, dueSoonDays: number) {
   private async invoicesSection(scope: number[] | null, region: number | null, asOf: AsOf) {
     // DB-P10b: for an earlier day each invoice takes its latest approved version approved on or before that day
     const src = asOf.ref
@@ -692,7 +706,7 @@ export class DashboardOpsService {
       AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
       ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
-    return invoicesSummary(rows);
+    return invoicesSummary(rows, dueSoonDays);
   }
 
   /** L4: the warehouse movements still in entry, review or approval, aged from the level opening (the last update when it has none). */
@@ -721,6 +735,7 @@ export class DashboardOpsService {
   }
 
   /** L4: the open risks (Open, Monitoring) and issues (Open, In Progress) that have not changed for STALE_DAYS days. Each register answers only with its own view right. */
+  private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean, staleDays: number) {
   private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean, asOf: AsOf) {
     // DB-P10b: for an earlier day the latest approved version on that day, idle since the day it was approved
     const src = asOf.ref
@@ -737,7 +752,7 @@ export class DashboardOpsService {
         OR (${issuesOk} AND r.register_key = 'issues' AND coalesce(r.data ->> 'issue_status', '') IN ('Open', 'In Progress')
           ${issueScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${issueScope}::int[])`}))
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
-    return staleSummary(rows);
+    return staleSummary(rows, staleDays);
   }
 
   /** Does the caller see the restricted financial summary (the setting dashboard.finance_readers, role based). */
