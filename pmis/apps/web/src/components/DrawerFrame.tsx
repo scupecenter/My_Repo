@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { loadPref, savePref } from "@/lib/localPref";
 import { copyText, useExtra } from "@/lib/uiExtras";
 import { Tip } from "./Tip";
+import { TabList } from './TabList';
 
 export const DRAWER_MIN = 360;
 type Size = { w: number; full: boolean };
@@ -281,9 +282,7 @@ export function DrawerTabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div
-      role="tablist"
-      className="flex gap-1 border-b border-line px-4"
+    <TabList className="flex gap-1 border-b border-line px-4"
       data-testid="drawer-tabs"
     >
       {tabs.map((x) => (
@@ -301,7 +300,7 @@ export function DrawerTabs({
           {x.label}
         </button>
       ))}
-    </div>
+    </TabList>
   );
 }
 export const panelProps = (id: string, value: string) => ({

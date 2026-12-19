@@ -1,12 +1,13 @@
 import { CalendarRange } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
 import { useChartTones } from '@/lib/chartTones';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { RecordLink } from './RecordLink';
 
 const MAX_COLS = 8;
 const DEFAULT_COLS = 4;
@@ -75,7 +76,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
             <ul data-testid="timeline-rows">
               {model.rows.map((r) => (
                 <li key={r.id} className="flex items-center border-b border-line/60 py-1" data-testid={`timeline-row-${r.code}`}>
-                  <Link to={`/sites/${r.id}`} className="w-48 shrink-0 truncate pe-2 text-sm text-ink hover:underline" ><b className="mono">{r.code}</b></Link>
+                  <RecordLink to={`/sites/${r.id}`} className="w-48 shrink-0 truncate pe-2 text-sm text-ink hover:underline" ><b className="mono">{r.code}</b></RecordLink>
                   <div className="relative mx-2 h-5 flex-1">
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
                     {r.points.map((p) => (
