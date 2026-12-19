@@ -119,7 +119,7 @@ export function AssetLabelsPrintDialog({ labels, open, onClose, testId = 'asset-
                     <span className={`mono block truncate font-bold ${sz.code}`} dir="ltr">{l.code}</span>
                     <span className={`block truncate ${sz.code}`}><bdi>{l.name}</bdi></span>
                     {l.nameAr && <span className={`block truncate ${sz.code}`} dir="rtl" lang="ar"><bdi>{l.nameAr}</bdi></span>}
-                    {showUrl && <span className="block break-all text-[8px]" dir="ltr">{l.url}</span>}
+                    {showUrl && <span className="block break-all text-[10px]" dir="ltr">{l.url}</span>}
                   </span>
                 </div>
               ))}

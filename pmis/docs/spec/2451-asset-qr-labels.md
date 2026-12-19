@@ -17,7 +17,7 @@ Generic names. Off by default. The labels store nothing and send nothing. No new
 - Serial-tracked items are counted by serial and never adjusted here (the movements function rejects serial adjustments). Missing and unexpected serials are listed for a hand check.
 - `/warehouse/serials` returns at most 1000 rows; the Count tab says so when the list is cut.
 
-## Built (migration 2450, prisma 2451, contract 0.15.2450)
+## Built (migration 2450, prisma 2451, contract 0.15.2451)
 - SQL: setting row, guarded triggers, `asset_labels_module_json()`, `admin_set_asset_labels_module(boolean, text, integer)`. The prisma and db/sql files are byte-identical.
 - API: `GET/PUT /settings/asset-labels-module`, `GET /warehouse/asset-lookup?code=` (an item code, a serial, or a pasted label address), `GET /warehouse/serials`.
 - Web: `AssetQr` component, `WarehouseCount`, `WarehouseScan`, the Settings card, EN and AR strings, mock handlers.
