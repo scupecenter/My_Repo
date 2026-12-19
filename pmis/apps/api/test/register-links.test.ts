@@ -103,7 +103,7 @@ describe('register links (migration 0409)', () => {
     expect(regs.find((x) => x.register_key === 'procurement')?.count).toBe(1);
     const def = await db.query(`SELECT pg_get_functiondef('public.site_linked_records(uuid)'::regprocedure) AS d`);
     expect(String(def.rows[0].d)).toContain("'merged_from_entity_id'");
-    expect(String(def.rows[0].d)).toContain("'state', t.state");
+    expect(String(def.rows[0].d)).toContain("'state', CASE WHEN merged_from IS NULL THEN t.state ELSE 'merged' END");
     await db.query('ROLLBACK');
   });
 });
