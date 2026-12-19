@@ -1895,6 +1895,7 @@ export const REAL_API_AUTH_USERS = [
   // Project schedule sync (migration 9622).
   ['post', '/settings/integrations/external/schedule/links'],
   ['get', '/settings/integrations/external/schedule/links'],
+  ['get', '/settings/integrations/external/schedule/import-template'],
   ['post', '/settings/integrations/external/schedule/import'],
   ['post', '/settings/integrations/external/schedule/export'],
   // Calendar sync (migration 9621).
