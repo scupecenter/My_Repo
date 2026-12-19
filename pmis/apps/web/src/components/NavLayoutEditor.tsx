@@ -18,6 +18,7 @@ import {
 } from '@/lib/navLayout';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type HeadingForm = { mode: 'main' } | { mode: 'sub'; main: string } | { mode: 'rename'; id: string };
 
@@ -219,9 +220,9 @@ function HeadingDialog({ title, initial, onClose, onSubmit }: {
       onSubmit={() => { if (!valid) { setTried(true); return; } onSubmit({ name_en: en.trim(), name_ar: ar.trim(), icon: icon || null }); }}>
       <div className="space-y-2">
         <label className="block text-sm font-semibold" htmlFor="nav-heading-en">{t('navEdit.name_en')}</label>
-        <input id="nav-heading-en" dir="ltr" lang="en" className="input" data-testid="nav-heading-en" maxLength={NAME_MAX} value={en} aria-invalid={tried && !ok(en)} onChange={(e) => setEn(e.target.value)} />
+        <PlainInput type="text" code="nav-heading-en" value={en} onChange={(nv) => setEn(nv)} extra={{ id: "nav-heading-en", dir: "ltr", lang: "en", className: "input", testid: "nav-heading-en", maxLength: NAME_MAX, 'aria-invalid': tried && !ok(en) }} />
         <label className="block text-sm font-semibold" htmlFor="nav-heading-ar">{t('navEdit.name_ar')}</label>
-        <input id="nav-heading-ar" dir="rtl" lang="ar" className="input" data-testid="nav-heading-ar" maxLength={NAME_MAX} value={ar} aria-invalid={tried && !ok(ar)} onChange={(e) => setAr(e.target.value)} />
+        <PlainInput type="text" code="nav-heading-ar" value={ar} onChange={(nv) => setAr(nv)} extra={{ id: "nav-heading-ar", dir: "rtl", lang: "ar", className: "input", testid: "nav-heading-ar", maxLength: NAME_MAX, 'aria-invalid': tried && !ok(ar) }} />
         <label className="block text-sm font-semibold" htmlFor="nav-heading-icon">{t('navEdit.icon')}</label>
         <select id="nav-heading-icon" className="input" data-testid="nav-heading-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
           <option value="">{t('navEdit.no_icon')}</option>

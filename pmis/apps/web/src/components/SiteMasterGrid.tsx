@@ -9,6 +9,7 @@ import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/li
 import type { SiteMasterCellTarget } from "@/lib/siteMasterCell";
 
 export type { SiteMasterCellTarget };
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export interface SiteMasterGridRow {
   id: string;
@@ -445,15 +446,7 @@ export function SiteMasterGrid({
         </div>
         <div className="py-2">
           <div className="mb-1 font-semibold">{t("siteMaster.filter")}</div>
-          <input
-            type="search"
-            aria-label={t("siteMaster.filter_search")}
-            placeholder={t("siteMaster.filter_search")}
-            value={filterSearch}
-            onChange={(e) => setFilterSearch(e.target.value)}
-            className="mb-1 h-6 w-full rounded border border-line bg-transparent px-1"
-            data-testid={`${testid}-filter-search-${letter}`}
-          />
+          <PlainInput type="search" code="field" value={filterSearch} onChange={(nv) => setFilterSearch(nv)} extra={{ 'aria-label': t("siteMaster.filter_search"), placeholder: t("siteMaster.filter_search"), className: "mb-1 h-6 w-full rounded border border-line bg-transparent px-1", testid: `${testid}-filter-search-${letter}` }} />
           <div className="mb-1 flex gap-2">
             <button
               type="button"
@@ -482,12 +475,7 @@ export function SiteMasterGrid({
             {items.map((v) => (
               <li key={v === "" ? "(blank)" : v}>
                 <label className="flex items-center gap-1 py-px">
-                  <input
-                    type="checkbox"
-                    checked={allowed === undefined || allowed.includes(v)}
-                    onChange={() => toggleValue(ord, v)}
-                    data-testid={`${testid}-filter-value-${letter}`}
-                  />
+                  <PlainInput type="yes_no" code="field" value={(allowed === undefined || allowed.includes(v)) ? 'true' : ''} onChange={() => toggleValue(ord, v)} extra={{ testid: `${testid}-filter-value-${letter}` }} />
                   <span className="truncate">
                     {v === "" ? t("siteMaster.blanks") : v}
                   </span>
@@ -844,6 +832,27 @@ export function SiteMasterGrid({
                             <input type="text" {...editProps} />
                           );
                         })()
+                        target.field ? (
+                          <DateInput
+                            autoFocus
+                            picker={false}
+                            aria-label={col.header}
+                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
+                            className="h-6 w-full bg-transparent text-xs outline-none"
+                            value={editing.draft}
+                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
+                            onBlur={commit}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") commit();
+                              if (e.key === "Escape") setEditing(null);
+                            }}
+                          />
+                        ) : (
+                          <PlainInput type="text" code="field" value={editing.draft} onChange={(nv) => setEditing({ ...editing, draft: nv })} extra={{ autoFocus: true, 'aria-label': col.header, testid: `${testid}-input-${row.site_code}-${ord}`, className: "h-6 w-full bg-transparent text-xs outline-none", onBlur: commit, onKeyDown: (e) => {
+                              if (e.key === "Enter") commit();
+                              if (e.key === "Escape") setEditing(null);
+                            } }} />
+                        )
                       ) : (
                         <>
                           {renderCell(ord, value(ord, index, row))}

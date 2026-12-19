@@ -8,6 +8,7 @@ import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { LoadingSkeleton } from '@/components/States';
 
 /**
@@ -69,7 +70,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
     <section className="card mt-4 p-3" data-testid="import-sites">
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 className="me-auto font-semibold">{t('locks.sites_title')}</h2>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="import-sites-gaps-only" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('locks.gaps_only')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="import-sites-gaps-only" value={(only) ? 'true' : ''} onChange={(nv) => setOnly((nv === 'true'))} extra={{ testid: "import-sites-gaps-only" }} />{t('locks.gaps_only')}</label>
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (

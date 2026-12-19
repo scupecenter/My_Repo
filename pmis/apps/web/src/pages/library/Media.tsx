@@ -18,6 +18,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -43,7 +44,7 @@ const pickKey = (it: MediaItem): string => `${it.kind}:${it.id}`;
 type Pick = { picked: Set<string>; toggle: (it: MediaItem) => void };
 function PickBox({ it, pick }: { it: MediaItem; pick: Pick }) {
   const { t } = useTranslation();
-  return <input type="checkbox" className="h-4 w-4" aria-label={t('media.pick')} data-testid={`media-pick-${it.id}`} checked={pick.picked.has(pickKey(it))} onChange={() => pick.toggle(it)} />;
+  return <PlainInput type="yes_no" code="field" value={(pick.picked.has(pickKey(it))) ? 'true' : ''} onChange={() => pick.toggle(it)} extra={{ className: "h-4 w-4", 'aria-label': t('media.pick'), testid: `media-pick-${it.id}` }} />;
 }
 
 /** The shared media item head: thumbnail, record link, type name, site and the audited download. */

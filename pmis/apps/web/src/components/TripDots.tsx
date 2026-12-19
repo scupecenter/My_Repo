@@ -6,6 +6,7 @@ import { EvidenceDot } from './EvidenceDot';
 import { FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['vehicle', 'advance', 'letter'] as const;
 
@@ -60,7 +61,7 @@ export function TripDots({ siteId, testid }: { siteId: string; testid?: string }
           <p className="text-sm text-mute" data-testid="trip-escalate-auto">{t(`trip.dot.${esc.kind}.red`, { holder: esc.d.holder ?? t('trip.dot.holder_unknown') })}</p>
           <label className="mt-2 block text-sm">
             <span className="mb-1 block font-semibold">{t('trip.escalate_note')}</span>
-            <textarea className="input w-full" rows={2} value={note} onChange={(e) => setNote(e.target.value)} data-testid="trip-escalate-note" />
+            <PlainInput type="longtext" code="trip-escalate-note" value={note} onChange={(nv) => setNote(nv)} extra={{ className: "input w-full", rows: 2, testid: "trip-escalate-note" }} />
           </label>
           <div className="mt-2">
             <span className="mb-1 block text-sm font-semibold">{t('trip.escalate_extra')}</span>

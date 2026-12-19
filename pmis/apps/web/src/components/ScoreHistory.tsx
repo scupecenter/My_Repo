@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useCompanyScoreHistory, useCompanyScoreMonth, useFreezeCompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const ARROW = { up: '▲', down: '▼', flat: '■', none: '' } as const;
 
@@ -43,7 +44,7 @@ export function MonthRanking() {
   return (
     <div className="space-y-2" data-testid="score-month">
       <label className="block text-sm font-semibold">{t('companyScore.month_pick')}
-        <input type="month" className="input mt-1 font-normal" data-testid="score-month-input" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+        <PlainInput type="month" code="score-month-input" value={period} onChange={setPeriod} extra={{ className: 'input mt-1 font-normal', testid: 'score-month-input' }} /></label>
       {ok && q.data && !q.data.items.length && <p className="text-sm" data-testid="score-month-empty">{t('companyScore.month_none')}</p>}
       {!!q.data?.items.length && (
         <ol className="space-y-1 text-sm" data-testid="score-month-list">
@@ -71,7 +72,7 @@ export function FreezeMonth() {
           onSubmit={(reason) => set.mutate({ period, reason }, { onSuccess: (r) => { toast(t('companyScore.frozen', { n: r.written })); setOpen(false); } })}>
           <p className="text-sm text-mute">{t('companyScore.freeze_note')}</p>
           <label className="block text-sm font-semibold">{t('companyScore.month_pick')}
-            <input type="month" className="input mt-1 font-normal" data-testid="score-freeze-period" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+            <PlainInput type="month" code="score-freeze-period" value={period} onChange={setPeriod} extra={{ className: 'input mt-1 font-normal', testid: 'score-freeze-period' }} /></label>
         </FormDialog>
       )}
     </div>

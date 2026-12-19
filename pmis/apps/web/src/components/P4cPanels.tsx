@@ -136,6 +136,7 @@ export function WarehouseOrderSelect({ siteId, value, onChange, onPicked, editab
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
           </select>
+          <PlainInput type="list" code="p4c" value={cur} onChange={(v) => onChange(v || null)} extra={{ id: `reg-field-${field}`, className: 'input', 'aria-invalid': invalid || undefined }} options={[{ value: '', label: t('p4c.receipt_no_order') }, ...items.map((i) => ({ value: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ value: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.receipt_order_hint')}</p>
@@ -161,6 +162,7 @@ export function AdvanceSelect({ siteId, value, onChange, onPicked, editable, inv
             {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
             {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
           </select>
+          <PlainInput type="list" code="p4c" value={cur} onChange={(v) => onChange(v || null)} extra={{ id: 'reg-field-advance_id', className: 'input', 'aria-invalid': invalid || undefined }} options={[{ value: '', label: t('p4c.advance_none') }, ...items.map((i) => ({ value: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ value: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-advance_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.advance_hint')}</p>

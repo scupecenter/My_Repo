@@ -4,6 +4,7 @@ import type { FieldIssue } from '@/lib/registerForms';
 import { showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { type Person } from './fieldTypeLibrary';
 import { EntitySearch, useSiteSearch } from './EntityPicker';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export { FieldInput } from './fieldTypeLibrary';
 
@@ -53,6 +54,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
           <EntitySearch id={id} useSearch={useSiteSearch} inputClass="input mt-1" resultsTestId={`${id}-results`} placeholder={t('registers.site_search')} inputProps={{ 'aria-invalid': invalid || undefined }}
             exclude={(h) => h.key === selfCode || codes.includes(h.key ?? '')}
             onPick={(h) => set(multi ? [...codes, h.key ?? ''] : [h.key ?? ''])} />
+          <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ id: id, testid: id, className: "input mt-1", 'aria-invalid': invalid || undefined, placeholder: t('registers.site_search') }} />
           {naOption && !multi && <button type="button" className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`${id}-na`} onClick={() => onChange('N/A')}>N/A</button>}
         </>
       )}
@@ -72,5 +74,14 @@ export function SitePicker({ value, onChange, disabled, invalid }: { value: { id
     <EntitySearch id="reg-site" inputTestId="reg-site-search" optPrefix="reg-site" resultsTestId="reg-site-results" useSearch={useSiteSearch} placeholder={t('registers.site_search')}
       inputProps={{ 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? 'reg-site-error' : undefined }}
       onPick={(h) => { const s = h.data as SiteListItem; onChange({ id: s.id, code: s.site_code, region_id: s.region_id }); }} />
+    <div className="relative">
+      <PlainInput type="text" code="reg-site-search" value={q} onChange={(nv) => setQ(nv)} extra={{ testid: "reg-site-search", id: "reg-site", className: "input", 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? 'reg-site-error' : undefined, placeholder: t('registers.site_search') }} />
+      {q.trim().length >= 2 && (
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid="reg-site-results">
+          {(res.data?.items ?? []).map((s) => <li key={s.id}><button type="button" data-testid={`reg-site-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: s.id, code: s.site_code, region_id: s.region_id }); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>)}
+          {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+        </ul>
+      )}
+    </div>
   );
 }
