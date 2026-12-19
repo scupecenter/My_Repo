@@ -93,6 +93,19 @@ describe('PMO unification risks and change control (12610)', () => {
         );
         recordIds.push(r.rows[0].id as string);
       }
+      // Fail-closed edges: an unlinked draft is visible to its creator only, and a bogus
+      // project_ref is invisible to every non-admin, creator included.
+      for (const [creator, data] of [
+        [memberA, { risk_id: `risks-unlinked-${TAG}` }],
+        [memberA, { project_ref: `NOPE${TAG}`, risk_id: `risks-bogus-${TAG}` }],
+      ] as const) {
+        const r = await db.query(
+          `INSERT INTO register_records (entity_id, register_key, is_global, state, created_by, data)
+           VALUES (gen_random_uuid(), 'risks', true, 'entry', $1, $2::jsonb) RETURNING id`,
+          [creator, JSON.stringify(data)],
+        );
+        recordIds.push(r.rows[0].id as string);
+      }
       await db.query(
         `INSERT INTO settings (key, value, description, updated_at)
          VALUES ('multi_project.config', '{"enabled":true,"isolation":true}'::jsonb, 'test', now())
@@ -104,7 +117,7 @@ describe('PMO unification risks and change control (12610)', () => {
           await beginAs(db, userId);
           await db.query('SET LOCAL ROLE sham_app');
           const r = await db.query(
-            `SELECT register_key || ':' || (data ->> 'project_ref') AS k FROM register_records WHERE id = ANY($1::uuid[]) ORDER BY k`,
+            `SELECT register_key || ':' || coalesce(data ->> 'project_ref', '<unlinked>') AS k FROM register_records WHERE id = ANY($1::uuid[]) ORDER BY k`,
             [recordIds],
           );
           return r.rows.map((x) => x.k as string);
@@ -112,12 +125,15 @@ describe('PMO unification risks and change control (12610)', () => {
           await db.query('ROLLBACK');
         }
       };
-      expect(await seenAs(memberA)).toEqual([`change_control:${codeA}`, `risks:${codeA}`]);
+      // memberA also sees its own unlinked draft; the bogus project_ref stays invisible.
+      expect(await seenAs(memberA)).toEqual([`change_control:${codeA}`, 'risks:<unlinked>', `risks:${codeA}`]);
       expect(await seenAs(memberB)).toEqual([`change_control:${codeB}`, `risks:${codeB}`]);
       // PMO perspective: the admin reads all it is allowed, both projects on the one register.
       expect(await seenAs(admin)).toEqual([
         `change_control:${codeA}`,
         `change_control:${codeB}`,
+        'risks:<unlinked>',
+        `risks:NOPE${TAG}`,
         `risks:${codeA}`,
         `risks:${codeB}`,
       ]);
