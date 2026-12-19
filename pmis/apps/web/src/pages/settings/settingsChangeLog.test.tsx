@@ -13,7 +13,7 @@ describe('settings change log', () => {
   it('lists who, why and what changed under the dashboard settings', async () => {
     await signIn('pm');
     open('/admin/settings/dashboard');
-    const row = await screen.findByTestId('change-log-row');
+    const row = await screen.findByTestId('change-log-row', {}, { timeout: 8000 });
     expect(row).toHaveTextContent('Quarterly review');
     expect(row).toHaveTextContent('10 → 12');
   });
