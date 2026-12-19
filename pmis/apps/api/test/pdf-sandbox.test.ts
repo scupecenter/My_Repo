@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfChromiumBinary, pdfChromiumNoSandbox } from '../src/pdf/pdf.service';
+import { pdfChromiumBinary, pdfChromiumNoSandbox, pdfEngineConfigFromSettings, pdfHealthWord } from '../src/pdf/pdf.service';
 
 // DIRECT-ACT-48: the PDF engine activation comes from Settings > PMO export (migration 99975),
 // never from the server environment. The sandbox is on by default; only the explicit admin
@@ -28,5 +28,33 @@ describe('pdfChromiumBinary', () => {
   it('uses the admin-entered path and refuses a missing one instead of falling back', () => {
     expect(pdfChromiumBinary({ path: '/opt/chrome/chrome' }, exists(['/opt/chrome/chrome', '/usr/bin/chromium']))).toBe('/opt/chrome/chrome');
     expect(pdfChromiumBinary({ path: '/opt/chrome/missing' }, exists(['/usr/bin/chromium']))).toBeNull();
+  });
+});
+
+describe('pdfEngineConfigFromSettings (the one central pmo_exports activation)', () => {
+  it('maps the screen fields every PDF consumer passes, with the activation defaults', () => {
+    expect(pdfEngineConfigFromSettings({ pdf_engine_enabled: false, pdf_chromium_path: '/opt/chrome/chrome', pdf_no_sandbox: true }))
+      .toEqual({ enabled: false, path: '/opt/chrome/chrome', noSandbox: true });
+    expect(pdfEngineConfigFromSettings({})).toEqual({ enabled: true, path: null, noSandbox: false });
+    expect(pdfEngineConfigFromSettings(null)).toEqual({ enabled: true, path: null, noSandbox: false });
+    expect(pdfEngineConfigFromSettings({ pdf_chromium_path: null })).toEqual({ enabled: true, path: null, noSandbox: false });
+  });
+});
+
+describe('pdfHealthWord', () => {
+  const executable = (paths: string[]) => (p: string) => paths.includes(p);
+
+  it('answers disabled for a switched-off engine, whatever binary exists', () => {
+    expect(pdfHealthWord({ enabled: false, path: '/opt/chrome/chrome' }, executable(['/opt/chrome/chrome']))).toBe('disabled');
+  });
+
+  it('uses the admin-entered path and never falls back to the usual paths', () => {
+    expect(pdfHealthWord({ path: '/opt/chrome/chrome' }, executable(['/opt/chrome/chrome']))).toBe('ok');
+    expect(pdfHealthWord({ path: '/opt/chrome/missing' }, executable(['/usr/bin/chromium']))).toBe('missing');
+  });
+
+  it('auto-detects the usual paths when no path is entered', () => {
+    expect(pdfHealthWord({}, executable(['/usr/bin/google-chrome']))).toBe('ok');
+    expect(pdfHealthWord({ path: null }, executable([]))).toBe('missing');
   });
 });

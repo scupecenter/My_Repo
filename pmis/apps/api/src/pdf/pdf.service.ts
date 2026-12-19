@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
+import type { Tx } from '../db/tx';
 
 export interface PdfOptions {
   orientation?: 'portrait' | 'landscape';
@@ -41,6 +42,43 @@ export const pdfChromiumBinary = (config: PdfEngineConfig = {}, exists: (p: stri
 
 /** True only for the explicit admin switch; unset and false keep the sandbox on. */
 export const pdfChromiumNoSandbox = (config: PdfEngineConfig = {}): boolean => config.noSandbox === true;
+
+/** The engine fields of the one central setting (pmo_exports, migration 99975), as the doors return them. */
+export interface PdfEngineSettings {
+  pdf_engine_enabled?: boolean | null;
+  pdf_chromium_path?: string | null;
+  pdf_no_sandbox?: boolean | null;
+}
+
+/** The one mapping from the central pmo_exports setting to the engine config every PDF consumer passes. */
+export const pdfEngineConfigFromSettings = (settings: PdfEngineSettings | null | undefined): PdfEngineConfig => ({
+  enabled: settings?.pdf_engine_enabled ?? true,
+  path: settings?.pdf_chromium_path ?? null,
+  noSandbox: settings?.pdf_no_sandbox ?? false,
+});
+
+/**
+ * The one central reader of the PDF engine activation (DIRECT-ACT-48): pdf_engine_cfg() returns the
+ * effective pmo_exports engine fields with no session, so the weekly pack, the PMO export and the
+ * public health check all read the same screen values. No server environment, no parallel engine.
+ * A missing answer fails closed instead of falling back to an enabled engine.
+ */
+export const loadPdfEngineConfig = async (db: { tx: Pick<Tx, '$queryRaw'> }): Promise<PdfEngineConfig> => {
+  const r = await db.tx.$queryRaw<{ j: PdfEngineSettings }[]>`SELECT pdf_engine_cfg() AS j`;
+  if (!r[0]?.j) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+  return pdfEngineConfigFromSettings(r[0].j);
+};
+
+/** ok: the configured binary is executable. missing: none is (a missing admin-entered path never falls back). disabled: switched off in Settings > PMO export. */
+export type PdfHealthWord = 'ok' | 'missing' | 'disabled';
+
+export const pdfHealthWord = (
+  config: PdfEngineConfig = {},
+  canExecute: (p: string) => boolean = (p) => { try { accessSync(p, constants.X_OK); return true; } catch { return false; } },
+): PdfHealthWord => {
+  if (config.enabled === false) return 'disabled';
+  return pdfChromiumBinary(config, canExecute) ? 'ok' : 'missing';
+};
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 

@@ -18,7 +18,7 @@ import {
 import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
-import { PdfService, type PdfEngineConfig } from '../pdf/pdf.service';
+import { PdfService, loadPdfEngineConfig, pdfEngineConfigFromSettings, type PdfEngineConfig } from '../pdf/pdf.service';
 import { PART_KEYS, registerLayout, type PartKey, type RegisterSheetColumn, type TplCol } from '../exports/master-layout';
 import {
   PMO_EXPORT_FORMAT_DEFS, PMO_EXPORT_FORMATS, PMO_SITE_COLUMNS, PMO_SITE_PACKAGE_SKIP, PMO_TASK_COLUMNS, bulkExportFileName, sitePackageFileName,
@@ -179,15 +179,6 @@ export class PmoExportsService extends ExportJobService {
     return this.settingsDto(r[0]!.j);
   }
 
-  /** The PDF engine config the settings carry (DIRECT-ACT-48): screen values only, no server environment. */
-  private pdfConfig(settings: PmoExportSettingsDto | null): PdfEngineConfig {
-    return {
-      enabled: settings?.pdf_engine_enabled ?? true,
-      path: settings?.pdf_chromium_path ?? null,
-      noSandbox: settings?.pdf_no_sandbox ?? false,
-    };
-  }
-
   /**
    * POST /settings/pmo-exports/pdf-test: test the PDF engine before activating it. Renders one
    * small test page through the same engine and config (the saved settings, or the draft values
@@ -197,11 +188,11 @@ export class PmoExportsService extends ExportJobService {
   async testPdfEngine(raw: unknown): Promise<{ ok: boolean; bytes?: number; detail?: string }> {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(pdfTestSchema, raw ?? {});
-    const settings = await this.getSettings();
+    const saved = pdfEngineConfigFromSettings(await this.getSettings());
     const config: PdfEngineConfig = {
-      enabled: b.pdf_engine_enabled ?? settings.pdf_engine_enabled,
-      path: b.pdf_chromium_path === undefined ? settings.pdf_chromium_path : (b.pdf_chromium_path || null),
-      noSandbox: b.pdf_no_sandbox ?? settings.pdf_no_sandbox,
+      enabled: b.pdf_engine_enabled ?? saved.enabled,
+      path: b.pdf_chromium_path === undefined ? saved.path : (b.pdf_chromium_path || null),
+      noSandbox: b.pdf_no_sandbox ?? saved.noSandbox,
     };
     if (config.enabled === false) return { ok: false, detail: 'The PDF engine is switched off. Activate it in Settings > PMO export, then test again.' };
     if (!this.pdf.available(config)) return { ok: false, detail: 'The PDF engine (Chromium on the server) was not found at the entered path or the usual paths.' };
@@ -342,7 +333,7 @@ export class PmoExportsService extends ExportJobService {
     if (settings.pdf_engine_enabled === false) {
       throw new ProblemException(503, 'internal_error', { detail: 'The PDF engine is switched off. A System Admin can activate it in Settings > PMO export.' });
     }
-    if (!this.pdf.available(this.pdfConfig(settings))) {
+    if (!this.pdf.available(pdfEngineConfigFromSettings(settings))) {
       throw new ProblemException(503, 'internal_error', { detail: 'The PDF engine (Chromium on the server) was not found. A System Admin can enter its path, test it and activate it in Settings > PMO export.' });
     }
   }
@@ -445,8 +436,14 @@ export class PmoExportsService extends ExportJobService {
   private async renderPackage(data: PmoSitePackageData, format: PmoExportFormat, settings: PmoExportSettingsDto | null): Promise<Buffer> {
     const includeCover = settings?.include_cover ?? true;
     const html = sitePackageHtml(data, includeCover);
-    if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` }, this.pdfConfig(settings));
-    if (format === 'png') return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) }, this.pdfConfig(settings));
+    // The one central activation: the settings already loaded, or a fresh central read when they
+    // could not be loaded, so a switched-off engine or an admin-entered path is never bypassed
+    // by defaults. A failed central read fails the job closed.
+    if (format === 'pdf' || format === 'png') {
+      const config = settings ? pdfEngineConfigFromSettings(settings) : await loadPdfEngineConfig(this.db);
+      if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` }, config);
+      return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) }, config);
+    }
     if (format === 'xlsx') return sitePackageXlsx(data, includeCover);
     return Buffer.from(sitePackageDocxHtml(data, includeCover), 'utf8');
   }

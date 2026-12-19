@@ -8,7 +8,7 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { DashboardService, exportRows, exportWorkbook } from '../dashboard/dashboard.service';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { DbService } from '../db/db.service';
-import { PdfService, escapeHtml } from '../pdf/pdf.service';
+import { PdfService, escapeHtml, loadPdfEngineConfig } from '../pdf/pdf.service';
 
 type Json = Record<string, unknown>;
 type Cell = string | number | null;
@@ -52,7 +52,9 @@ export class WeeklyPackService {
   async precheck(auth: AuthContext, format: PackFormat): Promise<void> {
     await this.access.requireRegions('dashboard', 'view');
     await authorizeExcelSurface(this.access, auth, 'weekly-pack');
-    if (format === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use xlsx.' }]);
+    // DIRECT-ACT-48: the weekly pack reads the same central pmo_exports activation as every PDF
+    // consumer, so a switched-off engine, an admin-entered path and the sandbox switch all apply here.
+    if (format === 'pdf' && !this.pdf.available(await loadPdfEngineConfig(this.db))) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is switched off or was not found. A System Admin can activate it in Settings > PMO export. Use xlsx.' }]);
   }
 
   private async gather(auth: AuthContext): Promise<PackData> {
@@ -95,7 +97,7 @@ export class WeeklyPackService {
     const tables = this.tables(p);
     const rows = tables.reduce((n, x) => n + x.rows.length, 0) + exportRows(p.d).length - 1;
     if (format === 'pdf') {
-      const buffer = await this.pdf.renderHtml(this.html(p, tables), { orientation: 'portrait', title: `PMIS weekly pack ${p.asOf}` });
+      const buffer = await this.pdf.renderHtml(this.html(p, tables), { orientation: 'portrait', title: `PMIS weekly pack ${p.asOf}` }, await loadPdfEngineConfig(this.db));
       return { buffer, rows, sheets: ['KPIs', ...tables.map((x) => x.name)], contentType: 'application/pdf' };
     }
     const base = await exportWorkbook(p.d, [], {});

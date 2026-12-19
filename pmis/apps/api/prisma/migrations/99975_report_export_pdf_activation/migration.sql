@@ -12,7 +12,11 @@
 -- pdf_chromium_path (default null = the usual server paths are auto-detected; an admin-entered
 -- absolute path wins, an empty value clears it) and pdf_no_sandbox (default off; only an explicit
 -- admin switch turns the Chromium sandbox off). No server environment and no code after entry.
--- DOORS. pmo_export_settings_json() returns the effective values; admin_save_pmo_export_settings
+-- DOORS. pmo_export_settings_json() returns the effective values to a signed-in caller;
+-- pdf_engine_cfg() is the no-session reader of the three engine fields only, so every PDF
+-- consumer (the PMO export, the executive weekly pack and the public health check) reads the
+-- same central activation; the health door answers one word and never returns the path.
+-- admin_save_pmo_export_settings
 -- keeps its reason/version/audit contract, the three new arguments default to NULL = keep the
 -- current value, so an older caller saving the six original fields never resets the engine.
 -- The number 99975 sorts after 9630/9959 and before 9998 (definer doors) in lexicographic order.
@@ -40,6 +44,17 @@ BEGIN
     'pdf_no_sandbox', CASE WHEN jsonb_typeof(s.value -> 'pdf_no_sandbox') = 'boolean' THEN (s.value ->> 'pdf_no_sandbox')::boolean ELSE false END,
     'updated_at', s.updated_at, 'updated_by', s.updated_by, 'version', public.settings_etag('pmo_exports'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
+END $$;
+
+CREATE OR REPLACE FUNCTION pdf_engine_cfg() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo_exports';
+  RETURN jsonb_build_object(
+    'pdf_engine_enabled', CASE WHEN jsonb_typeof(s.value -> 'pdf_engine_enabled') = 'boolean' THEN (s.value ->> 'pdf_engine_enabled')::boolean ELSE true END,
+    'pdf_chromium_path', CASE WHEN (s.value ->> 'pdf_chromium_path') ~ '^/[A-Za-z0-9._/-]+$' AND (s.value ->> 'pdf_chromium_path') NOT LIKE '%..%' THEN s.value ->> 'pdf_chromium_path' ELSE NULL END,
+    'pdf_no_sandbox', CASE WHEN jsonb_typeof(s.value -> 'pdf_no_sandbox') = 'boolean' THEN (s.value ->> 'pdf_no_sandbox')::boolean ELSE false END);
 END $$;
 
 DROP FUNCTION IF EXISTS admin_save_pmo_export_settings(text, text, integer, integer, boolean, boolean, text, integer);
@@ -117,7 +132,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_export_settings_json()', 'admin_save_pmo_export_settings(text, text, integer, integer, boolean, boolean, text, integer, boolean, text, boolean)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pmo_export_settings_json()', 'pdf_engine_cfg()', 'admin_save_pmo_export_settings(text, text, integer, integer, boolean, boolean, text, integer, boolean, text, boolean)'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';

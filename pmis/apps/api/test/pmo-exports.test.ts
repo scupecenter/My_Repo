@@ -3,7 +3,8 @@ import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sleep, startApp, superDb, type Api } from './helpers';
+import request from 'supertest';
+import { API, sleep, startApp, superDb, type Api } from './helpers';
 import { makeSite, plainAdmin, type Site } from './wf-helpers';
 import { PmoExportsService } from '../src/pmo-exports/pmo-exports.service';
 
@@ -119,6 +120,15 @@ describe('PUT /settings/pmo-exports', () => {
     expect(kept.status).toBe(200);
     expect(kept.body.pdf_engine_enabled).toBe(false);
     expect(kept.body.pdf_chromium_path).toBe('/opt/chrome/chrome');
+    // every PDF consumer reads the same central activation: the public health check answers
+    // disabled (and never returns the entered path), and the executive weekly pack refuses pdf
+    const healthOff = await request(app.getHttpServer()).get(`${API}/health`);
+    expect(healthOff.status).toBe(200);
+    expect(healthOff.body.checks.pdf).toBe('disabled');
+    expect(JSON.stringify(healthOff.body)).not.toContain('/opt/chrome');
+    const packOff = await a.api.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
+    expect(packOff.status).toBe(422);
+    expect(JSON.stringify(packOff.body)).toContain('pdf_unavailable');
     // clear: deactivated, path cleared, sandbox back on, other rules kept
     const cleared = await a.api.call('delete', '/settings/pmo-exports/pdf-engine', { reason: 'Clear the PDF engine activation' }, { 'If-Match': `"${kept.body.version}"` });
     expect(cleared.status).toBe(200);
@@ -126,8 +136,19 @@ describe('PUT /settings/pmo-exports', () => {
     expect(cleared.body.pdf_chromium_path).toBeNull();
     expect(cleared.body.pdf_no_sandbox).toBe(false);
     expect(cleared.body.site_row_cap).toBe(1400);
+    // an enabled engine with a missing admin-entered path answers missing in health and refuses
+    // the weekly pack pdf: the entered path never falls back to the usual server paths
+    const missing = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '/opt/chrome/missing-99975', pdf_no_sandbox: false }, { 'If-Match': `"${cleared.body.version}"` });
+    expect(missing.status).toBe(200);
+    const healthMissing = await request(app.getHttpServer()).get(`${API}/health`);
+    expect(healthMissing.status).toBe(200);
+    expect(healthMissing.body.checks.pdf).toBe('missing');
+    expect(JSON.stringify(healthMissing.body)).not.toContain('/opt/chrome');
+    const packMissing = await a.api.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
+    expect(packMissing.status).toBe(422);
+    expect(JSON.stringify(packMissing.body)).toContain('pdf_unavailable');
     // restore the defaults for the other cases
-    const back = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '', pdf_no_sandbox: false }, { 'If-Match': `"${cleared.body.version}"` });
+    const back = await put({ ...settingsBody(), pdf_engine_enabled: true, pdf_chromium_path: '', pdf_no_sandbox: false }, { 'If-Match': `"${missing.body.version}"` });
     expect(back.status).toBe(200);
     expect(back.body.pdf_engine_enabled).toBe(true);
     expect(back.body.pdf_chromium_path).toBeNull();

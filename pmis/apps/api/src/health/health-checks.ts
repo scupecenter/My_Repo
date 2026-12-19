@@ -5,15 +5,13 @@ import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { loadPdfEngineConfig, pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
 export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
-/** ok: a Chromium binary was found. missing: none found (the PDF engine is optional). */
-export type PdfWord = 'ok' | 'missing';
-
-/** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
-const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
+/** ok/missing/disabled from the central pmo_exports activation; unknown when that setting cannot be read. */
+export type PdfWord = PdfHealthWord | 'unknown';
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
@@ -87,16 +85,15 @@ export class HealthChecks {
     return migrationsWord(rows[0]?.v ?? null, shippedMigrationLevel());
   }
 
-  pdf(): PdfWord {
-    // DIRECT-ACT-48: no server environment; an admin-entered path lives in Settings > PMO export,
-    // and this check reports the auto-detected usual paths.
-    for (const p of PDF_CHROMIUM_CANDIDATES) {
-      try {
-        accessSync(p, constants.X_OK);
-        return 'ok';
-      } catch { /* next */ }
+  async pdf(): Promise<PdfWord> {
+    // DIRECT-ACT-48: the same central pmo_exports activation every PDF consumer reads, through the
+    // no-session pdf_engine_cfg() door: a switched-off engine answers disabled, an admin-entered
+    // path must itself be executable (never a fallback to the usual paths), and no path is returned.
+    try {
+      return pdfHealthWord(await loadPdfEngineConfig(this.db));
+    } catch {
+      return 'unknown';
     }
-    return 'missing';
   }
 }
 

@@ -15,3 +15,13 @@ renders one small test page through the same engine and config without
 saving; `DELETE /settings/pmo-exports/pdf-engine` clears the activation
 through the same audited save door. No server environment and no code after
 entry. Migration 99975 with its byte-identical mirror; contract 0.15.99975.
+
+Every PDF consumer reads the one central `pmo_exports` activation through
+`pdf_engine_cfg()` (the no-session reader of the three engine fields in the
+same migration 99975): the PMO site package and bulk export, the executive
+weekly pack (its precheck and its render), and the public health check,
+which answers `disabled` for a switched-off engine, `missing` for a missing
+admin-entered path without falling back to the usual paths, and never
+returns the path. A failed central read fails a render closed instead of
+using defaults. The web mock carries the engine fields on the settings
+read and answers the pdf-test and clear calls like the API door.
