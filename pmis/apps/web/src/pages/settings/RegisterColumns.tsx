@@ -58,6 +58,7 @@ function RegisterColumnsTabs({ register }: { register: string }) {
       </div>
       {tab === 'structure' ? <StructureChangesTab register={register} /> : <RegisterColumnsOf />}
       {register === 'warehouse' && tab === 'columns' && <><WhInboundSettingsCard /><WhPackingSettingsCard /><WhInspectionSettingsCard /><WhAsnSettingsCard /></>}
+      {register === 'warehouse' && tab === 'columns' && <><WhInboundSettingsCard /><WhPackingSettingsCard /><WhInspectionSettingsCard /></>}
     </div>
   );
 }

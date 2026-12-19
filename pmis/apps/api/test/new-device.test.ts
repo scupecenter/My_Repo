@@ -270,7 +270,7 @@ describe('the database enforces it', () => {
     }
   });
 
-  it('the tables are closed to pmis_app and every function has a fixed search_path', async () => {
+  it('the tables are closed to sham_app and every function has a fixed search_path', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL });
     await c.connect();
     try {

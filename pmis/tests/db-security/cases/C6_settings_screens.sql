@@ -326,7 +326,7 @@ SELECT cal_confirmation_json() ->> 'can_edit';
 -- @end
 
 -- @case SCR-92
--- @title Every function of migration 0072 is SECURITY DEFINER with a fixed search path, owned by pmis_definer, closed to PUBLIC; the application role has the four entry points only
+-- @title Every function of migration 0072 is SECURITY DEFINER with a fixed search path, owned by sham_definer, closed to PUBLIC; the application role has the four entry points only
 -- @category settings-screens
 -- @actor ALICE
 -- @region 1
@@ -335,9 +335,9 @@ SELECT count(*) FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND p.proname IN ('settings_etag', 'cal_confirmation_json', 'admin_set_calendar_confirmation', 'mail_kind_catalogue', 'mail_kind_reserved', 'mail_kinds_json',
                     'admin_save_mail_kinds', 'p4a_feed_rf', 'ss_holds_reassign', 'ss_notify_region_move', 'si_apply_identity')
-  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
            AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
-           AND (has_function_privilege('pmis_app', p.oid, 'EXECUTE')
+           AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
                 = (p.proname IN ('cal_confirmation_json', 'admin_set_calendar_confirmation', 'mail_kinds_json', 'admin_save_mail_kinds'))));
 -- @end
 
