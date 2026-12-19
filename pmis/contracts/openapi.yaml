@@ -60235,7 +60235,7 @@ paths:
       description: '12312 live server-side test of the trust evidence chain, the effective policy and the activation state.'
       x-db-path: trust_verify_chain
       responses:
-        '200': { description: The chain, policy and activation verdicts with the server test time. }
+        '200': { description: 'The chain, policy and activation verdicts with the server test time.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /settings/trust-activation/wipe:
@@ -60251,7 +60251,7 @@ paths:
           application/json:
             schema: { type: object, required: [reason], additionalProperties: false, properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }
       responses:
-        '200': { description: The inert activation state, wiped and deactivated. }
+        '200': { description: 'The inert activation state, wiped and deactivated.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -60566,6 +60566,86 @@ components:
       description: Notification.
       schema: {type: string, format: uuid}
 
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: >-
+        Not signed in, session expired, `mfa_required`, or `step_up_required` (with
+        `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110).
+      headers:
+        WWW-Authenticate:
+          description: The challenge; always `Bearer`.
+          schema: { type: string }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found, or outside the caller's visibility.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Gone:
+      description: The resource existed but has expired (`export_expired`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionFailed:
+      description: '`If-Match` does not match the current version (`precondition_failed`). Re-read and retry.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionRequired:
+      description: '`If-Match` is missing (`precondition_required`).'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: File larger than the slot allows (`file_too_large`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unprocessable:
+      description: Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds.
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Rate limited or account locked (`rate_limited`, `account_locked`).
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TaskTransition:
+      description: Transition applied; the task after the transition and what happened.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TransitionResult' }
+
+  schemas:
     SignoffView:
       type: object
       required: [enabled, steps]
@@ -60655,87 +60735,6 @@ components:
                 properties:
                   revoked: { type: boolean }
                   may_revoke: { type: boolean }
-
-  responses:
-    BadRequest:
-      description: Malformed request.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: >-
-        Not signed in, session expired, `mfa_required`, or `step_up_required` (with
-        `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110).
-      headers:
-        WWW-Authenticate:
-          description: The challenge; always `Bearer`.
-          schema: { type: string }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Forbidden:
-      description: Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    NotFound:
-      description: Not found, or outside the caller's visibility.
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Conflict:
-      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Gone:
-      description: The resource existed but has expired (`export_expired`).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    PreconditionFailed:
-      description: '`If-Match` does not match the current version (`precondition_failed`). Re-read and retry.'
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    PreconditionRequired:
-      description: '`If-Match` is missing (`precondition_required`).'
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    PayloadTooLarge:
-      description: File larger than the slot allows (`file_too_large`).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unprocessable:
-      description: Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`).
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    ServiceUnavailable:
-      description: 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds.
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TooManyRequests:
-      description: Rate limited or account locked (`rate_limited`, `account_locked`).
-      headers:
-        Retry-After: { schema: { type: integer } }
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    TaskTransition:
-      description: Transition applied; the task after the transition and what happened.
-      headers:
-        ETag: { $ref: '#/components/headers/ETag' }
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/TransitionResult' }
-
-  schemas:
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]
