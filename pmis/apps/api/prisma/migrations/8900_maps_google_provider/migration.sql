@@ -2,7 +2,8 @@
 --   of the guarded ui.features setting (Settings > Screens > Map) gains the key `google`, an object: the switch (OFF by default), the provider shown first when both are on, the
 --   features (geocoding, places, routing, road tiles, satellite, Street View link, click to pin), the free or paid tier note, the monthly caps per feature (0 = no cap), the alert
 --   percent, the hard stop and an optional country bias. A stored section without the key stays valid. The API key is NOT stored here: it is the sealed write-only key of migration 9635, entered in Settings and never returned; no server-environment key is used. The OpenStreetMap keys and their checks are untouched, so both providers stay live side by side.
---   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). No table, no grant, no permission key.
+--   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base). The inserts keep the
+--   anchors of migration 9635 (which runs after this one) verbatim, so 9635 still finds its map seed and key list exactly once. No table, no grant, no permission key.
 -- Mirror: db/sql/8900_maps_google_provider.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
@@ -11,9 +12,9 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"route_link_url": ""}';
-  seed_add text := '"route_link_url": "", "google": {"enabled": false, "default_provider": "osm", "geocoding": true, "places": true, "routing": true, "road_tiles": true, "satellite": true, "street_view": true, "click_pin": true, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}}';
+  seed_add text := '"google": {"enabled": false, "default_provider": "osm", "geocoding": true, "places": true, "routing": true, "road_tiles": true, "satellite": true, "street_view": true, "click_pin": true, "tier": "free", "cap_geocoding": 10000, "cap_places": 10000, "cap_routes": 10000, "cap_tiles": 100000, "alert_percent": 80, "hard_stop": true, "region": ""}, "route_link_url": ""}';
   key_marker text := '''weather_note_ar'', ''route_link_url'') THEN';
-  key_add text := '''weather_note_ar'', ''route_link_url'', ''google'') THEN';
+  key_add text := '''google'', ''weather_note_ar'', ''route_link_url'') THEN';
   block_marker text := '      IF jsonb_typeof(s -> ''default_zoom'') IS DISTINCT FROM ''number''';
   block_add text := $blk$      IF s ? 'google' THEN
         IF jsonb_typeof(s -> 'google') <> 'object' THEN

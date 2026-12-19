@@ -16,7 +16,7 @@ import { isGoogleApiKeyShape } from '@/lib/googleMaps';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
-import { GoogleMapsSettings, googleBad } from './GoogleMapsSettings';
+import { GoogleMapsSettings, googleBad as googleSectionBad } from './GoogleMapsSettings';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -60,7 +60,7 @@ export function MapSettings() {
   const rl = v.route_link_url ?? '';
   const routeBad = rl !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(rl) || !rl.includes('{points}'));
   const zoomBad = v.max_zoom < v.min_zoom;
-  const gBad = v.google ? googleBad(v.google) : false;
+  const gBad = v.google ? googleSectionBad(v.google) : false;
   return (
     <div className="space-y-4" data-testid="page-map-settings">
       <CoordsCheck />

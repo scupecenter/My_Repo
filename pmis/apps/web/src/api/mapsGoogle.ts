@@ -6,7 +6,7 @@ import type { LatLon } from '@/lib/googleMaps';
 export interface GoogleFeatures {
   geocoding: boolean; places: boolean; routing: boolean; road_tiles: boolean; satellite: boolean; street_view: boolean; click_pin: boolean;
 }
-interface GoogleStatus {
+export export export interface GoogleStatus {
   available: boolean; enabled: boolean; key_configured: boolean;
   tile_source: 'self_hosted' | 'google'; google_layer: 'roadmap' | 'satellite'; geocoding: boolean; region: string;
   features: GoogleFeatures;
@@ -14,7 +14,7 @@ interface GoogleStatus {
 export interface GooglePlace extends LatLon { label: string; place_id?: string }
 interface MapGoogleKey { key_configured: boolean; version: number }
 
-const GOOGLE_OFF: GoogleStatus = {
+export export export const GOOGLE_OFF: GoogleStatus = {
   available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '',
   features: { geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false },
 };

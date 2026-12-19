@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import '@/i18n';
 import { MAP_SEED } from '@/api/mapSettings';
-import { googleMock, googleMockOff, googleMockOn } from '@/mocks/googleMaps';
+import { googleMock, googleMockOff, googleMockOn } from '@/mocks/handlers.settings';
 import { server } from '@/mocks/server';
 import { decodePolyline, googleTileTemplate, streetViewUrl, usagePercent } from '@/lib/googleMaps';
 import { fromScreen, toScreen } from '@/lib/tileMap';

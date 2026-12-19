@@ -23,8 +23,10 @@ CREATE POLICY maps_google_usage_definer ON maps_google_usage TO pmis_definer USI
 GRANT SELECT, INSERT, UPDATE, DELETE ON maps_google_usage TO pmis_definer;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON maps_google_usage FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON maps_google_usage FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON maps_google_usage FROM sham_app;
   END IF;
 END $$;
 
