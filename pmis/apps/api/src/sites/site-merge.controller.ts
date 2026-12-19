@@ -26,11 +26,12 @@ export class SiteMergeController {
     return this.svc.merge(auth, body);
   }
 
-  /** 10840: the merge of a duplicate contractor (same door, same setting). */
+  /** 8460: the merge of a duplicate contractor (same door, same setting). */
   @Get('settings/contractor-merge/preview')
   contractorPreview(@Query() q: unknown) {
     return this.svc.contractorPreview(q);
   }
+
 
   @Get('settings/contractor-merge/settings')
   async contractorMergeSettings(@Res({ passthrough: true }) res: Response) {
