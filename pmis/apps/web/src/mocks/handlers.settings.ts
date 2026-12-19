@@ -642,6 +642,10 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+/** The training check before a task is handed to a person (contract 0.15.2001): the setting training.assignment, warn on, block OFF, Induction, version 0 until the first save. */
+const TA_TYPES = [{ code: 'Induction', label_en: 'Site induction', label_ar: 'تعريف بالموقع' }, { code: 'Height', label_en: 'Work at height', label_ar: 'العمل على المرتفعات' }, { code: 'Electrical', label_en: 'Electrical safety', label_ar: 'السلامة الكهربائية' }];
+let taState = { version: 0, warn: true, block: false, required_types: ['Induction'] as string[], updated_at: null as string | null, updated_by: null as null };
+const taView = () => ({ ...taState, available_types: TA_TYPES });
 /** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
 type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
 let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };

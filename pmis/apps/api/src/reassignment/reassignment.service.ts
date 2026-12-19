@@ -194,6 +194,7 @@ export class ReassignmentService {
 
   async reassign(auth: AuthContext, raw: unknown, key: string | undefined): Promise<ReassignResultDto> {
     const b = parse(reassignSchema, raw);
+    await this.trainingCheck(b);
     return this.idem.run(auth.user.id, 'tasks.reassign', key, b, async () => {
       // 9341 (#1874): the permission decision comes first. ops_reassign_tasks checks the lead grant and the target's
       // eligibility inside, so a dry pass makes that decision without writes; only then does the training check ask

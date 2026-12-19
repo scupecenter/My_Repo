@@ -166,6 +166,8 @@ import { TrainingAssignmentController } from './training-assignment/training-ass
 import { TrainingAssignmentService } from './training-assignment/training-assignment.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
 import { FieldFormsService } from './field-forms/field-forms.service';
+import { TrainingAssignmentController } from './training-assignment/training-assignment.controller';
+import { TrainingAssignmentService } from './training-assignment/training-assignment.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
@@ -433,6 +435,7 @@ GuestAccessController,
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
+      TrainingAssignmentController, // 0.15.2001 (own line)
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
@@ -518,6 +521,7 @@ GuestAccessService,
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
+      TrainingAssignmentService, // 0.15.2001 (own line)
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)

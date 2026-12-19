@@ -159,8 +159,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   ['get', '/finance-hub/controls'],
-  ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
-  // Contract 0.15.673 (migration 0673): budget and cost tracking
+  ['get', '/finance-hub/outstanding'],
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
@@ -228,7 +227,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
-  ['get', '/status-updates/region-health'], // 0.15.241, item 12
+  ['get', '/status-updates/region-health'],
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
   // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
@@ -481,8 +480,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/saved-views'],
   ['post', '/saved-views'],
   ['post', '/saved-views/import'],
-  ['get', '/saved-views/filter-fields'], // 0.15.31 (F3)
-  ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
+  ['get', '/saved-views/filter-fields'],
+  ['get', '/saved-views/filter-fields/:field/values'],
   ['get', '/saved-views/:id'],
   ['patch', '/saved-views/:id'],
   ['post', '/saved-views/:id/deactivate'],
@@ -1084,6 +1083,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/daily-plans/:date/regions/:regionId/claim'],
   ['post', '/daily-plans/:date/regions/:regionId/triage'],
   ['get', '/warehouse/items/:id/history'],
+  ['get', '/settings/training-assignment'],
+  ['put', '/settings/training-assignment'],
   ['post', '/daily-plans/:date/regions/:regionId/sites'],
   ['patch', '/daily-plans/:date/regions/:regionId/sites/:siteId'],
   ['delete', '/daily-plans/:date/regions/:regionId/sites/:siteId'],

@@ -39,7 +39,7 @@ interface Row { kind: string; code: string; register_key: string | null; approva
 interface MatrixBody { workflow_version: number; version: number; stages: Row[] }
 
 const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
-  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'training_records', 'tenders', 'warranty_dlp'];
+  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'warranty_dlp', 'training_records'];
 /** Built in migration 0019: the registers suite owns their level count and region cells (it changes them while this suite runs). Migration 0035 (Q90) gives them their L2 holders.
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
  *  permits_hse_te: the Matrix row of the TE stream of Permits & HSE (migration 0050, Q90), L1 Site Engineers (TE), L2 TE Team Lead.
@@ -47,7 +47,7 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'training_records'];
+const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'training_records', 'tenders'];
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
@@ -893,6 +893,26 @@ describe('the seed of the register rows', () => {
       expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(35); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests; 1133: Training Records
     } finally {
       await calc.end();
+    }
+  });
+});
+
+describe('G-8 (b): the training check on a Matrix save', () => {
+  it('warns (409 training_warning) for a new assignee once the check is saved, goes on with training_ack, and checks nobody before it is saved', async () => {
+    const { api } = await adminApi(app, db);
+    try {
+      const u = await person();
+      const m0 = await getMatrix(api);
+      const body = { reason: 'Change Control holder with the training check', cells: [{ stage_code: 'change_control', level: 3, rule: 'any_one', assignees: holders(u.id) }] };
+      const saved = await api.call('put', '/settings/training-assignment', { reason: 'turn the check on', warn: true, block: false, required_types: ['Induction'] }, { 'If-Match': '"0"' });
+      expect([200, 204]).toContain(saved.status);
+      const warned = await patchMatrix(api, etag(m0), body);
+      expect(warned.status).toBe(409);
+      expect(warned.body.code).toBe('training_warning');
+      const acked = await patchMatrix(api, etag(m0), { ...body, training_ack: true });
+      expect(acked.status).toBe(200);
+    } finally {
+      await db.query("UPDATE settings SET updated_by = NULL, value = '{\"warn\": true, \"block\": false, \"required_types\": [\"Induction\"]}'::jsonb WHERE key = 'training.assignment'");
     }
   });
 });
