@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -84,13 +85,14 @@ export function RequireMfaCard() {
         const dirty = v !== cur;
         return (
           <>
-            <label className="flex items-start gap-2 text-sm">
+            <label aria-label={t('registryCards.mfa_enable')} className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" data-testid="require-mfa-enabled" checked={v} onChange={(e) => setDraft(e.target.checked)} />
               <span><span className="font-semibold">{t('registryCards.mfa_enable')}</span>
                 <span className="block text-xs text-mute">{t('registryCards.mfa_hint')}</span></span>
             </label>
             <p className="text-xs text-mute" data-testid="require-mfa-default">{t('registryCards.default_off')}</p>
             <button className="btn btn-accent" data-testid="require-mfa-save" disabled={!dirty || save.isPending} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
             <SaveDialog testid="require-mfa" title={t('registryCards.mfa_title')} open={open} onClose={() => setOpen(false)}
               busy={save.isPending} error={save.isError ? save.error : null}
               onSubmit={(reason) => save.mutate(
@@ -132,6 +134,7 @@ export function NotifyAdminsCooldownCard() {
             </label>
             {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="notify-admins-cooldown-invalid">{t('registryCards.cooldown_invalid')}</p>}
             <button className="btn btn-accent" data-testid="notify-admins-cooldown-save" disabled={!dirty || save.isPending} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ key: it.key, scope: 'global', value: n, reason, version: it.value_version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
             <SaveDialog testid="notify-admins-cooldown" title={t('registryCards.cooldown_title')} open={open} onClose={() => setOpen(false)}
               busy={save.isPending} error={save.isError ? save.error : null}
               onSubmit={(reason) => save.mutate(
@@ -187,6 +190,7 @@ export function MasterOrderStatusCard() {
             </div>
             {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="master-order-status-invalid">{t('registryCards.master_invalid')}</p>}
             <button className="btn btn-accent" data-testid="master-order-status-save" disabled={!dirty || save.isPending} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ key: it.key, scope: 'global', value: { open: v.open.trim(), completed: v.completed.trim(), completion_field: v.completion_field }, reason, version: it.value_version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
             <SaveDialog testid="master-order-status" title={t('registryCards.master_title')} open={open} onClose={() => setOpen(false)}
               busy={save.isPending} error={save.isError ? save.error : null}
               onSubmit={(reason) => save.mutate(

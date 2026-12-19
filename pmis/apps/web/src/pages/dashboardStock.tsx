@@ -45,10 +45,10 @@ export function WarehouseStockCard() {
           {t("dash.stock.open")}
         </Link>
       </div>
-      {!q.data ? (
-        q.isError
-          ? <p className="text-mute" role="status" data-testid="dash-stock-loading">{t("dash.stock.error")}</p>
-          : <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
+      {q.isError ? (
+        <p className="text-mute" role="alert" data-testid="dash-stock-error">{t("dash.stock.error")} <button type="button" className="btn ms-2" data-testid="dash-stock-retry" onClick={() => void q.refetch()}>{t("states.retry")}</button></p>
+      ) : !q.data ? (
+        <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
       ) : q.data.groups.length === 0 ? (
         <p className="text-mute" data-testid="dash-stock-empty">{t("dash.stock.empty")}</p>
       ) : (
@@ -72,7 +72,7 @@ export function WarehouseStockCard() {
               );
             })}
           </div>
-          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
               <thead>
                 <tr className="text-xs text-mute">

@@ -1,15 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
-
-export const PURGE_HOUR = 3;
-export const RESCAN_HOUR = 4;
 
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),

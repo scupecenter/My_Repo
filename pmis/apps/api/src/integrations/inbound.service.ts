@@ -3,13 +3,13 @@ import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { RateLimiter } from "../auth/rate-limiter";
 import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
+import { applyContext, jobContext } from "../common/context";
 import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inboundFileDiscardSchema, inboundKeySchema, inboundModeSchema, inboundPreviewSchema, inboundPullSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
@@ -259,46 +259,69 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ the receiver
   /**
-   * POST /inbound/:code. Never reveals which check failed to a caller that is not signed in: an unknown code, a source that is off, a wrong key, a wrong signature, an
-   * old timestamp and an address outside the allowlist all answer 401. Checks run cheapest first; only a request that is signed correctly reaches the draft step.
+   * Shared receiver authentication (jscpd TOOLS4-FIND-20261215-02 wave 1):
+   * rate limit, code shape, source lookup, IP allowlist, timestamp, key and
+   * secret read, in the original order with the original reject reasons.
+   * Never reveals which check failed: every failure answers the same 401
+   * (429 only for the rate limit). The JSON receiver also reads the legacy
+   * alternate headers; the file receiver does not.
    */
-  async receive(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined): Promise<InboundResult> {
+  private async authenticate(
+    code: string, ip: string | null,
+    headers: Record<string, string | string[] | undefined>,
+    legacyHeaders: boolean, hasBody: boolean,
+  ): Promise<
+    | { ok: true; src: SourceRow; keyId: string; ts: string | undefined; nonce: string | undefined; sig: string | undefined; secret: string; h: (n: string) => string | undefined }
+    | { ok: false; result: InboundResult }
+  > {
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
     const wait = await this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
-    if (wait) return { http: 429, body: { code: "rate_limited", retry_after: wait } };
-    if (!/^[a-z][a-z0-9_-]{2,39}$/.test(code) || !rawBody || rawBody.length === 0) return unauthorised;
+    if (wait) return { ok: false, result: { http: 429, body: { code: "rate_limited", retry_after: wait } } };
+    if (!/^[a-z][a-z0-9_-]{2,39}$/.test(code) || !hasBody) return { ok: false, result: unauthorised };
     const h = (n: string): string | undefined => {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
     // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
-    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
-    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
-    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
-    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
+    const keyId = legacyHeaders ? h("x-sham-key") ?? h("x-gsdn-key") : h("x-sham-key");
+    const ts = legacyHeaders ? h("x-sham-timestamp") ?? h("x-gsdn-timestamp") : h("x-sham-timestamp");
+    const nonce = legacyHeaders ? h("x-sham-nonce") ?? h("x-gsdn-nonce") : h("x-sham-nonce");
+    const sig = legacyHeaders ? h("x-sham-signature") ?? h("x-gsdn-signature") : h("x-sham-signature");
     const src = await this.lookup(code);
-    if (!src || !src.enabled) return unauthorised;
+    if (!src || !src.enabled) return { ok: false, result: unauthorised };
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
       await this.reject(src.id, keyId, ip, "ip_not_allowed");
-      return unauthorised;
+      return { ok: false, result: unauthorised };
     }
     if (!keyId || !timestampFresh(ts, Date.now())) {
       await this.reject(src.id, keyId, ip, "stale_or_missing_timestamp");
-      return unauthorised;
+      return { ok: false, result: unauthorised };
     }
     const k = src.keys.find((x) => x.key_id === keyId);
     if (!k) {
       await this.reject(src.id, keyId, ip, "unknown_or_revoked_key");
-      return unauthorised;
+      return { ok: false, result: unauthorised };
     }
     let secret: string;
     try {
       secret = decryptSecret(this.key(), k.id, k.secret_enc).toString("utf8");
     } catch {
       await this.reject(src.id, keyId, ip, "key_unreadable");
-      return unauthorised;
+      return { ok: false, result: unauthorised };
     }
-    const text = rawBody.toString("utf8");
+    return { ok: true, src, keyId, ts, nonce, sig, secret, h };
+  }
+
+  /**
+   * POST /inbound/:code. Never reveals which check failed to a caller that is not signed in: an unknown code, a source that is off, a wrong key, a wrong signature, an
+   * old timestamp and an address outside the allowlist all answer 401. Checks run cheapest first; only a request that is signed correctly reaches the draft step.
+   */
+  async receive(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined): Promise<InboundResult> {
+    const auth = await this.authenticate(code, ip, headers, true, Boolean(rawBody && rawBody.length > 0));
+    if (!auth.ok) return auth.result;
+    const { src, keyId, ts, nonce, sig, secret } = auth;
+    const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
+    const text = rawBody!.toString("utf8");
     if (!nonceOk(nonce) || !verifyInbound(secret, ts!, nonce, text, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");
       return unauthorised;
@@ -323,43 +346,14 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
    * this source, at most a day old), X-Inbound-Filename, X-Inbound-Sha256 (must equal the hash of the bytes). The file is only HELD; a person attaches or discards it.
    */
   async receiveFile(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, bytes: Buffer | undefined): Promise<InboundResult> {
+    const auth = await this.authenticate(code, ip, headers, false, Boolean(bytes && bytes.length > 0));
+    if (!auth.ok) return auth.result;
+    if (!bytes) return { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
+    const { src, keyId, ts, nonce, sig, secret, h } = auth;
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
-    const wait = await this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
-    if (wait) return { http: 429, body: { code: "rate_limited", retry_after: wait } };
-    if (!/^[a-z][a-z0-9_-]{2,39}$/.test(code) || !bytes || bytes.length === 0) return unauthorised;
-    const h = (n: string): string | undefined => {
-      const v = headers[n];
-      return Array.isArray(v) ? v[0] : v;
-    };
-    const keyId = h("x-sham-key");
-    const ts = h("x-sham-timestamp");
-    const nonce = h("x-sham-nonce");
-    const sig = h("x-sham-signature");
     const pushNonce = h("x-inbound-request");
     const claimed = (h("x-inbound-sha256") ?? "").toLowerCase();
     const name = h("x-inbound-filename") ?? "";
-    const src = await this.lookup(code);
-    if (!src || !src.enabled) return unauthorised;
-    if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
-      await this.reject(src.id, keyId, ip, "ip_not_allowed");
-      return unauthorised;
-    }
-    if (!keyId || !timestampFresh(ts, Date.now())) {
-      await this.reject(src.id, keyId, ip, "stale_or_missing_timestamp");
-      return unauthorised;
-    }
-    const k = src.keys.find((x) => x.key_id === keyId);
-    if (!k) {
-      await this.reject(src.id, keyId, ip, "unknown_or_revoked_key");
-      return unauthorised;
-    }
-    let secret: string;
-    try {
-      secret = decryptSecret(this.key(), k.id, k.secret_enc).toString("utf8");
-    } catch {
-      await this.reject(src.id, keyId, ip, "key_unreadable");
-      return unauthorised;
-    }
     const sha = createHash("sha256").update(bytes).digest("hex");
     if (!nonceOk(nonce) || !nonceOk(pushNonce) || !verifyInbound(secret, ts!, nonce, `${pushNonce}.${sha}`, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");

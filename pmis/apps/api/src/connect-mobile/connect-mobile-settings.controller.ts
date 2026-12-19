@@ -7,6 +7,19 @@ import { downloadHeaders } from '../documents/naming';
 import { ConnectMobileService } from './connect-mobile.service';
 
 /** Settings > Connect > Mobile (9732): the one Connect Mobile settings screen — the full contract under mobile.features. */
+/** The keystore download response: file, length, fingerprint, serial and alias headers. */
+function sendSigningKey(
+  res: Response,
+  r: { fileName: string; contentType: string; buffer: Buffer; fingerprint: string; serialNumber: string; alias: string },
+): void {
+  downloadHeaders(res, { name: r.fileName, contentType: r.contentType });
+  res.setHeader('Content-Length', String(r.buffer.length));
+  res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
+  res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
+  res.setHeader('X-Signing-Key-Alias', r.alias);
+  res.status(200).send(r.buffer);
+}
+
 @Controller()
 export class ConnectMobileSettingsController {
   constructor(private readonly mobile: ConnectMobileService) {}
@@ -34,12 +47,7 @@ export class ConnectMobileSettingsController {
   @Post('settings/connect-mobile-signing-key/generate')
   async generateSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
     const r = await this.mobile.generateSigningKey(auth, body);
-    downloadHeaders(res, { name: r.fileName, contentType: r.contentType });
-    res.setHeader('Content-Length', String(r.buffer.length));
-    res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
-    res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
-    res.setHeader('X-Signing-Key-Alias', r.alias);
-    res.status(200).send(r.buffer);
+    sendSigningKey(res, r);
   }
 
   /** Import an existing PKCS#12 keystore as the one persisted signing key; answers its public state. */
@@ -63,11 +71,6 @@ export class ConnectMobileSettingsController {
   @Post('settings/connect-mobile-signing-key/export')
   async exportSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
     const r = await this.mobile.exportSigningKey(auth, body);
-    downloadHeaders(res, { name: r.fileName, contentType: r.contentType });
-    res.setHeader('Content-Length', String(r.buffer.length));
-    res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
-    res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
-    res.setHeader('X-Signing-Key-Alias', r.alias);
-    res.status(200).send(r.buffer);
+    sendSigningKey(res, r);
   }
 }
