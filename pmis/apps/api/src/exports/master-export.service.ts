@@ -490,7 +490,7 @@ export class MasterExportService extends ExportJobService {
       const nm = notify.name.replace(/[\r\n]+/g, ' ').slice(0, 80);
       const en = ok ? `Your scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it: {{app_url}}/templates?tab=exports` : `Your scheduled export "${nm}" failed: ${error ?? 'unknown error'}. Open Exports to see it: {{app_url}}/templates?tab=exports`;
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
-      const subject = ok ? `Sham PMIS: export ready, ${nm}` : `Sham PMIS: export failed, ${nm}`;
+      const subject = ok ? `Sham EPM: export ready, ${nm}` : `Sham EPM: export failed, ${nm}`;
       const text = `${en}\n\n${ar}`;
       if (notify.mail !== false) await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}` });
       for (const email of notify.emails ?? []) {
