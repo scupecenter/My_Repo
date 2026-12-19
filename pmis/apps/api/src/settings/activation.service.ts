@@ -37,6 +37,12 @@ const checkoutSchema = z.object({
   description: z.string().trim().min(1).max(300),
   success_url: httpsUrl, cancel_url: httpsUrl, reason,
 }).strict();
+const rotateSecretSchema = z.object({
+  secret: z.string().trim().min(1).max(2000), reason,
+}).strict();
+const revokeSecretSchema = z.object({
+  confirm: z.literal(true), reason,
+}).strict();
 const licenseKeySchema = z.object({
   enabled: z.boolean(),
   public_key_pem: z.string().trim().max(4000).default(''),
@@ -155,7 +161,10 @@ export class ActivationService {
       base_url: value.base_url ?? DEFAULT_BASE[value.provider ?? 'stripe'] ?? '',
       client_id: value.client_id ?? '', has_secret: Boolean(value.secret_enc),
       currency: value.currency ?? 'USD', test_path: value.test_path ?? '/health',
-      checkout_path: value.checkout_path ?? '/checkout', version,
+      checkout_path: value.checkout_path ?? '/checkout',
+      secret_generation: Number(value.secret_generation ?? (value.secret_enc ? 1 : 0)),
+      secret_rotated_at: value.secret_rotated_at ?? null,
+      secret_revoked_at: value.secret_revoked_at ?? null, version,
     };
   }
   async getPayment() {
@@ -218,16 +227,79 @@ export class ActivationService {
     // not only the secret, so no base URL, client id, currency or path survives to be re-enabled
     // by accident. Disabling without clear_secret keeps the configuration.
     const wiped = b.clear_secret === true && !b.enabled;
+    const gen = Number(cur.secret_generation ?? (cur.secret_enc ? 1 : 0));
+    const now = new Date().toISOString();
+    const secretMeta = {
+      secret_generation: b.secret || b.clear_secret ? gen + 1 : gen,
+      secret_rotated_at: b.secret ? now : cur.secret_rotated_at ?? null,
+      secret_revoked_at: b.clear_secret ? now : b.secret ? null : cur.secret_revoked_at ?? null,
+    };
     const value = wiped
       ? { enabled: false, provider: 'stripe', base_url: DEFAULT_BASE.stripe, client_id: '',
-          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '' }
+          currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '', ...secretMeta }
       : {
           enabled: b.enabled, provider: b.provider, base_url: baseUrl,
           client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
           secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
             : reusable ? cur.secret_enc ?? '' : '',
+          ...secretMeta,
         };
     const saved = await this.save('payment.gateway', value, b.reason, version);
+    return this.paymentDto(saved.value, saved.version);
+  }
+  /**
+   * Rotate the sealed payment secret from Settings (activation 50): step-up, reason and
+   * If-Match, the new secret must differ from the sealed one and pass the real connection
+   * test against the stored provider/host before anything is saved; on success the old
+   * sealed text is discarded (revoked) and the generation advances. A failed test saves
+   * nothing, so the working secret is never lost to a typo. The secret is never returned.
+   */
+  async rotatePaymentSecret(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(rotateSecretSchema, raw);
+    await this.stepUp.require(auth);
+    const cur = (await this.setting('payment.gateway')).value;
+    if (!cur.secret_enc) throw problems.badRequest('No payment secret is stored to rotate. Enter one in Settings first.');
+    if (this.unseal('payment:gateway', cur.secret_enc) === b.secret) {
+      throw problems.validation([{ path: '/secret', code: 'unchanged', message: 'The new secret is the same as the stored one; rotation needs a different secret.' }],
+        'The payment secret was not rotated: enter a different secret.');
+    }
+    const candidate = await this.paymentCandidate({
+      provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
+      secret: b.secret, currency: cur.currency ?? 'USD',
+      test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
+    });
+    const result = await this.probePayment(candidate);
+    if (!result.ok) throw problems.validation([{ path: '/secret', code: 'connection_failed', message: result.detail }],
+      'The payment secret was not rotated: the connection test with the new secret failed, so nothing was saved.');
+    const gen = Number(cur.secret_generation ?? 1);
+    const rest = { ...cur }; delete rest.version;
+    const saved = await this.save('payment.gateway', {
+      ...rest, secret_enc: this.seal('payment:gateway', b.secret),
+      secret_generation: gen + 1, secret_rotated_at: new Date().toISOString(), secret_revoked_at: null,
+    }, b.reason, version);
+    return this.paymentDto(saved.value, saved.version);
+  }
+  /**
+   * Revoke the sealed payment secret from Settings (activation 50): step-up, explicit
+   * confirm, reason and If-Match. The sealed text is deleted, the gateway is disabled and
+   * checkout fails closed until a new secret is entered and tested. Configuration other
+   * than the secret is kept so re-activation is data entry only.
+   */
+  async revokePaymentSecret(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(revokeSecretSchema, raw);
+    await this.stepUp.require(auth);
+    const cur = (await this.setting('payment.gateway')).value;
+    if (!cur.secret_enc) throw problems.badRequest('No payment secret is stored to revoke.');
+    const gen = Number(cur.secret_generation ?? 1);
+    const rest = { ...cur }; delete rest.version;
+    const saved = await this.save('payment.gateway', {
+      ...rest, enabled: false, secret_enc: '',
+      secret_generation: gen + 1, secret_revoked_at: new Date().toISOString(),
+    }, b.reason, version);
     return this.paymentDto(saved.value, saved.version);
   }
   /** Create a real checkout session/order at the enabled gateway and return its payment URL. */
@@ -236,6 +308,7 @@ export class ActivationService {
     const b = parse(checkoutSchema, raw);
     const cur = (await this.setting('payment.gateway')).value;
     if (cur.enabled !== true) throw problems.badRequest('The payment gateway is off. Enable it in Settings first.');
+    if (!cur.secret_enc) throw problems.badRequest('The payment secret was revoked or never entered. Rotate in a new secret in Settings first.');
     const c = await this.paymentCandidate({
       provider: cur.provider ?? 'stripe', base_url: cur.base_url, client_id: cur.client_id ?? '',
       currency: cur.currency ?? 'USD', test_path: cur.test_path ?? '/health', checkout_path: cur.checkout_path ?? '/checkout',
@@ -473,6 +546,14 @@ export class ActivationController {
   }
   @Post('payment/test') @HttpCode(200)
   testPayment(@Body() body: unknown) { return this.svc.testPayment(body); }
+  @Post('payment/rotate-secret') @HttpCode(200)
+  async rotatePaymentSecret(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.rotatePaymentSecret(auth, ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;
+  }
+  @Post('payment/revoke-secret') @HttpCode(200)
+  async revokePaymentSecret(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.revokePaymentSecret(auth, ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;
+  }
   @Post('payment/checkout') @HttpCode(200)
   checkout(@Body() body: unknown) { return this.svc.checkout(body); }
 

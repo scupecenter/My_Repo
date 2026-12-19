@@ -38,6 +38,20 @@ opens nothing. Both halves are needed, stored apart.
   expire, then remove it. Users may need to sign in again.
 - `LOG_HMAC_KEY`: replace and restart. New pseudonyms differ from old ones by design.
 
+## Rotating or revoking a Settings secret from the screen
+
+The payment-gateway secret (Settings → Data → Activation) rotates and revokes from the
+screen, with no server-environment edit and no extra code: **Rotate secret** needs a fresh
+step-up, a reason and the current version (If-Match); the new secret must differ from the
+sealed one and pass the real connection test against the stored provider and host before
+anything is saved, so a typo never destroys the working secret. On success the old sealed
+text is discarded — that is the revocation of the old secret — and the secret generation
+shown in the screen advances with the rotation time. **Revoke secret** (step-up, explicit
+confirm, reason) deletes the sealed text, turns the gateway off and makes checkout fail
+closed until a new secret is entered and tested; the rest of the configuration is kept, so
+re-activation is data entry only. Neither action ever returns a secret. Rotating the
+master sealing key itself (`TOTP_ENC_KEY`) is the separate server procedure below.
+
 ## License and backup keys are different
 
 - The **signed-license vendor public key** is entered in Settings → Data → Activation — paste

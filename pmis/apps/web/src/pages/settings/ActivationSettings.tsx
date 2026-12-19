@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCheckout, useLanguages, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
-  useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
+  useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
 import { applyLanguagePack, applyLocale, savedLanguageCode } from '@/i18n';
@@ -29,6 +29,7 @@ export function ActivationSettings() {
 function PaymentSection() {
   const { t } = useTranslation(); const toast = useToast();
   const q = usePaymentSettings(); const save = useSavePayment(); const test = useTestPayment(); const checkout = useCheckout();
+  const rotate = useRotatePaymentSecret(); const revoke = useRevokePaymentSecret();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [reason, setReason] = useState(''); const [result, setResult] = useState<string | null>(null);
@@ -64,6 +65,11 @@ function PaymentSection() {
         {f.provider === 'generic' && <>{field('test_path', 'activation.pay_test_path')}{field('checkout_path', 'activation.pay_checkout_path')}</>}
       </div>
       {cur.has_secret && <p className="text-xs text-mute" data-testid="pay-has-secret">{t('activation.has_secret')}</p>}
+      <p className="text-xs text-mute" data-testid="pay-secret-meta">
+        {t('activation.pay_secret_generation')}: {cur.secret_generation}
+        {cur.secret_rotated_at && <> · {t('activation.pay_secret_rotated')}: {cur.secret_rotated_at}</>}
+        {cur.secret_revoked_at && <> · {t('activation.pay_secret_revoked')}: {cur.secret_revoked_at}</>}
+      </p>
       <label className="block text-sm">{t('activation.reason')}
         <input className="input mt-1 w-full" data-testid="pay-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {result && <p className="text-sm" data-testid="pay-result">{result}</p>}
@@ -79,6 +85,14 @@ function PaymentSection() {
               currency: 'USD', test_path: '/health', checkout_path: '/checkout', reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); setResult(null); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
+        <button type="button" className="btn" data-testid="pay-rotate-secret" disabled={rotate.isPending || !f.secret || reason.trim().length < 3}
+          onClick={() => rotate.mutate({ secret: f.secret, reason, version: cur.version },
+            { onSuccess: () => { setForm(null); setReason(''); toast(t('activation.pay_secret_rotated_done')); }, onError: err })}>
+          {t('activation.pay_rotate_secret')}</button>
+        <button type="button" className="btn" data-testid="pay-revoke-secret" disabled={revoke.isPending || !cur.has_secret || reason.trim().length < 3}
+          onClick={() => revoke.mutate({ reason, version: cur.version },
+            { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.pay_secret_revoked_done')); }, onError: err })}>
+          {t('activation.pay_revoke_secret')}</button>
         <button type="button" className="btn" data-testid="pay-checkout" disabled={checkout.isPending || reason.trim().length < 3}
           onClick={() => checkout.mutate({ amount_minor: 100, description: 'Activation test payment',
             success_url: `${window.location.origin}/admin/settings/data/activation`,

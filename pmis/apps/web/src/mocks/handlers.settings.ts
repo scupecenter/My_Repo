@@ -296,7 +296,7 @@ const fields = (...errors: { path: string; code: string }[]) => problem(422, 'va
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
-let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', version: 0 };
+let payState = { enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com', client_id: '', has_secret: false, currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_generation: 0, secret_rotated_at: null as string | null, secret_revoked_at: null as string | null, version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
 let langState: { code: string; name: string; dir: string; enabled: boolean; keys: number }[] = [];
 let langVersion = 0;
@@ -4240,6 +4240,18 @@ export const settingsHandlers = [
     return HttpResponse.json(payState, tag(payState.version)); }),
   http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'Connected: the gateway answered with the entered credentials.' }); }),
+  http.post(`${B}/settings/payment/rotate-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!payState.has_secret || !b.secret) return problem(400, 'bad_request', 'No stored secret to rotate.');
+    payState = { ...payState, has_secret: true, secret_generation: payState.secret_generation + 1,
+      secret_rotated_at: new Date().toISOString(), secret_revoked_at: null, version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/revoke-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (b.confirm !== true || !payState.has_secret) return problem(400, 'bad_request', 'No stored secret to revoke.');
+    payState = { ...payState, enabled: false, has_secret: false, secret_generation: payState.secret_generation + 1,
+      secret_revoked_at: new Date().toISOString(), version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
   http.post(`${B}/settings/payment/checkout`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ id: 'cs_mock', url: 'https://pay.example.test/checkout/cs_mock' }); }),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),

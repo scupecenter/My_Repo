@@ -6,9 +6,10 @@ export type PaymentSettings = {
   enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
   has_secret: boolean; currency: string; test_path: string; checkout_path: string; version: number;
 };
+export type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
 type PaymentSave = Omit<PaymentSettings, 'has_secret'> & { secret?: string; clear_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
-  useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings>('/settings/payment') });
+  useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings & PaymentSecretMeta>('/settings/payment') });
 export const useSavePayment = () => {
   const qc = useQueryClient();
   return useMutation<PaymentSettings, ApiError, PaymentSave>({
@@ -19,6 +20,20 @@ export const useSavePayment = () => {
 export const useTestPayment = () => useMutation<{ ok: boolean; detail: string }, ApiError, Omit<PaymentSave, 'enabled' | 'reason' | 'version'>>({
   mutationFn: (body) => api.post('/settings/payment/test', { body }),
 });
+export const useRotatePaymentSecret = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { secret: string; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.post('/settings/payment/rotate-secret', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
+export const useRevokePaymentSecret = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { reason: string; version: number }>({
+    mutationFn: ({ version, reason }) => api.post('/settings/payment/revoke-secret', { body: { confirm: true, reason }, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
 export const useCheckout = () => useMutation<{ id: string | null; url: string }, ApiError,
   { amount_minor: number; description: string; success_url: string; cancel_url: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/payment/checkout', { body }),

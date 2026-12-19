@@ -1,6 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ActivationService, paymentHostProblem, paypalAmount, storedSecretReusable } from '../src/settings/activation.service';
+import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
 
 /** Activation (12424): license-key test and language-pack test, without a database. */
@@ -105,12 +106,62 @@ describe('activation settings', () => {
       base_url: 'https://gw.example.com', client_id: 'cid', secret: 'typed-not-saved',
       clear_secret: true, currency: 'EUR', test_path: '/probe', checkout_path: '/pay',
       reason: 'wipe the gateway' });
-    expect(saved).toEqual({ enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com',
-      client_id: '', currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '' });
+    expect(saved).toMatchObject({ enabled: false, provider: 'stripe', base_url: 'https://api.stripe.com',
+      client_id: '', currency: 'USD', test_path: '/health', checkout_path: '/checkout', secret_enc: '',
+      secret_generation: 2 });
+    expect(typeof saved.secret_revoked_at).toBe('string');
     expect(dto).toMatchObject({ enabled: false, provider: 'stripe', client_id: '', has_secret: false,
       currency: 'USD', test_path: '/health', checkout_path: '/checkout', version: 8 });
     expect(JSON.stringify(saved)).not.toContain('gw.example.com');
     expect(JSON.stringify(saved)).not.toContain('typed-not-saved');
+  });
+
+  it('rotates the sealed payment secret only after a passing test, and revokes it fail-closed', async () => {
+    const key = parseEncKey('a'.repeat(64))!;
+    const cur: Record<string, unknown> = { enabled: true, provider: 'generic', base_url: 'https://gw.example.com',
+      client_id: 'cid', secret_enc: encryptSecret(key, 'payment:gateway', Buffer.from('old-secret')),
+      currency: 'EUR', test_path: '/probe', checkout_path: '/pay', secret_generation: 3 };
+    let saved: Record<string, unknown> = {}; let saves = 0;
+    const door = {
+      rawDoorJ: async () => ({ value: cur, version: 7 }),
+      doorJ: async (sql: { values: unknown[] }) => {
+        saves += 1; saved = JSON.parse(String(sql.values[1])) as Record<string, unknown>;
+        Object.assign(cur, saved); return { value: saved, version: 8 };
+      },
+    };
+    const service = new ActivationService(door as never,
+      { requireAdmin: async () => undefined } as never,
+      { totpEncKey: 'a'.repeat(64) } as never,
+      { require: async () => undefined } as never);
+    // Same secret is not a rotation; nothing is saved.
+    await expect(service.rotatePaymentSecret({} as never, '"7"', { secret: 'old-secret', reason: 'rotate now' }))
+      .rejects.toThrow(/different secret/);
+    // A failing connection test saves nothing, so the working secret survives a typo.
+    (service as unknown as { probePayment: unknown }).probePayment = async () => ({ ok: false, detail: 'refused' });
+    await expect(service.rotatePaymentSecret({} as never, '"7"', { secret: 'new-secret', reason: 'rotate now' }))
+      .rejects.toThrow(/not rotated/);
+    expect(saves).toBe(0);
+    // Passing test: old sealed text discarded, generation advances, secret never returned.
+    (service as unknown as { probePayment: unknown }).probePayment = async () => ({ ok: true, detail: 'ok' });
+    const dto = await service.rotatePaymentSecret({} as never, '"7"', { secret: 'new-secret', reason: 'rotate now' });
+    expect(dto).toMatchObject({ enabled: true, has_secret: true, secret_generation: 4, secret_revoked_at: null, version: 8 });
+    expect(typeof dto.secret_rotated_at).toBe('string');
+    expect(saved.secret_enc).not.toBe(cur.secret_enc);
+    expect(JSON.stringify(dto)).not.toContain('new-secret');
+    expect(JSON.stringify(saved)).not.toContain('new-secret');
+    // Revoke needs explicit confirm, then deletes the sealed text and disables the gateway.
+    await expect(service.revokePaymentSecret({} as never, '"8"', { confirm: false, reason: 'revoke now' }))
+      .rejects.toThrow();
+    const revoked = await service.revokePaymentSecret({} as never, '"8"', { confirm: true, reason: 'revoke now' });
+    expect(revoked).toMatchObject({ enabled: false, has_secret: false, secret_generation: 5 });
+    expect(typeof revoked.secret_revoked_at).toBe('string');
+    expect(saved.secret_enc).toBe('');
+    // Checkout fails closed after revocation, and a second revoke is refused.
+    await expect(service.checkout({ amount_minor: 100, description: 'x',
+      success_url: 'https://app.example.com/ok', cancel_url: 'https://app.example.com/no', reason: 'pay now' }))
+      .rejects.toThrow(/off/);
+    await expect(service.revokePaymentSecret({} as never, '"8"', { confirm: true, reason: 'revoke again' }))
+      .rejects.toThrow(/No payment secret/);
   });
 
   it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {
