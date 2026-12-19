@@ -113,18 +113,20 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
  * True when (method, path, perspective) is a PMO write on a door of the
- * seven domains and must be refused: every write under /warehouse, and
- * every write under /registers/{key} for a register of the group (records,
- * transitions, comments, locks, columns, versions — all of them). The API
- * prefix, if present, is ignored. Reads and PMIS writes pass.
+ * seven domains and must be refused: every write under /warehouse, every
+ * write under /companies (the companies/contractors door: onboarding,
+ * import, contacts, documents, score), and every write under
+ * /registers/{key} for a register of the group (records, transitions,
+ * comments, locks, columns, versions — all of them). The API prefix, if
+ * present, is ignored. Reads and PMIS writes pass.
  */
 export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {
   if (perspectiveOf(perspective) !== 'pmo') return false;
   if (READ_METHODS.has((method ?? '').toUpperCase())) return false;
   const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
-  const at = segments.findIndex((s) => s === 'registers' || s === 'warehouse');
+  const at = segments.findIndex((s) => s === 'registers' || s === 'warehouse' || s === 'companies');
   if (at < 0) return false;
-  if (segments[at] === 'warehouse') return true;
+  if (segments[at] !== 'registers') return true;
   const key = segments[at + 1];
   return key !== undefined && isPmoDomainRegister(key);
 }

@@ -165,6 +165,8 @@ describe('PMO perspectives: two projects, no leak (7 domains)', () => {
       ['post', '/warehouse/items?perspective=pmo', { code: `PMO4068-${suffix}`, name: 'x' }],
       ['post', '/warehouse/movements?perspective=pmo', { record_type: 'te_dn', site_id: siteA, lines: [] }],
       ['post', `/registers/procurement/records/${rec.procurement!.a}/submit?perspective=pmo`, {}],
+      ['post', '/companies/import?perspective=pmo', {}],
+      ['patch', `/companies/${rec.contractors!.global}/contacts/${rec.contractors!.global}?perspective=pmo`, {}],
     ];
     for (const [method, path, body] of attempts) {
       const res = await aOnly.api.call(method, path, body, { 'If-Match': '"1"' });

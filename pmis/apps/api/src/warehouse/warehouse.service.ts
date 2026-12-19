@@ -528,6 +528,19 @@ export class WarehouseService {
     );
   }
 
+  /** Shared head of the paged warehouse reads: view regions, limit, cursor. */
+  private async pageHead(
+    q: Query,
+    cursorParts: number,
+  ): Promise<{ regs: number[] | null; limit: number; cursor: string[] | null }> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    return {
+      regs,
+      limit: parseLimit(oneParam(q, "limit")),
+      cursor: decodeCursor(oneParam(q, "cursor"), cursorParts),
+    };
+  }
+
   // ------------------------------------------------------------------ stock
   async stock(
     auth: AuthContext,
@@ -536,9 +549,7 @@ export class WarehouseService {
     items: unknown[];
     page: { limit: number; next_cursor: string | null };
   }> {
-    const regs = await this.access.requireRegions("warehouse", "view");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { regs, limit, cursor } = await this.pageHead(q, 1);
     const item = oneParam(q, "item_id");
     const site = oneParam(q, "site_id");
     if (item !== undefined && !uuidSchema.safeParse(item).success)
@@ -739,9 +750,7 @@ export class WarehouseService {
     items: unknown[];
     page: { limit: number; next_cursor: string | null };
   }> {
-    const regs = await this.access.requireRegions("warehouse", "view");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 2);
+    const { regs, limit, cursor } = await this.pageHead(q, 2);
     const conds: Prisma.Sql[] = [this.visible(regs), this.pmoMovementScope(auth, oneParam(q, "perspective"))];
     const adv = await this.filters.fromQuery("warehouse-movements", q); // the + Filter tree; it narrows beside the region scope above
     if (adv) conds.push(Prisma.sql`(${adv})`);

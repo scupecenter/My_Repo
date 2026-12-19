@@ -7,7 +7,7 @@ import { perspectiveOf, pmoWriteRefused } from './register-perspectives.rules';
  * PMO read-only enforcement for the procurement group (procurement,
  * warehouse, contracts, companies, contractors, tenders, tools), wired as
  * a global guard so no door of the seven domains can be missed: a write
- * request carrying `?perspective=pmo` on /warehouse or on
+ * request carrying `?perspective=pmo` on /warehouse, /companies or on
  * /registers/{key} of the group is refused with 403 before any handler or
  * database write runs, whatever grants the caller holds. The PMO
  * perspective reads and governs; execution writes go through the PMIS
