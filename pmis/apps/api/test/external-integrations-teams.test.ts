@@ -262,6 +262,63 @@ describe('team chat integration (9619)', () => {
     }
   });
 
+  it('pre-activation test, partial secret rotation merges, delete returns unconfigured with no resurrection', async () => {
+    const { api } = await adminApi(app, db);
+    const config = {
+      channel: 'General', graph_enabled: true, tenant_id: 'tenant-1',
+      client_id: '33333333-3333-3333-3333-333333333333', organizer_upn: 'org@example.test',
+      team_id: 'team-1', channel_id: 'chan-1', cloud: 'global', notify_on: ['task_created'],
+    };
+    const full = JSON.stringify({
+      webhook_url: 'https://127.0.0.1:1/hook', security_token: INBOUND_TOKEN, client_secret: 'pre-activation-secret',
+    });
+    // Saved but NOT enabled: the connection test still runs the completeness and provider
+    // checks (recorded), so activation is proven before anything goes live.
+    const saved = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: false, config, secret: full, reason });
+    expect(saved.status).toBe(200);
+    const pre = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+    expect(pre.status).toBe(200);
+    expect(pre.body.missing).toEqual([]);
+    expect(JSON.stringify(pre.body.checks)).toContain('pre-activation');
+    expect(JSON.stringify(pre.body)).not.toContain('pre-activation-secret');
+    // Graph cannot be enabled while clearing the only client secret.
+    const cleared = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, clear_secret: true, reason });
+    expect(cleared.status).toBe(422);
+    // Partial rotation: only the client secret is re-entered; the webhook URL and the
+    // inbound security token survive (the signed inbound door still answers).
+    const rotated = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, secret: JSON.stringify({ client_secret: 'rotated-client-secret' }), reason });
+    expect(rotated.status).toBe(200);
+    expect(rotated.body.has_secret).toBe(true);
+    const inbound = await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `rotation ${TAG}` });
+    expect(inbound.status).toBe(200);
+    expect(inbound.body.duplicate).toBe(false);
+    // Delete from the screen: one audited save wipes config and the sealed secret.
+    const deleted = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.enabled).toBe(false);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+    const list = await api.call('get', '/settings/integrations/external');
+    const item = (list.body.items as Record<string, unknown>[]).find((i) => i.kind === 'teams');
+    expect(item?.enabled).toBe(false);
+    expect(item?.has_secret).toBe(false);
+    expect(item?.config).toEqual({});
+    // No resurrection: nothing sends, receives, or re-enables from the wiped state.
+    expect((await api.call('post', '/settings/integrations/external/teams/notify',
+      { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
+    expect((await teamsWebhook({ channel: 'General', event_type: 'message', title: 'Hi', text: `gone ${TAG}` })).status).toBe(401);
+    const after = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+    expect(after.body.ok).toBe(false);
+    expect(after.body.missing).toContain('tenant_id');
+    expect(after.body.missing).toContain('client_secret');
+    expect((await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config: {}, reason })).status).toBe(422);
+  });
+
   it('graph helpers: defaults are UTC, no auto-record, transcription on, organization lobby', () => {
     const event = buildTeamsGraphEvent({}, {}, [
       { email: 'org@example.test', role: 'organizer' },

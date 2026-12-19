@@ -309,19 +309,42 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    if (kind === 'teams' && b.config.graph_enabled) {
-      // Graph activation is data-only: every required field is named, nothing is guessed.
-      const env = b.secret ? this.secretEnvelope(b.secret) : {};
-      const missing = teamsGraphMissing(b.config as Json, env)
-        .filter((m) => m !== 'client_secret' || b.secret !== undefined);
-      if (missing.length) {
-        throw problems.validation(missing.map((m) => ({
-          path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
-          code: 'invalid', message: `${m} is required to enable Teams Graph.`,
-        })));
+    // Teams secret is an envelope {webhook_url, security_token, client_secret}: a partial
+    // rotation from the screen (one password field filled) merges over the stored envelope,
+    // so rotating the client secret never wipes the webhook URL or the inbound token.
+    let secretToStore = b.secret;
+    if (kind === 'teams' && (b.secret || b.config.graph_enabled)) {
+      const existing = await this.setting('teams');
+      const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
+      let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
+      if (b.secret) {
+        let incoming: Json;
+        try {
+          incoming = this.secretEnvelope(b.secret);
+        } catch {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The Teams secret must be a JSON envelope.' }]);
+        }
+        env = { ...existingEnv };
+        for (const [k, v] of Object.entries(incoming)) {
+          if (typeof v === 'string' && v) env[k] = v;
+          else delete env[k];
+        }
+        secretToStore = JSON.stringify(env);
+      }
+      if (b.config.graph_enabled) {
+        // Graph activation is data-only: every required field is named, nothing is guessed.
+        // The client secret must exist after this save (new, merged, or already stored and
+        // not being cleared); enabling Graph with no secret anywhere is refused.
+        const missing = teamsGraphMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Teams Graph.`,
+          })));
+        }
       }
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    const enc = secretToStore ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(secretToStore, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
@@ -765,8 +788,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(reasonBody, raw);
     const s = await this.setting('teams');
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const missing = s.enabled ? teamsGraphMissing(s.config, env) : ['enabled', ...teamsGraphMissing(s.config, env)];
-    const checks: Json[] = [{ name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' }];
+    // The test runs before activation (kind saved but not yet enabled) and after it alike:
+    // completeness is about the Graph data, never about the enable toggle, so an admin can
+    // prove the tenant/app/organizer/channel before anything goes live.
+    const missing = teamsGraphMissing(s.config, env);
+    const checks: Json[] = [
+      { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
+      { name: 'activation_state', ok: true, detail: s.enabled ? 'enabled' : 'not yet enabled (pre-activation test)' },
+    ];
     if (missing.length === 0) {
       try {
         await this.teamsToken(s.config, env);
