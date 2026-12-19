@@ -69,7 +69,7 @@ export function Approvals() {
   // Connect Mobile perf: filter typing is debounced; the superseded request aborts via its signal.
   const debouncedQ = useDebouncedValue(q, mobileDebounceMs('filter'));
   const requests = usePendingDecisions();
-  const requestsTotal = requests.data?.items.length ?? 0;
+  const requestsTotal = Object.values(requests.data?.counts ?? {}).reduce((a, b) => a + b, 0);
   const list = useApprovals(tab, debouncedQ, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
