@@ -949,11 +949,20 @@ export class ExternalIntegrationsService {
     if (b.mode === 'preview') return { ...base, status: 'preview', imported: 0 };
     if (!b.confirm) return { ...base, status: 'confirmation_required', imported: 0 };
     if (conflicts > 0 || rejected > 0) return { ...base, status: 'refused', imported: 0 };
+    // One statement for the whole batch: every sync_link_save runs inside it, so a database
+    // failure on any row rolls the entire apply back — no partial import can survive, whatever
+    // transaction the caller runs in. (Sequential per-row doors only looked atomic.)
     let imported = 0;
-    for (const w of toWrite) {
-      const saved = await this.door(Prisma.sql`SELECT sync_link_save(${JSON.stringify({ ...w.data, system: 'jira' })}::jsonb, ${b.reason}::text) AS r`);
-      imported += 1; const item = items.find((x) => x.row === w.row);
-      if (item) { item.status = 'imported'; item.id = saved.id ?? null; }
+    if (toWrite.length > 0) {
+      const batch = JSON.stringify(toWrite.map((w) => ({ row: w.row, data: { ...w.data, system: 'jira' } })));
+      const saved = await this.door(Prisma.sql`SELECT COALESCE(jsonb_agg(
+          jsonb_build_object('row', (e->>'row')::int, 'saved', sync_link_save(e->'data', ${b.reason}::text))
+          ORDER BY ord), '[]'::jsonb) AS r
+        FROM jsonb_array_elements(${batch}::jsonb) WITH ORDINALITY AS t(e, ord)`) as unknown as Json[];
+      for (const entry of saved) {
+        imported += 1; const item = items.find((x) => x.row === entry.row);
+        if (item) { item.status = 'imported'; item.id = (entry.saved as Json)?.id ?? null; }
+      }
     }
     return { ...base, status: 'applied', imported };
   }

@@ -280,6 +280,40 @@ describe('jira sync (9625)', () => {
       .some((l) => l.external_id === `10006-${TAG}`)).toBe(false);
   });
 
+  it('a database failure mid-apply rolls the whole import batch back', async () => {
+    const { api } = await adminApi(app, db);
+    await putJira(api, jiraConfig());
+    // Inject a mid-batch database failure: the second row's insert raises inside
+    // sync_link_save, after the first row has already been written by the same apply.
+    const failId = `10007-${TAG}-boom`;
+    await db.query(`CREATE OR REPLACE FUNCTION public.jira_import_atomicity_probe() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN
+        IF NEW.external_id = '${failId}' THEN RAISE EXCEPTION 'atomicity probe failure'; END IF;
+        RETURN NEW; END $$`);
+    await db.query(`DROP TRIGGER IF EXISTS a_jira_import_atomicity_probe ON public.sync_links`);
+    await db.query(`CREATE TRIGGER a_jira_import_atomicity_probe BEFORE INSERT ON public.sync_links
+      FOR EACH ROW EXECUTE FUNCTION public.jira_import_atomicity_probe()`);
+    try {
+      const applied = await api.call('post', '/settings/integrations/external/jira/import', {
+        template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply', confirm: true,
+        rows: [
+          { entity_type: 'task', local_id: `task-${TAG}-atomic`, external_id: `10007-${TAG}`, external_key: 'OPS-ATOMIC' },
+          { entity_type: 'task', local_id: `task-${TAG}-atomic2`, external_id: failId, external_key: 'OPS-ATOMIC2' },
+        ],
+        reason,
+      });
+      expect(applied.status).toBeGreaterThanOrEqual(400);
+      expect(applied.body.status).not.toBe('applied');
+    } finally {
+      await db.query(`DROP TRIGGER IF EXISTS a_jira_import_atomicity_probe ON public.sync_links`);
+      await db.query(`DROP FUNCTION IF EXISTS public.jira_import_atomicity_probe()`);
+    }
+    const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
+    const ids = (links.body.items as Record<string, unknown>[]).map((l) => l.external_id);
+    expect(ids).not.toContain(`10007-${TAG}`);
+    expect(ids).not.toContain(failId);
+  });
+
   it('activation needs a sealed secret and a recent successful test of the exact connection', async () => {
     const { api } = await adminApi(app, db);
     const cfg = jiraConfig();
