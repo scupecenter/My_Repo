@@ -245,6 +245,63 @@ function parseSignedData(cms: Buffer, messages: SignedDataMessages): SignedDataP
  * job and is reported, not silently assumed; any structural or crypto failure is
  * verified=false with the reason (fail closed, never a digital-signature claim).
  */
+interface SignerInfoParts {
+  digestName: string; signedAttrs: DerNode | null; signature: Buffer; unsignedAttrs: DerNode | null;
+}
+
+/** One SignerInfo reader for the PAdES and CAdES verifiers (same CMS shape). */
+function parseSignerInfo(cms: Buffer, signer: DerNode, unsupportedDigest: (oid: string) => string):
+    SignerInfoParts | { error: string } {
+  const parts = derChildren(cms, signer);
+  if (!parts || parts.length < 5) return { error: 'malformed SignerInfo' };
+  // version, sid, digestAlgorithm, [0] signedAttrs?, signatureAlgorithm, signature, [1] unsignedAttrs?
+  let i = 2;
+  const digestAlg = derChildren(cms, parts[i]!);
+  const digestOid = digestAlg?.[0] ? oidText(cms, digestAlg[0]) : '';
+  const digestName = DIGEST_BY_OID[digestOid];
+  if (!digestName) return { error: unsupportedDigest(digestOid) };
+  i++;
+  let signedAttrs: DerNode | null = null;
+  if (parts[i]?.tag === 0xa0) { signedAttrs = parts[i]!; i++; }
+  i++; // signatureAlgorithm
+  const signatureNode = parts[i];
+  if (!signatureNode || signatureNode.tag !== 0x04) return { error: 'no signature value' };
+  return {
+    digestName, signedAttrs,
+    signature: cms.subarray(signatureNode.start + signatureNode.headerLen, signatureNode.end),
+    unsignedAttrs: parts[i + 1]?.tag === 0xa1 ? parts[i + 1]! : null,
+  };
+}
+
+/** The signature timestamp token attribute, when the signer carries one. */
+function timestampAttribute(cms: Buffer, unsignedAttrs: DerNode | null):
+    { hasTimestamp: boolean; timestampToken: Buffer | null } {
+  let hasTimestamp = false;
+  let timestampToken: Buffer | null = null;
+  if (unsignedAttrs) {
+    for (const attr of derChildren(cms, unsignedAttrs) ?? []) {
+      const kv = derChildren(cms, attr);
+      if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.timestampToken) continue;
+      hasTimestamp = true;
+      const value = derChildren(cms, kv[1]!)?.[0];
+      if (value) timestampToken = cms.subarray(value.start, value.end);
+    }
+  }
+  return { hasTimestamp, timestampToken };
+}
+
+/** PEM of the embedded certificate whose key verifies, or undefined. */
+function verifyingSignerPem(cms: Buffer, certs: DerNode[], digestName: string,
+    dataToVerify: Buffer, signature: Buffer): string | undefined {
+  for (const cert of certs) {
+    try {
+      const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
+      if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) return x509.toString();
+    } catch { /* try the next embedded certificate */ }
+  }
+  return undefined;
+}
+
 export interface TrustAnchors { roots?: X509Certificate[]; intermediates?: X509Certificate[] }
 export function verifyPadesSignature(pdf: Buffer, opts: { requireTimestamp?: boolean; anchors?: TrustAnchors } = {}):
     { verified: boolean; detail: string; signer_certificate_pem?: string; has_timestamp?: boolean } {
@@ -275,22 +332,9 @@ export function verifyPadesSignature(pdf: Buffer, opts: { requireTimestamp?: boo
   let signerPem: string | undefined;
   const signedRanges = Buffer.concat([pdf.subarray(a, a + b), pdf.subarray(c, c + d)]);
   for (const signer of signers) {
-    const parts = derChildren(cms, signer);
-    if (!parts || parts.length < 5) return fail('malformed SignerInfo');
-    // version, sid, digestAlgorithm, [0] signedAttrs?, signatureAlgorithm, signature, [1] unsignedAttrs?
-    let i = 2;
-    const digestAlg = derChildren(cms, parts[i]!);
-    const digestOid = digestAlg?.[0] ? oidText(cms, digestAlg[0]) : '';
-    const digestName = DIGEST_BY_OID[digestOid];
-    if (!digestName) return fail(`unsupported digest ${digestOid}`);
-    i++;
-    let signedAttrs: DerNode | null = null;
-    if (parts[i]?.tag === 0xa0) { signedAttrs = parts[i]!; i++; }
-    i++; // signatureAlgorithm
-    const signatureNode = parts[i];
-    if (!signatureNode || signatureNode.tag !== 0x04) return fail('no signature value');
-    const signature = cms.subarray(signatureNode.start + signatureNode.headerLen, signatureNode.end);
-    const unsignedAttrs = parts[i + 1]?.tag === 0xa1 ? parts[i + 1]! : null;
+    const info = parseSignerInfo(cms, signer, (oid) => `unsupported digest ${oid}`);
+    if ('error' in info) return fail(info.error);
+    const { digestName, signedAttrs, signature, unsignedAttrs } = info;
     const rangeDigest = createHash(digestName).update(signedRanges).digest();
     let dataToVerify: Buffer = signedRanges;
     if (signedAttrs) {
@@ -312,26 +356,9 @@ export function verifyPadesSignature(pdf: Buffer, opts: { requireTimestamp?: boo
         Buffer.from([0x31]), cms.subarray(signedAttrs.start + 1, signedAttrs.end),
       ]);
     }
-    let hasTimestamp = false;
-    let timestampToken: Buffer | null = null;
-    if (unsignedAttrs) {
-      const attrs = derChildren(cms, unsignedAttrs) ?? [];
-      for (const attr of attrs) {
-        const kv = derChildren(cms, attr);
-        if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.timestampToken) continue;
-        hasTimestamp = true;
-        const value = derChildren(cms, kv[1]!)?.[0];
-        if (value) timestampToken = cms.subarray(value.start, value.end);
-      }
-    }
-    let keyOk = false;
-    for (const cert of certs) {
-      try {
-        const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
-        if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) { keyOk = true; signerPem = x509.toString(); break; }
-      } catch { /* try the next embedded certificate */ }
-    }
-    if (!keyOk) return fail('signer signature does not verify against the embedded certificate');
+    const { hasTimestamp, timestampToken } = timestampAttribute(cms, unsignedAttrs);
+    signerPem = verifyingSignerPem(cms, certs, digestName, dataToVerify, signature);
+    if (!signerPem) return fail('signer signature does not verify against the embedded certificate');
     if (!hasTimestamp) return fail('no signature timestamp token (assurance 3 needs PAdES + timestamp)');
     if (opts.requireTimestamp) {
       // Required timestamp means a real RFC 3161 token bound to this signature
@@ -584,20 +611,9 @@ export function verifyCadesSignature(
   if ('error' in parsed) return fail(parsed.error);
   const { certs, signers } = parsed;
   for (const signer of signers) {
-    const parts = derChildren(cms, signer);
-    if (!parts || parts.length < 5) return fail('malformed SignerInfo');
-    let i = 2;
-    const digestAlg = derChildren(cms, parts[i]!);
-    const digestName = DIGEST_BY_OID[digestAlg?.[0] ? oidText(cms, digestAlg[0]) : ''];
-    if (!digestName) return fail('unsupported digest');
-    i++;
-    let signedAttrs: DerNode | null = null;
-    if (parts[i]?.tag === 0xa0) { signedAttrs = parts[i]!; i++; }
-    i++;
-    const signatureNode = parts[i];
-    if (!signatureNode || signatureNode.tag !== 0x04) return fail('no signature value');
-    const signature = cms.subarray(signatureNode.start + signatureNode.headerLen, signatureNode.end);
-    const unsignedAttrs = parts[i + 1]?.tag === 0xa1 ? parts[i + 1]! : null;
+    const info = parseSignerInfo(cms, signer, () => 'unsupported digest');
+    if ('error' in info) return fail(info.error);
+    const { digestName, signedAttrs, signature, unsignedAttrs } = info;
     const dataDigest = createHash(digestName).update(data).digest();
     let dataToVerify: Buffer = data;
     if (signedAttrs) {
@@ -611,30 +627,16 @@ export function verifyCadesSignature(
       if (!digestOk) return fail('messageDigest does not match the signed data (tampered)');
       dataToVerify = Buffer.concat([Buffer.from([0x31]), cms.subarray(signedAttrs.start + 1, signedAttrs.end)]);
     }
-    let hasTimestamp = false;
-    let timestampToken: Buffer | null = null;
-    if (unsignedAttrs) {
-      for (const attr of derChildren(cms, unsignedAttrs) ?? []) {
-        const kv = derChildren(cms, attr);
-        if (!kv || kv.length !== 2 || oidText(cms, kv[0]!) !== OID.timestampToken) continue;
-        hasTimestamp = true;
-        const value = derChildren(cms, kv[1]!)?.[0];
-        if (value) timestampToken = cms.subarray(value.start, value.end);
-      }
-    }
+    const { hasTimestamp, timestampToken } = timestampAttribute(cms, unsignedAttrs);
     if (opts.requireTimestamp && !hasTimestamp) return fail('no signature timestamp token (CAdES-T required)');
     if (opts.requireTimestamp) {
       if (!timestampToken) return fail('signature timestamp token cannot be read');
       const token = verifyTimestampToken(timestampToken, signature, opts.anchors);
       if (!token.ok) return fail(token.detail);
     }
-    for (const cert of certs) {
-      try {
-        const x509 = new X509Certificate(cms.subarray(cert.start, cert.end));
-        if (cryptoVerify(digestName, dataToVerify, x509.publicKey, signature)) {
-          return { verified: true, detail: 'CAdES signature verified', signer_certificate_pem: x509.toString(), has_timestamp: hasTimestamp };
-        }
-      } catch { /* next certificate */ }
+    const signerPem = verifyingSignerPem(cms, certs, digestName, dataToVerify, signature);
+    if (signerPem) {
+      return { verified: true, detail: 'CAdES signature verified', signer_certificate_pem: signerPem, has_timestamp: hasTimestamp };
     }
     return fail('signer signature does not verify against the embedded certificate');
   }
@@ -715,26 +717,24 @@ export function buildOcspRequest(leaf: X509Certificate, issuer: X509Certificate)
   const certId = derSeq(algId(OID.sha256), derOctet(issuerNameHash), derOctet(issuerKeyHash), derInt(BigInt(`0x${leaf.serialNumber}`)));
   return derSeq(derSeq(derSeq(derSeq(certId))));
 }
-function subjectNameDer(cert: X509Certificate): Buffer {
+// TBSCertificate children with the optional [0] version offset:
+// version?, serial, signature, issuer, validity, subject, spki, ...
+function tbsChildren(cert: X509Certificate): { der: Buffer; tbs: DerNode[]; base: number } {
   const der = cert.raw;
-  const root = derNode(der, 0)!;
-  const kids = derChildren(der, root)!;
+  const kids = derChildren(der, derNode(der, 0)!)!;
   const tbs = derChildren(der, kids[0]!)!;
-  // TBSCertificate: [0] version?, serial, signature, issuer, validity, subject, spki, ...
+  return { der, tbs, base: tbs[0]!.tag === 0xa0 ? 1 : 0 };
+}
+function subjectNameDer(cert: X509Certificate): Buffer {
   // CertID hashes the issuer's SUBJECT name; hashing the issuer field of the
   // issuer certificate itself only coincides for a self-signed root.
-  const base = tbs[0]!.tag === 0xa0 ? 1 : 0;
+  const { der, tbs, base } = tbsChildren(cert);
   const subject = tbs[base + 4]!;
   return der.subarray(subject.start, subject.end);
 }
 function subjectPublicKeyBytes(cert: X509Certificate): Buffer {
-  const der = cert.raw;
-  const root = derNode(der, 0)!;
-  const kids = derChildren(der, root)!;
-  const tbs = derChildren(der, kids[0]!)!;
-  const base = tbs[0]!.tag === 0xa0 ? 1 : 0;
-  const spki = derChildren(der, tbs[base + 5]!)!;
-  const bits = spki[1]!;
+  const { der, tbs, base } = tbsChildren(cert);
+  const bits = derChildren(der, tbs[base + 5]!)![1]!;
   return der.subarray(bits.start + bits.headerLen + 1, bits.end);
 }
 const SIGNATURE_DIGEST_BY_OID: Record<string, string> = {
