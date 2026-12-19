@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'; kind: string; widget_code?: string; metric_key?: string | null }
+interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'; kind: string; widget_code?: string; metric_key?: string | null }
 interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_board: 'portfolio' | 'intelligence' | 'project'; enabled: boolean; scopes: string[]; tiles: PmoTile[] }
 interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 export interface PmoDashboard { id: string; key: string; template_key: string; scope: string; definition: Record<string, unknown>; owner_id: string; created_at: string; updated_at: string }
@@ -15,8 +15,6 @@ export interface CrossFilter { project?: string; program?: string; portfolio?: s
 export const usePmoTemplates = () =>
   useQuery({ queryKey: ['pmoTemplates'], queryFn: () => api.get<PmoTemplates>('/pmo/dashboards/templates') });
 
-export const usePmoTemplatePreview = (key: string) =>
-  useQuery({ queryKey: ['pmoTemplatePreview', key], queryFn: () => api.get<{ template: PmoTemplate }>(`/pmo/dashboards/templates/${encodeURIComponent(key)}/preview`), enabled: key.length > 0 });
 
 export const usePmoDashboards = () =>
   useQuery({ queryKey: ['pmoDashboards'], queryFn: () => api.get<{ items: PmoDashboard[] }>('/pmo/dashboards').then((r) => r.items) });
@@ -42,11 +40,7 @@ export const usePmoBoardRead = (key: string, filter: CrossFilter) =>
 export const useMyDashboard = () =>
   useQuery({ queryKey: ['myDashboard'], queryFn: () => api.get<{ board_key: string; source: string; role?: string }>('/pmo/dashboards/mine') });
 
-export const usePmoDefaults = () =>
-  useQuery({ queryKey: ['pmoDefaults'], queryFn: () => api.get<PmoDefaults>('/pmo/dashboards/defaults') });
 
-export const usePmoCrossFilter = () =>
-  useQuery({ queryKey: ['pmoCrossFilter'], queryFn: () => api.get<PmoCrossFilter>('/pmo/dashboards/cross-filter') });
 
 export const usePmoPrefs = () =>
   useQuery({ queryKey: ['pmoPrefs'], queryFn: () => api.get<PmoPrefs>('/pmo/dashboards/prefs') });
