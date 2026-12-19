@@ -28,6 +28,16 @@ describe('Requests (U-02)', () => {
     await waitFor(() => expect(screen.queryByTestId('request-task_approval')).toBeNull());
   });
 
+  it('lists a pending data-intake name with the door to the intake review, and the chip narrows to it', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-import_intake');
+    expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a7')).toHaveAttribute('href', '/admin/settings/mapping?tab=review');
+    await userEvent.click(screen.getByTestId('requests-kind-import_intake'));
+    await waitFor(() => expect(screen.queryByTestId('request-task_approval')).toBeNull());
+    expect(screen.getByTestId('request-import_intake')).toBeInTheDocument();
+  });
+
   it('lists a steering-committee submission with the door to its decision file, and the chip narrows to it', async () => {
     await signIn('pm');
     page();
