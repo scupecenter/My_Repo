@@ -848,7 +848,7 @@ describe('hybrid mode list', () => {
       'GET /reports/designs', 'PUT /reports/designs', 'DELETE /reports/designs/:id',
       'POST /reports/designs/from-view', 'GET /reports/designer/settings',
       'PUT /reports/designer/settings', 'GET /reports/designer/:reportKey',
-      'PUT /reports/designer/:reportKey', 'DELETE /reports/designer/:reportKey',
+      'PUT /reports/designer/:reportKey', 'DELETE /reports/designer/:reportKey', 'GET /settings/reports/where-used', 'POST /settings/reports/impact-preview', 'POST /settings/reports/header-preview',
       'GET /reports/catalogue', 'PUT /reports/catalogue',
       'DELETE /reports/catalogue/:key', 'GET /reports/board-pack/settings', 'PUT /reports/board-pack/settings',
       'GET /reports/pmi/settings', 'PUT /reports/pmi/settings', 'POST /reports/pmi/assemble',
