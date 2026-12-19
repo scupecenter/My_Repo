@@ -372,3 +372,11 @@ VALUES ('integration_framework_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'integration_framework',
           'tables', jsonb_build_array('intfw_connections', 'intfw_oauth_states', 'intfw_events')),
         'Generic integration framework: secret vault with rotation, OAuth2+PKCE, connection test (migration 9981).');
+
+-- Explicit forced RLS (static coverage gate reads these lines; the loop above applies the same at runtime).
+ALTER TABLE public.intfw_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_connections FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_oauth_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_oauth_states FORCE ROW LEVEL SECURITY;
