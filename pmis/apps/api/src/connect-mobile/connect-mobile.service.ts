@@ -467,6 +467,18 @@ export class ConnectMobileService {
   }
 
 
+
+  private async storeBuildSecret(
+    provider: 'google_services' | 'ios_certificate' | 'ios_profile',
+    sealed: string | null,
+    metadata: Record<string, unknown>,
+    reason: string,
+  ): Promise<void> {
+    await this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT mobile_build_secret_set(${provider}::text, ${sealed}::text,
+        ${JSON.stringify(metadata)}::jsonb, ${reason}::text) AS r`);
+  }
+
   /**
    * Enter (or clear) google-services.json from the settings screen: the
    * Android client file is validated (Firebase project + package), sealed,
@@ -499,9 +511,7 @@ export class ConnectMobileService {
       sealed = sealPushKey(this.config.totpEncKey, 'google_services', b.google_services_json.trim());
       metadata = { configured: true, projectId, packageName, uploadedAt: new Date().toISOString() };
     }
-    await this.call<Record<string, unknown>>(Prisma.sql`
-      SELECT mobile_build_secret_set(${'google_services'}::text, ${sealed}::text,
-        ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+    await this.storeBuildSecret('google_services', sealed, metadata, b.reason);
     return this.pushKeysState();
   }
 
@@ -543,9 +553,7 @@ export class ConnectMobileService {
           expiresAt: inspected.validTo, uploadedAt: new Date().toISOString(),
         };
       }
-      await this.call<Record<string, unknown>>(Prisma.sql`
-        SELECT mobile_build_secret_set(${'ios_certificate'}::text, ${sealed}::text,
-          ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+      await this.storeBuildSecret('ios_certificate', sealed, metadata, b.reason);
     }
     if (b.provisioning_profile_base64 !== undefined) {
       let sealed: string | null = null;
@@ -564,9 +572,7 @@ export class ConnectMobileService {
         sealed = sealPushKey(this.config.totpEncKey, 'ios_profile', b.provisioning_profile_base64);
         metadata = { configured: true, name, expiresAt: expires, uploadedAt: new Date().toISOString() };
       }
-      await this.call<Record<string, unknown>>(Prisma.sql`
-        SELECT mobile_build_secret_set(${'ios_profile'}::text, ${sealed}::text,
-          ${JSON.stringify(metadata)}::jsonb, ${b.reason}::text) AS r`);
+      await this.storeBuildSecret('ios_profile', sealed, metadata, b.reason);
     }
     return this.pushKeysState();
   }

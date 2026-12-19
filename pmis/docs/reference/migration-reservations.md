@@ -372,3 +372,4 @@ historical exceptions so the gate can run on any tree.
 | 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
 | 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
+| 9985 | connect_mobile_activation | #4066 (google-services.json + iOS signing sealed in system settings; lexical order after 9732) |

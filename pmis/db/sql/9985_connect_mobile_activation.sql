@@ -1,4 +1,4 @@
--- Connect Mobile activation-only completion (12350): google-services.json and iOS release signing
+-- Connect Mobile activation-only completion (9985): google-services.json and iOS release signing
 -- are entered once from Settings > Connect > Mobile, sealed in the same secrets table as the push
 -- provider keys, and their non-secret metadata mirrored into the mobile.features contract
 -- (notifications.googleServices, release.ios.certificate, release.ios.provisioningProfile).
