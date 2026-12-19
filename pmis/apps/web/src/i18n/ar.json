@@ -7526,8 +7526,8 @@
       "type": {
         "cw_contractor": "مقاول الأعمال المدنية",
         "te_vendor": "مورّد TE",
-        "grid_power": "Grid power",
-        "optical_fiber": "Optical fiber",
+        "grid_power": "الشبكة الكهربائية",
+        "optical_fiber": "الألياف الضوئية",
         "supplier": "مورّد",
         "landlord": "مالك الموقع",
         "other": "أخرى"
