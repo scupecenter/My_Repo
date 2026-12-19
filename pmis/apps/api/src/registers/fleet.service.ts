@@ -118,6 +118,19 @@ export class FleetService {
     return { items };
   }
 
+  /** GET /fleet/pmo-report?from=&to= : PMO-central fleet report - allocation by project, utilisation, overdue returns (12430). */
+  async pmoReport(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    await this.access.requireRegions('car_dispatcher', 'view');
+    const from = oneParam(q, 'from');
+    const to = oneParam(q, 'to');
+    const errs: FieldError[] = [];
+    if (from && !day.safeParse(from).success) errs.push({ path: '/from', code: 'invalid', message: 'from is a date (YYYY-MM-DD).' });
+    if (to && !day.safeParse(to).success) errs.push({ path: '/to', code: 'invalid', message: 'to is a date (YYYY-MM-DD).' });
+    if (errs.length) throw problems.validation(errs);
+    return this.registers.call<unknown>(auth, Prisma.sql`
+      SELECT fleet_pmo_report(${from ?? null}::date, ${to ?? null}::date) AS r`);
+  }
+
   /** GET /registers/procurement/records/{id}/readiness : the derived readiness of the assignment, with the bookings and advances it waits for. */
   async readiness(auth: AuthContext, id: string): Promise<unknown> {
     const rec = await this.registers.get(auth, 'procurement', id);
