@@ -19,6 +19,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
@@ -299,7 +300,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <SwitchRow label={t("outbound.active")} checked={active} testid="outbound-active" onChange={setActive} />
+            <Switch label={t("outbound.active")} data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
           </div>
         </FormDialog>
       )}
