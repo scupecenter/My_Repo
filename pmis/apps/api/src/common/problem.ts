@@ -146,7 +146,7 @@ export const problemTitle = (code: string): string => TITLES[code] ?? code;
 export interface ProblemOptions {
   detail?: string;
   errors?: FieldError[];
-  step_up_method?: 'password' | 'password_totp' | 'm365' | 'totp';
+  step_up_method?: 'password' | 'password_totp' | 'm365' | 'totp' | 'passkey';
   /** Extra members of the problem body (for example `missing`, `claimed_by`). */
   extra?: Record<string, unknown>;
   headers?: Record<string, string>;

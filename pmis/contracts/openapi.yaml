@@ -27053,6 +27053,77 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/passkeys/policy:
+    get:
+      tags: [settings]
+      operationId: getPasskeyPolicy
+      summary: The passkey policy (trust item 22, migration 12522)
+      description: The passkey policy (`security.passkey_policy`) for the Passkeys security page — discoverable credentials, the fresh step-up window for high-assurance signing, and the revoke/clone notices. User verification is always required. `is_set` is false and `version` 0 when no policy is stored and the safe defaults apply (discoverable on, 120 seconds, notices on). The last 20 changes travel with the state.
+      x-db-path: passkey_policy_state
+      responses:
+        '200':
+          description: The policy.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPasskeyPolicy
+      summary: Change the passkey policy (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+      description: |
+        A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The step-up window is 30 to 900 seconds. Saving the policy already in force is 409. User verification stays mandatory and the high-assurance purposes are preserved; neither can be weakened here. Written through the settings engine's one write door, audited `setting_update`.
+      x-step-up: true
+      x-db-path: admin_set_passkey_policy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasskeyPolicyInput'}
+      responses:
+        '200':
+          description: The policy now in force.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deletePasskeyPolicy
+      summary: Delete the passkey policy setting (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+      description: |
+        Deletes the stored policy through the settings engine's one delete door, audited `setting_delete`; the safe defaults apply again (discoverable on, 120 seconds, notices on) and the answer reports `is_set` false and `version` 0. A reason (3+ characters, query), a step-up and `If-Match` are required. Deleting when nothing is stored is 409.
+      x-step-up: true
+      x-db-path: admin_delete_passkey_policy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: The policy now in force (the safe defaults).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasskeyPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /me/passkeys:
     get:
       tags: [me]
@@ -27113,12 +27184,77 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /me/passkeys/step-up/options:
+    post:
+      tags: [me]
+      operationId: startPasskeyStepUp
+      summary: Start a fresh passkey step-up for high-assurance signing (trust item 22, migration 12522)
+      description: The caller's own active passkey only. `purpose` (1 to 80 characters) and `context_hash` (the SHA-256 of the signing context, 64 lowercase hex) bind the grant that verify mints. 409 `invalid_transition` when passkeys are off or the account has no active passkey. The answer is the WebAuthn request options (user verification required, discoverable when the passkey policy allows it) echoing `purpose` and `context_hash`; the challenge is single use. Rate limited (429).
+      x-db-path: auth_passkey_challenge_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, context_hash]
+              properties:
+                purpose: { type: string, minLength: 1, maxLength: 80 }
+                context_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: The WebAuthn request options, with purpose and context_hash echoed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /me/passkeys/step-up/verify:
+    post:
+      tags: [me]
+      operationId: finishPasskeyStepUp
+      summary: Finish a fresh passkey step-up and mint its one-use grant (trust item 22, migration 12522)
+      description: 'The `response` is the browser''s WebAuthn assertion for the challenge options issued, with the same `purpose` and `context_hash`. Checked: single-use challenge, origin, relying party, user verification, signature, an active passkey of the caller, and a sign counter that moves forward (a revoked or cloned credential is refused and its owner notified per the passkey policy). On success a grant bound to the purpose and context is minted through the definer door, valid for the policy window (`stepup_signing_seconds`) and consumed exactly once by the signing door; the answer carries `grant_id`, `purpose` and `expires_at`, never key material. Rate limited (429).'
+      x-db-path: passkey_stepup_grant_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, context_hash, response]
+              properties:
+                purpose: { type: string, minLength: 1, maxLength: 80 }
+                context_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+                response: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The minted one-use step-up grant.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [grant_id, purpose, expires_at]
+                properties:
+                  grant_id: { type: string, format: uuid }
+                  purpose: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /me/passkeys/{id}:
     delete:
       tags: [me]
       operationId: removeMyPasskey
       summary: Remove one of my passkeys (step-up) (0.15.194)
-      description: The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Audited `passkey_revoked`.
+      description: The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Every other live session of the account ends and no unused step-up grant survives the removal; the current session, which just proved a step-up, stays. Audited `passkey_revoked`.
       x-step-up: true
       x-db-path: passkey_revoke
       parameters:
@@ -27132,7 +27268,7 @@ paths:
       tags: [users]
       operationId: revokeUserPasskeys
       summary: Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)
-      description: The recovery for a lost device. The authenticator code keeps working. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
+      description: The recovery for a lost device. The authenticator code keeps working. Every live session of the account ends and no unused step-up grant survives. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
       x-step-up: true
       x-db-path: admin_passkey_revoke
       parameters:
@@ -64097,7 +64233,7 @@ components:
               code: { type: string }
               message: { type: string }
         step_up_url: { type: string, description: 'Present with `step_up_required` on an M365 session.' }
-        step_up_method: { type: string, enum: [password, password_totp, m365, totp], description: '0.3.0. With `step_up_required`: `password` means call `POST /auth/local/step-up`; `password_totp` (0.5.0) means the same call with `code` (or `recovery_code`) as well.' }
+        step_up_method: { type: string, enum: [password, password_totp, m365, totp, passkey], description: '0.3.0. With `step_up_required`: `password` means call `POST /auth/local/step-up`; `password_totp` (0.5.0) means the same call with `code` (or `recovery_code`) as well; `passkey` means a fresh passkey step-up via `POST /me/passkeys/step-up/options` and `POST /me/passkeys/step-up/verify`.' }
         reason: { anyOf: [{ $ref: '#/components/schemas/TemplateRejectReason' }, { type: string }], description: 'Closed-list reason; for `template_rejected` a TemplateRejectReason.' }
         claimed_by: { $ref: '#/components/schemas/UserRef' }
         missing: { type: array, items: { type: string }, description: 'Missing slot or field names.' }
@@ -76910,6 +77046,43 @@ components:
           required: [enabled]
           properties:
             enabled: { type: boolean }
+    PasskeyPolicy:
+      type: object
+      description: 'Trust item 22 (migration 12522). The passkey policy (`security.passkey_policy`), declared in the settings registry (9640).'
+      required: [discoverable_enabled, require_user_verification, stepup_signing_seconds, high_assurance_purposes, notify_on_revoke, notify_on_clone, is_set, version, can_edit, audit_trail]
+      properties:
+        discoverable_enabled: { type: boolean, description: 'Discoverable (resident) credentials are offered without naming the account first.' }
+        require_user_verification: { type: boolean, description: 'Always true; user verification cannot be weakened from the screen.' }
+        stepup_signing_seconds: { type: integer, minimum: 30, maximum: 900, description: 'How long a fresh passkey step-up stays valid for one high-assurance signing.' }
+        high_assurance_purposes: { type: array, items: { type: string }, description: 'Purposes that need the fresh step-up grant; preserved by the policy screen.' }
+        notify_on_revoke: { type: boolean }
+        notify_on_clone: { type: boolean }
+        is_set: { type: boolean, description: 'False when no policy is stored and the safe defaults apply.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value; 0 when nothing is stored. }
+        can_edit: { type: boolean }
+        audit_trail:
+          type: array
+          items:
+            type: object
+            required: [at, actor, before, after, reason]
+            properties:
+              at: { type: string, format: date-time }
+              actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              before: { type: [object, 'null'], additionalProperties: true }
+              after: { type: [object, 'null'], additionalProperties: true }
+              reason: { type: [string, 'null'] }
+    PasskeyPolicyInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [discoverable_enabled, stepup_signing_seconds, notify_on_revoke, notify_on_clone]
+          properties:
+            discoverable_enabled: { type: boolean }
+            stepup_signing_seconds: { type: integer, minimum: 30, maximum: 900 }
+            notify_on_revoke: { type: boolean }
+            notify_on_clone: { type: boolean }
     PasskeyItem:
       type: object
       required: [id, label, created_at, last_used_at, device_type, backed_up]

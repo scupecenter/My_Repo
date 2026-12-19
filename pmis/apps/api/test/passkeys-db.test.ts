@@ -90,3 +90,91 @@ describe('passkey doors', () => {
     expect(g.rows[0]).toEqual({ a: true, b: true });
   });
 });
+
+describe('passkey last-step refusal (9561)', () => {
+  const CRED2 = 'C'.repeat(22), KEY2 = 'D'.repeat(40);
+
+  it('an enforced-two-step account with no enrolled authenticator cannot remove its last passkey; a second passkey or an enrolled code frees it; the admin recovery always works', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const adm = admin.user;
+    await tx(async (c) => {
+      await beginAs(c, adm.id);
+      await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL)`);
+      await beginAs(c, u.id);
+      const one = (await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Phone') AS r`, [CRED, KEY])).rows[0].r;
+      // two-step enforced, no authenticator enrolled, one passkey: the removal is refused and leaves no trace
+      await c.query(`INSERT INTO user_totp (user_id, required, set_by) VALUES ($1, true, $2)`, [u.id, adm.id]);
+      await expect(c.query(`SELECT passkey_revoke($1::uuid)`, [one.id])).rejects.toMatchObject({ code: 'P0001' });
+      expect((await c.query(`SELECT count(*)::int AS n FROM auth_passkey WHERE user_id = $1 AND revoked_at IS NULL`, [u.id])).rows[0].n).toBe(1);
+      // a second passkey frees the removal of the first
+      const two = (await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Key') AS r`, [CRED2, KEY2])).rows[0].r;
+      expect((await c.query(`SELECT passkey_revoke($1::uuid) AS r`, [one.id])).rows[0].r).toBe(true);
+      // the last one again refuses, until an authenticator is enrolled
+      await expect(c.query(`SELECT passkey_revoke($1::uuid)`, [two.id])).rejects.toMatchObject({ code: 'P0001' });
+      await c.query(`UPDATE user_totp SET secret_enc = 'enc', enrolled_at = now() WHERE user_id = $1`, [u.id]);
+      expect((await c.query(`SELECT passkey_revoke($1::uuid) AS r`, [two.id])).rows[0].r).toBe(true);
+    });
+    // the admin recovery path never refuses (fresh user in the refused state)
+    const w = await makeUser(db, { assigned: true });
+    await tx(async (c) => {
+      await beginAs(c, admin.user.id);
+      await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL)`);
+      await beginAs(c, w.id);
+      await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Phone')`, [CRED, KEY]);
+      await c.query(`INSERT INTO user_totp (user_id, required, set_by) VALUES ($1, true, $2)`, [w.id, admin.user.id]);
+      await beginAs(c, admin.user.id);
+      expect((await c.query(`SELECT admin_passkey_revoke($1::uuid, 'Lost device, owner asked') AS n`, [w.id])).rows[0].n).toBe(1);
+    });
+  });
+});
+
+describe('passkey policy, grant doors and narrowed RLS (12522 gap repair)', () => {
+  it('the policy is declared in the registry and reads with the safe defaults', async () => {
+    const reg = await db.query(`SELECT owner_door, screen, scopes FROM settings_registry WHERE key = 'security.passkey_policy'`);
+    expect(reg.rows[0]).toMatchObject({ owner_door: 'admin_set_passkey_policy', screen: '/settings/passkeys', scopes: ['global'] });
+    await tx(async (c) => {
+      await beginAs(c, admin.user.id);
+      const st = (await c.query('SELECT passkey_policy_state() AS r')).rows[0].r;
+      expect(st).toMatchObject({
+        discoverable_enabled: true, require_user_verification: true, stepup_signing_seconds: 120,
+        high_assurance_purposes: ['signing'], notify_on_revoke: true, notify_on_clone: true,
+      });
+      expect(Array.isArray(st.audit_trail)).toBe(true);
+    });
+  });
+
+  it('the application role holds no direct grant on the grants table and no wide select policy remains', async () => {
+    const g = await db.query(`SELECT has_table_privilege('pmis_app', 'public.passkey_stepup_grants', 'SELECT') AS sel,
+      has_table_privilege('pmis_app', 'public.passkey_stepup_grants', 'INSERT') AS ins,
+      has_table_privilege('pmis_app', 'public.passkey_stepup_grants', 'UPDATE') AS upd`);
+    expect(g.rows[0]).toEqual({ sel: false, ins: false, upd: false });
+    const pol = await db.query(`SELECT policyname, qual FROM pg_policies WHERE tablename = 'passkey_stepup_grants'`);
+    expect(pol.rows.map((r: { policyname: string }) => r.policyname)).not.toContain('rls_select');
+    expect(pol.rows.map((r: { policyname: string }) => r.policyname)).toContain('rls_definer');
+  });
+
+  it('a grant is minted and consumed once through the doors, and removal ends unused grants', async () => {
+    const u = await makeUser(db, { assigned: true });
+    await tx(async (c) => {
+      await beginAs(c, admin.user.id);
+      await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL)`);
+      await beginAs(c, u.id);
+      await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Phone')`, [CRED, KEY]);
+      const hash = 'd'.repeat(64);
+      const grant = (await c.query(`SELECT passkey_stepup_grant_create('signing', $1, $2, 120) AS r`, [hash, CRED])).rows[0].r;
+      expect(grant.grant_id).toBeTruthy();
+      // wrong context does not consume it; the bound context consumes it exactly once
+      expect((await c.query(`SELECT passkey_stepup_grant_consume($1::uuid, 'signing', $2) AS ok`, [grant.grant_id, 'e'.repeat(64)])).rows[0].ok).toBe(false);
+      expect((await c.query(`SELECT passkey_stepup_grant_consume($1::uuid, 'signing', $2) AS ok`, [grant.grant_id, hash])).rows[0].ok).toBe(true);
+      expect((await c.query(`SELECT passkey_stepup_grant_consume($1::uuid, 'signing', $2) AS ok`, [grant.grant_id, hash])).rows[0].ok).toBe(false);
+      // a second grant dies with the passkey removal cleanup door
+      const grant2 = (await c.query(`SELECT passkey_stepup_grant_create('signing', $1, $2, 120) AS r`, [hash, CRED])).rows[0].r;
+      expect((await c.query(`SELECT passkey_stepup_grants_revoke($1::uuid) AS n`, [u.id])).rows[0].n).toBe(1);
+      expect((await c.query(`SELECT passkey_stepup_grant_consume($1::uuid, 'signing', $2) AS ok`, [grant2.grant_id, hash])).rows[0].ok).toBe(false);
+      // another holder cannot mint for a credential that is not theirs
+      const v = await makeUser(db, { assigned: true });
+      await beginAs(c, v.id);
+      await expect(c.query(`SELECT passkey_stepup_grant_create('signing', $1, $2, 120)`, [hash, CRED])).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+});

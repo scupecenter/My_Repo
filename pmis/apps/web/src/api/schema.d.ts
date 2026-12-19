@@ -19534,6 +19534,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/passkeys/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The passkey policy (trust item 22, migration 12522)
+         * @description The passkey policy (`security.passkey_policy`) for the Passkeys security page: discoverable credentials, the fresh step-up window for high-assurance signing, and the revoke/clone notices. User verification is always required. `is_set` is false and `version` 0 when no policy is stored and the safe defaults apply (discoverable on, 120 seconds, notices on). The last 20 changes travel with the state.
+         */
+        get: operations["getPasskeyPolicy"];
+        /**
+         * Change the passkey policy (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+         * @description A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. The step-up window is 30 to 900 seconds. Saving the policy already in force is 409. User verification stays mandatory and the high-assurance purposes are preserved; neither can be weakened here. Written through the settings engine's one write door, audited `setting_update`.
+         */
+        put: operations["setPasskeyPolicy"];
+        post?: never;
+        /**
+         * Delete the passkey policy setting (admin.settings edit, reason, step-up, If-Match, audited) (trust item 22, migration 12522)
+         * @description Deletes the stored policy through the settings engine's one delete door, audited `setting_delete`; the safe defaults apply again (discoverable on, 120 seconds, notices on) and the answer reports `is_set` false and `version` 0. A reason (3+ characters, query), a step-up and `If-Match` are required. Deleting when nothing is stored is 409.
+         */
+        delete: operations["deletePasskeyPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/passkeys": {
         parameters: {
             query?: never;
@@ -19594,6 +19622,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/passkeys/step-up/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a fresh passkey step-up for high-assurance signing (trust item 22, migration 12522)
+         * @description The caller's own active passkey only. `purpose` (1 to 80 characters) and `context_hash` (the SHA-256 of the signing context, 64 lowercase hex) bind the grant that verify mints. 409 `invalid_transition` when passkeys are off or the account has no active passkey. The answer is the WebAuthn request options (user verification required, discoverable when the passkey policy allows it) echoing `purpose` and `context_hash`; the challenge is single use. Rate limited (429).
+         */
+        post: operations["startPasskeyStepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passkeys/step-up/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a fresh passkey step-up and mint its one-use grant (trust item 22, migration 12522)
+         * @description The `response` is the browser's WebAuthn assertion for the challenge options issued, with the same `purpose` and `context_hash`. Checked: single-use challenge, origin, relying party, user verification, signature, an active passkey of the caller, and a sign counter that moves forward (a revoked or cloned credential is refused and its owner notified per the passkey policy). On success a grant bound to the purpose and context is minted through the definer door, valid for the policy window (`stepup_signing_seconds`) and consumed exactly once by the signing door; the answer carries `grant_id`, `purpose` and `expires_at`, never key material. Rate limited (429).
+         */
+        post: operations["finishPasskeyStepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/passkeys/{id}": {
         parameters: {
             query?: never;
@@ -19606,7 +19674,7 @@ export interface paths {
         post?: never;
         /**
          * Remove one of my passkeys (step-up) (0.15.194)
-         * @description The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Audited `passkey_revoked`.
+         * @description The caller's own passkey only (404 otherwise). The row is kept and marked revoked. Works even when passkeys are off. Every other live session of the account ends and no unused step-up grant survives the removal; the current session, which just proved a step-up, stays. Audited `passkey_revoked`.
          */
         delete: operations["removeMyPasskey"];
         options?: never;
@@ -19625,7 +19693,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke every passkey of one account (System Admin, reason, step-up) (0.15.194)
-         * @description The recovery for a lost device. The authenticator code keeps working. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
+         * @description The recovery for a lost device. The authenticator code keeps working. Every live session of the account ends and no unused step-up grant survives. Audited `passkeys_revoked_by_admin`. Returns how many were revoked.
          */
         post: operations["revokeUserPasskeys"];
         delete?: never;
@@ -59429,6 +59497,45 @@ export interface components {
         };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
+        };
+        /** @description Trust item 22 (migration 12522). The passkey policy (`security.passkey_policy`), declared in the settings registry (9640). */
+        PasskeyPolicy: {
+            /** @description Discoverable (resident) credentials are offered without naming the account first. */
+            discoverable_enabled: boolean;
+            /** @description Always true; user verification cannot be weakened from the screen. */
+            require_user_verification: boolean;
+            /** @description How long a fresh passkey step-up stays valid for one high-assurance signing. */
+            stepup_signing_seconds: number;
+            /** @description Purposes that need the fresh step-up grant; preserved by the policy screen. */
+            high_assurance_purposes: string[];
+            notify_on_revoke: boolean;
+            notify_on_clone: boolean;
+            /** @description False when no policy is stored and the safe defaults apply. */
+            is_set: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value; 0 when nothing is stored. */
+            version: number;
+            can_edit: boolean;
+            audit_trail: {
+                /** Format: date-time */
+                at: string;
+                actor: components["schemas"]["UserRef"] | null;
+                before: {
+                    [key: string]: unknown;
+                } | null;
+                after: {
+                    [key: string]: unknown;
+                } | null;
+                reason: string | null;
+            }[];
+        };
+        PasskeyPolicyInput: components["schemas"]["WithReason"] & {
+            discoverable_enabled: boolean;
+            stepup_signing_seconds: number;
+            notify_on_revoke: boolean;
+            notify_on_clone: boolean;
         };
         PasskeyItem: {
             /** Format: uuid */
@@ -105921,6 +106028,93 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getPasskeyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPasskeyPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The policy now in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePasskeyPolicy: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy now in force (the safe defaults). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     listMyPasskeys: {
         parameters: {
             query?: never;
@@ -105996,6 +106190,78 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startPasskeyStepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: string;
+                    context_hash: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The WebAuthn request options, with purpose and context_hash echoed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    finishPasskeyStepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: string;
+                    context_hash: string;
+                    response: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The minted one-use step-up grant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grant_id: string;
+                        purpose: string;
+                        expires_at: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
