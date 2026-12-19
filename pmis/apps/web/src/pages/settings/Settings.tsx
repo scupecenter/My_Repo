@@ -85,6 +85,7 @@ import { SystemHealth } from './SystemHealth';
 import { SettingsCoverage } from './SettingsCoverage';
 import { ClientErrorSettings } from './ClientErrorSettings';
 import { ApiPerfSettings } from './ApiPerfSettings';
+import { SettingsRegistry } from './SettingsRegistry';
 import { TrainingModeSettings } from './TrainingMode';
 import { AccessExplanationSettings } from './AccessExplanation';
 import { AccessReviewSettings } from './AccessReview';
@@ -613,6 +614,7 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<SettingsCoverage />} />
           <Route path="client-errors" element={<ClientErrorSettings />} />
           <Route path="api-perf" element={<ApiPerfSettings />} />
+          <Route path="registry-readonly" element={<SettingsRegistry />} />
           <Route path="training" element={<TrainingModeSettings />} />
           <Route path="schedules" element={<SchedulesSettings />} />
           <Route path="file-limits" element={<FileLimitsSettings />} />
