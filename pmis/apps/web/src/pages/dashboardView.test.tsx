@@ -9,7 +9,7 @@ vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: str
 beforeEach(() => localStorage.clear());
 const page = () => renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
 
-describe('Dashboard Layout panel (density, the unified panel of 2026-11-27)', () => {
+describe('Dashboard view menu (DB-P1 density)', () => {
   it('switches the whole page to compact, remembers it, and resets', async () => {
     await signIn('pm');
     const u = userEvent.setup();
@@ -17,11 +17,10 @@ describe('Dashboard Layout panel (density, the unified panel of 2026-11-27)', ()
     const root = await screen.findByTestId('page-dashboard');
     expect(root).toHaveAttribute('data-dash-density', 'comfortable');
     await u.click(screen.getByTestId('dash-view'));
-    expect(await screen.findByTestId('dash-view-panel')).toBeInTheDocument();
-    await u.click(screen.getByTestId('display-density-compact'));
+    await u.selectOptions(await screen.findByTestId('dash-view-density'), 'compact');
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-density', 'compact'));
     expect(JSON.parse(localStorage.getItem('dash.prefs')!).density).toBe('compact');
-    await u.click(screen.getByTestId('display-reset'));
+    await u.click(screen.getByTestId('dash-view-reset'));
     await waitFor(() => expect(screen.getByTestId('page-dashboard')).toHaveAttribute('data-dash-density', 'comfortable'));
   });
 });
