@@ -10,6 +10,13 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 ## Remaining families (files, raw controls)
 
 ### Settings screens (120 files, 677 controls)
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings C). Remaining: 245 files, 1096 raw controls.
+
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor, step-up, temporary-password), hidden camera/annotation/multi file pickers and callback-ref pickers, combobox and mention internals (Combobox, CommandPalette, Comments, UnifiedFilter), the DateInput library component itself, tri-state checkboxes (TableKit indeterminate), the uncontrolled multi-value editor (FilterBuilder defaultValue), the TableStandard search hook (data-table-search), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+
+## Remaining files (raw controls)
+
+### Settings screens (103 files, 583 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -30,6 +37,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/Calendar.tsx`: 9
 - `pages/settings/SlaRuleAdmin.tsx`: 9
 - `pages/settings/WeightSets.tsx`: 9
+- `pages/settings/wf/Conditions.tsx`: 11
+- `pages/settings/GuestAccess.tsx`: 10
+- `pages/settings/Calendar.tsx`: 9
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
 - `pages/settings/DailyPlanSettings.tsx`: 8
 - `pages/settings/ExpiryRadar.tsx`: 8
@@ -66,6 +76,8 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/NewDeviceCode.tsx`: 5
 - `pages/settings/NumberSequences.tsx`: 5
 - `pages/settings/TeamScopeMatch.tsx`: 5
+- `pages/settings/SlaRules.tsx`: 5
+- `pages/settings/TaskSourceRules.tsx`: 5
 - `pages/settings/DisplaySettings.tsx`: 4
 - `pages/settings/FieldPwaSettings.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
@@ -74,6 +86,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/RegisterLinksPanel.tsx`: 4
 - `pages/settings/Rules.tsx`: 4
 - `pages/settings/StructurePolicyCard.tsx`: 4
+- `pages/settings/SlaRuleAdmin.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 3
@@ -93,6 +106,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/TrainingMode.tsx`: 3
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
 - `pages/settings/WorkflowStructure.tsx`: 3
+- `pages/settings/PmSchedulesSettings.tsx`: 3
+- `pages/settings/RegisterLinksPanel.tsx`: 3
+- `pages/settings/StaffVisibility.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
 - `pages/settings/DashDefaultFilterSettings.tsx`: 2
@@ -109,6 +125,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/SecurityLocks.tsx`: 2
 - `pages/settings/SlaTasksPanel.tsx`: 2
 - `pages/settings/TabActivities.tsx`: 2
+- `pages/settings/OutboundSettings.tsx`: 2
+- `pages/settings/WarrantyDefaultMonths.tsx`: 2
+- `pages/settings/WeightSets.tsx`: 2
 - `pages/settings/wf/Dialogs.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
@@ -128,6 +147,13 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/SnapshotSchedule.tsx`: 1
 - `pages/settings/StructureByTemplate.tsx`: 1
 - `pages/settings/ViewLog.tsx`: 1
+- `pages/settings/RecycleBin.tsx`: 1
+- `pages/settings/RegisterColumns.tsx`: 1
+- `pages/settings/SiteMerge.tsx`: 1
+- `pages/settings/SlaTasksPanel.tsx`: 1
+- `pages/settings/SnapshotSchedule.tsx`: 1
+- `pages/settings/StructurePolicyCard.tsx`: 1
+- `pages/settings/WorkflowStructure.tsx`: 1
 - `pages/settings/studio/OldVersions.tsx`: 1
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1

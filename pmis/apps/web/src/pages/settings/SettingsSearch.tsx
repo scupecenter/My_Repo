@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./settingsTabs";
+import { SETTINGS_TABS } from "./Settings";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -53,6 +55,7 @@ export function SettingsSearch() {
         value={q}
         onChange={(e) => { setQ(e.target.value); setActive(0); }}
         onKeyDown={(e) => {
+      <PlainInput type="search" code="settings-search-input" value={q} onChange={(nv) => { setQ(nv); setActive(0); }} extra={{ id: "settings-search-input", className: "input w-full", placeholder: t("settingsSearch.placeholder"), title: t("settingsSearch.hint"), testid: "settings-search-input", onKeyDown: (e) => {
           if (e.key === "Escape") setQ("");
           else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
@@ -60,6 +63,7 @@ export function SettingsSearch() {
         }}
       />
       <kbd aria-hidden className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 rounded border border-line bg-card2 px-1.5 text-xs text-mute" data-testid="settings-search-kbd">/</kbd>
+        } }} />
       {q.trim() !== "" && (
         <ul id="settings-search-results" className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto border border-line p-1 text-sm shadow-lg" role="listbox" data-testid="settings-search-results">
           {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}

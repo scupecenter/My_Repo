@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
@@ -98,13 +99,11 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
                   {errs[`/scopes/${i}/scope`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/scopes/${i}/scope`]}`)}</p>}
                 </td>
                 <td className="p-2 text-center">
-                  <input type="checkbox" data-testid={`tsm-exempt-${s.scope}`} aria-label={`${s.scope}: ${t('scopeMatch.exempt')}`} checked={s.exempt} disabled={!editable}
-                    onChange={(e) => setDraft({ ...cur, scopes: cur.scopes.map((x) => (x.scope === s.scope ? { ...x, exempt: e.target.checked } : x)) })} />
+                  <PlainInput type="yes_no" code="field" value={(s.exempt) ? 'true' : ''} onChange={(nv) => setDraft({ ...cur, scopes: cur.scopes.map((x) => (x.scope === s.scope ? { ...x, exempt: (nv === 'true') } : x)) })} disabled={!editable} extra={{ testid: `tsm-exempt-${s.scope}`, 'aria-label': `${s.scope}: ${t('scopeMatch.exempt')}` }} />
                 </td>
                 {GROUPS.map((g) => (
                   <td key={g} className="p-2 text-center">
-                    <input type="checkbox" data-testid={`tsm-group-${s.scope}-${g}`} disabled={!editable} aria-label={t('scopeMatch.group_cell', { group: g, scope: s.scope })}
-                      checked={s.allowed_groups.includes(g)} onChange={(e) => toggleGroup(s.scope, g, e.target.checked)} />
+                    <PlainInput type="yes_no" code="field" value={(s.allowed_groups.includes(g)) ? 'true' : ''} onChange={(nv) => toggleGroup(s.scope, g, (nv === 'true'))} disabled={!editable} extra={{ testid: `tsm-group-${s.scope}-${g}`, 'aria-label': t('scopeMatch.group_cell', { group: g, scope: s.scope }) }} />
                   </td>
                 ))}
                 {cols.map((code) => {
@@ -112,9 +111,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
                   const viaGroup = !!viaGroupName;
                   return (
                     <td key={code} className="p-2 text-center">
-                      <input type="checkbox" data-testid={`tsm-cell-${s.scope}-${code}`} disabled={!editable || viaGroup} aria-label={t('scopeMatch.cell', { specialization: label(code), scope: s.scope })}
-                        title={viaGroup ? t('scopeMatch.via_group', { group: viaGroupName }) : undefined}
-                        checked={viaGroup || s.allowed.includes(code)} onChange={(e) => toggle(s.scope, code, e.target.checked)} />
+                      <PlainInput type="yes_no" code="field" value={(viaGroup || s.allowed.includes(code)) ? 'true' : ''} onChange={(nv) => toggle(s.scope, code, (nv === 'true'))} disabled={!editable || viaGroup} extra={{ testid: `tsm-cell-${s.scope}-${code}`, 'aria-label': t('scopeMatch.cell', { specialization: label(code), scope: s.scope }), title: viaGroup ? t('scopeMatch.via_group', { group: viaGroupName }) : undefined }} />
                     </td>
                   );
                 })}
@@ -128,10 +125,10 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
         <>
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm font-semibold">{t('scopeMatch.new_specialization')}
-              <input className="input mt-1 font-normal" data-testid="tsm-new-spec" maxLength={60} value={newSpec} onChange={(e) => setNewSpec(e.target.value)} /></label>
+              <PlainInput type="text" code="tsm-new-spec" value={newSpec} onChange={(nv) => setNewSpec(nv)} extra={{ className: "input mt-1 font-normal", testid: "tsm-new-spec", maxLength: 60 }} /></label>
             <button type="button" className="btn" data-testid="tsm-add-spec" onClick={addSpec}><Plus size={14} />{t('scopeMatch.add_specialization')}</button>
             <label className="text-sm font-semibold">{t('scopeMatch.new_scope')}
-              <input className="input mt-1 font-normal" data-testid="tsm-new-scope" maxLength={60} value={newScope} onChange={(e) => setNewScope(e.target.value)} /></label>
+              <PlainInput type="text" code="tsm-new-scope" value={newScope} onChange={(nv) => setNewScope(nv)} extra={{ className: "input mt-1 font-normal", testid: "tsm-new-scope", maxLength: 60 }} /></label>
             <button type="button" className="btn" data-testid="tsm-add-scope" onClick={addScope}><Plus size={14} />{t('scopeMatch.add_scope')}</button>
           </div>
           <p className="text-xs text-mute">{t('scopeMatch.step_up_note')}</p>

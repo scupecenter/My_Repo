@@ -3,6 +3,16 @@ import { useProgressRag, useSetProgressRag } from "@/api/dashboardSettings";
 import { QueryFallback } from "@/components/States";
 import { Switch } from '@/components/ui';
 import { RagRowInputs, RagSaveBar, ragNum, useRagDraft } from "./RagSettingsShell";
+import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { PlainInput } from '@/components/fieldTypeLibrary';
+
+interface Row {
+  enabled: boolean;
+  green: string;
+  amber: string;
+}
+type Draft = Record<string, Row>;
 
 /**
  * Settings, Dashboard, colours of the progress figures (contract 0.15.432, settings review gap 5): green and amber for the SPI, the progress against plan (points) and the
@@ -50,6 +60,31 @@ export function ProgressRag() {
             <li key={i.code} className="flex flex-wrap items-center gap-3" data-testid={`progress-rag-row-${i.code}`}>
               <Switch label={label(i)} checked={r.enabled} aria-label={`${t("progressRag.enabled")}: ${label(i)}`} data-testid={`progress-rag-on-${i.code}`} onChange={(e) => patch(i.code, { enabled: e.target.checked })} />
               <RagRowInputs prefix="progress-rag" i18nPrefix="progressRag" item={i} row={r} err={err} patch={patch} />
+              <label className="flex min-w-60 items-center gap-2 text-sm">
+                <PlainInput type="yes_no" code="field" value={(r.enabled) ? 'true' : ''} onChange={(nv) => patch(i.code, { enabled: (nv === 'true') })} extra={{ 'aria-label': `${t("progressRag.enabled")}: ${label(i)}`, testid: `progress-rag-on-${i.code}` }} />
+                {label(i)}
+              </label>
+              <label className="text-sm">
+                {t("progressRag.green")}
+                <PlainInput type="text" code="field" value={r.green} onChange={(nv) => patch(i.code, { green: nv })} extra={{ className: "input ms-1 w-24", inputMode: "decimal", testid: `progress-rag-green-${i.code}` }} />
+              </label>
+              <label className="text-sm">
+                {t("progressRag.amber")}
+                <PlainInput type="text" code="field" value={r.amber} onChange={(nv) => patch(i.code, { amber: nv })} extra={{ className: "input ms-1 w-24", inputMode: "decimal", testid: `progress-rag-amber-${i.code}` }} />
+              </label>
+              <button
+                type="button"
+                className="btn"
+                data-testid={`progress-rag-suggest-${i.code}`}
+                onClick={() => patch(i.code, { green: String(i.default_green), amber: String(i.default_amber) })}
+              >
+                {t("progressRag.suggest", { green: i.default_green, amber: i.default_amber })}
+              </button>
+              {err && (
+                <span className="text-xs text-lateInk" role="alert" data-testid={`progress-rag-error-${i.code}`}>
+                  {err}
+                </span>
+              )}
             </li>
           );
         })}

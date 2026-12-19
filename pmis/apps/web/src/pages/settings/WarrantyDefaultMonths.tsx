@@ -11,6 +11,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Registers, Contractors: the default warranty months by contractor and scope (contract 0.15.1366, GR-4, decision 4). The scope is a scope flag of Settings > Workflow;
@@ -93,6 +94,7 @@ export function WarrantyDefaultMonths() {
             value={Number.isFinite(r.months) ? r.months : ""}
             onChange={(e) => patch(i, { months: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
           />
+          <PlainInput type="number" code="field" value={String((Number.isFinite(r.months) ? r.months : "") ?? '')} onChange={(nv) => patch(i, { months: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 240, className: "input w-24", title: t("warrantyMonths.months_hint"), 'aria-label': t("warrantyMonths.months"), 'aria-invalid': bad(r, i) || undefined, testid: `wdm-months-${i}` }} />
           <button
             type="button"
             className="btn btn-ghost"

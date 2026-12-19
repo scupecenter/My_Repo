@@ -4,6 +4,7 @@ import { useSetTabActivities, useTabActivities } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const toList = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
 
@@ -42,11 +43,11 @@ export function TabActivities() {
       <p className="mono text-xs text-mute" data-testid="tab-activities-version">{t("scopeMatch.version", { version: s.version })}</p>
       <label className="block text-sm">
         {t("tabActivities.cw")}
-        <input className="input mt-1 w-64" data-testid="tab-activities-cw" value={curCw} onChange={(e) => setCw(e.target.value)} />
+        <PlainInput type="text" code="tab-activities-cw" value={curCw} onChange={(nv) => setCw(nv)} extra={{ className: "input mt-1 w-64", testid: "tab-activities-cw" }} />
       </label>
       <label className="block text-sm">
         {t("tabActivities.te")}
-        <input className="input mt-1 w-64" data-testid="tab-activities-te" value={curTe} onChange={(e) => setTe(e.target.value)} />
+        <PlainInput type="text" code="tab-activities-te" value={curTe} onChange={(nv) => setTe(nv)} extra={{ className: "input mt-1 w-64", testid: "tab-activities-te" }} />
       </label>
       <button className="btn btn-accent" data-testid="tab-activities-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}

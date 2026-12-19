@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
@@ -42,10 +43,14 @@ export function RegisterRulesPanel() {
             const label = (ar && s.label_ar) || s.label_en;
             return s.type === 'boolean' ? (
               <Switch key={s.key} label={label} data-testid={`regrule-${r.register_key}-${s.key}`} checked={cur === true} onChange={() => setChg({ r, spec: s, value: cur !== true })} />
+              <label key={s.key} className="flex items-center gap-2 text-sm">
+                <PlainInput type="yes_no" code="field" value={(cur === true) ? 'true' : ''} onChange={() => setChg({ r, spec: s, value: cur !== true })} extra={{ role: "switch", testid: `regrule-${r.register_key}-${s.key}` }} />
+                {label}
+              </label>
             ) : (
               <div key={s.key} className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{label}</span>
-                <input className="input w-28" data-testid={`regrule-${r.register_key}-${s.key}`} aria-label={label} value={text[`${r.register_key}.${s.key}`] ?? String(cur ?? '')} onChange={(e) => setText({ ...text, [`${r.register_key}.${s.key}`]: e.target.value })} />
+                <PlainInput type="text" code="field" value={text[`${r.register_key}.${s.key}`] ?? String(cur ?? '')} onChange={(nv) => setText({ ...text, [`${r.register_key}.${s.key}`]: nv })} extra={{ className: "input w-28", testid: `regrule-${r.register_key}-${s.key}`, 'aria-label': label }} />
                 <button type="button" className="btn" data-testid={`regrule-save-${r.register_key}-${s.key}`} disabled={!(text[`${r.register_key}.${s.key}`] ?? '').trim() || text[`${r.register_key}.${s.key}`] === String(cur ?? '')}
                   onClick={() => setChg({ r, spec: s, value: (text[`${r.register_key}.${s.key}`] ?? '').trim() })}>{t('common.save')}</button>
               </div>

@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Security, Passkeys (migration 0294, contract 0.15.194). Off by default. When on, an account that already has two-step verification may add a passkey and
@@ -35,6 +36,8 @@ export function Passkeys() {
       </div>
       <label aria-label={t('passkeys.enable')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="passkeys-enabled" checked={v} disabled={!cur.can_edit} onChange={(e) => setDraft(e.target.checked)} />
+      <label className="flex items-start gap-2 text-sm">
+        <PlainInput type="yes_no" code="passkeys-enabled" value={(v) ? 'true' : ''} onChange={(nv) => setDraft((nv === 'true'))} disabled={!cur.can_edit} extra={{ className: "mt-1", testid: "passkeys-enabled" }} />
         <span><span className="font-semibold">{t('passkeys.enable')}</span><span className="block text-xs text-mute">{t('passkeys.enable_note')}</span></span>
       </label>
       {!cur.ready && <p className="text-sm text-lateInk" data-testid="passkeys-not-ready">{t('passkeys.not_ready')}</p>}

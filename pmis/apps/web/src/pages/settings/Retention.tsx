@@ -9,6 +9,7 @@ import { fieldErrors } from '@/lib/fields';
 import { isReduction, RETENTION_MIN, retentionErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export function Retention() {
   const { t } = useTranslation();
@@ -29,9 +30,9 @@ export function Retention() {
     <section className="card space-y-3 p-4" data-testid="page-retention">
       <h2 className="font-bold">{t('ret.title')}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-sm font-semibold">{t('ret.system')}<input type="number" className="input mt-1 font-normal" data-testid="ret-system" value={v.sys} onChange={(e) => setF({ ...v, sys: e.target.value })} />
+        <label className="text-sm font-semibold">{t('ret.system')}<PlainInput type="number" code="ret-system" value={String((v.sys) ?? '')} onChange={(nv) => setF({ ...v, sys: nv })} extra={{ className: "input mt-1 font-normal", testid: "ret-system" }} />
           <span className="text-xs font-normal text-mute" data-testid="ret-system-min">{t('ret.minimum', { min: RETENTION_MIN.system_log_days })}</span><FieldErr errs={errs} path="/system_log_days" /></label>
-        <label className="text-sm font-semibold">{t('ret.security')}<input type="number" className="input mt-1 font-normal" data-testid="ret-security" value={v.sec} onChange={(e) => setF({ ...v, sec: e.target.value })} />
+        <label className="text-sm font-semibold">{t('ret.security')}<PlainInput type="number" code="ret-security" value={String((v.sec) ?? '')} onChange={(nv) => setF({ ...v, sec: nv })} extra={{ className: "input mt-1 font-normal", testid: "ret-security" }} />
           <span className="text-xs font-normal text-mute" data-testid="ret-security-min">{t('ret.minimum', { min: RETENTION_MIN.security_log_days })}</span><FieldErr errs={errs} path="/security_log_days" /></label>
         <label className="text-sm font-semibold">{t('ret.audit')}<input type="number" className="input mt-1 font-normal" data-testid="ret-audit" value={v.aud} onChange={(e) => setF({ ...v, aud: e.target.value })} />
           <span className="text-xs font-normal text-mute" data-testid="ret-audit-min">{t('ret.minimum', { min: RETENTION_MIN.audit_log_days })}</span><FieldErr errs={errs} path="/audit_log_days" /><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></label>
