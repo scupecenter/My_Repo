@@ -15,7 +15,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
-import { LoadingSkeleton } from '@/components/States';
+import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -538,6 +538,15 @@ function Demand() {
   const { t } = useTranslation();
   const [days, setDays] = useState(90);
   const q = useWhDemand(days);
+  type DemandRow = NonNullable<typeof q.data>['items'][number];
+  const num = (v: number) => <span className="block text-end">{v}</span>;
+  const demandCols: StdCol<DemandRow>[] = [
+    { id: 'unit', label: t('wh.demand_unit'), w: 170, pinned: true, text: (g) => g.need_unit, cell: (g) => <span>{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</span> },
+    { id: 'item', label: t('wh.demand_item'), w: 260, multi: true, text: (g) => (g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group), cell: (g) => (g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group) },
+    { id: 'needed', label: t('wh.demand_needed'), w: 100, text: (g) => String(g.needed), cell: (g) => <span className="block text-end font-semibold">{g.needed}</span> },
+    { id: 'short', label: t('wh.demand_short'), w: 100, text: (g) => String(g.short), cell: (g) => <span className={`block text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</span> },
+    { id: 'sites', label: t('wh.demand_sites_col'), w: 100, text: (g) => String(g.sites), cell: (g) => num(g.sites) },
+  ];
   return (
     <div className="space-y-3" data-testid="wh-demand">
       <div className="flex flex-wrap items-center gap-2">
@@ -551,21 +560,8 @@ function Demand() {
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
-          <table className="w-full text-sm" data-testid="wh-demand-table">
-            <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
-            <tbody>
-              {q.data!.items.map((g) => (
-                <tr key={`${g.need_unit}|${g.need_group}`} className="border-b border-line" data-testid={`wh-demand-${g.need_group}`}>
-                  <td className="py-1">{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</td>
-                  <td>{g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group}</td>
-                  <td className="text-end font-semibold">{g.needed}</td>
-                  <td className={`text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</td>
-                  <td className="text-end">{g.sites}</td>
-                </tr>
-              ))}
-              {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
-            </tbody>
-          </table>
+          <StandardTable<DemandRow> screen="wh-demand" export={false} testid="wh-demand-table" ariaLabel={t('wh.tab_demand')} cols={demandCols} rows={q.data!.items} rowId={(g) => `${g.need_unit}|${g.need_group}`} rowTestId={(g) => `wh-demand-${g.need_group}`}
+            noun="items" empty={t('wh.demand_empty')} emptyState={<EmptyState title={t('wh.demand_empty')} testid="wh-demand-empty" />} exportName="material-demand" />
         </>
       )}
     </div>
