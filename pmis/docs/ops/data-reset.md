@@ -658,6 +658,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 | report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
+| link_repoint_log | KEEP | log of link re-points (evidence) |
 
 ### MIXED
 
@@ -975,3 +976,7 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
+
+## Merged-link re-pointing log (1662)
+
+`link_repoint_log` (migration 1254) is a log table: KEEP, like `mail_outbox`. It is listed in the plan of `data_reset_plan` as KEEP and granted to the reset role (needed for the share lock). The runtime role has no grant on it; it is written and read only by the `admin_link_repoint_*` definer functions.
