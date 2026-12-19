@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useAbsenceAssignWarnings } from '@/api/availability';
+import { useAbsenceAssignWarnings } from '@/lib/availability';
 
 /** TRG-PROP-5 (0.15.4120): the advisory absence warning of a proposed assignment (task, daily plan row, booking). Never blocks; quiet when the switch is off or the absence may not be read. */
 export function AbsenceAssignWarning({ userId, from, to, testid }: { userId: string | null | undefined; from?: string | null; to?: string | null; testid: string }) {

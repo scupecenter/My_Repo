@@ -1,9 +1,9 @@
 apps/api/src/assignments/assignments.service.ts
 apps/api/src/auth/auth.service.ts
 apps/api/src/auth/password-reset.service.ts
-apps/api/src/auth/totp.ts
 apps/api/src/calendar/calendar.service.ts
 apps/api/src/common/problem.ts
+apps/api/src/common/totp.ts
 apps/api/src/config/config.ts
 apps/api/src/contractors/company-onboarding.service.ts
 apps/api/src/daily-plan/daily-plan.service.ts

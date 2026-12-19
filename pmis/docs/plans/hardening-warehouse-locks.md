@@ -1,6 +1,6 @@
 # Hardening layer 1a: Warehouse on the register locks (0103)
 
-Status: built in this PR (migration 0565, contract 0.15.408).
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
 
 Common rules for every layer 1 item: additive migrations only; hide, never delete; no permission widening; nothing public; EN and AR; settings for the feature; links and relations; connections checked and stated in the PR body (other registers, Settings, hub D55, gear and quick access, rights, templates); one push per PR; contract history bullet after the 0.15.204 line, no edit of the version line; Arabic changelog entry in the PR body, not in CHANGELOG.md. Source: hardening inventory of 2026-11-27, section 2 gaps 2 and 5, matrix rows 3, 7, 11, 12 (Warehouse and Daily Plan sit outside the register framework hardening).
 
@@ -28,6 +28,10 @@ Choices relayed 2026-11-27 (21:49): option A, a new lock model `entity_locks` an
 - API: `GET /entity-locks`, `POST` and `DELETE` on `/entity-locks/{kind}/{id}` and `/entity-locks/columns/{kind}/{field}`; step-up required.
 - Web: lock and unlock on each item (Warehouse > Items), a column-lock panel (every item column and every custom column), badge, EN and AR keys, mocks, tests.
 - Rights: items need administer on `warehouse_items` in all regions; movements need administer on the Warehouse register in the movement's region; column locks need all regions.
-- Data reset: both tables are KEEP (no foreign keys; the screen ignores a lock whose target is gone). Patched in place in `data_reset_plan()` plus `pmis_reset_owner` grants.
+- Data reset: both tables are KEEP (no foreign keys; the screen ignores a lock whose target is gone). Patched in place in `data_reset_plan()` plus `sham_reset_owner` grants.
 - Connections checked: Warehouse register (0103 record locks on movement records stay in force), item master and its custom columns (0159), Settings (lock screen shows the Warehouse targets), data reset, audit log, templates (a locked column also blocks a template import that sets it, because import uses the same writers), links and relations (no new link; hide keeps as-built links and movement lines).
 - Not covered on purpose: unchanged-value resend for a locked column (refused if the key is sent; the form sends only changes); Daily Plan targets are used from migration 0566 (layer 1b, same tables).
+
+## Done (verified 2026-12-09)
+
+migration 0565_entity_locks + mirror db/sql/564_entity_locks.sql; ent_lock_require/check/set and ent_column_lock_set; warehouse_item_hide audit (delete replaced by hide); /entity-locks routes in contract; web lock UI references; layer-1b migration 0566_daily_plan_locks also on main
