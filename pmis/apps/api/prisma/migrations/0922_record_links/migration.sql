@@ -27,9 +27,10 @@ CREATE TABLE link_types (
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
 -- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
--- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
 -- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
@@ -61,6 +62,7 @@ CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WI
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- grant-gate: trigger-only sync; runs from the z_record_links_sync / z_record_links_gone triggers on register_records and register_links, never called by the API directly. Rebuilds the derived register_field links of the touched rows only.
   DELETE FROM public.record_links l
    WHERE l.link_type = 'register_field'
      AND (p_entity IS NULL OR l.from_id = p_entity)
