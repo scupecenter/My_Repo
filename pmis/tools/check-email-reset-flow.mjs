@@ -242,7 +242,7 @@ async function awaitResetToken(baselineUid) {
       if (Date.now() > deadline) {
         throw new Error(
           `no reset mail arrived within ${Math.round(MAIL_TIMEOUT_MS / 1000)}s. The worker sends once a minute; if nothing ` +
-            'ever arrives, check that the server has SMTP_HOST set (without it the outbox only records mails as logged).',
+            'ever arrives, check that SMTP is entered, tested and enabled in Settings (without it the outbox only records mails as logged; no server-environment variable is needed or read).',
         );
       }
       await new Promise((r) => setTimeout(r, 5_000));
