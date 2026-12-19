@@ -32,9 +32,9 @@ export function KanbanWip() {
   const name = (c: (typeof cur.columns)[number]) => (i18n.language === 'ar' && c.name_ar) || t(`stage.${c.code}`, { defaultValue: c.name_en });
   type Col = (typeof cur.columns)[number];
   const cols: StdCol<Col>[] = [
-    { id: 'column', label: t('board.wip_column'), w: 260, pinned: true, card: 'title', text: (c) => `${name(c)} ${c.code}`,
+    { id: 'column', label: t('board.wip_column'), w: 260, pinned: true, text: (c) => `${name(c)} ${c.code}`,
       cell: (c) => <><label htmlFor={`wip-${c.code}`}>{name(c)}</label> <span className="mono text-xs text-mute" dir="ltr">{c.code}</span></> },
-    { id: 'limit', label: t('board.wip_limit_label'), w: 140, card: 'line', edit: true, text: (c) => values[c.code] ?? '',
+    { id: 'limit', label: t('board.wip_limit_label'), w: 140, edit: true, text: (c) => values[c.code] ?? '',
       cell: (c) => (
         <input id={`wip-${c.code}`} className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid={`wip-${c.code}`}
           placeholder={t('board.wip_none')} value={values[c.code] ?? ''} disabled={!cur.can_edit} aria-invalid={bad(values[c.code] ?? '')}
@@ -50,7 +50,7 @@ export function KanbanWip() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="wip-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button className="btn btn-accent" data-testid="wip-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="wip-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, limits: next, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

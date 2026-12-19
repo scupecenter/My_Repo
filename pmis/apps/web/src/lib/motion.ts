@@ -1,6 +1,6 @@
 /** The motion preference of this browser (item 2): `auto` follows the operating system, `reduced` turns every transition and animation off. */
 export type MotionPref = 'auto' | 'reduced';
-export const MOTION_KEY = 'pmis.motion';
+export const MOTION_KEY = 'sham.motion';
 
 export function currentMotion(): MotionPref {
   return localStorage.getItem(MOTION_KEY) === 'reduced' ? 'reduced' : 'auto';
