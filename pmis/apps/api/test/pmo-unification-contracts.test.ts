@@ -50,8 +50,9 @@ const register = (userId: string, perspective: string, project: string | null, s
     return r.rows[0].r as { rows: { contract_ref: string }[]; total: number; totals: { contract_value: string } };
   });
 
+// Direct source: no plan item and no formal request are invented.
 const fullLinkage = (project: string, procurement: string) => [
-  project, `PLAN-${TAG}`, `REQ-${TAG}`, memberA, "2027-01-31", procurement,
+  "direct", project, null, null, memberA, "2027-01-31", procurement,
   `INV-${TAG}`, `SIG-${TAG}`, `SUP-${TAG}`,
 ];
 
@@ -84,9 +85,9 @@ beforeAll(async () => {
   const mkContract = async (ref: string, site: string, project: string, procurement: string, value: number) => {
     await db.query(
       `INSERT INTO pmo_contracts (contract_ref, title_en, site_id, contract_value, start_date,
-         project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date,
+         linkage_source, project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date,
          procurement_ref, invoice_ref, signature_ref, supplier_ref)
-       VALUES ($1, $1, $2, $3, '2026-01-01', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       VALUES ($1, $1, $2, $3, '2026-01-01', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [ref, site, value, ...fullLinkage(project, procurement)],
     );
   };
@@ -147,11 +148,24 @@ describe("PMO unification contracts (12623)", () => {
       [`CON-P-${TAG}`, projectA],
     )).rejects.toMatchObject({ code: "23514" });
     await expect(db.query(
-      `INSERT INTO pmo_contracts (contract_ref, title_en, project_ref, plan_item_ref, pmo_request_ref,
+      `INSERT INTO pmo_contracts (contract_ref, title_en, linkage_source, project_ref, plan_item_ref, pmo_request_ref,
          responsible_ref, due_date, procurement_ref, invoice_ref, signature_ref, supplier_ref)
-       VALUES ($1, 'fake', gen_random_uuid(), 'P', 'R', $2, '2027-01-31', $3, 'I', 'S', 'SUP')`,
+       VALUES ($1, 'fake', 'direct', gen_random_uuid(), NULL, NULL, $2, '2027-01-31', $3, 'I', 'S', 'SUP')`,
       [`CON-F-${TAG}`, memberA, procurementA],
     )).rejects.toMatchObject({ code: "23503" });
+// direct with an invented formal request, and a fake plan item, are refused
+    await expect(db.query(
+      `INSERT INTO pmo_contracts (contract_ref, title_en, linkage_source, project_ref, plan_item_ref, pmo_request_ref,
+         responsible_ref, due_date, procurement_ref, invoice_ref, signature_ref, supplier_ref)
+       VALUES ($1, 'direct-fake', 'direct', $2, NULL, gen_random_uuid(), $3, '2027-01-31', $4, 'I', 'S', 'SUP')`,
+      [`CON-D-${TAG}`, projectA, memberA, procurementA],
+    )).rejects.toMatchObject({ code: "23514" });
+    await expect(db.query(
+      `INSERT INTO pmo_contracts (contract_ref, title_en, linkage_source, project_ref, plan_item_ref, pmo_request_ref,
+         responsible_ref, due_date, procurement_ref, invoice_ref, signature_ref, supplier_ref)
+       VALUES ($1, 'plan-fake', 'plan', $2, gen_random_uuid(), NULL, $3, '2027-01-31', $4, 'I', 'S', 'SUP')`,
+      [`CON-PL-${TAG}`, projectA, memberA, procurementA],
+    )).rejects.toThrow();
     await db.query(`INSERT INTO pmo_contracts (contract_ref, title_en) VALUES ($1, 'legacy')`, [`CON-L-${TAG}`]);
     const legacy = await register(memberA, "project", projectA, `CON-L-${TAG}`);
     expect(legacy.total).toBe(0); // unlinked legacy stays central-only

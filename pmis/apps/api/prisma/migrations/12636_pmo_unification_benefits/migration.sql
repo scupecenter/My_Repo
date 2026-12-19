@@ -17,24 +17,26 @@ DO $$ BEGIN
 END $$;
 
 UPDATE register_definitions
-SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true,"mandatory_linkage":["project_ref","plan_item_ref","pmo_request_ref","responsible_user","due_date"]}}'::jsonb
+SET rules = rules || '{"owner_unit":"PMO","pmo_unification":{"decision":397,"one_register":true,"two_perspectives":true,"project_filtered_view":true,"linkage_source":["direct","plan","pmo_request"],"mandatory_linkage":["linkage_source","project_ref","responsible_user","due_date"]}}'::jsonb
 WHERE register_key IN ('benefits_realization','benefit_reviews');
 
 -- required=true, in_list=true; a prior wrong row is corrected, never silently kept (no DO NOTHING).
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('benefits_realization', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, true, 'PMO unification', 901, NULL),
-  ('benefits_realization', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, true, 'PMO unification', 902, NULL),
-  ('benefits_realization', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, true, 'PMO unification', 903, NULL),
+  ('benefits_realization', 'linkage_source', 'Linkage Source', 'مصدر الربط', 'text', true, false, false, NULL, true, 'PMO unification', 900, NULL),
+  ('benefits_realization', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', false, false, false, NULL, true, 'PMO unification', 902, NULL),
+  ('benefits_realization', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', false, false, false, NULL, true, 'PMO unification', 903, NULL),
   ('benefits_realization', 'responsible_user', 'Responsible', 'المسؤول', 'user', true, false, false, NULL, true, 'PMO unification', 904, NULL),
   ('benefits_realization', 'due_date', 'Due Date', 'المهلة', 'date', true, false, false, NULL, true, 'PMO unification', 905, NULL),
   ('benefit_reviews', 'project_ref', 'Project', 'المشروع', 'text', true, false, false, NULL, true, 'PMO unification', 901, NULL),
-  ('benefit_reviews', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', true, false, false, NULL, true, 'PMO unification', 902, NULL),
-  ('benefit_reviews', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', true, false, false, NULL, true, 'PMO unification', 903, NULL),
+  ('benefit_reviews', 'linkage_source', 'Linkage Source', 'مصدر الربط', 'text', true, false, false, NULL, true, 'PMO unification', 900, NULL),
+  ('benefit_reviews', 'plan_item_ref', 'Plan Item', 'بند الخطة', 'text', false, false, false, NULL, true, 'PMO unification', 902, NULL),
+  ('benefit_reviews', 'pmo_request_ref', 'Unified PMO Request', 'الطلب الموحد', 'text', false, false, false, NULL, true, 'PMO unification', 903, NULL),
   ('benefit_reviews', 'responsible_user', 'Responsible', 'المسؤول', 'user', true, false, false, NULL, true, 'PMO unification', 904, NULL),
   ('benefit_reviews', 'due_date', 'Due Date', 'المهلة', 'date', true, false, false, NULL, true, 'PMO unification', 905, NULL)
 ON CONFLICT (register_key, code) DO UPDATE SET
   label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar, field_type = EXCLUDED.field_type,
-  required = true, in_list = true, section = EXCLUDED.section, sort_order = EXCLUDED.sort_order,
+  required = EXCLUDED.required, in_list = true, section = EXCLUDED.section, sort_order = EXCLUDED.sort_order,
   is_active = true;
 
 -- Database guard: leaving entry (submit/review/approve) without the full linkage is refused on every
@@ -42,11 +44,11 @@ ON CONFLICT (register_key, code) DO UPDATE SET
 -- carries a uuid. Entry drafts stay editable so a record can be completed before submission.
 CREATE OR REPLACE FUNCTION public.pmo_benefits_linkage_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE code text; v text;
+DECLARE code text; v text; src text; proj uuid; ok boolean;
 BEGIN
   IF NEW.register_key NOT IN ('benefits_realization','benefit_reviews') THEN RETURN NEW; END IF;
   IF NEW.state IN ('entry','voided') THEN RETURN NEW; END IF;
-  FOREACH code IN ARRAY ARRAY['project_ref','plan_item_ref','pmo_request_ref','responsible_user','due_date'] LOOP
+  FOREACH code IN ARRAY ARRAY['linkage_source','project_ref','responsible_user','due_date'] LOOP
     v := btrim(coalesce(NEW.data ->> code, ''));
     IF v = '' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -54,6 +56,55 @@ BEGIN
           'Mandatory PMO linkage: ' || code || ' is required before the record leaves entry.'))));
     END IF;
   END LOOP;
+  -- Conditional linkage by the REAL source (decision 429), never a text reference:
+  -- direct = no plan item and no formal request may be invented; plan = a real plan
+  -- row of this same project; pmo_request = a real unified request AND its plan
+  -- item, both of this same project. Fail closed while a source table is absent.
+  src := btrim(coalesce(NEW.data ->> 'linkage_source',''));
+  IF src NOT IN ('direct','plan','pmo_request') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/data/linkage_source', 'invalid', 'Linkage source is direct, plan or pmo_request.'))));
+  END IF;
+  SELECT s.project_id INTO proj FROM public.sites s WHERE s.id = NEW.site_id;
+  IF proj IS NULL OR btrim(coalesce(NEW.data ->> 'project_ref','')) <> proj::text THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/data/project_ref', 'invalid', 'Project must be the real project of this record site.'))));
+  END IF;
+  IF src = 'direct' THEN
+    IF btrim(coalesce(NEW.data ->> 'plan_item_ref','')) <> '' OR btrim(coalesce(NEW.data ->> 'pmo_request_ref','')) <> '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/linkage_source', 'invalid', 'A direct record carries no plan item and no formal request.'))));
+    END IF;
+  ELSIF src = 'plan' THEN
+    IF btrim(coalesce(NEW.data ->> 'pmo_request_ref','')) <> '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/pmo_request_ref', 'invalid', 'A plan-linked record carries no formal request.'))));
+    END IF;
+    ok := false;
+    IF to_regclass('public.daily_plan_rows') IS NOT NULL
+       AND btrim(coalesce(NEW.data ->> 'plan_item_ref','')) ~ '^[0-9a-fA-F-]{36}$' THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.daily_plan_rows r WHERE r.id = $1::uuid AND r.project_id = $2)'
+        INTO ok USING btrim(NEW.data ->> 'plan_item_ref'), proj;
+    END IF;
+    IF NOT ok THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/plan_item_ref', 'invalid', 'Plan item must be a real plan row of this project.'))));
+    END IF;
+  ELSE
+    ok := false;
+    IF to_regclass('public.pmo_requests') IS NOT NULL
+       AND btrim(coalesce(NEW.data ->> 'pmo_request_ref','')) ~ '^[0-9a-fA-F-]{36}$'
+       AND btrim(coalesce(NEW.data ->> 'plan_item_ref','')) ~ '^[0-9a-fA-F-]{36}$' THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_requests q JOIN public.daily_plan_rows r ON r.id = $2::uuid '
+              || 'WHERE q.id = $1::uuid AND q.project_id = $3 AND r.project_id = $3)'
+        INTO ok USING btrim(NEW.data ->> 'pmo_request_ref'), btrim(NEW.data ->> 'plan_item_ref'), proj;
+    END IF;
+    IF NOT ok THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/pmo_request_ref', 'invalid',
+          'A PMO-request record needs a real unified request and its plan item, both of this project.'))));
+    END IF;
+  END IF;
   BEGIN
     PERFORM (NEW.data ->> 'due_date')::date;
   EXCEPTION WHEN others THEN

@@ -23,8 +23,9 @@ END $$;
 -- records with no single FK target (the 9636 convention), so they carry non-blank shape CHECKs.
 ALTER TABLE public.pmo_contracts
   ADD COLUMN IF NOT EXISTS project_ref uuid REFERENCES public.projects (id) ON DELETE RESTRICT,
-  ADD COLUMN IF NOT EXISTS plan_item_ref text,
-  ADD COLUMN IF NOT EXISTS pmo_request_ref text,
+  ADD COLUMN IF NOT EXISTS linkage_source text,
+  ADD COLUMN IF NOT EXISTS plan_item_ref uuid,
+  ADD COLUMN IF NOT EXISTS pmo_request_ref uuid,
   ADD COLUMN IF NOT EXISTS responsible_ref uuid REFERENCES public.users (id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS due_date date,
   ADD COLUMN IF NOT EXISTS procurement_ref uuid REFERENCES public.procurement_records (id) ON DELETE RESTRICT,
@@ -40,30 +41,63 @@ BEGIN
   FROM information_schema.columns
   WHERE table_schema = 'public' AND table_name = 'pmo_contracts'
     AND ((column_name IN ('project_ref','responsible_ref','procurement_ref') AND data_type <> 'uuid')
-      OR (column_name IN ('plan_item_ref','pmo_request_ref','invoice_ref','signature_ref','supplier_ref') AND data_type <> 'text')
+      OR (column_name IN ('linkage_source','invoice_ref','signature_ref','supplier_ref') AND data_type <> 'text')
+      OR (column_name IN ('plan_item_ref','pmo_request_ref') AND data_type <> 'uuid')
       OR (column_name = 'due_date' AND data_type <> 'date'));
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION '12623: linkage column type mismatch: %', bad;
   END IF;
 END $$;
 
+-- Conditional linkage by the REAL source (decision 429): legacy unlinked stays
+-- central-only; direct carries no plan item and no formal request; plan carries a
+-- real plan row only; pmo_request carries a real unified request AND its plan
+-- item. Same-project truth is enforced by the trigger below, fail closed.
 ALTER TABLE public.pmo_contracts DROP CONSTRAINT IF EXISTS pmo_contracts_linkage_all_or_none;
 ALTER TABLE public.pmo_contracts ADD CONSTRAINT pmo_contracts_linkage_all_or_none CHECK (
-  (project_ref IS NULL AND plan_item_ref IS NULL AND pmo_request_ref IS NULL
+  (linkage_source IS NULL AND project_ref IS NULL AND plan_item_ref IS NULL AND pmo_request_ref IS NULL
    AND responsible_ref IS NULL AND due_date IS NULL AND procurement_ref IS NULL
    AND invoice_ref IS NULL AND signature_ref IS NULL AND supplier_ref IS NULL)
   OR
-  (project_ref IS NOT NULL AND responsible_ref IS NOT NULL AND due_date IS NOT NULL
+  (linkage_source IN ('direct','plan','pmo_request')
+   AND project_ref IS NOT NULL AND responsible_ref IS NOT NULL AND due_date IS NOT NULL
    AND procurement_ref IS NOT NULL
-   AND btrim(coalesce(plan_item_ref,'')) <> '' AND btrim(coalesce(pmo_request_ref,'')) <> ''
    AND btrim(coalesce(invoice_ref,'')) <> '' AND btrim(coalesce(signature_ref,'')) <> ''
-   AND btrim(coalesce(supplier_ref,'')) <> '')
+   AND btrim(coalesce(supplier_ref,'')) <> ''
+   AND (CASE linkage_source
+          WHEN 'direct' THEN plan_item_ref IS NULL AND pmo_request_ref IS NULL
+          WHEN 'plan' THEN plan_item_ref IS NOT NULL AND pmo_request_ref IS NULL
+          ELSE plan_item_ref IS NOT NULL AND pmo_request_ref IS NOT NULL END))
 );
+CREATE OR REPLACE FUNCTION public.pmo_contracts_linkage_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE ok boolean;
+BEGIN
+  IF NEW.linkage_source IS NULL OR NEW.linkage_source = 'direct' THEN RETURN NEW; END IF;
+  ok := false;
+  IF NEW.linkage_source = 'plan' THEN
+    IF to_regclass('public.daily_plan_rows') IS NOT NULL THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.daily_plan_rows r WHERE r.id = $1 AND r.project_id = $2)'
+        INTO ok USING NEW.plan_item_ref, NEW.project_ref;
+    END IF;
+    IF NOT ok THEN RAISE EXCEPTION 'plan item must be a real plan row of this project' USING ERRCODE = 'check_violation'; END IF;
+  ELSE
+    IF to_regclass('public.pmo_requests') IS NOT NULL THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_requests q JOIN public.daily_plan_rows r ON r.id = $2 '
+              || 'WHERE q.id = $1 AND q.project_id = $3 AND r.project_id = $3)'
+        INTO ok USING NEW.pmo_request_ref, NEW.plan_item_ref, NEW.project_ref;
+    END IF;
+    IF NOT ok THEN RAISE EXCEPTION 'PMO request and its plan item must be real and of this project' USING ERRCODE = 'check_violation'; END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS pmo_contracts_linkage_guard_tg ON public.pmo_contracts;
+CREATE TRIGGER pmo_contracts_linkage_guard_tg
+  BEFORE INSERT OR UPDATE OF linkage_source, project_ref, plan_item_ref, pmo_request_ref ON public.pmo_contracts
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_contracts_linkage_guard();
 ALTER TABLE public.pmo_contracts DROP CONSTRAINT IF EXISTS pmo_contracts_linkage_ref_shape;
 ALTER TABLE public.pmo_contracts ADD CONSTRAINT pmo_contracts_linkage_ref_shape CHECK (
-  (plan_item_ref IS NULL OR (plan_item_ref = btrim(plan_item_ref) AND char_length(plan_item_ref) BETWEEN 1 AND 200))
-  AND (pmo_request_ref IS NULL OR (pmo_request_ref = btrim(pmo_request_ref) AND char_length(pmo_request_ref) BETWEEN 1 AND 200))
-  AND (invoice_ref IS NULL OR (invoice_ref = btrim(invoice_ref) AND char_length(invoice_ref) BETWEEN 1 AND 200))
+  (invoice_ref IS NULL OR (invoice_ref = btrim(invoice_ref) AND char_length(invoice_ref) BETWEEN 1 AND 200))
   AND (signature_ref IS NULL OR (signature_ref = btrim(signature_ref) AND char_length(signature_ref) BETWEEN 1 AND 200))
   AND (supplier_ref IS NULL OR (supplier_ref = btrim(supplier_ref) AND char_length(supplier_ref) BETWEEN 1 AND 200))
 );

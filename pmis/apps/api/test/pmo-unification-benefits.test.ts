@@ -19,10 +19,10 @@ let siteA: string;
 let siteB: string;
 let before: { value: unknown; had: boolean };
 
+// Direct source: no plan item and no formal request are invented.
 const linkage = (project: string, responsible: string) => ({
+  linkage_source: "direct",
   project_ref: project,
-  plan_item_ref: `PLAN-${TAG}`,
-  pmo_request_ref: `REQ-${TAG}`,
   responsible_user: responsible,
   due_date: "2027-01-31",
 });
@@ -121,16 +121,16 @@ describe("PMO unification benefits (12636)", () => {
     }
   });
 
-  it("seeds the ten linkage fields required=true and in list", async () => {
+  it("seeds the linkage fields in list; plan/request required only by their source", async () => {
     const f = await db.query(
       `SELECT register_key, code, required, in_list FROM register_fields
        WHERE register_key IN ('benefits_realization','benefit_reviews')
-         AND code IN ('project_ref','plan_item_ref','pmo_request_ref','responsible_user','due_date')`,
+         AND code IN ('linkage_source','project_ref','plan_item_ref','pmo_request_ref','responsible_user','due_date')`,
     );
-    expect(f.rows).toHaveLength(10);
+    expect(f.rows).toHaveLength(12);
     for (const r of f.rows) {
-      expect(r.required).toBe(true);
       expect(r.in_list).toBe(true);
+      expect(r.required).toBe(!['plan_item_ref','pmo_request_ref'].includes(r.code));
     }
   });
 
@@ -145,6 +145,18 @@ describe("PMO unification benefits (12636)", () => {
       [draft, JSON.stringify(linkage(projectA, memberA))]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [draft]);
     await db.query(`DELETE FROM register_records WHERE id = $1`, [draft]);
+  });
+
+it("conditional source: direct with a formal request and fake plan item are refused", async () => {
+    const mk = (data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+       VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb)`,
+      [siteA, JSON.stringify({ benefit_code: `BEN-X-${TAG}`, title: "X", ...data })]);
+    await expect(mk({ ...linkage(projectA, memberA), pmo_request_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
+    await expect(mk({ ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
+    await expect(mk({ ...linkage(projectA, memberA), linkage_source: "pmo_request",
+      plan_item_ref: "11111111-1111-4111-8111-111111111111", pmo_request_ref: "22222222-2222-4222-8222-222222222222" })).rejects.toThrow();
+    await expect(mk({ ...linkage(projectB, memberA) })).rejects.toThrow(); // project must match the site project
   });
 
   it("project perspective sees only its own rows, search and totals; PMO admin sees both", async () => {
