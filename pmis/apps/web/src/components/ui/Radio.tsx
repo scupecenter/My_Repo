@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChoiceField, type ChoiceFieldProps } from './ChoiceField';
 
-/** Adapted Primer foundation: the one radio, and a group of them. Native radio semantics
+/** Adapted Carbon foundation: the one radio, and a group of them. Native radio semantics
  *  (one tab stop, arrow keys move within the group); the group is a fieldset with a legend. */
 function Radio(props: ChoiceFieldProps) {
   return <ChoiceField type="radio" {...props} />;
