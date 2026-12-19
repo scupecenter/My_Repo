@@ -1,4 +1,4 @@
-import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
+import { EvidenceDot } from "./EvidenceDot";
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
@@ -6,6 +6,9 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import type { SiteMasterCellTarget } from "@/lib/siteMasterCell";
+
+export type { SiteMasterCellTarget };
 
 export interface SiteMasterGridRow {
   id: string;
@@ -19,21 +22,6 @@ export interface SiteMasterGridRow {
   cells?: Record<string, SiteMasterCellTarget>;
 }
 
-/** The task behind a task-backed cell: the save goes to PATCH /tasks/{task_id} with the version (If-Match). */
-export interface SiteMasterCellTarget {
-  task_id: string;
-  version: number;
-  editable: boolean;
-  field?: "planned_date" | "actual_date" | "actual_start";
-  values?: string;
-  /** 0.15.48: the kind of editor and, for a list, its options (a mock or an older answer may omit them: the editor then falls back to a date or text). */
-  input_type?: "date" | "number" | "list" | "text" | "boolean";
-  options?: { value: string; label_en: string; label_ar: string | null; parent?: string | null }[];
-  /** 0.15.50: for a list of a dependent catalogue, the column of the cell of the same site that holds the parent value; an option is offered when its `parent` equals that value. */
-  parent_ord?: number;
-  /** 0.15.83: the evidence of the task (read only), drawn as a tiny dot beside the value. */
-  docs?: EvidenceDotData;
-}
 
 /** A value typed into a cell: the target and the new value (an empty text clears the value). */
 export interface SiteMasterCellEdit {
@@ -386,8 +374,9 @@ export function SiteMasterGrid({
     return (
       <div
         role="menu"
+        tabIndex={-1}
         data-testid={`${testid}-menu-panel-${letter}`}
-        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal shadow-lg"
+        className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal pop"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-1 border-b border-line pb-2">
@@ -552,7 +541,7 @@ export function SiteMasterGrid({
                     aria-pressed={frozen.includes(ord)}
                     onClick={() => toggleFreeze(ord)}
                     title={t("siteMaster.freeze")}
-                    className="text-xs text-mute"
+                    className="text-[0.6875rem] text-mute"
                     data-testid={`${testid}-freeze-${c.letter}`}
                   >
                     {frozen.includes(ord) ? "■" : "□"}
@@ -567,7 +556,7 @@ export function SiteMasterGrid({
                     setFilterSearch("");
                     setMenuOrd((m) => (m === ord ? null : ord));
                   }}
-                  className={`text-xs ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
+                  className={`text-[0.6875rem] ${filters[ord] !== undefined ? "text-accentText" : "text-mute"}`}
                   data-testid={`${testid}-menu-${c.letter}`}
                 >
                   ⋮
@@ -619,7 +608,7 @@ export function SiteMasterGrid({
       return (
         <span
           data-testid={`${testid}-status`}
-          className={`rounded px-1.5 py-px text-xs font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
+          className={`rounded px-1.5 py-px text-[0.6875rem] font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
         >
           {text.replace(/_/g, " ")}
         </span>
@@ -747,6 +736,8 @@ export function SiteMasterGrid({
       <div
         className="overflow-auto"
         style={{ maxHeight: 560 }}
+        role="region"
+        aria-label={ar ? menu.name_ar : menu.name_en}
         tabIndex={rangeEdit ? 0 : undefined}
         data-range-edit={rangeEdit ? "true" : undefined}
         data-testid={`${testid}-scroll`}
@@ -832,37 +823,27 @@ export function SiteMasterGrid({
                       }}
                     >
                       {isEditing && target ? (
-                        target.field ? (
-                          <DateInput
-                            autoFocus
-                            picker={false}
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
+                        (() => {
+                          const editProps = {
+                            ref: (el: HTMLInputElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } },
+                            "aria-label": col.header,
+                            "data-testid": `${testid}-input-${row.site_code}-${ord}`,
+                            className: "h-6 w-full bg-transparent text-xs outline-hidden",
+                            value: editing.draft,
+                            onChange: (e: { target: { value: string } }) =>
+                              setEditing({ ...editing, draft: e.target.value }),
+                            onBlur: commit,
+                            onKeyDown: (e: { key: string }) => {
                               if (e.key === "Enter") commit();
                               if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        ) : (
-                          <input
-                            autoFocus
-                            type="text"
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") commit();
-                              if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        )
+                            },
+                          };
+                          return target.field ? (
+                            <DateInput picker={false} {...editProps} />
+                          ) : (
+                            <input type="text" {...editProps} />
+                          );
+                        })()
                       ) : (
                         <>
                           {renderCell(ord, value(ord, index, row))}

@@ -7,7 +7,7 @@ import type { ContractorPerformanceRow } from '@/api/types';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 type Level = ContractorPerformanceRow['level'];
-const TONE: Record<Level, string> = { ok: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', insufficient: 'bg-card2 text-mute' };
+const TONE: Record<Level, string> = { green: 'bg-card2', amber: 'bg-lateBg text-lateInk', red: 'bg-lateBg text-lateInk font-bold', none: 'bg-card2 text-mute' };
 
 export function Chip({ level, label, testid }: { level: Level; label: string; testid?: string }) {
   const { t } = useTranslation();
@@ -26,12 +26,13 @@ export function ContractorPerformance() {
   type Row = ContractorPerformanceRow;
   const sub = (txt: string) => <span className="block text-xs text-mute">{txt}</span>;
   const cols: StdCol<Row>[] = [
-    { id: 'contractor', label: t('contractorPerf.contractor'), w: 200, pinned: true, card: 'title', cell: (r) => <Link className="font-semibold underline" to="/companies">{r.name}</Link>, text: (r) => r.name },
+    { id: 'contractor', label: t('contractorPerf.contractor'), w: 200, pinned: true, card: 'title', cell: (r) => <Link className="font-semibold underline" to={`/companies/${r.party_id}`}>{r.name}</Link>, text: (r) => r.name },
     { id: 'overall', label: t('contractorPerf.overall'), w: 170, card: 'status', groupable: true, cell: (r) => <Chip level={r.level} label={t(`contractorPerf.level_${r.level}`)} testid={`perf-level-${r.name}`} />, text: (r) => t(`contractorPerf.level_${r.level}`) },
     { id: 'delay', label: t('contractorPerf.delay_days'), w: 150, multi: true, card: 'line', cell: (r) => <>{r.delay_days}{sub(t('contractorPerf.open_note', { open: r.issues_open, total: r.issues_total }))}</>, text: (r) => String(r.delay_days), num: (r) => r.delay_days },
     { id: 'overdue', label: t('contractorPerf.overdue'), w: 170, multi: true, cell: (r) => <><Chip level={r.snags.overdue_level} label={pctText(r.snags.overdue_pct)} />{sub(t('contractorPerf.open_note', { open: r.snags.open, total: r.snags.total }))}</>, text: (r) => pctText(r.snags.overdue_pct) },
     { id: 'returned', label: t('contractorPerf.returned'), w: 150, cell: (r) => <Chip level={r.snags.returned_level} label={pctText(r.snags.returned_pct)} />, text: (r) => pctText(r.snags.returned_pct) },
     { id: 'quality', label: t('contractorPerf.quality'), w: 150, multi: true, cell: (r) => <><Chip level={r.quality.fail_level} label={pctText(r.quality.fail_pct)} />{sub(`${r.quality.failed} / ${r.quality.total}`)}</>, text: (r) => pctText(r.quality.fail_pct) },
+    { id: 'first_pass', label: t('contractorPerf.first_pass'), w: 150, cell: (r) => r.acceptance ? <><Chip level={r.acceptance.first_pass_level} label={pctText(r.acceptance.first_pass_pct)} />{sub(`${r.acceptance.passed} / ${r.acceptance.total}`)}</> : '—', text: (r) => r.acceptance ? pctText(r.acceptance.first_pass_pct) : '' },
     { id: 'orders', label: t('contractorPerf.orders'), w: 110, card: 'line', cell: (r) => `${r.orders.open} / ${r.orders.total}`, text: (r) => `${r.orders.open} / ${r.orders.total}` },
     { id: 'contract', label: t('contractorPerf.contract'), w: 190, card: 'line', cell: (r) => <Chip level={r.contract.level} label={days(r.contract)} />, text: (r) => days(r.contract) },
   ];
