@@ -343,6 +343,7 @@ describe('hybrid mode list', () => {
       'PUT /warehouse/inbound/packing-settings', 'GET /warehouse/inbound/shipments', 'GET /warehouse/inbound/shipments/:entity_id',
       'GET /warehouse/inbound/packing-problems', 'GET /warehouse/items/:id/variants', 'PUT /warehouse/items/:id/variants',
       'GET /warehouse/item-lookup', 'POST /warehouse/inbound/import',
+      'GET /warehouse/inbound/inspection-settings', 'PUT /warehouse/inbound/inspection-settings', 'GET /warehouse/inbound/inspections', 'POST /warehouse/inbound/inspections/:line_id',
       'POST /warehouse/quarantine-exits',
       'GET /settings/job-registry',
       'PUT /settings/job-registry',

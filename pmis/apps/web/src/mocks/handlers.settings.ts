@@ -750,6 +750,8 @@ const whiView = () => ({ ...whiState, fields: ['shipment_no', 'invoice_no', 'bol
 let whpState = { version: 0, enabled: true, retro_serials: true, pallet_types: ['Wooden', 'Plastic', 'Metal', 'Carton'] as string[] };
 const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_edit: isAdmin() });
 
+let whInspState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
+const whInspView = () => ({ enabled: whInspState.enabled, inspect_retro: whInspState.inspect_retro, reject_reasons: whInspState.reject_reasons, version: whInspState.version, can_edit: true, updated_at: null, updated_by: null });
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
 type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
@@ -783,6 +785,18 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
+  http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whInspView(), tag(whInspState.version)); }),
+  http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whInspState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; inspect_retro?: boolean; reject_reasons?: string[]; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.inspect_retro !== 'boolean' || !Array.isArray(b.reject_reasons) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whInspState = { version: whInspState.version + 1, enabled: b.enabled, inspect_retro: b.inspect_retro, reject_reasons: b.reject_reasons };
+    return HttpResponse.json(whInspView(), tag(whInspState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/inspections`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whInspState.enabled, items: [] }); }),
   // ------------------------------------------------------------------ warehouse packs and pallets (contract 0.15.3250)
   http.get(`${B}/warehouse/inbound/packing-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whpView(), tag(whpState.version)); }),
   http.put(`${B}/warehouse/inbound/packing-settings`, async ({ request }) => {
