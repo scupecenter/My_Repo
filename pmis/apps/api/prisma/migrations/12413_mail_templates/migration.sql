@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS mail_templates (
 INSERT INTO mail_templates (kind) VALUES
   ('identity.user_invitation'), ('identity.password_reset'), ('identity.password_reset_done'),
   ('identity.new_device_code'), ('connect.external_invite'), ('connect.external_digest'),
-  ('export_ready'), ('mail.test'), ('security_alert'), ('notification')
+  ('export_ready'), ('mail.test'), ('security_alert'), ('notification'),
+  ('identity.security_notice'), ('identity.assignment_request'), ('outbound.event'), ('outbound.test')
 ON CONFLICT (kind) DO NOTHING;
 REVOKE ALL ON mail_templates FROM PUBLIC;
 ALTER TABLE mail_templates ENABLE ROW LEVEL SECURITY;
@@ -51,7 +52,9 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_template_for(p_kind text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('subject_template', t.subject_template, 'body_template', t.body_template)
-  FROM public.mail_templates t WHERE t.kind = p_kind AND t.enabled
+  FROM public.mail_templates t
+  WHERE t.enabled AND (t.kind = p_kind OR (t.kind = 'notification' AND p_kind LIKE 'notification.%'))
+  ORDER BY (t.kind = p_kind) DESC LIMIT 1
 $$;
 
 CREATE OR REPLACE FUNCTION admin_save_mail_template(p_kind text, p_enabled boolean, p_subject text,
