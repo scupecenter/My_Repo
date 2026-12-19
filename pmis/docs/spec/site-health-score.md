@@ -1,6 +1,6 @@
 # Dashboard site health list and card (migration 9999, contract 0.15.9999)
 
-Status: built. Product: Sham PMIS.
+Status: built. Product: Sham EPM.
 
 What it does
 - `GET /dashboard/site-health` (list, worst first, filters `health`, `region_id`, `q`, paging): one colour per site. `dashboard.view`, limited to the caller's dashboard regions.
