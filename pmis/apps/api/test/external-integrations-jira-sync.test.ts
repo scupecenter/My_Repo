@@ -227,8 +227,15 @@ describe('jira sync (9625)', () => {
       template: 'jira-import', version: 1, project_key: 'OPS', mode: 'preview',
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OTHER-1' }], reason });
     expect(outOfScope.body.rejected).toBe(1);
+    const unconfirmed = await api.call('post', '/settings/integrations/external/jira/import', {
+      template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply',
+      rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' }], reason });
+    expect(unconfirmed.body.status).toBe('confirmation_required');
+    expect(unconfirmed.body.imported).toBe(0);
+    expect(unconfirmed.body.requires_confirmation).toBe(true);
+    expect(unconfirmed.body.maps).toBeDefined();
     const clean = await api.call('post', '/settings/integrations/external/jira/import', {
-      template: 'jira-import', version: 1, project_key: 'OPS',
+      template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply', confirm: true,
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' }], reason });
     expect(clean.body.imported).toBe(1);
     const links = await api.call('get', '/settings/integrations/external/jira/sync/links');
@@ -258,13 +265,13 @@ describe('jira sync (9625)', () => {
     expect((afterPreview.body.items as Record<string, unknown>[])
       .some((l) => l.external_id === `10005-${TAG}`)).toBe(false);
 
-    const applied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply' });
+    const applied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply', confirm: true });
     expect(applied.body.status).toBe('refused'); expect(applied.body.imported).toBe(0);
     expect(applied.body.duplicates).toBe(1); expect(applied.body.conflicts).toBe(1);
     const cleanFile = { template: 'jira-import', version: 1, project_key: 'OPS', reason,
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` }] };
-    expect((await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply' })).body.imported).toBe(1);
-    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply' });
+    expect((await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply', confirm: true })).body.imported).toBe(1);
+    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply', confirm: true });
     expect(reapplied.body.imported).toBe(0); expect(reapplied.body.duplicates).toBe(1);
     const finalLinks = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((finalLinks.body.items as Record<string, unknown>[])

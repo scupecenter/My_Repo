@@ -1034,7 +1034,7 @@ export const useJiraImportTemplate = () => useMutation<JiraImportTemplate, ApiEr
 export type JiraImportResult = { template: string; version: number; project_key: string; mode: string; status: string; imported: number; previewed: number; duplicates: number; conflicts: number; rejected: number; items: { row: number; status: string; id?: string | null; external_id: string }[]; errors: { row: number; status: string; error: string }[] };
 export const useImportJiraLinks = () => {
   const qc = useQueryClient();
-  return useMutation<JiraImportResult, ApiError, { template: string; version: number; project_key: string; mode?: 'preview' | 'apply'; rows: unknown[]; reason: string }>({
+  return useMutation<JiraImportResult, ApiError, { template: string; version: number; project_key: string; mode?: 'preview' | 'apply'; confirm?: boolean; rows: unknown[]; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/jira/import', { body }),
     onSettled: () => refresh(qc, 'jira-links'),
   });

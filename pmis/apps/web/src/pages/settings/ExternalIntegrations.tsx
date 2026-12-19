@@ -325,7 +325,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
         <button className="btn btn-primary mt-2" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import_file')}</button>
       )}
       <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import_file')} reasonRequired onSubmit={async (reason) => {
-        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, reason }));
+        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, confirm: importMode === 'apply', reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
       }} />

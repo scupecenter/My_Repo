@@ -119,6 +119,8 @@ const jiraImportBody = z.object({
   // preview classifies every row (new / duplicate / conflict / rejected) and writes nothing;
   // apply writes each new row once and never overwrites a conflicting link.
   mode: z.enum(['preview', 'apply']).default('apply'),
+  // One explicit confirmation for the writing door: apply without it writes nothing.
+  confirm: z.boolean().default(false),
   rows: z.array(z.unknown()).min(1).max(500),
   reason,
 }).strict();
@@ -889,7 +891,12 @@ export class ExternalIntegrationsService {
         { name: 'payload', required: false, type: 'object', default: {} },
       ],
       example_row: { entity_type: 'task', local_id: 'task-id', external_id: '10001', external_key: 'OPS-1', direction: 'two_way' },
+      maps: {
+        issue_type_map: (s.config.issue_type_map as Json | undefined) ?? {},
+        status_map: (s.config.status_map as Json | undefined) ?? {},
+      },
       modes: ['preview', 'apply'],
+      requires_confirmation_for_apply: true,
       rows: [],
     };
   }
@@ -932,8 +939,14 @@ export class ExternalIntegrationsService {
     }
     const rejected = errors.length - conflicts;
     const base = { template: b.template, version: b.version, project_key: configured, mode: b.mode,
+      maps: {
+        issue_type_map: (s.config.issue_type_map as Json | undefined) ?? {},
+        status_map: (s.config.status_map as Json | undefined) ?? {},
+      },
+      requires_confirmation: b.mode !== 'apply' || !b.confirm,
       previewed: toWrite.length, duplicates, conflicts, rejected, items, errors };
     if (b.mode === 'preview') return { ...base, status: 'preview', imported: 0 };
+    if (!b.confirm) return { ...base, status: 'confirmation_required', imported: 0 };
     if (conflicts > 0 || rejected > 0) return { ...base, status: 'refused', imported: 0 };
     let imported = 0;
     for (const w of toWrite) {
