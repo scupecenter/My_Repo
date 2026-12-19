@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startApp, superDb } from './helpers';
 
 /** Migration 12615 (Master decision 397): resource demand, capacity and allocation is one central PMO register, two perspectives,
- * mandatory project/plan/request/responsible/due linkage, no second register and no per-project copy. */
+ * mandatory project/plan/request/responsible/due linkage enforced all-or-none, restrictive project isolation, no second register. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
@@ -23,13 +23,12 @@ afterAll(async () => {
 });
 
 describe('PMO unification resource demand, capacity and allocation (12615)', () => {
-  it('carries the mandatory linkage columns on the one central table(s)', async () => {
+  it('carries the mandatory linkage columns, all-or-none constraint and isolation policy on both central tables', async () => {
     const present = await db.query(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_name IN ('pmo_demands','pmo_allocations')`,
+       WHERE table_schema = 'public' AND table_name IN ('pmo_demands','pmo_allocations') ORDER BY table_name`,
     );
-    // On a carrier base that predates a table the guarded migration is a no-op for it;
-    // once the carrier restacks on main the table exists and every linkage column must be there.
+    expect(present.rows.map((r) => r.table_name)).toEqual(['pmo_allocations', 'pmo_demands']);
     for (const row of present.rows) {
       const c = await db.query(
         `SELECT column_name FROM information_schema.columns
@@ -38,7 +37,39 @@ describe('PMO unification resource demand, capacity and allocation (12615)', () 
         [row.table_name],
       );
       expect(c.rows).toHaveLength(5);
+      const con = await db.query(
+        `SELECT 1 FROM pg_constraint WHERE conname = $1 AND conrelid = ('public.' || $2)::regclass`,
+        [`${row.table_name}_pmo_linkage_check`, row.table_name],
+      );
+      expect(con.rows).toHaveLength(1);
+      const pol = await db.query(
+        `SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = $1 AND policyname = $2 AND permissive = 'RESTRICTIVE'`,
+        [row.table_name, `${row.table_name}_project_isolation`],
+      );
+      expect(pol.rows).toHaveLength(1);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+  });
+
+  it('refuses a partial linkage on every write path and accepts the complete linkage', async () => {
+    const site = await db.query(`SELECT id FROM public.sites ORDER BY created_at LIMIT 1`);
+    const user = await db.query(`SELECT id FROM public.users ORDER BY created_at LIMIT 1`);
+    expect(site.rows).toHaveLength(1);
+    expect(user.rows).toHaveLength(1);
+    await expect(
+      db.query(
+        `INSERT INTO public.pmo_demands (code, title, site_id, requested_by, requested_amount, project_ref)
+         VALUES ('PMO12615-PARTIAL', 'partial linkage probe', $1, $2, 1, 'PRJ-X')`,
+        [site.rows[0].id, user.rows[0].id],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    const ok = await db.query(
+      `INSERT INTO public.pmo_demands (code, title, site_id, requested_by, requested_amount,
+         project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date)
+       VALUES ('PMO12615-FULL', 'complete linkage probe', $1, $2, 1, 'PRJ-X', 'PLAN-1', 'REQ-1', 'RESP-1', CURRENT_DATE)
+       RETURNING id`,
+      [site.rows[0].id, user.rows[0].id],
+    );
+    expect(ok.rows).toHaveLength(1);
+    await db.query(`DELETE FROM public.pmo_demands WHERE code IN ('PMO12615-PARTIAL', 'PMO12615-FULL')`);
   });
 });

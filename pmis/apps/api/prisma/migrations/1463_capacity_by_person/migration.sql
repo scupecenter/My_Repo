@@ -1,4 +1,4 @@
--- 1463_capacity_by_person (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): ENG-16, capacity planning by person, in hours.
+-- 1463_capacity_by_person: ENG-16, capacity planning by person, in hours.
 --   One additive change to the guarded setting `capacity.plan` (0666): two optional keys.
 --     by_person {enabled bool (default false), hours_per_day 1..24 (default 8), default_weekly_hours 1..168 (default 40)}
 --     people    up to 500 of {user_id uuid, weekly_hours 0..168}: the weekly hours of a person who differs from the default
