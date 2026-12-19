@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as Pg } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startApp, superDb } from "./helpers";
+import { makeUser, startApp, superDb } from "./helpers";
 
 /** Migration 1221: seeded roles and teams with default permission presets. Seed rows only: no profile, grant or assignment is changed. */
 let app: NestExpressApplication;
@@ -64,6 +64,43 @@ describe("seeded role presets", () => {
     await expect(
       db.query(`SELECT pmo_assert_financial_advisor('00000000-0000-4000-8000-000000000000'::uuid)`),
     ).rejects.toThrow(/only the PMO Financial Advisor/);
+  });
+
+
+  it("holder door: active advisor passes; expired assignment and suspended holder are refused", async () => {
+    const role = (await db.query(`SELECT id FROM roles WHERE code = 'FIN_ADVISOR'`)).rows[0].id;
+    const holder = await makeUser(db, { assigned: false });
+    const expired = await makeUser(db, { assigned: false });
+    const suspended = await makeUser(db, { assigned: false, status: "suspended" });
+    const ids = [holder.id, expired.id, suspended.id];
+    try {
+      await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from) VALUES ($1, $2, 'view', now() - interval '1 day')`,
+        [holder.id, role],
+      );
+      await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from, valid_to) VALUES ($1, $2, 'view', now() - interval '2 days', now() - interval '1 day')`,
+        [expired.id, role],
+      );
+      await db.query(
+        `INSERT INTO user_role_assignments (user_id, role_id, permission_level, valid_from) VALUES ($1, $2, 'view', now() - interval '1 day')`,
+        [suspended.id, role],
+      );
+      const listed = (await db.query(`SELECT pmo_financial_advisor_ids() AS id`)).rows.map((x) => x.id);
+      expect(listed).toContain(holder.id);
+      expect(listed).not.toContain(expired.id);
+      expect(listed).not.toContain(suspended.id);
+      await db.query(`SELECT pmo_assert_financial_advisor($1::uuid)`, [holder.id]);
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid)`, [expired.id])).rejects.toThrow(
+        /only the PMO Financial Advisor/,
+      );
+      await expect(db.query(`SELECT pmo_assert_financial_advisor($1::uuid)`, [suspended.id])).rejects.toThrow(
+        /only the PMO Financial Advisor/,
+      );
+    } finally {
+      await db.query(`DELETE FROM user_role_assignments WHERE user_id = ANY($1::uuid[])`, [ids]);
+      await db.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [ids]);
+    }
   });
 
   it("seeds the five teams as empty groups with no admin flag, and adds no assignment", async () => {
