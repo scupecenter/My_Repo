@@ -100,7 +100,7 @@ export function AlternativeMapsSettings({ can }: { can: boolean }) {
           onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="maps-alt-discard" disabled={!dirty}
           onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>
-        <button type="button" className="btn" data-testid="maps-alt-delete" disabled={!can || !q.data || (!saved.enabled && !saved.key_configured && saved.geocode_base_url === '')}
+        <button type="button" className="btn" data-testid="maps-alt-delete" disabled={!can || !q.data || (!saved.enabled && !saved.key_configured && saved.provider_name === '' && saved.geocode_base_url === '' && saved.route_base_url === '' && saved.tile_url_template === '')}
           onClick={() => { setF({ ...ALT_OFF, version: saved.version }); setKeyInput(''); setClearKey(false); setOpen(true); }}>{t('maps.alt_delete')}</button>
       </div>
       {save.isError && <p role="alert" className="text-xs text-lateInk" data-testid="maps-alt-save-error">{errText(save.error, t)}</p>}

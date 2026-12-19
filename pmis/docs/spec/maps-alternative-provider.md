@@ -30,7 +30,12 @@
   or loopback host, credentials), a wrong or removed key, or a silent provider
   answers an error with no secret in it and no silent fall-back to Google or
   OSM. The browser never contacts the provider, so the page security policy is
-  unchanged.
+  unchanged. Every provider call is pinned: the entered host is resolved on the
+  server, every resolved address must be globally routable, and the connection
+  is pinned to a validated address (TLS name and certificate still checked
+  against the entered host), so DNS rebinding cannot steer a call — or the key
+  it carries — to a private target; redirects are never followed and answer
+  bodies are size-capped.
 - **Cap**: every external call is counted in `maps_alternative_usage` inside
   `maps_alternative_usage_add`, which reads the cap and hard stop from the
   stored configuration itself under a row lock; at the cap with the hard stop

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isPublicHttpsUrl, mapAlternativePutSchema, mapAlternativeTestSchema } from '../src/maps/maps-google.schema';
-import { parseNominatim, parseOsrmRoute } from '../src/maps/maps-google.service';
+import { isPublicHttpsUrl, isPublicIpAddress, mapAlternativePutSchema, mapAlternativeTestSchema } from '../src/maps/maps-google.schema';
+import { parseNominatim, parseOsrmRoute, tileContentType } from '../src/maps/maps-google.service';
 
 /** Migration 9994, contract 0.15.9994: the generic alternative maps provider. */
 describe('alternative maps provider (0.15.9994)', () => {
@@ -14,6 +14,29 @@ describe('alternative maps provider (0.15.9994)', () => {
     expect(isPublicHttpsUrl('https://192.168.1.5')).toBe(false);
     expect(isPublicHttpsUrl('https://user:pass@maps.example.com')).toBe(false);
     expect(isPublicHttpsUrl('not a url')).toBe(false);
+    // non-global ranges the lexical check must also refuse
+    expect(isPublicHttpsUrl('https://100.64.0.1')).toBe(false);
+    expect(isPublicHttpsUrl('https://169.254.169.254')).toBe(false);
+    expect(isPublicHttpsUrl('https://192.0.2.1')).toBe(false);
+    expect(isPublicHttpsUrl('https://198.18.0.1')).toBe(false);
+    expect(isPublicHttpsUrl('https://224.0.0.1')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::1]')).toBe(false);
+    expect(isPublicHttpsUrl('https://[fe80::1]')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::ffff:127.0.0.1]')).toBe(false);
+    expect(isPublicHttpsUrl('https://[2606:4700:4700::1111]')).toBe(true);
+  });
+
+  it('classifies addresses for the pinned fetch and sniffs the tile picture type', () => {
+    expect(isPublicIpAddress('8.8.8.8')).toBe(true);
+    expect(isPublicIpAddress('10.0.0.5')).toBe(false);
+    expect(isPublicIpAddress('172.31.255.255')).toBe(false);
+    expect(isPublicIpAddress('172.32.0.1')).toBe(true);
+    expect(isPublicIpAddress('::ffff:10.0.0.5')).toBe(false);
+    expect(isPublicIpAddress('2001:db8::1')).toBe(false);
+    expect(isPublicIpAddress('2606:4700:4700::1111')).toBe(true);
+    expect(tileContentType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe('image/png');
+    expect(tileContentType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(tileContentType(Buffer.from('RIFFxxxxWEBP', 'ascii'))).toBe('image/webp');
   });
 
   it('refuses enabling with no service address, and a key saved and cleared at once', () => {

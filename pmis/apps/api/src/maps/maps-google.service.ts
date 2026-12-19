@@ -11,7 +11,8 @@ import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
-import { altAutocompleteQuerySchema, altTileParamsSchema, autocompleteQuerySchema, geocodeQuerySchema, isPublicHttpsUrl, mapAlternativePutSchema, mapAlternativeTestSchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
+import { altAutocompleteQuerySchema, altTileParamsSchema, autocompleteQuerySchema, geocodeQuerySchema, mapAlternativePutSchema, mapAlternativeTestSchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
 
 type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
@@ -143,6 +144,15 @@ export function parseOsrmRoute(json: unknown): { found: boolean; distance_m?: nu
     duration_s: typeof first.duration === "number" ? first.duration : undefined,
     geometry: geometry.length > 1 ? geometry : undefined,
   };
+}
+
+/** The tile picture type from its own first bytes (the pinned engine returns no headers). */
+export function tileContentType(body: Buffer): string {
+  if (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47) return "image/png";
+  if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return "image/jpeg";
+  if (body.length >= 12 && body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (body.length >= 6 && body.toString("ascii", 0, 4) === "GIF8") return "image/gif";
+  return "image/png";
 }
 
 /**
@@ -698,22 +708,33 @@ export class MapsGoogleService {
       ${enc}::text, ${b.clear_key === true}::boolean, ${b.clear === true}::boolean, ${b.reason}::text, ${version}::int) AS r`);
   }
 
-  /** One GET to the configured provider: https public host only, no redirects, timeout, key in a header only. */
-  private async altGet(url: string, key: string | null): Promise<{ status: number; json: unknown } | { error: string }> {
-    if (!isPublicHttpsUrl(url)) return { error: "address refused" };
+  /**
+   * One GET to the configured provider through the pinned outbound engine: the host is
+   * resolved once, every address must be public, and the connection is pinned to a
+   * validated address, so DNS rebinding cannot steer the call (or the key it carries)
+   * to a private target. No redirects, capped answer, key in a header only.
+   */
+  private async altFetch(url: string, key: string | null, accept: string, timeoutMs: number, maxBytes: number): Promise<{ status: number; body: Buffer } | null> {
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return null;
     try {
-      const res = await fetch(url, {
+      return await requestPinnedHttpsBody(resolved.target, {
         method: "GET",
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { "User-Agent": USER_AGENT, Accept: accept, ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
+        timeoutMs,
+        maxResponseBytes: maxBytes,
       });
-      let json: unknown = null;
-      try { json = (await res.json()) as unknown; } catch { json = null; }
-      return { status: res.status, json };
-    } catch (e) {
-      return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
+    } catch {
+      return null;
     }
+  }
+
+  private async altGet(url: string, key: string | null): Promise<{ status: number; json: unknown } | { error: string }> {
+    const res = await this.altFetch(url, key, "application/json", TIMEOUT_MS, 1_000_000);
+    if (!res) return { error: "request failed" };
+    let json: unknown = null;
+    try { json = JSON.parse(res.body.toString("utf8")) as unknown; } catch { json = null; }
+    return { status: res.status, json };
   }
 
   private altFail(): ProblemException {
@@ -738,21 +759,9 @@ export class MapsGoogleService {
   /** One tile picture from a template (the tile door and the connection test share it). Null on any refusal. */
   private async altTileFetch(template: string, key: string | null, z: number, x: number, y: number): Promise<GoogleTile | null> {
     const url = template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
-    if (!isPublicHttpsUrl(url)) return null;
-    try {
-      const res = await fetch(url, {
-        method: "GET",
-        headers: { "User-Agent": USER_AGENT, Accept: "image/*", ...(key ? { Authorization: `Bearer ${key}`, "X-Api-Key": key } : {}) },
-        redirect: "manual",
-        signal: AbortSignal.timeout(TILE_TIMEOUT_MS),
-      });
-      if (res.status !== 200) return null;
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length === 0 || buf.length > 2_000_000) return null;
-      return { body: buf, contentType: res.headers.get("content-type") ?? "image/png" };
-    } catch {
-      return null;
-    }
+    const res = await this.altFetch(url, key, "image/*", TILE_TIMEOUT_MS, 2_000_000);
+    if (!res || res.status !== 200 || res.body.length === 0) return null;
+    return { body: res.body, contentType: tileContentType(res.body) };
   }
 
   /**
