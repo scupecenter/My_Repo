@@ -70,3 +70,20 @@ trip, waiting, overdue return, booked days this month, fleet expenses, by region
 Financial Advisor, at the Car Dispatcher, assignment letters awaiting PMO, open field trips and closed
 today. No number is stored or hand-written; the page re-reads every 30 seconds and each card links to its
 filtered list. Advance amounts follow the Finance hub visibility rule.
+
+### Hub settings, visibility, by-project readings
+
+The guarded setting `pmo.hub_dashboard` holds, per tab, an enabled switch and
+the position codes that may open it, plus the settlement warning days; it is
+changed only through `PUT /pmo/dashboards/hubs/settings` (System Admin, reason,
+step-up, If-Match, audited), and the page shows the settings panel to a System
+Admin. A tab is visible when enabled and the caller is a System Admin, holds
+one of its positions, or has view permission on the hub register; a hidden tab
+returns `null` with `visibility.<tab>=false` and leaks no numbers, and its tab
+button is not shown. The finance tab also carries balance, allocated, spent,
+remaining and the same readings by project; the cars tab carries utilisation
+and bookings by project; every card links to the filtered register list it
+counted. When the sister carriers merge their doors — the finance ledger
+(#987) `pmo_finance_hub_dashboard(uuid)`, the fleet report (#3039)
+`fleet_pmo_report(date, date)`, the unified requests (#1399)
+`pmo_requests_dashboard(uuid)` — those readings are merged in and win.

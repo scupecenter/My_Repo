@@ -16,12 +16,117 @@
 -- the tabs move by themselves as the hubs work. A signed-in actor is required; advance amounts follow the
 -- same visibility rule as the Finance hub cards. No table, column, permission key or role change.
 
+
+-- Settings and visibility by position and permission (PMO cycle item 18 part, 19-21):
+-- the guarded key pmo.hub_dashboard holds, per tab, an enabled switch and the position
+-- codes (roles catalogue, 12311) that may open it, plus the settlement warning days.
+-- A tab is visible when enabled AND (System Admin, or one of its positions, or view
+-- permission on the hub register); a hidden tab returns null and leaks no numbers.
+-- Changed only through admin_set_pmo_hub_dashboard_settings (System Admin, reason,
+-- step-up, If-Match, audited). The finance tab also carries balance / allocated /
+-- spent / remaining and the same readings by project; the cars tab carries
+-- utilisation and bookings by project. When the sister carriers merge their doors
+-- (finance ledger #987: public.pmo_finance_hub_dashboard(uuid); fleet #3039:
+-- public.fleet_pmo_report(date, date); unified requests #1399:
+-- public.pmo_requests_dashboard(uuid)) those readings are merged in and win, so
+-- the dashboard keeps one source of truth after those merges.
+
+INSERT INTO settings (key, value, description, updated_at)
+VALUES ('pmo.hub_dashboard', '{"version": 1, "settle_warn_days": 30, "tabs": {
+  "finance":  {"enabled": true, "positions": ["PMO_MANAGER", "PMO_ANALYST", "PMO_COORDINATOR", "FIN_ADVISOR", "FIN_OFFICER"]},
+  "cars":     {"enabled": true, "positions": ["PMO_MANAGER", "PMO_ANALYST", "PMO_COORDINATOR", "FLEET_DISPATCHER"]},
+  "requests": {"enabled": true, "positions": ["PMO_MANAGER", "PMO_ANALYST", "PMO_COORDINATOR", "FIN_ADVISOR", "FLEET_DISPATCHER", "PROJ_SUPPORT"]}
+}}'::jsonb,
+        'PMO hub dashboard (12413): one tab per hub (finance, cars, requests), each tab enabled and the positions that may open it, and the settlement warning days; changed only through admin_set_pmo_hub_dashboard_settings.', now())
+ON CONFLICT (key) DO NOTHING;
+
+DROP TRIGGER IF EXISTS b_settings_pmo_hub_dashboard ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_hub_dashboard_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_hub_dashboard_delete ON settings;
+CREATE TRIGGER b_settings_pmo_hub_dashboard BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'pmo.hub_dashboard') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_hub_dashboard_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.hub_dashboard' OR NEW.key = 'pmo.hub_dashboard') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_hub_dashboard_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.hub_dashboard') EXECUTE FUNCTION settings_guarded_keys();
+
+CREATE OR REPLACE FUNCTION pmo_hub_actor_positions() RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(array_agg(DISTINCT r.code), ARRAY[]::text[])
+  FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id AND r.is_active
+  WHERE a.user_id = public.app_actor()
+    AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_hub_dashboard_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.hub_dashboard';
+  RETURN jsonb_build_object(
+    'version', coalesce((s.value ->> 'version')::int, 1),
+    'settle_warn_days', coalesce((s.value ->> 'settle_warn_days')::int, 30),
+    'tabs', coalesce(s.value -> 'tabs', '{}'::jsonb),
+    'positions', to_jsonb(public.pmo_hub_actor_positions()),
+    'updated_at', s.updated_at, 'updated_by', s.updated_by,
+    'can_edit', public.app_actor_is_system_admin());
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_pmo_hub_dashboard_settings(p_settings jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; tab text; t jsonb; pos text;
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'PMO hub dashboard settings: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
+  IF p_settings IS NULL OR jsonb_typeof(p_settings) <> 'object'
+     OR jsonb_typeof(p_settings -> 'tabs') <> 'object'
+     OR (p_settings ->> 'settle_warn_days') !~ '^[0-9]+$'
+     OR (p_settings ->> 'settle_warn_days')::int NOT BETWEEN 1 AND 365 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/settings', 'invalid', 'Tabs and settlement warning days from 1 to 365.')));
+  END IF;
+  FOREACH tab IN ARRAY ARRAY['finance', 'cars', 'requests'] LOOP
+    t := p_settings -> 'tabs' -> tab;
+    IF t IS NULL OR jsonb_typeof(t -> 'enabled') IS DISTINCT FROM 'boolean'
+       OR jsonb_typeof(t -> 'positions') <> 'array' OR jsonb_array_length(t -> 'positions') > 40 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/tabs/' || tab, 'invalid', 'Each tab needs an enabled switch and at most 40 position codes.')));
+    END IF;
+    FOR pos IN SELECT jsonb_array_elements_text(t -> 'positions') LOOP
+      IF pos !~ '^[A-Z][A-Z0-9_]{1,59}$' THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/tabs/' || tab || '/positions', 'invalid', 'Position codes are upper-case catalogue codes.')));
+      END IF;
+    END LOOP;
+  END LOOP;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.hub_dashboard' FOR UPDATE;
+  cur := public.pmo_hub_dashboard_settings_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  UPDATE public.settings SET value = jsonb_build_object(
+      'version', (cur ->> 'version')::int + 1,
+      'settle_warn_days', (p_settings ->> 'settle_warn_days')::int,
+      'tabs', p_settings -> 'tabs'),
+    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.hub_dashboard';
+  PERFORM public.log_audit_write('pmo_hub_dashboard_settings_update', 'setting', 'pmo.hub_dashboard',
+    jsonb_build_object('version', cur -> 'version', 'tabs', cur -> 'tabs', 'settle_warn_days', cur -> 'settle_warn_days'),
+    jsonb_build_object('version', (cur ->> 'version')::int + 1, 'tabs', p_settings -> 'tabs', 'settle_warn_days', (p_settings ->> 'settle_warn_days')::int),
+    btrim(p_reason));
+  RETURN public.pmo_hub_dashboard_settings_json();
+END $$;
+
 CREATE OR REPLACE FUNCTION pmo_hub_dashboard_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   today date := public.cal_today();
   adv record;
   finance jsonb; cars jsonb; requests jsonb;
+  cfg jsonb;
+  my_positions text[] := public.pmo_hub_actor_positions();
+  is_admin boolean := public.app_actor_is_system_admin();
+  fin_regs int[] := public.wf_actor_regions('financial_advances', 'view');
+  car_regs int[] := public.wf_actor_regions('car_dispatcher', 'view');
+  can_finance boolean; can_cars boolean; can_requests boolean;
+  door jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'PMO hub dashboard: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
 
@@ -46,8 +151,8 @@ BEGIN
       'advances_open', adv.open_count,
       'advances_overdue', adv.overdue_count,
       'advances_open_amount', adv.open_amount,
-      'advances_by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'advance_state', 'unknown'), n)
-        FROM (SELECT data, count(*) AS n FROM advances GROUP BY data ->> 'advance_state') s), '{}'::jsonb),
+      'advances_by_state', coalesce((SELECT jsonb_object_agg(coalesce(st, 'unknown'), n)
+        FROM (SELECT data ->> 'advance_state' AS st, count(*) AS n FROM advances GROUP BY data ->> 'advance_state') s), '{}'::jsonb),
       'disbursed_total', coalesce((SELECT sum(nullif(data ->> 'disbursed_amount', '')::numeric) FROM advances
         WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')), 0),
       'allocated_total', coalesce((SELECT sum(coalesce(nullif(data ->> 'approved_amount', '')::numeric, nullif(data ->> 'requested_amount', '')::numeric, 0)) FROM advances
@@ -79,8 +184,8 @@ BEGIN
       'vehicles_available', (SELECT count(*) FROM vehicles WHERE data ->> 'vehicle_status' = 'available'),
       'vehicles_maintenance', (SELECT count(*) FROM vehicles WHERE data ->> 'vehicle_status' = 'under_maintenance'),
       'vehicles_out_of_service', (SELECT count(*) FROM vehicles WHERE data ->> 'vehicle_status' = 'out_of_service'),
-      'bookings_by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'booking_state', 'unknown'), n)
-        FROM (SELECT data, count(*) AS n FROM bookings GROUP BY data ->> 'booking_state') s), '{}'::jsonb),
+      'bookings_by_state', coalesce((SELECT jsonb_object_agg(coalesce(st, 'unknown'), n)
+        FROM (SELECT data ->> 'booking_state' AS st, count(*) AS n FROM bookings GROUP BY data ->> 'booking_state') s), '{}'::jsonb),
       'bookings_reserved', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' = 'reserved'),
       'bookings_on_trip', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' = 'on_trip'),
       'bookings_waiting', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' IN ('requested', 'waiting_vehicle')),
@@ -152,18 +257,18 @@ BEGIN
               ) r WHERE nullif(reason, '') IS NOT NULL GROUP BY reason) g), '[]'::jsonb),
       'three_requests', jsonb_build_object(
         'car', jsonb_build_object(
-          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'booking_state', 'unknown'), n)
-            FROM (SELECT data, count(*) AS n FROM bookings GROUP BY data ->> 'booking_state') s), '{}'::jsonb),
+          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(st, 'unknown'), n)
+            FROM (SELECT data ->> 'booking_state' AS st, count(*) AS n FROM bookings GROUP BY data ->> 'booking_state') s), '{}'::jsonb),
           'open', (SELECT count(*) FROM bookings WHERE coalesce(data ->> 'booking_state', '') NOT IN ('returned', 'cancelled')),
           'closed', (SELECT count(*) FROM bookings WHERE data ->> 'booking_state' IN ('returned', 'cancelled'))),
         'money', jsonb_build_object(
-          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'advance_state', 'unknown'), n)
-            FROM (SELECT data, count(*) AS n FROM advances GROUP BY data ->> 'advance_state') s), '{}'::jsonb),
+          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(st, 'unknown'), n)
+            FROM (SELECT data ->> 'advance_state' AS st, count(*) AS n FROM advances GROUP BY data ->> 'advance_state') s), '{}'::jsonb),
           'open', (SELECT count(*) FROM advances WHERE coalesce(data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')),
           'closed', (SELECT count(*) FROM advances WHERE data ->> 'advance_state' IN ('settled', 'closed', 'cancelled'))),
         'letter', jsonb_build_object(
-          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(data ->> 'booking_state', 'unknown'), n)
-            FROM (SELECT data, count(*) AS n FROM bookings
+          'by_state', coalesce((SELECT jsonb_object_agg(coalesce(st, 'unknown'), n)
+            FROM (SELECT data ->> 'booking_state' AS st, count(*) AS n FROM bookings
                   WHERE coalesce((data ->> 'assignment_letter')::boolean, false)
                   GROUP BY data ->> 'booking_state') s), '{}'::jsonb),
           'open', (SELECT count(*) FROM bookings WHERE coalesce((data ->> 'assignment_letter')::boolean, false)
@@ -177,10 +282,131 @@ BEGIN
     'remaining_to_receive', (finance ->> 'committed')::numeric - (finance ->> 'received')::numeric,
     'available_balance', (finance ->> 'received')::numeric - (finance ->> 'allocated_total')::numeric);
 
-  RETURN jsonb_build_object('generated_at', now(), 'finance', finance, 'cars', cars, 'requests', requests);
+
+  -- By-project readings, utilisation, sister-carrier doors, visibility (see header).
+  SELECT value INTO cfg FROM public.settings WHERE key = 'pmo.hub_dashboard';
+  cfg := coalesce(cfg, '{"settle_warn_days": 30, "tabs": {}}'::jsonb);
+  can_finance := coalesce((cfg -> 'tabs' -> 'finance' ->> 'enabled')::boolean, true)
+    AND (is_admin
+      OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'finance' -> 'positions')), ARRAY[]::text[])
+      OR fin_regs IS NULL OR cardinality(fin_regs) > 0);
+  can_cars := coalesce((cfg -> 'tabs' -> 'cars' ->> 'enabled')::boolean, true)
+    AND (is_admin
+      OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'cars' -> 'positions')), ARRAY[]::text[])
+      OR car_regs IS NULL OR cardinality(car_regs) > 0);
+  can_requests := coalesce((cfg -> 'tabs' -> 'requests' ->> 'enabled')::boolean, true)
+    AND (is_admin
+      OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'requests' -> 'positions')), ARRAY[]::text[])
+      OR fin_regs IS NULL OR cardinality(fin_regs) > 0
+      OR car_regs IS NULL OR cardinality(car_regs) > 0);
+
+  finance := finance || jsonb_build_object(
+    'source', 'pmo_finance_ledger',
+    'balance', (finance ->> 'received')::numeric - (finance ->> 'expenses_total')::numeric,
+    'allocated', (finance ->> 'committed')::numeric,
+    'spent', (finance ->> 'expenses_total')::numeric,
+    'remaining', (finance ->> 'committed')::numeric - (finance ->> 'expenses_total')::numeric,
+    'open_advances', adv.open_count,
+    'overdue_advances', adv.overdue_count,
+    'open_advances_amount', adv.open_amount,
+    'by_project', coalesce((
+      SELECT jsonb_agg(x ORDER BY x ->> 'project_code' NULLS LAST)
+      FROM (
+        SELECT jsonb_build_object(
+          'project_id', p.id, 'project_code', p.code,
+          'allocated', coalesce(al.amount, 0), 'spent', coalesce(sp.amount, 0),
+          'remaining', coalesce(al.amount, 0) - coalesce(sp.amount, 0),
+          'open_advances', coalesce(ad.open_count, 0),
+          'overdue_advances', coalesce(ad.overdue_count, 0)) AS x
+        FROM public.projects p
+        LEFT JOIN (
+          SELECT st.project_id AS pid, sum(s.committed_amount) AS amount
+          FROM public.pmo_funding_sources s JOIN public.sites st ON st.id = s.site_id
+          WHERE s.status = 'active' GROUP BY st.project_id) al ON al.pid = p.id
+        LEFT JOIN (
+          SELECT st.project_id AS pid, sum(nullif(e.data ->> 'amount', '')::numeric) AS amount
+          FROM public.fa_latest('financial_advances') e JOIN public.sites st ON st.id = e.site_id
+          WHERE e.record_type = 'expense' AND e.state <> 'voided' GROUP BY st.project_id) sp ON sp.pid = p.id
+        LEFT JOIN (
+          SELECT st.project_id AS pid,
+                 count(*) FILTER (WHERE coalesce(a.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')) AS open_count,
+                 count(*) FILTER (WHERE a.data ->> 'advance_state' IN ('disbursed', 'settlement_in_progress')
+                                    AND nullif(a.data ->> 'disbursed_date', '')::date < today - coalesce((cfg ->> 'settle_warn_days')::int, 30)) AS overdue_count
+          FROM public.fa_latest('financial_advances') a JOIN public.sites st ON st.id = a.site_id
+          WHERE a.record_type = 'advance' AND a.state <> 'voided'
+            AND (fin_regs IS NULL OR a.is_global OR a.region_id = ANY(fin_regs))
+          GROUP BY st.project_id) ad ON ad.pid = p.id
+        WHERE al.amount IS NOT NULL OR sp.amount IS NOT NULL OR ad.open_count IS NOT NULL
+      ) y), '[]'::jsonb));
+  IF to_regprocedure('public.pmo_finance_hub_dashboard(uuid)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.pmo_finance_hub_dashboard(NULL::uuid)' INTO door;
+    IF door IS NOT NULL THEN finance := finance || door || jsonb_build_object('source', 'pmo_finance_hub_dashboard'); END IF;
+  END IF;
+
+  cars := cars || jsonb_build_object(
+    'source', 'car_dispatcher_register',
+    'total', (cars ->> 'vehicles_total')::int,
+    'available', (cars ->> 'vehicles_available')::int,
+    'reserved', (cars ->> 'bookings_reserved')::int,
+    'on_trip', (cars ->> 'bookings_on_trip')::int,
+    'overdue', (cars ->> 'bookings_overdue_return')::int,
+    'waiting', (cars ->> 'bookings_waiting')::int,
+    'expenses', (cars ->> 'fleet_expenses')::numeric,
+    'utilisation_percent', CASE WHEN (cars ->> 'vehicles_total')::int = 0 THEN 0
+      ELSE round(100 * (cars ->> 'booked_days_month')::numeric
+        / ((cars ->> 'vehicles_total')::int * extract(day FROM (date_trunc('month', today) + interval '1 month - 1 day'))), 2) END,
+    'by_project', coalesce((
+      SELECT jsonb_agg(x ORDER BY x ->> 'project_code' NULLS LAST)
+      FROM (
+        SELECT jsonb_build_object(
+          'project_id', b.project_id, 'project_code', p.code, 'bookings', count(*),
+          'reserved', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'reserved'),
+          'on_trip', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'on_trip'),
+          'waiting_vehicle', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'waiting_vehicle'),
+          'returned', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') = 'returned'),
+          'overdue', count(*) FILTER (WHERE coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
+                                    AND nullif(b.data ->> 'to_date', '')::date < today)) AS x
+        FROM (
+          SELECT r.data, coalesce(nullif(r.data ->> 'project_id', '')::uuid, st.project_id) AS project_id
+          FROM public.fa_latest('car_dispatcher') r
+          LEFT JOIN public.sites st ON st.id::text = r.data ->> 'site_id'
+          WHERE r.record_type = 'booking' AND r.state <> 'voided') b
+        LEFT JOIN public.projects p ON p.id = b.project_id
+        GROUP BY b.project_id, p.code
+      ) y), '[]'::jsonb));
+  IF to_regprocedure('public.fleet_pmo_report(date,date)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.fleet_pmo_report($1, $2)' INTO door USING today - 30, today;
+    IF door IS NOT NULL THEN
+      cars := cars || jsonb_build_object(
+        'source', 'fleet_pmo_report',
+        'utilisation_percent', coalesce((door ->> 'utilisation_percent')::numeric, (cars ->> 'utilisation_percent')::numeric),
+        'by_project', coalesce(door -> 'by_project', cars -> 'by_project'),
+        'overdue_returns', coalesce(door -> 'overdue_returns', '[]'::jsonb));
+    END IF;
+  END IF;
+
+  requests := requests || jsonb_build_object(
+    'source', 'registers',
+    'at_advisor', (requests ->> 'at_financial_advisor')::int,
+    'at_dispatcher', (requests ->> 'at_car_dispatcher')::int,
+    'assignment_drafts_waiting_pmo', (requests ->> 'letters_awaiting_pmo')::int);
+  IF to_regprocedure('public.pmo_requests_dashboard(uuid)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.pmo_requests_dashboard(NULL::uuid)' INTO door;
+    IF door IS NOT NULL THEN requests := requests || door || jsonb_build_object('source', 'pmo_requests_dashboard'); END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'generated_at', now(),
+    'positions', to_jsonb(my_positions),
+    'visibility', jsonb_build_object('finance', can_finance, 'cars', can_cars, 'requests', can_requests),
+    'finance', CASE WHEN can_finance THEN finance ELSE NULL END,
+    'cars', CASE WHEN can_cars THEN cars ELSE NULL END,
+    'requests', CASE WHEN can_requests THEN requests ELSE NULL END);
+
 END $$;
 
 DO $$
+DECLARE f text;
 BEGIN
   ALTER FUNCTION pmo_hub_dashboard_json() OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION pmo_hub_dashboard_json() FROM PUBLIC;
@@ -191,4 +417,18 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION pmo_hub_dashboard_json() TO sham_app;
   END IF;
+  FOREACH f IN ARRAY ARRAY[
+    'pmo_hub_actor_positions()',
+    'pmo_hub_dashboard_settings_json()',
+    'admin_set_pmo_hub_dashboard_settings(jsonb,text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
 END $$;

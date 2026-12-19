@@ -60117,6 +60117,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/dashboards/hubs/settings:
+    get:
+      operationId: getPmoHubDashboardSettings
+      summary: PMO hub tab settings (enablement and positions per tab)
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Hub tab settings, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoHubDashboardSettings
+      summary: Set PMO hub tab settings
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettingsInput' } } } }
+      responses:
+        '200': { description: Hub tab settings, content: { application/json: { schema: { $ref: '#/components/schemas/PmoHubDashboardSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -60477,6 +60499,40 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    PmoHubTabSettings:
+      type: object
+      required: [enabled, positions]
+      properties:
+        enabled: { type: boolean }
+        positions: { type: array, items: { type: string }, maxItems: 40 }
+    PmoHubDashboardSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
+        tabs:
+          type: object
+          properties:
+            finance: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            cars: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            requests: { $ref: '#/components/schemas/PmoHubTabSettings' }
+        positions: { type: array, items: { type: string } }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+        can_edit: { type: boolean }
+    PmoHubDashboardSettingsInput:
+      type: object
+      required: [settle_warn_days, tabs, reason]
+      properties:
+        settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
+        tabs:
+          type: object
+          required: [finance, cars, requests]
+          properties:
+            finance: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            cars: { $ref: '#/components/schemas/PmoHubTabSettings' }
+            requests: { $ref: '#/components/schemas/PmoHubTabSettings' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]

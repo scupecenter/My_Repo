@@ -16,6 +16,18 @@ export class PmoDashboardsController {
     return this.boards.hubs();
   }
 
+  @Get('hubs/settings')
+  hubSettings() {
+    return this.boards.hubSettings();
+  }
+
+  @Put('hubs/settings')
+  async setHubSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.boards.setHubSettings(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
   @Get('templates')
   templates() {
     return this.boards.templates();

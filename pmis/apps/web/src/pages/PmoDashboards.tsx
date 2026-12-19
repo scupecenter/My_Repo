@@ -2,7 +2,7 @@ import { LayoutDashboard } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useCreatePmoDashboard, useMyDashboard, usePmoBoardRead, usePmoDashboards, usePmoPrefs, usePmoHubDashboard, usePmoTemplates, useSavePmoPrefs, type CrossFilter } from '@/api/pmoDashboards';
+import { hubCardHref, useCreatePmoDashboard, useMyDashboard, usePmoBoardRead, usePmoDashboards, usePmoPrefs, usePmoHubDashboard, usePmoHubSettings, usePmoTemplates, useSavePmoHubSettings, useSavePmoPrefs, type CrossFilter, type HubTabKey } from '@/api/pmoDashboards';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
@@ -38,6 +38,18 @@ export function PmoDashboardsPage() {
   const prefs = usePmoPrefs();
   const boards = usePmoDashboards();
   const hubs = usePmoHubDashboard();
+  const hubSettings = usePmoHubSettings();
+  const saveHubSettings = useSavePmoHubSettings();
+  const [hubReason, setHubReason] = useState('');
+  const [hubErr, setHubErr] = useState<string | null>(null);
+  const visibleHubTabs = HUB_TABS.filter((k) => k === 'boards' || !hubs.data || hubs.data[k as HubTabKey] !== null);
+  const toggleHubTab = (k: HubTabKey, enabled: boolean) => {
+    if (!hubSettings.data) return;
+    setHubErr(null);
+    saveHubSettings.mutate(
+      { settle_warn_days: hubSettings.data.settle_warn_days, tabs: { ...hubSettings.data.tabs, [k]: { ...hubSettings.data.tabs[k], enabled } }, reason: hubReason.trim(), version: hubSettings.data.version },
+      { onSuccess: () => toast(t('pmoDashboards.hub_settings_saved')), onError: (e) => setHubErr(errText(e, t)) });
+  };
   const [tab, setTab] = useState<HubTab>('boards');
   const [params, setParams] = useSearchParams();
   const [boardKey, setBoardKey] = useState('');
@@ -78,7 +90,7 @@ export function PmoDashboardsPage() {
     <div data-testid="page-pmo-dashboards" className="space-y-4">
       <PageHeader title={t('pmoDashboards.title')} subtitle={t('pmoDashboards.subtitle')} />
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('pmoDashboards.hub_tabs')}>
-        {HUB_TABS.map((k) => (
+        {visibleHubTabs.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`pmo-hub-tab-${k}`}
             className={tab === k ? 'btn btn-accent' : 'btn'} onClick={() => setTab(k)}>
             {t(`pmoDashboards.hub_${k}`)}
@@ -89,7 +101,7 @@ export function PmoDashboardsPage() {
       {tab !== 'boards' && (
         hubs.isError ? <p role="alert" className="card p-4 text-lateInk" data-testid="pmo-hub-error">{errText(hubs.error, t)}</p>
         : !hubs.data ? <QueryFallback queries={[hubs]} testid="pmo-hub-loading" />
-        : tab === 'finance' ? (
+        : tab === 'finance' && hubs.data.finance ? (
           <section className="space-y-3" data-testid="pmo-hub-finance">
             <dl className="grid max-w-4xl grid-cols-2 gap-2 sm:grid-cols-3">
               <HubCard label={t('pmoDashboards.hub_committed')} value={hubs.data.finance.committed} to="/finance-hub" testid="pmo-hub-committed" />
@@ -98,15 +110,25 @@ export function PmoDashboardsPage() {
               <HubCard label={t('pmoDashboards.hub_allocated')} value={hubs.data.finance.allocated_total} to="/registers/financial_advances" testid="pmo-hub-allocated" />
               <HubCard label={t('pmoDashboards.hub_available_balance')} value={hubs.data.finance.available_balance} to="/finance-hub" testid="pmo-hub-available-balance" />
               <HubCard label={t('pmoDashboards.hub_disbursed')} value={hubs.data.finance.disbursed_total} to="/registers/financial_advances" testid="pmo-hub-disbursed" />
-              <HubCard label={t('pmoDashboards.hub_advances_open')} value={hubs.data.finance.advances_open} to="/registers/financial_advances" testid="pmo-hub-advances-open" />
-              <HubCard label={t('pmoDashboards.hub_advances_overdue')} value={hubs.data.finance.advances_overdue} to="/registers/financial_advances" testid="pmo-hub-advances-overdue" />
+              <HubCard label={t('pmoDashboards.hub_advances_open')} value={hubs.data.finance.advances_open} to={hubCardHref('financial_advances', 'advance', 'advance_state', ['requested', 'approved_for_disbursement', 'disbursed', 'settlement_in_progress'])} testid="pmo-hub-advances-open" />
+              <HubCard label={t('pmoDashboards.hub_advances_overdue')} value={hubs.data.finance.advances_overdue} to={hubCardHref('financial_advances', 'advance', 'advance_state', ['disbursed', 'settlement_in_progress'])} testid="pmo-hub-advances-overdue" />
               <HubCard label={t('pmoDashboards.hub_advances_amount')} value={hubs.data.finance.advances_open_amount} to="/finance-hub" testid="pmo-hub-advances-amount" />
-              <HubCard label={t('pmoDashboards.hub_expenses')} value={hubs.data.finance.expenses_total} to="/registers/financial_advances" testid="pmo-hub-expenses" />
+              <HubCard label={t('pmoDashboards.hub_expenses')} value={hubs.data.finance.expenses_total} to={hubCardHref('financial_advances', 'expense', 'expense_kind', ['Fuel', 'Daily allowance', 'Accommodation', 'Meals', 'Materials', 'Other'])} testid="pmo-hub-expenses" />
+              <HubCard label={t('pmoDashboards.hub_balance')} value={hubs.data.finance.balance} to="/finance-hub" testid="pmo-hub-balance" />
+              <HubCard label={t('pmoDashboards.hub_spent')} value={hubs.data.finance.spent} to={hubCardHref('financial_advances', 'expense', 'expense_kind', ['Fuel', 'Daily allowance', 'Accommodation', 'Meals', 'Materials', 'Other'])} testid="pmo-hub-spent" />
+              <HubCard label={t('pmoDashboards.hub_remaining_allocated')} value={hubs.data.finance.remaining} to="/finance-hub" testid="pmo-hub-remaining-allocated" />
               <HubCard label={t('pmoDashboards.hub_due_7d')} value={hubs.data.finance.advances_due_7d} to="/registers/financial_advances" testid="pmo-hub-due-7d" />
               <HubCard label={t('pmoDashboards.hub_overdue_period')} value={hubs.data.finance.advances_overdue_period} to="/registers/financial_advances" testid="pmo-hub-overdue-period" />
               <HubCard label={t('pmoDashboards.hub_released_today')} value={hubs.data.finance.released_today} to="/registers/financial_advances" testid="pmo-hub-released-today" />
               <HubCard label={t('pmoDashboards.hub_sources')} value={hubs.data.finance.sources_active} to="/finance-hub" testid="pmo-hub-sources" />
             </dl>
+            {Array.isArray(hubs.data.finance.by_project) && (hubs.data.finance.by_project as Record<string, unknown>[]).length > 0 && (
+              <ul className="space-y-1 text-sm" data-testid="pmo-hub-fin-by-project">
+                {(hubs.data.finance.by_project as Record<string, unknown>[]).map((r, i) => (
+                  <li key={i}>{String(r.project_code ?? t('pmoDashboards.hub_no_project'))}: {t('pmoDashboards.hub_allocated')} {String(r.allocated)} · {t('pmoDashboards.hub_spent')} {String(r.spent)} · {t('pmoDashboards.hub_remaining_allocated')} {String(r.remaining)} · {t('pmoDashboards.hub_advances_open')} {String(r.open_advances)}</li>
+                ))}
+              </ul>
+            )}
             {Array.isArray(hubs.data.finance.outstanding_by_site) && (hubs.data.finance.outstanding_by_site as Record<string, unknown>[]).length > 0 && (
               <ul className="space-y-1 text-sm" data-testid="pmo-hub-outstanding-by-site">
                 {(hubs.data.finance.outstanding_by_site as Record<string, unknown>[]).map((r, i) => (
@@ -115,22 +137,30 @@ export function PmoDashboardsPage() {
               </ul>
             )}
           </section>
-        ) : tab === 'cars' ? (
+        ) : tab === 'cars' && hubs.data.cars ? (
           <section className="space-y-3" data-testid="pmo-hub-cars">
             <dl className="grid max-w-4xl grid-cols-2 gap-2 sm:grid-cols-3">
               <HubCard label={t('pmoDashboards.hub_vehicles_total')} value={hubs.data.cars.vehicles_total} to="/registers/car_dispatcher" testid="pmo-hub-vehicles-total" />
               <HubCard label={t('pmoDashboards.hub_vehicles_available')} value={hubs.data.cars.vehicles_available} to="/registers/car_dispatcher" testid="pmo-hub-vehicles-available" />
               <HubCard label={t('pmoDashboards.hub_vehicles_maintenance')} value={hubs.data.cars.vehicles_maintenance} to="/registers/car_dispatcher" testid="pmo-hub-vehicles-maintenance" />
-              <HubCard label={t('pmoDashboards.hub_bookings_reserved')} value={hubs.data.cars.bookings_reserved} to="/registers/car_dispatcher" testid="pmo-hub-bookings-reserved" />
-              <HubCard label={t('pmoDashboards.hub_bookings_on_trip')} value={hubs.data.cars.bookings_on_trip} to="/registers/car_dispatcher" testid="pmo-hub-bookings-on-trip" />
-              <HubCard label={t('pmoDashboards.hub_bookings_waiting')} value={hubs.data.cars.bookings_waiting} to="/registers/car_dispatcher" testid="pmo-hub-bookings-waiting" />
-              <HubCard label={t('pmoDashboards.hub_bookings_overdue')} value={hubs.data.cars.bookings_overdue_return} to="/registers/car_dispatcher" testid="pmo-hub-bookings-overdue" />
+              <HubCard label={t('pmoDashboards.hub_bookings_reserved')} value={hubs.data.cars.bookings_reserved} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['reserved'])} testid="pmo-hub-bookings-reserved" />
+              <HubCard label={t('pmoDashboards.hub_bookings_on_trip')} value={hubs.data.cars.bookings_on_trip} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['on_trip'])} testid="pmo-hub-bookings-on-trip" />
+              <HubCard label={t('pmoDashboards.hub_bookings_waiting')} value={hubs.data.cars.bookings_waiting} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['requested', 'waiting_vehicle'])} testid="pmo-hub-bookings-waiting" />
+              <HubCard label={t('pmoDashboards.hub_bookings_overdue')} value={hubs.data.cars.bookings_overdue_return} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['reserved', 'on_trip'])} testid="pmo-hub-bookings-overdue" />
               <HubCard label={t('pmoDashboards.hub_booked_days')} value={hubs.data.cars.booked_days_month} to="/registers/car_dispatcher" testid="pmo-hub-booked-days" />
+              <HubCard label={t('pmoDashboards.hub_fleet_expenses')} value={hubs.data.cars.fleet_expenses} to={hubCardHref('financial_advances', 'expense', 'expense_kind', ['Fuel'])} testid="pmo-hub-fleet-expenses" />
+              <HubCard label={t('pmoDashboards.hub_utilisation')} value={hubs.data.cars.utilisation_percent} to="/registers/car_dispatcher?record_type=booking" testid="pmo-hub-utilisation" />
               <HubCard label={t('pmoDashboards.hub_due_return_3d')} value={hubs.data.cars.due_return_3d} to="/registers/car_dispatcher" testid="pmo-hub-due-return" />
               <HubCard label={t('pmoDashboards.hub_freed_today')} value={hubs.data.cars.freed_today} to="/registers/car_dispatcher" testid="pmo-hub-freed-today" />
               <HubCard label={t('pmoDashboards.hub_freeing_today')} value={hubs.data.cars.freeing_today} to="/registers/car_dispatcher" testid="pmo-hub-freeing-today" />
-              <HubCard label={t('pmoDashboards.hub_fleet_expenses')} value={hubs.data.cars.fleet_expenses} to="/registers/financial_advances" testid="pmo-hub-fleet-expenses" />
             </dl>
+            {Array.isArray(hubs.data.cars.by_project) && (hubs.data.cars.by_project as Record<string, unknown>[]).length > 0 && (
+              <ul className="space-y-1 text-sm" data-testid="pmo-hub-car-by-project">
+                {(hubs.data.cars.by_project as Record<string, unknown>[]).map((r, i) => (
+                  <li key={i}>{String(r.project_code ?? t('pmoDashboards.hub_no_project'))}: {t('pmoDashboards.hub_bookings')} {String(r.bookings)} · {t('pmoDashboards.hub_bookings_on_trip')} {String(r.on_trip)} · {t('pmoDashboards.hub_bookings_overdue')} {String(r.overdue)}</li>
+                ))}
+              </ul>
+            )}
             {Array.isArray(hubs.data.cars.by_region) && (hubs.data.cars.by_region as Record<string, unknown>[]).length > 0 && (
               <ul className="space-y-1 text-sm" data-testid="pmo-hub-by-region">
                 {(hubs.data.cars.by_region as Record<string, unknown>[]).map((r, i) => (
@@ -139,12 +169,12 @@ export function PmoDashboardsPage() {
               </ul>
             )}
           </section>
-        ) : (
+        ) : tab === 'requests' && hubs.data.requests ? (
           <section className="space-y-3" data-testid="pmo-hub-requests">
             <dl className="grid max-w-4xl grid-cols-2 gap-2 sm:grid-cols-3">
-              <HubCard label={t('pmoDashboards.hub_at_advisor')} value={hubs.data.requests.at_financial_advisor} to="/registers/financial_advances" testid="pmo-hub-at-advisor" />
-              <HubCard label={t('pmoDashboards.hub_at_dispatcher')} value={hubs.data.requests.at_car_dispatcher} to="/registers/car_dispatcher" testid="pmo-hub-at-dispatcher" />
-              <HubCard label={t('pmoDashboards.hub_letters_awaiting')} value={hubs.data.requests.letters_awaiting_pmo} to="/registers/car_dispatcher" testid="pmo-hub-letters" />
+              <HubCard label={t('pmoDashboards.hub_at_advisor')} value={hubs.data.requests.at_financial_advisor} to={hubCardHref('financial_advances', 'advance', 'advance_state', ['requested', 'approved_for_disbursement'])} testid="pmo-hub-at-advisor" />
+              <HubCard label={t('pmoDashboards.hub_at_dispatcher')} value={hubs.data.requests.at_car_dispatcher} to={hubCardHref('car_dispatcher', 'booking', 'booking_state', ['requested', 'waiting_vehicle'])} testid="pmo-hub-at-dispatcher" />
+              <HubCard label={t('pmoDashboards.hub_letters_awaiting')} value={hubs.data.requests.letters_awaiting_pmo} to="/registers/car_dispatcher?record_type=booking&state=draft" testid="pmo-hub-letters" />
               <HubCard label={t('pmoDashboards.hub_open_trips')} value={hubs.data.requests.open_field_trips} to="/my-work/daily-plan" testid="pmo-hub-open-trips" />
               <HubCard label={t('pmoDashboards.hub_closed_today')} value={hubs.data.requests.closed_today} to="/my-work/daily-plan" testid="pmo-hub-closed-today" />
               <HubCard label={t('pmoDashboards.hub_work_in_progress')} value={hubs.data.requests.work_in_progress} to="/my-work/daily-plan" testid="pmo-hub-wip" />
@@ -174,7 +204,28 @@ export function PmoDashboardsPage() {
               </ul>
             )}
           </section>
+        ) : (
+          <p className="card p-4 text-sm text-mute" data-testid="pmo-hub-hidden">{t('pmoDashboards.hub_hidden')}</p>
         )
+      )}
+      {hubSettings.data?.can_edit && (
+        <section className="card space-y-2 p-4" data-testid="pmo-hub-settings">
+          <h2 className="text-sm font-bold">{t('pmoDashboards.hub_settings')}</h2>
+          <label className="block text-sm">{t('pmoDashboards.hub_reason')}
+            <input className="input mt-1 w-full" value={hubReason} onChange={(e) => setHubReason(e.target.value)} data-testid="pmo-hub-settings-reason" />
+          </label>
+          <div className="flex flex-wrap gap-3 text-sm">
+            {(['finance', 'cars', 'requests'] as HubTabKey[]).map((k) => (
+              <label key={k} className="flex items-center gap-2">
+                <input type="checkbox" checked={hubSettings.data!.tabs[k].enabled}
+                  disabled={hubReason.trim().length < 3 || saveHubSettings.isPending}
+                  onChange={(e) => toggleHubTab(k, e.target.checked)} data-testid={`pmo-hub-settings-${k}`} />
+                {t(`pmoDashboards.hub_${k}`)} ({hubSettings.data!.tabs[k].positions.join(', ')})
+              </label>
+            ))}
+          </div>
+          {hubErr && <p className="text-sm text-bad" role="alert" data-testid="pmo-hub-settings-error">{hubErr}</p>}
+        </section>
       )}
       {tab === 'boards' && (<>
       <section className="card space-y-2 p-4" aria-label={t('pmoDashboards.mine')}>

@@ -62,9 +62,38 @@ export const useSavePmoPrefs = () => {
 /** One hub tab's live readings (12413): every number comes from the system tables/registers at read time. */
 export interface PmoHubDashboard {
   generated_at: string;
-  finance: Record<string, unknown>;
-  cars: Record<string, unknown>;
-  requests: Record<string, unknown>;
+  positions?: string[];
+  visibility?: { finance: boolean; cars: boolean; requests: boolean };
+  finance: Record<string, unknown> | null;
+  cars: Record<string, unknown> | null;
+  requests: Record<string, unknown> | null;
 }
+export type HubTabKey = 'finance' | 'cars' | 'requests';
+export interface HubTabSettings { enabled: boolean; positions: string[] }
+export interface PmoHubSettings {
+  version: number; settle_warn_days: number;
+  tabs: Record<HubTabKey, HubTabSettings>;
+  positions: string[]; updated_at: string | null; updated_by: string | null; can_edit: boolean;
+}
+/** The filtered-list link of one hub card: the register list with the adv filter it reads. */
+export function hubCardHref(register: string, recordType: string, field: string, values: string[]): string {
+  const adv = encodeURIComponent(JSON.stringify({
+    op: 'and',
+    items: [{ field: `f:${field}`, operator: values.length > 1 ? 'in' : 'is', value: values.length > 1 ? values : values[0] }],
+  }));
+  return `/registers/${register}?record_type=${recordType}&adv=${adv}`;
+}
+export const usePmoHubSettings = () =>
+  useQuery({ queryKey: ['pmoHubSettings'], queryFn: () => api.get<PmoHubSettings>('/pmo/dashboards/hubs/settings') });
+export const useSavePmoHubSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoHubSettings, ApiError, { settle_warn_days: number; tabs: Record<HubTabKey, HubTabSettings>; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.put('/pmo/dashboards/hubs/settings', { body, version }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['pmoHubSettings'] });
+      void qc.invalidateQueries({ queryKey: ['pmoHubDashboard'] });
+    },
+  });
+};
 export const usePmoHubDashboard = () =>
   useQuery({ queryKey: ['pmoHubDashboard'], queryFn: () => api.get<PmoHubDashboard>('/pmo/dashboards/hubs'), refetchInterval: 30_000 });

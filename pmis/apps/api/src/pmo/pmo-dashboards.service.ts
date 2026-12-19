@@ -45,6 +45,15 @@ const prefsSchema = z.object({
   pmo_role: roleSchema.optional(),
   last_filter: z.object({}).catchall(z.unknown()).optional(),
 }).strict();
+const hubTabSchema = z.object({
+  enabled: z.boolean(),
+  positions: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{1,59}$/)).max(40),
+}).strict();
+const hubSettingsSchema = z.object({
+  settle_warn_days: z.number().int().min(1).max(365),
+  tabs: z.object({ finance: hubTabSchema, cars: hubTabSchema, requests: hubTabSchema }).strict(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 const filterSchema = z.object({
   project: z.string().trim().min(1).max(120).optional(),
   program: z.string().trim().min(1).max(120).optional(),
@@ -139,6 +148,18 @@ export class PmoDashboardsService {
   async savePrefs(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(prefsSchema, raw);
     return this.one(Prisma.sql`SELECT pmo_user_pref_save(${b.favourite_dashboard ?? null}::text, ${b.pmo_role ?? null}::text, ${b.last_filter === undefined ? null : JSON.stringify(b.last_filter)}::jsonb) AS j`);
+  }
+
+  /** GET /pmo/dashboards/hubs/settings: per-tab enablement and positions, warning days (12413). */
+  async hubSettings(): Promise<Record<string, unknown>> {
+    return this.one(Prisma.sql`SELECT pmo_hub_dashboard_settings_json() AS j`);
+  }
+
+  /** PUT /pmo/dashboards/hubs/settings: the System Admin sets tab visibility by position (reason, If-Match, audited). */
+  async setHubSettings(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const b = parse(hubSettingsSchema, raw);
+    return this.one(Prisma.sql`SELECT admin_set_pmo_hub_dashboard_settings(${JSON.stringify({ settle_warn_days: b.settle_warn_days, tabs: b.tabs })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
   }
 
   private async one(sql: Prisma.Sql): Promise<Record<string, unknown>> {

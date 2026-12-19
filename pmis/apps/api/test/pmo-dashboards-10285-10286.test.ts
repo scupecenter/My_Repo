@@ -125,6 +125,28 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
       expect(hub).toContain(`'${k}'`);
     }
   });
+  it('settings and visibility by position and permission; a hidden tab is null', () => {
+    expect(hub).toContain(`'pmo.hub_dashboard'`);
+    expect(hub).toContain('PMO_MANAGER');
+    expect(hub).toContain('FIN_ADVISOR');
+    expect(hub).toContain('FLEET_DISPATCHER');
+    expect(hub).toContain('PROJ_SUPPORT');
+    expect(hub).toContain('pmo_hub_actor_positions()');
+    expect(hub).toContain('wf_actor_regions');
+    expect(hub).toContain('admin_set_pmo_hub_dashboard_settings');
+    expect(hub).toContain(`log_audit_write('pmo_hub_dashboard_settings_update'`);
+    expect(hub).toContain(`'visibility'`);
+    expect(hub).toContain('CASE WHEN can_finance THEN finance ELSE NULL END');
+  });
+  it('by-project readings, utilisation, and the sister-carrier doors win once merged', () => {
+    for (const k of ['balance', 'allocated', 'spent', 'remaining', 'by_project', 'utilisation_percent', 'at_advisor', 'at_dispatcher', 'assignment_drafts_waiting_pmo']) {
+      expect(hub).toContain(`'${k}'`);
+    }
+    expect(hub).toContain(`to_regprocedure('public.pmo_finance_hub_dashboard(uuid)')`);
+    expect(hub).toContain(`to_regprocedure('public.fleet_pmo_report(date,date)')`);
+    expect(hub).toContain(`to_regprocedure('public.pmo_requests_dashboard(uuid)')`);
+    expect(hub).not.toContain('SELECT data, count(*)');
+  });
   it('needs a signed-in actor and is closed to PUBLIC', () => {
     expect(hub).toContain('app_actor() IS NULL');
     expect(hub).toContain('REVOKE ALL ON FUNCTION pmo_hub_dashboard_json() FROM PUBLIC');
