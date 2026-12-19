@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -68,20 +69,14 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
       {rules.length < MAX_RULES ? (
         <div className="space-y-1.5 rounded-md border border-line p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.column')} data-testid={`${testid}-col`} value={c?.id} onChange={(e) => { setCol(e.target.value); setValue(''); }}>
-              {cols.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-            </Select>
+            <ChooserSelect testid={`${testid}-col`} label={t('fmt.column')} placeholder={t('fmt.column')} value={c?.id ?? ''} onChange={(k) => { setCol(k); setValue(''); }}
+              options={cols.map((x) => ({ id: x.id, label: x.label }))} />
             <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.condition')} data-testid={`${testid}-op`} value={opNow} onChange={(e) => setOp(e.target.value as RuleOp)}>
               {ops.map((o) => <option key={o} value={o}>{t(`fmt.op_${o}`, { value: '…' })}</option>)}
             </Select>
-            {opNow === 'rag' && (
-              <select className="input w-auto py-1 text-sm" aria-label={t('fmt.context')} data-testid={`${testid}-ctx`} value={ctx} onChange={(e) => setCtx(e.target.value)}>
-                <option value="">{t('fmt.context_pick')}</option>
-                {ragCtxs.map((x: RagContext) => <option key={x.code} value={x.code}>{i18n.language === 'ar' ? x.label_ar : x.label_en}{x.enabled ? '' : ` (${t('fmt.context_off')})`}</option>)}
-            </Select>
-            )}
             {needsValue(opNow) && (c?.options && (opNow === 'eq' || opNow === 'ne')
-              ? <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
+              ? <ChooserSelect testid={`${testid}-value`} label={t('fmt.value')} placeholder={t('fmt.value')} noneLabel="" value={value} onChange={setValue}
+                options={c.options.map((o) => ({ id: o.value, label: o.label }))} />
               : <input className="input w-24 py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} inputMode={numeric ? 'decimal' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} />)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

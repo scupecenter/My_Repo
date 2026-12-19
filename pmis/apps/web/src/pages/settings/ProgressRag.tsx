@@ -1,7 +1,16 @@
 import { useTranslation } from "react-i18next";
 import { useProgressRag, useSetProgressRag } from "@/api/dashboardSettings";
 import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { Switch } from '@/components/ui';
+
+interface Row {
+  enabled: boolean;
+  green: string;
+  amber: string;
+}
+type Draft = Record<string, Row>;
 import { RagRowInputs, RagSaveBar, ragNum, useRagDraft } from "./RagSettingsShell";
 
 /**

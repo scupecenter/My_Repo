@@ -1,3 +1,14 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  useSetForecastWindow,
+  useForecastWindow,
+} from "@/api/dashboardSettings";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/Select';
 import { useForecastWindow, useSetForecastWindow } from "@/api/dashboardSettings";
 import { VersionedSelectSetting } from "./VersionedSelectSetting";
 

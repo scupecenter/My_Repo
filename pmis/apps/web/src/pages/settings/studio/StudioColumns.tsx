@@ -11,7 +11,9 @@ import { FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
+import { StudioCard } from './StudioForms';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { StudioCard } from './StudioCard';
 
 const lbl = 'block text-sm font-semibold';
@@ -225,8 +227,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
         )}
         {type === 'list' && (
           <label className={lbl}>{t('studio.columns.new_list')}
-            <Select className={field} data-testid="studio-col-list-select" value={list} onChange={(e) => { setList(e.target.value); reset(); }}>
-              <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</Select></label>
+            <ChooserSelect testid="studio-col-list-select" label={t('studio.columns.new_list')} value={list} onChange={(x) => { setList(x); reset(); }} placeholder={t('studio.columns.new_list')} noneLabel={t('studio.columns.pick_list')} options={lists.map((l) => ({ id: l.code, label: `${nm(l)} (${l.code})` }))} /></label>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
