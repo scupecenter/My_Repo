@@ -1,5 +1,7 @@
 # Dashboard alerts strip (FINAL-D3)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/dashboard/dashboard-alerts-strip.service.ts`, `apps/web/src/pages/DashboardAlertsStrip.test.tsx`.
+
 One strip on the dashboard over what the system already watches. Derived and read only: no table, no migration, no new setting.
 
 ## Sources
