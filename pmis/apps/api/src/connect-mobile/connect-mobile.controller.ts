@@ -94,7 +94,13 @@ export class ConnectMobileController {
   @Post('connect-mobile/build-release')
   @HttpCode(200)
   buildRelease(@Headers() headers: Record<string, string | string[] | undefined>, @Req() req: Request) {
-    return this.mobile.buildRelease(headers, req.body as Buffer);
+    // Only the raw-bytes parser for this route produces a Buffer. Anything else a caller
+    // smuggles in (string/array/object parameter tampering) becomes an empty buffer,
+    // which the service refuses; the bytes handed on are a fresh copy, never the
+    // request parameter object itself.
+    const raw: unknown = req.body;
+    const body = raw instanceof Buffer ? Buffer.from(raw) : Buffer.alloc(0);
+    return this.mobile.buildRelease(headers, body);
   }
 
   /** Download the enabled marketplace build file of one platform (signed-in users). */

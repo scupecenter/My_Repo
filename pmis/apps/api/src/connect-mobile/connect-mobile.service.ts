@@ -1141,16 +1141,17 @@ export class ConnectMobileService {
     const signed = h('x-build-signed') === 'true';
     const versionName = h('x-build-version') || '0.0.0';
     const refused = () => new ProblemException(403, 'action_forbidden', { detail: 'The build registration is not valid.' });
-    if ((platform !== 'android' && platform !== 'ios') || !oidcToken || !Buffer.isBuffer(body) || body.length === 0) {
-      throw refused();
-    }
+    if ((platform !== 'android' && platform !== 'ios') || !oidcToken) throw refused();
+    if (!(body instanceof Buffer) || body.length === 0) throw refused();
+    // Work on a fresh copy of the verified bytes from here on.
+    const data = Buffer.from(body);
     const ext = platform === 'android' ? /\.(apk|aab)$/i : /\.ipa$/i;
     if (!ext.test(fileName) || fileName.length > 200 || /[/\\]/.test(fileName)) throw refused();
     const claims = await this.oidcVerifyImpl(oidcToken).catch(() => null);
     if (!claims || claims.event_name !== 'workflow_dispatch') throw refused();
-    const sha256 = createHash('sha256').update(body).digest('hex');
+    const sha256 = createHash('sha256').update(data).digest('hex');
     const storageKey = `mobile-releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
-    await this.storage.store.put(storageKey, body);
+    await this.storage.store.put(storageKey, data);
     const version = `${versionName}+${claims.run_id}`.slice(0, 40);
     try {
       return await this.call<Record<string, unknown>>(Prisma.sql`
@@ -1158,7 +1159,7 @@ export class ConnectMobileService {
           ${claims.workflow_ref}::text, ${claims.ref}::text, ${claims.run_id}::text,
           ${version}::text, ${fileName}::text,
           ${platform === 'android' ? 'application/vnd.android.package-archive' : 'application/octet-stream'}::text,
-          ${body.length}::bigint, ${sha256}::text, ${storageKey}::text, ${signed}::boolean,
+          ${data.length}::bigint, ${sha256}::text, ${storageKey}::text, ${signed}::boolean,
           ${''}::text) AS r`);
     } catch (e) {
       await this.storage.store.remove(storageKey).catch(() => undefined);
