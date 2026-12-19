@@ -28,6 +28,8 @@ export type ErrorCode =
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // reassignment: the training check before a hand-over
+  | 'training_missing' | 'training_warning'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
