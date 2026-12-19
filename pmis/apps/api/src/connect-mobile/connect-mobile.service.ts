@@ -955,12 +955,18 @@ export class ConnectMobileService {
     }
     // build: the build-service repository and token, checked against the real service.
     // Both platform workflows are checked, and the answer names the missing one, so a
-    // wrong iOS workflow name cannot pass the test and fail only at dispatch.
+    // wrong iOS workflow name cannot pass the test and fail only at dispatch. The public
+    // server address is checked too: without it the runner cannot exchange the sealed
+    // inventory or register the finished file, so an empty one fails the test here.
     const cfg = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_build_config_for_server() AS r`);
     const token = this.unseal('github_token', typeof cfg.sealed_token === 'string' ? cfg.sealed_token : null);
     if (cfg.enabled !== true) return out(false, 'The release build is switched off. Turn it on first.');
     if (!cfg.owner || !cfg.repo) return out(false, 'Enter the build repository owner and name first.');
     if (!token) return out(false, 'No build token is entered yet. Enter it first; it is stored sealed.');
+    const serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
+    if (!/^https:\/\/[^/\s]+$/.test(serverUrl)) {
+      return out(false, 'Enter the public server address (https) the build runner reaches this system at first.');
+    }
     const workflows = [
       { platform: 'Android', name: String(cfg.android_workflow ?? '') },
       { platform: 'iOS', name: String(cfg.ios_workflow ?? '') },
@@ -976,7 +982,7 @@ export class ConnectMobileService {
         if (!res.ok) return out(false, `The build service did not answer the ${wf.platform} workflow test (${res.status}).`);
       } catch { return out(false, 'The build service could not be reached from the server. Check the server network and try again.'); }
     }
-    return out(true, `The build service accepted the token for ${String(cfg.owner)}/${String(cfg.repo)} and both workflows (${workflows[0]!.name}, ${workflows[1]!.name}) exist; Build dispatches from the sealed inventory.`);
+    return out(true, `The build service accepted the token for ${String(cfg.owner)}/${String(cfg.repo)}, both workflows (${workflows[0]!.name}, ${workflows[1]!.name}) exist and the public server address is entered; Build dispatches from the sealed inventory.`);
   }
 
   async buildConfigState(): Promise<Record<string, unknown>> {

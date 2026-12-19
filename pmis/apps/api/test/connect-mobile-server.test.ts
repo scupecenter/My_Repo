@@ -482,6 +482,23 @@ describe('connect mobile server (9732)', () => {
     const bothOk = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'build' });
     expect(bothOk.body).toMatchObject({ provider: 'build', ok: true });
     expect(String(bothOk.body.detail)).toContain('both workflows');
+    // An empty public server address fails the build test and is refused at dispatch:
+    // the runner could neither exchange the sealed inventory nor register its file.
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: '', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', reason: 'prev51 empty server_url test',
+    })).status).toBe(200);
+    const noServerUrl = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'build' });
+    expect(noServerUrl.body).toMatchObject({ provider: 'build', ok: false });
+    expect(String(noServerUrl.body.detail)).toContain('public server address');
+    expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+      { platform: 'ios', reason: 'prev51 empty server_url test' })).status).toBe(422);
+    expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', reason: 'prev51 server_url restored',
+    })).status).toBe(200);
     // Dispatch + inventory exchange, then the runner registers its finished file.
     let dispatched: { inputs?: { build_token?: string } } = {};
     svc.fetchImpl = (async (_url: unknown, init?: { body?: string }) => {
