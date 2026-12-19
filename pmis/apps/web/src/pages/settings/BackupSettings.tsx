@@ -60,7 +60,7 @@ export function BackupSettings() {
               <tbody>
                 {s.base.schedule.map((r) => (
                   <tr key={r.name} className="border-t border-line" data-testid={`backup-schedule-${r.name}`}>
-                    <td className="p-1 font-mono text-xs">{r.name}{r.optional && <span className="chip ml-2 bg-card2 text-mute">{t('backupSettings.optional')}</span>}</td>
+                    <td className="p-1 font-mono text-xs">{r.name}{r.optional && <span className="chip ms-2 bg-card2 text-mute">{t('backupSettings.optional')}</span>}</td>
                     <td className="p-1">{r.when}</td>
                     <td className="p-1 font-mono text-xs">{r.run}</td>
                   </tr>

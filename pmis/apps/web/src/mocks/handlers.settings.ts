@@ -337,7 +337,7 @@ const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match')
 /** Storage driver change requests (P15 gap #13, migration 9637): the mock keeps the local-disk status and the requests in memory. */
 const sdStatus = { driver: 'local', variant: 'local', endpoint: null, bucket: null, region: null, local_dir: './storage', access_key_set: false, secret_key_set: false, configured_from: 'local', switchable_at_runtime: true, valid: true, problems: [] };
 interface SdReq { id: string; requested_driver: 'local' | 's3'; endpoint: string | null; bucket: string | null; region: string | null; local_dir: string | null; reason: string; status: 'pending' | 'applied' | 'withdrawn'; created_at: string; requested_by: string; requester_name: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number }
-let sdRequests: SdReq[] = [];
+const sdRequests: SdReq[] = [];
 let sdSeq = 0;
 const sdTargetErrs = (b: Record<string, unknown>): { path: string; code: string }[] => {
   const errs: { path: string; code: string }[] = [];
@@ -365,7 +365,7 @@ let backupActState = { enabled: false, destination: 'local' as string, schedule_
   updated_at: null as string | null, updated_by: null as string | null,
   last_run: null as Record<string, unknown> | null, last_restore: null as Record<string, unknown> | null,
   restore_drill_available: true, restore_drill_detail: 'The application database role may create the isolated scratch database the restore drill needs.' };
-let archiveState = [
+const archiveState = [
   { domain: 'notifications', enabled: false, retention_days: 365, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
   { domain: 'mail', enabled: false, retention_days: 90, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
   { domain: 'audit', enabled: false, retention_days: 365, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
