@@ -15,7 +15,7 @@ import { regionAllows, type Regions } from "./entity-related.rules";
  * reason, If-Match, audited), inactive rows are hidden, never deleted.
  * The kinds, tables, columns and modules stay code in each catalogue.
  */
-export const catalogPatch = z
+const catalogPatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     name_en: z.string().trim().min(2).max(100).optional(),

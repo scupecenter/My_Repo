@@ -3,13 +3,9 @@
  * MOB-02, MOB-04, MOB-09, MOB-10, MOB-11, MOB-16, MOB-18, SURF-09.
  * Pure contract logic for the mobile client; device APIs stay in the client.
  */
-export const MOBILE_PERMISSIONS = [
-  'ai.mobile.write', 'ai.mobile.capture', 'ai.mobile.automation', 'ai.mobile.ops', 'ai.mobile.admin',
-] as const;
-
 // MOB-02 mobile writing: create/edit/summarise/translate always as a reviewable diff.
 export interface TextDiff { before: string; after: string; addedLines: string[]; removedLines: string[] }
-export function textDiff(before: string, after: string): TextDiff {
+function textDiff(before: string, after: string): TextDiff {
   const b = before.split('\n'); const a = after.split('\n');
   return { before, after, addedLines: a.filter((l) => !b.includes(l)), removedLines: b.filter((l) => !a.includes(l)) };
 }
@@ -51,8 +47,8 @@ export function offlineSync(drafts: OfflineDraft[], serverVersions: Record<strin
   return { push, conflictReview };
 }
 // MOB-16 device/session security: app lock/biometric by setting, expired session re-auth.
-export interface MobileSecuritySettings { appLock: boolean; biometric: boolean; sessionMinutes: number }
-export const MOBILE_SECURITY_DEFAULTS: MobileSecuritySettings = { appLock: true, biometric: true, sessionMinutes: 480 };
+interface MobileSecuritySettings { appLock: boolean; biometric: boolean; sessionMinutes: number }
+const MOBILE_SECURITY_DEFAULTS: MobileSecuritySettings = { appLock: true, biometric: true, sessionMinutes: 480 };
 export function sessionState(lastAuthIso: string, nowIso: string, settings = MOBILE_SECURITY_DEFAULTS): 'active' | 'locked' | 'expired-reauth' {
   const ageMin = (new Date(nowIso).getTime() - new Date(lastAuthIso).getTime()) / 60000;
   if (ageMin > settings.sessionMinutes) return 'expired-reauth';

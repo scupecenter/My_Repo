@@ -64,7 +64,7 @@ const submitBody = z.object({
   }).strict().optional(),
 }).strict();
 
-export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required'; qc?: QcPointSetting }
+interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required'; qc?: QcPointSetting }
 export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[]; quality?: QcFormSettings }
 /** A form whose last control point was removed keeps its quality settings
  *  but switched off: enabled quality with no point is not a saveable state

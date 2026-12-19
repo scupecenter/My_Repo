@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
-import { readEnvWithFallback } from '../common/env-fallback';
+import { excelAuditContext, excelSecuritySettings } from './excel-security';
 
 export interface UploadedFile {
   originalname: string;
@@ -15,13 +15,8 @@ export interface UploadedFile {
   buffer: Buffer;
 }
 
-/** Largest accepted template file, and the most data rows (environment overrides are for tests and the installer). */
-const envInt = (newName: string, oldName: string, fallback: number): number => {
-  const raw = readEnvWithFallback(newName, oldName);
-  const v = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
-};
-export const importMaxBytes = (): number => envInt('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024);
+/** Largest accepted Excel file: the Excel security setting (item 8, Settings > Data > Imports > Excel security), read per request so a saved change applies to the next upload. */
+export const importMaxBytes = (): number => excelSecuritySettings().max_file_bytes;
 /** Setting import.max_rows (Settings > Security > Limits); SHAM_IMPORT_MAX_ROWS is only its default. */
 export const importMaxRows = (): number => limit('import.max_rows');
 
@@ -44,9 +39,11 @@ export class UploadInterceptor implements NestInterceptor {
     } catch (e) {
       const code = (e as { code?: string }).code;
       const detail = code === 'LIMIT_FILE_SIZE' ? `The file is larger than ${Math.round(max / 1024 / 1024)} MB.` : 'The upload is not a valid single-file form.';
-      if (req.auth) {
+      const audit = req.auth ? excelAuditContext('rejected',
+        { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx', multer: code ?? null, max_bytes: max }) : null;
+      if (req.auth && audit) {
         await this.syslog.write('warn', `template upload rejected: ${code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx'}`,
-          { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx', multer: code ?? null, max_bytes: max }, req.auth.user.id, req.id, 'template-check');
+          audit, req.auth.user.id, req.id, 'template-check');
       }
       throw new ProblemException(code === 'LIMIT_FILE_SIZE' ? 413 : 422, code === 'LIMIT_FILE_SIZE' ? 'validation_failed' : 'template_rejected', {
         detail,

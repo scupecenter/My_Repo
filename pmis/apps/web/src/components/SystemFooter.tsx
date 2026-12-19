@@ -7,8 +7,9 @@ import { defaultSystemFooter, footerLinkHref, safeFooterUrl, systemFooterNotice 
 type SystemFooterSurface = 'login' | 'settings' | 'reports';
 
 /**
- * The one standard system footer (12230): © {current year} Sham, the eight legal/support links,
- * and the system version. Sham and the year are fixed in code; settings only choose the responsible
+ * The one standard system footer (12230): © {current year} {internal code identifier}, the eight
+ * legal/support links, and the system version. The identifier is read from its one code source
+ * and the year is derived; settings only choose the responsible
  * entity, contact details, surfaces, link visibility, external https URLs, and page text.
  */
 export function SystemFooter({ surface, compact = false }: { surface: SystemFooterSurface; compact?: boolean }) {

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -409,7 +409,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const e = cur.rows[0];
     const headers = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'];
     const build = async (tpl: boolean) => {
-      const wb = new ExcelJS.Workbook();
+      const wb = new Xlsx.Workbook();
       const data = wb.addWorksheet('Data');
       data.addRow(headers);
       data.addRow([newId, 'Imported Person', 'شخص مستورد', `imported.${newId}@example.com`, '+218 91 234 5600', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
@@ -450,12 +450,17 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     });
     expect(tpl.status).toBe(200);
     expect(String(tpl.headers['content-disposition'])).toContain('TPL-STAFF.xlsx');
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl.body as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(tpl.body as unknown as Xlsx.Buffer);
     const data = wb.getWorksheet('Data')!;
     expect(data.getRow(1).getCell(1).value).toBe('employee_id');
     expect(data.getCell(2, 1).protection?.locked).toBe(false);
     expect(wb.getWorksheet('_tpl')?.state).toBe('veryHidden');
+    // Audit gap EXCEL-ROOT-04: the issued TPL-STAFF carries a signed identity, not legacy-unsigned.
+    const tplKv = new Map<string, string>();
+    wb.getWorksheet('_tpl')!.eachRow((row) => { tplKv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? '')); });
+    expect(tplKv.get('identity_signature')).toMatch(/^v1\./);
+    expect(tplKv.get('identity_sheets')).toContain('_tpl');
   });
 
   it('lists, searches and creates through the admin doors; plain users and missing step-up refused', async () => {
