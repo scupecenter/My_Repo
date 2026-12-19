@@ -31,16 +31,20 @@ export class CommitteePolicyService {
     const j = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT committee_policy_links_json() AS j`);
     // Referral only (item 11): this report stays the policy mapping; the
     // steering committee entity, its quorum/vote and its sole decision file
-    // live at /pmo/steering-committee (migration 12340, #4050). No second
+    // live at /steering-committee (migration 12340, #4050). No second
     // committee, quorum or vote is created here. The admin setting
     // show_steering_link (default on) gates the referral route.
     const showLink = j.show_steering_link !== false;
     return {
       ...j,
       steering_committee: {
-        route: showLink ? '/pmo/steering-committee' : null,
+        route: showLink ? '/steering-committee' : null,
         decision_place: 'steering_committee_screen',
         referral_only: true,
+        // Downstream reader of the one decision reference (decision 429):
+        // steering_decisions in the payload carry steering_decisions.decision_ref
+        // read in committee_policy_links_json(); nobody mints a second number.
+        decision_ref_source: 'steering_decisions.decision_ref',
       },
     };
   }

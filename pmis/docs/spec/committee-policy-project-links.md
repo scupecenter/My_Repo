@@ -8,11 +8,11 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 - **m209**: the mapping existed only as a document — open #3321 (docs only, 2 files,
   `pmis/docs/reference/committee-policy-mapping.md` on branch `muse/lane-g-containment-reports`).
   Since then the steering committee entity, its quorum/vote and its decision file were built in
-  #4050 (migration 12340, `/pmo/steering-committee`) as the sole decision place. This PR builds
+  #4050 (migration 12340, `/steering-committee`) as the sole decision place. This PR builds
   only the LIVE policy report as a read model over the carriers and a referral link to that
   decision file — no second committee, quorum or vote.
-- **m205**: no projects table exists on main (no `pmo_projects`; `project_id` appears only in
-  migration 9152 as a project code with no foreign key yet). Registers are generic
+- **m205**: the projects table exists on main (migration 9643, `projects.id` identity, code display
+  only, `project_members` membership). Registers are generic
   (`register_records`, `register_definitions`); the existing register links (migration 0713) are a
   catalogue of link *definitions* between registers, not record-level links. Nothing linked a
   register record to a project.
@@ -46,25 +46,25 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 
 ### m205 — full multi-project layer
 
-- Table `project_register_links` (project_code, register_key, record_id, note), one row per
-  (project, register, record), unique on the triple. Links bind BY PROJECT CODE — no foreign key
-  to a projects table (none exists yet; it binds to `projects.code` once one exists, 9152
-  precedent). RLS on and forced.
-- `GET /projects/{code}/register-links`: the links of one project, each with its register name
+- Table `project_register_links` (project_id, register_key, record_entity_id, note), one row per
+  (project, register, record entity), unique on the triple. Links bind BY PROJECT IDENTITY —
+  `project_id` references `public.projects(id)` (migration 9643); the project code is display only.
+  RLS on and forced.
+- `GET /projects/{projectId}/register-links`: the links of one project, each with its register name
   and the record's state; only registers the caller may view are listed (the door is the
   register's own module right, so a link never widens what anyone may see).
-- `POST /projects/{code}/register-links` (step-up, reason, audited as
+- `POST /projects/{projectId}/register-links` (step-up, reason, audited as
   `project_register_link_add`): the register must exist, the record must exist and be current,
   the caller must hold edit on the register's module; a duplicate link is refused; adding
   notifies the System Admins when the setting says so.
-- `DELETE /projects/{code}/register-links/{id}` (step-up, reason, audited as
+- `DELETE /projects/{projectId}/register-links/{linkId}` (step-up, reason, audited as
   `project_register_link_remove`): same register-module edit door.
 - `GET /registers/{key}/records/{id}/projects`: the reverse view — the projects one record is
   linked to, shown on the register record page.
 - `GET` / `PUT /settings/project-register-links` (System Admin, If-Match, reason, audited):
   setting `projects.register_links` (enabled, `show_on_mobile` default true, `notify_on_link`
   default true). Adds and removals are refused while the layer is off.
-- Web: `/projects/{code}` page (link list, add/remove dialogs, layer settings) and the linked
+- Web: `/projects/{id}` page (link list, add/remove dialogs, layer settings) and the linked
   projects section on the register record page.
 
 ### m210 — mobile
@@ -112,8 +112,24 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 ## Steering committee link (item 11)
 This report remains the policy mapping. The steering committee entity, its
 inbox, quorum, voting and signed decision file live in migration 12340
-(#4050) at `/pmo/steering-committee`, the sole decision place; this page
+(#4050) at `/steering-committee`, the sole decision place; this page
 carries a referral link only, never a vote. The report payload carries
 `steering_committee.route` (null when the `show_steering_link` setting is
 off) and every policy row carries `steering_committee_route`; the
-`decision_levels` policy's owner path is `pmo/steering-committee`.
+`decision_levels` policy's owner path is `steering-committee`.
+
+## Decision reference (rebuilt after #4050)
+
+This report is a downstream reader of the one decision reference
+(decision 429): `committee_policy_links_json()` reads
+`steering_decisions.decision_ref` (migration 12340) and returns the latest
+20 decisions as `steering_decisions` (`decision_ref`, outcome, status,
+submission, decided-at, deep-link route) plus `steering_decision_count`.
+Nobody mints a second number or types one by hand. Migration 10602 sorts
+before 12340 in lexicographic order, so the read is late-bound behind a
+`to_regclass`/column guard with dynamic SQL and returns an empty list until
+12340 has applied. The `show_steering_link` setting gates the list exactly
+as it gates the referral route: off means route `null`, `steering_decisions`
+`[]` and count `0`. The page lists each `decision_ref` as a link into the
+steering committee screen; the committee screen stays the sole decision
+place.

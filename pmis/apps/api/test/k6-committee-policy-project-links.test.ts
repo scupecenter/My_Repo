@@ -43,13 +43,23 @@ describe('committee policy link report', () => {
     // Referral only to the steering committee decision file (#4050): no
     // second committee/quorum/vote in this report.
     expect(r.body.show_steering_link).toBe(true);
-    expect(r.body.steering_committee).toEqual({ route: '/pmo/steering-committee', decision_place: 'steering_committee_screen', referral_only: true });
+    expect(r.body.steering_committee).toEqual({ route: '/steering-committee', decision_place: 'steering_committee_screen', referral_only: true, decision_ref_source: 'steering_decisions.decision_ref' });
+    // Downstream reader of the one decision reference (decision 429, #4050
+    // migration 12340): every listed decision carries the exact
+    // steering_decisions.decision_ref, never a second minted number.
+    expect(typeof r.body.steering_decision_count).toBe('number');
+    expect(Array.isArray(r.body.steering_decisions)).toBe(true);
+    expect(r.body.steering_decisions.length).toBeLessThanOrEqual(20);
+    for (const dec of r.body.steering_decisions) {
+      expect(dec.decision_ref).toMatch(/^SC-[0-9a-f-]{36}$/);
+      expect(dec.route).toContain('/steering-committee?submission=');
+    }
     expect(r.body).not.toHaveProperty('quorum');
     expect(r.body).not.toHaveProperty('votes');
-    expect(r.body.items.every((p: { steering_committee_route: string }) => p.steering_committee_route === '/pmo/steering-committee')).toBe(true);
+    expect(r.body.items.every((p: { steering_committee_route: string }) => p.steering_committee_route === '/steering-committee')).toBe(true);
     const byKey = new Map<string, { owner_path: string; carrier_status: string }>(r.body.items.map((p: { key: string }) => [p.key, p]));
     expect(byKey.get('membership')?.owner_path).toBe('admin/matrix');
-    expect(byKey.get('decision_levels')?.owner_path).toBe('pmo/steering-committee');
+    expect(byKey.get('decision_levels')?.owner_path).toBe('steering-committee');
     expect(byKey.get('amount_authority')?.carrier_status).toBe('open_pr');
     expect(byKey.get('audit')?.owner_path).toBe('audit');
 
@@ -104,6 +114,8 @@ describe('committee policy link report', () => {
     expect(ok.body.show_steering_link).toBe(false);
     const hidden = await api.call('get', '/reports/committee-policy');
     expect(hidden.body.steering_committee.route).toBeNull();
+    expect(hidden.body.steering_decisions).toEqual([]);
+    expect(hidden.body.steering_decision_count).toBe(0);
     expect(ok.body.version).toBe(s.body.version + 1);
     const back = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 30, notify_on_change: true, show_on_mobile: true, show_steering_link: true, reason: 'restoring the cadence' }, { 'If-Match': String(ok.headers['etag']) });
     expect(back.status).toBe(200);
@@ -120,38 +132,52 @@ describe('committee policy link report', () => {
 });
 
 describe('multi-project layer', () => {
-  it('links a current record to a project by code, shows it on both sides, and unlinks it', async () => {
+  it('links a current record to a project by identity, shows it on both sides, refuses a foreign project, and unlinks it', async () => {
     const reg = await testRegister();
+    const projectId = randomUUID();
     const code = `K6-${Date.now().toString(36).toUpperCase()}`;
-    const viewer = await actor(app, db, { grants: [[reg.module, 'view']] });
-    const empty = await viewer.api.call('get', `/projects/${code}/register-links`);
-    expect(empty.status).toBe(200);
-    expect(empty.body.total).toBe(0);
+    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 link project', 'active')", [projectId, code]);
+    const otherProjectId = randomUUID();
+    await db.query("INSERT INTO projects (id, code, name_en, status) VALUES ($1, $2, 'K6 other project', 'active')", [otherProjectId, `${code}-B`]);
 
     const admin = await makeAdmin(db);
     const api = await loggedIn(app, admin);
     expect((await api.stepUp(admin.password)).status).toBe(200);
-    const added = await api.call('post', `/projects/${code}/register-links`, { register_key: reg.key, record_id: reg.recordId, note: 'main record', reason: 'linking the record' });
+    const empty = await api.call('get', `/projects/${projectId}/register-links`);
+    expect(empty.status).toBe(200);
+    expect(empty.body.total).toBe(0);
+    expect(empty.body.project_id).toBe(projectId);
+    expect(empty.body.project_display_code).toBe(code);
+
+    const added = await api.call('post', `/projects/${projectId}/register-links`, { register_key: reg.key, record_id: reg.recordId, note: 'main record', reason: 'linking the record' });
     expect(added.status).toBe(201);
     expect(added.body.total).toBe(1);
     expect(added.body.links[0].register_key).toBe(reg.key);
+    expect(added.body.links[0].project_id).toBe(projectId);
+    expect(added.body.links[0].project_display_code).toBe(code);
     const linkId = added.body.links[0].id as string;
     const audit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'project_register_link_add'");
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(1);
 
-    const dup = await api.call('post', `/projects/${code}/register-links`, { register_key: reg.key, record_id: reg.recordId, reason: 'duplicate link here' });
+    const dup = await api.call('post', `/projects/${projectId}/register-links`, { register_key: reg.key, record_id: reg.recordId, reason: 'duplicate link here' });
     expect(dup.status).toBe(422);
-    const missing = await api.call('post', `/projects/${code}/register-links`, { register_key: reg.key, record_id: randomUUID(), reason: 'no such record here' });
+    const missing = await api.call('post', `/projects/${projectId}/register-links`, { register_key: reg.key, record_id: randomUUID(), reason: 'no such record here' });
     expect(missing.status).toBe(404);
+    const noProject = await api.call('post', `/projects/${randomUUID()}/register-links`, { register_key: reg.key, record_id: reg.recordId, reason: 'no such project here' });
+    expect(noProject.status).toBe(404);
 
-    const rev = await viewer.api.call('get', `/registers/${reg.key}/records/${reg.recordId}/projects`);
+    const rev = await api.call('get', `/registers/${reg.key}/records/${reg.recordId}/projects`);
     expect(rev.status).toBe(200);
-    expect(rev.body.projects).toContain(code);
+    expect(rev.body.projects).toContainEqual({ project_id: projectId, project_display_code: code });
 
-    const removed = await api.call('delete', `/projects/${code}/register-links/${linkId}`, { reason: 'record no longer in this project' });
+    // The link belongs to its project: removing it through another project is refused.
+    const foreign = await api.call('delete', `/projects/${otherProjectId}/register-links/${linkId}`, { reason: 'wrong project removal' });
+    expect(foreign.status).toBe(404);
+
+    const removed = await api.call('delete', `/projects/${projectId}/register-links/${linkId}`, { reason: 'record no longer in this project' });
     expect(removed.status).toBe(200);
     expect(removed.body.total).toBe(0);
-    const gone = await viewer.api.call('get', `/registers/${reg.key}/records/${reg.recordId}/projects`);
-    expect(gone.body.projects).not.toContain(code);
+    const gone = await api.call('get', `/registers/${reg.key}/records/${reg.recordId}/projects`);
+    expect(gone.body.projects).not.toContainEqual({ project_id: projectId, project_display_code: code });
   });
 });

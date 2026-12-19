@@ -2,7 +2,7 @@
 -- Mirror: db/sql/10602_committee_policy_project_links.sql (kept byte-identical).
 --
 -- m209: the steering committee entity, its quorum/vote and its decision file are owned by migration 12340
--- (#4050, /pmo/steering-committee); this migration builds only the LIVE policy link report as a read model
+-- (#4050, /steering-committee); this migration builds only the LIVE policy link report as a read model
 -- over the carriers (no second committee, quorum or vote): the 11-row mapping from #3321 as data, each row
 -- with its carrier, its evidence, its carrier
 -- state (on main / open PR / excluded by owner decision) and its proposed owner — the records path that owns the policy.
@@ -15,13 +15,14 @@
 --   4. Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile,
 --      show_steering_link default true gating the referral route to the steering decision file):
 --      reader committee_policy_links_settings_json() and audited setter admin_set_committee_policy_links.
--- m205: the multi-project layer. There is no projects table on main (no pmo_projects; project_id appears only in
--- migration 9152 as a project code with no foreign key yet), so links bind registers to projects BY PROJECT CODE:
---   5. Table project_register_links (project_code, register_key, record_id, note): one row links one current register
---      record to one project code. The record must exist and be current (register_records), the register must exist
---      (register_definitions); the door is the register's own module right (edit to write, view to read), so a link never
---      widens what anyone may see. No foreign key to a projects table — it binds to projects.code once one exists.
---   6. project_register_links_json(project_code): the links of one project (only registers the caller may view) with
+-- m205: the multi-project layer. Links bind registers to projects BY PROJECT IDENTITY
+-- (project_register_links.project_id references public.projects(id), migration 9643; the project code is display only):
+--   5. Table project_register_links (project_id, register_key, record_entity_id, note): one row links one current register
+--      record entity to one project. The record must exist and be current (register_records), the register must exist
+--      (register_definitions); the door is the register's own module right (edit to write, view to read) plus project
+--      membership (or System Admin), so a link never widens what anyone may see. A record whose site belongs to
+--      another project is refused.
+--   6. project_register_links_json(project_id): the links of one project (only registers the caller may view) with
 --      each record's state; record_projects_json(register_key, record_id): the projects one record is linked to.
 --   7. project_register_link_add / project_register_link_remove: the write doors (register module edit, reason, step-up
 --      in the service, audited; adding notifies the System Admins when the setting says so).
@@ -68,16 +69,16 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON committee_policy_links TO pmis_definer;
 
 CREATE TABLE IF NOT EXISTS project_register_links (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_code   text NOT NULL CHECK (project_code ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'),
+  project_id     uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
   register_key   text NOT NULL CHECK (register_key ~ '^[a-z][a-z0-9_]{0,63}$'),
-  record_id      uuid NOT NULL,
+  record_entity_id uuid NOT NULL,
   note           text CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 1000),
   created_by     uuid REFERENCES users (id) ON UPDATE CASCADE,
   created_at     timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (project_code, register_key, record_id)
+  UNIQUE (project_id, register_key, record_entity_id)
 );
-CREATE INDEX IF NOT EXISTS project_register_links_project ON project_register_links (project_code);
-CREATE INDEX IF NOT EXISTS project_register_links_record ON project_register_links (register_key, record_id);
+CREATE INDEX IF NOT EXISTS project_register_links_project ON project_register_links (project_id);
+CREATE INDEX IF NOT EXISTS project_register_links_record ON project_register_links (register_key, record_entity_id);
 
 ALTER TABLE project_register_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_register_links FORCE ROW LEVEL SECURITY;
@@ -102,7 +103,7 @@ INSERT INTO committee_policy_links (key, policy_en, policy_ar, carrier_en, carri
   ('decision_levels', 'Number of decision levels / quorum', 'عدد مستويات القرار / النصاب',
    'Register approvals: exactly two levels, fixed (L1 submits, L2 decides finally, rejection returns with a note). Steering committee decisions: quorum and vote live only in the steering committee decision file (migration 12340); this report links to it and holds no second quorum or vote',
    'اعتمادات السجلات: مستويان فقط وثابتان (الأول يقدّم والثاني يقرر نهائياً والرفض يعيد بملاحظة). قرارات اللجنة العليا: النصاب والتصويت في ملف قرار اللجنة العليا وحده (الترحيل 12340)؛ وهذا التقرير يربط به ولا يحمل نصابًا أو تصويتًا ثانيًا',
-   'docs/spec/claude-md-decisions-preserved.md:50,162; migration 12340 steering committee', 'on_main', 'matrix + steering committee 12340', 'pmo/steering-committee'),
+   'docs/spec/claude-md-decisions-preserved.md:50,162; migration 12340 steering committee', 'on_main', 'matrix + steering committee 12340', 'steering-committee'),
   ('self_approval', 'Same person on both sides (self-approval)', 'الشخص نفسه في الطرفين (اعتماد الذات)',
    'Allowed only when explicitly granted both levels; step-up, flagged in KPIs and audit, shown in advance on the matrix screen',
    'مسموح فقط عند منح المستويين معاً صراحة؛ مع إعادة مصادقة وتسجيل في المؤشرات والتدقيق وعرض مسبق في شاشة المصفوفة',
@@ -151,39 +152,76 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('projects.register_links',
         '{"enabled": true, "show_on_mobile": true, "notify_on_link": true, "version": 0}'::jsonb,
-        'Multi-project layer (migration 10602, m205). Links register records to projects by project code; off means no new links and no removals.',
+        'Multi-project layer (migration 10602, m205). Links register records to projects by project identity; off means no new links and no removals.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
 -- The committee policy link report (m209): the mapping as data, with the summary and the report settings.
+-- Rebuilt after #4050 (migration 12340): the report is a downstream reader of the ONE decision
+-- reference, steering_decisions.decision_ref (decision 429) -- it reads that exact reference and
+-- never mints a second number. 10602 sorts before 12340 in lexicographic migration order, so the
+-- read is late-bound behind a to_regclass/column guard with dynamic SQL: on a fresh database the
+-- function is created before steering_decisions exists and returns an empty list until 12340 has
+-- applied; at runtime (all migrations applied) it returns the latest decisions by decision_ref.
+-- The show_steering_link setting gates the list exactly as it gates the referral route.
 CREATE OR REPLACE FUNCTION committee_policy_links_json() RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-  WITH cfg AS (SELECT value FROM public.settings WHERE key = 'committee.policy_links'),
-       items AS (SELECT * FROM public.committee_policy_links)
-  SELECT jsonb_build_object(
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+DECLARE
+  cfg jsonb;
+  show_link boolean;
+  decisions jsonb := '[]'::jsonb;
+  decision_count integer := 0;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'committee.policy_links';
+  show_link := coalesce((cfg ->> 'show_steering_link')::boolean, true);
+  IF show_link
+     AND to_regclass('public.steering_decisions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+                  WHERE attrelid = 'public.steering_decisions'::regclass
+                    AND attname = 'decision_ref' AND NOT attisdropped) THEN
+    EXECUTE $q$
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'decision_ref', decision_ref,
+               'outcome', outcome,
+               'status', status,
+               'submission_id', submission_id,
+               'decided_at', created_at,
+               'route', '/steering-committee?submission=' || submission_id::text
+                        || '&decision=' || decision_ref)
+             ORDER BY created_at DESC, decision_ref DESC), '[]'::jsonb),
+             (SELECT count(*)::integer FROM public.steering_decisions)
+        FROM (SELECT decision_ref, outcome, status, submission_id, created_at
+                FROM public.steering_decisions
+               ORDER BY created_at DESC, decision_ref DESC
+               LIMIT 20) latest
+    $q$ INTO decisions, decision_count;
+  END IF;
+  RETURN jsonb_build_object(
     'generated_at', now(),
-    'version', coalesce((SELECT (value ->> 'version')::int FROM cfg), 0),
-    'enabled', coalesce((SELECT (value ->> 'enabled')::boolean FROM cfg), true),
-    'show_on_mobile', coalesce((SELECT (value ->> 'show_on_mobile')::boolean FROM cfg), true),
-    'show_steering_link', coalesce((SELECT (value ->> 'show_steering_link')::boolean FROM cfg), true),
-    'review_cadence_days', coalesce((SELECT (value ->> 'review_cadence_days')::int FROM cfg), 30),
+    'version', coalesce((cfg ->> 'version')::int, 0),
+    'enabled', coalesce((cfg ->> 'enabled')::boolean, true),
+    'show_on_mobile', coalesce((cfg ->> 'show_on_mobile')::boolean, true),
+    'show_steering_link', show_link,
+    'review_cadence_days', coalesce((cfg ->> 'review_cadence_days')::int, 30),
     'summary', jsonb_build_object(
-      'total', (SELECT count(*) FROM items),
-      'on_main', (SELECT count(*) FROM items WHERE carrier_status = 'on_main'),
-      'open_pr', (SELECT count(*) FROM items WHERE carrier_status = 'open_pr'),
-      'excluded', (SELECT count(*) FROM items WHERE carrier_status = 'excluded'),
-      'current', (SELECT count(*) FROM items WHERE review_status = 'current'),
-      'needs_review', (SELECT count(*) FROM items WHERE review_status = 'needs_review'),
-      'superseded', (SELECT count(*) FROM items WHERE review_status = 'superseded')),
+      'total', (SELECT count(*) FROM public.committee_policy_links),
+      'on_main', (SELECT count(*) FROM public.committee_policy_links WHERE carrier_status = 'on_main'),
+      'open_pr', (SELECT count(*) FROM public.committee_policy_links WHERE carrier_status = 'open_pr'),
+      'excluded', (SELECT count(*) FROM public.committee_policy_links WHERE carrier_status = 'excluded'),
+      'current', (SELECT count(*) FROM public.committee_policy_links WHERE review_status = 'current'),
+      'needs_review', (SELECT count(*) FROM public.committee_policy_links WHERE review_status = 'needs_review'),
+      'superseded', (SELECT count(*) FROM public.committee_policy_links WHERE review_status = 'superseded')),
+    'steering_decision_count', decision_count,
+    'steering_decisions', decisions,
     'items', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'key', key, 'policy_en', policy_en, 'policy_ar', policy_ar,
         'carrier_en', carrier_en, 'carrier_ar', carrier_ar, 'evidence', evidence,
         'carrier_status', carrier_status, 'carrier_ref', carrier_ref, 'owner_path', owner_path,
         'review_status', review_status, 'status_note', status_note,
-        'steering_committee_route', '/pmo/steering-committee',
+        'steering_committee_route', '/steering-committee',
         'updated_at', updated_at) ORDER BY key)
-      FROM items), '[]'::jsonb))
-$$;
+      FROM public.committee_policy_links), '[]'::jsonb));
+END $$;
 
 -- The review workflow: current / needs_review / superseded, audited; any change notifies the System Admins when the setting says so.
 -- p_version is the report version (the committee.policy_links setting version): a stale version refuses.
@@ -265,56 +303,71 @@ BEGIN
   RETURN public.committee_policy_links_settings_json();
 END $$;
 
--- The multi-project layer (m205): the links of one project, only the registers the caller may view.
--- The project code is a code, not a foreign key: no projects table exists on main yet (9152 precedent).
-CREATE OR REPLACE FUNCTION project_register_links_json(p_project_code text) RETURNS jsonb
+-- The multi-project layer (m205): the links of one project, only the registers the caller may view,
+-- and only for a project member (or System Admin). Identity is projects.id; the code is display only.
+CREATE OR REPLACE FUNCTION project_register_links_json(p_project_id uuid) RETURNS jsonb
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
   WITH cfg AS (SELECT value FROM public.settings WHERE key = 'projects.register_links'),
        links AS (
-         SELECT l.id, l.project_code, l.register_key, l.record_id, l.note, l.created_at, l.created_by,
+         SELECT l.id, l.project_id, pr.code AS project_display_code, l.register_key,
+                r.id AS record_id, l.record_entity_id, l.note, l.created_at, l.created_by,
                 r.state AS record_state, r.is_current AS record_is_current, d.name_en AS register_name_en, d.name_ar AS register_name_ar
          FROM public.project_register_links l
+         JOIN public.projects pr ON pr.id = l.project_id
          JOIN public.register_definitions d ON d.register_key = l.register_key
-         LEFT JOIN public.register_records r ON r.id = l.record_id AND r.register_key = l.register_key
-         WHERE l.project_code = p_project_code AND public.app_can(d.module_key, 'view')
+         LEFT JOIN public.register_records r ON r.entity_id = l.record_entity_id AND r.register_key = l.register_key AND r.is_current
+         WHERE l.project_id = p_project_id AND public.app_can(d.module_key, 'view')
+           AND (public.app_actor_is_system_admin()
+                OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = l.project_id AND pm.user_id = public.app_actor()))
        )
   SELECT jsonb_build_object(
-    'project_code', p_project_code,
+    'project_id', p_project_id,
+    'project_display_code', (SELECT code FROM public.projects WHERE id = p_project_id),
     'enabled', coalesce((SELECT (value ->> 'enabled')::boolean FROM cfg), true),
     'show_on_mobile', coalesce((SELECT (value ->> 'show_on_mobile')::boolean FROM cfg), true),
     'total', (SELECT count(*) FROM links),
     'links', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'id', id, 'project_code', project_code, 'register_key', register_key, 'record_id', record_id,
+        'id', id, 'project_id', project_id, 'project_display_code', project_display_code, 'register_key', register_key, 'record_id', record_id, 'record_entity_id', record_entity_id,
         'note', note, 'created_at', created_at,
         'record_state', record_state, 'record_is_current', record_is_current,
         'register_name_en', register_name_en, 'register_name_ar', register_name_ar)
-        ORDER BY register_key, record_id)
+        ORDER BY register_key, record_entity_id)
       FROM links), '[]'::jsonb))
 $$;
 
 -- The reverse view: the projects one register record is linked to (the record page shows it).
 CREATE OR REPLACE FUNCTION record_projects_json(p_register_key text, p_record_id uuid) RETURNS jsonb
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-  WITH def AS (SELECT module_key FROM public.register_definitions WHERE register_key = p_register_key)
-  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM def) THEN
-           jsonb_build_object('register_key', p_register_key, 'record_id', p_record_id, 'projects', '[]'::jsonb)
-         WHEN NOT public.app_can((SELECT module_key FROM def), 'view') THEN
+  WITH def AS (SELECT module_key FROM public.register_definitions WHERE register_key = p_register_key),
+       ent AS (SELECT entity_id FROM public.register_records
+                WHERE register_key = p_register_key AND (id = p_record_id OR entity_id = p_record_id)
+                ORDER BY is_current DESC LIMIT 1)
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM def) OR NOT public.app_can((SELECT module_key FROM def), 'view') THEN
            jsonb_build_object('register_key', p_register_key, 'record_id', p_record_id, 'projects', '[]'::jsonb)
          ELSE jsonb_build_object('register_key', p_register_key, 'record_id', p_record_id,
-           'projects', coalesce((SELECT jsonb_agg(project_code ORDER BY project_code)
-             FROM public.project_register_links WHERE register_key = p_register_key AND record_id = p_record_id), '[]'::jsonb))
+           'record_entity_id', (SELECT entity_id FROM ent),
+           'projects', coalesce((SELECT jsonb_agg(jsonb_build_object('project_id', pr.id, 'project_display_code', pr.code) ORDER BY pr.code)
+             FROM public.project_register_links l JOIN public.projects pr ON pr.id = l.project_id
+             WHERE l.register_key = p_register_key AND l.record_entity_id = (SELECT entity_id FROM ent)
+               AND (public.app_actor_is_system_admin()
+                    OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = pr.id AND pm.user_id = public.app_actor()))), '[]'::jsonb))
          END
 $$;
 
 -- Add a link: the register must exist, the record must exist and be current, and the caller must hold edit on the register's module.
-CREATE OR REPLACE FUNCTION project_register_link_add(p_project_code text, p_register_key text, p_record_id uuid, p_note text, p_reason text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION project_register_link_add(p_project_id uuid, p_register_key text, p_record_id uuid, p_note text, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
         note text := nullif(btrim(coalesce(p_note, '')), ''); mod text; cfg jsonb; notify_link boolean; new_id uuid;
+        ent uuid; rec_site uuid; rec_proj uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_project_code IS NULL OR p_project_code !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/project_code', 'code', 'invalid', 'message', 'A project code of 1 to 64 letters, digits, - or _.'))));
+  IF p_project_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_project_id) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such project.'));
+  END IF;
+  IF NOT (public.app_actor_is_system_admin()
+          OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = p_project_id AND pm.user_id = a)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF why IS NULL OR char_length(why) NOT BETWEEN 3 AND 1000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason of 3 to 1000 characters.'))));
@@ -326,29 +379,39 @@ BEGIN
   SELECT module_key INTO mod FROM public.register_definitions WHERE register_key = p_register_key;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such register.')); END IF;
   IF NOT public.app_can(mod, 'edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.register_records WHERE id = p_record_id AND register_key = p_register_key AND is_current) THEN
+  SELECT entity_id, site_id INTO ent, rec_site FROM public.register_records
+   WHERE register_key = p_register_key AND is_current AND (id = p_record_id OR entity_id = p_record_id);
+  IF ent IS NULL THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such current record.'));
   END IF;
-  IF EXISTS (SELECT 1 FROM public.project_register_links WHERE project_code = p_project_code AND register_key = p_register_key AND record_id = p_record_id) THEN
+  -- A record whose site belongs to another project is refused: the link can
+  -- never pull a foreign project's record into this project.
+  SELECT project_id INTO rec_proj FROM public.sites WHERE id = rec_site;
+  IF rec_proj IS NOT NULL AND rec_proj <> p_project_id THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/record_id', 'code', 'invalid', 'message', 'This record belongs to another project.'))));
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.project_register_links WHERE project_id = p_project_id AND register_key = p_register_key AND record_entity_id = ent) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'This record is already linked to this project.'))));
   END IF;
-  INSERT INTO public.project_register_links (project_code, register_key, record_id, note, created_by)
-  VALUES (p_project_code, p_register_key, p_record_id, note, a) RETURNING id INTO new_id;
+  INSERT INTO public.project_register_links (project_id, register_key, record_entity_id, note, created_by)
+  VALUES (p_project_id, p_register_key, ent, note, a) RETURNING id INTO new_id;
   PERFORM public.log_audit_write('project_register_link_add', 'project_register_link', new_id::text,
-    jsonb_build_object(), jsonb_build_object('project_code', p_project_code, 'register_key', p_register_key, 'record_id', p_record_id, 'note', note), why);
+    jsonb_build_object(), jsonb_build_object('project_id', p_project_id,
+    'project_display_code', (SELECT code FROM public.projects WHERE id = p_project_id), 'register_key', p_register_key, 'record_entity_id', ent, 'note', note), why);
   notify_link := coalesce((cfg ->> 'notify_on_link')::boolean, true);
   IF notify_link THEN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-    SELECT x.id, 'in_app', 'system', left('Project register link added: ' || p_project_code, 200),
-      left(p_register_key || ' / ' || p_record_id::text || E'\n' || coalesce(note, '') || E'\n' || why, 2000), '/projects/' || p_project_code
+    SELECT x.id, 'in_app', 'system', left('Project register link added: ' || p_project_id::text, 200),
+      left(p_register_key || ' / ' || p_record_id::text || E'\n' || coalesce(note, '') || E'\n' || why, 2000), '/projects/' || p_project_id::text
     FROM public.group_members gm JOIN public.groups grp ON grp.id = gm.group_id AND grp.is_system_admins AND grp.is_active
     JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL AND x.id <> a;
   END IF;
-  RETURN public.project_register_links_json(p_project_code);
+  RETURN public.project_register_links_json(p_project_id);
 END $$;
 
 -- Remove a link: the door is the same register-module edit right as adding.
-CREATE OR REPLACE FUNCTION project_register_link_remove(p_id uuid, p_reason text) RETURNS jsonb
+DROP FUNCTION IF EXISTS public.project_register_link_remove(uuid, uuid, text);
+CREATE OR REPLACE FUNCTION project_register_link_remove(p_project_id uuid, p_id uuid, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
         l public.project_register_links%ROWTYPE; mod text; cfg jsonb; notify_link boolean;
@@ -357,8 +420,12 @@ BEGIN
   IF why IS NULL OR char_length(why) NOT BETWEEN 3 AND 1000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason of 3 to 1000 characters.'))));
   END IF;
-  SELECT * INTO l FROM public.project_register_links WHERE id = p_id FOR UPDATE;
+  SELECT * INTO l FROM public.project_register_links WHERE id = p_id AND project_id = p_project_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such link.')); END IF;
+  IF NOT (public.app_actor_is_system_admin()
+          OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = l.project_id AND pm.user_id = a)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'projects.register_links';
   IF NOT coalesce((cfg ->> 'enabled')::boolean, true) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'The multi-project layer is off.'))));
@@ -367,17 +434,17 @@ BEGIN
   IF NOT FOUND OR NOT public.app_can(mod, 'edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   DELETE FROM public.project_register_links WHERE id = p_id;
   PERFORM public.log_audit_write('project_register_link_remove', 'project_register_link', p_id::text,
-    jsonb_build_object('project_code', l.project_code, 'register_key', l.register_key, 'record_id', l.record_id, 'note', l.note),
+    jsonb_build_object('project_id', l.project_id, 'register_key', l.register_key, 'record_entity_id', l.record_entity_id, 'note', l.note),
     jsonb_build_object(), why);
   notify_link := coalesce((cfg ->> 'notify_on_link')::boolean, true);
   IF notify_link THEN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-    SELECT x.id, 'in_app', 'system', left('Project register link removed: ' || l.project_code, 200),
-      left(l.register_key || ' / ' || l.record_id::text || E'\n' || why, 2000), '/projects/' || l.project_code
+    SELECT x.id, 'in_app', 'system', left('Project register link removed: ' || l.project_id::text, 200),
+      left(l.register_key || ' / ' || l.record_entity_id::text || E'\n' || why, 2000), '/projects/' || l.project_id::text
     FROM public.group_members gm JOIN public.groups grp ON grp.id = gm.group_id AND grp.is_system_admins AND grp.is_active
     JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL AND x.id <> a;
   END IF;
-  RETURN public.project_register_links_json(l.project_code);
+  RETURN public.project_register_links_json(l.project_id);
 END $$;
 
 CREATE OR REPLACE FUNCTION project_register_links_settings_json() RETURNS jsonb
@@ -406,7 +473,7 @@ BEGIN
   nv := jsonb_build_object('version', v + 1, 'enabled', (p_body ->> 'enabled')::boolean,
           'show_on_mobile', (p_body ->> 'show_on_mobile')::boolean, 'notify_on_link', (p_body ->> 'notify_on_link')::boolean);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('projects.register_links', nv, 'Multi-project layer (migration 10602, m205). Links register records to projects by project code; off means no new links and no removals.', public.app_actor(), now())
+  VALUES ('projects.register_links', nv, 'Multi-project layer (migration 10602, m205). Links register records to projects by project identity; off means no new links and no removals.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('project_register_links_settings_update', 'setting', 'projects.register_links', cur, nv, btrim(p_reason));
   RETURN public.project_register_links_settings_json();
@@ -418,15 +485,15 @@ BEGIN
   ALTER FUNCTION committee_policy_link_set(text, text, text, integer, text) OWNER TO pmis_definer;
   ALTER FUNCTION committee_policy_links_settings_json() OWNER TO pmis_definer;
   ALTER FUNCTION admin_set_committee_policy_links(jsonb, text, integer) OWNER TO pmis_definer;
-  ALTER FUNCTION project_register_links_json(text) OWNER TO pmis_definer;
+  ALTER FUNCTION project_register_links_json(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION record_projects_json(text, uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION project_register_link_add(text, text, uuid, text, text) OWNER TO pmis_definer;
-  ALTER FUNCTION project_register_link_remove(uuid, text) OWNER TO pmis_definer;
+  ALTER FUNCTION project_register_link_add(uuid, text, uuid, text, text) OWNER TO pmis_definer;
+  ALTER FUNCTION project_register_link_remove(uuid, uuid, text) OWNER TO pmis_definer;
   ALTER FUNCTION project_register_links_settings_json() OWNER TO pmis_definer;
   ALTER FUNCTION admin_set_project_register_links(jsonb, text, integer) OWNER TO pmis_definer;
-  REVOKE ALL ON FUNCTION committee_policy_links_json(), committee_policy_link_set(text, text, text, integer, text), committee_policy_links_settings_json(), admin_set_committee_policy_links(jsonb, text, integer), project_register_links_json(text), record_projects_json(text, uuid), project_register_link_add(text, text, uuid, text, text), project_register_link_remove(uuid, text), project_register_links_settings_json(), admin_set_project_register_links(jsonb, text, integer) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION committee_policy_links_json(), committee_policy_link_set(text, text, text, integer, text), committee_policy_links_settings_json(), admin_set_committee_policy_links(jsonb, text, integer), project_register_links_json(uuid), record_projects_json(text, uuid), project_register_link_add(uuid, text, uuid, text, text), project_register_link_remove(uuid, uuid, text), project_register_links_settings_json(), admin_set_project_register_links(jsonb, text, integer) FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION committee_policy_links_json(), committee_policy_link_set(text, text, text, integer, text), committee_policy_links_settings_json(), admin_set_committee_policy_links(jsonb, text, integer), project_register_links_json(text), record_projects_json(text, uuid), project_register_link_add(text, text, uuid, text, text), project_register_link_remove(uuid, text), project_register_links_settings_json(), admin_set_project_register_links(jsonb, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION committee_policy_links_json(), committee_policy_link_set(text, text, text, integer, text), committee_policy_links_settings_json(), admin_set_committee_policy_links(jsonb, text, integer), project_register_links_json(uuid), record_projects_json(text, uuid), project_register_link_add(uuid, text, uuid, text, text), project_register_link_remove(uuid, uuid, text), project_register_links_settings_json(), admin_set_project_register_links(jsonb, text, integer) TO pmis_app;
   END IF;
 END $$;
 
@@ -447,7 +514,8 @@ GRANT SELECT, UPDATE ON public.committee_policy_links TO pmis_reset_owner;
 GRANT SELECT, UPDATE ON public.project_register_links TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('committee_policy_project_links_applied', 'setting', 'committee.policy_links',
+SELECT 'committee_policy_project_links_applied', 'setting', 'committee.policy_links',
         jsonb_build_object('policies', 11, 'enabled', true, 'review_cadence_days', 30),
-        'Migration 10602: committee policy link report (m209, K-6) seeded with the 11 rows of #3321; multi-project layer (m205) and mobile flag (m210).');
+        'Migration 10602: committee policy link report (m209, K-6) seeded with the 11 rows of #3321; multi-project layer (m205) and mobile flag (m210).'
+WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'committee_policy_project_links_applied');
 

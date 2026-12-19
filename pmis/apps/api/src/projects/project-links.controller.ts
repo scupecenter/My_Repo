@@ -11,19 +11,19 @@ import { ProjectLinksService } from './project-links.service';
 export class ProjectLinksController {
   constructor(private readonly links: ProjectLinksService) {}
 
-  @Get('projects/:code/register-links')
-  forProject(@Auth() auth: AuthContext, @Param('code') code: string) {
-    return this.links.forProject(auth, code);
+  @Get('projects/:projectId/register-links')
+  forProject(@Auth() auth: AuthContext, @Param('projectId') projectId: string) {
+    return this.links.forProject(auth, projectId);
   }
 
-  @Post('projects/:code/register-links')
-  add(@Auth() auth: AuthContext, @Param('code') code: string, @Body() body: unknown) {
-    return this.links.add(auth, code, body);
+  @Post('projects/:projectId/register-links')
+  add(@Auth() auth: AuthContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    return this.links.add(auth, projectId, body);
   }
 
-  @Delete('projects/:code/register-links/:id')
-  remove(@Auth() auth: AuthContext, @Param('code') code: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.links.remove(auth, code, id, body);
+  @Delete('projects/:projectId/register-links/:linkId')
+  remove(@Auth() auth: AuthContext, @Param('projectId') projectId: string, @Param('linkId') linkId: string, @Body() body: unknown) {
+    return this.links.remove(auth, projectId, linkId, body);
   }
 
   @Get('registers/:key/records/:id/projects')

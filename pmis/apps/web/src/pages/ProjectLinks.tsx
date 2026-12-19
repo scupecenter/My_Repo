@@ -9,18 +9,18 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * m205: the multi-project layer — one page per project code, listing the
+ * m205: the multi-project layer — one page per project identity, listing the
  * register records linked to the project and letting anyone with edit on the
  * register link or unlink a record (reason, step-up, audited; adding notifies
- * the System Admins). A project is a code, not a table yet: the page works for
- * any code, and a code with no links simply shows empty. m210: when
+ * the System Admins). The route carries the project identity (projects.id);
+ * the project code is display only. m210: when
  * show_on_mobile is off, the table hides on a narrow screen and a notice
  * shows instead.
  */
 export function ProjectLinksPage() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language.startsWith('ar');
-  const { code = '' } = useParams();
+  const { id: code = '' } = useParams();
   const q = useProjectRegisterLinks(code, true);
   const [dlg, setDlg] = useState<'add' | { id: string; register_key: string; record_id: string } | null>(null);
   const d = q.data;
@@ -80,7 +80,7 @@ function AddLinkDialog({ code, onClose }: { code: string; onClose: () => void })
   const uuidOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId.trim());
   const submit = () => {
     setErr(null);
-    m.mutate({ project_code: code, register_key: registerKey, record_id: recordId.trim(), note: note.trim() || undefined, reason: reason.trim() },
+    m.mutate({ project_id: code, register_key: registerKey, record_id: recordId.trim(), note: note.trim() || undefined, reason: reason.trim() },
       { onSuccess: () => { toast(t('projectlinks.added')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
@@ -114,7 +114,7 @@ function RemoveLinkDialog({ code, link, onClose }: { code: string; link: { id: s
   const m = useRemoveProjectRegisterLink();
   const submit = () => {
     setErr(null);
-    m.mutate({ project_code: code, id: link.id, reason: reason.trim() },
+    m.mutate({ project_id: code, id: link.id, reason: reason.trim() },
       { onSuccess: () => { toast(t('projectlinks.removed')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
@@ -171,8 +171,8 @@ export function RecordProjects({ registerKey, recordId }: { registerKey: string;
     <section className="card mt-3 p-4" aria-label={t('projectlinks.record_title')} data-testid="record-projects">
       <h2 className="text-sm font-bold">{t('projectlinks.record_title')}</h2>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {q.data.projects.map((code) => (
-          <li key={code}><Link to={`/projects/${encodeURIComponent(code)}`} className="chip" data-testid={`record-project-${code}`}>{code}</Link></li>
+        {q.data.projects.map((pr) => (
+          <li key={pr.project_id}><Link to={`/projects/${encodeURIComponent(pr.project_id)}`} className="chip" data-testid={`record-project-${pr.project_id}`}>{pr.project_display_code}</Link></li>
         ))}
       </ul>
     </section>

@@ -279,6 +279,19 @@ export function useDecideAccessRequest() {
   });
 }
 
+interface RoleResponsibility { module_key: string; module_name_en: string; actions: string[]; screens: { key: string; name_en: string }[]; owner_role: { id: string; code: string; name_en: string } }
+interface RoleResponsibilities { role: Role; default_profile: { id: string; code: string; name_en: string } | null; responsibilities: RoleResponsibility[]; rights: string[]; capabilities: string[]; dashboard_tabs: string[] }
+/** K-4 (DAY1-18): the responsibilities of one role — its default profile's grants, each with its module and screens. */
+export const useRoleResponsibilities = (id: string | null) => useQuery({ queryKey: key('role-responsibilities', id), enabled: !!id, queryFn: () => api.get<RoleResponsibilities>(`/roles/${id}/responsibilities`) });
+/** K-4 (N-045, migration 10600): one call grants View on the request's module to a profile and marks the request granted. Needs the one-click-grant switch on. */
+export function useGrantAccessRequest() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; profile_id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/access-requests/${id}/grant`, { body }),
+    onSettled: () => refresh(qc, 'access-requests', 'unopenable-modules', 'profiles', 'assignments'),
+  });
+}
+
 export interface AccessRequestTexts { title: string; body: string; granted: string; declined: string; version: number }
 /** Settings texts of the access-request notices (System Admin only). Empty means the built-in default. */
 export const useAccessRequestTexts = (enabled: boolean) => useQuery({ queryKey: ['access-request-texts'], enabled, queryFn: () => api.get<AccessRequestTexts>('/access-requests/texts') });
@@ -290,8 +303,35 @@ export function useSaveAccessRequestTexts() {
   });
 }
 
+interface OneClickGrant { enabled: boolean; notify_requester: boolean; version: number }
+/** K-4 (N-045, migration 10600): the one-click grant switch, off by default (System Admin only). */
+export const useOneClickGrant = (enabled: boolean) => useQuery({ queryKey: ['one-click-grant'], enabled, queryFn: () => api.get<OneClickGrant>('/settings/one-click-grant') });
+export function useSaveOneClickGrant() {
+  const qc = useQueryClient();
+  return useMutation<OneClickGrant, ApiError, { version: number; body: Omit<OneClickGrant, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/one-click-grant', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['one-click-grant'] }),
+  });
+}
+
+interface RoleImpact { role: { id: string; code: string; name_en: string; is_active: boolean }; active_assignments: number; open_assignments: number; all_assignments: number; users: number; can_delete: boolean; can_disable: boolean }
+/** 12311: impact preview before deleting or disabling a position / permission profile. */
+export const useRoleImpact = (id: string | null) => useQuery({ queryKey: key('role-impact', id), enabled: !!id, queryFn: () => api.get<RoleImpact>(`/roles/${id}/impact`) });
+/** 12311: safe delete — the server refuses while the position/profile is still referenced. */
+export function useDeleteRole() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/roles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'roles', 'users', 'assignments') });
+}
+interface ProfileImpact { profile: { id: string; code: string; name_en: string; is_active: boolean }; grants: number; roles_default: number; active_assignments: number; users: number; field_rules: number; can_delete: boolean }
+export const useProfileImpact = (id: string | null) => useQuery({ queryKey: key('profile-impact', id), enabled: !!id, queryFn: () => api.get<ProfileImpact>(`/permission-profiles/${id}/impact`) });
+export function useDeleteProfile() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.del(`/permission-profiles/${id}`, { body: { reason } }), onSettled: () => refresh(qc, 'profiles', 'roles', 'users', 'assignments') });
+}
+
 export interface CommitteePolicyLink { steering_committee_route: string; key: string; policy_en: string; policy_ar: string; carrier_en: string; carrier_ar: string; evidence: string; carrier_status: 'on_main' | 'open_pr' | 'excluded'; carrier_ref: string; owner_path: string; review_status: 'current' | 'needs_review' | 'superseded'; status_note: string | null; updated_at: string | null }
-export interface CommitteePolicyReport { version: number; generated_at: string; enabled: boolean; show_on_mobile: boolean; show_steering_link: boolean; steering_committee: { route: string | null; decision_place: string; referral_only: boolean }; review_cadence_days: number; summary: { total: number; on_main: number; open_pr: number; excluded: number; current: number; needs_review: number; superseded: number }; items: CommitteePolicyLink[] }
+export interface SteeringDecisionRef { decision_ref: string; outcome: string; status: string; submission_id: string; decided_at: string; route: string }
+export interface CommitteePolicyReport { steering_decision_count: number; steering_decisions: SteeringDecisionRef[]; version: number; generated_at: string; enabled: boolean; show_on_mobile: boolean; show_steering_link: boolean; steering_committee: { route: string | null; decision_place: string; referral_only: boolean; decision_ref_source: string }; review_cadence_days: number; summary: { total: number; on_main: number; open_pr: number; excluded: number; current: number; needs_review: number; superseded: number }; items: CommitteePolicyLink[] }
 /** m209: the committee policy link report — the #3321 mapping as data, each row with its carrier and its owning records path. */
 export const useCommitteePolicyReport = (enabled: boolean) => useQuery({ queryKey: ['committee-policy-report'], enabled, queryFn: () => api.get<CommitteePolicyReport>('/reports/committee-policy') });
 /** Moves one policy through the review workflow (reason, step-up, audited; a change notifies the System Admins). */
@@ -314,28 +354,28 @@ export function useSaveCommitteePolicySettings() {
   });
 }
 
-interface ProjectRegisterLink { id: string; project_code: string; register_key: string; record_id: string; note: string | null; created_at: string; record_state: string | null; record_is_current: boolean | null; register_name_en: string; register_name_ar: string }
-interface ProjectRegisterLinks { project_code: string; enabled: boolean; show_on_mobile: boolean; total: number; links: ProjectRegisterLink[] }
-/** m205: the links of one project — register records bound to the project by project code. */
-export const useProjectRegisterLinks = (code: string, enabled: boolean) => useQuery({ queryKey: ['project-register-links', code], enabled: !!code && enabled, queryFn: () => api.get<ProjectRegisterLinks>(`/projects/${encodeURIComponent(code)}/register-links`) });
+interface ProjectRegisterLink { id: string; project_id: string; project_display_code: string; record_entity_id: string; register_key: string; record_id: string; note: string | null; created_at: string; record_state: string | null; record_is_current: boolean | null; register_name_en: string; register_name_ar: string }
+interface ProjectRegisterLinks { project_id: string; project_display_code: string | null; enabled: boolean; show_on_mobile: boolean; total: number; links: ProjectRegisterLink[] }
+/** m205: the links of one project — register records bound to the project by project identity. */
+export const useProjectRegisterLinks = (projectId: string, enabled: boolean) => useQuery({ queryKey: ['project-register-links', projectId], enabled: !!projectId && enabled, queryFn: () => api.get<ProjectRegisterLinks>(`/projects/${encodeURIComponent(projectId)}/register-links`) });
 /** Links one current register record to the project (reason, step-up, audited; adding notifies the System Admins). */
 export function useAddProjectRegisterLink() {
   const qc = useQueryClient();
-  return useMutation<ProjectRegisterLinks, ApiError, { project_code: string; register_key: string; record_id: string; note?: string; reason: string }>({
-    mutationFn: ({ project_code, ...body }) => api.post(`/projects/${encodeURIComponent(project_code)}/register-links`, { body }),
-    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_code] }),
+  return useMutation<ProjectRegisterLinks, ApiError, { project_id: string; register_key: string; record_id: string; note?: string; reason: string }>({
+    mutationFn: ({ project_id, ...body }) => api.post(`/projects/${encodeURIComponent(project_id)}/register-links`, { body }),
+    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_id] }),
   });
 }
 /** Unlinks one record from the project (reason, step-up, audited). */
 export function useRemoveProjectRegisterLink() {
   const qc = useQueryClient();
-  return useMutation<ProjectRegisterLinks, ApiError, { project_code: string; id: string; reason: string }>({
-    mutationFn: ({ project_code, id, reason }) => api.del(`/projects/${encodeURIComponent(project_code)}/register-links/${id}`, { body: { reason } }),
-    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_code] }),
+  return useMutation<ProjectRegisterLinks, ApiError, { project_id: string; id: string; reason: string }>({
+    mutationFn: ({ project_id, id, reason }) => api.del(`/projects/${encodeURIComponent(project_id)}/register-links/${id}`, { body: { reason } }),
+    onSettled: (_d, _e, v) => void qc.invalidateQueries({ queryKey: ['project-register-links', v.project_id] }),
   });
 }
 /** m205 reverse view: the projects one register record is linked to (shown on the record page). */
-export const useRecordProjects = (registerKey: string, recordId: string, enabled: boolean) => useQuery({ queryKey: ['record-projects', registerKey, recordId], enabled: !!registerKey && !!recordId && enabled, queryFn: () => api.get<{ register_key: string; record_id: string; projects: string[] }>(`/registers/${encodeURIComponent(registerKey)}/records/${encodeURIComponent(recordId)}/projects`) });
+export const useRecordProjects = (registerKey: string, recordId: string, enabled: boolean) => useQuery({ queryKey: ['record-projects', registerKey, recordId], enabled: !!registerKey && !!recordId && enabled, queryFn: () => api.get<{ register_key: string; record_id: string; projects: { project_id: string; project_display_code: string }[] }>(`/registers/${encodeURIComponent(registerKey)}/records/${encodeURIComponent(recordId)}/projects`) });
 
 export interface ProjectRegisterLinkSettings { enabled: boolean; show_on_mobile: boolean; notify_on_link: boolean; version: number }
 /** m205: the layer settings (mobile, link notice). System Admin only. */

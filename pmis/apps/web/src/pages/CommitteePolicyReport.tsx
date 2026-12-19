@@ -14,7 +14,7 @@ const ROUTES: Record<string, string> = {
   'admin/users': '/admin/users',
   'finance-hub': '/finance-hub',
   audit: '/audit',
-  'pmo/steering-committee': '/pmo/steering-committee',
+  'steering-committee': '/steering-committee',
 };
 
 /**
@@ -79,6 +79,19 @@ export function CommitteePolicyReport() {
         )}
       </div>
       <p className="text-xs text-mute">{t('committeepolicy.no_committee_note')}</p>
+      {!!d.steering_decisions?.length && (
+        <section className="card space-y-2 p-4" data-testid="committee-policy-steering-decisions">
+          <h2 className="text-sm font-bold">{t('committeepolicy.steering_decisions_title', { count: d.steering_decision_count })}</h2>
+          <ul className="space-y-1 text-sm">
+            {d.steering_decisions.map((dec) => (
+              <li key={dec.decision_ref} data-testid={`committee-policy-decision-${dec.decision_ref}`}>
+                <Link to={dec.route} className="text-link">{dec.decision_ref}</Link>
+                <span className="text-mute"> — {dec.outcome} · {dec.status}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {d.steering_committee.route && (
         <p className="card p-4 text-sm" data-testid="committee-policy-steering-link">
           {ar ? 'اللجنة العليا نفسها — الأعضاء والوارد والنصاب والتصويت وملف القرار الموقع — في شاشتها الموحدة، وهي مكان القرار الوحيد؛ هذا التقرير إحالة فقط: '

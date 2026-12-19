@@ -83,8 +83,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   // ------------------------------------------------------------------ the interface of the other modules
   async sendToUser(userId: string, msg: MailMessage): Promise<string | null> {
-    const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
+    const q = (tx: typeof this.db.tx) => tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
       SELECT mail_send_to_user(${msg.kind}::text, ${userId}::uuid, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean)::text AS id`);
+    // 9998: mail_send_to_user is a producer door (signed context). Inside a request it rides the caller's
+    // transaction; outside one (a job or a direct service call) it signs the mail_queue job context.
+    const r = this.db.inRequestTx ? await q(this.db.tx) : await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mail_queue'));
+      return q(tx);
+    });
     return r[0]?.id ?? null;
   }
 
