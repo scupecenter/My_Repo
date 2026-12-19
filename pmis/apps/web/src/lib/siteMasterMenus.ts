@@ -62,7 +62,7 @@ export function isSiteHubBuiltin(key: string): boolean {
  * every option declares its owner, scope, its actual reader and the effect of disabling/removing it.
  * Dismantle is a sub-menu inside the project Site Hub like CW/TE — never a PMO register of its own.
  */
-export type SiteHubSettingDecl = {
+type SiteHubSettingDecl = {
   key: string; owner: string; scope: string; input: string; default_value: unknown;
   priority: string; policy_version: string; reader: string; disable_effect: string;
 };
