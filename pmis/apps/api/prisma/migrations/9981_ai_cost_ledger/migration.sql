@@ -1,0 +1,60 @@
+-- 9981_ai_cost_ledger: the daily AI cost cap becomes a hard, durable cap.
+-- Mirror: db/sql/9981_ai_cost_ledger.sql (kept identical to prisma/migrations/9981_ai_cost_ledger/migration.sql).
+-- Numbered 9981 (9980 is ui_brand_constraint_cleanup on main) so it sorts after 9980 in
+-- lexicographic migration order and applies after it.
+--
+-- Before: the estimated daily spend lived in one process's memory and re-zeroed on every restart
+-- (and each replica counted alone), so limits.max_cost_per_day was a soft, resettable stop.
+-- Now: every completed model call stamps its estimated cost on its own ai_calls audit row
+-- (est_cost, written through ai_call_cost_set by the call's owner), and ai_cost_spent_today()
+-- sums today's rows. The API refuses a new call before it starts when the durable spend plus
+-- the call's estimate would pass the cap. No new table; ai_calls stays closed to the app role
+-- and is reached only through these SECURITY DEFINER doors, like ai_call_begin/ai_call_finish.
+
+ALTER TABLE public.ai_calls
+  ADD COLUMN IF NOT EXISTS est_cost numeric(18, 6) NOT NULL DEFAULT 0 CHECK (est_cost >= 0);
+
+-- Backfill today's rows at the configured platform estimate so the cap does not under-count on
+-- the upgrade day; rows from earlier days are history and stay 0 (the cap is daily).
+UPDATE public.ai_calls c
+   SET est_cost = ((c.request_bytes + c.response_bytes)::numeric / 4000)
+                  * coalesce((SELECT (s.value -> 'platform' -> 'limits' ->> 'estimated_cost_per_1k_tokens')::numeric
+                                FROM public.settings s WHERE s.key = 'ai.reader'), 0)
+ WHERE c.created_at >= date_trunc('day', now())
+   AND c.est_cost = 0;
+
+CREATE OR REPLACE FUNCTION public.ai_cost_spent_today() RETURNS numeric
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: a signed-in actor reads the installation-wide estimated spend of today (one number,
+  -- no per-user or per-call detail); the rows themselves stay closed.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT coalesce(sum(est_cost), 0) FROM public.ai_calls
+           WHERE created_at >= date_trunc('day', now()));
+END $$;
+ALTER FUNCTION public.ai_cost_spent_today() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ai_cost_spent_today() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ai_cost_spent_today() TO pmis_definer;
+
+CREATE OR REPLACE FUNCTION public.ai_call_cost_set(p_id uuid, p_cost numeric) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  -- grant-gate: only the call's owner stamps the settled estimated cost on their own audit row,
+  -- once the call has finished; the value is clamped at 0 and never lowers a stamped cost.
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  UPDATE public.ai_calls
+     SET est_cost = greatest(est_cost, greatest(coalesce(p_cost, 0), 0))
+   WHERE id = p_id AND user_id = a AND status IN ('ok', 'error');
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+END $$;
+ALTER FUNCTION public.ai_call_cost_set(uuid, numeric) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ai_call_cost_set(uuid, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ai_call_cost_set(uuid, numeric) TO pmis_definer;
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_cost_spent_today(),
+      public.ai_call_cost_set(uuid, numeric) TO pmis_app;
+  END IF;
+END $$;

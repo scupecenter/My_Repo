@@ -143,7 +143,7 @@ describe('POST /ai/ask', () => {
     }
   });
 
-  it('ask.features off stops POST /ai/ask too; the daily cap and ask_query audit bind this door (9980)', async () => {
+  it('ask.features off stops POST /ai/ask too; the daily cap and ask_query audit bind this door (9981)', async () => {
     if (!askPresent) return;
     const f = await fixtures();
     // the answered questions above wrote ask_query rows through this door
@@ -166,7 +166,7 @@ describe('POST /ai/ask', () => {
     }
   });
 
-  it('the ai.config.ask scope_kinds allowlist filters what /ai/ask reads and cites (9980)', async () => {
+  it('the ai.config.ask scope_kinds allowlist filters what /ai/ask reads and cites (9981)', async () => {
     const f = await fixtures();
     await db.query(`UPDATE settings SET value = value || jsonb_build_object('ask', '{"max_records":0,"max_answer_chars":8000,"allow_unanchored":true,"scope_kinds":["company"],"temperature":0.2,"system_prompt_extra":""}'::jsonb) WHERE key = 'ai.config'`);
     try {

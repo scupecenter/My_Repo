@@ -580,14 +580,14 @@ export class AskService extends DoorService {
         throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
-        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'none', question } : { engine: 'none' }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'none', { question }), auth.user.id);
         return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
       }
       gen = reply.query;
       if (f.confirm_query !== false) {
         await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
         await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
-        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'model', { question }), auth.user.id);
         return {
           engine: 'model',
           resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
@@ -600,7 +600,7 @@ export class AskService extends DoorService {
     await this.filters.validate(gen.screen, gen.filter);
     const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
     await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
-    if (!confirmed) await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+    if (!confirmed) await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'model', { question }), auth.user.id);
     return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
   }
 

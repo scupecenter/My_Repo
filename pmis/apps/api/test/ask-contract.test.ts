@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ASK_DOORS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps,
 } from '../src/ask/ask-contract';
+import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 
 /** TEST2-36: the three Ask doors share one contract - same switch, caps and audit/cost counting. */
 describe('the one Ask contract', () => {
@@ -37,5 +38,33 @@ describe('the one Ask contract', () => {
     }
     const off = resolveAskCaps({ enabled: true, audit_all: false });
     expect(askAuditContext(off, 'connect-ask', 'ai', { question: 'q' })).toEqual({ door: 'connect-ask', engine: 'ai' });
+  });
+});
+
+describe('the Connect Ask door spends the shared daily allowance', () => {
+  it('queues the question and writes one ask_query audit row named connect-ask', async () => {
+    const audits: unknown[] = [];
+    const sqlText = (arg: unknown): string =>
+      Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+    const db = {
+      inRequestTx: false,
+      tx: {
+        $queryRaw: async (arg: unknown) => {
+          const sql = sqlText(arg);
+          if (sql.includes('to_regprocedure')) return [{ present: true }];
+          if (sql.includes('ask_questions_today')) return [{ used: 0 }];
+          if (sql.includes('ask_features')) return [{ f: { enabled: true, daily_questions_per_user: 5, audit_all: true } }];
+          if (sql.includes('ask_ask')) return [{ r: { thread_id: '11111111-1111-4111-8111-111111111111' } }];
+          throw new Error(`unexpected query: ${sql}`);
+        },
+        $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
+      },
+    };
+    const svc = new ConnectAskService(db as never, {} as never);
+    const out = await svc.ask({ user: { id: 'u1' } } as never, { question: 'Where is site X?' });
+    expect(out.thread_id).toBe('11111111-1111-4111-8111-111111111111');
+    expect(audits).toHaveLength(1);
+    const values = (audits[0] as { values: unknown[] }).values;
+    expect(JSON.parse(String(values[0]))).toEqual({ door: 'connect-ask', engine: 'connect', question: 'Where is site X?' });
   });
 });
