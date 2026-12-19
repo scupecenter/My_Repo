@@ -1,3 +1,4 @@
+-- Renumbered from 12631 to 9705 on 2026-12-19 (migration-chain coordination): lexicographic order ran 12631 before its dependencies; register_definitions/fields/records and the contractors seed are created in 0019, tpl_sync_all in 0037, app_is_seeding in 0003, app_actor_is_system_admin in 0004 and the app_project_* isolation helpers in 9432, so 9705 applies after them on a fresh database and before the 9887/9899 registry guards and 9979 blanket FORCE.
 -- PMO register unification (Master decision 397, item 11): companies and contractors stay ONE central register
 -- ('contractors', record types company/team/contract; there is no second 'companies' register), owned by PMO,
 -- read from two perspectives (PMO sees all it is allowed; a project sees only its own records).
@@ -10,12 +11,12 @@
 -- no project_ref yet stays central and visible, as a project-less site does in 9432, while a present but
 -- malformed project_ref fails closed). While isolation is off the policy is true and nothing changes.
 -- Additive only; no record, identifier or link is removed.
--- Mirror: apps/api/prisma/migrations/12631_pmo_unification_companies_contractors/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/9705_pmo_unification_companies_contractors/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = 'contractors') THEN
-    RAISE EXCEPTION '12631: register_definitions has no contractors register to unify';
+    RAISE EXCEPTION '9705: register_definitions has no contractors register to unify';
   END IF;
 END $$;
 
@@ -53,13 +54,13 @@ DO $$ BEGIN
       AND rules -> 'pmo_unification' ->> 'two_perspectives' = 'true'
       AND rules -> 'pmo_unification' ->> 'project_filtered_view' = 'true'
   ) THEN
-    RAISE EXCEPTION '12631: contractors PMO stamp was not applied';
+    RAISE EXCEPTION '9705: contractors PMO stamp was not applied';
   END IF;
   IF (SELECT count(*) FROM public.register_fields
       WHERE register_key = 'contractors'
         AND code IN ('project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_user', 'due_date')
         AND required) <> 5 THEN
-    RAISE EXCEPTION '12631: mandatory linkage fields are not all required';
+    RAISE EXCEPTION '9705: mandatory linkage fields are not all required';
   END IF;
 END $$;
 

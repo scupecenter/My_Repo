@@ -13,7 +13,7 @@ unification slice is described in
 - Size: 11 files changed
 - Class: PMO register unification (decision 397, item 11) on the one
   companies/contractors register; the company-page code is already on `main`.
-- Migration: 12631_pmo_unification_companies_contractors (+ byte-identical
+- Migration: 9705_pmo_unification_companies_contractors (+ byte-identical
   `pmis/db/sql` mirror, reservation row in
   `pmis/docs/reference/migration-reservations.md`)
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -40,13 +40,13 @@ unification slice is described in
 
 ## Files
 Code:
-- `pmis/apps/api/prisma/migrations/12631_pmo_unification_companies_contractors/migration.sql`
-- `pmis/db/sql/12631_pmo_unification_companies_contractors.sql`
+- `pmis/apps/api/prisma/migrations/9705_pmo_unification_companies_contractors/migration.sql`
+- `pmis/db/sql/9705_pmo_unification_companies_contractors.sql`
 Tests:
 - `pmis/apps/api/test/pmo-unification-companies-contractors.test.ts`
 Docs and counts:
 - `ARCHITECTURE.md` (snapshot counts)
-- `pmis/docs/reference/migration-reservations.md` (12631 row)
+- `pmis/docs/reference/migration-reservations.md` (9705 row)
 - `pmis/tools/quality/structurizr/inventory.json` (structural counts)
 - `pmis/docs/changelog-fragments/2026-12-01-company-page.md`
 - `pmis/docs/changelog-fragments/2026-12-19-pmo-unification-companies-contractors.md`

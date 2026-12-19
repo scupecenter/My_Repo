@@ -4,7 +4,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 
 The company-page code itself is already on `main`; this carrier's remaining
 delta is the PMO register unification for companies/contractors (Master
-decision 397, item 11): migration 12631 and its byte-identical mirror, its
+decision 397, item 11): migration 9705 and its byte-identical mirror, its
 API test, the migration-reservation row, the architecture snapshot counts,
 the C4 inventory counts, and the changelog/plan/spec notes.
 
@@ -15,7 +15,7 @@ the C4 inventory counts, and the changelog/plan/spec notes.
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. Migration 12631 is additive only (register rules merge and
+Revert the PR. Migration 9705 is additive only (register rules merge and
 seeded linkage fields); reverting the code does not unapply it on a database
 that already ran it.
 

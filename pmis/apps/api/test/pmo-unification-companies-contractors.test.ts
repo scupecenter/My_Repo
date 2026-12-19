@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, startApp, superDb } from './helpers';
 import { addAssignment } from './wf-helpers';
 
-/** Migration 12631 (Master decision 397, item 11): companies and contractors is one central PMO register,
+/** Migration 9705 (Master decision 397, item 11): companies and contractors is one central PMO register,
  * two perspectives, mandatory project/plan/request/responsible/due linkage, no second register, and
  * project isolation in the database while Multi Project isolation is on (9432). */
 const TAG = randomBytes(3).toString('hex').toUpperCase();
@@ -103,7 +103,7 @@ const seen = async (userId: string): Promise<string[]> => {
   }
 };
 
-describe('PMO unification companies-contractors (12631)', () => {
+describe('PMO unification companies-contractors (9705)', () => {
   it('marks the one contractors register PMO-owned, one register, two perspectives; no companies register', async () => {
     const d = await db.query(
       `SELECT register_key, record_types, rules->>'owner_unit' AS owner_unit,
