@@ -190,8 +190,10 @@ migrations are documented exceptions below, not renames.
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
+| 10280 | report_designer_settings_panel | #3940 |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10300 | pmo_pack_versions | #3939 |
+| 10301 | report_settings_insights | #3941 |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
@@ -367,5 +369,7 @@ historical exceptions so the gate can run on any tree.
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |
 | 9982 | ui_brand_carbon | #3879 (Carbon foundation/profile; stored primer values move to carbon; lexical order after 9731/9980) |
 | 9983 | pmo_pack_versions_registry_guard | #3939 (registry declarations for the five 10300 pack settings keys and data-reset classification of pmo_pack_versions; 10300 replays before 9639 in lexical order) |
+| 9988 | report_designer_registry_guard | #3940 (registry declaration for reports.designer seeded by 10280; 10280 replays before 9639 in lexical order) |
+| 9989 | report_settings_registry_guard | #3941 (registry declarations for the thirteen reports.* keys seeded by 10301; 10301 replays before 9639 in lexical order) |
 | 9980 | ui_brand_constraint_cleanup | #3879 (old design value out of the live ui_brand list; predecessor 9731 merged on main, no open-PR dependency — Strix 2026-12-18) |
 | 9981 | ai_key_clear_test_audit | this PR (clear a provider key + audit the AI connection test; sorts after 1661/9970 so ai_provider/ai_state exist; extracted from the stacked carriers, stacks not merged) |
