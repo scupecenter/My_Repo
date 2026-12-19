@@ -16,7 +16,7 @@ import { loadPref, savePref } from "@/lib/localPref";
 import { copyText, useExtra } from "@/lib/uiExtras";
 import { Tip } from "./Tip";
 
-export const DRAWER_MIN = 360;
+const DRAWER_MIN = 360;
 type Size = { w: number; full: boolean };
 const clampW = (w: number) =>
   Math.round(
@@ -71,7 +71,7 @@ export function DrawerFrame({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const key = `pmis.drawer.${name}`;
+  const key = `sham.drawer.${name}`;
   const [size, setSize] = useState<Size>(() => {
     const s = loadPref<Partial<Size>>(key, {});
     return { w: clampW(s.w ?? wide), full: !!s.full };
