@@ -129,7 +129,8 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
     target.children.push(n.key);
   }
   applyHierarchy(out, nav);
-  return { headings: out };
+  // Screens parked in Other only until their hierarchy heading existed leave it empty: no empty Other heading.
+  return { headings: out.filter((h) => h.id !== OTHER_ID || h.children.length > 0) };
 }
 
 /**

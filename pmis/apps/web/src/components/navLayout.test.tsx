@@ -122,7 +122,7 @@ describe('the layout model (lib/navLayout)', () => {
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings.find((h) => h.id === 'logs')!.children.at(-1)).toMatchObject({ id: sub });
     expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
-    expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).at(-1)).toBe('work');
+    expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).slice(-2)).toEqual(['work', 'admin']); // Settings stays last
   });
 
   it('deleting a heading never deletes a screen: a sub-heading gives its screens to its main heading, a main heading to Other', () => {
@@ -145,7 +145,7 @@ describe('the side menu with a shared layout', () => {
     app();
     await screen.findByTestId('nav-sites');
     expect(screen.queryByTestId('nav-edit')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('nav-group-registers')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-group-registers')).toBeInTheDocument(); // the PMO heading of the hierarchy, open to the engineer for its requests
   });
 
   it('a legacy saved layout gains the hierarchy headings and Dismantle stays under Projects (Site Hub), never PMO', () => {
@@ -306,8 +306,10 @@ describe('the side menu with a shared layout', () => {
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('nav-edit-heading-h14')).toHaveAttribute('data-depth', '2'));
 
-    // move "Mail delivery" (last of Logs) down: into the next main heading (Field work), then into its sub-heading Power
+    // move "Mail delivery" (last of Logs) down: through Settings, into Field work, then into its sub-heading Power
     key('i:logs.mail', ' ');
+    key('i:logs.mail', 'ArrowDown');
+    expect(live()).toMatch(/in Settings/);
     key('i:logs.mail', 'ArrowDown');
     expect(live()).toMatch(/in Field work/);
     key('i:logs.mail', 'ArrowDown');

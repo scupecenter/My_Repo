@@ -21,8 +21,9 @@
 -- pmo_user_prefs (favourite dashboard, PMO role, last filter) are KEEP, as
 -- docs/ops/data-reset.md already records; they take their place in the keep
 -- list of data_reset_plan (0152 pattern, as 9672). A KEEP table needs no
--- delete order and no reset-owner grant.
--- No permission, role or grant change; RLS on settings_registry is unchanged
+-- delete order, but the reset role needs SELECT and UPDATE on it (0152
+-- coverage check, as pmo_fx_rates in 9613).
+-- RLS on settings_registry is unchanged
 -- (9639) and on pmo_dashboards / pmo_user_prefs is unchanged (10285/10286).
 -- Notifications stay central (notify_emit).
 
@@ -50,6 +51,8 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+GRANT SELECT, UPDATE ON public.pmo_dashboards, public.pmo_user_prefs TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_dashboards_registry_guard_applied', 'workflow', NULL,
