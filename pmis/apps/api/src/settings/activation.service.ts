@@ -60,6 +60,23 @@ const OFFICIAL_HOSTS: Record<string, string[]> = {
   stripe: ['api.stripe.com'],
   paypal: ['api-m.paypal.com', 'api-m.sandbox.paypal.com'],
 };
+/**
+ * A stored secret belongs to the provider and host it was entered for. Switching the
+ * provider (Stripe to generic, Stripe to PayPal) or the host (live to sandbox, one
+ * generic gateway to another) without entering a fresh secret must never reuse the
+ * sealed one, or the old provider's secret would be sent to the new host on the next
+ * test, enable or checkout.
+ */
+export function storedSecretReusable(
+  curProvider: string, curBaseUrl: string, nextProvider: string, nextBaseUrl: string,
+): boolean {
+  if (curProvider !== nextProvider) return false;
+  try {
+    const cur = new URL(curBaseUrl || DEFAULT_BASE[curProvider] || '');
+    const next = new URL(nextBaseUrl || DEFAULT_BASE[nextProvider] || '');
+    return cur.protocol === 'https:' && next.protocol === 'https:' && cur.host === next.host;
+  } catch { return false; }
+}
 export function paymentHostProblem(provider: string, baseUrl: string): string | null {
   const hosts = OFFICIAL_HOSTS[provider];
   if (!hosts) return null;
@@ -131,8 +148,12 @@ export class ActivationService {
   }
   private async paymentCandidate(b: z.infer<typeof paymentTestSchema>) {
     const cur = (await this.setting('payment.gateway')).value;
-    const secret = b.secret ?? (b.clear_secret ? '' : this.unseal('payment:gateway', cur.secret_enc ?? ''));
-    return { ...b, base_url: (b.base_url ?? DEFAULT_BASE[b.provider] ?? '').replace(/\/$/, ''), secret };
+    const baseUrl = (b.base_url ?? DEFAULT_BASE[b.provider] ?? '').replace(/\/$/, '');
+    const reusable = storedSecretReusable(
+      cur.provider ?? 'stripe', cur.base_url ?? '', b.provider, baseUrl);
+    const secret = b.secret ?? (b.clear_secret || !reusable
+      ? '' : this.unseal('payment:gateway', cur.secret_enc ?? ''));
+    return { ...b, base_url: baseUrl, secret };
   }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
     if (!c.base_url || !c.secret) return { ok: false, detail: 'Base URL and secret are both needed to test.' };
@@ -174,10 +195,15 @@ export class ActivationService {
         'The payment gateway was not enabled: the connection test failed, so nothing was saved.');
     }
     const cur = (await this.setting('payment.gateway')).value;
+    const baseUrl = b.base_url ?? DEFAULT_BASE[b.provider] ?? '';
+    // Saving a provider/host switch without a fresh secret wipes the old sealed
+    // secret instead of carrying it to the new host (see storedSecretReusable).
+    const reusable = storedSecretReusable(cur.provider ?? 'stripe', cur.base_url ?? '', b.provider, baseUrl);
     const value = {
-      enabled: b.enabled, provider: b.provider, base_url: b.base_url ?? DEFAULT_BASE[b.provider] ?? '',
+      enabled: b.enabled, provider: b.provider, base_url: baseUrl,
       client_id: b.client_id, currency: b.currency.toUpperCase(), test_path: b.test_path, checkout_path: b.checkout_path,
-      secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret) : cur.secret_enc ?? '',
+      secret_enc: b.clear_secret ? '' : b.secret ? this.seal('payment:gateway', b.secret)
+        : reusable ? cur.secret_enc ?? '' : '',
     };
     const saved = await this.save('payment.gateway', value, b.reason, version);
     return this.paymentDto(saved.value, saved.version);

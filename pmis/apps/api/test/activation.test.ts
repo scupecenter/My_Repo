@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ActivationService, paymentHostProblem, paypalAmount } from '../src/settings/activation.service';
+import { ActivationService, paymentHostProblem, paypalAmount, storedSecretReusable } from '../src/settings/activation.service';
 import { canonicalJson } from '../src/sales-readiness/signed-license';
 
 /** Activation (12424): license-key test and language-pack test, without a database. */
@@ -50,6 +50,16 @@ describe('activation settings', () => {
     expect(paypalAmount(100, 'USD')).toBe('1.00');
     expect(paypalAmount(100, 'JPY')).toBe('100');
     expect(paypalAmount(1000, 'KWD')).toBe('1.000');
+  });
+
+  it('never reuses the sealed secret after a provider or host switch', () => {
+    expect(storedSecretReusable('stripe', 'https://api.stripe.com', 'stripe', 'https://api.stripe.com')).toBe(true);
+    expect(storedSecretReusable('stripe', '', 'stripe', 'https://api.stripe.com')).toBe(true);
+    expect(storedSecretReusable('stripe', 'https://api.stripe.com', 'generic', 'https://collect.example.com')).toBe(false);
+    expect(storedSecretReusable('stripe', 'https://api.stripe.com', 'paypal', 'https://api-m.paypal.com')).toBe(false);
+    expect(storedSecretReusable('paypal', 'https://api-m.paypal.com', 'paypal', 'https://api-m.sandbox.paypal.com')).toBe(false);
+    expect(storedSecretReusable('generic', 'https://pay.example.com', 'generic', 'https://other.example.com')).toBe(false);
+    expect(storedSecretReusable('generic', 'https://pay.example.com', 'generic', 'https://pay.example.com')).toBe(true);
   });
 
   it('refuses to store a garbage vendor key while disabled and to wipe a missing language', async () => {
