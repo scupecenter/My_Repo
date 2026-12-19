@@ -89,16 +89,16 @@ BEGIN
     IF jsonb_typeof(p_cfg -> 'enabled') IS DISTINCT FROM 'boolean' THEN errs := errs || jsonb_build_object('path', '/enabled', 'code', 'invalid', 'message', 'enabled is a boolean.'); END IF;
     IF jsonb_typeof(p_cfg -> 'require_preview') IS DISTINCT FROM 'boolean' THEN errs := errs || jsonb_build_object('path', '/require_preview', 'code', 'invalid', 'message', 'require_preview is a boolean.'); END IF;
     IF jsonb_typeof(p_cfg -> 'require_reason') IS DISTINCT FROM 'boolean' THEN errs := errs || jsonb_build_object('path', '/require_reason', 'code', 'invalid', 'message', 'require_reason is a boolean.'); END IF;
-    IF CASE WHEN jsonb_typeof(p_cfg -> 'similarity_threshold') IS DISTINCT FROM 'number' THEN true
-            ELSE (p_cfg ->> 'similarity_threshold')::numeric < 0 OR (p_cfg ->> 'similarity_threshold')::numeric > 1 END THEN
+    IF (CASE WHEN jsonb_typeof(p_cfg -> 'similarity_threshold') IS DISTINCT FROM 'number' THEN true
+            ELSE (p_cfg ->> 'similarity_threshold')::numeric < 0 OR (p_cfg ->> 'similarity_threshold')::numeric > 1 END) THEN
       errs := errs || jsonb_build_object('path', '/similarity_threshold', 'code', 'out_of_range', 'message', 'similarity_threshold is between 0 and 1.');
     END IF;
-    IF CASE WHEN jsonb_typeof(p_cfg -> 'candidate_threshold') IS DISTINCT FROM 'number' THEN true
-            ELSE (p_cfg ->> 'candidate_threshold')::numeric < 0 OR (p_cfg ->> 'candidate_threshold')::numeric > 1 END THEN
+    IF (CASE WHEN jsonb_typeof(p_cfg -> 'candidate_threshold') IS DISTINCT FROM 'number' THEN true
+            ELSE (p_cfg ->> 'candidate_threshold')::numeric < 0 OR (p_cfg ->> 'candidate_threshold')::numeric > 1 END) THEN
       errs := errs || jsonb_build_object('path', '/candidate_threshold', 'code', 'out_of_range', 'message', 'candidate_threshold is between 0 and 1.');
     END IF;
-    IF CASE WHEN jsonb_typeof(p_cfg -> 'similarity_threshold') = 'number' AND jsonb_typeof(p_cfg -> 'candidate_threshold') = 'number'
-            THEN (p_cfg ->> 'candidate_threshold')::numeric > (p_cfg ->> 'similarity_threshold')::numeric ELSE false END THEN
+    IF (CASE WHEN jsonb_typeof(p_cfg -> 'similarity_threshold') = 'number' AND jsonb_typeof(p_cfg -> 'candidate_threshold') = 'number'
+            THEN (p_cfg ->> 'candidate_threshold')::numeric > (p_cfg ->> 'similarity_threshold')::numeric ELSE false END) THEN
       errs := errs || jsonb_build_object('path', '/candidate_threshold', 'code', 'out_of_range', 'message', 'candidate_threshold is not above similarity_threshold.');
     END IF;
   END IF;

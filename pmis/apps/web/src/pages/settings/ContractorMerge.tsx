@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useContractorMerge, useContractorMergeLog, useContractorMergePreview, useDuplicateMergeSettings, useSetDuplicateMergeSettings } from '@/api/contractorMerge';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -22,12 +22,13 @@ export function ContractorMerge() {
   const log = useContractorMergeLog(true);
   const settings = useDuplicateMergeSettings();
   const setSettings = useSetDuplicateMergeSettings();
-  const [draft, setDraft] = useState({ enabled: false, similarity: 90, candidate: 40, requirePreview: true, requireReason: true });
+  type Draft = { enabled: boolean; similarity: number; candidate: number; requirePreview: boolean; requireReason: boolean };
+  const [draftEdits, setDraft] = useState<Draft | null>(null);
+  const draft: Draft = draftEdits ?? (settings.data
+    ? { enabled: settings.data.enabled, similarity: Math.round(settings.data.similarity_threshold * 100),
+        candidate: Math.round(settings.data.candidate_threshold * 100), requirePreview: settings.data.require_preview, requireReason: settings.data.require_reason }
+    : { enabled: false, similarity: 90, candidate: 40, requirePreview: true, requireReason: true });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => {
-    if (settings.data) setDraft({ enabled: settings.data.enabled, similarity: Math.round(settings.data.similarity_threshold * 100),
-      candidate: Math.round(settings.data.candidate_threshold * 100), requirePreview: settings.data.require_preview, requireReason: settings.data.require_reason });
-  }, [settings.data]);
   const p = preview.data;
   const pct = (v?: number) => `${Math.round((v ?? 0) * 100)}%`;
   return (
