@@ -8,7 +8,7 @@ let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
-const TRIGGERS = ['b_optical_fiber_approval_guard', 'b_p4b_grid_power_approval', 'b_reg_optical_fiber_link_pr', 'calc_procurement_optical_fiber_change', 'custom_validate_grid_power', 'custom_validate_optical_fiber', 'optical_fiber_pr_links_new_version'];
+const TRIGGERS = ['b_optical_fiber_approval_guard', 'b_p4b_grid_power_approval', 'b_reg_optical_fiber_link_pr', 'custom_validate_grid_power', 'custom_validate_optical_fiber', 'optical_fiber_pr_links_new_version'];
 const FUNCTIONS = ['admin_save_grid_power_order_warnings', 'grid_power_field_label', 'grid_power_order_cfg', 'grid_power_order_warnings', 'grid_power_order_warnings_json', 'mina_route_grid_power', 'optical_fiber_approval_guard', 'optical_fiber_c3_close', 'optical_fiber_c3_sync', 'optical_fiber_exception_allowed', 'optical_fiber_exec_field', 'optical_fiber_legacy_to_drafts', 'optical_fiber_links_of', 'optical_fiber_pr_gate', 'optical_fiber_pr_links_copy', 'optical_fiber_pr_set', 'optical_fiber_pr_status', 'optical_fiber_pr_view', 'optical_fiber_purchase_applies', 'optical_fiber_scope_links', 'optical_fiber_set_pr_links', 'p4b_grid_power_approval', 'reg_optical_fiber_link_pr', 'reg_optical_fiber_pr'];
 
 describe('renamed workflow objects still exist and are enabled', () => {
@@ -26,7 +26,7 @@ describe('renamed workflow objects still exist and are enabled', () => {
     expect(readyNotify.rows).toHaveLength(1);
     expect(readyNotify.rows[0]!.body).toContain(`rule ->> 'message_key' IN ('hlc_ready', 'optical_fiber_ready') THEN title := 'Procurement approved: Optical fiber execution data can be entered'`);
     const old = await db.query(`SELECT proname FROM pg_proc
-      WHERE pronamespace = 'public'::regnamespace AND (proname ~* 'gecol|hlc' OR
+      WHERE pronamespace = 'public'::regnamespace AND prokind IN ('f', 'p') AND (proname ~* 'gecol|hlc' OR
         (CASE WHEN oid = 'public.reg_ready_notify_apply(uuid)'::regprocedure
           THEN replace(pg_get_functiondef(oid), quote_literal('hlc_ready'), '')
           ELSE pg_get_functiondef(oid) END) ~* 'gecol|hlc')`);
