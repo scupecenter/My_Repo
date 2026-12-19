@@ -3725,6 +3725,72 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/clear-secret:
+    post:
+      tags: [settings]
+      operationId: clearIntegrationConnectionSecret
+      summary: Clear the stored secret and stop the connection (reason, audited)
+      description: |
+        0.15.9981. System Admin. Drops the stored secret and OAuth tokens and disables the connection in the same audited write; an adopted main connector is cleared in its own store too. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Cleared and stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/disable:
+    post:
+      tags: [settings]
+      operationId: disableIntegrationConnection
+      summary: Stop the connection now (reason, audited)
+      description: |
+        0.15.9981. System Admin. Disables the connection at once (an adopted main connector too) and records the event; the stored secret is kept for a later re-enable. 404 `not_found` for an unknown key. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Stopped.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/oauth/start:
     post:
       tags: [settings]

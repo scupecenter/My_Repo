@@ -193,6 +193,41 @@ describe('integration framework doors (9981, database)', () => {
     expect([403, 422]).toContain(expired.status);
   });
 
+  it('stop and clear-secret buttons: disable keeps the secret, clear drops secret+tokens and stops, viewer and unknown key refused', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    expect((await v.call('post', `/settings/integrations/connections/${KEY}/disable`, { reason })).status).toBe(403);
+    expect((await v.call('post', `/settings/integrations/connections/${KEY}/clear-secret`, { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/connections/no-such-key/disable', { reason })).status).toBe(404);
+    expect((await api.call('post', '/settings/integrations/connections/no-such-key/clear-secret', { reason })).status).toBe(404);
+
+    const stopped = await api.call('post', `/settings/integrations/connections/${KEY}/disable`, { reason });
+    expect(stopped.status).toBe(200);
+    expect(stopped.body.enabled).toBe(false);
+    expect(stopped.body.has_secret).toBe(true);
+    expect(stopped.body.display_name).toBe('Framework test');
+
+    // A stopped OAuth connection cannot refresh its token.
+    const okey = `${KEY}-oauth`;
+    expect((await api.call('post', `/settings/integrations/connections/${okey}/disable`, { reason })).status).toBe(200);
+    expect((await api.call('post', `/settings/integrations/connections/${okey}/oauth/refresh`, { reason })).status).toBe(422);
+
+    const cleared = await api.call('post', `/settings/integrations/connections/${KEY}/clear-secret`, { reason });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.enabled).toBe(false);
+    expect(cleared.body.has_secret).toBe(false);
+    expect(cleared.body.oauth_connected).toBe(false);
+    const row = await db.query(
+      'SELECT secret_enc, oauth_access_enc, oauth_refresh_enc FROM intfw_connections WHERE key = $1', [KEY]);
+    expect(row.rows[0].secret_enc).toBeNull();
+    expect(row.rows[0].oauth_access_enc).toBeNull();
+    expect(row.rows[0].oauth_refresh_enc).toBeNull();
+    const events = await api.call('get', `/settings/integrations/connections/${KEY}/events`);
+    const types = (events.body.items as { event_type: string }[]).map((e) => e.event_type);
+    expect(types).toContain('connection_disabled');
+    expect(types).toContain('secret_cleared');
+  });
+
   it('adoption: a main connector (release) stores its secret in the vault and tests/rotates through the framework, no duplicate entry', async () => {
     // Release is the adoption kind on purpose: no sibling suite drives it, and it is enabled by
     // default, so this test never flips a shared kind other parallel suites depend on (the scim
@@ -215,6 +250,18 @@ describe('integration framework doors (9981, database)', () => {
       expect(after.rows[0].secret_enc).toMatch(/^v2:/);
       expect(after.rows[0].secret_enc).not.toBe(row.rows[0].secret_enc);
       expect(JSON.stringify(rotated.body)).not.toContain('adoption-secret');
+      const stopped = await api.call('post', '/settings/integrations/connections/release/disable', { reason });
+      expect(stopped.status).toBe(200);
+      expect(stopped.body.enabled).toBe(false);
+      const extOff = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      expect(extOff.rows[0].enabled).toBe(false);
+      expect(extOff.rows[0].secret_enc).toMatch(/^v2:/);
+      const cleared = await api.call('post', '/settings/integrations/connections/release/clear-secret', { reason });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.has_secret).toBe(false);
+      const extCleared = await db.query("SELECT enabled, secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      expect(extCleared.rows[0].enabled).toBe(false);
+      expect(extCleared.rows[0].secret_enc).toBeNull();
     } finally {
       const restored = await api.call('put', '/settings/integrations/external/release', {
         enabled: true, config: {}, clear_secret: true, reason,

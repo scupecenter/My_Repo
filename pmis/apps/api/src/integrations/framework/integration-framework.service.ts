@@ -155,6 +155,51 @@ export class IntegrationFrameworkService {
       ${vault.activeKeyId}::text, ${b.reason}::text) AS j`);
   }
 
+  /**
+   * Clear secret button: drops the stored secret and OAuth tokens and stops
+   * the connection in the same audited write. Adopted main connectors are
+   * cleared in their own store too, so no copy of the secret survives.
+   */
+  async clearSecret(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    return this.stopOrClear(key, b.reason, true);
+  }
+
+  /** Stop button: disables the connection (and an adopted connector) at once; the secret stays stored. */
+  async disable(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    return this.stopOrClear(key, b.reason, false);
+  }
+
+  private async stopOrClear(key: string, reasonText: string, clear: boolean): Promise<Json> {
+    const ext = await this.extSetting(key);
+    const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
+    if (!ext && found.found !== true) throw problems.notFound();
+    if (ext) {
+      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
+        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
+    }
+    if (found.found !== true) {
+      // Adopted connector with no framework row yet: create the stopped mirror row.
+      const cfg = (ext?.config as Json) ?? {};
+      const enc = !clear && typeof ext?.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
+      const keyId = enc?.startsWith('v2:') ? enc.split(':')[1] : 'legacy';
+      return this.door(Prisma.sql`SELECT intfw_connection_save(
+        ${JSON.stringify({ key, provider: key, display_name: key, enabled: false, auth_type: 'api_key',
+          config: { ...(typeof cfg.base_url === 'string' ? { base_url: cfg.base_url } : {}), test_path: '/' } })}::jsonb,
+        ${enc}::text, ${enc ? keyId : null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
+    }
+    const c = found;
+    return this.door(Prisma.sql`SELECT intfw_connection_save(
+      ${JSON.stringify({
+        key, provider: c.provider, display_name: c.display_name ?? key, enabled: false,
+        auth_type: c.auth_type, config: c.config ?? {},
+      })}::jsonb,
+      ${null}::text, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
+  }
+
   private oauthConfig(c: Json): OAuthProviderConfig {
     const cfg = (c.config as Json) ?? {};
     const str = (k: string) => (typeof cfg[k] === 'string' ? (cfg[k] as string) : '');
@@ -224,6 +269,9 @@ export class IntegrationFrameworkService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const c = await this.connectionFor(key);
+    if (c.enabled !== true || c.auth_type !== 'oauth2') {
+      throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
+    }
     const cfg = this.oauthConfig(c);
     const clientSecret = this.decrypt(key, c.secret_enc);
     const refresh = this.decrypt(key, c.oauth_refresh_enc);

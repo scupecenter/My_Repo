@@ -26,7 +26,7 @@ const TEXT = {
     key: 'Key', provider: 'Provider', name: 'Display name', auth: 'Auth type', base: 'Base URL (https)', testPath: 'Test path',
     clientId: 'OAuth client ID', authorize: 'Authorize URL', token: 'Token URL', redirect: 'Redirect URI', scopes: 'Scopes (space separated)',
     secret: 'Secret / client secret', secretKept: 'Stored — leave empty to keep', enabled: 'Enabled', reason: 'Reason (audited)',
-    save: 'Save', test: 'Test connection', rotate: 'Rotate secret', connect: 'Connect OAuth', refresh: 'Refresh token',
+    save: 'Save', test: 'Test connection', rotate: 'Rotate secret', clearSecret: 'Clear secret', stop: 'Stop', connect: 'Connect OAuth', refresh: 'Refresh token',
     on: 'On', off: 'Off', hasSecret: 'Secret stored', oauth: 'OAuth connected', lastTest: 'Last test',
   },
   ar: {
@@ -34,7 +34,7 @@ const TEXT = {
     key: 'المفتاح', provider: 'المزوّد', name: 'الاسم المعروض', auth: 'نوع المصادقة', base: 'الرابط الأساسي (https)', testPath: 'مسار الاختبار',
     clientId: 'معرّف عميل OAuth', authorize: 'رابط التفويض', token: 'رابط الرمز', redirect: 'رابط الإرجاع', scopes: 'النطاقات (مفصولة بمسافة)',
     secret: 'السر / سر العميل', secretKept: 'محفوظ — اتركه فارغًا للإبقاء', enabled: 'مفعّل', reason: 'السبب (مدقق)',
-    save: 'حفظ', test: 'اختبار الاتصال', rotate: 'تدوير السر', connect: 'ربط OAuth', refresh: 'تجديد الرمز',
+    save: 'حفظ', test: 'اختبار الاتصال', rotate: 'تدوير السر', clearSecret: 'مسح السر', stop: 'إيقاف', connect: 'ربط OAuth', refresh: 'تجديد الرمز',
     on: 'مفعّل', off: 'مطفأ', hasSecret: 'السر محفوظ', oauth: 'OAuth مرتبط', lastTest: 'آخر اختبار',
   },
 } as const;
@@ -73,7 +73,7 @@ export function IntegrationFramework() {
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'clear-secret' | 'disable' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -105,6 +105,8 @@ export function IntegrationFramework() {
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{L.test}</button>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{L.rotate}</button>
+              <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{L.clearSecret}</button>
+              <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{L.stop}</button>
               {c.auth_type === 'oauth2' && (
                 <>
                   <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'oauth/start' })}>{L.connect}</button>

@@ -13,7 +13,13 @@ any later connector), so each program is data + activation only:
   authenticated data, under the deployment master key ring (`FILE_ENC_KEY`
   active + `FILE_ENC_OLD_KEYS` while rotating). Reads accept any ring key;
   `POST /settings/integrations/connections/:key/rotate-secret` rewraps stored
-  envelopes under the active key without re-entry. Legacy `v1:` ext secrets
+  envelopes under the active key without re-entry. The card's **Clear secret**
+  button (`POST :key/clear-secret`) drops the secret and OAuth tokens and
+  stops the connection in one audited write, and its **Stop** button
+  (`POST :key/disable`) disables it at once while keeping the secret; adopted
+  main connectors are cleared/stopped in their own store too, a stopped
+  OAuth connection cannot refresh, and both actions write `intfw_events`
+  (`secret_cleared`, `connection_disabled`). Legacy `v1:` ext secrets
   stay readable for adoption. No read returns a secret or token.
 - **Generic OAuth 2.0 + PKCE.** `POST :key/oauth/start` returns the provider
   authorize URL (state single-use, hashed at rest, 10-minute expiry; code
@@ -59,5 +65,5 @@ their provider-specific code is only the API calls. Merge order with sibling
 batches: framework first, then connectors restack on it (shared files:
 `app.module.ts`, `ExternalIntegrations.tsx`, `external-integrations.service.ts`
 — own-line edits only). The settings card text is complete in English and
-Arabic inside the component (27 keys each, parity checked), so no i18n file
+Arabic inside the component (29 keys each, parity checked), so no i18n file
 is touched by this batch.

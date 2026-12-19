@@ -41,6 +41,18 @@ export class IntegrationFrameworkController {
     return this.svc.rotate(key, body);
   }
 
+  @Post(':key/clear-secret')
+  @HttpCode(200)
+  clearSecret(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.clearSecret(key, body);
+  }
+
+  @Post(':key/disable')
+  @HttpCode(200)
+  disable(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.disable(key, body);
+  }
+
   @Post(':key/oauth/start')
   @HttpCode(200)
   oauthStart(@Param('key') key: string, @Body() body: unknown) {

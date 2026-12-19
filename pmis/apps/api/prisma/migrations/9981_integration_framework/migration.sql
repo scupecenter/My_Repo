@@ -100,6 +100,13 @@ BEGIN
     VALUES (NEW.id, 'secret_rotated', 'recorded',
             jsonb_build_object('key', NEW.key, 'secret_key_id', NEW.secret_key_id));
   END IF;
+  IF (OLD.secret_enc IS NOT NULL AND NEW.secret_enc IS NULL)
+     OR (OLD.oauth_access_enc IS NOT NULL AND NEW.oauth_access_enc IS NULL)
+     OR (OLD.oauth_refresh_enc IS NOT NULL AND NEW.oauth_refresh_enc IS NULL) THEN
+    INSERT INTO public.intfw_events (connection_id, event_type, status, detail)
+    VALUES (NEW.id, 'secret_cleared', 'recorded',
+            jsonb_build_object('key', NEW.key, 'provider', NEW.provider));
+  END IF;
   IF NEW.oauth_connected_at IS DISTINCT FROM OLD.oauth_connected_at AND NEW.oauth_connected_at IS NOT NULL THEN
     INSERT INTO public.intfw_events (connection_id, event_type, status, detail)
     VALUES (NEW.id, 'oauth_connected', 'ok',
@@ -145,7 +152,7 @@ END $$;
 
 -- Admin save (data + activation only): upsert by key. p_secret_enc is the
 -- vault envelope the API made; NULL keeps the stored secret, p_clear_secret
--- removes it (and disables). Enabling requires a credential for the auth
+-- removes it and the OAuth tokens (and disables). Enabling requires a credential for the auth
 -- type: api_key/webhook need a secret, oauth2 needs client config (the
 -- connect step then stores tokens), none needs nothing.
 CREATE OR REPLACE FUNCTION public.intfw_connection_save(p_json jsonb, p_secret_enc text,
@@ -194,6 +201,11 @@ BEGIN
                          ELSE public.intfw_connections.secret_key_id END,
     secret_rotated_at = CASE WHEN p_secret_enc IS NOT NULL THEN now()
                              ELSE public.intfw_connections.secret_rotated_at END,
+    oauth_access_enc = CASE WHEN p_clear_secret THEN NULL ELSE public.intfw_connections.oauth_access_enc END,
+    oauth_refresh_enc = CASE WHEN p_clear_secret THEN NULL ELSE public.intfw_connections.oauth_refresh_enc END,
+    oauth_expires_at = CASE WHEN p_clear_secret THEN NULL ELSE public.intfw_connections.oauth_expires_at END,
+    oauth_scope = CASE WHEN p_clear_secret THEN NULL ELSE public.intfw_connections.oauth_scope END,
+    oauth_connected_at = CASE WHEN p_clear_secret THEN NULL ELSE public.intfw_connections.oauth_connected_at END,
     updated_by = public.app_actor()
   RETURNING * INTO cur;
   PERFORM public.ext_audit('intfw_connection_save', 'intfw_connection', cur.key, before,
@@ -215,7 +227,7 @@ BEGIN
     PERFORM public.calc_require_admin('admin.settings', true);
   END IF;
   RETURN (SELECT jsonb_build_object('found', c.id IS NOT NULL, 'id', c.id, 'key', p_key,
-      'provider', c.provider, 'enabled', COALESCE(c.enabled, false), 'auth_type', c.auth_type,
+      'provider', c.provider, 'display_name', c.display_name, 'enabled', COALESCE(c.enabled, false), 'auth_type', c.auth_type,
       'config', COALESCE(c.config, '{}'::jsonb), 'secret_enc', c.secret_enc,
       'oauth_access_enc', c.oauth_access_enc, 'oauth_refresh_enc', c.oauth_refresh_enc,
       'oauth_expires_at', c.oauth_expires_at, 'oauth_scope', c.oauth_scope)
