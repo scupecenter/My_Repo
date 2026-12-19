@@ -168,6 +168,17 @@ describe('PMO unification companies-contractors (9705)', () => {
     await db.query(`DELETE FROM register_records WHERE id = $1`, [missing]);
   });
 
+  it('keeps the 9705 reg_validate_catalog wrapper closed to PUBLIC and owned by pmis_definer', async () => {
+    const r = await db.query(
+      `SELECT pg_get_userbyid(p.proowner) AS owner,
+              has_function_privilege('public', p.oid, 'EXECUTE') AS public_execute,
+              has_function_privilege('pmis_definer', p.oid, 'EXECUTE') AS definer_execute
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'reg_validate_catalog'`,
+    );
+    expect(r.rows).toEqual([{ owner: 'pmis_definer', public_execute: false, definer_execute: true }]);
+  });
+
   it('isolates by project in the database while isolation is on; central and admin views stay whole', async () => {
     await withConfig({}, async () => {
       expect(await seen(outsider)).toEqual(['A', 'B', 'N']);

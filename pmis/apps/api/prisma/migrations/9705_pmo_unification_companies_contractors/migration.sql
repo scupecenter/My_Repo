@@ -112,4 +112,15 @@ BEGIN
   RETURN errs;
 END $$;
 
+-- Same door as the 0061 wrapper this replaces: owned by pmis_definer, closed to PUBLIC,
+-- executable by the definer only (reg_validate, its caller, is owned by pmis_definer).
+ALTER FUNCTION public.reg_validate_catalog(uuid) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.reg_validate_catalog(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.reg_validate_catalog(uuid) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.reg_validate_catalog(uuid) TO sham_definer;
+  END IF;
+END $$;
+
 SELECT public.tpl_sync_all();
