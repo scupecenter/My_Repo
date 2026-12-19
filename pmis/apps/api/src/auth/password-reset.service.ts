@@ -17,10 +17,7 @@ import { UserStateService } from './user-state.service';
 import { limit } from '../common/ops-limits';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-const RESET_REQUEST_LIMIT_PER_IP = 10;
-const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-const RESET_WINDOW_MS = 60 * 60_000;
-const RESET_CONFIRM_LIMIT_PER_IP = 20;
+const resetWindowMs = (): number => limit('reset.window_minutes') * 60_000;
 const RESET_MINUTES = 30;
 export const RESET_MIN_MS = 500;
 
