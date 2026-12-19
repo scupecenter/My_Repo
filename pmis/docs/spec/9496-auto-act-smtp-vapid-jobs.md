@@ -1,6 +1,6 @@
 # AUTO-ACT-SMTP-VAPID-JOBS (migration 9496, contract 0.15.9496)
 
-Scope (master-list row, locked 17:03): build everything local-side. Credentials and the server-side data step come later in a follow-up; nothing here asks for a credential, and there is no go-live step in this change.
+Scope (master-list row, locked 17:03): build everything local-side. The go-live step is completed in section 5 (migration 12412): the credentials are entered in Settings and the channel activates at once.
 
 ## 1. The Jobs screen (`/admin/jobs`)
 
@@ -44,3 +44,16 @@ Settings > Alerts > Web push shows the three registration cards; the text says p
 - No new table, no new permission key, no role, no grant change. `GET /admin/push-providers` is System Admin in code, like `GET /admin/web-push`.
 - Migration 9496 patches `mail_mark` only; the mirror `prisma/migrations/9496_auto_act_smtp_vapid_jobs/migration.sql` is byte-identical.
 - The notification routing plan (where a notification actually goes) is open for the owner: `docs/plans/2026-12-09-notification-routing-plan.md`.
+
+## 5. Activation from Settings (migration 12412, contract 0.15.12412)
+
+The sealed transport settings of migration 12225 are the runtime source when switched on. The admin enters
+the complete SMTP values (host, port, TLS mode, from, username, write-only password, certificate check) in
+Settings > Alerts > Mail, or the VAPID public/private keys and subject in Settings > Alerts > Web push,
+switches the channel on and saves: mail sends and browsers subscribe at once, with no server environment
+file and no restart. The test mail and the push sender use the active settings; switching off returns the
+channel to the server-environment fallback or off. `effective_enabled` is the stored switch and
+`activation_gate` is `settings`. The secret stays sealed write-only (has_secret only) and is read inside the
+server only, through the signed `notification_transport` job door; it never reaches a response or a log.
+Google Maps paid features were already settings-only (migration 9635: write-only key, google_enabled
+switch, geocoding test) and needed no change.

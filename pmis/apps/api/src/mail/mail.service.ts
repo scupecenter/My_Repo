@@ -2,16 +2,20 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from '../common/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { ProblemException, problems } from '../common/problem';
 import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
+import type { UserMailPort } from '../common/user-mail.port';
+import { renderTemplate } from '../template-engine/template-engine';
+import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -26,7 +30,7 @@ export interface MailMessage {
   dedupKey?: string;
 }
 
-export const MAIL_EVERY_MS = 60_000;
+const MAIL_EVERY_MS = 60_000;
 const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
@@ -45,7 +49,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
  */
 @Injectable()
-export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
+export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
   private readonly log = new Logger('Mail');
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
@@ -55,19 +59,44 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
+  /** The server-environment switch only; the active settings may come from Settings (effectiveCfg). */
   get enabled(): boolean {
     return this.cfg.enabled;
   }
 
+  /**
+   * The settings mail actually sends with (migration 12412): the SMTP values the admin entered and switched
+   * on in Settings win at once, with no server file and no restart; while that switch is off the server
+   * environment is the fallback, and with neither mail is only logged.
+   */
+  async effectiveCfg(): Promise<MailConfig> {
+    const rt = await loadTransportRuntime(this.db, this.config, 'smtp');
+    if (!rt) return this.cfg;
+    const c = rt.config;
+    const host = typeof c.host === 'string' ? c.host : '';
+    const port = typeof c.port === 'number' ? c.port : 0;
+    const tls = c.tls === 'starttls' || c.tls === 'tls' || c.tls === 'none' ? c.tls : null;
+    const from = typeof c.from === 'string' ? c.from : '';
+    if (!host || !port || !tls || !from) return this.cfg;
+    const user = typeof c.username === 'string' && c.username !== '' ? c.username : undefined;
+    if (user && !rt.secret) return this.cfg;
+    return {
+      enabled: true, host, port, tls, user, pass: user ? (rt.secret ?? undefined) : undefined,
+      fromAddress: from, fromHeader: from, rejectUnauthorized: c.verify_certificate !== false,
+      timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
+      heloName: typeof c.helo_name === 'string' && c.helo_name !== '' ? c.helo_name : 'sham.localdomain',
+    };
+  }
+
   /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */
-  fingerprint(): string {
-    if (!this.cfg.enabled) return 'disabled';
-    return createHash('sha256').update([this.cfg.host, this.cfg.port, this.cfg.tls, this.cfg.fromAddress, this.cfg.user ?? '', this.cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
+  fingerprint(cfg: MailConfig = this.cfg): string {
+    if (!cfg.enabled) return 'disabled';
+    return createHash('sha256').update([cfg.host, cfg.port, cfg.tls, cfg.fromAddress, cfg.user ?? '', cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
   }
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), MAIL_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, 'mail_send', () => this.processQueue()), MAIL_EVERY_MS);
     this.timer.unref();
   }
 
@@ -115,9 +144,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
+    const cfg = await this.effectiveCfg();
     const run = await this.runs.start('mail_send');
     for (const m of claimed) {
-      const r = await this.deliver(m);
+      const r = await this.deliver(m, cfg);
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mail_send'));
@@ -131,30 +161,36 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       else out.failed++;
     }
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 && out.logged === 0 ? 'failed' : 'ok', out.claimed, out.failed > 0 ? `${out.failed} mail(s) not delivered` : null,
-      { sent: out.sent, failed: out.failed, logged: out.logged, smtp: this.cfg.enabled });
+      { sent: out.sent, failed: out.failed, logged: out.logged, smtp: cfg.enabled });
     return out;
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
-    if (!this.cfg.enabled) {
+  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
+    if (!cfg.enabled) {
       this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
+      const rendered = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
+      // 10860: the client fingerprint (name, short name, footer text, support email, website) closes every
+      // outbound email while branding is on and may show in emails; '' otherwise, so nothing changes.
+      const foot = await this.db.client.$queryRaw<{ f: string }[]>(Prisma.sql`SELECT client_branding_email_footer() AS f`);
+      const footer = foot[0]?.f?.trim() ?? '';
+      const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
-      return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
+      return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg), messageId: null };
     }
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
-  private scrub(s: string): string {
+  private scrub(s: string, cfg: MailConfig = this.cfg): string {
     let out = s.slice(0, 300);
-    for (const secret of [this.cfg.pass, this.cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
+    for (const secret of [cfg.pass, cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;
   }
 
@@ -166,15 +202,16 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async status() {
     await this.requireOps();
-    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint()}::text) AS j`))[0]!.j;
+    const cfg = await this.effectiveCfg();
+    const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint(cfg)}::text) AS j`))[0]!.j;
     const n = (k: string): number => Number(s[k] ?? 0);
     const verifiedAt = (s.verified_at as string | null) ?? null;
     return {
-      enabled: this.cfg.enabled,
+      enabled: cfg.enabled,
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
-      state: !this.cfg.enabled ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
-      settings: this.cfg.enabled
-        ? { host: this.cfg.host, port: this.cfg.port, tls: this.cfg.tls, from: this.cfg.fromHeader, auth: !!this.cfg.user, verify_certificate: this.cfg.rejectUnauthorized }
+      state: !cfg.enabled ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
+      settings: cfg.enabled
+        ? { host: cfg.host, port: cfg.port, tls: cfg.tls, from: cfg.fromHeader, auth: !!cfg.user, verify_certificate: cfg.rejectUnauthorized }
         : null,
       verified_at: verifiedAt,
       counts: { queued: n('queued'), retrying: n('retrying'), sending: n('sending'), dead: n('dead'), dead_24h: n('dead_24h'), sent_24h: n('sent_24h'),
@@ -184,18 +221,23 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
 
+  /** The sealed SMTP settings (migrations 12225/12412): entered and switched on in Settings, they activate mail at once. */
+  transport() { return getTransport(this.db, 'smtp'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
+
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
-    if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
-    const subject = '[Sham PMIS] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham PMIS, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham PMIS.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
-    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
+    const cfg = await this.effectiveCfg();
+    if (!cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not switched on: enter the SMTP settings in Settings > Alerts > Mail, switch them on and save.' });
+    const subject = '[Workspace] Test mail / رسالة اختبار';
+    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${cfg.host}:${cfg.port} (${cfg.tls})\nTime: ${new Date().toISOString()}`;
+    const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
     const m = claimed[0];
     if (!m) throw new ProblemException(409, 'invalid_transition', { detail: 'The test mail could not be taken from the queue.' });
-    const r = await this.deliver(m);
+    const r = await this.deliver(m, cfg);
     // a failed test is final (no retry): the admin sees the error now. Migration 9496 gives the same guarantee when the request dies between
     // claim and mark: mail_mark then sends a failed mail.test straight to dead instead of the retry ladder.
     const st = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
@@ -210,16 +252,26 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     if (kind && !/^[a-z][a-z0-9_.]{1,59}$/.test(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is a lower-case code.' }]);
     const c = decodeCursor(oneParam(q, 'cursor'), 2);
     if (c && (!TS_RE.test(c[0] as string) || !uuidSchema.safeParse(c[1]).success)) throw problems.badRequest('The cursor is not valid.');
-    const f = { ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(c ? { cursor_at: c[0], cursor_id: c[1] } : {}) };
+    // 0.15.4285 (gap 27): the typed record context, written by the callers through the one door (migration 4285)
+    const registerKey = oneParam(q, 'register_key');
+    if (registerKey && !/^[a-z][a-z0-9_]{1,59}$/.test(registerKey)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'register_key is a lower-case register code.' }]);
+    const recordId = oneParam(q, 'record_id');
+    if (recordId && !uuidSchema.safeParse(recordId).success) throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'record_id is a uuid.' }]);
+    const taskId = oneParam(q, 'task_id');
+    if (taskId && !uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
+    const f = { ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(c ? { cursor_at: c[0], cursor_id: c[1] } : {}),
+      ...(registerKey ? { register_key: registerKey } : {}), ...(recordId ? { record_id: recordId } : {}), ...(taskId ? { task_id: taskId } : {}) };
     const rows = await this.db.tx.$queryRaw<{ id: string; created_text: string; kind: string; to_address: string; to_user_id: string | null; subject: string; sensitive: boolean;
-      status: string; attempts: number; next_attempt_at: Date; last_error: string | null; sent_at: Date | null }[]>(Prisma.sql`
+      status: string; attempts: number; next_attempt_at: Date; last_error: string | null; sent_at: Date | null;
+      register_key: string | null; record_id: string | null; task_id: string | null }[]>(Prisma.sql`
       SELECT m.id::text AS id, log_ts_text(m.created_at) AS created_text, m.kind, m.to_address, m.to_user_id::text AS to_user_id, m.subject, m.sensitive, m.status, m.attempts,
-             m.next_attempt_at, m.last_error, m.sent_at
+             m.next_attempt_at, m.last_error, m.sent_at, m.register_key, m.record_id::text AS record_id, m.task_id::text AS task_id
       FROM mail_outbox_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) m`);
     const items = rows.slice(0, limit).map((r) => ({
       id: r.id, created_at: r.created_text, kind: r.kind, to: r.to_address, to_user_id: r.to_user_id, subject: r.subject, sensitive: r.sensitive,
       status: r.status === 'queued' && r.attempts > 0 ? 'retrying' : r.status, attempts: r.attempts,
       next_attempt_at: r.status === 'queued' ? r.next_attempt_at : null, last_error: r.last_error, sent_at: r.sent_at,
+      register_key: r.register_key, record_id: r.record_id, task_id: r.task_id,
     }));
     const last = items[items.length - 1];
     return { items, page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at, last.id]) : null } };
@@ -234,14 +286,15 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** For the health check: words only. */
   async healthWord(): Promise<'ok' | 'disabled' | 'unverified' | 'failing'> {
-    if (!this.cfg.enabled) return 'disabled';
-    const s = (await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint()}::text) AS j`))[0]!.j;
+    const cfg = await this.effectiveCfg();
+    if (!cfg.enabled) return 'disabled';
+    const s = (await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint(cfg)}::text) AS j`))[0]!.j;
     if (Number(s.dead_24h ?? 0) > 0) return 'failing';
     return s.verified_at || s.last_sent_at ? 'ok' : 'unverified';
   }
 }
 
-export function maskAddress(a: string): string {
+function maskAddress(a: string): string {
   const i = a.indexOf('@');
   return i < 1 ? '***' : `${a[0]}***${a.slice(i)}`;
 }

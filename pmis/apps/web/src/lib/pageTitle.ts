@@ -33,6 +33,7 @@ const ROUTES: [string, string][] = [
   ['/admin/users', 'nav.admin.users'],
   ['/admin/online', 'nav.admin.online'],
   ['/admin/assignments', 'nav.admin.assignments'],
+  ['/admin/staff-registry', 'peopleAdmin.tab_registry'],
   ['/admin/roles', 'nav.admin.roles'],
   ['/admin/profiles', 'nav.admin.profiles'],
   ['/admin/groups', 'nav.admin.groups'],
@@ -55,7 +56,7 @@ const ROUTES: [string, string][] = [
 ];
 
 export function pageLabelKey(pathname: string): string | null {
-  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const p = pathname.length > 1 ? pathname.replace(/([^/])\/+$/, '$1') : pathname;
   for (const [prefix, key] of ROUTES) if (p === prefix || p.startsWith(`${prefix}/`)) return key;
   return null;
 }

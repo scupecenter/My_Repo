@@ -1,27 +1,56 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminPushProviders, useAdminWebPush } from '@/api/push';
+import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
+import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin, read only. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment (the app never creates or stores keys); nothing is set from this screen. 0.15.9496 (AUTO-ACT) adds the
- * registration status of the Firebase and Supabase projects the delivery builds on; the credentials are entered on the server later.
+ * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. The VAPID public/private keys and
+ * subject are entered here (private key sealed write-only); switching them on and saving activates web push
+ * at once (migrations 12225/12412), with no server file and no restart. OFF by default. The registration
+ * cards (0.15.9496) report the external Firebase/Supabase registrations, status only.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
   const q = useAdminWebPush();
   const prov = useAdminPushProviders();
+  const stored = useTransportSetting('vapid');
+  const saveStored = useSaveTransportSetting('vapid');
+  const toast = useToast();
+  const [publicKey, setPublicKey] = useState('');
+  const [privateKey, setPrivateKey] = useState('');
+  const [subject, setSubject] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [reason, setReason] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
+  const [seeded, setSeeded] = useState(false);
+  // Seed the form once from the stored values: adjusting state during render is the
+  // React-recommended alternative to an effect for this.
+  if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
+    setSeeded(true);
+    setPublicKey(String(stored.data.config.public_key ?? ''));
+    setSubject(String(stored.data.config.subject ?? ''));
+    setEnabled(stored.data.enabled);
+  }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
-  const p = prov.data;
-  const card = (key: string, on: boolean, what: string | null) => (
+  const provData = prov.data;
+  const provCard = (key: string, on: boolean, what: string | null) => (
     <div className={`card p-3 ${on ? '' : 'border-warn'}`} data-testid={`wps-prov-${key}`}>
       <dt className="text-sm text-mute">{t(`wps.prov_${key}`)}</dt>
       <dd className="text-sm font-semibold">{t(on ? 'wps.prov_on' : 'wps.prov_off')}</dd>
       {what && <dd className="mono text-xs text-mute" dir="ltr">{what}</dd>}
     </div>
   );
+  const errs: Record<string, string> = {};
+  if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
+  if (privateKey.trim() && !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
+  if (!privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
+  if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(subject.trim())) errs.subject = 'wps.err_subject';
+  const bad = Object.keys(errs).length > 0;
   return (
     <div className="space-y-4" data-testid="settings-web-push">
       <div><h2 className="font-bold">{t('wps.title')}</h2><p className="text-sm text-mute">{t('wps.note')}</p></div>
@@ -34,14 +63,58 @@ export function WebPushSettings() {
       <section className="space-y-2" data-testid="wps-providers">
         <h3 className="font-semibold">{t('wps.prov_title')}</h3>
         <p className="text-xs text-mute">{t('wps.prov_note')}</p>
-        {prov.isError ? <p role="alert" className="text-sm text-lateInk" data-testid="wps-prov-error">{errText(prov.error, t)}</p> : !p ? null : (
+        {prov.isError ? <p role="alert" className="text-sm text-lateInk" data-testid="wps-prov-error">{errText(prov.error, t)}</p> : !provData ? null : (
           <dl className="grid max-w-xl gap-2 sm:grid-cols-3">
-            {card('webpush', p.webpush.enabled, null)}
-            {card('firebase', p.firebase.registered, p.firebase.project_id)}
-            {card('supabase', p.supabase.registered, p.supabase.url)}
+            {provCard('webpush', provData.webpush.enabled, null)}
+            {provCard('firebase', provData.firebase.registered, provData.firebase.project_id)}
+            {provCard('supabase', provData.supabase.registered, provData.supabase.url)}
           </dl>
         )}
       </section>
+      <fieldset className="card max-w-xl space-y-2 p-4" data-testid="wps-vapid">
+        <legend className="px-1 text-sm font-semibold">{t('wps.vapid_title')}</legend>
+        <p className="text-xs text-mute">{t('wps.vapid_note')}</p>
+        <label className="block text-sm">{t('wps.public_key')}
+          <input className="input mt-1 w-full" dir="ltr" data-testid="wps-public-key" value={publicKey} maxLength={100} autoComplete="off" onChange={(e) => { setPublicKey(e.target.value); setChecked(false); }} />
+          {errs.publicKey && <span className="text-xs text-danger">{t(errs.publicKey)}</span>}
+        </label>
+        <label className="block text-sm">{t('wps.private_key')}
+          <input className="input mt-1 w-full" dir="ltr" type="password" data-testid="wps-private-key" value={privateKey} maxLength={50} autoComplete="new-password" onChange={(e) => { setPrivateKey(e.target.value); setChecked(false); }} />
+          <span className="text-xs text-mute">{t('wps.private_key_hint')}</span>
+          {errs.privateKey && <span className="block text-xs text-danger">{t(errs.privateKey)}</span>}
+        </label>
+        <label className="block text-sm">{t('wps.subject')}
+          <input className="input mt-1 w-full" dir="ltr" data-testid="wps-subject" value={subject} maxLength={320} placeholder="mailto:admin@example.com" onChange={(e) => { setSubject(e.target.value); setChecked(false); }} />
+          {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          {t('wps.enabled')}
+        </label>
+        {stored.data?.has_secret && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="wps-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
+            {t('wps.clear_secret')}
+          </label>
+        )}
+        <label className="block text-sm">{t('wps.reason')}
+          <input className="input mt-1 w-full" data-testid="wps-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => saveStored.mutate(
+            { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
+              ...(privateKey.trim() ? { secret: privateKey.trim() } : {}),
+              config: { public_key: publicKey.trim(), subject: subject.trim() } },
+            { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
+              onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
+        {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
+        {checked && (
+          <div className="text-sm" data-testid="wps-checked">
+            <p className="font-semibold">{t('wps.checked_ok')}</p>
+            <p className="text-xs text-mute">{t('wps.activation')}</p>
+          </div>
+        )}
+      </fieldset>
     </div>
   );
 }

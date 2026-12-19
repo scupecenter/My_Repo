@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -8,11 +8,13 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
+import { getTransport, loadTransportRuntime, saveTransport } from '../db/transport-settings';
 
-export const PUSH_EVERY_MS = 30_000;
-export const PUSH_BATCH = 50;
+const PUSH_EVERY_MS = 30_000;
+const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
@@ -27,33 +29,58 @@ interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; 
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
 
 /**
- * Web Push for field engineers (item 13, contract 0.15.156). Off until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are set in the environment;
- * the keys are never created or stored by the app. A person manages only their own browsers (definer doors, own rows). The sender job runs only
- * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
- * the e-mail are not touched.
+ * Web Push for field engineers (item 13, contract 0.15.156). The admin enters the VAPID public/private keys and subject in
+ * Settings, switches them on and saves (migrations 12225/12412): web push then works at once, with no server environment
+ * file and no restart; the environment keys remain a fallback while the Settings switch is off. A person manages only
+ * their own browsers (definer doors, own rows). The sender timer runs when JOBS_ENABLED is on and checks the active
+ * settings every cycle, so switching push on in Settings needs no restart. The bell and the e-mail are not touched.
  */
 @Injectable()
 export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Push');
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
-  /** Replaced in tests. */
-  send: PushSend;
+  private sendCustom: PushSend | null = null;
+  /** Replaced in tests; the default sender signs with the active VAPID settings of each pass. */
+  get send(): PushSend {
+    return this.sendCustom ?? ((sub, payload) => this.sendDefault(sub, payload));
+  }
+  set send(fn: PushSend) {
+    this.sendCustom = fn;
+  }
+  private vapidNow: { subject: string; publicKey: string; privateKey: string } | null = null;
+  private sendDefault(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string): Promise<{ statusCode: number }> {
+    const v = this.vapidNow ?? this.config.webPush;
+    return webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey } });
+  }
 
   constructor(
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
-  }
+  ) {}
 
+  /** The server-environment switch only; the active keys may come from Settings (effectiveVapid). */
   get enabled(): boolean { return this.config.webPush.enabled; }
 
+  /**
+   * The VAPID keys push actually uses (migration 12412): the keys the admin entered and switched on in
+   * Settings win at once; while that switch is off the server environment is the fallback.
+   */
+  async effectiveVapid(): Promise<{ enabled: boolean; publicKey: string; privateKey: string; subject: string }> {
+    const rt = await loadTransportRuntime(this.db, this.config, 'vapid');
+    if (rt) {
+      const publicKey = typeof rt.config.public_key === 'string' ? rt.config.public_key : '';
+      const subject = typeof rt.config.subject === 'string' ? rt.config.subject : '';
+      if (publicKey && subject && rt.secret) return { enabled: true, publicKey, privateKey: rt.secret, subject };
+    }
+    return this.config.webPush;
+  }
+
   onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    if (!this.config.jobsEnabled) return;
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
@@ -63,17 +90,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** What the browser needs to subscribe. The public key is public by design; the private key never leaves the server. */
-  config_(): { enabled: boolean; public_key: string | null } {
-    return { enabled: this.enabled, public_key: this.enabled ? this.config.webPush.publicKey : null };
+  async config_(): Promise<{ enabled: boolean; public_key: string | null }> {
+    const v = await this.effectiveVapid();
+    return { enabled: v.enabled, public_key: v.enabled ? v.publicKey : null };
   }
 
   async myStatus(auth: AuthContext, endpoint: string | undefined): Promise<Record<string, unknown>> {
     const r = await this.registers.call<{ count: number; this_browser: boolean }>(auth, Prisma.sql`SELECT push_my_status(${endpoint ?? null}::text) AS r`);
-    return { ...this.config_(), ...r };
+    return { ...(await this.config_()), ...r };
   }
 
   async subscribe(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured on this server.' });
+    if (!(await this.effectiveVapid()).enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not switched on: a System Admin enters the VAPID keys in Settings > Alerts > Web push and switches them on.' });
     const b = parse(subscribeSchema, raw);
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_subscribe(${b.endpoint}::text, ${b.keys.p256dh}::text, ${b.keys.auth}::text, ${b.user_agent ?? null}::text) AS r`);
   }
@@ -83,18 +111,25 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
 
+  /** The sealed VAPID settings (migrations 12225/12412): entered and switched on in Settings, they activate push at once. */
+  transport() { return getTransport(this.db, 'vapid'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
+
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
-    return { enabled: this.enabled, ...r };
+    return { enabled: (await this.effectiveVapid()).enabled, ...r };
   }
 
   /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the registration status of what Web Push delivery needs, System Admin only. Booleans and the
-   *  project/url identities only; the keys themselves are never read out. Off does not say why beyond "not set on the server yet". */
-  providersStatus(auth: AuthContext): Record<string, unknown> {
+   *  project/url identities only; the keys themselves are never read out. */
+  async providersStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can read the push registration status.' });
-    const reg = this.config.pushRegistration;
+    const reg = this.config.pushRegistration ?? {
+      firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
+      supabase: { registered: false, url: '', anonKey: '' },
+    };
     return {
-      webpush: { enabled: this.enabled },
+      webpush: { enabled: (await this.effectiveVapid()).enabled },
       firebase: { registered: reg.firebase.registered, project_id: reg.firebase.registered ? reg.firebase.projectId : null },
       supabase: { registered: reg.supabase.registered, url: reg.supabase.registered ? reg.supabase.url : null },
     };
@@ -102,8 +137,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
-    if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
+    if (this.busy) return { sent: 0, failed: 0 };
+    const vapid = await this.effectiveVapid();
+    if (!vapid.enabled) return { sent: 0, failed: 0 };
     this.busy = true;
+    this.vapidNow = vapid;
     try {
       const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
       if (rows.length === 0) return { sent: 0, failed: 0 };
@@ -128,6 +166,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       return { sent, failed };
     } finally {
       this.busy = false;
+      this.vapidNow = null;
     }
   }
 }
