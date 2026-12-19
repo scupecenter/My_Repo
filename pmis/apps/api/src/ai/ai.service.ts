@@ -213,6 +213,23 @@ const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).m
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
+/** 9981: the audit row of a connection test carries a short code only — never the provider text,
+ * the endpoint address or the key — so an unknown error message is never stored as-is. */
+function testAuditCode(e: unknown): string {
+  if (e instanceof ProblemException) {
+    const path = e.opts.errors?.[0]?.path ?? "";
+    if (path === "/external_allowed") return "external_locked";
+    if (path.startsWith("/providers/")) return "not_configured";
+    return e.code;
+  }
+  const msg = e instanceof Error ? e.message : "";
+  if (/^http \d{3}$/.test(msg)) return msg;
+  if (["timeout", "timeout budget spent", "bad stream", "empty reply", "address not allowed"].includes(msg)) return msg;
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{2,30}$/.test(code)) return code;
+  return "failed";
+}
+
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
   version?: number; has_key?: { local: boolean; external: boolean };
@@ -374,7 +391,7 @@ export class AiService {
       return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms };
     } catch (e) {
       const ms = Date.now() - started;
-      const code = e instanceof Error ? e.message.slice(0, 200) : "failed";
+      const code = testAuditCode(e);
       await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
       throw e;
     }

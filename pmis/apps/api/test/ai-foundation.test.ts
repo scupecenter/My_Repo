@@ -199,6 +199,8 @@ describe('clear key and audited connection test (9981)', () => {
     const rows = await q<{ after: { provider: string; ok: boolean; error: string } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' ORDER BY id DESC LIMIT 3`);
     expect(rows.map((r) => r.after.ok).reverse()).toEqual([false, true, false]);
     expect(rows.every((r) => typeof r.after.error === 'string' && r.after.error.length <= 200)).toBe(true);
+    // The audit carries a short code only: no endpoint address, no provider text, no key.
+    expect(rows.map((r) => r.after.error).reverse()).toEqual(['not_configured', '', expect.stringMatching(/^[A-Z][A-Z0-9_]+$/)]);
     expect(await auditCount()).toBe(before + 3);
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n).toBe(callsBefore);
     // Restore the plain CFG endpoint for the suites below.
