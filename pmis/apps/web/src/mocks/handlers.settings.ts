@@ -2688,6 +2688,7 @@ export const settingsHandlers = [
       || typeof b.keep_text !== 'boolean'
       || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)
       || typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 3650) errs.push({ path: '/config', code: 'invalid' });
+    if (b.features?.doc_pdf === true && b.features?.doc_reading !== true) errs.push({ path: '/features/doc_pdf', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
