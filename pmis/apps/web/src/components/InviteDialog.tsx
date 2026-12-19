@@ -15,7 +15,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/api/auth';
 import { DateInput } from '@/components/DateInput';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 interface Row { role_id: string; level: (typeof LEVELS)[number]; team: (typeof TEAMS)[number]; reg: 'all' | number[]; mods: 'all' | string[]; profile: string; to: string }
 const blank = (): Row => ({ role_id: '', level: 'entry', team: 'none', reg: 'all', mods: 'all', profile: '', to: '' });

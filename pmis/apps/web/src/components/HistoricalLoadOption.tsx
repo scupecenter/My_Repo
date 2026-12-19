@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Switch } from '@/components/ui/Switch';
 import type { HistoricalWaiver } from '@/api/historicalWaiver';
+import { Switch } from '@/components/ui/Switch';
 
 export interface HistoricalChoice { on: boolean; reason: string }
 export const NO_HISTORICAL: HistoricalChoice = { on: false, reason: '' };
@@ -17,6 +17,7 @@ export function HistoricalLoadOption({ waiver, value, onChange, testid = 'hl' }:
   return (
     <fieldset className="space-y-2 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid={`${testid}-option`}>
       <legend className="px-1 font-semibold text-waitInk">{t('hw.option_title')}</legend>
+      <label aria-label={t('hw.option_label')} className="flex items-start gap-2">
       <div className="flex items-start gap-2"><Switch data-testid={`${testid}-toggle`} checked={value.on} onChange={(e) => onChange({ ...value, on: e.target.checked })} label={<><span>
           <span className="font-semibold">{t('hw.option_label')}</span>
           <span className="block text-mute" data-testid={`${testid}-hint`}>{t('hw.option_hint', { cutoff: waiver.cutoff_date ?? '' })}</span>

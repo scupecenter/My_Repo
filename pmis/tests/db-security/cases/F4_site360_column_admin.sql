@@ -1,7 +1,7 @@
 -- Site 360 column administration (migration 0133, Workflow Studio S2, CHANGELOG 177): the doors site_master_column_create, site_master_column_update,
 -- site_master_column_delete, site_master_column_set_active, site_master_column_type_preview, site_master_columns_list, site_master_column_get and site_master_set_sections, and
 -- their helpers. Rights: the System Admin, or a delegate of `fields` edit for ALL regions; everyone else is refused; a reason; the ETag; audit with before
--- and after; protected columns; a column that held a value is never deleted; master_columns and template_task_fields are not writable by pmis_app.
+-- and after; protected columns; a column that held a value is never deleted; master_columns and template_task_fields are not writable by sham_app.
 -- ADMIN: the System Admin. ALICE: CW Team Lead in Tripoli, no `fields` right. DEL_TRI: a Tripoli-only delegate. DEL_ALL: an all-regions delegate whose fixture
 -- grants are users, assignments and groups (no `fields`). The cases that need a `fields` delegation make it in the transaction (the System Admin delegates, then
 -- the delegate acts). Every case is rolled back. site_master_set_sections uses the same right as the other doors (owner decision 2026-11-22, was admin.settings.edit).
@@ -79,7 +79,7 @@ UPDATE master_columns SET is_active = false WHERE ord = 1;
 -- @end
 
 -- @case SCA-10
--- @title The nine doors: SECURITY DEFINER, owner pmis_definer, search_path fixed, PUBLIC revoked, EXECUTE for pmis_app and no other grantee
+-- @title The nine doors: SECURITY DEFINER, owner sham_definer, search_path fixed, PUBLIC revoked, EXECUTE for sham_app and no other grantee
 -- @category site360-columns
 -- @expect output ok
 WITH f AS (
@@ -88,11 +88,11 @@ WITH f AS (
 ), bad AS (
   SELECT proname || ':' || CASE
     WHEN NOT prosecdef THEN 'not definer'
-    WHEN owner <> 'pmis_definer' THEN 'owner'
+    WHEN owner <> 'sham_definer' THEN 'owner'
     WHEN NOT (coalesce(proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog, public, pg_temp']) THEN 'search_path'
     WHEN has_function_privilege('public', oid, 'EXECUTE') THEN 'public'
-    WHEN NOT has_function_privilege('pmis_app', oid, 'EXECUTE') THEN 'door'
-    WHEN EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0 OR pg_get_userbyid(a.grantee) NOT IN ('pmis_definer', 'pmis_app')) THEN 'other grantee'
+    WHEN NOT has_function_privilege('sham_app', oid, 'EXECUTE') THEN 'door'
+    WHEN EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0 OR pg_get_userbyid(a.grantee) NOT IN ('sham_definer', 'sham_app')) THEN 'other grantee'
     END AS why FROM f
 )
 SELECT CASE WHEN (SELECT count(*) FROM f) <> 9 THEN 'doors: ' || (SELECT count(*) FROM f)::text
@@ -101,7 +101,7 @@ SELECT CASE WHEN (SELECT count(*) FROM f) <> 9 THEN 'doors: ' || (SELECT count(*
 -- @end
 
 -- @case SCA-11
--- @title The twelve helpers: owner pmis_definer, search_path fixed, PUBLIC revoked, EXECUTE for pmis_definer only (not pmis_app)
+-- @title The twelve helpers: owner sham_definer, search_path fixed, PUBLIC revoked, EXECUTE for sham_definer only (not sham_app)
 -- @category site360-columns
 -- @expect output ok
 WITH f AS (
@@ -109,11 +109,11 @@ WITH f AS (
   FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('site_master_col_letter','site_master_col_header','site_master_col_slug','site_master_col_err','site_master_value_misfit','site_master_col_effective','site_master_col_json','site_master_col_values','site_master_col_other_source','site_master_col_detail','site_master_col_conversion','site_master_col_place_errors')
 ), bad AS (
   SELECT proname || ':' || CASE
-    WHEN owner <> 'pmis_definer' THEN 'owner'
+    WHEN owner <> 'sham_definer' THEN 'owner'
     WHEN NOT EXISTS (SELECT 1 FROM unnest(coalesce(proconfig, ARRAY[]::text[])) c WHERE c LIKE 'search_path=pg_catalog%') THEN 'search_path'
     WHEN has_function_privilege('public', oid, 'EXECUTE') THEN 'public'
-    WHEN has_function_privilege('pmis_app', oid, 'EXECUTE') THEN 'pmis_app can execute'
-    WHEN EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0 OR pg_get_userbyid(a.grantee) <> 'pmis_definer') THEN 'other grantee'
+    WHEN has_function_privilege('sham_app', oid, 'EXECUTE') THEN 'sham_app can execute'
+    WHEN EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0 OR pg_get_userbyid(a.grantee) <> 'sham_definer') THEN 'other grantee'
     END AS why FROM f
 )
 SELECT CASE WHEN (SELECT count(*) FROM f) <> 12 THEN 'helpers: ' || (SELECT count(*) FROM f)::text
@@ -128,7 +128,7 @@ SELECT CASE WHEN (SELECT count(*) FROM f) <> 12 THEN 'helpers: ' || (SELECT coun
 SELECT coalesce(string_agg(p.proname, ', '), 'ok') FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
   AND (p.proname LIKE 'site360\_col%' OR p.proname LIKE 'site360\_column%' OR p.proname = 'site_master_set_sections')
-  AND (pg_get_userbyid(p.proowner) <> 'pmis_definer' OR has_function_privilege('public', p.oid, 'EXECUTE')
+  AND (pg_get_userbyid(p.proowner) <> 'sham_definer' OR has_function_privilege('public', p.oid, 'EXECUTE')
        OR NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) c WHERE c LIKE 'search_path=pg_catalog%'));
 -- @end
 

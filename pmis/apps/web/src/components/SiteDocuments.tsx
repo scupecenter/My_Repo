@@ -9,7 +9,7 @@ import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
-import { SiteLifecycle } from '@/pages/library/Archive';
+import { SiteLifecycle } from '@/components/SiteLifecycle';
 
 const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
