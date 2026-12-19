@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, type ButtonPriority, type ButtonSize } from './Button';
 import { useFloatingPanel } from './useFloatingPanel';
 
-/** Adapted Primer foundation: a popover panel anchored to its trigger. Escape and an
+/** Adapted Carbon foundation: a popover panel anchored to its trigger. Escape and an
  *  outside press close it and return focus to the trigger; alignment is logical
  *  (inline start/end), so it mirrors in RTL. The panel content is the caller's. */
 interface PopoverProps {
