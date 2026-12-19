@@ -4,6 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { buildTeamsGraphEvent, teamsGraphMissing } from '../src/integrations/external-integrations.service';
 
 /** Team chat (migration 9619): off by default, admin-activated, HMAC inbound, dedup. */
 let app: NestExpressApplication;
@@ -84,5 +85,220 @@ describe('team chat integration (9619)', () => {
     const inbound = (list.body.items as Record<string, unknown>[]).filter((m) => m.direction === 'inbound');
     expect(inbound.length).toBe(1);
     expect(inbound[0]?.status).toBe('processed');
+  });
+
+  it('graph helpers: event carries invitees and recording switches; missing names every gap', () => {
+    const event = buildTeamsGraphEvent(
+      { timezone: 'Africa/Tripoli', record_automatically: true, lobby_bypass: 'invited' },
+      { title: 'Sync', body: 'Weekly', starts_at: '2027-02-02T09:00:00Z', ends_at: '2027-02-02T10:00:00Z', location: 'Room 1' },
+      [
+        { email: 'org@example.test', name: 'Org', role: 'organizer' },
+        { email: 'a@example.test', name: 'A', role: 'required' },
+        { email: 'b@example.test', name: 'B', role: 'optional' },
+        { email: 'bad', name: 'Bad', role: 'required' },
+      ],
+    );
+    expect(event.isOnlineMeeting).toBe(true);
+    expect(event.onlineMeetingProvider).toBe('teamsForBusiness');
+    expect((event.attendees as unknown[]).length).toBe(2);
+    expect((event.onlineMeeting as Record<string, unknown>).recordAutomatically).toBe(true);
+    expect(teamsGraphMissing({}, {})).toEqual(['graph_enabled', 'tenant_id', 'client_id', 'organizer_upn', 'client_secret']);
+    expect(teamsGraphMissing(
+      { graph_enabled: true, tenant_id: 'tenant-1', client_id: '11111111-1111-1111-1111-111111111111', organizer_upn: 'org@example.test' },
+      { client_secret: 'secret-value' },
+    )).toEqual([]);
+  });
+
+  it('graph activation refuses incomplete data naming each field; test-connection records the failure', async () => {
+    const { api } = await adminApi(app, db);
+    const bad = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config: { channel: 'General', graph_enabled: true }, secret: envelope, reason });
+    expect(bad.status).toBe(422);
+    const saved = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config: { channel: 'General', notify_on: ['task_created', 'meeting_created', 'meeting_decision'], post_decisions: true }, secret: envelope, reason });
+    expect(saved.status).toBe(200);
+    const v = await viewer();
+    expect((await v.call('post', '/settings/integrations/external/teams/test-connection', { reason })).status).toBe(403);
+    const test = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+    expect(test.status).toBe(200);
+    expect(test.body.ok).toBe(false);
+    expect(test.body.missing).toContain('tenant_id');
+    expect(test.body.missing).toContain('client_secret');
+    const rows = await db.query(`SELECT count(*)::int AS n FROM teams_connection_tests WHERE ok = false`);
+    expect(rows.rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('a meeting decision queues a Teams event and dispatch records the provider refusal', async () => {
+    const { api } = await adminApi(app, db);
+    await db.query(`UPDATE settings SET value = '{"enabled":true,"allow_join_links":true,"allow_maybe":true,"minutes_edit":"organizer"}'::jsonb WHERE key = 'meetings.features'`);
+    const other = await makeUser(db, { assigned: true });
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [other.id]);
+    const created = await api.call('post', '/meetings', {
+      title: `Teams decision ${TAG}`, starts_at: '2027-03-03T09:00:00Z', ends_at: '2027-03-03T10:00:00Z',
+      provider: 'teams', participants: [{ user_id: other.id }],
+    });
+    expect(created.status).toBe(201);
+    const meetingId = created.body.id as string;
+    // Graph is not configured: creating the Teams meeting names the missing data, never guesses.
+    const graphCreate = await api.call('post', `/settings/integrations/external/teams/meetings/${meetingId}/create`, { reason });
+    expect(graphCreate.status).toBe(422);
+    const link = await api.call('get', `/settings/integrations/external/teams/meetings/${meetingId}`);
+    expect(link.status).toBe(200);
+    expect(link.body.exists).toBe(false);
+    const decision = await api.call('post', `/meetings/${meetingId}/decisions`, { body: `Approve the plan ${TAG}` });
+    expect(decision.status).toBe(201);
+    const queued = await db.query(
+      `SELECT status FROM teams_messages WHERE event_type = 'meeting_decision' AND local_id = $1`, [meetingId]);
+    expect(queued.rows.length).toBe(1);
+    expect(queued.rows[0].status).toBe('queued');
+    const dispatch = await api.call('post', '/settings/integrations/external/teams/dispatch', { reason });
+    expect(dispatch.status).toBe(200);
+    expect(dispatch.body.messages_failed).toBeGreaterThan(0);
+    // Meeting outcomes are counted, never swallowed: created + failed accounts for the queue.
+    expect(dispatch.body.meetings_created + dispatch.body.meetings_failed)
+      .toBe(dispatch.body.meetings_queued);
+    const after = await db.query(
+      `SELECT status FROM teams_messages WHERE event_type = 'meeting_decision' AND local_id = $1`, [meetingId]);
+    expect(after.rows[0].status).toBe('failed');
+  });
+
+  it('graph journey with a fake provider: test, auto meeting, sync, channel decision, oauth refusal', async () => {
+    const { api } = await adminApi(app, db);
+    const graphEnvelope = JSON.stringify({
+      webhook_url: 'https://127.0.0.1:1/hook', security_token: INBOUND_TOKEN, client_secret: 'fake-client-secret-value',
+    });
+    const config = {
+      channel: 'General', graph_enabled: true, tenant_id: 'tenant-1',
+      client_id: '11111111-1111-1111-1111-111111111111', organizer_upn: 'org@example.test',
+      team_id: 'team-1', channel_id: 'chan-1', cloud: 'global', timezone: 'Africa/Tripoli',
+      auto_create_meetings: true, sync_recording: true, sync_transcript: true,
+      apply_transcript_as_minutes: true, post_decisions: true, post_minutes: false,
+      notify_on: ['task_created', 'meeting_created', 'meeting_decision'],
+    };
+    const saved = await api.call('put', '/settings/integrations/external/teams',
+      { enabled: true, config, secret: graphEnvelope, reason });
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify(saved.body)).not.toContain('fake-client-secret-value');
+
+    const realFetch = globalThis.fetch;
+    let channelPosts = 0;
+    let tokenOk = true;
+    globalThis.fetch = (async (input: unknown, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
+        { status, headers: { 'Content-Type': 'application/json' } });
+      if (new URL(url).hostname === 'login.microsoftonline.com') {
+        return tokenOk ? json({ access_token: 'fake-token', expires_in: 3600 }) : json({ error: 'invalid_client' }, 401);
+      }
+      if (url.includes('/channels/chan-1/messages') && method === 'POST') { channelPosts += 1; return json({ id: 'msg-1' }); }
+      if (url.includes('/teams/team-1/channels/chan-1')) return json({ id: 'chan-1', displayName: 'General' });
+      if (url.includes('/events') && method === 'POST') {
+        return json({ id: 'evt-1', webLink: 'https://outlook.office.com/event/evt-1',
+          onlineMeeting: { joinUrl: 'https://teams.microsoft.com/l/meetup-join/fake' } });
+      }
+      if (url.includes('/events/evt-1') && method === 'PATCH') return json({ id: 'evt-1' });
+      if (url.includes('/onlineMeetings?')) return json({ value: [{ id: 'om-1' }] });
+      if (url.includes('/recordings')) return json({ value: [{ contentUrl: 'https://example.test/recording' }] });
+      if (url.includes('/transcripts/tr-1/content')) return new Response('WEBVTT\n\nHello minutes', { status: 200 });
+      if (url.includes('/transcripts')) return json({ value: [{ id: 'tr-1', transcriptContentUrl: 'https://example.test/transcript' }] });
+      if (url.includes('/attendanceRecords')) return json({ value: [{ emailAddress: 'a@example.test', role: 'Attendee', totalAttendanceInSeconds: 600 }] });
+      if (url.includes('/attendanceReports')) return json({ value: [{ id: 'rep-1' }] });
+      if (url.includes('/users/org%40example.test')) return json({ id: 'u-1', displayName: 'Org', userPrincipalName: 'org@example.test' });
+      return json({ error: { code: 'unexpected' } }, 404);
+    }) as typeof fetch;
+    try {
+      const test = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+      expect(test.status).toBe(200);
+      expect(test.body.ok).toBe(true);
+
+      const other = await makeUser(db, { assigned: true });
+      await db.query("UPDATE users SET status = 'active' WHERE id = $1", [other.id]);
+      const created = await api.call('post', '/meetings', {
+        title: `Graph journey ${TAG}`, starts_at: '2027-04-04T09:00:00Z', ends_at: '2027-04-04T10:00:00Z',
+        provider: 'teams', participants: [{ user_id: other.id }],
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.join_url).toBe('https://teams.microsoft.com/l/meetup-join/fake');
+      const meetingId = created.body.id as string;
+      const link = await api.call('get', `/settings/integrations/external/teams/meetings/${meetingId}`);
+      expect(link.body.status).toBe('created');
+      // Idempotent: creating again returns the same link, no second Graph event.
+      const again = await api.call('post', `/settings/integrations/external/teams/meetings/${meetingId}/create`, { reason });
+      expect(again.body.status).toBe('created');
+      expect(again.body.graph_event_id).toBe('evt-1');
+
+      const synced = await api.call('post', `/settings/integrations/external/teams/meetings/${meetingId}/sync`, { reason });
+      expect(synced.status).toBe(200);
+      expect(synced.body.recording_url).toBe('https://example.test/recording');
+      expect(synced.body.transcript_text).toContain('Hello minutes');
+      expect(synced.body.attendance[0].email).toBe('a@example.test');
+      expect(synced.body.minutes_applied).toBe(true);
+      const meeting = await api.call('get', `/meetings/${meetingId}`);
+      expect(meeting.body.minutes).toContain('Hello minutes');
+
+      const decision = await api.call('post', `/meetings/${meetingId}/decisions`, { body: `Graph decision ${TAG}` });
+      expect(decision.status).toBe(201);
+      const dispatch = await api.call('post', '/settings/integrations/external/teams/dispatch', { reason });
+      expect(dispatch.status).toBe(200);
+      expect(dispatch.body.messages_sent).toBeGreaterThan(0);
+      expect(channelPosts).toBeGreaterThan(0);
+      const sent = await db.query(
+        `SELECT status FROM teams_messages WHERE event_type = 'meeting_decision' AND local_id = $1`, [meetingId]);
+      expect(sent.rows[0].status).toBe('sent');
+
+      // OAuth refusal: a new client id (no cached token) with a refusing authority records ok=false.
+      tokenOk = false;
+      const rotated = await api.call('put', '/settings/integrations/external/teams',
+        { enabled: true, config: { ...config, client_id: '22222222-2222-2222-2222-222222222222' }, secret: graphEnvelope, reason });
+      expect(rotated.status).toBe(200);
+      const refused = await api.call('post', '/settings/integrations/external/teams/test-connection', { reason });
+      expect(refused.status).toBe(200);
+      expect(refused.body.ok).toBe(false);
+      expect(JSON.stringify(refused.body)).not.toContain('fake-client-secret-value');
+      expect(JSON.stringify(refused.body)).not.toContain('fake-token');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('graph helpers: defaults are UTC, no auto-record, transcription on, organization lobby', () => {
+    const event = buildTeamsGraphEvent({}, {}, [
+      { email: 'org@example.test', role: 'organizer' },
+      { email: 'not-an-email', name: 'Bad', role: 'required' },
+      { email: 'a@example.test', role: 'required' },
+    ]);
+    expect(event.subject).toBe('Meeting');
+    expect((event.start as Record<string, unknown>).timeZone).toBe('UTC');
+    expect((event.end as Record<string, unknown>).timeZone).toBe('UTC');
+    expect(event.location).toBeUndefined();
+    const attendees = event.attendees as Record<string, unknown>[];
+    expect(attendees.length).toBe(1);
+    expect((attendees[0]?.emailAddress as Record<string, unknown>).name).toBe('a@example.test');
+    expect(attendees[0]?.type).toBe('required');
+    const online = event.onlineMeeting as Record<string, unknown>;
+    expect(online.recordAutomatically).toBe(false);
+    expect(online.allowTranscription).toBe(true);
+    expect((online.lobbyBypassSettings as Record<string, unknown>).scope).toBe('organization');
+    const muted = buildTeamsGraphEvent(
+      { timezone: 'Africa/Tripoli', allow_transcription: false, lobby_bypass: 'everyone' },
+      { title: 'T', location: 'Room 2' }, []);
+    expect((muted.onlineMeeting as Record<string, unknown>).allowTranscription).toBe(false);
+    expect(((muted.onlineMeeting as Record<string, unknown>).lobbyBypassSettings as Record<string, unknown>).scope).toBe('everyone');
+    expect((muted.location as Record<string, unknown>).displayName).toBe('Room 2');
+    expect(muted.attendees).toEqual([]);
+  });
+
+  it('graph missing: each gap is named alone, empty strings count as missing', () => {
+    const full = {
+      graph_enabled: true, tenant_id: 'tenant-1',
+      client_id: '11111111-1111-1111-1111-111111111111', organizer_upn: 'org@example.test',
+    };
+    expect(teamsGraphMissing({ ...full, graph_enabled: false }, { client_secret: 'x' })).toEqual(['graph_enabled']);
+    expect(teamsGraphMissing({ ...full, tenant_id: '' }, { client_secret: 'x' })).toEqual(['tenant_id']);
+    expect(teamsGraphMissing({ ...full, client_id: '' }, { client_secret: 'x' })).toEqual(['client_id']);
+    expect(teamsGraphMissing({ ...full, organizer_upn: '' }, { client_secret: 'x' })).toEqual(['organizer_upn']);
+    expect(teamsGraphMissing(full, { client_secret: '' })).toEqual(['client_secret']);
+    expect(teamsGraphMissing(full, {})).toEqual(['client_secret']);
   });
 });
