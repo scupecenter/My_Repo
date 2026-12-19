@@ -189,84 +189,84 @@ function CentralHubSection() {
             ? <p className="text-sm text-mute" data-testid="fh-hub-empty">{t('fhub.hub_empty')}</p>
             : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="fh-hub-table">
-                  <thead><tr className="text-start text-xs text-mute">
-                    <th className="p-1 text-start">{t('fhub.hub_project')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_allocated')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_given')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_remaining')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_allocations_count')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_disbursements_count')}</th>
-                    <th className="p-1 text-end">{t('fhub.hub_given_pct')}</th>
-                  </tr></thead>
-                  <tbody>
+                <div role="table" className="w-full text-sm" data-testid="fh-hub-table">
+                  <div role="rowgroup"><div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }} className="text-start text-xs text-mute">
+                    <div role="columnheader" className="p-1 text-start">{t('fhub.hub_project')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_allocated')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_given')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_remaining')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_allocations_count')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_disbursements_count')}</div>
+                    <div role="columnheader" className="p-1 text-end">{t('fhub.hub_given_pct')}</div>
+                  </div></div>
+                  <div role="rowgroup">
                     {r.projects.map((pr) => (
-                      <tr key={`${pr.project_id}:${pr.currency}`} className="border-t border-line" data-testid={`fh-hub-row-${pr.project_id}`}>
-                        <td className="p-1">{projectLabel(pr.project_id)} <span className="chip ms-1">{pr.currency}</span></td>
-                        <td className="p-1 text-end tnum" data-testid={`fh-hub-allocated-${pr.project_id}`}>{fmtAmount(pr.allocated, i18n.language)}</td>
-                        <td className="p-1 text-end tnum" data-testid={`fh-hub-given-${pr.project_id}`}>{fmtAmount(pr.given, i18n.language)}</td>
-                        <td className={`p-1 text-end tnum ${pr.remaining < 0 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-hub-remaining-${pr.project_id}`}>{fmtAmount(pr.remaining, i18n.language)}</td>
-                        <td className="p-1 text-end tnum">{pr.allocations}</td>
-                        <td className="p-1 text-end tnum">{pr.disbursements}</td>
-                        <td className="p-1 text-end tnum">{pr.allocated > 0 ? `${Math.round((pr.given / pr.allocated) * 1000) / 10}%` : '—'}</td>
-                      </tr>
+                      <div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }} key={`${pr.project_id}:${pr.currency}`} className="border-t border-line" data-testid={`fh-hub-row-${pr.project_id}`}>
+                        <div role="cell" className="p-1">{projectLabel(pr.project_id)} <span className="chip ms-1">{pr.currency}</span></div>
+                        <div role="cell" className="p-1 text-end tnum" data-testid={`fh-hub-allocated-${pr.project_id}`}>{fmtAmount(pr.allocated, i18n.language)}</div>
+                        <div role="cell" className="p-1 text-end tnum" data-testid={`fh-hub-given-${pr.project_id}`}>{fmtAmount(pr.given, i18n.language)}</div>
+                        <div role="cell" className={`p-1 text-end tnum ${pr.remaining < 0 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-hub-remaining-${pr.project_id}`}>{fmtAmount(pr.remaining, i18n.language)}</div>
+                        <div role="cell" className="p-1 text-end tnum">{pr.allocations}</div>
+                        <div role="cell" className="p-1 text-end tnum">{pr.disbursements}</div>
+                        <div role="cell" className="p-1 text-end tnum">{pr.allocated > 0 ? `${Math.round((pr.given / pr.allocated) * 1000) / 10}%` : '—'}</div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </div>
               </div>
             )}
           <p className="text-xs text-mute">{t('fhub.hub_report_note')}</p>
           {r.sources.length > 0 && (
             <div className="overflow-x-auto">
               <h3 className="font-bold">{t('fhub.hub_sources_title')}</h3>
-              <table className="w-full text-sm" data-testid="fh-hub-sources-table">
-                <thead><tr className="text-start text-xs text-mute">
-                  <th className="p-1 text-start">{t('fhub.hub_funding_source')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_committed')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_received')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_allocated')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_given')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_source_balance')}</th>
-                </tr></thead>
-                <tbody>
+              <div role="table" className="w-full text-sm" data-testid="fh-hub-sources-table">
+                <div role="rowgroup"><div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }} className="text-start text-xs text-mute">
+                  <div role="columnheader" className="p-1 text-start">{t('fhub.hub_funding_source')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_committed')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_received')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_allocated')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_given')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_source_balance')}</div>
+                </div></div>
+                <div role="rowgroup">
                   {r.sources.map((s) => (
-                    <tr key={s.id} className="border-t border-line" data-testid={`fh-hub-source-${s.id}`}>
-                      <td className="p-1">{s.name} <span className="chip ms-1">{s.currency}</span>
-                        {s.rates_missing && <span className="text-xs font-bold text-lateInk"> · {t('fhub.hub_rates_missing')}</span>}</td>
-                      <td className="p-1 text-end tnum">{fmtAmount(s.committed_amount, i18n.language)}</td>
-                      <td className="p-1 text-end tnum">{s.received == null ? '—' : fmtAmount(s.received, i18n.language)}</td>
-                      <td className="p-1 text-end tnum">{fmtAmount(s.allocated, i18n.language)}</td>
-                      <td className="p-1 text-end tnum">{fmtAmount(s.given, i18n.language)}</td>
-                      <td className={`p-1 text-end tnum ${s.balance != null && s.balance < 0 ? 'font-bold text-lateInk' : ''}`}>{s.balance == null ? '—' : fmtAmount(s.balance, i18n.language)}</td>
-                    </tr>
+                    <div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }} key={s.id} className="border-t border-line" data-testid={`fh-hub-source-${s.id}`}>
+                      <div role="cell" className="p-1">{s.name} <span className="chip ms-1">{s.currency}</span>
+                        {s.rates_missing && <span className="text-xs font-bold text-lateInk"> · {t('fhub.hub_rates_missing')}</span>}</div>
+                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.committed_amount, i18n.language)}</div>
+                      <div role="cell" className="p-1 text-end tnum">{s.received == null ? '—' : fmtAmount(s.received, i18n.language)}</div>
+                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.allocated, i18n.language)}</div>
+                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(s.given, i18n.language)}</div>
+                      <div role="cell" className={`p-1 text-end tnum ${s.balance != null && s.balance < 0 ? 'font-bold text-lateInk' : ''}`}>{s.balance == null ? '—' : fmtAmount(s.balance, i18n.language)}</div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
             </div>
           )}
           {r.allocations.length > 0 && (
             <div className="overflow-x-auto">
               <h3 className="font-bold">{t('fhub.hub_allocations_title')}</h3>
-              <table className="w-full text-sm" data-testid="fh-hub-allocations-table">
-                <thead><tr className="text-start text-xs text-mute">
-                  <th className="p-1 text-start">{t('fhub.hub_project')}</th>
-                  <th className="p-1 text-start">{t('fhub.hub_funding_source')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_allocated')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_given')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_remaining')}</th>
-                  <th className="p-1 text-start">{t('fhub.hub_status')}</th>
-                  <th className="p-1 text-end">{t('fhub.hub_actions')}</th>
-                </tr></thead>
-                <tbody>
+              <div role="table" className="w-full text-sm" data-testid="fh-hub-allocations-table">
+                <div role="rowgroup"><div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }} className="text-start text-xs text-mute">
+                  <div role="columnheader" className="p-1 text-start">{t('fhub.hub_project')}</div>
+                  <div role="columnheader" className="p-1 text-start">{t('fhub.hub_funding_source')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_allocated')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_given')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_remaining')}</div>
+                  <div role="columnheader" className="p-1 text-start">{t('fhub.hub_status')}</div>
+                  <div role="columnheader" className="p-1 text-end">{t('fhub.hub_actions')}</div>
+                </div></div>
+                <div role="rowgroup">
                   {r.allocations.map((a) => (
-                    <tr key={a.id} className="border-t border-line" data-testid={`fh-hub-allocation-${a.id}`}>
-                      <td className="p-1">{projectLabel(a.project_id)} <span className="chip ms-1">{a.currency}</span></td>
-                      <td className="p-1">{a.funding_source_name}</td>
-                      <td className="p-1 text-end tnum">{fmtAmount(a.allocated_amount, i18n.language)}</td>
-                      <td className="p-1 text-end tnum">{fmtAmount(a.given, i18n.language)}</td>
-                      <td className={`p-1 text-end tnum ${a.remaining < 0 ? 'font-bold text-lateInk' : ''}`}>{fmtAmount(a.remaining, i18n.language)}</td>
-                      <td className="p-1">{t(`fhub.hub_status_${a.status}`)}</td>
-                      <td className="p-1 text-end">
+                    <div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }} key={a.id} className="border-t border-line" data-testid={`fh-hub-allocation-${a.id}`}>
+                      <div role="cell" className="p-1">{projectLabel(a.project_id)} <span className="chip ms-1">{a.currency}</span></div>
+                      <div role="cell" className="p-1">{a.funding_source_name}</div>
+                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(a.allocated_amount, i18n.language)}</div>
+                      <div role="cell" className="p-1 text-end tnum">{fmtAmount(a.given, i18n.language)}</div>
+                      <div role="cell" className={`p-1 text-end tnum ${a.remaining < 0 ? 'font-bold text-lateInk' : ''}`}>{fmtAmount(a.remaining, i18n.language)}</div>
+                      <div role="cell" className="p-1">{t(`fhub.hub_status_${a.status}`)}</div>
+                      <div role="cell" className="p-1 text-end">
                         {a.status === 'active' && r.can_disburse && (
                           <button type="button" className="btn" data-testid={`fh-hub-give-${a.id}`} onClick={() => setExpAllocation(a.id)}>{t('fhub.hub_give_expense')}</button>
                         )}
@@ -276,11 +276,11 @@ function CentralHubSection() {
                             {t(a.status === 'active' ? 'fhub.hub_close_allocation' : 'fhub.hub_reopen_allocation')}
                           </button>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
             </div>
           )}
           <div className="grid gap-3 md:grid-cols-2">
@@ -406,27 +406,27 @@ export function FinanceHubPage() {
             {cst!.packages.length === 0 && <p className="text-sm text-mute" data-testid="fh-cost-none">{t('fhub.cost_none')}</p>}
             {cst!.packages.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="fh-cost-table">
-                  <thead><tr className="text-start text-xs text-mute">
-                    <th className="py-1 text-start">{t('fhub.cost_package')}</th><th className="text-end">{t('fhub.cost_budget')}</th><th className="text-end">{t('fhub.cost_baseline')}</th>
-                    <th className="text-end">{t('fhub.cost_committed')}</th><th className="text-end">{t('fhub.cost_invoiced')}</th><th className="text-end">{t('fhub.cost_forecast')}</th>
-                  </tr></thead>
-                  <tbody>
+                <div role="table" className="w-full text-sm" data-testid="fh-cost-table">
+                  <div role="rowgroup"><div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }} className="text-start text-xs text-mute">
+                    <div role="columnheader" className="py-1 text-start">{t('fhub.cost_package')}</div><div role="columnheader" className="text-end">{t('fhub.cost_budget')}</div><div role="columnheader" className="text-end">{t('fhub.cost_baseline')}</div>
+                    <div role="columnheader" className="text-end">{t('fhub.cost_committed')}</div><div role="columnheader" className="text-end">{t('fhub.cost_invoiced')}</div><div role="columnheader" className="text-end">{t('fhub.cost_forecast')}</div>
+                  </div></div>
+                  <div role="rowgroup">
                     {cst!.packages.map((x) => {
                       const over = x.budget != null && x.forecast > x.budget;
                       return (
-                        <tr key={x.package} data-testid={`fh-cost-${x.package || 'none'}`} className="border-t border-line">
-                          <td className="py-1">{x.package || '—'}</td>
-                          <td className="text-end">{x.budget != null ? fmtAmount(x.budget, i18n.language) : '—'}</td>
-                          <td className="text-end">{fmtAmount(x.baseline, i18n.language)}</td>
-                          <td className="text-end">{fmtAmount(x.committed, i18n.language)}</td>
-                          <td className="text-end">{fmtAmount(x.invoiced, i18n.language)}</td>
-                          <td className={`text-end font-semibold ${over ? 'text-lateInk' : ''}`} title={over ? t('fhub.cost_over') : undefined}>{fmtAmount(x.forecast, i18n.language)}</td>
-                        </tr>
+                        <div role="row" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }} key={x.package} data-testid={`fh-cost-${x.package || 'none'}`} className="border-t border-line">
+                          <div role="cell" className="py-1">{x.package || '—'}</div>
+                          <div role="cell" className="text-end">{x.budget != null ? fmtAmount(x.budget, i18n.language) : '—'}</div>
+                          <div role="cell" className="text-end">{fmtAmount(x.baseline, i18n.language)}</div>
+                          <div role="cell" className="text-end">{fmtAmount(x.committed, i18n.language)}</div>
+                          <div role="cell" className="text-end">{fmtAmount(x.invoiced, i18n.language)}</div>
+                          <div role="cell" className={`text-end font-semibold ${over ? 'text-lateInk' : ''}`} title={over ? t('fhub.cost_over') : undefined}>{fmtAmount(x.forecast, i18n.language)}</div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                </div>
               </div>
             )}
             {cst!.unassigned_invoiced > 0 && <Stat label={t('fhub.cost_unassigned')} value={fmtAmount(cst!.unassigned_invoiced, i18n.language)} testid="fh-cost-unassigned" />}

@@ -24,8 +24,13 @@ $blk$;
 BEGIN
   src := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN
-    IF position('"templates": true}, "settle_warn_days"' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
-    EXECUTE replace(src, '"templates": true}, "settle_warn_days"', '"templates": true, "cost": true}, "cost_budget": {}, "settle_warn_days"');
+    -- Anchors survive the other finance_hub patches (0816 'outstanding', 1065 'controls'): the widget
+    -- goes first inside the widgets object and cost_budget right before settle_warn_days.
+    IF position('"finance_hub": {"widgets": {' IN src) = 0 OR position('}, "settle_warn_days": 30, "aging_days": [30, 60]' IN src) = 0
+      THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
+    src := replace(src, '"finance_hub": {"widgets": {', '"finance_hub": {"widgets": {"cost": true, ');
+    src := replace(src, '}, "settle_warn_days": 30, "aging_days": [30, 60]', '}, "cost_budget": {}, "settle_warn_days": 30, "aging_days": [30, 60]');
+    EXECUTE src;
   END IF;
   src := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN

@@ -2767,6 +2767,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/reset'],
   ['get', '/settings/imports/excel-security'],
   ['put', '/settings/imports/excel-security'],
+  // Migration 12323: PMO financial hub report, allocations, disbursement and advisor settings.
+  ['get', '/pmo-finance/hub/report'],
+  ['post', '/pmo-finance/hub/allocations'],
+  ['patch', '/pmo-finance/hub/allocations/:id'],
+  ['post', '/pmo-finance/hub/allocations/:id/disburse'],
+  ['get', '/pmo-finance/hub/advisor'],
+  ['put', '/pmo-finance/hub/advisor'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
