@@ -26579,6 +26579,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/perspectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One register, two perspectives for the procurement group
+         * @description Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on those domains is refused 403, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of.
+         */
+        get: operations["listRegisterPerspectives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields": {
         parameters: {
             query?: never;
@@ -117781,6 +117801,46 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["RegisterDefinition"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listRegisterPerspectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains the caller may view, with both perspectives each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            domain?: string;
+                            name_en?: string;
+                            name_ar?: string;
+                            register_key?: string | null;
+                            /** @enum {string} */
+                            source?: "register" | "bespoke";
+                            module_key?: string;
+                            record_types?: string[];
+                            perspectives?: {
+                                /** @enum {string} */
+                                perspective?: "pmo" | "pmis";
+                                /** @enum {string} */
+                                scope?: "portfolio" | "project-site";
+                                writes?: boolean;
+                                route?: string;
+                            }[];
+                        }[];
                     };
                 };
             };
