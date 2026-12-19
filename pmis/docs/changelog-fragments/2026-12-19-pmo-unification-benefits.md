@@ -1,1 +1,1 @@
-- PMO register unification (decision 397, item(s) 20): benefits is one central PMO-owned register read from two perspectives, with mandatory project/plan/request/responsible/due linkage and no per-project copy (migration 12614).
+- PMO register unification (decision 397, item(s) 20): benefits is one central PMO-owned register read from two perspectives, with mandatory project/plan/request/responsible/due linkage and no per-project copy (migration 12636).
