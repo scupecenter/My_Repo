@@ -1768,6 +1768,23 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/limits:
+    get:
+      tags: [registers]
+      operationId: getRegisterLimits
+      summary: The record cap the board-style layouts of a register load up to
+      description: '0.15.4915 (migration 4915): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.'
+      responses:
+        '200':
+          description: Limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [board_max_rows]
+                properties:
+                  board_max_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'

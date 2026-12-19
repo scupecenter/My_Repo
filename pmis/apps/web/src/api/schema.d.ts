@@ -821,6 +821,25 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
+    "/registers/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The record cap the board-style layouts of a register load up to
+         * @description 0.15.2776 (migration 2776): `board_max_rows` is the Ops limit `register.board_max_rows` (default 2000), the most records the board, map, gallery, timeline, feed and matrix layouts load. Any signed-in person may read it (N-038 pattern); the records themselves still need the register view right.
+         */
+        get: operations["getRegisterLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     "/users/{user_id}/org": {
         parameters: {
             query?: never;
@@ -35049,6 +35068,28 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getRegisterLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        board_max_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
     markMailMessageRead: {
         parameters: {
             query?: never;
