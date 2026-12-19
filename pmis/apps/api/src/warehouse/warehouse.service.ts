@@ -19,6 +19,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
+import { perspectiveOf } from "../registers/register-perspectives.rules";
 
 const reason = z.string().trim().min(3).max(1000);
 // Q107 (migration 0053): a need rule is confirmed only when the owner gave its quantity; otherwise it is pending configuration and never counts.
@@ -636,6 +637,25 @@ export class WarehouseService {
   }
 
   /**
+   * Perspective read scope for warehouse movements: a site movement
+   * reaches either perspective only when its site belongs to a project the caller is a
+   * member of (project_members); a System Admin reads the whole portfolio.
+   * Global movements belong to no project and stay visible by module
+   * grant. Writes from PMO are refused by PmoReadOnlyGuard.
+   */
+  private pmoMovementScope(auth: AuthContext, value: unknown): Prisma.Sql {
+    const p = perspectiveOf(value);
+    if (p === "invalid")
+      throw problems.validation([
+        { path: "/perspective", code: "invalid", message: "perspective is pmo or pmis." },
+      ]);
+    if (!p || auth.state.isAdmin) return Prisma.sql`true`;
+    return Prisma.sql`(m.is_global OR EXISTS (
+      SELECT 1 FROM sites ps JOIN project_members pm ON pm.project_id = ps.project_id AND pm.user_id = ${auth.user.id}::uuid
+      WHERE ps.id = m.site_id))`;
+  }
+
+  /**
    * N-101 (migration 0851, contract 0.15.851): GET /warehouse/gate-log - the gate passes of the sites in the caller's warehouse
    * regions, newest first, keyset paged. Optional filters: site_id, direction, from/to on passed_at.
    */
@@ -720,10 +740,9 @@ export class WarehouseService {
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
-    void auth;
     const limit = parseLimit(oneParam(q, "limit"));
     const cursor = decodeCursor(oneParam(q, "cursor"), 2);
-    const conds: Prisma.Sql[] = [this.visible(regs)];
+    const conds: Prisma.Sql[] = [this.visible(regs), this.pmoMovementScope(auth, oneParam(q, "perspective"))];
     const adv = await this.filters.fromQuery("warehouse-movements", q); // the + Filter tree; it narrows beside the region scope above
     if (adv) conds.push(Prisma.sql`(${adv})`);
     const site = oneParam(q, "site_id");
@@ -791,15 +810,15 @@ export class WarehouseService {
   async getMovement(
     auth: AuthContext,
     rawId: string,
+    perspective?: unknown,
   ): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
-    void auth;
     if (!uuidSchema.safeParse(rawId).success)
       throw problems.notFound(
         "The movement does not exist or is not visible to you.",
       );
     const rows = await this.db.tx.$queryRaw<MovementRow[]>(
-      Prisma.sql`${MOVEMENT_SELECT} WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)}`,
+      Prisma.sql`${MOVEMENT_SELECT} WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)} AND ${this.pmoMovementScope(auth, perspective)}`,
     );
     if (!rows[0])
       throw problems.notFound(

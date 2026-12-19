@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REGISTER_PERSPECTIVE_DOMAINS, registerPerspectives } from '../src/registers/register-perspectives.rules';
+import { REGISTER_PERSPECTIVE_DOMAINS, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
 
 /** PMO register unification: procurement/warehouse/contracts/companies/contractors/tenders/tools — one register, two perspectives. */
 describe('register perspectives (procurement group)', () => {
@@ -41,5 +41,34 @@ describe('register perspectives (procurement group)', () => {
     expect(registerPerspectives(new Set()).length).toBe(0);
     expect(registerPerspectives(new Set(['tenders'])).map((d) => d.domain)).toEqual(['tenders']);
     expect(registerPerspectives(new Set(['contractors'])).map((d) => d.domain)).toEqual(['companies', 'contractors']);
+  });
+
+  it('refuses every PMO write on every door of the 7 domains, and only those', () => {
+    const writes: [string, string][] = [
+      ['POST', '/registers/procurement/records'],
+      ['PATCH', '/registers/contract_boq/records/abc'],
+      ['POST', '/registers/contractors/records/abc/approve'],
+      ['POST', '/registers/tenders/records/abc/comments'],
+      ['DELETE', '/registers/tools_equipment/records/abc/lock'],
+      ['POST', '/warehouse/items'],
+      ['PUT', '/warehouse/pac-settings'],
+      ['POST', '/api/v1/warehouse/movements'],
+      ['POST', '/api/v1/registers/procurement/records/abc/submit'],
+    ];
+    for (const [method, path] of writes) expect(pmoWriteRefused(method, path, 'pmo'), `${method} ${path}`).toBe(true);
+    // reads, PMIS writes, no perspective and other registers pass untouched
+    expect(pmoWriteRefused('GET', '/registers/procurement/records', 'pmo')).toBe(false);
+    expect(pmoWriteRefused('POST', '/registers/procurement/records', 'pmis')).toBe(false);
+    expect(pmoWriteRefused('POST', '/registers/procurement/records', undefined)).toBe(false);
+    expect(pmoWriteRefused('POST', '/registers/issues/records', 'pmo')).toBe(false);
+    expect(pmoWriteRefused('POST', '/registers/perspectives', 'pmo')).toBe(false);
+  });
+
+  it('parses the perspective strictly', () => {
+    expect(perspectiveOf(undefined)).toBeNull();
+    expect(perspectiveOf('pmo')).toBe('pmo');
+    expect(perspectiveOf('pmis')).toBe('pmis');
+    expect(perspectiveOf('PMO')).toBe('invalid');
+    expect(perspectiveOf(['pmo'])).toBe('invalid');
   });
 });

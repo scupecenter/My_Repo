@@ -36011,6 +36011,43 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/RegisterDefinition'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /registers/perspectives:
+    get:
+      tags: [registers]
+      operationId: listRegisterPerspectives
+      summary: One register, two perspectives for the procurement group
+      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on those domains is refused 403, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of.'
+      responses:
+        '200':
+          description: The domains the caller may view, with both perspectives each.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        domain: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        register_key: {type: [string, 'null']}
+                        source: {type: string, enum: [register, bespoke]}
+                        module_key: {type: string}
+                        record_types: {type: array, items: {type: string}}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /registers/{register_key}/fields:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -36954,6 +36991,7 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - $ref: '#/components/parameters/RegisterPerspective'
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -60034,6 +60072,12 @@ components:
       required: false
       description: '0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller''s regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given.'
       schema: {type: string, maxLength: 1500}
+    RegisterPerspective:
+      name: perspective
+      in: query
+      required: false
+      description: 'PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller''s authorized projects. Absent = the existing region door, unchanged.'
+      schema: { type: string, enum: [pmo, pmis] }
     Limit:
       name: limit
       in: query

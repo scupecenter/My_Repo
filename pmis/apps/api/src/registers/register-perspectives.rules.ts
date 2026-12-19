@@ -76,3 +76,55 @@ export const REGISTER_PERSPECTIVE_DOMAINS: RegisterPerspectiveDomain[] = SEEDS.m
 export function registerPerspectives(grantedModules: ReadonlySet<string>): RegisterPerspectiveDomain[] {
   return REGISTER_PERSPECTIVE_DOMAINS.filter((d) => grantedModules.has(d.module_key));
 }
+
+/**
+ * Server enforcement of the PMO perspective (not a screen hint): the
+ * perspective is part of the request (`?perspective=pmo|pmis` on the one
+ * existing door), and a PMO request may only read. Any write method on a
+ * door of the seven domains with `perspective=pmo` is refused before the
+ * handler runs, whatever grants the caller holds; writes stay on the PMIS
+ * perspective of the same door. A perspective read of a site-scoped record is
+ * additionally narrowed to the projects the caller is a member of
+ * (project_members), so one project's records never leak into another
+ * project's PMO rollup, list, count, search or direct-id read. Global
+ * master records (companies, contractors, contracts, tenders, warehouse
+ * items) belong to no project: they stay visible by module grant alone,
+ * exactly as before, and are still read-only from PMO.
+ */
+export type Perspective = 'pmo' | 'pmis';
+
+/** The register keys of the group (warehouse is the one bespoke store). */
+const PMO_DOMAIN_REGISTER_KEYS: ReadonlySet<string> = new Set(
+  REGISTER_PERSPECTIVE_DOMAINS.map((d) => d.register_key).filter((k): k is string => k !== null),
+);
+
+export function isPmoDomainRegister(key: string): boolean {
+  return PMO_DOMAIN_REGISTER_KEYS.has(key);
+}
+
+/** Parses the perspective query value: absent, a known perspective, or invalid. */
+export function perspectiveOf(value: unknown): Perspective | null | 'invalid' {
+  if (value === undefined || value === null || value === '') return null;
+  if (value === 'pmo' || value === 'pmis') return value;
+  return 'invalid';
+}
+
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * True when (method, path, perspective) is a PMO write on a door of the
+ * seven domains and must be refused: every write under /warehouse, and
+ * every write under /registers/{key} for a register of the group (records,
+ * transitions, comments, locks, columns, versions — all of them). The API
+ * prefix, if present, is ignored. Reads and PMIS writes pass.
+ */
+export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {
+  if (perspectiveOf(perspective) !== 'pmo') return false;
+  if (READ_METHODS.has((method ?? '').toUpperCase())) return false;
+  const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
+  const at = segments.findIndex((s) => s === 'registers' || s === 'warehouse');
+  if (at < 0) return false;
+  if (segments[at] === 'warehouse') return true;
+  const key = segments[at + 1];
+  return key !== undefined && isPmoDomainRegister(key);
+}
