@@ -1498,6 +1498,8 @@ const srStatus = () => {
 
 export const settingsHandlers = [
   // ------------------------------------------------------------------ warehouse packs and pallets (contract 0.15.3250)
+  http.get(`${B}/warehouse/item-lookup`, ({ request }) => { const g = guard(); if (g) return g; const c = new URL(request.url).searchParams.get('code') ?? ''; return c === 'UNKNOWN' ? HttpResponse.json({ type: 'about:blank', title: 'Not found', status: 404 }, { status: 404 }) : HttpResponse.json({ item_id: '00000000-0000-4000-8000-000000000001', item_code: c, via: 'code' }); }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { doc_no?: string }; return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000aa', doc_no: b.doc_no ?? 'PL-WH-0001', kind: 'receipt', status: 'pending', lines: [] }, { status: 201 }); }),
   http.get(`${B}/warehouse/inbound/packing-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whpView(), tag(whpState.version)); }),
   http.put(`${B}/warehouse/inbound/packing-settings`, async ({ request }) => {
   // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)

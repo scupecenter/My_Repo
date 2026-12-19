@@ -63529,6 +63529,18 @@ export interface components {
             site_code?: string | null;
             /** Format: uuid */
             form_id?: string | null;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            /** Format: date */
+            ship_date?: string;
+            /**
+             * Format: uuid
+             * @description A part of a split shipment: the entity id of the parent receipt.
+             */
+            parent_receipt_id?: string;
+            /** @description A shipment from before the system. */
+            is_retro?: boolean;
             lines: components["schemas"]["StockMovementLine"][];
             reserved?: boolean;
             cancel_reason?: string | null;
