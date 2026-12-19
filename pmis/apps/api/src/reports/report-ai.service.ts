@@ -3,11 +3,10 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { AccessService } from '../access/access.service';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { AiService } from '../ai/ai.service';
 import type { AiSource } from '../ai/ai-features.service';
 import { ReportCustomService } from './report-custom.service';
@@ -117,29 +116,18 @@ interface ViewRow {
 @Injectable()
 export class ReportAiService {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbDoorService,
     private readonly access: AccessService,
     private readonly ai: AiService,
     private readonly custom: ReportCustomService,
   ) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
-    await this.db.tx.$executeRaw`SAVEPOINT report_ai`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_ai`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_ai`;
-      throw p;
-    }
+    return (await this.db.callRSavepoint('report_ai', sql) as Json | null) ?? {};
   }
 
   private async cfg(): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT report_ai_cfg() AS r`);
+    const rows = await this.db.queryRows<{ r: Json }[]>(Prisma.sql`SELECT report_ai_cfg() AS r`);
     return rows[0]?.r ?? {};
   }
 
@@ -153,7 +141,7 @@ export class ReportAiService {
 
   /** The saved view, or a refusal when the caller cannot read it (owner, shared with them, or everyone). */
   private async readableView(viewId: string): Promise<ViewRow> {
-    const rows = await this.db.tx.$queryRaw<ViewRow[]>(Prisma.sql`
+    const rows = await this.db.queryRows<ViewRow[]>(Prisma.sql`
       SELECT v.id::text AS id, v.name, v.screen_key, v.filters, v.columns FROM public.saved_views v
        WHERE v.id = ${viewId}::uuid AND v.is_active
          AND (v.owner_id = public.app_actor() OR v.share_everyone
@@ -171,7 +159,7 @@ export class ReportAiService {
     if (keys.length === 0) return [];
     // Bind the key list as JSON, not as a JS array parameter: the driver does not
     // bind a JS array to text[] here, which answered 500 for summary/variance.
-    const rows = await this.db.tx.$queryRaw<{ r: MetricValue[] }[]>(
+    const rows = await this.db.queryRows<{ r: MetricValue[] }[]>(
       Prisma.sql`SELECT report_ai_metric_values(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) AS r`,
     );
     return (rows[0]?.r ?? []).filter((v) => v && typeof v === 'object');
@@ -292,7 +280,7 @@ export class ReportAiService {
   async removeConversation(auth: AuthContext, id: string): Promise<void> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     await this.access.requireRegions('reports', 'view');
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT report_conversation_remove(${id}::uuid)`);
+    await this.db.execute(Prisma.sql`SELECT report_conversation_remove(${id}::uuid)`);
   }
 
   /** A2: executive summary of one report / pack, grounded on the dictionary values in the caller's scope. */
@@ -427,7 +415,7 @@ export class ReportAiService {
   /** The open anomalies, highest severity first (the alert engine's feed). */
   async anomalies(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT report_ai_anomalies_json() AS r`);
+    const rows = await this.db.queryRows<{ r: Json[] }[]>(Prisma.sql`SELECT report_ai_anomalies_json() AS r`);
     return { items: rows[0]?.r ?? [] };
   }
 
@@ -448,7 +436,7 @@ export class ReportAiService {
   /** The caller's AI outputs (a System Admin sees all), latest first. */
   async outputs(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT report_ai_outputs_json() AS r`);
+    const rows = await this.db.queryRows<{ r: Json[] }[]>(Prisma.sql`SELECT report_ai_outputs_json() AS r`);
     return { items: rows[0]?.r ?? [] };
   }
 
@@ -487,7 +475,7 @@ export class ReportAiService {
   async settings(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
     const c = await this.cfg();
-    const v = await this.db.tx.$queryRaw<{ e: number }[]>(Prisma.sql`SELECT settings_etag('reports.ai') AS e`);
+    const v = await this.db.queryRows<{ e: number }[]>(Prisma.sql`SELECT settings_etag('reports.ai') AS e`);
     return { ...c, version: v[0]?.e ?? 0, can_edit: await this.access.isAdmin('admin.settings', 'edit'),
       contract_field_ai: CONTRACT_FIELD_AI_DEFAULTS, report_ai_evidence: REPORT_AI_EVIDENCE_SETTINGS,
       face_recognition_allowed: faceRecognitionAllowed() };
@@ -600,10 +588,10 @@ export class ReportAiService {
     const { reason, ...body } = parse(configBody, raw);
     await this.access.requireAdmin('admin.settings', 'edit');
     const etag = parseIfMatch(ifMatch);
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+    const rows = await this.db.queryRows<{ r: Json }[]>(
       Prisma.sql`SELECT admin_set_report_ai_config(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
     );
-    const v = await this.db.tx.$queryRaw<{ e: number }[]>(Prisma.sql`SELECT settings_etag('reports.ai') AS e`);
+    const v = await this.db.queryRows<{ e: number }[]>(Prisma.sql`SELECT settings_etag('reports.ai') AS e`);
     return { ...(rows[0]?.r ?? {}), version: v[0]?.e ?? 0 };
   }
 }

@@ -197,6 +197,11 @@ export class DbDoorService extends DoorService {
     return runDbDoor(this.db, savepoint, sql, null, false, 'j');
   }
 
+  /** The savepoint `AS r` door shape with the caller's savepoint name, answering null when no row answers. */
+  callRSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
+    return runDbDoor(this.db, savepoint, sql, null, false, 'r');
+  }
+
   /** The raw `AS j` shape, typed, no error mapping (door errors surface as-is). */
   async doorJ<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);

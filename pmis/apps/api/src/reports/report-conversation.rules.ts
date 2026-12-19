@@ -232,7 +232,7 @@ export function applyConversationTurn(current: CustomDefinition, messageRaw: str
   if (has(s, ['live report', 'تقرير حي', 'مباشر'])) { def.kind = 'live'; changes.push('kind:live'); }
   if (has(s, ['snapshot', 'لقطة'])) { def.kind = 'snapshot'; changes.push('kind:snapshot'); }
   if (has(s, ['draft', 'مسودة'])) { def.kind = 'draft'; changes.push('kind:draft'); }
-  const title = message.match(/(?:title|name it|العنوان|سمه|سمّيه)\s*[:：]?\s*(.+)$/i);
+  const title = message.match(/(?:title|name it|العنوان|سمه|سمّيه)[\s:：]*(\S.*)$/i);
   if (title && title[1]!.trim().length <= 120) {
     if (/[\u0600-\u06ff]/.test(title[1]!)) def.title_ar = title[1]!.trim(); else def.title_en = title[1]!.trim();
     changes.push('title');

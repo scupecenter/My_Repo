@@ -1,7 +1,6 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupServer } from 'msw/node';
-import { handlers, reportsHandlers } from './handlers';
-import { reportAiHandlers } from './handlers.reports';
+import { handlers, reportAiHandlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
