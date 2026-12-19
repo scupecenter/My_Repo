@@ -5,126 +5,6 @@
 
 export interface paths {
     "/pmo/dashboards/templates": {
-        PmoTile: {
-            key?: string;
-            /** @enum {string} */
-            board?: "portfolio" | "intelligence" | "project";
-            kind?: string;
-        };
-        PmoDashboardTemplate: {
-            key?: string;
-            title_en?: string;
-            title_ar?: string;
-            /** @enum {string} */
-            base_board?: "portfolio" | "intelligence" | "project";
-            enabled?: boolean;
-            scopes?: string[];
-            tiles?: components["schemas"]["PmoTile"][];
-        };
-        PmoDashboardTemplates: {
-            version?: number;
-            templates?: components["schemas"]["PmoDashboardTemplate"][];
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            can_edit?: boolean;
-        };
-        PmoDashboardTemplatesInput: {
-            templates: components["schemas"]["PmoDashboardTemplate"][];
-            reason: string;
-        };
-        PmoDashboard: {
-            /** Format: uuid */
-            id?: string;
-            key?: string;
-            template_key?: string;
-            scope?: string;
-            definition?: Record<string, never>;
-            /** Format: uuid */
-            owner_id?: string;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        PmoDashboardCreateInput: {
-            template_key: string;
-            key: string;
-            name: string;
-            scope?: string;
-        };
-        PmoBoardRead: {
-            key?: string;
-            /** @enum {string} */
-            kind?: "base" | "created";
-            base_board?: string;
-            template_key?: string;
-            scope?: string;
-            definition?: Record<string, never>;
-            filter?: Record<string, never>;
-            filter_applied?: boolean;
-            visible?: boolean;
-        };
-        PmoDashboardDefaults: {
-            executive?: string;
-            pmo?: string;
-            delivery?: string;
-            version?: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            can_edit?: boolean;
-        };
-        PmoDashboardDefaultsInput: {
-            executive?: string;
-            pmo?: string;
-            delivery?: string;
-            reason: string;
-        };
-        PmoCrossFilterBoards: {
-            enabled?: boolean;
-            boards?: string[];
-            version?: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            can_edit?: boolean;
-        };
-        PmoCrossFilterBoardsInput: {
-            enabled: boolean;
-            boards: string[];
-            reason: string;
-        };
-        PmoUserPrefs: {
-            favourite_dashboard?: string | null;
-            /** @enum {string} */
-            pmo_role?: "executive" | "pmo" | "delivery";
-            last_filter?: Record<string, never>;
-            /** Format: date-time */
-            updated_at?: string | null;
-        };
-        PmoUserPrefsInput: {
-            favourite_dashboard?: string;
-            /** @enum {string} */
-            pmo_role?: "executive" | "pmo" | "delivery";
-            last_filter?: Record<string, never>;
-        };
-        PmoHubDashboard: {
-            /** Format: date-time */
-            generated_at: string;
-            finance: {
-                [key: string]: unknown;
-            };
-            cars: {
-                [key: string]: unknown;
-            };
-            requests: {
-                [key: string]: unknown;
-            };
-        }
         parameters: {
             query?: never;
             header?: never;
@@ -42688,6 +42568,126 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PmoTile: {
+            key?: string;
+            /** @enum {string} */
+            board?: "portfolio" | "intelligence" | "project";
+            kind?: string;
+        };
+        PmoDashboardTemplate: {
+            key?: string;
+            title_en?: string;
+            title_ar?: string;
+            /** @enum {string} */
+            base_board?: "portfolio" | "intelligence" | "project";
+            enabled?: boolean;
+            scopes?: string[];
+            tiles?: components["schemas"]["PmoTile"][];
+        };
+        PmoDashboardTemplates: {
+            version?: number;
+            templates?: components["schemas"]["PmoDashboardTemplate"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoDashboardTemplatesInput: {
+            templates: components["schemas"]["PmoDashboardTemplate"][];
+            reason: string;
+        };
+        PmoDashboard: {
+            /** Format: uuid */
+            id?: string;
+            key?: string;
+            template_key?: string;
+            scope?: string;
+            definition?: Record<string, never>;
+            /** Format: uuid */
+            owner_id?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PmoDashboardCreateInput: {
+            template_key: string;
+            key: string;
+            name: string;
+            scope?: string;
+        };
+        PmoBoardRead: {
+            key?: string;
+            /** @enum {string} */
+            kind?: "base" | "created";
+            base_board?: string;
+            template_key?: string;
+            scope?: string;
+            definition?: Record<string, never>;
+            filter?: Record<string, never>;
+            filter_applied?: boolean;
+            visible?: boolean;
+        };
+        PmoDashboardDefaults: {
+            executive?: string;
+            pmo?: string;
+            delivery?: string;
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoDashboardDefaultsInput: {
+            executive?: string;
+            pmo?: string;
+            delivery?: string;
+            reason: string;
+        };
+        PmoCrossFilterBoards: {
+            enabled?: boolean;
+            boards?: string[];
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            can_edit?: boolean;
+        };
+        PmoCrossFilterBoardsInput: {
+            enabled: boolean;
+            boards: string[];
+            reason: string;
+        };
+        PmoUserPrefs: {
+            favourite_dashboard?: string | null;
+            /** @enum {string} */
+            pmo_role?: "executive" | "pmo" | "delivery";
+            last_filter?: Record<string, never>;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        PmoUserPrefsInput: {
+            favourite_dashboard?: string;
+            /** @enum {string} */
+            pmo_role?: "executive" | "pmo" | "delivery";
+            last_filter?: Record<string, never>;
+        };
+        PmoHubDashboard: {
+            /** Format: date-time */
+            generated_at: string;
+            finance: {
+                [key: string]: unknown;
+            };
+            cars: {
+                [key: string]: unknown;
+            };
+            requests: {
+                [key: string]: unknown;
+            };
+        }
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -72582,6 +72582,57 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPmoDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PMO dashboard templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoDashboardTemplates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardTemplatesInput"];
+            };
+        };
+        responses: {
+            /** @description PMO dashboard templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardTemplates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
     previewPmoDashboardTemplate: {
         parameters: {
             query?: never;
@@ -72602,6 +72653,229 @@ export interface operations {
                     "application/json": {
                         template?: components["schemas"]["PmoDashboardTemplate"];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPmoDashboards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My PMO dashboards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["PmoDashboard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoDashboardFromTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyPmoDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My default dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        board_key?: string;
+                        /** @enum {string} */
+                        source?: "favourite" | "role" | "fallback";
+                        /** @enum {string} */
+                        role?: "executive" | "pmo" | "delivery";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoDashboardDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoDashboardDefaults: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDashboardDefaultsInput"];
+            };
+        };
+        responses: {
+            /** @description Role defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDashboardDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getPmoCrossFilterBoards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cross-filter boards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCrossFilterBoards"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoCrossFilterBoards: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoCrossFilterBoardsInput"];
+            };
+        };
+        responses: {
+            /** @description Cross-filter boards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCrossFilterBoards"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getPmoUserPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My PMO prefs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoUserPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePmoUserPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoUserPrefsInput"];
+            };
+        };
+        responses: {
+            /** @description My PMO prefs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoUserPrefs"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -72634,6 +72908,78 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoHubDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live hub readings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoHubDashboardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hub tab settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoHubDashboardSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoHubDashboardSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Hub tab settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoHubDashboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     listPmoConnectors: {
