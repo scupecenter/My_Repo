@@ -46,8 +46,6 @@ export interface AuthContext {
   state: UserState;
   ip: string | null;
   live: boolean;
-  /** Set when the request came with a personal API token (migration 0890) instead of a session: the token id and its scopes. */
-  apiToken?: { id: string; scopes: string[] };
 }
 
 declare module 'express-serve-static-core' {

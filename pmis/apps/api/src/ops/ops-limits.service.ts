@@ -5,7 +5,6 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { applyLimits } from './ops-limits';
 
@@ -44,7 +43,7 @@ export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('OpsLimits');
   private timer: NodeJS.Timeout | undefined;
 
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
 
   onModuleInit(): void {
     void this.refresh();
@@ -72,9 +71,7 @@ export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
     return rows[0]!.r;
   }
 
-  /** GET /settings/ops-limits (a security settings page: admins and allowed roles only, N-050) */
-  async get(): Promise<OpsLimitsDto> {
-    await this.access.requireSecuritySettingsView();
+  get(): Promise<OpsLimitsDto> {
     return this.one(Prisma.sql`SELECT ops_limits_state() AS r`);
   }
 

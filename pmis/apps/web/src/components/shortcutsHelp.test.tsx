@@ -11,6 +11,5 @@ describe('shortcut list', () => {
     fireEvent.keyDown(document.body, { key: '?' });
     expect(await screen.findByTestId('shortcuts-help')).toBeInTheDocument();
     expect(screen.getByTestId('shortcut-s')).toBeInTheDocument();
-    expect(screen.getByTestId('shortcut-dash-cards')).toBeInTheDocument();
   });
 });

@@ -13,14 +13,13 @@ import { DbService } from '../db/db.service';
 const reason = z.string().trim().min(3).max(1000);
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
 const RULES = ['applies', 'na', 'sla_not_measured', 'flag'] as const;
-// 1093 (LS-6, 0.15.1093): the flag codes are the Settings list scope_flags; validated in the door and checked here for a clean 422
-const FLAG_CODE = /^[a-z][a-z0-9_]{1,40}$/;
+const FLAGS = ['cw', 'tower', 'adaption_only', 'gecol', 'hlc', 'rfi', 'te', 'hub_terminal'] as const;   // 0124 (contract 0.15.37): hub_terminal, the site type HUB or Terminal
 
 const ruleSchema = z.object({
   task_code: z.string().min(1).max(40),
   scenario: z.enum(SCENARIOS).nullable().default(null),
   rule: z.enum(RULES),
-  flag_expr: z.string().regex(FLAG_CODE).nullable().default(null),
+  flag_expr: z.enum(FLAGS).nullable().default(null),
   reason: z.string().trim().min(3).max(500),
 }).strict();
 const putSchema = z.object({ reason, rules: z.array(ruleSchema).max(500) }).strict();
@@ -52,28 +51,6 @@ export class ScenarioService {
   ) {}
 
   // ------------------------------------------------------------------ settings
-  /** GET /settings/scope-flags (LS-6, 0.15.1093): the Settings-managed workflow scope flag list. */
-  async scopeFlags(auth: AuthContext) {
-    await this.access.requireModuleView(auth, 'admin.settings');
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT scope_flags_json() AS j`);
-    return r[0]!.j;
-  }
-
-  /** PUT /settings/scope-flags */
-  async putScopeFlags(ifMatch: string | undefined, raw: unknown) {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(z.object({
-      reason,
-      flags: z.array(z.object({
-        code: z.string().regex(FLAG_CODE), label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80).nullable().optional(),
-        expr_cols: z.array(z.string()).max(6).optional(), is_active: z.boolean().optional(),
-      }).strict()).max(40),
-    }).strict(), raw);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT admin_save_scope_flags(${JSON.stringify(b.flags)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
-    return r[0]!.j;
-  }
-
   /** GET /settings/scenario-rules */
   async rules(auth: AuthContext): Promise<{ body: Record<string, unknown>; version: number }> {
     await this.access.requireModuleView(auth, 'admin.settings');

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useCompanyScoreRanking } from '@/api/companyScore';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
-import { MonthRanking } from '@/components/ScoreHistory';
 
 /** Company score ranking (K5): best first; a row opens the figures behind its score. A caller without the contractors view sees nothing. */
 export function CompanyScoreRanking() {
@@ -34,7 +33,6 @@ export function CompanyScoreRanking() {
           </tbody>
         </table>
       )}
-      <MonthRanking />
     </section>
   );
 }

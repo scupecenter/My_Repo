@@ -39,19 +39,6 @@ export class AccessService {
     }
   }
 
-  /** N-050 (migration 0893): may the caller open the security settings pages? System Admin, a settings editor, or a holder of an allowed role. */
-  async mayViewSecuritySettings(): Promise<boolean> {
-    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT app_may_view_security_settings() AS ok`;
-    return rows[0]?.ok === true;
-  }
-
-  /** 403 module_forbidden when the security settings pages are hidden from this caller (same rule as the UI). */
-  async requireSecuritySettingsView(): Promise<void> {
-    if (!(await this.mayViewSecuritySettings())) {
-      throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot use the security settings.' });
-    }
-  }
-
   /** 403 module_forbidden unless the caller may view at least one of the modules (screens that several admin roles share). */
   async requireAnyModuleView(auth: AuthContext, modules: string[]): Promise<void> {
     for (const m of modules) if (await this.hasGrant(auth, m, 'view')) return;
