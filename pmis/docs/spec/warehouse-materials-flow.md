@@ -1,5 +1,7 @@
 # Warehouse materials flow (FINAL-H4)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/pages/WarehouseFlow.tsx`.
+
 Contract 0.15.1414. No migration. Derived, read only.
 
 ## What it does
