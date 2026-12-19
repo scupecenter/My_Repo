@@ -6260,6 +6260,28 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     s.license = { ...s.license, status: 'revoked' };
     return HttpResponse.json(s.license);
   }),
+  http.post(`${B}/sales-readiness/license/verify`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; document?: { payload?: Record<string, unknown>; signature?: string } }>(request);
+    const keyOk = b.key ? /^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key) : null;
+    return HttpResponse.json({ require_signed_license: true,
+      key: b.key ? { ok: keyOk, fingerprint_prefix: '00000000', would_activate: false,
+        detail: 'The key format is valid, but a text key alone does not activate while a signed license is required.' } : null,
+      document: b.document ? { ok: Boolean(b.document.payload && b.document.signature),
+        license_id: b.document.payload?.license_id, issued_to: b.document.payload?.issued_to,
+        detail: 'The signed license verifies against the installed vendor public key. Nothing was imported.' } : null });
+  }),
+  http.get(`${B}/sales-readiness/license/expiry-job`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob === true, cadence: 'hourly', updated_at: null }); }),
+  http.put(`${B}/sales-readiness/license/expiry-job`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    s.expiryJob = b.enabled === true;
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob, cadence: 'hourly', updated_at: new Date().toISOString() });
+  }),
   http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
   http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

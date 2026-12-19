@@ -2325,7 +2325,14 @@
     "prot_ev_integrity_mismatch": "Integrity mismatch",
     "prot_ev_integrity_checked": "Integrity checked",
     "prot_ev_settings_changed": "Settings changed",
-    "prot_use_signed_import": "License seats, modules, edition, expiry and grace now change only by importing a vendor-signed license in the Protection section below. Unsigned edits are refused."
+    "prot_use_signed_import": "License seats, modules, edition, expiry and grace now change only by importing a vendor-signed license in the Protection section below. Unsigned edits are refused.",
+    "expiry_job": "License-expiry notices (sales readiness job)",
+    "expiry_job_save": "Save expiry notices",
+    "setup_license_title": "License step: activate here",
+    "setup_license_note": "Paste the vendor public key (if not installed yet) and the signed license document. The key is tested and saved, the document is verified, then imported; the step is recorded from the server result.",
+    "setup_vendor_key": "Vendor public key PEM (optional if already installed)",
+    "setup_confirm_replace": "Confirm replacing the vendor key under an existing signed license",
+    "setup_license_activate": "Verify and activate license"
   },
   "pmoIntegration": {
     "title": "PMO integration",
@@ -20323,5 +20330,7 @@
     "landscape": "Landscape",
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
-  }
+  },
+  "activation.lic_file": "Or upload the vendor public key file (.pem)",
+  "activation.lic_confirm_replace": "Confirm replacing/disabling/wiping the key under an existing signed license"
 }
