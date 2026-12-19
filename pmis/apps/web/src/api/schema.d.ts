@@ -15966,7 +15966,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/gecol-hlc-counts": {
+    "/reports/grid-power-optical-fiber-counts": {
         parameters: {
             query?: never;
             header?: never;
@@ -15974,12 +15974,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Counts of the GECOL, HLC and Procurement records (read only, admin)
-         * @description 0.15.84. Read only. Counts the latest version of every GECOL, HLC and Procurement register record by state (Procurement also by `scope`),
-         *     the GECOL records with a PR number or a request date, the HLC records linked or not linked to a Procurement request, and the sites with the
-         *     GECOL (`scope_gecol_power`) or HLC (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
+         * Counts of the Grid power, Optical fiber and Procurement records (read only, admin)
+         * @description 0.15.84. Read only. Counts the latest version of every Grid power, Optical fiber and Procurement register record by state (Procurement also by `scope`),
+         *     the Grid power records with a PR number or a request date, the Optical fiber records linked or not linked to a Procurement request, and the sites with the
+         *     Grid power (`scope_gecol_power`) or Optical fiber (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
          */
-        get: operations["getGecolHlcCounts"];
+        get: operations["getGridPowerOpticalFiberCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22070,7 +22070,7 @@ export interface paths {
         patch: operations["setSiteMasterColumnSections"];
         trace?: never;
     };
-    "/settings/gecol-order-warnings": {
+    "/settings/grid-power-order-warnings": {
         parameters: {
             query?: never;
             header?: never;
@@ -22078,18 +22078,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The order warnings of the GECOL register (Q151)
-         * @description 0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
+         * The order warnings of the Grid power register (Q151)
+         * @description 0.12.11. Each chain lists Grid power date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
          *     reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the Grid power team confirms it. Reading needs the Settings screen.
          */
-        get: operations["getGecolOrderWarnings"];
+        get: operations["getGridPowerOrderWarnings"];
         /**
-         * Save the GECOL order warnings (reason, If-Match, audited)
-         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a GECOL date
+         * Save the Grid power order warnings (reason, If-Match, audited)
+         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a Grid power date
          *     field; `billing_after` cannot be the billing conversion itself), `duplicate`, `invalid`, `too_many`.
          */
-        put: operations["setGecolOrderWarnings"];
+        put: operations["setGridPowerOrderWarnings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -29217,7 +29217,7 @@ export interface paths {
          *     **0.15.3:** a run still compared in the background (`staging`) answers 409 `upload_processing`; a run whose comparison failed (`failed`) answers 409 `invalid_transition`. Measured with 470 synthetic sites the staging of the apply now takes about 6 s (87 s before) and stays in the request.
          *     **0.15.5:** a file with more sites than `imports.async_rows` is applied in the background after the same checks: 202 with the run `applying` (see `applying`), then `applied` with its `outcome` (or `previewed` again with `applying.error` when the background apply was refused). A second apply meanwhile answers 409 `upload_processing`. Measured with 470 synthetic sites with every task, a historical apply: 405 s in the request before, 32 ms for the request and about 70 s in the background now.
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
-         *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
+         *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
          *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
@@ -52426,7 +52426,7 @@ export interface components {
                  */
                 approve_directly: boolean;
                 /**
-                 * @description 0.15.11 (owner decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
+                 * @description 0.15.11 (owner decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
                  * @default false
                  */
                 registers: boolean;
@@ -53691,20 +53691,20 @@ export interface components {
                 in_draft: number;
             };
         };
-        GecolHlcCounts: {
+        GridPowerOpticalFiberCounts: {
             /** Format: date-time */
             as_of: string;
-            gecol: {
+            grid_power: {
                 total: number;
                 with_pr_no: number;
                 with_request_date: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
-            hlc: {
+            optical_fiber: {
                 total: number;
                 linked_to_procurement: number;
                 not_linked: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
             procurement: {
                 total: number;
@@ -53715,11 +53715,11 @@ export interface components {
                 }[];
             };
             sites: {
-                with_gecol_scope: number;
-                with_hlc_scope: number;
+                with_grid_power_scope: number;
+                with_optical_fiber_scope: number;
             };
         };
-        GecolHlcCountState: {
+        GridPowerOpticalFiberCountState: {
             state: string;
             count: number;
         };
@@ -62605,19 +62605,19 @@ export interface components {
                 }[];
             }[];
         };
-        GecolOrderWarningsInput: {
+        GridPowerOrderWarningsInput: {
             enabled: boolean;
             chains: string[][];
-            /** @description The GECOL date field the billing conversion follows (the contract event), or null. */
+            /** @description The Grid power date field the billing conversion follows (the contract event), or null. */
             billing_after: string | null;
         };
         /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
-        GecolOrderWarnings: components["schemas"]["GecolOrderWarningsInput"] & {
+        GridPowerOrderWarnings: components["schemas"]["GridPowerOrderWarningsInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The GECOL date fields a chain may name. */
+            /** @description The Grid power date fields a chain may name. */
             fields: {
                 code: string;
                 label_en: string;
@@ -99386,7 +99386,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getGecolHlcCounts: {
+    getGridPowerOpticalFiberCounts: {
         parameters: {
             query?: never;
             header?: never;
@@ -99401,7 +99401,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolHlcCounts"];
+                    "application/json": components["schemas"]["GridPowerOpticalFiberCounts"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -110133,7 +110133,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getGecolOrderWarnings: {
+    getGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header?: never;
@@ -110149,14 +110149,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    setGecolOrderWarnings: {
+    setGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header: {
@@ -110168,7 +110168,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GecolOrderWarningsInput"];
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GridPowerOrderWarningsInput"];
             };
         };
         responses: {
@@ -110179,7 +110179,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];

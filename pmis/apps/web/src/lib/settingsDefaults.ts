@@ -29,7 +29,7 @@ export const BUNDLE_AUDIT_KEYS: Readonly<Record<string, string | null>> = {
   'company-document-types': null,
   'company-onboarding-items': null,
   'contractor-performance': 'contractors.performance',
-  'gecol-order-warnings': null,
+  'grid-power-order-warnings': null,
   'idle-task-alert': 'tasks.idle_alert',
   'kanban-wip': 'kanban.wip_limits',
   'daily-plan': 'daily_plan.settings',
@@ -49,7 +49,7 @@ export const BUNDLE_EXCLUDED_REASONS: Readonly<Record<string, string>> = {
   'contractor-rules': 'audit key not verified against a door function',
   'company-document-types': 'audit key not verified against a door function',
   'company-onboarding-items': 'audit key not verified against a door function',
-  'gecol-order-warnings': 'audit key not verified against a door function',
+  'grid-power-order-warnings': 'audit key not verified against a door function',
   'documents-qc': 'audit key not verified against a door function',
 };
 

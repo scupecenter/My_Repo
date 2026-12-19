@@ -26,7 +26,7 @@ interface RulesJson {
  * P4b (migration 0061): the reports of the Contractors and Procurement data (Q142, Q145) and the contractor rules (Q147, D145b).
  *   GET /reports/team-scope-mismatch      running orders that no longer match; Procurement view, rows of the caller's Procurement regions (B3).
  *   GET /reports/contractors-completeness teams, parties and contracts that need data; Contractors view (the register is global, Q69).
- *   GET /reports/gecol-hlc-counts         read only counts of the GECOL, HLC and Procurement records (0.15.84); admin.settings view for all regions.
+ *   GET /reports/grid-power-optical-fiber-counts         read only counts of the Grid power, Optical fiber and Procurement records (0.15.84); admin.settings view for all regions.
  *   GET/PUT /settings/contractor-rules    the certificate lead days, the alert roles, the CW Delivery Model scopes, the internal team types and the
  *                                         order statuses that close an order; saving needs admin.settings edit for all regions, a reason, If-Match,
  *                                         and a step-up when a rule that decides eligibility changes (checked in the database).
@@ -57,8 +57,8 @@ export class ContractorsService {
     return { ...j, updated_by };
   }
 
-  /** 0.15.84: read-only counts, a step before any move of GECOL / HLC data. The latest version of every logical record; no write, no setting read. */
-  async gecolHlcCounts() {
+  /** 0.15.84: read-only counts, a step before any move of Grid power / Optical fiber data. The latest version of every logical record; no write, no setting read. */
+  async gridPowerOpticalFiberCounts() {
     await this.access.requireAdmin('admin.settings', 'view');
     const latest = Prisma.sql`SELECT DISTINCT ON (entity_id) entity_id, register_key, state, data FROM register_records
                               WHERE register_key IN ('gecol', 'hlc', 'procurement') ORDER BY entity_id, version_no DESC`;
@@ -82,10 +82,10 @@ export class ContractorsService {
       SELECT (count(*) FILTER (WHERE scope_gecol_power = 'yes'))::int AS g, (count(*) FILTER (WHERE scope_hlc_fiber = 'yes'))::int AS h FROM sites`;
     return {
       as_of: new Date().toISOString(),
-      gecol: { total: g.total, with_pr_no: g.pr, with_request_date: g.rd, by_state: g.by_state },
-      hlc: { total: h.total, linked_to_procurement: h.linked, not_linked: h.total - h.linked, by_state: h.by_state },
+      grid_power: { total: g.total, with_pr_no: g.pr, with_request_date: g.rd, by_state: g.by_state },
+      optical_fiber: { total: h.total, linked_to_procurement: h.linked, not_linked: h.total - h.linked, by_state: h.by_state },
       procurement: { total: p.reduce((a, r) => a + r.n, 0), by_scope_state: p.map((r) => ({ scope: r.scope, state: r.state, count: r.n })) },
-      sites: { with_gecol_scope: s[0]!.g, with_hlc_scope: s[0]!.h },
+      sites: { with_grid_power_scope: s[0]!.g, with_optical_fiber_scope: s[0]!.h },
     };
   }
 
