@@ -6,7 +6,8 @@
 --   * Admin = every module and action: the `system_admin` profile. Being an administrator itself still comes only from membership of the System Admins group.
 -- Roles that already exist (PM, CW_TL, TE_TL, SITE_ENG_CW, SITE_ENG_TE, RF_ENG, MW_ENG, POWER_ENG, FLEET_DISPATCHER, INV_SUP, FIN_OFFICER and the rest) are not touched:
 -- ON CONFLICT DO NOTHING keeps their profile, name and defaults. No permission profile, grant, check or function is changed, and no user assignment is added, moved
--- or removed, so nobody's current rights change. The new codes are not platform-locked: every role and team below can be edited, deactivated or deleted in Settings.
+-- or removed, so nobody's current rights change. The new codes are not platform-locked, except FIN_ADVISOR (locked below because
+-- platform rules name it): every other role and team below can be edited, deactivated or deleted in Settings.
 -- Teams are user groups with no members and no admin flag (an empty group grants nothing); the admin fills them.
 
 INSERT INTO roles (code, name_en, name_ar, description_en, description_ar, team, default_profile_id, default_all_regions, default_all_modules, can_hold_matrix_levels, sort)
@@ -42,8 +43,10 @@ ON CONFLICT (name) DO NOTHING;
 -- its default modules are the central money registers it works from. Least
 -- privilege: no all-regions/all-modules default; an admin sets scope in
 -- Settings before assignment flows. Idempotent; existing admin choices stay.
-UPDATE roles SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
-WHERE code = 'FIN_ADVISOR' AND dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[];
+UPDATE roles r SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
+WHERE r.code = 'FIN_ADVISOR' AND r.dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[]
+  AND NOT EXISTS (SELECT 1 FROM public.audit_log a
+                  WHERE a.action = 'role_dashboard_access_set' AND a.entity_id = r.id::text);
 INSERT INTO role_default_modules (role_id, module_key)
 SELECT r.id, v.m FROM (VALUES ('financial_advances'), ('invoices')) AS v(m)
 JOIN roles r ON r.code = 'FIN_ADVISOR'
@@ -62,8 +65,9 @@ $$;
 -- one door; assignment itself is entered and activated in Settings.
 CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT a.user_id FROM public.user_role_assignments a
+  SELECT DISTINCT a.user_id FROM public.user_role_assignments a
   JOIN public.roles r ON r.id = a.role_id
+  JOIN public.users u ON u.id = a.user_id AND u.status = 'active' AND u.deleted_at IS NULL
   WHERE r.code = 'FIN_ADVISOR' AND r.is_active AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
 $$;
 REVOKE ALL ON FUNCTION pmo_financial_advisor_ids() FROM PUBLIC;
@@ -71,9 +75,11 @@ GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids() TO pmis_definer;
 
 -- PMO ownership in the data (Ahmed 2026-12-19): the money and car
 -- specialists are PMO positions; their dashboard is the PMO dashboard.
-UPDATE roles SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
-WHERE code IN ('FIN_ADVISOR','FIN_OFFICER','FLEET_DISPATCHER')
-  AND dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[];
+UPDATE roles r SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
+WHERE r.code IN ('FIN_ADVISOR','FIN_OFFICER','FLEET_DISPATCHER')
+  AND r.dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[]
+  AND NOT EXISTS (SELECT 1 FROM public.audit_log a
+                  WHERE a.action = 'role_dashboard_access_set' AND a.entity_id = r.id::text);
 
 -- Exclusive disbursement guard: only a Financial Advisor holder may give
 -- project expense money from the PMO central stock. Carrier B calls this
