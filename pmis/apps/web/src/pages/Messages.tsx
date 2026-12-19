@@ -19,6 +19,7 @@ import { usePicker } from '@/api/admin';
 import type { MessageItem, MessageLink, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { Chooser } from '@/components/ui/Chooser';
 import { SavedViews } from '@/components/SavedViews';
 import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
@@ -1134,12 +1135,12 @@ function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: 
       {anyone ? (
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
-        <label className="block text-sm font-semibold">{t('messages.to')}
-          <select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
-            <option value="">{t('messages.choose')}</option>
-            {options.map((o) => <option key={o.id} value={o.id} data-testid={`new-message-opt-${o.employee_id}`}>{o.display_name} ({o.employee_id}) — {t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}</option>)}
-          </select>
-        </label>
+        <div><span className="text-sm font-semibold">{t('messages.to')}</span>
+          <Chooser testid="new-message-to" label={t('messages.to')} placeholder={t('messages.choose')} emptyText={t('picker.none')}
+            options={options.map((o) => ({ id: o.id, label: `${o.display_name} (${o.employee_id}) — ${t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}`, search: o.employee_id ?? undefined }))}
+            selected={options.filter((o) => o.id === target).map((o) => ({ id: o.id, label: `${o.display_name} (${o.employee_id})` }))}
+            onPick={(o) => setTo(o.id)} optionTestId={(o) => `new-message-opt-${options.find((x) => x.id === o.id)?.employee_id ?? o.id}`} />
+        </div>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
