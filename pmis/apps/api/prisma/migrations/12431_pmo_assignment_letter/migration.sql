@@ -11,7 +11,7 @@
 --    positions and switches the requirement for the uploaded signed copy; no code after this.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('pmo.assignment.settings',
-  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
+  '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":false,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
   'PMO assignment in the system: PMO chooses the executor from the agreed executor positions, the executor drafts in the system, PMO issues/uploads and closes; the letter is print-only (12431).',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -19,7 +19,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('pmo.assignment.settings', 'pmo', 'object',
-   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":true,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
+   '{"version":0,"enabled":true,"executor_position_codes":["PMO_COORDINATOR","PMO_ANALYST","PROJ_SUPPORT"],"issuer_position_codes":["PMO_MANAGER"],"require_uploaded_copy":false,"print_only_letter":true,"return_to_plan":true,"auto_close_on_issue_upload":true,"stamp_text_en":"PMO issued and stamped","stamp_text_ar":"صدر وخُتم عن مكتب إدارة المشاريع","work_types":{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}}'::jsonb,
    'admin_save_setting', '/settings/registry',
    'PMO assignment: agreed executor positions, issuer positions, uploaded-copy requirement; letter print-only (12431).',
    'settings registry PMO assignment (12431)', now(), ARRAY['global'],
@@ -54,7 +54,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'version', 0, 'enabled', true,
     'executor_position_codes', jsonb_build_array('PMO_COORDINATOR','PMO_ANALYST','PROJ_SUPPORT'),
     'issuer_position_codes', jsonb_build_array('PMO_MANAGER'),
-    'require_uploaded_copy', true, 'print_only_letter', true, 'return_to_plan', true,
+    'require_uploaded_copy', false, 'print_only_letter', true, 'return_to_plan', true,
     'stamp_text_en', 'PMO issued and stamped', 'stamp_text_ar', 'صدر وخُتم عن مكتب إدارة المشاريع',
     'auto_close_on_issue_upload', true,
     'work_types', '{"installation":{"en":"Installation","ar":"تركيب"},"handover":{"en":"Handover / receipt","ar":"تسليم واستلام"},"inspection":{"en":"Inspection visit","ar":"زيارة تفتيش"},"warranty":{"en":"Warranty visit","ar":"زيارة ضمان"},"surprise":{"en":"Surprise visit","ar":"زيارة مفاجئة"},"theft":{"en":"Theft at a site","ar":"سرقة في موقع"},"other":{"en":"Other","ar":"أخرى"}}'::jsonb)
@@ -258,7 +258,7 @@ BEGIN
   IF req IS NOT NULL AND req IS DISTINCT FROM eng THEN PERFORM public.reg_notify(req, 'trip_letter_issued',
     'PMO issued, stamped and uploaded the assignment in the system', public.reg_label(r.id), r.id); END IF;
   IF coalesce((cfg ->> 'auto_close_on_issue_upload')::boolean, true)
-     AND (NOT coalesce((cfg ->> 'require_uploaded_copy')::boolean, true)
+     AND (NOT coalesce((cfg ->> 'require_uploaded_copy')::boolean, false)
           OR nullif(r.data ->> 'assignment_uploaded_at', '') IS NOT NULL) THEN
     RETURN public.pmo_assignment_auto_close(r.id, actor);
   END IF;
@@ -275,7 +275,7 @@ BEGIN
   IF st NOT IN ('issued', 'uploaded') THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'PMO closes the request only after issuing the assignment in the system.'));
   END IF;
-  IF coalesce((cfg ->> 'require_uploaded_copy')::boolean, true)
+  IF coalesce((cfg ->> 'require_uploaded_copy')::boolean, false)
      AND nullif(r.data ->> 'assignment_uploaded_at', '') IS NULL THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail',
       'Upload the signed copy into the assignment letter slot in the system before PMO closes the request.'));

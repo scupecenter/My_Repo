@@ -38,7 +38,7 @@ describe('PMO assignment in the system (12431)', () => {
     const s = await db.query(`SELECT value FROM settings WHERE key = 'pmo.assignment.settings'`);
     expect(s.rows).toHaveLength(1);
     expect(s.rows[0].value).toMatchObject({
-      enabled: true, print_only_letter: true, require_uploaded_copy: true,
+      enabled: true, print_only_letter: true, require_uploaded_copy: false,
       issuer_position_codes: ['PMO_MANAGER'],
     });
     expect(s.rows[0].value.executor_position_codes).toEqual(
@@ -117,33 +117,23 @@ describe('PMO assignment in the system (12431)', () => {
     expect(drafted.status).toBe(200);
     expect(drafted.body.state).toBe('ready');
 
-    // PMO alone issues and closes; closing waits for the uploaded signed copy.
+    // PMO alone issues: issue + stamp + upload in the system closes by itself
+    // (Ahmed 08:44-08:47), returns to the site plan executed and closed; the
+    // printed letter is a copy only and no signed paper copy is required.
     expect((await executor.api.call('post', `${base}/issue`, {})).status).toBe(403);
     const issued = await pmo.api.call('post', `${base}/issue`, {});
     expect(issued.status).toBe(200);
-    expect(issued.body).toMatchObject({ state: 'issued', issued_by_user_id: pmo.user.id });
+    expect(issued.body).toMatchObject({ state: 'closed', issued_by_user_id: pmo.user.id,
+      closed_by_user_id: pmo.user.id });
     expect(issued.body.stamp).toMatchObject({ issuer_position: 'PMO_MANAGER' });
     expect(issued.body.stamp.fingerprint).toBeTruthy();
-    expect(issued.body.plan.assignment).toMatchObject({ state: 'issued', complete: false });
-    expect(issued.body.plan.all_complete).toBe(false);
-    // No separate manual close: issue+stamp+upload closes by itself (here after the copy).
+    expect(issued.body.returned_to_plan_at).toBeTruthy();
+    expect(issued.body.plan.assignment).toMatchObject({ state: 'closed', complete: true, returned_to_plan: true });
+    expect(issued.body.plan.all_complete).toBe(true);
 
-    const slot = await db.query(
-      `SELECT sl.id FROM document_slots sl JOIN document_types dt ON dt.id = sl.doc_type_id
-       JOIN register_records r ON r.entity_id = sl.register_entity_id
-       WHERE dt.code = 'assignment_letter' AND r.id = $1`, [recordId]);
-    expect(slot.rows).toHaveLength(1);
-    await db.query(
-      `INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
-       VALUES ($1, gen_random_uuid(), 'letter.pdf', 'letter.pdf', $2, 'application/pdf', 10, 'x', $3)`,
-      [slot.rows[0].id, `pmo-assignment/${Date.now()}`, pmo.user.id],
-    );
     const closed = await pmo.api.call('get', base);
-    expect(closed.body.state).toBe('closed');
-    expect(closed.body.uploaded_at).toBeTruthy();
     expect(closed.body).toMatchObject({ state: 'closed', closed_by_user_id: pmo.user.id });
     expect(closed.body.returned_to_plan_at).toBeTruthy();
-    expect(closed.body.plan.assignment).toMatchObject({ state: 'closed', complete: true, returned_to_plan: true });
     expect(closed.body.plan.all_complete).toBe(true);
     const dots = await pmo.api.call('get', `/field-trips/status?site_id=${site.id}`);
     expect(dots.body.letter).toMatchObject({ state: 'green', assignment_state: 'closed', returned_to_plan: true });

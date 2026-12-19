@@ -62,5 +62,9 @@ describe('fleet PMO central (12430)', () => {
     expect(Array.isArray(res.rows[0].r.by_project)).toBe(true);
     expect(Array.isArray(res.rows[0].r.overdue_returns)).toBe(true);
     expect(typeof res.rows[0].r.utilisation_percent).toBe('number');
+    expect(typeof res.rows[0].r.available_vehicles).toBe('number');
+    expect(typeof res.rows[0].r.reserved_vehicles).toBe('number');
+    expect(res.rows[0].r.expenses).toMatchObject({ count: expect.any(Number) });
+    expect(typeof Number(res.rows[0].r.expenses.total)).toBe('number');
   });
 });

@@ -33,3 +33,10 @@ Ahmed, 2026-12-19 (PMO cycle, 22 items / 5 carriers; this is the assignment item
   green, returned executed and closed), the plan engineer is notified, and completion of the
   needs frees the plan to continue. Work type and reason come from the plan item
   (`visit_reason`, `origin_task_code`) with labels/templates in the settings (`work_types`).
+
+- Ahmed 08:44-08:47 literal flow is the default: PMO issues, stamps and uploads in the
+  system and the request closes by itself, returning to the site plan executed and
+  closed; the letter is print-only. `require_uploaded_copy` defaults off (an admin may
+  switch it on in the settings, and then the signed-copy upload closes it instead).
+- The PMO fleet report (12430) carries live counters: `available_vehicles`,
+  `reserved_vehicles` and trip `expenses` (count and total in the period).

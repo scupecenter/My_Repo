@@ -157,6 +157,33 @@ BEGIN
     'dispatcher_role', 'FLEET_DISPATCHER',
     'from', f, 'to', t,
     'vehicles', vehicles,
+    'available_vehicles', (SELECT count(*) FROM public.fa_latest('car_dispatcher') v
+      WHERE v.record_type = 'vehicle' AND public.fleet_vehicle_bookable(v.data, public.cal_today())
+        AND NOT EXISTS (SELECT 1 FROM public.vehicle_reservations vr
+                        WHERE vr.vehicle_entity_id = v.entity_id AND vr.state = 'reserved'
+                          AND vr.period && daterange(public.cal_today(), public.cal_today() + 1))),
+    'reserved_vehicles', (SELECT count(DISTINCT vid) FROM (
+        SELECT vr.vehicle_entity_id::text AS vid FROM public.vehicle_reservations vr
+        WHERE vr.state = 'reserved'
+          AND vr.period && daterange(public.cal_today(), public.cal_today() + 1)
+        UNION
+        SELECT b.data ->> 'vehicle_id' FROM public.fa_latest('car_dispatcher') b
+        WHERE b.record_type = 'booking'
+          AND coalesce(b.data ->> 'booking_state', '') IN ('reserved', 'on_trip')
+          AND (b.data ->> 'from_date')::date <= public.cal_today()
+          AND (b.data ->> 'to_date')::date >= public.cal_today()
+          AND nullif(b.data ->> 'vehicle_id', '') IS NOT NULL) x),
+    'expenses', jsonb_build_object(
+      'count', (SELECT count(*) FROM public.fa_latest('financial_advances') e
+                WHERE e.record_type = 'expense'
+                  AND coalesce(e.data ->> 'expense_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                  AND (e.data ->> 'expense_date')::date BETWEEN f AND t),
+      'total', (SELECT coalesce(sum((e.data ->> 'amount')::numeric), 0)
+                FROM public.fa_latest('financial_advances') e
+                WHERE e.record_type = 'expense'
+                  AND coalesce(e.data ->> 'expense_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                  AND (e.data ->> 'expense_date')::date BETWEEN f AND t
+                  AND coalesce(e.data ->> 'amount', '') ~ '^[0-9]+(\.[0-9]+)?$')),
     'booked_vehicle_days', booked_days,
     'utilisation_percent', CASE WHEN vehicles = 0 THEN 0
       ELSE round(100 * booked_days / (vehicles * (t - f + 1)), 2) END,
