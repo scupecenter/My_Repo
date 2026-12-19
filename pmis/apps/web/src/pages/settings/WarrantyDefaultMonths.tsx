@@ -82,6 +82,18 @@ export function WarrantyDefaultMonths() {
             ))}
             {r.scope && !scopeList.some((f) => f.code === r.scope) && <option value={r.scope}>{r.scope}</option>}
           </select>
+          <input
+            type="number"
+            min={1}
+            max={240}
+            className="input w-24"
+            title={t("warrantyMonths.months_hint")}
+            aria-label={t("warrantyMonths.months")}
+            aria-invalid={bad(r, i) || undefined}
+            data-testid={`wdm-months-${i}`}
+            value={Number.isFinite(r.months) ? r.months : ""}
+            onChange={(e) => patch(i, { months: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
+          />
           <PlainInput type="number" code="field" value={String((Number.isFinite(r.months) ? r.months : "") ?? '')} onChange={(nv) => patch(i, { months: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 240, className: "input w-24", title: t("warrantyMonths.months_hint"), 'aria-label': t("warrantyMonths.months"), 'aria-invalid': bad(r, i) || undefined, testid: `wdm-months-${i}` }} />
           <button
             type="button"

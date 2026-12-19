@@ -1,5 +1,6 @@
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,12 +29,12 @@ afterAll(async () => {
 });
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
-const kvOf = (wb: ExcelJS.Workbook): Map<string, ExcelJS.CellValue> => {
-  const m = new Map<string, ExcelJS.CellValue>();
+const kvOf = (wb: Xlsx.Workbook): Map<string, Xlsx.CellValue> => {
+  const m = new Map<string, Xlsx.CellValue>();
   wb.getWorksheet('_tpl')!.eachRow((r) => m.set(String(r.getCell(1).value), r.getCell(2).value));
   return m;
 };
-const headersOf = (ws: ExcelJS.Worksheet): string[] => {
+const headersOf = (ws: Xlsx.Worksheet): string[] => {
   const out: string[] = [];
   for (let c = 1; c <= ws.getRow(1).cellCount; c++) out.push(String(ws.getRow(1).getCell(c).value));
   return out;
@@ -163,7 +164,7 @@ describe('catalogue and download', () => {
     expect(codes).not.toContain(far.code);                       // outside the caller's regions
     expect(codes).not.toContain(cancelled.code);                 // cancelled sites are hidden
     const row = [...Array(ws.rowCount).keys()].map((i) => i + 1).find((n) => ws.getRow(n).getCell(1).value === t.site.code)!;
-    const cell = (header: string): ExcelJS.CellValue => ws.getRow(row).getCell(h.indexOf(header) + 1).value;
+    const cell = (header: string): Xlsx.CellValue => ws.getRow(row).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site Name')).toBe(`Site ${t.site.code}`);
     expect(cell('Region')).toBe('Region 7');
     expect(cell('Delivery Scenario')).toBe('New Build');
@@ -174,7 +175,7 @@ describe('catalogue and download', () => {
     expect(cell('B7 CW DN Submitted')).toEqual(day('2026-02-03'));
     expect(cell('B7 CW DN Approved')).toEqual(day('2026-02-04'));
     // the grey cells are locked and shaded
-    const fill = ws.getRow(row).getCell(h.indexOf('MS2 PRE-CW Completion (milestone)') + 1).fill as ExcelJS.FillPattern;
+    const fill = ws.getRow(row).getCell(h.indexOf('MS2 PRE-CW Completion (milestone)') + 1).fill as Xlsx.FillPattern;
     expect(fill.fgColor?.argb).toBe('FFEDEFF0');
     const typed = ws.getRow(row).getCell(h.indexOf('B4 CW Survey Actual') + 1);
     expect(typed.protection?.locked).toBe(false);
@@ -200,7 +201,7 @@ describe('catalogue and download', () => {
     await db.query(
       `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
        VALUES (gen_random_uuid(), 1, 'as_built', $1, $2, 'approved', true, '{"cw_as_built_submitted": "Yes"}'::jsonb, now(), 3)`, [t.site.id, SR]);
-    const valueFor = async (api: Api): Promise<ExcelJS.CellValue> => {
+    const valueFor = async (api: Api): Promise<Xlsx.CellValue> => {
       const dl = await downloadTemplate(api, 'TPL-CIVIL', '?prefill=true');
       expect(dl.status).toBe(200);
       const ws = (await load(dl.buffer)).getWorksheet('Data')!;
@@ -263,7 +264,7 @@ describe('upload: match and validate', () => {
     const t = await streamTeam(app, db, { B4: 'open', B5: 'open' });
     const buf = await filled(t.entry.api, 'TPL-CIVIL', [
       { 'Site ID': t.site.code, 'B4 CW Survey Planned': day('2019-01-01'), 'B4 CW Survey Actual': day('2035-12-30'), 'B5 Analysis Type': 'XYZ', 'B5 Actual Date': 'not a date',
-        'B4 AAT SE Name': { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue },
+        'B4 AAT SE Name': { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue },
     ]);
     const batch = await upload(t.entry.api, buf);
     const rows = await rowsOf(t.entry.api, batch.id);
@@ -406,7 +407,7 @@ describe('upload: match and validate', () => {
     expect(other.body).toMatchObject({ task_id: t2.tasks.B4, site_id: t2.site.id });
     expect((await rowsOf(t.entry.api, other.body.id))[0]!.errors[0]).toMatchObject({ code: 'not_task_site' });
     // no _tpl sheet and a tampered header row
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').addRow(['Site ID', 'B4 CW Survey Actual']);
     const plain = await uploadFile(t.entry.api, Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), 'plain.xlsx');
     expect(plain.body).toMatchObject({ code: 'template_rejected', reason: 'tpl_missing' });
@@ -432,13 +433,13 @@ describe('upload: the xlsx guard of every template', () => {
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.csv')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await uploadFile(t.entry.api, Buffer.from('PK not really a zip'), 'filled.xlsx')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await logRows('macros_not_allowed'))[0]).toMatchObject({ source: 'template-check', user_id: t.entry.user.id });
-    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
+    applyExcelSecuritySettings({ max_file_bytes: 4096 });
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.SHAM_IMPORT_MAX_BYTES;
+      resetExcelSecuritySettings();
     }
     const two = await fillTemplate(dl.buffer, [
       { 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') },
@@ -452,7 +453,7 @@ describe('upload: the xlsx guard of every template', () => {
     }
     // a formula is a cell error of its row; the other row goes on
     const mixed = await fillTemplate(dl.buffer, [
-      { 'Site ID': t.site.code, 'B4 CW Survey Actual': { formula: 'TODAY()', result: 1 } as unknown as ExcelJS.CellValue },
+      { 'Site ID': t.site.code, 'B4 CW Survey Actual': { formula: 'TODAY()', result: 1 } as unknown as Xlsx.CellValue },
       { 'Site ID': t2.site.code, 'B4 CW Survey Actual': day('2026-01-11') },
     ]);
     const rows = await rowsOf(t.entry.api, (await upload(t.entry.api, mixed)).id);

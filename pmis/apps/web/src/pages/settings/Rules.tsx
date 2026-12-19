@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { DateInput } from '@/components/DateInput';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export { FREEZE_CONFIRM } from '@/components/FreezePanel';
@@ -38,7 +39,7 @@ export function Dlp() {
         </div>
         <button className="btn btn-accent" data-testid="dlp-publish" disabled={bad} onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>
       </section>
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
+      <section className="card overflow-x-auto p-4" role="region" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
         <table className="w-full text-sm"><thead className="text-mute"><tr><th className="p-2 text-start">{t('rules.col_version')}</th><th className="p-2 text-start">CW</th><th className="p-2 text-start">TE</th><th className="p-2 text-start">{t('rules.effective_from')}</th><th className="p-2 text-start">{t('common.reason')}</th></tr></thead>
           <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (
@@ -67,6 +68,8 @@ export function Idle() {
     <section className="card space-y-3 p-4" data-testid="page-idle">
       <h2 className="font-bold">{t('rules.idle')}</h2>
       <p className="text-sm text-mute">{t('rules.idle_note')}</p>
+      <Switch label={t('rules.idle_enabled')} data-testid="idle-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+      <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
       <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="idle-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} extra={{ testid: "idle-enabled" }} />{t('rules.idle_enabled')}</label>
       <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<PlainInput type="number" code="idle-days" value={String((v.days) ?? '')} onChange={(nv) => setF({ ...v, days: nv })} extra={{ min: 1, max: 30, className: "input mt-1 font-normal", 'aria-invalid': bad, testid: "idle-days" }} />
         <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>

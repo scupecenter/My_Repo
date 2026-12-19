@@ -34,6 +34,8 @@ export function Passkeys() {
         <h2 className="flex items-center gap-2 font-bold"><Fingerprint size={16} aria-hidden />{t('passkeys.title')}</h2>
         <p className="text-sm text-mute">{t('passkeys.note')}</p>
       </div>
+      <label aria-label={t('passkeys.enable')} className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="passkeys-enabled" checked={v} disabled={!cur.can_edit} onChange={(e) => setDraft(e.target.checked)} />
       <label className="flex items-start gap-2 text-sm">
         <PlainInput type="yes_no" code="passkeys-enabled" value={(v) ? 'true' : ''} onChange={(nv) => setDraft((nv === 'true'))} disabled={!cur.can_edit} extra={{ className: "mt-1", testid: "passkeys-enabled" }} />
         <span><span className="font-semibold">{t('passkeys.enable')}</span><span className="block text-xs text-mute">{t('passkeys.enable_note')}</span></span>

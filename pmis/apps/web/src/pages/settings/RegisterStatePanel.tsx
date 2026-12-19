@@ -5,6 +5,7 @@ import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/ap
 import { errText, FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
@@ -54,6 +55,7 @@ export function RegisterStatePanel() {
                 <td className="p-2">{name(r)}{!r.enabled && <span className="ms-2 rounded bg-surface-2 px-1 text-xs text-mute">{t('regstate.hidden')}</span>}</td>
                 <td className="p-2">{r.records}</td>
                 <td className="p-2">
+                  <Switch data-testid={`regstate-enabled-${r.register_key}`} aria-label={t('regstate.enabled_aria', { name: name(r) })} checked={r.enabled} onChange={() => setChg({ r, enabled: !r.enabled })} />
                   <PlainInput type="yes_no" code="field" value={(r.enabled) ? 'true' : ''} onChange={() => setChg({ r, enabled: !r.enabled })} extra={{ role: "switch", testid: `regstate-enabled-${r.register_key}`, 'aria-label': t('regstate.enabled_aria', { name: name(r) }) }} />
                 </td>
                 <td className="p-2">

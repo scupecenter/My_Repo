@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useProgressRag, useSetProgressRag } from "@/api/dashboardSettings";
-import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { Switch } from '@/components/ui';
+import { RagRowInputs, RagSaveBar, ragNum, useRagDraft } from "./RagSettingsShell";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { PlainInput } from '@/components/fieldTypeLibrary';
@@ -21,11 +21,9 @@ type Draft = Record<string, Row>;
  */
 export function ProgressRag() {
   const { t, i18n } = useTranslation();
-  const toast = useToast();
   const q = useProgressRag();
   const set = useSetProgressRag();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [open, setOpen] = useState(false);
+  const { draft, setDraft, cur, changed, patch, bodyItems } = useRagDraft(q.data?.items ?? []);
   if (!q.data)
     return (
       <fieldset className="rounded-md border border-line p-3">
@@ -33,11 +31,7 @@ export function ProgressRag() {
       </fieldset>
     );
   const items = q.data.items;
-  const base: Draft = Object.fromEntries(
-    items.map((i) => [i.code, { enabled: i.enabled, green: String(i.green), amber: String(i.amber) }]),
-  );
-  const cur = draft ?? base;
-  const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
+  const num = ragNum;
   const errorOf = (code: string): string | null => {
     const it = items.find((i) => i.code === code)!;
     const r = cur[code]!;
@@ -49,17 +43,7 @@ export function ProgressRag() {
     return null;
   };
   const invalid = items.some((i) => errorOf(i.code) !== null);
-  const changed = items.some((i) => {
-    const r = cur[i.code]!;
-    return r.enabled !== i.enabled || num(r.green) !== i.green || num(r.amber) !== i.amber;
-  });
-  const body = (reason: string) => ({
-    reason,
-    items: Object.fromEntries(
-      items.map((i) => [i.code, { enabled: cur[i.code]!.enabled, green: num(cur[i.code]!.green), amber: num(cur[i.code]!.amber) }]),
-    ) as never,
-  });
-  const patch = (code: string, p: Partial<Row>) => setDraft({ ...cur, [code]: { ...cur[code]!, ...p } });
+  const body = (reason: string) => ({ reason, items: bodyItems() as never });
   const label = (i: { label_en: string; label_ar: string }) => (i18n.language.startsWith("ar") ? i.label_ar : i.label_en);
   return (
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="progress-rag">
@@ -74,6 +58,8 @@ export function ProgressRag() {
           const err = errorOf(i.code);
           return (
             <li key={i.code} className="flex flex-wrap items-center gap-3" data-testid={`progress-rag-row-${i.code}`}>
+              <Switch label={label(i)} checked={r.enabled} aria-label={`${t("progressRag.enabled")}: ${label(i)}`} data-testid={`progress-rag-on-${i.code}`} onChange={(e) => patch(i.code, { enabled: e.target.checked })} />
+              <RagRowInputs prefix="progress-rag" i18nPrefix="progressRag" item={i} row={r} err={err} patch={patch} />
               <label className="flex min-w-60 items-center gap-2 text-sm">
                 <PlainInput type="yes_no" code="field" value={(r.enabled) ? 'true' : ''} onChange={(nv) => patch(i.code, { enabled: (nv === 'true') })} extra={{ 'aria-label': `${t("progressRag.enabled")}: ${label(i)}`, testid: `progress-rag-on-${i.code}` }} />
                 {label(i)}
@@ -103,56 +89,19 @@ export function ProgressRag() {
           );
         })}
       </ul>
-      <UnsavedGuard
-        scope="settings"
-        dirty={draft !== null && changed && !invalid}
-        needsReason
-        label={t("ui.guard_settings")}
-        onSave={(reason) =>
-          new Promise<boolean>((res) =>
-            set.mutate(
-              { version: q.data!.version, body: body(reason) },
-              {
-                onSuccess: () => {
-                  setDraft(null);
-                  res(true);
-                },
-                onError: () => res(false),
-              },
-            ),
-          )
-        }
+      <RagSaveBar
+        prefix="progress-rag"
+        title={t("progressRag.title")}
+        version={q.data.version}
+        canSave={draft !== null && changed && !invalid}
+        suiSave
+        body={body}
+        mutate={set.mutate}
+        isPending={set.isPending}
+        isError={set.isError}
+        error={set.error}
+        onSaved={() => setDraft(null)}
       />
-      <button
-        className="btn btn-accent"
-        data-testid="progress-rag-save"
-        disabled={draft === null || !changed || invalid}
-        onClick={() => setOpen(true)}
-      >
-        {t("scopeMatch.save")}
-      </button>
-      {open && (
-        <FormDialog
-          open
-          onClose={() => setOpen(false)}
-          testid="progress-rag-dialog"
-          title={t("progressRag.title")}
-          busy={set.isPending}
-          error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) =>
-            set.mutate(
-              { version: q.data!.version, body: body(reason) },
-              {
-                onSuccess: () => {
-                  toast(t("settings.audited"));
-                  setOpen(false);
-                  setDraft(null);
-                },
-              },
-            )
-          }
-        />
-      )}
     </fieldset>
   );
 }

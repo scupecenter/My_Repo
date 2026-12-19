@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,9 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
+import { RuleVersionsTable } from "./RuleVersionsTable";
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const SCENARIOS: DeliveryScenario[] = [
@@ -81,7 +85,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div data-testid="sla-preview-result" className="space-y-2 text-sm">
@@ -178,6 +182,7 @@ function PublishDialog({
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
+      <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />
       <label className="flex items-center gap-2 text-sm font-semibold">
         <PlainInput type="yes_no" code="sla-publish-apply" value={(apply) ? 'true' : ''} onChange={(nv) => setApply((nv === 'true'))} extra={{ testid: "sla-publish-apply" }} />
         {t("slaSet.apply")}
@@ -290,7 +295,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           <>
             <button
               className="btn"
-              data-testid="sla-save"
+              data-testid="sla-save" data-sui-save=""
               disabled={!dirty || localBad || save.isPending}
               onClick={() => setDlg("save")}
             >
@@ -322,7 +327,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto" tabIndex={0}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("slaSet.title")}>
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>
@@ -427,6 +432,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                     <label className="flex items-center gap-1 text-xs">
                       <PlainInput type="yes_no" code="field" value={(r.pending_confirmation) ? 'true' : ''} onChange={(nv) => upd(r, { pending_confirmation: (nv === 'true') })} disabled={!draft} extra={{ testid: `sla-pending-${r.task_code}`, 'aria-label': `${r.task_code} ${t("sla.pending_confirmation")}` }} />
                       {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
@@ -628,6 +634,7 @@ export function SlaRules() {
   return (
     <div className="space-y-4" data-testid="page-sla">
       <SlaTasksPanel />
+      <SlaE2eBounds />
       <SlaBulkAdmin />
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -654,70 +661,29 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
-        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why", "applied"].map(
-                (k) => (
-                  <th key={k} className="p-2 text-start">
-                    {t(`slaSet.vcol_${k}`)}
-                  </th>
-                ),
-              )}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="sla-versions">
-            {sets.map((s) => (
-              <tr
-                key={s.id}
-                className="border-t border-line"
-                data-testid={`sla-version-${s.version}`}
-              >
-                <td className="p-2">
-                  v{s.version}{" "}
-                  <span
-                    className={`chip ms-1 ${s.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${s.status}`)}
-                  </span>
-                  {s.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">{s.effective_from ?? "-"}</td>
-                <td className="p-2">{who(s)}</td>
-                <td className="mono p-2 text-xs">
-                  {(s.published_at ?? s.created_at).slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{s.reason}</td>
-                <td className="p-2">
-                  {s.apply_to_open_tasks === null
-                    ? "-"
-                    : s.apply_to_open_tasks
-                      ? t("slaSet.applied", {
-                          count: s.affected_open_tasks ?? 0,
-                        })
-                      : t("slaSet.not_applied")}
-                </td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`sla-view-${s.version}`}
-                    onClick={() => setSel(s.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <RuleVersionsTable
+        prefix="sla"
+        columns={["version", "effective", "who", "when", "why", "applied"]}
+        rows={sets.map((s) => ({
+          id: s.id,
+          version: s.version,
+          status: s.status,
+          is_active: s.is_active,
+          effective: s.effective_from ?? "-",
+          who: who(s),
+          when: (s.published_at ?? s.created_at).slice(0, 10),
+          reason: s.reason,
+          applied:
+            s.apply_to_open_tasks === null
+              ? "-"
+              : s.apply_to_open_tasks
+                ? t("slaSet.applied", { count: s.affected_open_tasks ?? 0 })
+                : t("slaSet.not_applied"),
+          rowTestid: `sla-version-${s.version}`,
+          viewTestid: `sla-view-${s.version}`,
+          onView: () => setSel(s.id),
+        }))}
+      />
       {open && (
         <FormDialog inline
           open
