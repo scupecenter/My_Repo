@@ -200,6 +200,7 @@ migrations are documented exceptions below, not renames.
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
 | 10800 | password_reset_min_timing | main |
+| 10840 | contractor_merge | #4016 |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
@@ -223,6 +224,7 @@ migrations are documented exceptions below, not renames.
 | 12083 | plc_initiation_steering | #3916 |
 | 12085 | plc_activation_relations_rollup | #3916 |
 | 12222 | initiation_resource_persisted | main |
+| 12622 | pmo_unification_intake | #4016 (PMO unification item 13, intake register) |
 
 ## Resolved collisions (2026-12-12)
 

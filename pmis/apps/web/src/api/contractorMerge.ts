@@ -3,13 +3,13 @@ import { api, type ApiError } from './client';
 
 /** Contract 0.15.10840 (migration 10840): merge a duplicate contractor into the one that stays (Settings > Imports). Same door and setting as the site merge. */
 export interface ContractorRef { id: string; name: string; type: string }
-export interface ContractorMergeMove { table: string; column: string; rows: number }
-export interface ContractorMergeConflict { code: string; table?: string; column?: string }
+interface ContractorMergeMove { table: string; column: string; rows: number }
+interface ContractorMergeConflict { code: string; table?: string; column?: string }
 export interface DuplicateMergeSettings { enabled: boolean; similarity_threshold: number; candidate_threshold: number; require_preview: boolean; require_reason: boolean; version: number; updated_at?: string | null; updated_by?: string | null }
 export interface ContractorMergePreview { ok: boolean; keep?: ContractorRef; duplicate?: ContractorRef; moves?: ContractorMergeMove[]; aliases?: number; conflicts: ContractorMergeConflict[];
   similarity?: number; duplicate_merge?: DuplicateMergeSettings; is_candidate?: boolean; meets_similarity_threshold?: boolean; auto_suggested?: boolean }
 export interface ContractorMergeResult { ok: boolean; keep: ContractorRef; duplicate: ContractorRef; moved: ContractorMergeMove[]; aliases: number }
-export interface ContractorMergeLogItem { duplicate_id: string; duplicate_name: string; keep_id: string; keep_name: string; merged_at?: string | null; merged_by?: string | null }
+interface ContractorMergeLogItem { duplicate_id: string; duplicate_name: string; keep_id: string; keep_name: string; merged_at?: string | null; merged_by?: string | null }
 export interface ContractorMergeLog { items: ContractorMergeLogItem[] }
 
 export const useContractorMergePreview = (keep: string, duplicate: string) =>

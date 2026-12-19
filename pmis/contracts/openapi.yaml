@@ -74331,7 +74331,7 @@ components:
               column: { type: string }
               rows: { type: integer }
         aliases: { type: integer }
-        similarity: { type: number, description: Name similarity of the pair, 0 to 1. }
+        similarity: { type: number, description: 'Name similarity of the pair, 0 to 1.' }
         duplicate_merge: { $ref: '#/components/schemas/DuplicateMergeSettings' }
         is_candidate: { type: boolean }
         meets_similarity_threshold: { type: boolean }

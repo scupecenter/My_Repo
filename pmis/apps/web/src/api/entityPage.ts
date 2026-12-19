@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import type { EntityRelatedGroup } from './entityRelated';
 
-export interface EntityPageLinkItem { link_type: string; link_name_en: string; link_name_ar?: string | null; direction: 'out' | 'in'; id: string; label: string; state: string | null; href: string | null }
+interface EntityPageLinkItem { link_type: string; link_name_en: string; link_name_ar?: string | null; direction: 'out' | 'in'; id: string; label: string; state: string | null; href: string | null }
 export interface EntityPageLinkGroup { kind: string; register_key: string | null; count: number; items: EntityPageLinkItem[] }
 export interface EntityPage {
   kind: string; id: string; kind_name_en: string; kind_name_ar: string | null; label: string; state: string | null; href: string | null;
