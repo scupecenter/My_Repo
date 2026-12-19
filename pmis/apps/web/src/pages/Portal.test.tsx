@@ -14,7 +14,7 @@ describe('Client portal', () => {
     expect(screen.getByTestId('portal-until')).toHaveTextContent(/2027/);
     expect(screen.getByTestId('portal-readonly')).toBeInTheDocument();
     // the chosen scope of the mock guest (regions 1 and 3, three modules)
-    const regions = screen.getByTestId('portal-regions');
+    const regions = await screen.findByTestId('portal-regions');
     await waitFor(() => expect(within(regions).getAllByRole('listitem')).toHaveLength(2));
     expect(within(screen.getByTestId('portal-modules')).getAllByRole('listitem')).toHaveLength(3);
     // read model: shared sites and registers

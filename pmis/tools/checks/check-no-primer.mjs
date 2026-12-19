@@ -7,8 +7,8 @@
  * are the exact allowlist below. Migrations and changelog history are not
  * scanned: they record what was, they do not render anything.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
@@ -31,10 +31,15 @@ export function primerHits(root = ROOT) {
       const full = join(dir, name);
       const rel = relative(root, full).split('\\').join('/');
       if (SKIP.test(rel)) continue;
-      if (statSync(full).isDirectory()) { walk(full); continue; }
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) continue; // never follow links out of the tree
+      if (st.isDirectory()) { walk(full); continue; }
+      if (!st.isFile()) continue;
+      const real = realpathSync(full);
+      if (real !== resolve(root) && !real.startsWith(resolve(root) + sep)) continue; // containment guard (CodeQL)
       if (!/\.(ts|tsx|css|md|json|yaml|yml)$/.test(name)) continue;
       if (ALLOW.has(rel)) continue;
-      const text = readFileSync(full, 'utf8');
+      const text = readFileSync(real, 'utf8');
       text.split('\n').forEach((line, i) => {
         if (/primer/i.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 160)}`);
       });
