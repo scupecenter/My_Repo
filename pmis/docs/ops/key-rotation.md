@@ -1,30 +1,58 @@
-# Key rotation
+# Key rotation and secret sealing
 
-The installer generates four keys into `/etc/sham/sham.env`. This page says when and how to replace each one.
-Never print a key, paste it into a ticket or put it in a log: every command below reads it from a variable. After
-any rotation, run `sudo bash tools/install/check-secrets.sh` to confirm the file permissions still hold.
+Every secret the admin enters in Settings — storage S3 keys, the backup destination key, the
+payment-gateway secret, integration credentials, TOTP seeds — is **sealed**: AES-256-GCM with a
+fresh random nonce per secret and an additional-authenticated-data (AAD) string naming its
+setting (for example `payment:gateway`, `backup:s3`). The sealed text is all that is stored in
+the database; the API never returns a secret, only `has_secret: true/false`. Wiping a secret in
+Settings deletes the sealed text. A sealed value copied into another setting does not open,
+because the AAD differs.
 
-| Key | Used for | Rotation documented in |
+## The master keys (server environment, never in the database)
+
+The installer writes `/etc/sham/sham.env` (mode 0600, owned by the service user):
+
+| Key | Seals / signs | Loss consequence |
 |---|---|---|
-| `PMIS_CONTEXT_KEY` | signs the context of every database transaction | [RUNBOOK section 9](../../infra/RUNBOOK.md) (zero-downtime, the database verifies old keys until they expire) |
-| `FILE_ENC_KEY` | encrypts the uploaded documents | [RUNBOOK](../../infra/RUNBOOK.md): `FILE_ENC_KEY_ID` and `FILE_ENC_OLD_KEYS` keep old files readable |
-| `LOG_HMAC_KEY` | masks identifiers in the security log | below |
-| `TOTP_ENC_KEY` | encrypts the two-factor secrets | not rotatable: a new key cannot read the old ciphertexts, so every enrolled user would have to enrol again |
+| `FILE_ENC_KEY` (+ `FILE_ENC_KEY_ID`) | Uploaded files at rest and settings secrets sealed with it | **Permanent**: every file and sealed secret encrypted with it is unreadable forever. There is no recovery path and no back door. Restore only works with the same key. |
+| `TOTP_ENC_KEY` | Two-factor seeds and settings secrets sealed with it (payment, storage, backup, integrations) | **Permanent for those secrets**: users re-enrol 2FA, and every sealed settings secret must be re-entered in Settings. The data itself is intact. |
+| `PMIS_CONTEXT_KEY` | Database session/context signing | Sessions and signed contexts stop verifying; users sign in again. Keep the old key listed until its contexts expire. |
+| `LOG_HMAC_KEY` | Pseudonymising identifiers in logs | Historical log pseudonyms can no longer be correlated. No data loss. |
 
-## LOG_HMAC_KEY
+**Keep a copy of `/etc/sham/sham.env` outside the server** — in the customer's password manager
+or sealed envelope, never in the same backup as the database. A database backup without the
+keys restores a system whose files and sealed secrets cannot be opened. A key without a backup
+opens nothing. Both halves are needed, stored apart.
 
-The API hashes the identifier typed in the sign-in box with this key before writing it to the security log, so the
-log groups repeated attempts without keeping the typed text. Rotating the key changes the masked values: attempts
-logged before the rotation no longer group with attempts logged after it. Nothing breaks, and no data is lost.
+## Rotating
 
-Rotate it when somebody who could read `sham.env` leaves, or at once if the file may have leaked.
+- `FILE_ENC_KEY`: add the new key as `FILE_ENC_KEY` with a new `FILE_ENC_KEY_ID`, and list the
+  old key in `FILE_ENC_OLD_KEYS` (`id:base64key`, comma-separated). New writes use the new key;
+  old files keep opening. Remove an old key only after every file written under it has been
+  re-encrypted or has aged out — removing it early makes those files unreadable.
+- `TOTP_ENC_KEY`: not rotatable in place. Plan a window: set the new key, restart, every user
+  re-enrols 2FA, and every sealed settings secret (payment, storage, backup destination,
+  integrations) is re-entered and re-tested in Settings. Until re-entered, those features fail
+  their connection test and stay off — they never fall back to plaintext.
+- `PMIS_CONTEXT_KEY`: set the new key, keep the old one accepted until outstanding contexts
+  expire, then remove it. Users may need to sign in again.
+- `LOG_HMAC_KEY`: replace and restart. New pseudonyms differ from old ones by design.
 
-1. Put the new key in `sham.env` (the sed replaces the line without showing it):
+## License and backup keys are different
 
-       NEW=$(openssl rand -hex 32)
-       sudo sed -i "s/^LOG_HMAC_KEY=.*/LOG_HMAC_KEY=$NEW/" /etc/sham/sham.env
-       unset NEW
+- The **signed-license vendor public key** is entered in Settings → Data → Activation (or read
+  from the installer's trusted-key file). It is public: losing it loses nothing, re-paste it.
+  The vendor **private** key never enters this system; its loss is the vendor's problem, and a
+  new key pair means customers paste the new public key.
+- **Backup encryption keys** (age/recipient keys on the backup page) decrypt backups. Losing
+  the private half makes every backup encrypted to it unrestorable, even though the backup
+  files are intact. Store it with the master keys, apart from the backups themselves.
 
-2. Restart the API: `sudo systemctl restart sham-api`.
-3. Check: sign in with a wrong password once, then open Logs. The new entry shows a masked identifier; entries from
-   before the rotation keep their old masked values.
+## Checklist after any rotation
+
+1. Restart the API and confirm health.
+2. Open Settings → Data → Backup and run the connection test for storage and the backup
+   destination; run a backup now and a restore drill from the newest file.
+3. Test the payment gateway and one integration connection.
+4. Confirm a user can sign in with 2FA (or has re-enrolled).
+5. Update the off-server copy of `sham.env`; destroy the old copy.

@@ -103,6 +103,20 @@ export class SalesReadinessService {
     throw e;
   }
 
+
+  /** The vendor public key entered in Settings (license.vendor_key, activation) wins over the server file. */
+  private async vendorKeyPem(): Promise<string | null> {
+    try {
+      const j = (await this.call(Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`)) as {
+        value?: { enabled?: unknown; public_key_pem?: unknown };
+      };
+      if (j.value?.enabled === true && typeof j.value.public_key_pem === "string" && j.value.public_key_pem) {
+        return j.value.public_key_pem;
+      }
+    } catch { /* the server file remains the fallback */ }
+    return loadVendorPublicKey();
+  }
+
   /** GET /sales-readiness/status */
   async status() {
     await this.access.requireAdmin("admin.settings", "view");
@@ -444,7 +458,7 @@ export class SalesReadinessService {
   async protection() {
     await this.access.requireAdmin("admin.settings", "view");
     const j = (await this.call(Prisma.sql`SELECT protection_status_json() AS j`)) as Record<string, unknown>;
-    const pem = loadVendorPublicKey();
+    const pem = await this.vendorKeyPem();
     let vendorKeyFingerprint: string | null;
     try {
       vendorKeyFingerprint = pem ? publicKeyFingerprint(pem) : null;
@@ -473,7 +487,7 @@ export class SalesReadinessService {
     try {
       verified = verifySignedLicense(
         b.document,
-        loadVendorPublicKey(),
+        await this.vendorKeyPem(),
         trust.settings?.trusted_key_fingerprint ?? "",
       );
     } catch (e) {
@@ -501,3 +515,4 @@ export class SalesReadinessService {
     );
   }
 }
+

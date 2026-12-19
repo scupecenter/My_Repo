@@ -1,0 +1,68 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ApiError } from './client';
+
+/** Activation settings: payment gateway, signed-license vendor key, added languages. */
+export type PaymentSettings = {
+  enabled: boolean; provider: 'stripe' | 'paypal' | 'generic'; base_url: string; client_id: string;
+  has_secret: boolean; currency: string; test_path: string; checkout_path: string; version: number;
+};
+export type PaymentSave = Omit<PaymentSettings, 'has_secret'> & { secret?: string; clear_secret?: boolean; reason: string };
+export const usePaymentSettings = () =>
+  useQuery({ queryKey: ['activation-payment'], retry: false, queryFn: () => api.get<PaymentSettings>('/settings/payment') });
+export const useSavePayment = () => {
+  const qc = useQueryClient();
+  return useMutation<PaymentSettings, ApiError, PaymentSave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/payment', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
+export const useTestPayment = () => useMutation<{ ok: boolean; detail: string }, ApiError, Omit<PaymentSave, 'enabled' | 'reason' | 'version'>>({
+  mutationFn: (body) => api.post('/settings/payment/test', { body }),
+});
+export const useCheckout = () => useMutation<{ id: string | null; url: string }, ApiError,
+  { amount_minor: number; description: string; success_url: string; cancel_url: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/checkout', { body }),
+});
+
+export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };
+export const useLicenseKey = () =>
+  useQuery({ queryKey: ['activation-license-key'], retry: false, queryFn: () => api.get<LicenseKeySettings>('/settings/license-key') });
+export const useSaveLicenseKey = () => {
+  const qc = useQueryClient();
+  return useMutation<LicenseKeySettings, ApiError, { enabled: boolean; public_key_pem: string; clear_key?: boolean; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/license-key', { body, version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-license-key'] }),
+  });
+};
+export const useTestLicenseKey = () => useMutation<{ ok: boolean; detail: string; fingerprint?: string }, ApiError, { public_key_pem: string }>({
+  mutationFn: (body) => api.post('/settings/license-key/test', { body }),
+});
+
+export type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number };
+export const useLanguages = () =>
+  useQuery({ queryKey: ['activation-languages'], retry: false,
+    queryFn: () => api.get<{ items: LanguagePackInfo[]; version: number }>('/settings/languages') });
+export const useTestLanguage = () => useMutation<{ ok: boolean; detail: string; keys: number }, ApiError, { pack: unknown }>({
+  mutationFn: (body) => api.post('/settings/languages/test', { body }),
+});
+export const useSaveLanguage = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { pack: unknown; enabled: boolean; reason: string }>({
+    mutationFn: (body) => api.post('/settings/languages', { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};
+export const useSetLanguageEnabled = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { code: string; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, enabled, reason }) => api.put(`/settings/languages/${code}/enabled`, { body: { enabled, reason } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};
+export const useWipeLanguage = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { code: string; reason: string }>({
+    mutationFn: ({ code, reason }) => api.del(`/settings/languages/${code}`, { body: { reason } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-languages'] }),
+  });
+};
