@@ -944,7 +944,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/integration/templates/:id', 'POST /settings/integration/templates/:id/archive', 'PUT /settings/integration/inbound-sources/:id/link',
       'GET /integration/links', 'GET /integration/runs', 'POST /integration/links/:id/run-now',
       'GET /integration/journal', 'GET /integration/dead-letter', 'POST /integration/deliveries/:id/requeue',
-      'POST /integration/deliveries/:id/discard', 'POST /integration/links/:id/pause', 'POST /integration/links/:id/silence',
+      'POST /integration/deliveries/:id/discard', 'POST /integration/outbox/:id/requeue', 'POST /integration/links/:id/pause', 'POST /integration/links/:id/silence',
       'GET /integration/links/:id/policies', 'PUT /integration/links/:id/policies', 'GET /integration/reconciliation',
       'GET /integration/graph', 'GET /integration/ownership', 'PUT /integration/ownership',
       'GET /integration/conflicts', 'POST /integration/conflicts/:id/resolve', 'GET /integration/health',

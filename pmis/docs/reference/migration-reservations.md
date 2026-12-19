@@ -376,3 +376,5 @@ historical exceptions so the gate can run on any tree.
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
 | 12316 | erp_item_mirror | #3336 (ERP item-master mirror, off by default; admin enters base URL and secret in Settings > External integrations and enables it; renumbered from 12312, which stays trust_core in #1536) |
+| 12318 | integration_value_maps_read | #3784 (ERP linkage Mapping reads; row added with 9995 in the same carrier) |
+| 9995 | integration_outbox_reliability | #3784 (plan 14 / decision 430: dedupe_key, attempts, last_error, dead-letter and audited requeue for the 9572 outbox; sorts after 9572-9581/9780 and before the 9998 definer-door patch) |

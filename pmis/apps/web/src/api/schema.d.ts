@@ -37159,7 +37159,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The value maps of a link (whole set and version)
+         * @description 0.15.12318. `admin.integrations` view. Answers rows in sort order plus version, the link row_version the whole-set save takes as If-Match.
+         */
+        get: operations["getIntegrationValueMaps"];
         /**
          * Replace the value maps of a link (whole set)
          * @description 0.15.9570. `admin.integrations` edit, reason, If-Match on the link row_version, audited `integration_value_maps_saved`.
@@ -37454,6 +37458,26 @@ export interface paths {
          * @description 0.15.9922. `admin.integrations` edit, reason, audited `integration_delivery_discarded`. The row is closed (status `discarded`) without another attempt.
          */
         post: operations["integrationDiscard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integration/outbox/{id}/requeue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requeue a dead outbox row (0.15.9995)
+         * @description 0.15.9995. `admin.integrations` edit, reason, audited `integration_outbox_requeued`. The parked decision is retried; there is no discard for an outbox row.
+         */
+        post: operations["integrationOutboxRequeue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -135965,6 +135989,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getIntegrationValueMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     putIntegrationValueMaps: {
         parameters: {
             query?: never;
@@ -136411,6 +136457,41 @@ export interface operations {
         };
     };
     integrationDiscard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not dead. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    integrationOutboxRequeue: {
         parameters: {
             query?: never;
             header?: never;
