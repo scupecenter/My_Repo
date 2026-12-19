@@ -15536,7 +15536,7 @@ export interface paths {
         put?: never;
         /**
          * Give expense money out of an allocation (reason, audited)
-         * @description Migration 12323. Only a user holding an active FINANCIAL_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
+         * @description Migration 12323. Only a user holding an active FIN_ADVISOR assignment may give money out, at the `pmo_hub_disburse` door — admins without the assignment are refused too. Money is given in the allocation currency (`currency_mismatch`), never past the allocation cap (`exceeds_allocation`) nor past the money received against the funding source (`exceeds_source_balance`); a closed allocation or source gives no more (`closed`, `source_closed`), and a missing FX rate refuses the giving (`missing_rate`). `advance_ref` and `invoice_ref` optionally tie the giving to an advance and an invoice register entity. Audited as `pmo_hub_disbursement_given`.
          */
         post: operations["disbursePmoHubAllocation"];
         delete?: never;
@@ -15554,7 +15554,7 @@ export interface paths {
         };
         /**
          * The Financial Advisor position and who holds it (12323)
-         * @description Migration 12323. Every signed-in user may read it. The FINANCIAL_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
+         * @description Migration 12323. Every signed-in user may read it. The FIN_ADVISOR role (null when absent), whether the caller is the advisor, whether the caller may assign it (`can_assign`), and the current and future assignments.
          */
         get: operations["getPmoHubAdvisor"];
         /**
@@ -53512,7 +53512,7 @@ export interface components {
             rates_missing: boolean;
         };
         PmoHubReport: {
-            /** @description Migration 12323. The caller holds an active FINANCIAL_ADVISOR assignment. */
+            /** @description Migration 12323. The caller holds an active FIN_ADVISOR assignment. */
             is_advisor: boolean;
             /** @description Migration 12323. Only the Financial Advisor gives money out. */
             can_disburse: boolean;
@@ -53539,7 +53539,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                code: "FINANCIAL_ADVISOR";
+                code: "FIN_ADVISOR";
                 name_en: string;
                 name_ar: string;
                 is_active: boolean;
@@ -53567,7 +53567,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /** @enum {string} */
-            role_code: "FINANCIAL_ADVISOR";
+            role_code: "FIN_ADVISOR";
             advisors: components["schemas"]["PmoHubAdvisor"];
         };
         ContractorPerformanceThresholds: {
