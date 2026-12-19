@@ -64,6 +64,7 @@ migrations are documented exceptions below, not renames.
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
+| 9625 | external_integrations_jira_sync | #3908 |
 | 9626 | outbound_test_whatsapp_template | #2819 |
 | 9627 | custom_channel_dispatch | #2819 |
 | 9628 | benefits_realization | #3864 (keeper) |

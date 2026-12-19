@@ -27,7 +27,9 @@ export const JOB_REGISTRY_CODES = [
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation']);
+// jira_sync is NOT seeded-off (9625): its loop does nothing while the Jira integration itself
+// is off, so the integration toggle is the one activation decision; the gate fails open for it.
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'approval_escalation']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
