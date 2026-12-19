@@ -131,6 +131,11 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     expect(badClose.status).toBe(403);
     const closed = await pmo.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
     expect(closed.body.status).toBe('closed_pmo');
+    // the plan engineer (not the planner/requester) is notified centrally on completion/close
+    const engNotices = (await db.query(
+      `SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND kind = 'pmo_request' AND body = $2`,
+      [engineer.user.id, vehicle.id])).rows[0].n as number;
+    expect(engNotices).toBeGreaterThanOrEqual(1);
     // replay closes nothing twice and duplicates nothing
     expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).not.toBe(200);
     expect((await pmo.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' })).status).not.toBe(200);

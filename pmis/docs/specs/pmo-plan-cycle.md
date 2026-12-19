@@ -29,7 +29,8 @@ and request counts), and its share of 22.
    without duplicating anything.
 5. **One vocabulary, notifications, audit.** Statuses `at_pmo`, `in_preparation`, `ready_to_issue`,
    `approved`, `issued`, `done`, `closed`, `rejected` (reason mandatory); a central notification on
-   every transition; `pmo_request_events` plus `audit_log`.
+   every transition (the plan engineer is notified on completion, PMO close, rejection and
+   escalation, not only the requester); `pmo_request_events` plus `audit_log`.
 6. **Closing reflects and the plan continues.** Closing marks the plan row at once; when every
    request of the plan is closed the cycle completes (`cycle_completed_at`) and the next day's plan
    header opens, with a notification to the plan entry holders.

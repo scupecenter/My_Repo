@@ -668,6 +668,15 @@ BEGIN
     RETURNING * INTO esc;
     PERFORM public.pmo_cycle_event(p_id, prev, req.state, 'escalated to Issue: ' || btrim(p_reason));
     PERFORM public.pmo_cycle_notify(req.requester_id, 'pmo_request', 'PMO assignment escalated to an Issue', req.id::text, req.region_id);
+  -- the plan engineer is notified through the same central unit on completion, PMO close,
+  -- rejection and escalation (not only the requester/planner); issue already notifies them.
+  PERFORM public.pmo_cycle_notify(t.e, 'pmo_request', 'PMO request ' || req.kind || ': ' || req.state, req.id::text, req.region_id)
+  FROM (SELECT DISTINCT x AS e FROM (
+          SELECT unnest(coalesce((SELECT engineer_user_ids FROM public.daily_plan_row_needs WHERE id = req.need_id), '{}')) AS x
+          UNION SELECT req.engineer_user_id) s
+        WHERE x IS NOT NULL AND x IS DISTINCT FROM req.requester_id) t
+  JOIN public.users u ON u.id = t.e AND u.status = 'active' AND u.deleted_at IS NULL
+  WHERE true;
     RETURN jsonb_build_object('id', req.id, 'kind', req.kind, 'status', req.state, 'project_id', req.project_id,
                               'specialist_role', req.executor_position, 'register_record_id', req.register_record_id,
                               'issue_record_id', esc.issue_record_id, 'issue_entity_id', esc.issue_entity_id,
@@ -678,6 +687,15 @@ BEGIN
 
   PERFORM public.pmo_cycle_event(p_id, prev, req.state, p_reason);
   PERFORM public.pmo_cycle_notify(req.requester_id, 'pmo_request', 'PMO request ' || req.kind || ': ' || req.state, req.id::text, req.region_id);
+  -- the plan engineer is notified through the same central unit on completion, PMO close,
+  -- rejection and escalation (not only the requester/planner); issue already notifies them.
+  PERFORM public.pmo_cycle_notify(t.e, 'pmo_request', 'PMO request ' || req.kind || ': ' || req.state, req.id::text, req.region_id)
+  FROM (SELECT DISTINCT x AS e FROM (
+          SELECT unnest(coalesce((SELECT engineer_user_ids FROM public.daily_plan_row_needs WHERE id = req.need_id), '{}')) AS x
+          UNION SELECT req.engineer_user_id) s
+        WHERE x IS NOT NULL AND x IS DISTINCT FROM req.requester_id) t
+  JOIN public.users u ON u.id = t.e AND u.status = 'active' AND u.deleted_at IS NULL
+  WHERE p_action IN ('complete', 'close', 'reject');
   PERFORM public.pmo_cycle_reflect(req);
   RETURN jsonb_build_object('id', req.id, 'kind', req.kind, 'status', req.state, 'project_id', req.project_id,
                             'specialist_role', req.executor_position, 'register_record_id', req.register_record_id);
