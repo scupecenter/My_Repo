@@ -237,6 +237,22 @@ export class ExternalIntegrationsService {
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
+    if (b.enabled && kind === 'erp') {
+      let base: URL | null = null;
+      try { base = new URL(String(b.config.base_url)); } catch { base = null; }
+      if (!base || base.protocol !== 'https:' || base.username || base.password) {
+        throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' }]);
+      }
+      if (b.clear_secret) {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret cannot be cleared while this integration is enabled. Disable it first.' }]);
+      }
+      if (!b.secret) {
+        const existing = await this.setting('erp');
+        if (!existing.secret) {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+        }
+      }
+    }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
@@ -426,6 +442,9 @@ export class ExternalIntegrationsService {
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
     const cfg = await this.setting(system);
+    if (!cfg.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. Enable it in Settings to push.' });
+    }
     if (cfg.config.direction === 'inbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
     }

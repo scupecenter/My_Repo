@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpConflictPolicy, erpDirection, erpItemsUrl, erpPushPath, erpPushPayload, erpPushUrl, parseErpItems } from '../src/erp-sync/erp-sync.providers';
+import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpConflictPolicy, erpDirection, erpItemsUrl, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
@@ -102,6 +102,21 @@ describe('erp sync', () => {
     expect(mig).toContain("v_policy = 'local_wins'");
     expect(mig).toContain('This integration is inbound only.');
     expect(mig).toContain('this link is outbound only');
+  });
+
+  it('deactivation stops sync for real: no run while off or unconfigured, test stays separate', () => {
+    expect(erpRunAllowed(true, 'https://erp.acme.example', 'tok')).toBe(true);
+    expect(erpRunAllowed(false, 'https://erp.acme.example', 'tok')).toBe(false);
+    expect(erpRunAllowed(true, null, 'tok')).toBe(false);
+    expect(erpRunAllowed(true, 'https://erp.acme.example', null)).toBe(false);
+    const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+    expect(svc).toContain('erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret)');
+    expect(svc).toContain('ERP integration is off');
+    const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
+    expect(ext).toContain('This integration is off. Enable it in Settings to push.');
+    expect(ext).toContain('A secret is required to enable this integration.');
+    expect(ext).toContain('The secret cannot be cleared while this integration is enabled.');
+    expect(ext).toContain('An https base URL without embedded credentials is required to enable this integration.');
   });
 
   it('a manual run needs a reason', () => {

@@ -6,7 +6,7 @@ import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpItemsUrl, erpPushPayload, erpPushUrl, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
+import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
 import { erpRunSchema } from "./erp-sync.schema";
 
 const TICK_MS = 60_000;
@@ -184,8 +184,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
     };
     const run = await this.runs.start("erp_sync");
-    if (!cfg?.baseUrl || !cfg.secret) {
-      await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", { ...out });
+    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret)) {
+      await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
     let snapshot: ErpItem[] = [];

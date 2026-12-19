@@ -201,7 +201,7 @@ function ErpActivity() {
           onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
           onError: () => toast(t('extint.erp_test_fail')),
         })}>{t('extint.erp_test')}</button>
-        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
+        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
       </div>
       {run.data && (
         <p className="mt-2 text-sm" role="status">

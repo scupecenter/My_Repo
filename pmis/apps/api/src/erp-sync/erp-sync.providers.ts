@@ -39,6 +39,16 @@ export function erpPushPath(v: unknown): string {
   return typeof v === "string" && /^\/[A-Za-z0-9/_-]{0,200}$/.test(v.trim()) ? v.trim() : "/sync";
 }
 
+/**
+ * Whether one sync run may touch the ERP at all. Deactivation stops sync for real: a manual run
+ * while the integration is off fails closed exactly like the scheduled tick, and a missing base
+ * URL or secret never runs. The connection test is separate and stays available while off, so an
+ * admin can prove the entered values before enabling.
+ */
+export function erpRunAllowed(enabled: boolean, baseUrl: string | null, secret: string | null): boolean {
+  return enabled && Boolean(baseUrl) && Boolean(secret);
+}
+
 export function erpAllowsInbound(d: ErpDirection): boolean {
   return d !== "outbound";
 }
