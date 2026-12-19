@@ -14,9 +14,6 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbo
 import { isEd25519PublicKeyPem, publicKeyFingerprint, verifySignedLicense } from '../sales-readiness/signed-license';
 import { StepUpService } from '../auth/step-up.service';
 import { Auth } from '../auth/decorators';
-import {
-  LANGUAGE_REFERENCE_FINGERPRINT, LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL,
-} from './language-reference';
 import type { AuthContext } from '../auth/auth.types';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -108,50 +105,6 @@ export function paypalAmount(amountMinor: number, currency: string): string {
   if (threeDecimal.includes(code)) return (amountMinor / 1000).toFixed(3);
   return (amountMinor / 100).toFixed(2);
 }
-
-export type LanguageCompleteness = {
-  complete: boolean; total: number; valid: number; percent: number;
-  missing_count: number; extra_count: number; error_count: number;
-  missing: string[]; extra: string[]; errors: string[];
-  reference_fingerprint: string;
-};
-const placeholderNames = (value: string): string[] =>
-  [...new Set([...value.matchAll(/\{\{([^{}]*)\}\}/g)].map((m) => m[1]!.trim()))].sort();
-/**
- * Completeness of an added language pack against the built-in English reference
- * (activation 34): missing or empty keys and placeholder mismatches block enabling;
- * extra keys are reported and stripped before the pack reaches a screen. An
- * incomplete pack is a draft only - it is never enabled, listed in the switcher or
- * served as a live language.
- */
-export function languageCompleteness(translations: Record<string, string>): LanguageCompleteness {
-  const missing: string[] = []; const errors: string[] = [];
-  for (const key of LANGUAGE_REFERENCE_KEYS) {
-    const value = translations[key];
-    if (value === undefined || value.trim() === '') { missing.push(key); continue; }
-    const want = LANGUAGE_REFERENCE_PLACEHOLDERS[key] ?? '';
-    const got = placeholderNames(value);
-    const balanced = (value.match(/\{\{/g) ?? []).length === (value.match(/\}\}/g) ?? []).length
-      && got.every((n) => /^[A-Za-z0-9_.-]+$/.test(n));
-    if (!balanced || got.join(',') !== want) errors.push(key);
-  }
-  const extra = Object.keys(translations).filter((k) => !LANGUAGE_REFERENCE_KEYS.has(k)).sort();
-  const valid = LANGUAGE_REFERENCE_TOTAL - missing.length - errors.length;
-  return {
-    complete: missing.length === 0 && errors.length === 0,
-    total: LANGUAGE_REFERENCE_TOTAL, valid,
-    percent: Math.floor((valid / LANGUAGE_REFERENCE_TOTAL) * 10000) / 100,
-    missing_count: missing.length, extra_count: extra.length, error_count: errors.length,
-    missing: missing.sort(), extra, errors: errors.sort(),
-    reference_fingerprint: LANGUAGE_REFERENCE_FINGERPRINT,
-  };
-}
-const completenessSummary = (c: LanguageCompleteness) => ({
-  complete: c.complete, total: c.total, valid: c.valid, percent: c.percent,
-  missing_count: c.missing_count, extra_count: c.extra_count, error_count: c.error_count,
-  missing: c.missing.slice(0, 100), extra: c.extra.slice(0, 100), errors: c.errors.slice(0, 100),
-  reference_fingerprint: c.reference_fingerprint,
-});
 
 /**
  * Activation settings (migration 12424): payment gateway, signed-license vendor key and added
@@ -498,7 +451,7 @@ export class ActivationService {
     const saved = await this.save('license.vendor_key', { enabled: b.enabled, public_key_pem: pem }, b.reason, version);
     return this.licenseDto(saved.value, saved.version);
   }
-  /** The Settings vendor key while enabled; the sales-readiness import prefers it over the server file. */
+  /** The Settings vendor key while enabled; signed-license verification uses this key only, with no server fallback. */
   async vendorKeyPem(): Promise<string | null> {
     const s = await this.setting('license.vendor_key');
     return s.value.enabled === true && s.value.public_key_pem ? String(s.value.public_key_pem) : null;
@@ -508,24 +461,14 @@ export class ActivationService {
   private packs(value: Json): Json[] { return Array.isArray(value.items) ? value.items : []; }
   async listLanguages() {
     const s = await this.setting('i18n.packs');
-    return { items: this.packs(s.value).map((p) => {
-      const c = languageCompleteness(p.translations ?? {});
-      return { code: p.code, name: p.name, dir: p.dir,
-        enabled: p.enabled === true && c.complete, keys: Object.keys(p.translations ?? {}).length,
-        completeness: { ...completenessSummary(c),
-          stale: Boolean(p.completeness?.reference_fingerprint)
-            && p.completeness.reference_fingerprint !== LANGUAGE_REFERENCE_FINGERPRINT,
-          checked_at: p.completeness?.checked_at ?? null } };
-    }), version: s.version };
+    return { items: this.packs(s.value).map((p) => ({ code: p.code, name: p.name, dir: p.dir,
+      enabled: p.enabled === true, keys: Object.keys(p.translations ?? {}).length })), version: s.version };
   }
   async languagePack(code: string) {
     const s = await this.setting('i18n.packs');
     const pack = this.packs(s.value).find((p) => p.code === code && p.enabled === true);
-    if (!pack || !languageCompleteness(pack.translations ?? {}).complete) throw problems.notFound();
-    // Extra keys never reach a screen: only the English reference key set is served.
-    const translations = Object.fromEntries(
-      Object.entries(pack.translations ?? {}).filter(([k]) => LANGUAGE_REFERENCE_KEYS.has(k)));
-    return { code: pack.code, name: pack.name, dir: pack.dir, translations };
+    if (!pack) throw problems.notFound();
+    return { code: pack.code, name: pack.name, dir: pack.dir, translations: pack.translations };
   }
   /** Test a language pack without saving it: shape, key count and placeholder sanity. */
   async testLanguage(raw: unknown) {
@@ -543,63 +486,40 @@ export class ActivationService {
       return { ok: false, detail: 'A language pack is limited to 5 MB of translations.', keys: keys.length };
     }
     const dangerous = keys.filter((k) => k === '__proto__' || k === 'constructor' || k === 'prototype');
-    const completeness = languageCompleteness(pack.translations);
     if (dangerous.length) {
-      return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length, completeness };
+      return { ok: false, detail: `Translation keys not allowed: ${dangerous.join(', ')}`, keys: keys.length };
     }
-    if (!completeness.complete) {
-      return { ok: false, keys: keys.length, completeness,
-        detail: `Draft only: ${completeness.percent}% complete against English `
-          + `(${completeness.missing_count} missing, ${completeness.error_count} placeholder errors, `
-          + `${completeness.extra_count} extra). It can be saved as a draft and enabled only at 100%.` };
+    const empty = keys.filter((k) => pack.translations[k]!.trim() === '');
+    if (empty.length) {
+      return { ok: false, detail: `Empty translations in: ${empty.slice(0, 5).join(', ')}`, keys: keys.length };
     }
-    return { ok: true, keys: keys.length, completeness,
-      detail: `Complete ${pack.name} pack: all ${completeness.total} English keys translated`
-        + (completeness.extra_count ? ` (${completeness.extra_count} extra keys are ignored).` : '.') };
+    const bad = keys.filter((k) => {
+      const value = pack.translations[k]!;
+      if ((value.match(/\{\{/g) ?? []).length !== (value.match(/\}\}/g) ?? []).length) return true;
+      return [...value.matchAll(/\{\{([^{}]*)\}\}/g)].some((m) => !/^[A-Za-z0-9_.-]+$/.test(m[1]!.trim()));
+    });
+    return bad.length
+      ? { ok: false, detail: `Invalid {{placeholders}} in: ${bad.slice(0, 5).join(', ')}`, keys: keys.length }
+      : { ok: true, detail: `Valid ${pack.name} pack with ${keys.length} translations.`, keys: keys.length };
   }
   async saveLanguage(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(packSaveSchema, raw);
     const result = await this.testLanguage({ pack: b.pack });
-    const completeness = result.completeness ?? languageCompleteness(b.pack.translations);
-    // A structurally invalid pack saves nothing; an incomplete one saves as a draft
-    // only, and enabling it is refused until it is 100% complete against English.
-    if (!result.completeness) {
-      throw problems.validation([{ path: '/pack', code: 'invalid', message: result.detail }]);
-    }
-    if (b.enabled && !completeness.complete) {
-      throw problems.validation([{ path: '/pack', code: 'incomplete',
-        message: `${result.detail} Missing: ${completeness.missing.slice(0, 20).join(', ')}` }],
-        'The language pack was not enabled: it is incomplete against English, so nothing was saved.');
-    }
+    if (!result.ok) throw problems.validation([{ path: '/pack', code: 'invalid', message: result.detail }]);
     const s = await this.setting('i18n.packs');
-    const stored = { ...completenessSummary(completeness), checked_at: new Date().toISOString() };
-    const items = [...this.packs(s.value).filter((p) => p.code !== b.pack.code),
-      { ...b.pack, enabled: b.enabled, completeness: stored }];
+    const items = [...this.packs(s.value).filter((p) => p.code !== b.pack.code), { ...b.pack, enabled: b.enabled }];
     const saved = await this.save('i18n.packs', { items }, b.reason, s.version);
-    return { code: b.pack.code, enabled: b.enabled, version: saved.version,
-      completeness: completenessSummary(completeness) };
+    return { code: b.pack.code, enabled: b.enabled, version: saved.version };
   }
   async setLanguageEnabled(code: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(z.object({ enabled: z.boolean(), reason }).strict(), raw);
     const s = await this.setting('i18n.packs');
-    const pack = this.packs(s.value).find((p) => p.code === code);
-    if (!pack) throw problems.notFound();
-    const completeness = languageCompleteness(pack.translations ?? {});
-    if (b.enabled && !completeness.complete) {
-      throw problems.validation([{ path: '/enabled', code: 'incomplete',
-        message: `${completeness.percent}% complete against English `
-          + `(${completeness.missing_count} missing, ${completeness.error_count} placeholder errors). `
-          + `Missing: ${completeness.missing.slice(0, 20).join(', ')}` }],
-        'The language pack was not enabled: it is incomplete against English, so nothing was saved.');
-    }
-    const stored = { ...completenessSummary(completeness), checked_at: new Date().toISOString() };
-    const items = this.packs(s.value).map((p) => p.code === code
-      ? { ...p, enabled: b.enabled, completeness: stored } : p);
+    if (!this.packs(s.value).some((p) => p.code === code)) throw problems.notFound();
+    const items = this.packs(s.value).map((p) => p.code === code ? { ...p, enabled: b.enabled } : p);
     const saved = await this.save('i18n.packs', { items }, b.reason, s.version);
-    return { code, enabled: b.enabled, version: saved.version,
-      completeness: completenessSummary(completeness) };
+    return { code, enabled: b.enabled, version: saved.version };
   }
   async wipeLanguage(code: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');

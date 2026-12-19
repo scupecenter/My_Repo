@@ -56,9 +56,10 @@ master sealing key itself (`TOTP_ENC_KEY`) is the separate server procedure belo
 
 - The **signed-license vendor public key** is entered in Settings → Data → Activation — paste
   the PEM or upload the `.pem` file, test it, compare its fingerprint with the vendor's, then
-  save and enable it (step-up, reason, audited). The Settings key wins over the installer's
-  trusted-key file and the `SHAM_VENDOR_PUBLIC_KEY_*` environment; those are fallbacks only,
-  never a silent override, and the release placeholder is refused. It is public: losing it
+  save and enable it (step-up, reason, audited). The Settings key is the only key
+  signed-license verification uses: no server environment or server file supplies it, the
+  release placeholder is refused, and disabling or wiping it in Settings stops verification
+  (fail closed; existing use keeps working). It is public: losing it
   loses nothing, re-paste it. The vendor **private** key never enters this system; its loss is
   the vendor's problem, and a new key pair means customers paste the new public key. Replacing,
   disabling or wiping the key under an existing signed license needs an explicit confirm in

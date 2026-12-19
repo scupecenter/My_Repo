@@ -5,11 +5,11 @@ import { join } from "node:path";
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
- * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9967): the Settings vendor key first (license.vendor_key, activation 12424), then
- * SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
- * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
- * reaches an installation. While the placeholder key is in place every import is refused (fail
+ * verified offline against the vendor public key entered and enabled in Settings
+ * (license.vendor_key, activation 12424) — no server environment or server file supplies it,
+ * so disabling or wiping the key in Settings stops verification. The private key stays offline
+ * with the vendor and never reaches an installation. While no Settings key is enabled every
+ * import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
  */
@@ -139,7 +139,7 @@ export function verifySignedLicense(
   if (!publicKeyPem)
     throw new SignedLicenseError(
       "no_vendor_key",
-      "No vendor public key is installed yet (the release placeholder is still in place), so a signed license cannot be verified. Existing use keeps working.",
+      "No vendor public key is entered and enabled in Settings yet, so a signed license cannot be verified. Enter and enable it in Settings > Data > Activation first. Existing use keeps working.",
     );
   let keyFingerprint: string;
   try {

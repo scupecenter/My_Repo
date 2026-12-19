@@ -449,6 +449,10 @@ describe("sales readiness (PMO bundle J-5)", () => {
     // Text key refused while require_signed_license is on, in service and database.
     expect(svc).toContain("A text key alone does not activate");
     expect(svc).toContain("verifyLicense(");
+    // Settings is the only vendor-key source: no environment/file fallback, so
+    // disabling or wiping the key in Settings actually stops verification.
+    expect(svc).not.toContain("loadVendorPublicKey");
+    expect(svc).not.toContain("SHAM_VENDOR_PUBLIC_KEY");
     expect(svc).toContain("license_expiry_job_set(");
     expect(ctl).toContain(`@Post("license/verify")`);
     expect(ctl).toContain(`@Put("license/expiry-job")`);

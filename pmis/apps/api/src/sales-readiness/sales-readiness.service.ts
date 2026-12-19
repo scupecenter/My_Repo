@@ -8,7 +8,6 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException } from "../common/problem";
 import {
   integrityManifestStatus,
-  loadVendorPublicKey,
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
@@ -106,7 +105,10 @@ export class SalesReadinessService {
   }
 
 
-  /** The vendor public key entered in Settings (license.vendor_key, activation) wins over the server file. */
+  /** The vendor public key entered and enabled in Settings (license.vendor_key,
+   * activation) is the only key signed-license verification uses. Disabling or
+   * wiping it in Settings stops verification (fail closed; existing use keeps
+   * working), with no server-environment or server-file fallback. */
   private async vendorKeyPem(): Promise<string | null> {
     try {
       const j = (await this.call(Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`)) as {
@@ -115,8 +117,8 @@ export class SalesReadinessService {
       if (j.value?.enabled === true && typeof j.value.public_key_pem === "string" && j.value.public_key_pem) {
         return j.value.public_key_pem;
       }
-    } catch { /* the server file remains the fallback */ }
-    return loadVendorPublicKey();
+    } catch { /* no readable Settings key: fail closed below */ }
+    return null;
   }
 
   /** GET /sales-readiness/status */
