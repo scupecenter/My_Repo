@@ -4,9 +4,11 @@
 -- One unified recipient list (email/push kinds) is read/written over the
 -- 4251 storage; delivery gains enabled + format, an audited delete of the
 -- delivery settings, a per-recipient results log (masked, no secret, no
--- report body), and a permission-scoped push-candidate search. The push
--- secret stays sealed in the central notifications settings: nothing here
--- reads server environment or stores a secret. Additive. SAFE TO REPEAT.
+-- report body), and a permission-scoped push-candidate search. The SMTP and
+-- push secrets stay sealed in the central notifications settings (12225):
+-- nothing here reads server environment or stores a secret, and a delivery
+-- is reported sent only when that sealed channel is switched on and
+-- complete (export_delivery_transport_ready). Additive. SAFE TO REPEAT.
 
 ALTER TABLE public.export_schedule_deliveries
   ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true,
@@ -238,12 +240,45 @@ BEGIN
     'channel', p_channel, 'status', p_status, 'reason_code', p_reason);
 END $$;
 
+-- Sealed-transport readiness for one delivery channel: true only when the
+-- central Settings row (12225) is switched on and complete, with its secret
+-- sealed where the channel needs one. A boolean only: no config value and
+-- no secret ever leaves this door, and server-environment values are never
+-- read, so an environment-only setup is not ready. The API additionally
+-- requires the central runtime itself to be effective, which is what makes
+-- an unseal failure or a cleared secret fail closed.
+CREATE OR REPLACE FUNCTION public.export_delivery_transport_ready(p_channel text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.notification_transport_settings;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO t FROM public.notification_transport_settings WHERE channel = p_channel;
+  IF NOT FOUND OR NOT t.enabled THEN RETURN false; END IF;
+  IF p_channel = 'smtp' THEN
+    RETURN coalesce(t.config ->> 'host', '') <> ''
+      AND CASE WHEN jsonb_typeof(t.config -> 'port') = 'number'
+            THEN (t.config ->> 'port')::integer BETWEEN 1 AND 65535 ELSE false END
+      AND coalesce(t.config ->> 'tls', '') IN ('starttls', 'tls', 'none')
+      AND coalesce(t.config ->> 'from', '') <> ''
+      AND (coalesce(t.config ->> 'username', '') = '' OR t.secret_enc IS NOT NULL);
+  END IF;
+  IF p_channel = 'vapid' THEN
+    RETURN coalesce(t.config ->> 'public_key', '') <> ''
+      AND coalesce(t.config ->> 'subject', '') <> ''
+      AND t.secret_enc IS NOT NULL;
+  END IF;
+  RETURN false;
+END $$;
+
 -- The push leg reports its real state instead of failing silently (4251 wrote
--- the in-app notice and returned nothing): 'sent' when the recipient holds a
--- push subscription the central worker can reach, 'no_subscription' when the
--- in-app notice stands but no browser is subscribed, 'inactive' when no notice
--- is written. The push secret stays sealed in the central settings; nothing
--- here reads it or any server environment.
+-- the in-app notice and returned nothing): 'sent' only when the sealed VAPID
+-- channel is switched on and complete and the recipient holds a push
+-- subscription the central worker can reach, 'push_not_activated' when that
+-- sealed channel is off or incomplete (a subscription alone is never sent),
+-- 'no_subscription' when the in-app notice stands but no browser is
+-- subscribed, 'inactive' when no notice is written. The push secret stays
+-- sealed in the central settings; nothing here reads it or any server
+-- environment.
 DROP FUNCTION IF EXISTS public.export_delivery_notify(uuid, text, text, text);
 CREATE FUNCTION public.export_delivery_notify(p_user_id uuid, p_title text, p_body text, p_link text) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -258,6 +293,9 @@ BEGIN
   END IF;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
   VALUES (p_user_id, 'in_app', 'export_ready', left(p_title, 200), left(p_body, 2000), left(p_link, 500), 'exports');
+  IF NOT public.export_delivery_transport_ready('vapid') THEN
+    RETURN 'push_not_activated';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.push_subscriptions WHERE user_id = p_user_id) THEN
     RETURN 'sent';
   END IF;
@@ -287,7 +325,8 @@ BEGIN
       'export_schedule_delivery_log_json(uuid,text,text,int,int)',
       'export_schedule_delivery_candidates(uuid,text)', 'export_schedule_deliveries_json()',
       'export_schedule_delivery_log_finish(uuid,uuid,text,text,text,text,text,text,text)',
-      'export_delivery_notify(uuid,text,text,text)'] LOOP
+      'export_delivery_notify(uuid,text,text,text)',
+      'export_delivery_transport_ready(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -301,7 +340,8 @@ BEGIN
       export_schedule_delivery_log_json(uuid, text, text, int, int),
       export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json(),
       export_schedule_delivery_log_finish(uuid, uuid, text, text, text, text, text, text, text),
-      export_delivery_notify(uuid, text, text, text) TO pmis_app;
+      export_delivery_notify(uuid, text, text, text),
+      export_delivery_transport_ready(text) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION
@@ -312,7 +352,8 @@ BEGIN
       export_schedule_delivery_log_json(uuid, text, text, int, int),
       export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json(),
       export_schedule_delivery_log_finish(uuid, uuid, text, text, text, text, text, text, text),
-      export_delivery_notify(uuid, text, text, text) TO sham_app;
+      export_delivery_notify(uuid, text, text, text),
+      export_delivery_transport_ready(text) TO sham_app;
   END IF;
 END $$;
 

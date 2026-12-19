@@ -19,6 +19,7 @@ import { csvCell } from '../dashboard/dashboard.service';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { storeExcelSurfaceWorkbookStream } from '../excel/excel-gateway';
 import { MailService } from '../mail/mail.service';
+import { PushService } from '../push/push.service';
 import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
@@ -216,6 +217,7 @@ export class MasterExportService extends ExportJobService {
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
     private readonly mail: MailService,
+    private readonly push: PushService,
     private readonly pack: WeeklyPackService,
     private readonly pdf: PdfService,
   ) {
@@ -583,9 +585,31 @@ export class MasterExportService extends ExportJobService {
       const ar = ok ? `التصدير المجدول "${nm}" جاهز (${rows} صفًا). افتح التصدير لتنزيله: {{app_url}}/templates?tab=exports` : `فشل التصدير المجدول "${nm}": ${error ?? 'خطأ غير معروف'}. افتح التصدير للاطلاع عليه: {{app_url}}/templates?tab=exports`;
       const subject = ok ? `Sham EPM: export ready, ${nm}` : `Sham EPM: export failed, ${nm}`;
       const text = `${en}\n\n${ar}`;
+      // Sealed transport only (12225 store, central runtime activation): a delivery-list
+      // recipient is sent to only when the channel is switched on and complete in the
+      // sealed Settings AND the central runtime itself is effective (an unseal failure
+      // or a cleared secret makes it disabled). Server-environment values alone never
+      // suffice: with the sealed row off or incomplete the sealed check is false, and
+      // queue acceptance or a push subscription alone is never reported as sent.
+      const sealedReady = async (channel: 'smtp' | 'vapid'): Promise<boolean> => {
+        try {
+          const r = await this.db.tx.$queryRaw<{ ready: boolean }[]>(
+            Prisma.sql`SELECT export_delivery_transport_ready(${channel}::text) AS ready`);
+          return r[0]?.ready === true;
+        } catch { return false; }
+      };
+      const mailReady = ((notify.emails?.length ?? 0) + (notify.user_ids?.length ?? 0)) === 0
+        || (await sealedReady('smtp') && (await this.mail.healthWord().catch(() => 'disabled' as const)) !== 'disabled');
+      const pushReady = notify.push !== true
+        || (await sealedReady('vapid')
+          && (await Promise.resolve().then(() => this.push.config_()).catch(() => ({ enabled: false }))).enabled === true);
       if (notify.mail !== false) await this.mail.sendToUser(auth.user.id, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}` });
       for (const email of notify.emails ?? []) {
         const tag = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 12);
+        if (!mailReady) {
+          outcomes.push({ channel: 'email', kind: 'email', value: email, status: 'failed', reason: 'mail_not_activated' });
+          continue;
+        }
         try {
           const queued = await this.mail.sendToAddress(email, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
           outcomes.push({ channel: 'email', kind: 'email', value: email, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
@@ -595,7 +619,9 @@ export class MasterExportService extends ExportJobService {
       }
       for (const userId of notify.user_ids ?? []) {
         const tag = createHash('sha256').update(userId).digest('hex').slice(0, 12);
-        try {
+        if (!mailReady) {
+          outcomes.push({ channel: 'email', kind: 'push', value: userId, status: 'failed', reason: 'mail_not_activated' });
+        } else try {
           const queued = await this.mail.sendToUser(userId, { kind: 'export_ready', subject, text, dedupKey: `export_ready:${id}:${tag}` });
           outcomes.push({ channel: 'email', kind: 'push', value: userId, status: queued ? 'sent' : 'skipped', reason: queued ? null : 'mail_not_queued' });
         } catch {
@@ -608,9 +634,13 @@ export class MasterExportService extends ExportJobService {
               ${ok ? `The scheduled export "${nm}" is ready (${rows} rows). Open Exports to download it.` : `The scheduled export "${nm}" failed.`}::text,
               '/templates?tab=exports'::text) AS s`);
             const state = r[0]?.s;
-            outcomes.push(state === 'sent'
-              ? { channel: 'push', kind: 'push', value: userId, status: 'sent', reason: null }
-              : { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: state === 'no_subscription' ? 'no_subscription' : 'push_not_activated' });
+            // The in-app notice stands either way; the push outcome is sent only when the
+            // sealed VAPID channel is effective and the recipient holds a subscription.
+            outcomes.push(!pushReady
+              ? { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_not_activated' }
+              : state === 'sent'
+                ? { channel: 'push', kind: 'push', value: userId, status: 'sent', reason: null }
+                : { channel: 'push', kind: 'push', value: userId, status: 'failed', reason: state === 'no_subscription' ? 'no_subscription' : 'push_not_activated' });
           } catch {
             outcomes.push({ channel: 'push', kind: 'push', value: userId, status: 'failed', reason: 'push_failed' });
           }

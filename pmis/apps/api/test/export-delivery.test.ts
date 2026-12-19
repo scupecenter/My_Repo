@@ -96,11 +96,25 @@ describe('export schedule delivery', () => {
     const log = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
     expect(log.status).toBe(200);
     expect(log.body.items.some((r: { trigger: string }) => r.trigger === 'test')).toBe(true);
-    // The queued test row is finished in place with the real outcome: one row, sent, none left queued.
+    // The queued test row is finished in place with the real outcome: one row, none left
+    // queued, and never a silent success. This app has no sealed SMTP switched on (the
+    // transport rows start off and server-environment values never activate delivery),
+    // so the row is a recorded failure and nothing was queued for the recipient; only a
+    // complete, switched-on sealed SMTP row may report sent.
+    const smtpRow = (await db.query(
+      `SELECT enabled FROM notification_transport_settings WHERE channel = 'smtp'`)).rows[0] as { enabled: boolean } | undefined;
     expect(log.body.items).toHaveLength(1);
-    expect(log.body.items[0].status).toBe('sent');
     expect(log.body.items[0].channel).toBe('email');
     expect(log.body.items[0].finished_at).toBeTruthy();
+    if (smtpRow?.enabled) {
+      expect(log.body.items[0].status).toBe('sent');
+    } else {
+      expect(log.body.items[0].status).toBe('failed');
+      expect(log.body.items[0].reason_code).toBe('mail_not_activated');
+      const queued = await db.query(
+        `SELECT count(*)::int AS n FROM mail_outbox WHERE to_address = 'ops@example.com' AND kind = 'export_ready'`);
+      expect(queued.rows[0].n).toBe(0);
+    }
     expect(JSON.stringify(log.body)).not.toContain('ops@example.com');
     const stranger = await actor(app, db, { level: 'entry', regions: [5] });
     const foreignLog = await stranger.api.call('get', `/exports/schedules/${id}/delivery/log`);
@@ -112,6 +126,51 @@ describe('export schedule delivery', () => {
     expect(after.body.recipients).toEqual([]);
     const logAfter = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
     expect(logAfter.body.items.length).toBeGreaterThan(0);
+  });
+
+  it('sealed transport: a push subscription alone is never sent while VAPID is not activated', async () => {
+    const owner = await actor(app, db, { level: 'entry', regions: [5] });
+    const saved = await owner.api.call('put', '/exports/schedules', { name: 'ACT-46 push sealed', cadence: 'daily', spec: {} });
+    const id = (saved.body.items as { id: string; name: string }[]).find((x) => x.name === 'ACT-46 push sealed')!.id;
+    // A real subscription row for the recipient: existence alone must not read as sent.
+    await db.query(
+      `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)`,
+      [owner.user.id, `https://push.example.test/act46-${owner.user.id}`, 'BPublicKeyForTestingOnly1234567890', 'authsecret12345']);
+    const set = await owner.api.call('put', `/exports/schedules/${id}/delivery`, {
+      recipients: [{ kind: 'push', user_id: owner.user.id }], enabled: true, format: 'csv', push: true,
+    });
+    expect(set.status).toBe(200);
+    const tested = await owner.api.call('post', `/exports/schedules/${id}/delivery/test-send`, {});
+    expect(tested.status).toBe(202);
+    let status = '';
+    for (let i = 0; i < 100 && status !== 'done' && status !== 'failed'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      status = (await db.query('SELECT status FROM document_export_jobs WHERE id = $1', [tested.body.job_id])).rows[0].status;
+    }
+    expect(status).toBe('done');
+    const log = await owner.api.call('get', `/exports/schedules/${id}/delivery/log`);
+    expect(log.status).toBe(200);
+    const pushRow = (log.body.items as { channel: string; status: string; reason_code: string | null }[])
+      .find((r) => r.channel === 'push');
+    expect(pushRow).toBeDefined();
+    const vapidRow = (await db.query(
+      `SELECT enabled FROM notification_transport_settings WHERE channel = 'vapid'`)).rows[0] as { enabled: boolean } | undefined;
+    if (vapidRow?.enabled) {
+      expect(pushRow!.status).toBe('sent');
+    } else {
+      // Fail closed and recorded per recipient: no silent success, no environment fallback.
+      expect(pushRow!.status).toBe('failed');
+      expect(pushRow!.reason_code).toBe('push_not_activated');
+    }
+    // The e-mail leg of the same recipient is likewise never sent while SMTP is off.
+    const mailRow = (log.body.items as { channel: string; status: string; reason_code: string | null }[])
+      .find((r) => r.channel === 'email');
+    const smtpRow = (await db.query(
+      `SELECT enabled FROM notification_transport_settings WHERE channel = 'smtp'`)).rows[0] as { enabled: boolean } | undefined;
+    if (!smtpRow?.enabled) {
+      expect(mailRow?.status).toBe('failed');
+      expect(mailRow?.reason_code).toBe('mail_not_activated');
+    }
   });
 });
 
