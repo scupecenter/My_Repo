@@ -26,6 +26,14 @@ as `app.project_ids` for RLS/definer readers.
 | Attachments (slot list, upload context, file list, download) | `DocumentsService.recordCtx` (`view`), `recordOwner` can-upload (`edit`), `registerScopeSql` (per-module `view` region AND project) |
 | Notifications (list, unread count, change doors) | `NotificationsService.visible` — `notifications.project_id` filled at insert by trigger `notifications_project_scope` (task site / register-record site), backfilled in 12312; NULL = personal/global |
 | Linked totals (procurement invoiced total) | invoices visibility with `(invoices,'view')` regions AND projects |
+| Duplicate check + duplicate warnings (count, sites) | `duplicateCheck` / `attachDuplicateWarnings` — per-register `(module,'view')` project clause; an excluded project's duplicate contributes nothing |
+| Pasted site search found/not-found | register project scope ANDed into the found scope; an excluded project's site is "not found" |
+| NCR report (quality totals/rows) | `ncrReport` — `visibility(quality regions, quality projects)` |
+| Linked issue/risk titles, related-records panel | own-register project clause / per-row module project filter, anchor included; counts exclude the excluded project |
+| Snag photo download | quality regions AND quality project scope of the snag's site |
+| Documents search (register-slot file names) | register-slot reach per register module (region AND project), not the sites grant alone |
+| Master export register-owned values | per-register region AND project scope; excluded project's value stays empty |
+| Notification with a project but no module | not personal: hidden except System Admin; NULL project_id alone is personal/global |
 
 A record with no site, or a site with no project, is global and stays visible, exactly as
 in `visibility()`. Refusals on an excluded project are 404, never a revealing 403.

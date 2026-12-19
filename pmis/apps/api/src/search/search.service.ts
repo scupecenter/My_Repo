@@ -198,7 +198,7 @@ export class SearchService {
             ELSE '...' || left(dt.text_norm, 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status IN ('done', 'ocr') AND sl.register_key IS NULL ${contentReach} AND dt.text_norm % ${norm}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) % ${norm} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach()}
         ORDER BY greatest(similarity(search_document_text(f.original_name), ${norm}), coalesce(similarity(dt.text_norm, ${norm}), 0)) DESC, f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {
@@ -242,6 +242,14 @@ export class SearchService {
     const projs = await this.access.projects(module, 'view');
     if (projs === null) return Prisma.empty;
     return Prisma.sql`AND (${Prisma.raw(alias)}.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${Prisma.raw(alias)}.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+  }
+
+  /** Register-slot files in documents search pass their register's own door (12312): a file
+   * name of an excluded project's register record never appears through the sites grant. */
+  private async registerSlotReach(): Promise<Prisma.Sql> {
+    const clauses = await this.registerReach(null, 'sl');
+    if (clauses === null) return Prisma.sql`AND sl.register_key IS NULL`;
+    return Prisma.sql`AND (sl.register_key IS NULL OR (${Prisma.join(clauses, ' OR ')}))`;
   }
 
   /** The OR-clauses that say which register records the caller may read (module right, region and project, per register), or null when none; `alias` is the table alias. */
@@ -333,7 +341,7 @@ export class SearchService {
             ELSE '...' || substr(dt.text_norm, greatest(1, strpos(dt.text_norm, ${norm}) - 40), 120) || '...' END AS snippet
         FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id JOIN sites s ON s.id = sl.site_id
         LEFT JOIN document_texts dt ON ${contentOk} AND dt.file_id = f.id AND dt.status = 'done' AND sl.register_key IS NULL ${contentReach} AND dt.text_norm LIKE ${pattern}
-        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')}
+        WHERE f.is_current AND s.is_active AND (search_document_text(f.original_name) LIKE ${pattern} OR dt.file_id IS NOT NULL) ${reach} ${await this.siteProjectReach('sites')} ${await this.registerSlotReach()}
         ORDER BY f.original_name LIMIT ${limit}`);
     }
     if (type === 'meetings') {

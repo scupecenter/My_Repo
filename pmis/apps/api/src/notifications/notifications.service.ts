@@ -148,7 +148,11 @@ export class NotificationsService {
    */
   private async visible(me: string): Promise<Prisma.Sql> {
     const mods = await this.db.tx.$queryRaw<{ m: string }[]>(Prisma.sql`SELECT DISTINCT n.module_key AS m FROM notifications n WHERE n.user_id = ${me}::uuid AND n.module_key IS NOT NULL`);
-    const parts: Prisma.Sql[] = [Prisma.sql`n.module_key IS NULL`];
+    // NULL project_id alone is personal/global (12312): a notice carrying a project but
+    // no module is not personal and stays hidden from everyone but the System Admin,
+    // whose project filter is unrestricted for every module below.
+    const admin = await this.access.isSystemAdmin();
+    const parts: Prisma.Sql[] = [admin ? Prisma.sql`n.module_key IS NULL` : Prisma.sql`(n.module_key IS NULL AND n.project_id IS NULL)`];
     for (const { m } of mods) {
       const regs = await this.access.regions(m, 'view');
       if (regs !== null && regs.length === 0) continue;

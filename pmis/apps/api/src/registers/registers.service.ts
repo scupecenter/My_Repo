@@ -517,11 +517,17 @@ export class RegistersService {
    * alike; a record with no site or a site with no project is global and stays visible.
    * projs = null is System Admin only; [] excludes every project-scoped record.
    */
+  /** Project clause for a register-record alias (12312): global records stay visible, an excluded project is absent. */
+  private projectReach(alias: string, projs: string[] | null): Prisma.Sql {
+    if (projs === null) return Prisma.sql`true`;
+    const a = Prisma.raw(alias);
+    return Prisma.sql`(${a}.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${a}.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+  }
+
   private visibility(regs: number[] | null, projs: string[] | null = null): Prisma.Sql {
     const region = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     if (projs === null) return region;
-    const project = Prisma.sql`(r.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = r.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
-    return Prisma.sql`(${region} AND ${project})`;
+    return Prisma.sql`(${region} AND ${this.projectReach('r', projs)})`;
   }
 
   /**
@@ -599,7 +605,11 @@ export class RegistersService {
       ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs, projs)}`))[0];
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
-    const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
+    // Found/not-found answers under the register's project scope too (12312): a pasted
+    // site of an excluded project is "not found" here, never confirmed to exist.
+    const pastedScope = projs === null ? siteScope(regs, await this.access.regions('sites', 'view'))
+      : Prisma.sql`${siteScope(regs, await this.access.regions('sites', 'view'))} AND (s.project_id IS NULL OR s.project_id = ANY(${projs}::uuid[]))`;
+    const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, pastedScope) : undefined;
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -870,12 +880,20 @@ export class RegistersService {
       }
     }
     if (!checks.length) return;
-    const rows = await this.db.tx.$queryRaw<{ entity: string; field: string; n: number }[]>(Prisma.sql`
-      SELECT c.entity::text AS entity, c.field, count(DISTINCT x.entity_id)::int AS n
-      FROM unnest(${checks.map((c) => c.entity)}::uuid[], ${checks.map((c) => c.register)}::text[], ${checks.map((c) => c.field)}::text[], ${checks.map((c) => c.value)}::text[]) AS c(entity, register, field, value)
-      JOIN register_records x ON x.register_key = c.register AND x.is_current AND x.state <> 'voided' AND x.entity_id <> c.entity
-        AND lower(btrim(x.data ->> c.field)) = c.value AND app_region_read(x.is_global, x.region_id)
-      GROUP BY c.entity, c.field`);
+    // Duplicate counts pass the same project door as the list (12312), per register:
+    // a duplicate held only in an excluded project contributes nothing to the count.
+    const rows: { entity: string; field: string; n: number }[] = [];
+    for (const register of [...new Set(checks.map((c) => c.register))]) {
+      const mine = checks.filter((c) => c.register === register);
+      const def = await this.definition(register).catch(() => null);
+      const projs = def ? await this.access.projects(def.module_key, 'view') : [];
+      rows.push(...await this.db.tx.$queryRaw<{ entity: string; field: string; n: number }[]>(Prisma.sql`
+        SELECT c.entity::text AS entity, c.field, count(DISTINCT x.entity_id)::int AS n
+        FROM unnest(${mine.map((c) => c.entity)}::uuid[], ${mine.map((c) => c.field)}::text[], ${mine.map((c) => c.value)}::text[]) AS c(entity, field, value)
+        JOIN register_records x ON x.register_key = ${register} AND x.is_current AND x.state <> 'voided' AND x.entity_id <> c.entity
+          AND lower(btrim(x.data ->> c.field)) = c.value AND app_region_read(x.is_global, x.region_id) AND ${this.projectReach('x', projs)}
+        GROUP BY c.entity, c.field`));
+    }
     for (const r of rows) {
       const d = out.find((x) => x.entity_id === r.entity);
       if (!d) continue;
@@ -898,7 +916,9 @@ export class RegistersService {
     const fields = (await this.warnedFields([key])).get(key);
     const field = oneParam(q, 'field');
     if (!fields || !field || !fields.includes(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'This register and field are not checked for duplicate numbers.' }]);
-    await this.access.requireRegions(key, 'view');
+    const def = await this.definition(key);
+    await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
     const value = normaliseNumber(oneParam(q, 'value'));
     const entity = oneParam(q, 'entity_id');
     if (entity && !uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
@@ -908,6 +928,7 @@ export class RegistersService {
       FROM register_records x LEFT JOIN sites s ON s.id = x.site_id
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
         AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
+        AND ${this.projectReach('x', projs)}
       ORDER BY x.entity_id LIMIT 50`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
@@ -953,6 +974,9 @@ export class RegistersService {
       d.warnings = warnings;
     }
     await this.attachDuplicateWarnings(out);
+    // Linked issue/risk titles pass their own register project door (12312), not region alone.
+    const issueProjs = ids.issues.size ? await this.access.projects('issues', 'view') : null;
+    const riskProjs = ids.risks.size ? await this.access.projects('risks', 'view') : null;
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),
       sites: ids.sites.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...ids.sites]}::uuid[])`) : [],
@@ -968,9 +992,9 @@ export class RegistersService {
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
       issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
-        SELECT i.id::text AS id, i.title FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, coalesce(r.data ->> 'pending_issue', '?') AS title FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.issues]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
+        SELECT i.id::text AS id, i.title FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, coalesce(r.data ->> 'pending_issue', '?') AS title FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND ${this.projectReach('r', issueProjs)} AND r.entity_id = ANY(${[...ids.issues]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
       risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
-        SELECT i.id::text AS id, i.risk_code FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.data ->> 'risk_id' AS risk_code FROM register_records r WHERE r.register_key = 'risks' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.risks]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
+        SELECT i.id::text AS id, i.risk_code FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.data ->> 'risk_id' AS risk_code FROM register_records r WHERE r.register_key = 'risks' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND ${this.projectReach('r', riskProjs)} AND r.entity_id = ANY(${[...ids.risks]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();
@@ -1368,6 +1392,7 @@ export class RegistersService {
   async ncrReport(auth: AuthContext): Promise<Record<string, unknown>> {
     const regions = await this.access.regions('quality', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the NCR report.');
+    const projs = await this.access.projects('quality', 'view');
     void auth;
     const rows = await this.db.tx.$queryRaw<NcrReportRow[]>(Prisma.sql`
       SELECT coalesce(r.data ->> 'record_code', '') AS code,
@@ -1380,7 +1405,7 @@ export class RegistersService {
       LEFT JOIN sites s ON s.id = r.site_id
       LEFT JOIN external_parties ep ON ep.id = r.external_party_id
       WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
-        AND r.state <> 'voided' AND app_region_read(r.is_global, r.region_id)`);
+        AND r.state <> 'voided' AND ${this.visibility(regions, projs)}`);
     const capa = await this.qualityCapa();
     const report = ncrEscalationReport(rows, new Date().toISOString().slice(0, 10), capa);
     return { ...report, settings: capa, caller_scope: { regions: regions ?? 'all' } };
@@ -1468,10 +1493,12 @@ export class RegistersService {
     }
     // the sites the caller may link: those of the regions of the register's module (the same rule as the multi-site field)
     const regs = await this.access.regions('meetings', 'view');
+    const projs = await this.access.projects('meetings', 'view');
     for (const t of tokens(str('linked_sites'), /[,;\s]+/)) {
       const s2 = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`
         SELECT id::text AS id, site_code FROM sites WHERE upper(site_code) = upper(${t})
-          ${regs === null ? Prisma.empty : Prisma.sql`AND region_id = ANY(${regs}::int[])`} LIMIT 1`);
+          ${regs === null ? Prisma.empty : Prisma.sql`AND region_id = ANY(${regs}::int[])`}
+          ${projs === null ? Prisma.empty : Prisma.sql`AND (project_id IS NULL OR project_id = ANY(${projs}::uuid[]))`} LIMIT 1`);
       if (s2[0]) sites.push({ text: t, site_id: s2[0].id, site_code: s2[0].site_code });
       else unmatched.sites.push(t);
     }

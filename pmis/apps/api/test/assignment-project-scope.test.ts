@@ -303,6 +303,25 @@ describe("gap repair: app.project_ids stamp, write doors, notification fill, inv
     }
   });
 
+  it("read/total/attachment/link/export side doors pass the project door too (exact-head audit)", () => {
+    const registers = read("../src/registers/registers.service.ts");
+    expect(registers).toContain("this.projectReach('x', projs)"); // duplicate check + warnings
+    expect(registers).toContain("this.visibility(regions, projs)"); // NCR report
+    expect(registers).toContain("pastedScope"); // pasted found/not-found
+    expect(registers).toContain("this.projectReach('r', issueProjs)"); // linked titles
+    const documents = read("../src/documents/documents.service.ts");
+    expect(documents).toContain("this.access.projects('quality', 'view')"); // snag photo
+    const search = read("../src/search/search.service.ts");
+    expect(search).toContain("registerSlotReach"); // register-slot file names
+    const notifications = read("../src/notifications/notifications.service.ts");
+    expect(notifications).toContain("n.module_key IS NULL AND n.project_id IS NULL"); // NULL = personal only
+    const master = read("../src/exports/master-export.service.ts");
+    expect(master).toContain("projsOf.set(m.register_key, await this.access.projects(m.module_key, 'view'))");
+    const related = read("../src/relations/entity-related.service.ts");
+    expect(related).toContain("visibleRows"); // related panel + counts
+    expect(related).toContain("The anchor itself passes the project door");
+  });
+
   it("inventory: every active central register has a row (a missing row is a declared gap)", async () => {
     const doc = read("../../../docs/reference/central-register-project-scope-inventory.md");
     const defs = await db.query(`SELECT register_key FROM register_definitions WHERE is_active ORDER BY 1`);
