@@ -117,7 +117,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
-              <input className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+              <input className="input w-full" value={typeof config[f.key] === 'string' || typeof config[f.key] === 'number' ? String(config[f.key]) : ''} onChange={(e) => setField(f.key, e.target.value)} />
             )}
             {f.type === 'select' && (
               <select className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
@@ -195,7 +195,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       )}
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
+        // Blank fields are dropped (an empty string is not a valid enum/id) and the one
+        // numeric field is sent as a number, so the card alone can activate the kind.
+        const cleanConfig = Object.fromEntries(Object.entries(config)
+          .filter(([, v]) => v !== '')
+          .map(([k, v]) => [k, k === 'sync_interval_minutes' && typeof v === 'string' ? Number(v) : v]));
+        await save.mutateAsync({ kind: item.kind, enabled, config: cleanConfig, secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         setSecret(''); setSecretParts({});
         setClearSecret(false);

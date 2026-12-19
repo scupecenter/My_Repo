@@ -72,7 +72,7 @@ describe('calendar sync integration (12404)', () => {
     expect(JSON.stringify(saved.body)).not.toContain('invalid');
   });
 
-  it('a link to a local row that does not exist is 404; the list is empty otherwise', async () => {
+  it('a link to a local row that does not exist is 404; the list carries the recorded connection test', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
       { entity_type: 'task', local_id: UNKNOWN_ID, reason })).status).toBe(404);
@@ -81,7 +81,9 @@ describe('calendar sync integration (12404)', () => {
     const list = await api.call('get', '/settings/integrations/external/calendar/links');
     expect(list.status).toBe(200);
     expect(list.body.items).toEqual([]);
-    expect(list.body.events).toEqual([]);
+    // The before-activation test above recorded a connection_test sync-log row.
+    expect(list.body.events.length).toBeGreaterThan(0);
+    expect(list.body.events[0].event_type).toBe('connection_test');
   });
 
   it('push of an unknown link is 404; pull and busy times are 502 while the provider is unreachable', async () => {
