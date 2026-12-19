@@ -35,7 +35,7 @@
   carries `percentiles: [50, 80, 95]` and names them exactly; storing P85 needs a J-4 extension, nothing is
   interpolated. (2) The gate is System Admin or `reports.view` (same enum gap as R1-5: no `notify_contacts`-style
   intelligence action exists in `PermissionAction` yet).
-- **Visibility:** `all` is System Admin only (one shared estate snapshot row; a region-limited actor must neither read an admin-computed row nor overwrite it with a partial one); portfolio = J-1 member, project = `pmo_can_view_project`, site = region-visible. A project snapshot carries its portfolio's Monte Carlo only for a portfolio member.
+- **Visibility:** `all` is System Admin only (one shared estate snapshot row; a region-limited actor must neither read an admin-computed row nor overwrite it with a partial one); portfolio = J-1 member, project = `pmo_can_view_project`, site = region-visible. A project snapshot carries its portfolio's Monte Carlo only for a portfolio member: the gate applies at compute time and is re-checked for the reader in `report_intelligence_get`, so a snapshot stored by a member or an admin never leaks Monte Carlo to a project viewer who is not a portfolio member (it reads back `available:false`, reason `portfolio_membership_required`).
 - **API:** `POST /reports/intelligence/compute`, `GET /reports/intelligence/snapshot?scope_key=&ref_date=`,
   `GET /reports/intelligence/portfolio/:id`, `GET/PUT /reports/intelligence/settings`
   (`ReportIntelligenceService` / `ReportIntelligenceController`, registered in `app.module.ts`).

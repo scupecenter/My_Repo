@@ -659,7 +659,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.report_intelligence_get(p_scope_key text, p_ref_date date DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE actor uuid := public.app_actor(); r public.report_intelligence_snapshots;
+DECLARE actor uuid := public.app_actor(); r public.report_intelligence_snapshots; out jsonb; pid uuid;
 BEGIN
   IF actor IS NULL THEN PERFORM public.wf_err('action_forbidden'); END IF;
   IF p_scope_key IS NULL OR (p_scope_key <> 'all' AND p_scope_key !~ '^(portfolio|project|site):[0-9a-fA-F-]{36}$') THEN
@@ -672,7 +672,28 @@ BEGIN
   IF r.id IS NULL THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No stored snapshot for this scope. Compute it first.'));
   END IF;
-  RETURN public.report_intel_snapshot_json(r);
+  out := public.report_intel_snapshot_json(r);
+  -- The stored row is shared: a project snapshot computed by a portfolio
+  -- member (or an admin) carries that portfolio's Monte Carlo, so the
+  -- membership gate is re-checked for THIS reader, not only at compute
+  -- time. A project viewer who is not a portfolio member reads the
+  -- snapshot with Monte Carlo withheld, never the stored values.
+  IF r.scope_kind = 'project' AND NOT public.app_user_is_system_admin(actor)
+     AND coalesce((out -> 'monte_carlo' ->> 'available')::boolean, false) THEN
+    pid := NULL;
+    IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+      BEGIN
+        EXECUTE 'SELECT pp.portfolio_id FROM public.pmo_portfolio_projects pp WHERE pp.project_id = $1 LIMIT 1' INTO pid
+          USING (split_part(p_scope_key, ':', 2))::uuid;
+      EXCEPTION WHEN OTHERS THEN pid := NULL;
+      END;
+    END IF;
+    IF pid IS NULL OR NOT public.report_intel_can_view('portfolio:' || pid::text, actor) THEN
+      out := jsonb_set(out, '{monte_carlo}',
+        jsonb_build_object('available', false, 'reasons', jsonb_build_array('portfolio_membership_required')));
+    END IF;
+  END IF;
+  RETURN out;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.report_portfolio_intelligence_json(p_portfolio uuid, p_ref_date date DEFAULT NULL) RETURNS jsonb

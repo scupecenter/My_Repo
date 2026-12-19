@@ -200,6 +200,44 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
+  it('withholds stored project Monte Carlo from a non-portfolio-member reader', async () => {
+    await begin();
+    try {
+      const project = '22222222-2222-2222-2222-222222222222';
+      const portfolio = '33333333-3333-3333-3333-333333333333';
+      // The PMO tables/function are absent on this main-shaped database;
+      // stub them inside the transaction (rolled back with it) so the
+      // reader paths run exactly as they will once J-1 lands. The stored
+      // row simulates a snapshot computed by a portfolio member or admin.
+      await db.query(`CREATE TABLE IF NOT EXISTS pmo_portfolio_projects (portfolio_id uuid, project_id uuid)`);
+      await db.query(`CREATE TABLE IF NOT EXISTS pmo_portfolio_members (portfolio_id uuid, user_id uuid)`);
+      await db.query(
+        `CREATE OR REPLACE FUNCTION pmo_can_view_project(uuid, uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$`);
+      await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`,
+        [portfolio, project]);
+      await db.query(
+        `INSERT INTO report_intelligence_snapshots (scope_key, scope_kind, ref_date, health_band, monte_carlo, computed_by)
+         VALUES ($1, 'project', CURRENT_DATE, 'unknown', '{"available": true, "p80_cost": 123}'::jsonb, $2)`,
+        [`project:${project}`, adminId]);
+      // A project viewer who is not a portfolio member must not read the
+      // stored Monte Carlo through the shared snapshot row.
+      await beginAs(db, otherId);
+      const got = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`,
+        [`project:${project}`]);
+      expect((got.rows[0].j as { monte_carlo: { available: boolean; reasons: string[] } }).monte_carlo)
+        .toMatchObject({ available: false, reasons: ['portfolio_membership_required'] });
+      // A portfolio member reads the stored Monte Carlo back.
+      await db.query(`INSERT INTO pmo_portfolio_members (portfolio_id, user_id) VALUES ($1, $2)`,
+        [portfolio, otherId]);
+      const gotMember = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`,
+        [`project:${project}`]);
+      expect((gotMember.rows[0].j as { monte_carlo: { available: boolean; p80_cost: number } }).monte_carlo)
+        .toMatchObject({ available: true, p80_cost: 123 });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
   it('purges snapshots older than the retention', async () => {
     await begin();
     try {
