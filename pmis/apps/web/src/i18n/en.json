@@ -7836,6 +7836,19 @@
       "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
+    },
+    "siteHealth": {
+      "title": "Site health",
+      "hint": "One colour per site, worst first: the worst colour of the enabled site-health figures in Settings > RAG thresholds (late tasks, open snags, missing documents, SLA breaches).",
+      "filter_hint": "Show only {{band}} sites. Click again to clear.",
+      "unscored": "{{n}} not scored",
+      "unscored_hint": "Sites with no colour: every site-health figure is off in Settings > RAG thresholds, or nothing colours the site yet.",
+      "search": "Search site",
+      "empty": "No site matches.",
+      "col_site": "Site",
+      "col_health": "Health",
+      "none": "No colour",
+      "shown": "Showing {{n}} of {{total}}"
     }
   },
   "docs": {
