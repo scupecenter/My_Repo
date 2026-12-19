@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * K-3 (NAMES-ADDS-107): the product wording uses generic names only — no old
- * party name (GSDN, Al-Jeel, GECOL, HLC, or the transliterated الجيكول) in the
+ * party name (GSDN, Al-Jeel, GECOL, HLC, the transliterated الجيكول or الفايبر,
+ * or either Arabic company name) in the
  * words the user sees. Keys are code identifiers and are out of scope: only
  * VALUES are checked. Functional identifiers (register keys, scope values,
  * enums, error codes, paths, schema names) live in code, not in locale
  * values, so they never appear here.
  */
-const OLD = /gsdn|al-?jeel|gecol|hlc|الجيكول/i;
+const OLD = /gsdn|al-?jeel|gecol|hlc|الجيكول|الفايبر|الشركة العامة للكهرباء|شركة هاتف ليبيا|كهرباء الشركة العامة/i;
 
 function values(node: unknown, path: string, out: { path: string; value: string }[]): void {
   if (typeof node === 'string') { out.push({ path, value: node }); return; }
