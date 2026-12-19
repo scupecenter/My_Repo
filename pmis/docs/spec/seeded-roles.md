@@ -1,6 +1,6 @@
 # Seeded roles, teams and permission presets
 
-Migration 1221 (mirror `db/sql/1220_seed_role_presets.sql`). Seed rows only, in the existing tables `roles` and `groups`. Nothing in the permission or security logic changes.
+Migration 1221 (mirror `db/sql/1221_seed_role_presets.sql`, byte-identical). Seed rows in the existing tables `roles` and `groups`, plus the Financial Advisor holder door below. No existing profile, grant or assignment changes.
 
 ## Levels (presets through the existing `roles.default_profile_id`)
 - Level 1, data entry only: profile `data_entry`. All engineers and staff under the leads.
@@ -17,7 +17,7 @@ Project Manager (PM), CW Team Lead (CW_TL), TE Team Lead (TE_TL), Dispatcher (FL
 User groups with no members and no admin flag (an empty group grants nothing): TE Team, CW Team, RF & Design Team, Acquisition Team, Procurement Team.
 
 ## Safe for existing users
-No assignment is added, moved or removed, so no current right changes. The new role codes are not in `role_code_protected`: every role and team can be edited, deactivated or deleted in Settings (a role in use can only be deactivated, as before). No new table, so no data_reset classification, REVOKE or Settings where-used entry is needed; roles and groups are already classified.
+No assignment is added, moved or removed, so no current right changes. The new role codes are not in `role_code_protected`, except `FIN_ADVISOR`, whose code is locked because platform rules name it (PMO money routing and advisor-only disbursement); every other role and team can be edited, deactivated or deleted in Settings (a role in use can only be deactivated, as before). Dashboard tabs are set to the PMO set only where an admin has not already chosen tabs (`role_dashboard_access_set` audit row). No new table, so no data_reset classification, REVOKE or Settings where-used entry is needed; roles and groups are already classified.
 
 ## Financial Advisor is a PMO position (Ahmed 2026-12-19)
 `FIN_ADVISOR` belongs to the PMO: requests for project expense money
@@ -28,3 +28,11 @@ allocation to projects happens through the request. The position carries
 the PMO dashboard and the central money modules (`financial_advances`,
 `invoices`) as defaults, with least-privilege scope (no all-regions or
 all-modules default; an admin sets scope in Settings).
+
+`pmo_financial_advisor_ids()` is the one holder door: active users
+(`status = 'active'`, not deleted) with a currently valid `FIN_ADVISOR`
+assignment on an active role, each holder once. `pmo_assert_financial_advisor(actor)`
+refuses anyone else at database level; the disbursement door that calls it
+and the per-project scope check live in the money-request carrier, not here.
+Both functions are `SECURITY DEFINER`, revoked from PUBLIC, granted only to
+`pmis_definer`.
