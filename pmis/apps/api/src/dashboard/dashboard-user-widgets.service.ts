@@ -1,10 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { DoorService } from '../platform/db-door';
 import {
   cardNoteSchema,
   cardNotesImportSchema,
@@ -13,14 +13,14 @@ import {
   templateSaveSchema,
 } from "./dashboard-user-widgets.schema";
 
-export interface UserLayout {
+interface UserLayout {
   order: string[];
   hidden: string[];
   half: string[];
   sections: Record<string, string>;
   version: number;
 }
-export interface UserTemplate {
+interface UserTemplate {
   id: string;
   name: string;
   layouts: Record<string, { order: string[]; hidden: string[] }>;
@@ -34,22 +34,14 @@ export interface UserTemplate {
  * layout of Settings > Dashboard (F20, 0.15.24).
  */
 @Injectable()
-export class DashboardUserWidgetsService {
+export class DashboardUserWidgetsService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
-  ) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  ) {
+    super(db);
   }
+
 
   /** GET /me/dashboard-layout: the tabs the caller customised. */
   async layouts(auth: AuthContext) {

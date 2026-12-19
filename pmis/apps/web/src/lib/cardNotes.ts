@@ -6,7 +6,7 @@ import { loadPref } from './localPref';
  * The browser key below is the legacy store: it is only read, once, to move its notes to the server (idempotent import, the server copy wins).
  * The key is removed after the migration window (UX-13 phase 5).
  */
-export const CARD_NOTES_KEY = 'pmis.dash.card_notes';
+export const CARD_NOTES_KEY = 'sham.dash.card_notes';
 export const NOTE_MAX = 500;
 export interface CardNote { text: string; at: string }
 type Store = Record<string, Record<string, CardNote>>;
