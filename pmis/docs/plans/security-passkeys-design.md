@@ -44,3 +44,5 @@ Local password sign-in second step (same door as TOTP) is the only place a passk
 
 ## Plan
 1. This design (draft PR). 2. Verifier plus tests with vectors. 3. DB doors and migration. 4. API. 5. Web. 6. Full tests, coverage checklist, mark ready.
+
+Identity acceptance (2026-12-19): the relying-party name shown by the authenticator comes from the one display-name source — the manager-set product name (`ui.product_name`, read through `ui_product_name_public()`), falling back to the default display name derived from the single system identifier. The legacy hard-coded name is gone; `rpId` and origins still derive only from the configured workspace address.

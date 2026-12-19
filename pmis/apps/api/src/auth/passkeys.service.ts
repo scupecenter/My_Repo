@@ -12,6 +12,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 import {
   authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
 } from './webauthn';
@@ -69,13 +70,17 @@ export function parsePasskeyBaseUrl(value: unknown): string | null {
 }
 
 /** The relying party for one base URL, or null when there is none or it is not usable (not https, other than localhost). */
-export function passkeyRpConfig(baseUrl: string | null | undefined): RpConfig | null {
+export function passkeyRpConfig(baseUrl: string | null | undefined, rpName?: string | null): RpConfig | null {
   if (!baseUrl) return null;
   try {
     const u = new URL(baseUrl);
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
     if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
-    return { rpId: u.hostname, rpName: 'GSDN Workspace', origins: [u.origin] };
+    // The name the authenticator shows comes from the one display-name source: the
+    // manager-set product name (ui.product_name) when rp() reads it, else the default
+    // display name derived from the single system identifier. No legacy name remains.
+    const name = (rpName ?? '').trim().slice(0, 60) || DEFAULT_DISPLAY_NAME;
+    return { rpId: u.hostname, rpName: name, origins: [u.origin] };
   } catch { return null; }
 }
 
@@ -124,8 +129,12 @@ export class PasskeyService {
    * reading APP_BASE_URL from the environment only; this setting feeds the passkey relying party alone.
    */
   async rp(): Promise<RpConfig | null> {
-    const rows = await this.db.tx.$queryRaw<{ base_url: string | null }[]>(Prisma.sql`SELECT passkey_base_url() AS base_url`);
-    return passkeyRpConfig(resolvePasskeyBaseUrl(rows[0]?.base_url ?? null, this.config.appBaseUrl));
+    const rows = await this.db.tx.$queryRaw<{ base_url: string | null; product_name: string | null }[]>(
+      Prisma.sql`SELECT passkey_base_url() AS base_url, ui_product_name_public() ->> 'name' AS product_name`);
+    return passkeyRpConfig(
+      resolvePasskeyBaseUrl(rows[0]?.base_url ?? null, this.config.appBaseUrl),
+      rows[0]?.product_name ?? null,
+    );
   }
 
   private async need(): Promise<RpConfig> {

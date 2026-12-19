@@ -266,6 +266,10 @@ describe('the base URL as a setting (migration 9634)', () => {
     expect(passkeyRpConfig(null)).toBeNull();
     expect(passkeyRpConfig('http://sham.example.test')).toBeNull();
     expect(passkeyRpConfig('https://sham.example.test')).toMatchObject({ rpId: 'sham.example.test', origins: ['https://sham.example.test'] });
+    // The relying-party name comes from the display-name source, never a legacy hard-coded name.
+    expect(passkeyRpConfig('https://sham.example.test')?.rpName).toBe('Sham EPM');
+    expect(passkeyRpConfig('https://sham.example.test', 'Acme Telecom')?.rpName).toBe('Acme Telecom');
+    expect(passkeyRpConfig('https://sham.example.test', '  ')?.rpName).toBe('Sham EPM');
     expect(passkeyRpConfig('http://localhost:3000')).toMatchObject({ rpId: 'localhost' });
     expect(resolvePasskeyBaseUrl('https://stored.example.test', BASE)).toBe('https://stored.example.test');
     expect(resolvePasskeyBaseUrl(null, BASE)).toBe(BASE);

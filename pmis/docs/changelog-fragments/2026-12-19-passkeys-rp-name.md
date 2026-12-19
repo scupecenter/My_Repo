@@ -1,0 +1,1 @@
+- Passkeys identity acceptance (migration 9634 carrier): the relying-party name shown by the authenticator now comes from the display-name source (the manager-set product name in Settings > Identity, else the default display name); the legacy hard-coded name is removed. Passkeys stay off by default and activation-only from Settings > Security > Passkeys.
