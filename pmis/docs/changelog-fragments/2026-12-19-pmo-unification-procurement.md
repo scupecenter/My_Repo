@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, items 6): procurement one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage; no second register.
