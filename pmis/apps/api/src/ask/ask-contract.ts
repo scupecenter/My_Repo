@@ -91,7 +91,10 @@ export function askAuditContext(
  * master records (companies, warehouse items, people, contractors,
  * knowledge) belong to no project, so under a project scope they are
  * excluded fail-closed; the deterministic portfolio engines (KPI,
- * counts, checks, views) never run under a project scope at all.
+ * counts, checks, views) never run under a project scope at all. A
+ * `confirmed` generated query was produced without a project scope, so
+ * echoing it back under one is refused outright (422) instead of
+ * silently re-running a portfolio count inside a project.
  */
 export interface AskProjectScopedRecord { kind: string; id: string }
 
@@ -104,6 +107,23 @@ export const ASK_PROJECT_RECORD_SOURCES: Record<string, string> = {
   tasks: 'task', task: 'task',
   snags: 'snag',
 };
+
+/**
+ * The confirmed-query refusal: a generated query is only ever offered
+ * for a portfolio (unscoped) question, so `confirmed` together with a
+ * project scope is a mismatched echo and never executes -- neither as
+ * the model-path sites count nor as a deterministic portfolio engine.
+ */
+export function assertAskConfirmedNotProjectScoped(
+  projectId: string | undefined,
+  confirmed: unknown,
+): void {
+  if (projectId && confirmed !== undefined) {
+    throw new ProblemException(422, 'validation_failed', {
+      detail: 'A confirmed Ask query cannot run under a project scope. Ask the question again inside the project.',
+    });
+  }
+}
 
 /** The one membership refusal, identical on every door. */
 export function assertAskProjectMember(ok: boolean): void {

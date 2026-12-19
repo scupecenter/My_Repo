@@ -15,7 +15,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -515,6 +515,14 @@ export class AskService extends DoorService {
     this.checkQuestionCap(f, question);
     await this.checkDailyCap(f);
     const ctx: AskContext | null = context ?? null;
+    // PMO39: a confirmed generated query never runs under a project scope.
+    // Membership is proven first (the one 403), then the mismatched echo is
+    // refused before clarification, the model path or any deterministic
+    // portfolio engine can count across projects.
+    if (ctx?.project_id && confirmed !== undefined) {
+      await this.assertProjectScope(ctx.project_id);
+      assertAskConfirmedNotProjectScoped(ctx.project_id, confirmed);
+    }
     // Selection/context records anchor the question ("Ask about the selected").
     const anchors = records?.length
       ? records

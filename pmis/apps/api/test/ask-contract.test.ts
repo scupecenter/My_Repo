@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASK_DOORS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskEnabled, assertAskProjectMember,
-  assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps,
+  ASK_DOORS, askAuditContext, askProjectMemberQuery, askProjectScopeQuery, assertAskConfirmedNotProjectScoped,
+  assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope,
+  resolveAskCaps,
 } from '../src/ask/ask-contract';
+import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 
 /** TEST2-36: the three Ask doors share one contract - same switch, caps and audit/cost counting. */
@@ -112,5 +114,62 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
     }
     expect(q.text.match(/project_id = \$1::uuid/g)).toHaveLength(6);
     expect(q.values).toEqual(['11111111-1111-4111-8111-111111111111', ['a', 'b']]);
+  });
+
+  it('a confirmed generated query is refused under a project scope, and only there', () => {
+    const confirmed = { screen: 'sites', filter: { op: 'and', items: [{ field: 'status' }] } };
+    expect(() => assertAskConfirmedNotProjectScoped('11111111-1111-4111-8111-111111111111', confirmed))
+      .toThrowError(expect.objectContaining({ code: 'validation_failed' }));
+    // the portfolio confirm flow and the scoped question flow both stay open
+    expect(() => assertAskConfirmedNotProjectScoped(undefined, confirmed)).not.toThrow();
+    expect(() => assertAskConfirmedNotProjectScoped('11111111-1111-4111-8111-111111111111', undefined)).not.toThrow();
+    expect(() => assertAskConfirmedNotProjectScoped(undefined, undefined)).not.toThrow();
+  });
+
+  it('canary: POST /ask with project_id + confirmed never reaches the portfolio count (both tiers)', async () => {
+    const projectId = '11111111-1111-4111-8111-111111111111';
+    const body = {
+      question: 'How many sites are in progress?',
+      context: { project_id: projectId },
+      confirmed: { screen: 'sites', filter: { op: 'and', items: [{ field: 'status', op: 'eq', value: 'in_progress' }] } },
+    };
+    const makeService = (tier: string, member: boolean, seen: string[]) => {
+      const blocked = (what: string) => async () => { throw new Error(`portfolio path reached: ${what}`); };
+      const db = {
+        tx: {
+          $queryRaw: async (arg: unknown) => {
+            const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('ask_features')) {
+              return [{ r: { enabled: true, tier, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 0, audit_all: true } }];
+            }
+            throw new Error(`unexpected query: ${sql}`);
+          },
+          $queryRawUnsafe: async (text: string) => { seen.push(text); return [{ ok: member }]; },
+        },
+      };
+      const portfolio = {
+        requireRegions: blocked('countSites region scope'), regions: blocked('countSites regions'),
+        validate: blocked('filter validate'), describe: blocked('filter describe'), compile: blocked('filter compile'),
+        search: blocked('search'), list: blocked('views'), get: blocked('kpi'), strip: blocked('checks'),
+      };
+      return new AskService(
+        db as never, portfolio as never, portfolio as never, portfolio as never,
+        portfolio as never, portfolio as never, portfolio as never,
+        { write: async () => undefined } as never,
+      );
+    };
+    for (const tier of ['local_model', 'deterministic']) {
+      // a member gets the strict 422 refusal, after the membership probe
+      const memberSeen: string[] = [];
+      await expect(makeService(tier, true, memberSeen).ask({ user: { id: 'u1' } } as never, body))
+        .rejects.toMatchObject({ code: 'validation_failed' });
+      expect(memberSeen).toHaveLength(1);
+      expect(memberSeen[0]).toContain('project_members');
+      // a non-member gets the one 403, never the count
+      const outsiderSeen: string[] = [];
+      await expect(makeService(tier, false, outsiderSeen).ask({ user: { id: 'u2' } } as never, body))
+        .rejects.toMatchObject({ code: 'action_forbidden' });
+      expect(outsiderSeen).toHaveLength(1);
+    }
   });
 });
