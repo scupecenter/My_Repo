@@ -28,6 +28,14 @@ const linkage = (project: string, responsible: string) => ({
   due_date: "2027-01-31",
 });
 
+// PLAN14-06: a benefit leaving entry also needs its real owner, baseline and
+// target (guard 12636); acceptance data carries them, never a fake link.
+const benefitCore = (owner: string) => ({
+  business_owner: owner,
+  baseline_value: 10,
+  target_value: 100,
+});
+
 const writeConfig = async (v: Record<string, unknown> | null) => {
   if (v === null) {
     await db.query(`DELETE FROM settings WHERE key = 'multi_project.config'`);
@@ -144,7 +152,7 @@ describe("PMO unification benefits (12636)", () => {
     )).rows[0].id as string;
     await expect(db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [draft])).rejects.toThrow();
     await db.query(`UPDATE register_records SET data = data || $2::jsonb WHERE id = $1`,
-      [draft, JSON.stringify(linkage(projectA, memberA))]);
+      [draft, JSON.stringify({ ...benefitCore(memberA), ...linkage(projectA, memberA) })]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [draft]);
     await db.query(`DELETE FROM register_records WHERE id = $1`, [draft]);
   });
@@ -154,11 +162,11 @@ it("conditional source: direct with a formal request and fake plan item are refu
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb)`,
       [siteA, JSON.stringify({ benefit_code: `BEN-X-${TAG}`, title: "X", ...data })]);
-    await expect(mk({ ...linkage(projectA, memberA), pmo_request_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
-    await expect(mk({ ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
-    await expect(mk({ ...linkage(projectA, memberA), linkage_source: "pmo_request",
+    await expect(mk({ ...benefitCore(memberA), ...linkage(projectA, memberA), pmo_request_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
+    await expect(mk({ ...benefitCore(memberA), ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow();
+    await expect(mk({ ...benefitCore(memberA), ...linkage(projectA, memberA), linkage_source: "pmo_request",
       plan_item_ref: "11111111-1111-4111-8111-111111111111", pmo_request_ref: "22222222-2222-4222-8222-222222222222" })).rejects.toThrow();
-    await expect(mk({ ...linkage(projectB, memberA) })).rejects.toThrow(); // project must match the site project
+    await expect(mk({ ...benefitCore(memberA), ...linkage(projectB, memberA) })).rejects.toThrow(); // project must match the site project
   });
 
   it("project perspective sees only its own rows, search and totals; PMO admin sees both", async () => {
@@ -231,7 +239,7 @@ it("conditional source: direct with a formal request and fake plan item are refu
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb) RETURNING id`,
       [siteA, JSON.stringify({ benefit_code: code, title: "Plan benefit",
-        ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: row })]);
+        ...benefitCore(memberA), ...linkage(projectA, memberA), linkage_source: "plan", plan_item_ref: row })]);
     const okId = (await mk(rowA, `BEN-PLAN-${TAG}`)).rows[0].id as string;
     await expect(mk(rowB, `BEN-PLANX-${TAG}`)).rejects.toThrow();
     await db.query(`DELETE FROM register_records WHERE id = $1`, [okId]);
@@ -432,7 +440,7 @@ it("conditional source: direct with a formal request and fake plan item are refu
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), 'benefits_realization', $1, 1, false, false, 'in_review', $2::jsonb) RETURNING id`,
       [siteA, JSON.stringify({ benefit_code: code, title: "Request benefit",
-        ...linkage(projectA, memberA), linkage_source: "pmo_request",
+        ...benefitCore(memberA), ...linkage(projectA, memberA), linkage_source: "pmo_request",
         plan_item_ref: row, pmo_request_ref: req })]);
     try {
       const okId = (await mk(legA.row, legA.req, `BEN-REQ-${TAG}`)).rows[0].id as string;
