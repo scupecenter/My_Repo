@@ -17,10 +17,15 @@ export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'record_create' | '
 export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
 /** FT-01: offline register-record entry + task completion. The senders live in lib/fieldOffline.ts and register through registerFieldSender. */
 export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit', 'task_complete'];
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'wh_movement' | (string & {});
+/** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
+export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
+
 /** A delivery or return note made on the device (ENG-6, contract 0.15.1448): sent later with POST /warehouse/movements, which checks the rights again. */
 export interface FieldMovementDraft {
   record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn';
   site_id: string;
+  reason?: string;
   remark?: string;
   lines: { item_id: string; qty: number; item_label?: string }[];
 }
@@ -58,6 +63,7 @@ export interface FieldAction {
   lon?: number | null;
   inAppCamera?: boolean;
   // warehouse note (ENG-6)
+  // warehouse note
   movement?: FieldMovementDraft;
   // field form (0.15.1496): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
   siteId?: string;

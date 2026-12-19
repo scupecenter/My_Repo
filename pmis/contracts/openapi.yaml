@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.1449 (ENG-5, migration 1449, mirror `db/sql/1449_qr_labels.sql`): printable QR labels for tools and equipment records and warehouse items, and scan-to-open. A DRAFT: the setting `qr.labels` is off by default. New `GET /qr-labels` (any signed-in user: the switch and display choices) and `GET/PUT /settings/qr-labels` (System Admin, reason, step-up, If-Match, audited as `qr_labels_update`). The code is the ordinary page address of the record, drawn in the browser; a scan gives only the rights the person already has. Additive; new rights are EXECUTE on two new functions for the application role, no table, no existing role, row-level rule or grant changes.
     - 0.15.1448 (ENG-6, migration 1448, mirror `db/sql/1448_field_warehouse_outbox.sql`): Field mode takes warehouse delivery and return notes through its offline queue. One optional key `warehouse_outbox` (boolean, default false) in the section `field_pwa` of `ui.features`; `POST /warehouse/movements` takes the optional `Idempotency-Key` header (a replay within 24 hours returns the first answer; kept in memory like the other idempotent routes). No new route, no permission change. Additive.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -59975,6 +59976,68 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabels
+      summary: The switch and display choices of the QR labels (0.15.1449)
+      description: '0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.'
+      responses:
+        '200':
+          description: The switch and the display choices.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsPublic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabelsSetting
+      summary: The QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin only (403 `action_forbidden`).'
+      responses:
+        '200':
+          description: The setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setQrLabelsSetting
+      summary: Change the QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).'
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled, register_keys, warehouse_items, show_names, size]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                register_keys: {type: array, maxItems: 20, items: {type: string}}
+                warehouse_items: {type: boolean}
+                show_names: {type: boolean}
+                size: {type: string, enum: [small, medium, large]}
+      responses:
+        '200':
+          description: The saved setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 components:
   securitySchemes:
     cookieAuth:
@@ -64465,6 +64528,27 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    QrLabelsPublic:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+    QrLabelsSetting:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size, version]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]

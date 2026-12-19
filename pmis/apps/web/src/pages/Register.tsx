@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
+import { RegisterScanOpen } from "@/components/QrLabels";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
@@ -915,7 +916,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           </Suspense>
         ) : undefined}
-        search={<SearchBox testid="register-search" value={f.q} onChange={set("q")} placeholder={t("registers.search")} />}
+        search={<><SearchBox testid="register-search" value={f.q} onChange={set("q")} placeholder={t("registers.search")} /><RegisterScanOpen registerKey={def.register_key} onText={set("q")} /></>}
         filter={viewsReady ? (
           <Suspense fallback={null}>
             <UnifiedFilter

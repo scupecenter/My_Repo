@@ -8,6 +8,11 @@ import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
+import type { TaskSummary } from '@/api/types';
+import { FieldStock, type StockItem } from '@/components/FieldStock';
+import { PageHeader } from '@/components/PageHeader';
+import { useToast } from '@/components/Toast';
+import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldMovementDraft, type FieldStore } from '@/lib/fieldOutbox';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
@@ -15,10 +20,6 @@ import { GisFieldCollect } from '@/components/GisFieldCollect';
 import type { GisCollectionInput } from '@/lib/gis';
 import { GIS_COLLECTION_KIND, registerGisFieldSender } from '@/lib/gisField';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
-import { FieldStock, type StockItem } from '@/components/FieldStock';
-import { PageHeader } from '@/components/PageHeader';
-import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldMovementDraft, type FieldStore } from '@/lib/fieldOutbox';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
 import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
@@ -348,6 +349,7 @@ export function Field() {
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
             <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : a.kind === 'wh_movement' ? 'fieldStock.k_note' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
             <span className="text-mute">{labelOf(a)}</span>
+
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
             {a.state === 'attention' && a.kind === 'record_edit' && cfg.conflict_enabled && <button type="button" className="btn ms-auto" onClick={() => setConflictId(conflictId === a.id ? null : a.id)} data-testid="field-conflict-open">{t('field.conflict_open')}</button>}

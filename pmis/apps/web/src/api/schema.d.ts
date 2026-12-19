@@ -42364,6 +42364,48 @@ export interface paths {
     };
 }
 export type webhooks = Record<string, never>;
+    "/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and display choices of the QR labels (0.15.1449)
+         * @description 0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.
+         */
+        get: operations["getQrLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    "/settings/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin only (403 `action_forbidden`).
+         */
+        get: operations["getQrLabelsSetting"];
+        /**
+         * Change the QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setQrLabelsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
 export interface components {
     schemas: {
         /** @description One turn of an ask session (0.15.9734). */
@@ -72045,6 +72087,28 @@ export interface components {
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
         };
+        QrLabelsPublic: {
+            enabled: boolean;
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+        QrLabelsSetting: {
+            enabled: boolean;
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
     };
     responses: {
         /** @description Malformed request. */
@@ -145205,6 +145269,87 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getQrLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and the display choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsPublic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    getQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    setQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    register_keys: string[];
+                    warehouse_items: boolean;
+                    show_names: boolean;
+                    /** @enum {string} */
+                    size: "small" | "medium" | "large";
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
