@@ -15729,6 +15729,9 @@
     "fallback": "Who could act through the admin path:"
   },
   "linkTriggers": {
+    "rule_editing": "Editing a draft rule",
+    "rule_pair_invalid": "Each pair needs both fields, and each target field can be used once (up to 20 pairs).",
+    "rule_upload_invalid": "Use letters, digits, dot, dash or underscore only (up to 60 characters).",
     "title": "Link triggers",
     "intro": "Per declared link, switch on a proposal: when the approved record that holds the link differs from the approved record it links to in a date or list field, the daily job proposes a new version of the linked record. It never writes a record; an entry holder of the linked register applies the proposal and it goes through the approval chain.",
     "empty": "No link trigger yet. Add one below; it starts switched off.",
