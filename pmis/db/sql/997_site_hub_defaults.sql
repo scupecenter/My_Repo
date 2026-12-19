@@ -40,8 +40,9 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'invalid', 'A list of scope keys.');
         ELSIF jsonb_array_length(s -> 'scopes') > 20 THEN
           errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'out_of_range', 'At most 20 scopes.');
-        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$') THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'invalid', 'Scope keys are short lowercase ids.');
+        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$')
+           OR (SELECT count(*) FROM jsonb_array_elements_text(s -> 'scopes')) <> (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(s -> 'scopes') x) THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/scopes', 'invalid', 'Scope keys are short lowercase ids, each once.');
         END IF;
       END IF;
       IF s -> 'default_scopes' IS NOT NULL THEN
@@ -49,8 +50,9 @@ DECLARE
           errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'invalid', 'A list of scope keys.');
         ELSIF jsonb_array_length(s -> 'default_scopes') > 20 THEN
           errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'out_of_range', 'At most 20 scopes.');
-        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'default_scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$') THEN
-          errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'invalid', 'Scope keys are short lowercase ids.');
+        ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'default_scopes') e WHERE jsonb_typeof(e) <> 'string' OR (e #>> '{}') !~ '^[a-z][a-z0-9_]{0,40}$')
+           OR (SELECT count(*) FROM jsonb_array_elements_text(s -> 'default_scopes')) <> (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(s -> 'default_scopes') x) THEN
+          errs := errs || public.reg_err_item('/sections/site_hub/default_scopes', 'invalid', 'Scope keys are short lowercase ids, each once.');
         END IF;
       END IF;
       IF s -> 'hidden_cols' IS NOT NULL THEN
@@ -100,9 +102,10 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('site_hub_defaults_applied', 'workflow', NULL,
+SELECT 'site_hub_defaults_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section site_hub added to ui.features', 'pinned', to_jsonb(2)),
-        'Site Hub setting section, defaults: 2 pinned columns, all scopes, nothing hidden, default names for the Hub and its seven sub-menus (migration 0997, contract 0.15.997).');
+        'Site Hub setting section, defaults: 2 pinned columns, all scopes, nothing hidden, default names for the Hub and its seven sub-menus (migration 0997, contract 0.15.997).'
+WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'site_hub_defaults_applied');
 
 DO $$
 DECLARE f text;

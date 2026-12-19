@@ -242,7 +242,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
   it('the site_hub section (0997): pinned 0 to 6, scope keys, hidden column numbers and the {key, en, ar} names of the Hub and its seven sub-menus, closed, saved on its own', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
-    const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['Bad Key'], hidden_cols: ['x'], names: [{ key: 'bad', en: '', ar: 'x', extra: 1 }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'cw', en: 'CW2', ar: 'x' }], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
+    const bad = await put(admin, { sections: { site_hub: { pinned: 9, scopes: ['cw', 'cw'], hidden_cols: ['x'], names: [{ key: 'bad', en: '', ar: 'x', extra: 1 }, { key: 'cw', en: 'CW', ar: 'الأعمال المدنية' }, { key: 'cw', en: 'CW2', ar: 'x' }], extra: 1 } }, reason: 'Bad hub' }, etag(cur));
     expect(bad.status).toBe(422);
     expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/site_hub/pinned:out_of_range', '/sections/site_hub/scopes:invalid', '/sections/site_hub/hidden_cols:invalid', '/sections/site_hub/names:invalid', '/sections/site_hub/extra:unknown_key']));
     // a deleted sub-menu row and an admin-added custom row are accepted; the Hub row stays
