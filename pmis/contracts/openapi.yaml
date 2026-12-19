@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9982
+  version: 0.15.12312
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (every project, PMO central positions only), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -65368,7 +65369,7 @@ components:
       description: '`audit_full_reader` reads the whole Audit Log (seed: PM); `team_lead` reads the Audit Log of the modules and regions of its assignments while they are valid (seed: RFD_ACQ_TL, CW_TL, TE_TL). Neither gives the security log.'
     Assignment:
       type: object
-      required: [id, user, role, permission_level, region_ids, module_keys, profile_ids, valid_from, version]
+      required: [id, user, role, permission_level, region_ids, module_keys, project_ids, profile_ids, valid_from, version]
       properties:
         id: { type: string, format: uuid }
         user: { $ref: '#/components/schemas/UserRef' }
@@ -65387,6 +65388,14 @@ components:
               const: all
             - type: array
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = every project (PMO central positions only), a list = those projects only (one or several), an empty list = no project (fail closed).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              maxItems: 500
+              items: { type: string, format: uuid }
         profile_ids: { type: array, items: { type: string, format: uuid } }
         is_primary: { type: boolean }
         valid_from: { type: string, format: date-time }
@@ -65415,6 +65424,15 @@ components:
             - type: array
               minItems: 1
               items: { $ref: '#/components/schemas/ModuleKey' }
+        project_ids:
+          description: 'Project scope (12312): `all` = every project (PMO central positions only), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign).'
+          oneOf:
+            - type: string
+              const: all
+            - type: array
+              minItems: 1
+              maxItems: 500
+              items: { type: string, format: uuid }
         profile_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         valid_from: { type: string, format: date-time }
         valid_to: { type: [string, 'null'], format: date-time }
@@ -65426,10 +65444,20 @@ components:
         user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
         role_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
         defaults:
+          description: 'Defaults for every created row. `project_ids` names the project scope of the new rows: `all`, one project, or several named projects; an empty list is refused.'
           allOf:
             - $ref: '#/components/schemas/AssignmentPatch'
             - type: object
               required: [permission_level]
+              properties:
+                project_ids:
+                  oneOf:
+                    - type: string
+                      const: all
+                    - type: array
+                      minItems: 1
+                      maxItems: 500
+                      items: { type: string, format: uuid }
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
     PermissionCatalogue:

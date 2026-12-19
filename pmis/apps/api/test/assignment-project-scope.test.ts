@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as Pg } from "pg";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeUser, startApp, superDb } from "./helpers";
 import { filterByProjectScope, inProjectScope, scopesOverlap } from "../src/assignments/assignment-scope.rules";
@@ -76,5 +77,30 @@ describe("project scope in the database (12312)", () => {
     await expect(db.query(`SELECT app_assert_all_projects_role($1::uuid, true)`, [role.id])).rejects.toThrow(
       /only for PMO central positions/,
     );
+  });
+});
+
+describe("project_ids contract (Assignment / AssignmentPatch / BulkAssignRequest.defaults)", () => {
+  it("the contract names project_ids in all three places and refuses an empty list on write", () => {
+    const yaml = readFileSync(new URL("../../../contracts/openapi.yaml", import.meta.url), "utf8");
+    const assignment = yaml.slice(yaml.indexOf("\n    Assignment:\n"), yaml.indexOf("\n    AssignmentPatch:\n"));
+    const patch = yaml.slice(yaml.indexOf("\n    AssignmentPatch:\n"), yaml.indexOf("\n    BulkAssignRequest:\n"));
+    const bulk = yaml.slice(yaml.indexOf("\n    BulkAssignRequest:\n"), yaml.indexOf("\n    PermissionCatalogue:\n"));
+    expect(assignment).toContain("project_ids");
+    expect(assignment).toContain("module_keys, project_ids, profile_ids"); // required on read
+    for (const write of [patch, bulk]) {
+      expect(write).toContain("project_ids");
+      expect(write).toContain("const: all");
+      expect(write).toContain("minItems: 1"); // empty project list refused, never fail-open
+      expect(write).toContain("maxItems: 500");
+    }
+  });
+
+  it("two projects stay independent through the one filter: A never admits B and back", () => {
+    const rows = [{ project_id: A }, { project_id: B }];
+    expect(filterByProjectScope(rows, [A]).map((r) => r.project_id)).toEqual([A]);
+    expect(filterByProjectScope(rows, [B]).map((r) => r.project_id)).toEqual([B]);
+    expect(filterByProjectScope(rows, [A, B])).toHaveLength(2);
+    expect(filterByProjectScope(rows, [])).toHaveLength(0);
   });
 });

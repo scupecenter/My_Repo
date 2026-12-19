@@ -47573,6 +47573,8 @@ export interface components {
             team?: components["schemas"]["TeamKind"];
             region_ids: "all" | components["schemas"]["RegionId"][];
             module_keys: "all" | components["schemas"]["ModuleKey"][];
+            /** @description Project scope (12312): `all` = every project (PMO central positions only), a list = those projects only (one or several), an empty list = no project (fail closed). */
+            project_ids: "all" | string[];
             profile_ids: string[];
             is_primary?: boolean;
             /** Format: date-time */
@@ -47590,6 +47592,8 @@ export interface components {
             team?: components["schemas"]["TeamKind"];
             region_ids?: "all" | components["schemas"]["RegionId"][];
             module_keys?: "all" | components["schemas"]["ModuleKey"][];
+            /** @description Project scope (12312): `all` = every project (PMO central positions only), or a non-empty list of named projects. An empty list is refused; omit the field to leave the scope unchanged (patch) or unset and fail closed (assign). */
+            project_ids?: "all" | string[];
             profile_ids?: string[];
             /** Format: date-time */
             valid_from?: string;
@@ -47600,7 +47604,9 @@ export interface components {
         BulkAssignRequest: {
             user_ids: string[];
             role_ids: string[];
-            defaults: components["schemas"]["AssignmentPatch"] & Record<string, never>;
+            defaults: components["schemas"]["AssignmentPatch"] & {
+                project_ids?: "all" | string[];
+            };
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
