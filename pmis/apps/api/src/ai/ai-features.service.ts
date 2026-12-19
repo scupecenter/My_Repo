@@ -249,7 +249,15 @@ export class AiFeaturesService {
    * for a PDF every fact is cited with the file name and page number. A PDF works only while the doc_pdf switch is on (and doc_reading).
    */
   async docReading(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
-    const b = parse(docBody, body);
+    const parsed = docBody.safeParse(body);
+    if (!parsed.success) {
+      // An upload over the size cap is a 400, not a 422: the base64 length cap in the schema fires before the decoded-size check below.
+      const oversizeOnly = parsed.error.issues.every((i) => i.code === "too_big" && i.path.join(".") === "content_base64");
+      if (oversizeOnly) throw problems.badRequest("The file is empty or over 10 MB.");
+      parse(docBody, body); // throws the standard 422 with field-level errors
+      throw problems.badRequest("The file is empty or over 10 MB."); // unreachable: parse above always throws here
+    }
+    const b = parsed.data;
     const decoded = Buffer.from(b.content_base64, "base64");
     if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
     if (b.mime === "application/pdf") return this.pdfReading(b.filename, b.instruction, decoded);
