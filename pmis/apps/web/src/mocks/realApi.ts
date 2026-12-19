@@ -1682,6 +1682,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/documents/signoffs/:id/copy'],
   ['post', '/settings/trust-activation/wipe'],
   ['post', '/settings/trust-activation/test'],
+  ['post', '/settings/trust-activation/anchor'],
   ['put', '/settings/trust-activation'],
   ['get', '/documents/signoffs/:id/verify'],
   ['post', '/documents/signoffs/:id/verify'],
