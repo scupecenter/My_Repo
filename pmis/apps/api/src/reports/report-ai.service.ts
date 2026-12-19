@@ -90,6 +90,7 @@ interface MetricValue {
   as_of?: string;
   timezone?: string;
   drill_count?: number;
+  definition_version?: number | null;
 }
 
 interface ViewRow {
@@ -176,12 +177,12 @@ export class ReportAiService {
     const last = cut.lastIndexOf(']');
     return last > 0 ? cut.slice(0, last + 1) : fallback.slice(0, maxChars);
   }
-  private metricCitations(values: MetricValue[], source: string): Citation[] {
+  private metricCitations(values: MetricValue[], source: string, scope: Json = {}): Citation[] {
     return values.filter((v) => typeof v.value === 'number').map((v, i) => ({
       id: `c${i + 1}`, value: v.value as number, unit: v.unit ?? '', metric: v.key,
       label_en: v.key, label_ar: v.key, source, filters: [], period: { as_of: v.as_of ?? null },
-      scope: {}, as_of: v.as_of ?? new Date().toISOString(), record_count: v.drill_count ?? 0,
-      formula: v.formula ?? null, definition_version: null, query_id: `metric_${v.key}`, timezone: v.timezone ?? 'Africa/Tripoli',
+      scope, as_of: v.as_of ?? new Date().toISOString(), record_count: v.drill_count ?? 0,
+      formula: v.formula ?? null, definition_version: v.definition_version ?? null, query_id: `metric_${v.key}`, timezone: v.timezone ?? 'Africa/Tripoli',
       drill: { report_key: source, group_key: null, column: v.key },
     }));
   }
@@ -305,7 +306,7 @@ export class ReportAiService {
     if (values.length === 0) {
       lines.push('No metric values are available for this report yet (the PMO metrics dictionary is not present, or no metric keys were given); summarise the report definition only, and say plainly that no figures were available.');
     }
-    const citations = this.metricCitations(values, 'pmo_metrics');
+    const citations = this.metricCitations(values, 'pmo_metrics', { region_id: b.region_id ?? null, as_of: b.as_of ?? null });
     lines.push('Every number must be followed immediately by its citation marker, for example [c1]. A number without a marker will be blocked.');
     citations.forEach((c) => lines.push(`Citation [${c.id}] is metric ${c.metric}.`));
     const r = await this.ai.runFeature('report_summary', lines.join('\n'));
@@ -341,7 +342,7 @@ export class ReportAiService {
     if (prior && prior.observed_value !== null && v.value !== null && v.value !== undefined) {
       lines.push(`Previously observed value for this metric: ${prior.observed_value}.`);
     }
-    const citations = this.metricCitations([v], 'pmo_metrics');
+    const citations = this.metricCitations([v], 'pmo_metrics', { region_id: b.region_id ?? null, as_of: b.as_of ?? null });
     lines.push('Every number must be followed immediately by [c1]. A number without that marker will be blocked.');
     const r = await this.ai.runFeature('report_variance', lines.join('\n'));
     const text = this.citedText(r.text, citations, citations.length ? `${v.key}: ${citations[0]!.value} [c1]` : 'No cited figure was available.');
@@ -391,7 +392,7 @@ export class ReportAiService {
         }
         const citations: Citation[] = found.map((f, i) => ({ id: `c${i + 1}`, value: Number(f.observed_value),
           unit: '', metric: String(f.metric_key), label_en: String(f.metric_key), label_ar: String(f.metric_key),
-          source: 'pmo_metrics', filters: [], period: {}, scope: {}, as_of: new Date().toISOString(),
+          source: 'pmo_metrics', filters: [], period: {}, scope: { metric_keys: found.map((f) => f.metric_key) }, as_of: new Date().toISOString(),
           record_count: 0, formula: `expected ${String(f.expected_low)}..${String(f.expected_high)}`,
           definition_version: null, query_id: `anomaly_${String(f.metric_key)}`, timezone: 'Africa/Tripoli',
           drill: { report_key: 'pmo_metrics', group_key: null, column: String(f.metric_key) } }));

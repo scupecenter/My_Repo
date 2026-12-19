@@ -115,6 +115,9 @@ describe('report AI and conversation (11721)', () => {
     expect(res.body.status).toBe('draft');
     expect(res.body.grounding).toBe('system_data_only');
     expect(res.body.citations.length).toBeGreaterThan(0);
+    // PLAN14-07: a citation proves the authority/period it was read under — never an empty scope.
+    expect(res.body.citations[0].scope).toEqual({ region_id: null, as_of: null });
+    expect(res.body.citations[0].definition_version === null || typeof res.body.citations[0].definition_version === 'number').toBe(true);
     expect(res.body.text).toBe('generated answer');
     const one = await a.api.call('get', `/reports/ai/outputs/${res.body.output_id}`);
     expect(one.status).toBe(200);
@@ -193,6 +196,7 @@ describe('report AI and conversation (11721)', () => {
     expect(res.status).toBe(200);
     expect(res.body.value.key).toBe('sites_active');
     expect(res.body.citations.length).toBeGreaterThan(0);
+    expect(res.body.citations[0].scope).toEqual({ region_id: null, as_of: null });
     expect(res.body.text).toBe('generated answer');
   });
 
