@@ -25,8 +25,8 @@ export class MasterImportController {
   @Post('runs')
   @HttpCode(201)
   @UseInterceptors(UploadInterceptor)
-  async upload(@Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Req() req: Request & { id?: string }, @Res({ passthrough: true }) res: Response) {
-    const { accepted, ...dto } = await this.mi.upload(auth, file, req.id);
+  async upload(@Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Body() body: Record<string, unknown>, @Req() req: Request & { id?: string }, @Res({ passthrough: true }) res: Response) {
+    const { accepted, ...dto } = await this.mi.upload(auth, file, req.id, body);
     // 0083: a big Master is compared in the background: 202 with the run in status staging and its progress
     if (accepted) res.status(202);
     res.setHeader('ETag', etagHeader(dto.version as number));
@@ -45,6 +45,14 @@ export class MasterImportController {
   async sites(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     const run = await this.mi.getRun(auth, id);
     return this.locks.statusPage({ kind: 'run', id, groupId: (run.group_id as string | null) ?? null }, q);
+  }
+
+  /** 9704: set or correct the mandatory PMO linkage of a run (project/plan/request/responsible/due). */
+  @Patch('runs/:id/linkage')
+  async linkage(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const dto = await this.mi.setLinkage(auth, id, body);
+    res.setHeader('ETag', etagHeader(dto.version as number));
+    return dto;
   }
 
   @Get('runs/:id/diffs')

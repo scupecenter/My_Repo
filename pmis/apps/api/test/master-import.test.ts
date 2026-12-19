@@ -86,6 +86,8 @@ async function issueCells(siteId: string): Promise<Record<string, unknown>> {
 function uploadMaster(api: Api, buf: Buffer, name = 'PMIS_Site_Master.xlsx'): request.Test {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
+  // 9704: the mandatory PMO linkage rides every upload
+  for (const [k, v] of Object.entries({ project_ref: 'PRJ-MI-TEST', plan_item_ref: 'PLAN-MI-1', pmo_request_ref: 'REQ-MI-1', responsible_ref: 'RESP-MI-1', due_date: '2027-01-31' })) t.field(k, v);
   return t.attach('file', buf, { filename: name, contentType: 'application/octet-stream' });
 }
 const diffsOf = async (api: Api, id: string, query = ''): Promise<Record<string, any>[]> => {

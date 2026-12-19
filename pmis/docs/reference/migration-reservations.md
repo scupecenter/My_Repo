@@ -274,6 +274,7 @@ historical exceptions so the gate can run on any tree.
 | --- | --- | --- |
 | 9701 | report_ai_registry | #3962 |
 | 9702 | report_custom_registry | #3962/#4015 (renumbered from 9689, settings_registry_ai_reader keeper) |
+| 9704 | pmo_unification_reconciliation | #1115 (PMO register unification, manual items/reconciliation register, decision 397; within the 100); renumbered from 12621 on 2026-12-19 so lexicographic order applies it after its dependencies) |
 | 9734 | ai_ask_memory | #3810/#3811 |
 | 9735 | ai_semantic_index | #3811 |
 | 9736 | voice_config_registry | #1926 |

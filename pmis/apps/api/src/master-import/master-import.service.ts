@@ -1,4 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
+import { FilterCatalogService } from '../views/filter-catalog.service';
 import { Prisma } from '../generated/prisma/client';
 import { createExcelWorkbook, readStoredExcelSurfaceWorkbook, storeExcelSurfaceWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
@@ -59,12 +60,25 @@ const applyBody = z.object({
 });
 const resolveBody = z.object({ resolution: z.enum(['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored']), note: z.string().max(1000).optional() }).strict();
 
+/** 9704 (decision 397): the mandatory PMO linkage of a reconciliation run, on the screen's own
+ * table master_reconciliation_runs. All five fields are required together; a run without the
+ * full linkage cannot be created through the upload and cannot be applied. */
+export const pmoLinkageBody = z.object({
+  project_ref: z.string().trim().min(1).max(200),
+  plan_item_ref: z.string().trim().min(1).max(200),
+  pmo_request_ref: z.string().trim().min(1).max(200),
+  responsible_ref: z.string().trim().min(1).max(200),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'due_date is YYYY-MM-DD.'),
+}).strict();
+export type PmoLinkage = z.infer<typeof pmoLinkageBody>;
+
 interface RunRow {
   id: string; file_name: string; file_sha256: string; file_size: bigint; status: string; structure: Record<string, unknown>; summary: Record<string, unknown>;
   created_by: string; created_at: Date; applied_by: string | null; applied_at: Date | null; apply_reason: string | null; apply_mode: string | null; group_id: string | null;
   outcome: Record<string, unknown> | null; version: number; has_file: boolean; ts: string; progress: Record<string, unknown> | null; staging: Record<string, unknown> | null;
   applying: Record<string, unknown> | null;
   applied_before_id: string | null; applied_before_at: Date | null;
+  project_ref: string | null; plan_item_ref: string | null; pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | null;
 }
 
 /** 0155: who may use the option "Create the sites that are not in Sham EPM from the Master" (mcs_offer, decided by the database). */
@@ -89,6 +103,7 @@ export class MasterImportService extends DoorService {
     private readonly view: TaskViewService,
     private readonly jobs: ImportJobsService,
     private readonly locks: SiteLocksService,
+    private readonly filters: FilterCatalogService,
   ) {
     super(db);
   }
@@ -128,9 +143,10 @@ export class MasterImportService extends DoorService {
   }
 
   // ------------------------------------------------------------------ upload (preview)
-  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
+  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined, linkageRaw?: unknown): Promise<Record<string, unknown>> {
     await this.rateLimit(auth);
     await this.requireUse();
+    const linkage = this.parseBody(pmoLinkageBody, linkageRaw ?? {});
     if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256Hex(file.buffer);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
@@ -182,7 +198,7 @@ export class MasterImportService extends DoorService {
     // (the rows that name a site count: a formula or numbering row of an empty Master is compared in no time)
     const siteCol = headers.find((h) => /(^|\/\s*)Site ID$/i.test(h.header.trim()))?.col ?? 'B';
     const siteRows = rows.filter((r) => { const c = r.cells[siteCol]; return !!c && !c.f && String(c.v ?? '').trim() !== ''; }).length;
-    if (siteRows > (await this.asyncRows())) return this.startStaging(auth, requestId, ctx, file, sha, key, wb.sheetNames, headers, rows, staff);
+    if (siteRows > (await this.asyncRows())) return this.startStaging(auth, requestId, ctx, file, sha, key, wb.sheetNames, headers, rows, staff, linkage);
     const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT mi_stage_run(${file.originalname.slice(0, 200)}::text, ${sha}::text, ${file.size}::bigint, ${key}::text, ${JSON.stringify(wb.sheetNames)}::jsonb,
@@ -190,6 +206,7 @@ export class MasterImportService extends DoorService {
       return (r[0] as { id: string }).id;
     });
     if ('rejected' in staged) return staged.rejected;
+    await this.writeLinkage(auth, staged.value, linkage);
     return this.getRun(auth, staged.value);
   }
 
@@ -229,7 +246,7 @@ export class MasterImportService extends DoorService {
 
   private async startStaging(
     auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, file: UploadedFile, sha: string, key: string, sheets: string[], headers: unknown,
-    rows: unknown[], staff: unknown[],
+    rows: unknown[], staff: unknown[], linkage: PmoLinkage,
   ): Promise<Record<string, unknown>> {
     const until = await this.stepUp.validUntil(auth);
     const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
@@ -239,6 +256,7 @@ export class MasterImportService extends DoorService {
       return (r[0] as { r: { run_id: string; upload_id: string } }).r;
     });
     if ('rejected' in staged) return staged.rejected;
+    await this.writeLinkage(auth, staged.value.run_id, linkage);
     this.jobs.kick(staged.value.upload_id);
     return { ...(await this.getRun(auth, staged.value.run_id)), accepted: true };
   }
@@ -266,11 +284,31 @@ export class MasterImportService extends DoorService {
     return out.sort((a, b) => a.row_no - b.row_no).slice(0, 2000);
   }
 
+  /** 9704: write the mandatory linkage through the database door (mi_can_use re-checked there), audited. */
+  private async writeLinkage(auth: AuthContext, runId: string, linkage: PmoLinkage): Promise<void> {
+    await this.call<Record<string, unknown>>(auth, Prisma.sql`
+      SELECT mi_set_run_linkage(${runId}::uuid, ${linkage.project_ref}::text, ${linkage.plan_item_ref}::text,
+        ${linkage.pmo_request_ref}::text, ${linkage.responsible_ref}::text, ${linkage.due_date}::date) AS r`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_import.linkage_set', 'master_reconciliation_run', ${runId}::text, NULL,
+      ${JSON.stringify(linkage)}::jsonb, NULL)`);
+  }
+
+  /** PATCH /master-import/runs/:id/linkage: set or correct the mandatory linkage (legacy runs included). */
+  async setLinkage(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    await this.requireUse();
+    if (!this.isUuid(id)) throw this.problems.notFound();
+    const linkage = this.parseBody(pmoLinkageBody, raw);
+    await this.getRun(auth, id);
+    await this.writeLinkage(auth, id, linkage);
+    return this.getRun(auth, id);
+  }
+
   // ------------------------------------------------------------------ reads
   private runSelect(where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Prisma.Sql {
     return Prisma.sql`
       SELECT r.id::text AS id, r.file_name, r.file_sha256, r.file_size, r.status, r.structure, r.summary, r.created_by::text AS created_by, r.created_at,
         r.applied_by::text AS applied_by, r.applied_at, r.apply_reason, r.apply_mode, r.group_id::text AS group_id, r.outcome, r.version, r.storage_key IS NOT NULL AS has_file,
+        r.project_ref, r.plan_item_ref, r.pmo_request_ref, r.responsible_ref, r.due_date::text AS due_date,
         mi_run_progress_json(r.id) AS progress, mi_run_staging_json(r.id) AS staging, mi_run_applying_json(r.id) AS applying,
         ab.id::text AS applied_before_id, ab.applied_at AS applied_before_at,
         to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts
@@ -305,6 +343,9 @@ export class MasterImportService extends DoorService {
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
       // 0155: whether the caller may create the sites of the file that are not in Sham EPM (the reason when not)
       create_sites_offer: offer,
+      // 9704: the mandatory PMO linkage (null only on a run that predates it; such a run cannot be applied)
+      project_ref: r.project_ref, plan_item_ref: r.plan_item_ref, pmo_request_ref: r.pmo_request_ref,
+      responsible_ref: r.responsible_ref, due_date: r.due_date,
     }));
   }
 
@@ -320,6 +361,16 @@ export class MasterImportService extends DoorService {
     await this.requireUse();
     const { limit, cursor } = this.pageOf(q, 2);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
+    // 9704: filter the one central register by its mandatory linkage (project perspective = project_ref)
+    for (const k of ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref'] as const) {
+      const v = this.param(q, k);
+      if (v !== undefined) conds.push(Prisma.sql`r.${Prisma.raw(k)} = ${v.slice(0, 200)}`);
+    }
+    const due = this.param(q, 'due_date');
+    if (due !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw this.problems.validation([{ path: '/due_date', code: 'invalid', message: 'due_date is YYYY-MM-DD.' }]);
+      conds.push(Prisma.sql`r.due_date = ${due}::date`);
+    }
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     const rows = await this.db.tx.$queryRaw<RunRow[]>(this.runSelect(Prisma.join(conds, ' AND '), Prisma.sql`ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`));
     const page = rows.slice(0, limit);
@@ -348,6 +399,12 @@ export class MasterImportService extends DoorService {
     return Prisma.join(conds, ' AND ');
   }
 
+  /** The + Filter tree of the screen master-diffs, ANDed with the run id and the simple filters of diffWhere (it only narrows). */
+  private async diffAdv(q: Record<string, unknown>): Promise<Prisma.Sql> {
+    const adv = await this.filters.fromQuery('master-diffs', q);
+    return adv ? Prisma.sql`AND (${adv})` : Prisma.empty;
+  }
+
   async listDiffs(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.getRun(auth, id);
     const { limit, cursor } = this.pageOf(q, 1);
@@ -355,7 +412,7 @@ export class MasterImportService extends DoorService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${await this.diffAdv(q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
       ORDER BY d.ord LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     return { items: await this.diffDtos(page), page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [String(last.ord)]) } };
@@ -393,6 +450,10 @@ export class MasterImportService extends DoorService {
     const version = this.versionOf(ifMatch);
     const body = this.parseBody(applyBody, raw);
     const run = await this.getRun(auth, id);
+    // 9704: no apply without the full mandatory PMO linkage (legacy runs set it via PATCH linkage first)
+    if (!run.project_ref || !run.plan_item_ref || !run.pmo_request_ref || !run.responsible_ref || !run.due_date) {
+      throw this.problems.validation([{ path: '/project_ref', code: 'pmo_linkage_required', message: 'Set the PMO linkage (project, plan item, unified request, responsible, due date) before applying this run.' }]);
+    }
     // 0083: a run still compared in the background, or whose comparison failed, cannot be applied (the database refuses it too)
     if (run.status === 'staging') {
       throw new ProblemException(409, 'upload_processing', { detail: 'The file is still being compared. Wait until the comparison ends.', extra: { run_id: id } });
@@ -516,7 +577,7 @@ export class MasterImportService extends DoorService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${await this.diffAdv(q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = createExcelWorkbook('master-import');
@@ -547,6 +608,8 @@ export class MasterImportService extends DoorService {
       ['Run', run.id], ['File', run.file_name], ['SHA-256', run.file_sha256], ['Size (bytes)', run.file_size], ['Uploaded by', `${by?.display_name ?? ''} ${by?.employee_id ?? ''}`.trim()],
       ['Uploaded at', (run.created_at as Date).toISOString()], ['Status', run.status], ['Applied at', run.applied_at ? (run.applied_at as Date).toISOString() : ''],
       ['Summary', JSON.stringify(run.summary)],
+      ['Project', run.project_ref], ['Plan item', run.plan_item_ref], ['PMO request', run.pmo_request_ref],
+      ['Responsible', run.responsible_ref], ['Due date', run.due_date],
     ] as [string, unknown][]) info.addRow([k, { richText: [{ text: String(v ?? '') }] }]);
     info.getColumn(1).width = 16;
     info.getColumn(2).width = 80;
