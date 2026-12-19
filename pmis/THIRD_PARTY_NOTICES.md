@@ -5,7 +5,7 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 
 ## Fonts
 
-- **Cairo** (`apps/web/src/assets/fonts/cairo-*.woff2`): SIL Open Font License 1.1. Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo). License text: `apps/web/src/assets/fonts/OFL.txt`.
+- **IBM Plex Sans and IBM Plex Sans Arabic** (`apps/web/src/assets/fonts/ibm-plex-*.woff2`): SIL Open Font License 1.1. Copyright IBM Corp. License text: `apps/web/src/assets/fonts/OFL.txt`.
 - **Barlow** (`docs/reference/legacy-dashboard/src/fonts`): SIL Open Font License 1.1, license text next to the files (`OFL-Barlow.txt`). It is in the reference folder only and is not part of the running product.
 
 ## Reviewed exceptions
