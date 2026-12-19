@@ -164,7 +164,7 @@
   border-color:var(--cds-border-subtle);
   border-radius:var(--cds-radius);
   background-color:color-mix(in oklab,var(--cds-layer-02) 55%,transparent);
-  border-inline-start:3px solid var(--accent);
+  border:1px solid var(--cds-border-subtle);
 }
 
 /* Map: markers, clusters, legend and zoom controls keep their behaviour; only the floating
