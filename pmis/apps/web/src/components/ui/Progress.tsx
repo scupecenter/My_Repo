@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: a progress bar. The fill uses the accent token (the done
+/** Adapted Carbon foundation: a progress bar. The fill uses the accent token (the done
  *  token for a completed bar, the late token for an overrun); status meaning is unchanged. */
 type ProgressTone = 'accent' | 'done' | 'late';
 interface ProgressProps {
