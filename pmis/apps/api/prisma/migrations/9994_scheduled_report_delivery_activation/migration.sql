@@ -47,6 +47,13 @@ BEGIN
     CREATE POLICY rls_definer ON public.export_schedule_delivery_log FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.export_schedule_delivery_log FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.export_schedule_delivery_log FROM sham_app;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.export_delivery_mask(p_kind text, p_value text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
@@ -232,6 +239,15 @@ BEGIN
       export_schedule_delivery_log_record(uuid, uuid, text, text, text, text, text, text, text),
       export_schedule_delivery_log_json(uuid, text, text, int, int),
       export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json() TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION
+      export_schedule_delivery_json2(uuid),
+      export_schedule_delivery_save2(uuid, jsonb, boolean, text, boolean),
+      export_schedule_delivery_delete(uuid),
+      export_schedule_delivery_log_record(uuid, uuid, text, text, text, text, text, text, text),
+      export_schedule_delivery_log_json(uuid, text, text, int, int),
+      export_schedule_delivery_candidates(uuid, text), export_schedule_deliveries_json() TO sham_app;
   END IF;
 END $$;
 

@@ -505,7 +505,10 @@ export class MasterExportService extends ExportJobService {
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: ExportNotify): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : (scope.pack_format ?? scope.format ?? 'xlsx')}`);
+    const fmt = scope.pack_format ?? scope.format;
+    const ext = pack ? 'zip' : fmt === 'pdf' ? 'pdf' : fmt === 'csv' ? 'csv' : 'xlsx';
+    const tmpDir = await fs.mkdtemp(join(tmpdir(), 'sham-master-'));
+    const tmp = join(tmpDir, `export.${ext}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -514,7 +517,7 @@ export class MasterExportService extends ExportJobService {
         if (scope.export_kind === 'pack') {
           // dashboard item 7: the weekly pack is built in memory by WeeklyPackService (the dashboard figures with the caller's own rights) and stored like any export
           const pk = await this.pack.build(auth, scope.pack_format ?? 'xlsx');
-          await fs.writeFile(tmp, pk.buffer);
+          await fs.writeFile(tmp, pk.buffer, { mode: 0o600, flag: 'wx' });
           counts = [{ sheet: pk.sheets.join(', '), part: 'weekly_pack', rows: pk.rows }];
         } else if (pack) {
           counts = await this.writePack(tmp, id, auth, scope);
@@ -525,7 +528,7 @@ export class MasterExportService extends ExportJobService {
           const buffer = scope.format === 'csv'
             ? Buffer.from(sheetsToCsv(capture.sheets), 'utf8')
             : await this.pdf.renderHtml(sheetsToHtml(capture.sheets), { orientation: 'landscape', title: `PMIS export ${scope.as_of}` });
-          await fs.writeFile(tmp, buffer);
+          await fs.writeFile(tmp, buffer, { mode: 0o600, flag: 'wx' });
         } else {
           const wb = workbookWriter(tmp);
           counts = await this.writeBook(wb, id, auth, scope);
@@ -560,7 +563,7 @@ export class MasterExportService extends ExportJobService {
       if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch(() => undefined);
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
@@ -617,7 +620,8 @@ export class MasterExportService extends ExportJobService {
       const p = info.get(k) as PartInfo;
       const regs = regionsOf.get(k) ?? null;
       const columns = (await this.columnsOf(auth, p)).map((c) => c.code);
-      const tmp = join(tmpdir(), `sham-pack-${id}-${k}.xlsx`);
+      const tmpDir = await fs.mkdtemp(join(tmpdir(), 'sham-pack-'));
+      const tmp = join(tmpDir, 'part.xlsx');
       try {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };
@@ -629,7 +633,7 @@ export class MasterExportService extends ExportJobService {
         files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
         counts.push(c);
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => undefined);
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
       }
       done++;
       await this.progress(id, auth, done / Math.max(1, parts.length));
@@ -645,7 +649,7 @@ export class MasterExportService extends ExportJobService {
       ...counts.map((c) => `Rows in ${c.part}.xlsx (${c.sheet}): ${c.rows}`),
     ].join('\r\n') + '\r\n';
     files['README.txt'] = new TextEncoder().encode(readme);
-    await fs.writeFile(file, zipSync(files, { level: 6 }));
+    await fs.writeFile(file, zipSync(files, { level: 6 }), { mode: 0o600, flag: 'wx' });
     return counts;
   }
 
