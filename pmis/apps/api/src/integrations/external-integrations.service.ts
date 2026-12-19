@@ -12,7 +12,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
-import { erpAuthFromConfig, erpAuthHeaders, erpLimitParam, erpMappingFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -26,6 +26,7 @@ const configSchema = z.object({
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
@@ -225,7 +226,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -248,7 +249,8 @@ export class ExternalIntegrationsService {
       authType: erpAuthFromConfig(s.config).type,
       authHeader: erpAuthFromConfig(s.config).header,
       authPrefix: erpAuthFromConfig(s.config).prefix,
-      mapping: erpMappingFromConfig(s.config),
+      mapping: erpEffectiveMapping(s.config),
+      provider: erpProviderFromConfig(s.config),
     };
   }
 

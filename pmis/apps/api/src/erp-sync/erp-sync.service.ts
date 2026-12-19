@@ -6,7 +6,7 @@ import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
+import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
 import { erpRunSchema } from "./erp-sync.schema";
 
 const TICK_MS = 60_000;
@@ -14,6 +14,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 export interface ErpRunResult {
+  provider: string;
   direction: ErpDirection;
   fetched: number;
   stored: number;
@@ -92,6 +93,9 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       auth_header: cfg.authHeader,
       field_mapping: cfg.mapping,
       company_code: cfg.companyCode,
+      provider: cfg.provider,
+      provider_pack: ERP_PROVIDER_PRESETS[cfg.provider].pack,
+      company_field: ERP_PROVIDER_PRESETS[cfg.provider].companyField,
       connected: Boolean(cfg.baseUrl && (cfg.secret || cfg.authType === "none")),
       base_url: cfg.baseUrl,
       mirror,
@@ -113,9 +117,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async testConnection() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection().catch(() => null);
-    const items = await this.fetchItems(false);
+    const fetched = await this.fetchRaw(false);
+    const items = fetched?.items ?? null;
+    const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
+    const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
     return {
-      ok: items !== null,
+      ok: items !== null && !fetched?.companyMismatch,
+      provider: cfg?.provider ?? "generic",
+      provider_pack: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].pack : "generic_rest_json",
+      company_field: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].companyField : "company_code",
+      company_mismatch: fetched?.companyMismatch ?? false,
+      preview,
       items: items?.length ?? 0,
       sample: items?.[0] ?? null,
       direction: cfg?.direction ?? "inbound",
@@ -152,6 +164,10 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One fetch of the item master. Returns the items, or null when the ERP did not answer as expected. Never throws. */
   async fetchItems(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<ErpItem[] | null> {
+    const r = await this.fetchRaw(job, known);
+    return r && !r.companyMismatch ? r.items : null;
+  }
+  async fetchRaw(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<{ items: ErpItem[]; companyMismatch: boolean } | null> {
     const cfg = known ?? (await this.ext.erpConnection(job).catch(() => null));
     if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
@@ -172,7 +188,9 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun }) } : {}),
       });
       if (res.status !== 200) return null;
-      return parseErpItems(JSON.parse(res.body.toString("utf8")) as unknown, cfg.mapping);
+      const payload = JSON.parse(res.body.toString("utf8")) as unknown;
+      return { items: parseErpItems(payload, cfg.mapping),
+        companyMismatch: erpCompanyMismatch(payload, cfg.provider, cfg.companyCode, cfg.mapping) };
     } catch {
       return null;
     }
@@ -212,6 +230,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private async drain(job: boolean): Promise<ErpRunResult> {
     const cfg = await this.ext.erpConnection(job).catch(() => null);
     const out: ErpRunResult = {
+      provider: cfg?.provider ?? "generic",
       direction: cfg?.direction ?? "inbound",
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
     };

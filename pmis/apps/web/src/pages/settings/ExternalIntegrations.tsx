@@ -22,6 +22,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
+    { key: 'erp_provider', label: 'extint.system_name', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'Generic' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: [{ value: 'manual', label: 'extint.cp_manual' }, { value: 'external_wins', label: 'extint.cp_external_wins' }, { value: 'local_wins', label: 'extint.cp_local_wins' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
@@ -207,7 +208,7 @@ function ErpActivity() {
       <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
       {s && (
         <p className="mt-1 text-sm text-mute">
-          {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -218,6 +219,11 @@ function ErpActivity() {
         <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
         <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
       </div>
+      {test.data && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
+          {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
+        </p>
+      )}
       {test.data?.sample && (
         <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
           {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}

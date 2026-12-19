@@ -294,3 +294,52 @@ export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] 
   }
   return out;
 }
+
+/** Named ERP providers: same packs 9616 seeds (sap_s4hana/oracle_fusion/dynamics365_fno/odoo/
+ *  generic) as read-mapping defaults + company identity; admin mapping overrides preset. */
+export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "generic";
+export interface ErpProviderPreset { pack: string; companyField: string; mapping: ErpFieldMapping }
+export const ERP_PROVIDER_PRESETS: Record<ErpProvider, ErpProviderPreset> = {
+  sap: { pack: "sap_s4hana", companyField: "CompanyCode", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: null } },
+  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: null } },
+  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: null } },
+  odoo: { pack: "odoo", companyField: "company_id", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: null } },
+  generic: { pack: "generic_rest_json", companyField: "company_code", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
+};
+export function erpProviderFromConfig(config: Record<string, unknown>): ErpProvider {
+  const v = config.erp_provider;
+  return v === "sap" || v === "oracle" || v === "dynamics" || v === "odoo" ? v : "generic";
+}
+export function erpEffectiveMapping(config: Record<string, unknown>): ErpFieldMapping {
+  const preset = ERP_PROVIDER_PRESETS[erpProviderFromConfig(config)].mapping;
+  const admin = erpMappingFromConfig(config);
+  return { items_path: admin.items_path ?? preset.items_path, item_code: admin.item_code ?? preset.item_code,
+    name: admin.name ?? preset.name, unit: admin.unit ?? preset.unit,
+    quantity_on_hand: admin.quantity_on_hand ?? preset.quantity_on_hand, erp_updated_at: admin.erp_updated_at ?? preset.erp_updated_at };
+}
+function rawErpRows(j: unknown, mapping: ErpFieldMapping): Record<string, unknown>[] {
+  const list = mapping.items_path ? getPath(j, mapping.items_path)
+    : Array.isArray(j) ? j
+    : typeof j === "object" && j !== null && Array.isArray((j as { items?: unknown }).items) ? (j as { items: unknown[] }).items : null;
+  return Array.isArray(list) ? list.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)) : [];
+}
+/** Foreign company row refuses whole read before apply. */
+export function erpCompanyMismatch(j: unknown, provider: ErpProvider, companyCode: string | null, mapping: ErpFieldMapping): boolean {
+  if (!companyCode) return false;
+  const field = ERP_PROVIDER_PRESETS[provider].companyField;
+  return rawErpRows(j, mapping).some((row) => { const v = getPath(row, field);
+    return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== companyCode; });
+}
+export function classifyErpPreview(items: ErpItem[], existing: { item_code: string; name: string }[]):
+  { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } {
+  const stored = new Map(existing.map((e) => [e.item_code, e.name])); const seen = new Set<string>();
+  const out: { item_code: string; status: string }[] = []; let previewed = 0; let duplicates = 0; let conflicts = 0;
+  for (const it of items) {
+    if (seen.has(it.item_code)) { duplicates += 1; out.push({ item_code: it.item_code, status: "duplicate" }); continue; }
+    seen.add(it.item_code); const prior = stored.get(it.item_code);
+    if (prior === undefined) { previewed += 1; out.push({ item_code: it.item_code, status: "new" }); }
+    else if (prior === it.name) { duplicates += 1; out.push({ item_code: it.item_code, status: "duplicate" }); }
+    else { conflicts += 1; out.push({ item_code: it.item_code, status: "conflict" }); }
+  }
+  return { previewed, duplicates, conflicts, items: out };
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpConflictPolicy, erpDirection, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
+import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpCompanyMismatch, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpProviderFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
@@ -199,5 +199,39 @@ describe('erp sync', () => {
     expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(true);
     expect(erpRunSchema.safeParse({}).success).toBe(false);
     expect(erpRunSchema.safeParse({ reason: 'x', extra: 1 }).success).toBe(false);
+  });
+
+  it('each named ERP provider independently: 9616 pack map, company identity, preview', () => {
+    const cases = [
+      { provider: 'sap', pack: 'sap_s4hana', companyField: 'CompanyCode',
+        payload: { value: [{ Product: 'SAP-1', ProductDescription: 'Valve', BaseUnit: 'EA', CompanyCode: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
+        foreign: { value: [{ Product: 'SAP-2', ProductDescription: 'Other', BaseUnit: 'EA', CompanyCode: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+      { provider: 'oracle', pack: 'oracle_fusion', companyField: 'BusinessUnitId',
+        payload: { items: [{ ItemNumber: 'ORA-1', ItemDescription: 'Pump', PrimaryUOMValue: 'EA', BusinessUnitId: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
+        foreign: { items: [{ ItemNumber: 'ORA-2', ItemDescription: 'Other', PrimaryUOMValue: 'EA', BusinessUnitId: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+      { provider: 'dynamics', pack: 'dynamics365_fno', companyField: 'dataAreaId',
+        payload: { value: [{ ItemNumber: 'DYN-1', ProductName: 'Cable', UnitSymbol: 'm', dataAreaId: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
+        foreign: { value: [{ ItemNumber: 'DYN-2', ProductName: 'Other', UnitSymbol: 'm', dataAreaId: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+      { provider: 'odoo', pack: 'odoo', companyField: 'company_id',
+        payload: { result: [{ default_code: 'ODO-1', name: 'Antenna', company_id: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
+        foreign: { result: [{ default_code: 'ODO-2', name: 'Other', company_id: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+      { provider: 'generic', pack: 'generic_rest_json', companyField: 'company_code',
+        payload: { items: [{ item_code: 'GEN-1', name: 'Bracket', unit: 'pc', company_code: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
+        foreign: { items: [{ item_code: 'GEN-2', name: 'Other', unit: 'pc', company_code: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+    ] as const;
+    for (const c of cases) {
+      expect(erpProviderFromConfig({ erp_provider: c.provider })).toBe(c.provider);
+      expect(ERP_PROVIDER_PRESETS[c.provider].pack).toBe(c.pack);
+      expect(ERP_PROVIDER_PRESETS[c.provider].companyField).toBe(c.companyField);
+      const mapping = erpEffectiveMapping({ erp_provider: c.provider });
+      const items = parseErpItems(c.payload, mapping);
+      expect(items, c.provider).toHaveLength(1);
+      expect(erpCompanyMismatch(c.payload, c.provider, 'HQ', mapping), c.provider).toBe(false);
+      expect(erpCompanyMismatch(c.foreign, c.provider, 'HQ', mapping), c.provider).toBe(true);
+      expect(classifyErpPreview([...items, ...items], [{ item_code: items[0]!.item_code, name: 'Different' }]), c.provider)
+        .toMatchObject({ previewed: 0, duplicates: 1, conflicts: 1 });
+    }
+    expect(erpEffectiveMapping({ erp_provider: 'sap', field_item_code: 'Matnr' }).item_code).toBe('Matnr');
+    expect(erpProviderFromConfig({ erp_provider: 'nope' })).toBe('generic');
   });
 });
