@@ -11,10 +11,10 @@
 
 INSERT INTO roles (code, name_en, name_ar, description_en, description_ar, team, default_profile_id, default_all_regions, default_all_modules, can_hold_matrix_levels, sort)
 SELECT v.code, v.name_en, v.name_ar, v.d_en, v.d_ar, v.team::"TeamKind",
-       (SELECT id FROM permission_profiles WHERE code = v.profile), true, true, true, v.sort
+       (SELECT id FROM permission_profiles WHERE code = v.profile), false, false, true, v.sort
 FROM (VALUES
   ('RFD_TL',      'RF & Design Team Lead',     'قائد فريق التصميم RF',        'Leads the RF and design team; level 2 (entry, review and approve).', 'يقود فريق RF والتصميم؛ المستوى 2 (إدخال ومراجعة واعتماد).', 'none', 'team_lead', 410),
-  ('FIN_ADVISOR', 'Financial Advisor',         'مستشار مالي',                 'Financial follow-up for the project; level 1 (data entry).', 'المتابعة المالية للمشروع؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 420),
+  ('FIN_ADVISOR', 'Financial Advisor',         'المستشار المالي',             'PMO position: prepares and issues project expense money (custody/advances) from the central PMO money stock on PMO assignment; PMO issues and closes the request.', 'منصب في PMO: يعدّ ويصدر أموال مصاريف المشاريع (العهدة/السلف) من مخزون مال PMO المركزي بتكليف PMO؛ وPMO يصدر الطلب ويغلقه.', 'none', 'data_entry', 420),
   ('SITE_ENG',    'Site Engineer',             'مهندس موقع',                  'Engineer on site; level 1 (data entry).', 'مهندس في الموقع؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 430),
   ('CW_ENG',      'CW Engineer',               'مهندس أعمال مدنية',           'Civil works engineer; level 1 (data entry).', 'مهندس الأعمال المدنية؛ المستوى 1 (إدخال بيانات).', 'cw', 'data_entry', 440),
   ('WL_ENG',      'WL Engineer',               'مهندس WL',                    'WL engineer; level 1 (data entry).', 'مهندس WL؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 450),
@@ -37,3 +37,14 @@ VALUES
   ('Acquisition Team', 'Team: site acquisition. No members until the admin adds them.', true),
   ('Procurement Team', 'Team: procurement. No members until the admin adds them.', true)
 ON CONFLICT (name) DO NOTHING;
+
+-- Financial Advisor is a PMO position (Ahmed 2026-12-19): PMO dashboard, and
+-- its default modules are the central money registers it works from. Least
+-- privilege: no all-regions/all-modules default; an admin sets scope in
+-- Settings before assignment flows. Idempotent; existing admin choices stay.
+UPDATE roles SET dashboard_tabs = ARRAY['pmo','cw','te']::text[]
+WHERE code = 'FIN_ADVISOR' AND dashboard_tabs IS DISTINCT FROM ARRAY['pmo','cw','te']::text[];
+INSERT INTO role_default_modules (role_id, module_key)
+SELECT r.id, v.m FROM (VALUES ('financial_advances'), ('invoices')) AS v(m)
+JOIN roles r ON r.code = 'FIN_ADVISOR'
+ON CONFLICT DO NOTHING;

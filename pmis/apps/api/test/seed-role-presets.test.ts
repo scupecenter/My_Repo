@@ -41,6 +41,19 @@ describe("seeded role presets", () => {
     for (const c of NEW) expect((await db.query(`SELECT role_code_protected($1) AS p`, [c])).rows[0].p).toBe(false);
   });
 
+  it("Financial Advisor is a PMO position: PMO dashboard, central money modules, least-privilege defaults", async () => {
+    const r = await db.query(
+      `SELECT dashboard_tabs, default_all_regions, default_all_modules FROM roles WHERE code = 'FIN_ADVISOR'`,
+    );
+    expect(r.rows[0].dashboard_tabs).toEqual(expect.arrayContaining(["pmo"]));
+    expect(r.rows[0].default_all_regions).toBe(false);
+    expect(r.rows[0].default_all_modules).toBe(false);
+    const m = await db.query(
+      `SELECT d.module_key FROM role_default_modules d JOIN roles r ON r.id = d.role_id WHERE r.code = 'FIN_ADVISOR'`,
+    );
+    expect(m.rows.map((x) => x.module_key).sort()).toEqual(["financial_advances", "invoices"]);
+  });
+
   it("seeds the five teams as empty groups with no admin flag, and adds no assignment", async () => {
     const g = await db.query(
       `SELECT g.name, g.is_system_admins, (SELECT count(*)::int FROM group_members m WHERE m.group_id = g.id) AS members FROM groups g

@@ -18,3 +18,13 @@ User groups with no members and no admin flag (an empty group grants nothing): T
 
 ## Safe for existing users
 No assignment is added, moved or removed, so no current right changes. The new role codes are not in `role_code_protected`: every role and team can be edited, deactivated or deleted in Settings (a role in use can only be deactivated, as before). No new table, so no data_reset classification, REVOKE or Settings where-used entry is needed; roles and groups are already classified.
+
+## Financial Advisor is a PMO position (Ahmed 2026-12-19)
+`FIN_ADVISOR` belongs to the PMO: requests for project expense money
+(custody/advances) go to the PMO, the PMO chooses the executor from its
+agreed positions (Financial Advisor for money), and the PMO issues, uploads
+and closes the request. The money stock is the PMO's central stock;
+allocation to projects happens through the request. The position carries
+the PMO dashboard and the central money modules (`financial_advances`,
+`invoices`) as defaults, with least-privilege scope (no all-regions or
+all-modules default; an admin sets scope in Settings).
