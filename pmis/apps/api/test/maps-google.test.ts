@@ -6,24 +6,27 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
-/** Migration 8900, contract 0.15.8900: Google Maps as a second provider. The key lives in the server environment only; every call goes through the server, to fixed hosts, with minimal field masks. */
-const KEY = 'AIzaTESTKEY0123456789abcdefghijkl';
+/** Migrations 8900/9446 + 9635: Google Maps as a second provider. The key is the sealed write-only key entered in Settings (never a server-environment key); every call goes through the server, to fixed hosts, with minimal field masks, counted monthly in the database. */
+const KEY = 'TEST-FAKE-GOOGLE-KEY-00000000000000';
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
 let plain: Actor;
 const calls: { url: string; init: RequestInit | undefined }[] = [];
 
-const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' };
+const SEED = { enabled: true, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '', tile_source: 'google', google_enabled: true, google_layer: 'roadmap', geocoding_provider: 'google', google_region: 'LY', gis_enabled: true, gis_provider: 'osm', gis_layers_visible: ['networks', 'sites', 'tasks', 'geofence', 'field'], gis_cluster_radius_px: 48, gis_geofence_radius_m: 500, gis_field_collection_enabled: true, gis_offline_enabled: true, gis_require_geofence: false, gis_max_accuracy_m: 100, gis_notify_on_collection: true, gis_ai_draft_enabled: false, gis_route_max_stops: 50 };
 const GOOG = { enabled: true, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free', cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: 'LY' };
 const save = (google: unknown, reason = 'Maps test') => putUiFeatures(admin, { sections: { map: { ...SEED, google } }, reason });
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 
 beforeAll(async () => {
-  app = await startApp({ googleMapsApiKey: KEY });
+  app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+  const keyState = await admin.api.call('get', '/settings/map-google-key');
+  const savedKey = await admin.api.call('put', '/settings/map-google-key', { key: KEY, reason: 'Google Maps key for the usage test' }, { 'If-Match': `"${keyState.body.version}"` });
+  if (savedKey.status !== 200) throw new Error(`sealed key save failed: ${savedKey.status}`);
   const real = globalThis.fetch;
   vi.stubGlobal('fetch', async (u: URL | string, init?: RequestInit) => {
     const url = String(u);
@@ -47,10 +50,11 @@ afterAll(async () => {
 });
 
 describe('Google Maps provider', () => {
-  it('is off by default: the section has the seed, status says unavailable, every call is 404 and nothing is sent to Google', async () => {
+  it('with the google block off every feature is off, every call is 404 and nothing is sent to Google', async () => {
+    expect((await save({ ...GOOG, enabled: false })).status).toBe(200);
     const st = await plain.api.call('get', '/maps/google/status');
     expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ available: false, enabled: false, key_configured: true });
+    expect(st.body).toMatchObject({ key_configured: true });
     expect(Object.values(st.body.features).every((v) => v === false)).toBe(true);
     expect((await plain.api.call('get', `/maps/google/geocode?q=Tripoli`)).status).toBe(404);
     expect(calls.length).toBe(0);

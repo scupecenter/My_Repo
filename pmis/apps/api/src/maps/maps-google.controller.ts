@@ -21,6 +21,36 @@ export class MapsGoogleController {
     return this.svc.geocode(auth, query);
   }
 
+  @Get("maps/google/reverse")
+  @Header("Cache-Control", "no-store")
+  reverse(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.reverse(auth, query);
+  }
+
+  @Get("maps/google/places/autocomplete")
+  @Header("Cache-Control", "no-store")
+  autocomplete(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.autocomplete(auth, query);
+  }
+
+  @Get("maps/google/places/:id")
+  @Header("Cache-Control", "no-store")
+  place(@Auth() auth: AuthContext, @Param() params: unknown, @Query() query: unknown) {
+    return this.svc.place(auth, params, query);
+  }
+
+  @Get("maps/google/route")
+  @Header("Cache-Control", "no-store")
+  route(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.route(auth, query);
+  }
+
+  @Get("maps/google/usage")
+  @Header("Cache-Control", "no-store")
+  usage(@Auth() auth: AuthContext) {
+    return this.svc.usage(auth);
+  }
+
   @Get("maps/google/tiles/:layer/:z/:x/:y")
   async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.tile(auth, params);

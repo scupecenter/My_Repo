@@ -34,8 +34,6 @@ const schema = z.object({
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
-  // Google Maps provider key (optional). Entered by the owner into the server environment only, never into the repo or the app.
-  GOOGLE_MAPS_API_KEY: z.string().optional(),
   STORAGE_DIR: z.string().optional(),
   // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
   FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),

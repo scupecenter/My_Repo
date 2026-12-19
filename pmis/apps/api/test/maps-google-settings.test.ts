@@ -55,7 +55,7 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(res.body.sections.map).toEqual(SEED);
     const st = await plain.api.call('get', '/maps/google/status');
     expect(st.status).toBe(200);
-    expect(st.body).toEqual({ available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '' });
+    expect(st.body).toEqual({ available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '', features: { geocoding: false, places: false, routing: false, road_tiles: false, satellite: false, street_view: false, click_pin: false } });
     const key = await admin.api.call('get', '/settings/map-google-key');
     expect(key.status).toBe(200);
     expect(key.body.key_configured).toBe(false);

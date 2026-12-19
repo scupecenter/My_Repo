@@ -36,3 +36,44 @@ export const tileParamsSchema = z
   })
   .strict()
   .refine((v) => v.x < 2 ** v.z && v.y < 2 ** v.z, { message: "The tile is outside the world." });
+
+/** GET /maps/google/reverse query: a point inside the world. */
+export const reverseQuerySchema = z
+  .object({
+    lat: z.coerce.number().min(-85).max(85),
+    lon: z.coerce.number().min(-180).max(180),
+  })
+  .strict();
+
+/** GET /maps/google/places/autocomplete query: text, the billed session, an optional bias point. */
+export const autocompleteQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(200),
+    session: z.string().trim().min(1).max(100),
+    lat: z.coerce.number().min(-85).max(85).optional(),
+    lon: z.coerce.number().min(-180).max(180).optional(),
+  })
+  .strict();
+
+/** GET /maps/google/places/:id path and query. */
+export const placeParamSchema = z.object({ id: z.string().trim().min(1).max(300) }).strict();
+export const placeQuerySchema = z.object({ session: z.string().trim().min(1).max(100) }).strict();
+
+/** GET /maps/google/route query: 2 to 25 points as "lat,lon;lat,lon". */
+export const routeQuerySchema = z
+  .object({
+    points: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => {
+        const parts = v.split(";");
+        if (parts.length < 2 || parts.length > 25) return false;
+        return parts.every((part) => {
+          const [lat, lon, extra] = part.split(",");
+          const la = Number(lat), lo = Number(lon);
+          return extra === undefined && Number.isFinite(la) && Number.isFinite(lo) && la >= -85 && la <= 85 && lo >= -180 && lo <= 180;
+        });
+      }, { message: "2 to 25 points as lat,lon separated by ;" }),
+  })
+  .strict();

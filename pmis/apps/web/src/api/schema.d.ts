@@ -54167,6 +54167,28 @@ export interface components {
             gis_notify_on_collection?: boolean;
             gis_ai_draft_enabled?: boolean;
             gis_route_max_stops?: number;
+            /** @description 0.15.8900/9446. Google Maps feature switches and monthly caps (0 = no cap), alert percent and hard stop. The key itself is the sealed write-only key of 0.15.9635, never here and never in the server environment. Optional in a stored section. */
+            google?: {
+                enabled: boolean;
+                /** @enum {string} */
+                default_provider: "osm" | "google";
+                geocoding: boolean;
+                places: boolean;
+                routing: boolean;
+                road_tiles: boolean;
+                satellite: boolean;
+                street_view: boolean;
+                click_pin: boolean;
+                /** @enum {string} */
+                tier: "free" | "paid";
+                cap_geocoding: number;
+                cap_places: number;
+                cap_routes: number;
+                cap_tiles: number;
+                alert_percent: number;
+                hard_stop: boolean;
+                region: string;
+            };
         };
         /** @description 0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain. */
         UiViewPills: {
