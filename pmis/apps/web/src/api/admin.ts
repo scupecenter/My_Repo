@@ -284,3 +284,29 @@ export function useSaveAccessRequestTexts() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['access-request-texts'] }),
   });
 }
+
+/** Delegation policy (12431): activation settings enforced on every delegation create. */
+export type DelegationPolicy = {
+  enabled: boolean; max_days: number | null; allow_full: boolean; allow_redelegate: boolean;
+  notify_parties: boolean; version: number; updated_at: string; updated_by: string | null;
+};
+export const useDelegationPolicy = () =>
+  useQuery({ queryKey: key('delegation-policy'), queryFn: () => api.get<DelegationPolicy>('/delegations/policy'), retry: false });
+export const useSaveDelegationPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation<DelegationPolicy, ApiError, Omit<DelegationPolicy, 'updated_at' | 'updated_by'> & { reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/delegations/policy', { body, version }),
+    onSettled: () => refresh(qc, 'delegation-policy'),
+  });
+};
+export const useTestDelegationPolicy = () =>
+  useMutation<{ ok: boolean; reasons: string[]; dry_run: boolean }, ApiError, { scope: 'full' | 'partial'; allow_redelegate: boolean; days: number | null }>({
+    mutationFn: (body) => api.post('/delegations/policy/test', { body }),
+  });
+export const useResetDelegationPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation<DelegationPolicy, ApiError, { reason: string; version: number }>({
+    mutationFn: ({ reason, version }) => api.post('/delegations/policy/reset', { body: { reason }, version }),
+    onSettled: () => refresh(qc, 'delegation-policy'),
+  });
+};
