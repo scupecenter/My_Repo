@@ -11,11 +11,11 @@ import { loadSharp } from "../common/thumbs";
  */
 export const PDF_MAX_PAGES = 50;
 /** A page with fewer visible characters than this is treated as a scan and sent as an image. */
-export const PDF_SCAN_MAX_CHARS = 20;
+const PDF_SCAN_MAX_CHARS = 20;
 /** Longest extracted text sent to the model (characters); a longer file is cut and the prompt says so. */
-export const PDF_TEXT_MAX_CHARS = 120_000;
+const PDF_TEXT_MAX_CHARS = 120_000;
 /** Largest total of page images (base64 characters) one call carries. */
-export const PDF_IMAGES_MAX_BASE64 = 24_000_000;
+const PDF_IMAGES_MAX_BASE64 = 24_000_000;
 /** The scanned page images are re-encoded to JPEG at this width and quality to keep the call small. */
 const IMAGE_WIDTH = 1600;
 const IMAGE_QUALITY = 70;
