@@ -7,6 +7,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
+import { applyContext } from "../common/context";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
@@ -367,6 +368,21 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 9981: the audit row of a refused/failed connection test must survive the request transaction
+   * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
+   * the same verified request context; the success row rides the request transaction as before. */
+  private async auditTestFailure(provider: AiProviderKind, code: string, ms: number): Promise<void> {
+    const ctx = this.db.requestContext;
+    if (!ctx) {
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      return;
+    }
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      await tx.$queryRaw(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+    });
+  }
+
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
    * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
    * 9981: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
@@ -392,7 +408,7 @@ export class AiService {
     } catch (e) {
       const ms = Date.now() - started;
       const code = testAuditCode(e);
-      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      await this.auditTestFailure(b.provider, code, ms);
       throw e;
     }
   }
