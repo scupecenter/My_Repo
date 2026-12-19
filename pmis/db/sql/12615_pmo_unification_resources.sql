@@ -72,6 +72,52 @@ BEGIN
   END IF;
 END $$;
 
+-- Migration order is lexical (the fresh-database probe applies `ls | LC_ALL=C sort`), so this
+-- 12615 runs BEFORE 9432_project_isolation, which is where app_project_isolation_on(),
+-- app_project_job_context() and app_project_visible(uuid) are defined. The linkage-visibility
+-- function below calls all three, so define them here with the exact 9432 definitions to make
+-- this migration self-sufficient on a fresh database; when 9432 later applies it replaces
+-- them with the identical definitions. No behaviour change.
+CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- Fails closed on the isolation key: absent means off (the default), a boolean means what it says, and any other value present
+  -- (a bad manual edit) means ON, so a mistake can only tighten access. It never raises inside a query. The master switch `enabled`
+  -- must be the boolean true.
+  SELECT coalesce((SELECT CASE WHEN jsonb_typeof(value -> 'enabled') = 'boolean' THEN (value ->> 'enabled')::boolean ELSE false END
+                          AND CASE WHEN NOT (value ? 'isolation') THEN false
+                                   WHEN jsonb_typeof(value -> 'isolation') = 'boolean' THEN (value ->> 'isolation')::boolean
+                                   ELSE true END
+                   FROM public.settings WHERE key = 'multi_project.config'), false)
+$$;
+
+-- Background jobs (a verified session context with no person, via 'job' and a job name) are exempt from isolation: they run for the whole
+-- system, not for a member (owner decision EXC-M205-JOB-EXEMPT, job context only). A session that names a person is never a job here, so
+-- no signed-in person can use this path, and a job context without a name does not count.
+CREATE OR REPLACE FUNCTION public.app_project_job_context() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_ctx_user() IS NULL AND public.app_ctx_via() = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL
+$$;
+
+CREATE OR REPLACE FUNCTION public.app_project_visible(p_project uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_project IS NULL
+      OR public.app_project_job_context()
+      OR public.app_actor_is_system_admin()
+      OR EXISTS (SELECT 1 FROM public.project_members m WHERE m.project_id = p_project AND m.user_id = public.app_actor())
+$$;
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.app_project_isolation_on() OWNER TO pmis_definer;
+    ALTER FUNCTION public.app_project_job_context() OWNER TO pmis_definer;
+    ALTER FUNCTION public.app_project_visible(uuid) OWNER TO pmis_definer;
+    GRANT SELECT ON public.settings, public.projects, public.project_members TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.settings, public.projects, public.project_members TO sham_definer;
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.pmo_resources_linkage_visible(p_project_ref text, p_requested_by uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT NOT public.app_project_isolation_on()
