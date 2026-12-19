@@ -13,7 +13,7 @@ export const ICONS = {
   recycleBin: Trash2, dataHealth: HeartPulse, batches: Layers, waiting: Hourglass, locked: Lock, templateChanged: RefreshCw, viewCards: LayoutGrid, viewRows: Rows3, viewTable: Table2,
   viewCompact: List, tune: SlidersHorizontal, ask: Search,
   // the Finance hub (owner decision D57, 2026-11-27)
-  financeHub: Wallet, link: Link2,
+  financeHub: Wallet, link: Link2, search: Search,
 } satisfies Record<string, LucideIcon>;
 export type Concept = keyof typeof ICONS;
 

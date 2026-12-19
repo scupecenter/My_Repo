@@ -1692,6 +1692,7 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+    "unified_query": "Unified query",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -2351,6 +2352,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "open_query": "Open in Unified query",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
@@ -2359,6 +2361,7 @@
     "error": "Search failed. Try again.",
     "nav": "Pages",
     "group": {
+      "wiki": "Wiki pages",
       "sites": "Sites",
       "registers": "Register records",
       "documents": "Documents",
@@ -16366,7 +16369,32 @@
     "source": "Source",
     "not_approved": "Not approved yet"
   },
+  "unifiedQuery": {
+    "title": "Unified query",
+    "note": "One search over sites, tasks, registers, documents, meetings, people and more. You only see what the lists would show you.",
+    "text": "Text to find",
+    "placeholder": "A site code, a name, a word in a document",
+    "region": "Region",
+    "all_regions": "All regions",
+    "region_note": "With a region chosen, kinds that have no region (people, contractors, warehouse items, knowledge base and wiki pages) are left out. Global register records stay.",
+    "run": "Search",
+    "kinds": "Kinds of record",
+    "recent": "Recent:",
+    "hint": "Type at least 2 characters. Pick kinds to narrow the search; none picked means all.",
+    "total": "{{count}} matches",
+    "back": "Back to all kinds",
+    "export": "Export CSV ({{count}})",
+    "show_all": "Show all {{count}}",
+    "more": "Load more",
+    "empty": "No match. Try fewer words or another region."
+  },
   "systemValues": {
+    "group_unified_query": "Unified query",
+    "group_unified_query_note": "The Unified query screen (/query). Nothing changes until you save.",
+    "key_unified_query_page_size": "Results per page",
+    "hint_unified_query_page_size": "From {{min}} to {{max}}. Hits shown at one time for one kind of record. Default {{def}}.",
+    "key_unified_query_show_snippets": "Show text found inside documents",
+    "hint_unified_query_show_snippets": "On by default. Shows the passage of a document that matched under its hit.",
     "group_search_engine": "Search engine",
     "group_search_engine_note": "One search for the whole system: global, list, chat, settings and mobile search read the same index and ranking. Nothing changes until you save.",
     "key_search_engine_enabled": "Search engine on",

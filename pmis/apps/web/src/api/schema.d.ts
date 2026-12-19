@@ -46125,7 +46125,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked";
+        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked" | "knowledge" | "wiki";
         SearchHit: {
             id: string;
             /** @description Shown as is. `match_ranges` are offsets (UTF-16 code units, start inclusive, end exclusive) into this text. */
@@ -46177,6 +46177,11 @@ export interface components {
         SearchResponse: {
             q: string;
             groups: components["schemas"]["SearchGroup"][];
+            /** @description Settings > Data > System values > Unified query (0.15.8602). */
+            page_size?: number;
+            offset?: number;
+            /** @description Settings > Data > System values > Unified query: show the text found inside a document under its hit (0.15.8602). */
+            show_snippets?: boolean;
         };
         SiteIdLookupInput: {
             ids: string[];
@@ -88133,8 +88138,12 @@ export interface operations {
                 q: string;
                 /** @description Groups to search (default: all eight). */
                 types?: components["schemas"]["SearchType"][];
-                /** @description Items per group (1 to 10). */
+                /** @description Items per group (1 to 10; 1 to 50 when exactly one group is asked, 0.15.8602). */
                 limit?: number;
+                /** @description Rows to skip in the one group asked (0 to 5000). Needs exactly one group in `types` (0.15.8602). */
+                offset?: number;
+                /** @description Only records of this region (0.15.8602). Groups without a region (people, contractors, warehouse items, knowledge base and wiki pages) are left out; global register records stay. */
+                region_id?: number;
             };
             header?: never;
             path?: never;

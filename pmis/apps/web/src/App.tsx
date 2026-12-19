@@ -64,6 +64,7 @@ const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
+const UnifiedQuery = lazy(() => import('@/pages/UnifiedQuery').then((m) => ({ default: m.UnifiedQuery })));
 const PmoWbsPage = lazy(() => import('@/pages/PmoWbs').then((m) => ({ default: m.PmoWbsPage })));
 const PmoWbsComplete = lazy(() => import('@/pages/PmoWbsComplete').then((m) => ({ default: m.PmoWbsComplete })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
@@ -251,6 +252,7 @@ function staffRoutes() {
         <Route path="field" element={<Field />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="query" element={<UnifiedQuery />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
         <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
