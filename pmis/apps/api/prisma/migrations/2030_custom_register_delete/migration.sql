@@ -53,6 +53,23 @@ END $$;
 -- the definer deletes through the door only; the batch rows stay insert-only for it
 GRANT DELETE ON public.register_record_locks, public.register_records, public.template_versions, public.template_definitions, public.register_definitions, public.matrix_cells TO pmis_definer;
 
+-- FORCE row-level security (9979): the grant alone deletes nothing without a DELETE policy, so the
+-- definer gets one on exactly the tables the door deletes from (proved by API CI: without it the
+-- template row survives and the definition delete fails its foreign key). The door's own admin
+-- check above is the gate; no other role gains a policy here.
+DROP POLICY IF EXISTS register_delete_definer ON public.register_record_locks;
+CREATE POLICY register_delete_definer ON public.register_record_locks FOR DELETE TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer ON public.register_records;
+CREATE POLICY register_delete_definer ON public.register_records FOR DELETE TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer ON public.template_versions;
+CREATE POLICY register_delete_definer ON public.template_versions FOR DELETE TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer ON public.template_definitions;
+CREATE POLICY register_delete_definer ON public.template_definitions FOR DELETE TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer ON public.matrix_cells;
+CREATE POLICY register_delete_definer ON public.matrix_cells FOR DELETE TO pmis_definer USING (true);
+DROP POLICY IF EXISTS register_delete_definer ON public.register_definitions;
+CREATE POLICY register_delete_definer ON public.register_definitions FOR DELETE TO pmis_definer USING (true);
+
 DO $$
 BEGIN
   ALTER FUNCTION admin_register_delete(text, text, integer) OWNER TO pmis_definer;
