@@ -21,7 +21,7 @@ export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox'
 /** A browser push endpoint is a public push service: https only, no URL credentials, and never a
  *  loopback/private/link-local/metadata literal or a local/internal name (SSRF guard; the fixed
  *  payload carries no record data). DNS names still resolve in the web-push client. */
-export function pushEndpointAllowed(raw: string): boolean {
+function pushEndpointAllowed(raw: string): boolean {
   let u: URL;
   try { u = new URL(raw); } catch { return false; }
   if (u.protocol !== 'https:' || u.username || u.password) return false;

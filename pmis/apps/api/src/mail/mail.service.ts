@@ -7,7 +7,7 @@ import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { ProblemException, problems } from '../common/problem';
 import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
+import { APP_CONFIG, AppConfig, DISABLED_MAIL, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -48,12 +48,6 @@ const templateResetBody = z.object({
   version: z.number().int().min(1).optional(),
 }).strict();
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
-
-/** SMTP off: the only state besides complete, switched-on Settings values (no environment fallback). */
-const DISABLED_MAIL: MailConfig = {
-  enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
-  rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
-};
 
 /**
  * The outbound mail service (owner answer Q167, migration 0055).

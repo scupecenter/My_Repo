@@ -161,12 +161,12 @@ export interface AppConfig {
   anchorDir?: string;
 }
 
-/** Fail-closed defaults: mail and Web Push read their active values only from Settings (12412). */
+/** Fail-closed defaults: mail and Web Push read their active values only from Settings (12412). DISABLED_MAIL is the one shared SMTP-off value (MailService imports it; no second copy). */
 export const DISABLED_MAIL: MailConfig = {
   enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
   rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
 };
-export const DISABLED_WEB_PUSH: WebPushConfig = { enabled: false, publicKey: '', privateKey: '', subject: '' };
+const DISABLED_WEB_PUSH: WebPushConfig = { enabled: false, publicKey: '', privateKey: '', subject: '' };
 
 /** The Firebase and Supabase registrations (AUTO-ACT). Each is registered only when its own set is complete; a half-set registration stays off. */
 function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig {
