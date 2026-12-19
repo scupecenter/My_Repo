@@ -65,7 +65,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, equipment: [], lines: [], totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -173,6 +173,37 @@ export class FinanceBudgetService {
       };
       for (const r of po) { addC(commBySite, r.site_id, r.cur, Number(r.v)); addC(commByParty, r.party_id, r.cur, Number(r.v)); }
     }
+    // Equipment cost (1055): the purchase cost of a tool or equipment item (its own field) plus the invoices that name it (`equipment_id` of the Invoices
+    // register, current and not Cancelled, within the caller's Invoices regions). Only for callers who read the Tools and equipment register, by their regions.
+    // An item with neither a purchase cost nor a linked invoice is not listed. A purchase in another currency is flagged, not converted.
+    const eqRegs = await this.access.regions('tools_equipment', 'view');
+    const equipment: { entity_id: string; equipment_no: string; name: string; purchase_cost: number | null; purchase_other_currency: boolean; invoiced: number; invoices: number; total: number }[] = [];
+    if (eqRegs === null || eqRegs.length > 0) {
+      const eVis = eqRegs === null ? Prisma.sql`true` : Prisma.sql`(e.is_global OR e.region_id = ANY(${eqRegs}::int[]))`;
+      const iVis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+      const eq = await this.db.tx.$queryRaw<{ entity_id: string; equipment_no: string | null; name: string | null; cost: unknown; cur: string | null; inv: unknown; cnt: bigint }[]>(Prisma.sql`
+        WITH items AS (
+          SELECT DISTINCT ON (e.entity_id) e.* FROM public.register_records e
+          WHERE e.register_key = 'tools_equipment' AND e.state = 'approved' AND ${eVis}
+          ORDER BY e.entity_id, e.version_no DESC),
+        linked AS (
+          SELECT r.data ->> 'equipment_id' AS eid, sum(${AMOUNT}) AS inv, count(*) AS cnt FROM public.register_records r
+          WHERE r.register_key = 'invoices' AND ${iVis} AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled' AND coalesce(r.data ->> 'equipment_id', '') <> ''
+            AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
+          GROUP BY 1)
+        SELECT e.entity_id::text AS entity_id, e.data ->> 'equipment_no' AS equipment_no, e.data ->> 'name' AS name,
+               CASE WHEN e.data ->> 'purchase_cost' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (e.data ->> 'purchase_cost')::numeric END AS cost,
+               nullif(e.data ->> 'purchase_currency', '') AS cur, coalesce(l.inv, 0) AS inv, coalesce(l.cnt, 0) AS cnt
+        FROM items e LEFT JOIN linked l ON l.eid = e.entity_id::text
+        WHERE l.eid IS NOT NULL OR e.data ->> 'purchase_cost' ~ '^-?[0-9]+(\\.[0-9]+)?$'
+        ORDER BY e.data ->> 'equipment_no' LIMIT 500`);
+      for (const x of eq) {
+        const other = x.cost != null && !!x.cur && x.cur !== currency;
+        const pc = x.cost != null && !other ? Number(x.cost) : null;
+        equipment.push({ entity_id: x.entity_id, equipment_no: x.equipment_no ?? '', name: x.name ?? '', purchase_cost: pc, purchase_other_currency: other,
+          invoiced: Math.round(Number(x.inv) * 100) / 100, invoices: Number(x.cnt), total: Math.round(((pc ?? 0) + Number(x.inv)) * 100) / 100 });
+      }
+    }
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
@@ -205,7 +236,7 @@ export class FinanceBudgetService {
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
     return {
-      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, lines,
+      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, equipment, lines,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
