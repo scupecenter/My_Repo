@@ -1,0 +1,81 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { AccessService } from '../access/access.service';
+import type { AuthContext } from '../auth/auth.types';
+import { parseIfMatch } from '../common/etag';
+import { RefreshingSettingService } from '../platform/refreshing-setting.service';
+import { parse } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { readEnvWithFallback } from '../common/env-fallback';
+import { limit } from '../common/ops-limits';
+import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
+import { fileLimitsPutSchema } from './file-limits.schema';
+
+interface LimitsJson {
+  company_file_max_mb: number;
+  media_export_max_items: number;
+  presence_minutes: number;
+  finance_scan_max_rows: number;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+/** The values the server reads from the environment, shown read-only (a change needs the installer and a restart). Only numbers, never a secret. */
+function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
+  const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
+    const raw = readEnvWithFallback(newName, oldName);
+    const v = raw === undefined ? Number.NaN : Number(raw);
+    return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
+  };
+  return [
+    { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
+  ];
+}
+
+/**
+ * Settings review item 5 (contract 0.15.2771): the files and exports limits, setting `files.limits`. The settings doors need admin.settings. The code reads the numbers through
+ * `fileLimit()` in ./file-limits. The import limits that come from the environment are listed beside them, read-only.
+ */
+@Injectable()
+export class FileLimitsService extends RefreshingSettingService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db, 'FileLimits');
+  }
+
+  /** Reads the effective limits outside any request. A failure keeps the previous values. */
+  async refresh(): Promise<void> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+      if (rows[0]) applyFileLimits(rows[0].j as unknown as Record<string, unknown>);
+    } catch (e) {
+      this.warnKeep(e, 'the file limits');
+    }
+  }
+
+  private async dto(c: LimitsJson) {
+    const updated_by = await this.updatedBy(c.updated_by);
+    const ranges = Object.fromEntries((Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[]).map((k) => [k, { default: FILE_LIMIT_DEFAULTS[k], min: FILE_LIMIT_RANGES[k][0], max: FILE_LIMIT_RANGES[k][1] }]));
+    return { ...c, updated_by, ranges, environment: environment() };
+  }
+
+  /** GET /settings/file-limits */
+  async get() {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const r = await this.db.tx.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+    return this.dto(r[0]!.j);
+  }
+
+  /** PUT /settings/file-limits */
+  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...limits } = parse(fileLimitsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: LimitsJson }[]>(Prisma.sql`
+      SELECT admin_save_file_limits(${JSON.stringify(limits)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    void this.refresh();
+    return this.dto(r[0]!.j);
+  }
+}

@@ -5,7 +5,7 @@ import { login } from './helpers';
 // in Settings > Alerts > Policy. EN and AR. The mock door answers here; the real-stack run is the WALK=1 test below.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`profile notifications: own types, do-not-disturb, snooze, test notice (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/profile');
     const sec = page.getByTestId('profile-notifications');
@@ -40,7 +40,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   });
 
   test(`policy page: the org switches of the personal layer (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/policy');
     const card = page.getByTestId('np-personal');
@@ -60,7 +60,7 @@ test.describe('real stack', () => {
   test('real stack: a type turned off stops its notice, the test notice arrives', async ({ page }) => {
     await page.goto('/login');
     await page.getByTestId('login-identifier').fill('9001');
-    await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');
+    await page.getByTestId('login-password').fill((process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
     await page.getByTestId('login-submit').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 });
     await page.goto('/profile');

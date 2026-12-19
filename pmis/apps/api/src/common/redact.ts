@@ -20,11 +20,27 @@ export function redact<T>(value: T): T {
   return value;
 }
 
+const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
+
+/**
+ * A request path as it may appear in a log line or a problem body: the query string is dropped (reset
+ * links and tokens travel there) and the calendar-feed secret segment is masked. The feed link carries
+ * its secret in the path itself (/me/calendar-feed/<secret>.ics), so stripping the query alone would
+ * still write the secret into the access log on every read, successful or not.
+ */
+export function redactPathForLog(originalUrl: string | undefined): string {
+  const path = (originalUrl ?? '').split('?')[0] ?? '';
+  return path.replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`);
+}
+
 const KEY = "[A-Za-z_]*(?:password|secret|token|api_?key|apikey|authorization|cookie|otp|totp|code|private_?key)[A-Za-z_]*";
 const KV_QUOTED = new RegExp(`("?${KEY}"?\\s*[:=]\\s*")([^"]*)(")`, 'gi');
 const KV_BARE = new RegExp(`(\\b${KEY}"?\\s*[:=]\\s*)([^\\s,;&"]+)`, 'gi');
 
 /** Masks sensitive key/value pairs inside a free-text line (for example an exception message that quotes input). */
 export function redactString(line: string): string {
-  return line.replace(KV_QUOTED, (_m, pre, _v, post) => `${pre}${REDACTED}${post}`).replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
+  return line
+    .replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`)
+    .replace(KV_QUOTED, (_m, pre, _v, post) => `${pre}${REDACTED}${post}`)
+    .replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
 }
