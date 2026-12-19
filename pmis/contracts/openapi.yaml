@@ -17199,6 +17199,98 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/designer/settings:
+    get:
+      tags: [reports]
+      operationId: getReportDesignerSettings
+      summary: The report layout designer switch, roles and templates (10280)
+      description: C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+      responses:
+        '200':
+          description: The designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: setReportDesignerSettings
+      summary: Switch the report layout designer on or off (reason, If-Match, audited)
+      description: C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+      x-db-path: admin_set_reports_designer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportsDesignerSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsDesignerSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designer/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: getReportLayoutDesign
+      summary: The layout of one report - shared default and the caller's own design (10280)
+      description: C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: The designs and the designer settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [reports]
+      operationId: saveReportLayoutDesign
+      summary: Save the layout of one report (10280)
+      description: C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportLayoutDesignInput'}
+      responses:
+        '200':
+          description: The saved layout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [reports]
+      operationId: deleteReportLayoutDesign
+      summary: Delete the layout of one report (10280)
+      description: C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, maxLength: 120 } }
+        - { name: shared, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The designs after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLayoutDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /exports/master:
     post:
       tags: [exports]
@@ -61073,6 +61165,38 @@ components:
         mine: {type: boolean}
         owner_name: {type: [string, 'null']}
         updated_at: {type: string, format: date-time}
+    ReportLayoutDesign:
+      type: object
+      required: [id, report_key, version, elements, print_layout, shared]
+      properties:
+        id: { type: string, format: uuid }
+        report_key: { type: string }
+        version: { type: integer }
+        elements: { type: array, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+        print_layout: { $ref: '#/components/schemas/ReportPrintLayout' }
+        shared: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+    ReportDesignElement:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [text, image, table, chart, header, logo, footer] }
+        grid_row: { type: integer, minimum: 1, maximum: 100 }
+        grid_col: { type: integer, minimum: 1, maximum: 12 }
+        col_span: { type: integer, minimum: 1, maximum: 12 }
+        row_span: { type: integer, minimum: 1, maximum: 12 }
+        z_index: { type: integer, minimum: 0, maximum: 100 }
+        text: { type: string, maxLength: 4000 }
+        src: { type: string, maxLength: 500 }
+        source: { type: string, maxLength: 120 }
+    ReportPrintLayout:
+      type: object
+      additionalProperties: false
+      properties:
+        page: { type: string, enum: [A4, A3, Letter] }
+        orientation: { type: string, enum: [portrait, landscape] }
+        margins_mm: { type: integer, minimum: 0, maximum: 50 }
     ReportDesignInput:
       type: object
       required: [report_key, name]
@@ -61083,6 +61207,14 @@ components:
         name: {type: string, minLength: 1, maxLength: 80}
         options: {$ref: '#/components/schemas/ReportDesignOptions'}
         shared: {type: boolean}
+    ReportLayoutDesignInput:
+      type: object
+      additionalProperties: false
+      required: [elements]
+      properties:
+        elements: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+        print_layout: { $ref: '#/components/schemas/ReportPrintLayout' }
+        shared: { type: boolean, description: 'Save the shared default (System Admin only).' }
     ReportDesignOptions:
       type: object
       additionalProperties: false
@@ -61093,12 +61225,49 @@ components:
         to: {type: string, format: date}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
         join: {$ref: '#/components/schemas/ReportJoin'}
+    ReportsDesignerTemplate:
+      type: object
+      required: [key, name_en, name_ar, elements]
+      properties:
+        key: { type: string }
+        name_en: { type: string }
+        name_ar: { type: string }
+        elements: { type: array, items: { $ref: '#/components/schemas/ReportDesignElement' } }
+    ReportsDesignerSettings:
+      type: object
+      description: 'C1-5 (10280). The report layout designer switch.'
+      required: [version, enabled, enabled_roles, default_template, templates]
+      properties:
+        version: { type: integer, description: The ETag value. }
+        enabled: { type: boolean }
+        enabled_roles: { type: array, items: { type: string } }
+        default_template: { type: string }
+        templates: { type: array, items: { $ref: '#/components/schemas/ReportsDesignerTemplate' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    ReportsDesignerSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, enabled_roles, reason]
+      properties:
+        enabled: { type: boolean }
+        enabled_roles: { type: array, items: { type: string, minLength: 1, maxLength: 80 } }
+        default_template: { type: string, minLength: 1, maxLength: 80 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ReportDesigns:
       type: object
       required: [items]
       additionalProperties: false
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ReportDesign'}}
+    ReportLayoutDesigns:
+      type: object
+      required: [report_key, designer, shared, mine]
+      properties:
+        report_key: { type: string }
+        designer: { $ref: '#/components/schemas/ReportsDesignerSettings' }
+        shared: { type: ['object', 'null'], allOf: [{ $ref: '#/components/schemas/ReportLayoutDesign' }] }
+        mine: { type: ['object', 'null'], allOf: [{ $ref: '#/components/schemas/ReportLayoutDesign' }] }
     ReportJoin:
       type: object
       required: [source, left, right]

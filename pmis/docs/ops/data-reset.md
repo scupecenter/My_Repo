@@ -657,6 +657,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 | data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
+| report_layout_designs | KEEP | Report layout designs (migration 10280): the author's own layout, like a saved view. |
 | link_repoint_log | KEEP | log of link re-points (evidence) |
 
 ### MIXED
@@ -829,7 +830,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
-| hlc_records | HLC register. |
+| hlc_records | fiber register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
