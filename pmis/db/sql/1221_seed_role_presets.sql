@@ -48,3 +48,23 @@ INSERT INTO role_default_modules (role_id, module_key)
 SELECT r.id, v.m FROM (VALUES ('financial_advances'), ('invoices')) AS v(m)
 JOIN roles r ON r.code = 'FIN_ADVISOR'
 ON CONFLICT DO NOTHING;
+
+-- The platform now names FIN_ADVISOR in its own rules (PMO money requests
+-- route to this position; carrier B enforces advisor-only disbursement), so
+-- its code is locked like FLEET_DISPATCHER and FIN_OFFICER (0500 pattern).
+CREATE OR REPLACE FUNCTION role_code_protected(p text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT p = ANY (ARRAY['PM','RFD_ACQ_TL','CW_TL','TE_TL','INV_SUP','PROJ_SUPPORT','MANAGEMENT','RF_ENG','MW_ENG','ACQ_TEAM','POWER_ENG',
+    'GECOL_TEAM','HLC_TEAM','SITE_ENG_CW','SITE_ENG_TE','HOTO_ENG','PROC_TEAM','QC_GENERAL','FLEET_DISPATCHER','FIN_OFFICER','FIN_ADVISOR'])
+$$;
+
+-- Who holds the Financial Advisor position now (active assignments only).
+-- Routing (carrier D) and advisor-only disbursement (carrier B) read this
+-- one door; assignment itself is entered and activated in Settings.
+CREATE OR REPLACE FUNCTION pmo_financial_advisor_ids() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT a.user_id FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id
+  WHERE r.code = 'FIN_ADVISOR' AND r.is_active AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+$$;
+REVOKE ALL ON FUNCTION pmo_financial_advisor_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pmo_financial_advisor_ids() TO pmis_definer;

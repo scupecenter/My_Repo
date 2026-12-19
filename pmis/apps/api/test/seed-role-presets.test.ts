@@ -38,7 +38,9 @@ describe("seeded role presets", () => {
     expect(by.PM).toBe("project_manager");
     expect(by.CW_TL).toBe("team_lead");
     expect(by.SITE_ENG_CW).toBe("data_entry");
-    for (const c of NEW) expect((await db.query(`SELECT role_code_protected($1) AS p`, [c])).rows[0].p).toBe(false);
+    for (const c of NEW.filter((x) => x !== "FIN_ADVISOR")) expect((await db.query(`SELECT role_code_protected($1) AS p`, [c])).rows[0].p).toBe(false);
+    // FIN_ADVISOR is named by platform rules now (PMO routing + advisor-only disbursement): locked.
+    expect((await db.query(`SELECT role_code_protected($1) AS p`, ["FIN_ADVISOR"])).rows[0].p).toBe(true);
   });
 
   it("Financial Advisor is a PMO position: PMO dashboard, central money modules, least-privilege defaults", async () => {
