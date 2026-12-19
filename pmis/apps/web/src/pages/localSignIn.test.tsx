@@ -453,7 +453,7 @@ describe('hybrid mode list', () => {
       'GET /settings/dashboard/portfolio', 'PUT /settings/dashboard/portfolio', 'GET /saved-views/:id', 'PATCH /saved-views/:id',
       'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
       'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab',
-      'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply',
+      'DELETE /me/dashboard-layout/:tab', 'GET /me/table-prefs', 'POST /me/table-prefs/import', 'PUT /me/table-prefs/:screen', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply',
       'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views',
       'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default', 'GET /labels', 'POST /labels', 'GET /labels/links',
       'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign', 'GET /record-templates',

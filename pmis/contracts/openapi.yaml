@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
+    - 0.15.1401 (2026-11-30): UX-13 phase 2, table preferences on the server (migration 1401, mirror `db/sql/1401_user_table_prefs.sql`). Additive. `GET /me/table-prefs`, `PUT /me/table-prefs/{screen}` and `POST /me/table-prefs/import`: the caller's own column order, hidden columns, widths, density and display options per screen replace the browser keys `pmis.table.<screen>.<user>`; the import is one-time and idempotent (a screen that already has server preferences is kept). Own rows only, no permission change.
     - 0.15.1400 (2026-11-30): UX-13 phase 1, card notes on the server (migration 1400, mirror `db/sql/1400_dash_card_notes.sql`). Additive. `GET /me/dashboard-card-notes`, `PUT /me/dashboard-card-notes/{card}` and `POST /me/dashboard-card-notes/import`: the caller's own note per Dashboard card (1 to 500 characters, an empty text removes it) replaces the browser key `pmis.dash.card_notes`; the import is one-time and idempotent (a server note is never overwritten). dashboard.view only, own rows, no permission change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
@@ -46471,6 +46472,87 @@ paths:
                   reset: {type: boolean, enum: [true]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs:
+    get:
+      tags: [me]
+      operationId: getMyTablePrefs
+      summary: The caller's own table preferences by screen (0.15.1401)
+      description: "0.15.1401 (migration 1401, UX-13 phase 2). Column order, hidden columns, widths, density and display options per screen. Personal: only the caller's rows."
+      x-db-path: my_table_prefs
+      responses:
+        '200':
+          description: Preferences by screen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prefs]
+                properties:
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/table-prefs/import:
+    post:
+      tags: [me]
+      operationId: importMyTablePrefs
+      summary: One-time move of the table preferences kept in the browser (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). Idempotent: a screen that already has server preferences is skipped (the server copy wins); empty or invalid entries are skipped and counted. At most 200 screens."
+      x-db-path: my_table_prefs_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Counts and the preferences after the import.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported, skipped, prefs]
+                properties:
+                  imported: {type: integer}
+                  skipped: {type: integer}
+                  prefs: {type: object, additionalProperties: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/table-prefs/{screen}:
+    parameters:
+      - {name: screen, in: path, required: true, schema: {type: string, maxLength: 80}}
+    put:
+      tags: [me]
+      operationId: saveMyTablePrefs
+      summary: Save or remove the caller's preferences of one screen (0.15.1401)
+      description: "0.15.1401 (UX-13 phase 2). An empty object removes the screen's preferences. At most 16 kB; a larger or non-object value answers 422 `validation_failed`."
+      x-db-path: my_table_pref_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              additionalProperties: false
+              properties:
+                prefs: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The saved preferences (null after a removal).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen, prefs]
+                properties:
+                  screen: {type: string}
+                  prefs: {type: [object, 'null'], additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /me/dashboard-card-notes:
     get:
