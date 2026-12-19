@@ -28,8 +28,8 @@ describe('PMO unification projects-portfolios (12626)', () => {
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_name IN ('projects','pmo_portfolios')`,
     );
-    // On a carrier base that predates a table the guarded migration is a no-op for it;
-    // once the carrier restacks on main the table exists and every linkage column must be there.
+    // Both tables exist on main; the guarded migration must have applied to both.
+    expect(present.rows.map((r) => r.table_name).sort()).toEqual(['pmo_portfolios', 'projects']);
     for (const row of present.rows) {
       const c = await db.query(
         `SELECT column_name FROM information_schema.columns
@@ -39,6 +39,36 @@ describe('PMO unification projects-portfolios (12626)', () => {
       );
       expect(c.rows).toHaveLength(5);
     }
-    expect(present.rows.length).toBeGreaterThanOrEqual(0);
+  });
+
+  it('enforces the mandatory linkage as all-or-nothing and preserves the table comment', async () => {
+    for (const table of ['projects', 'pmo_portfolios']) {
+      const c = await db.query(
+        `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = $1`,
+        [`${table}_pmo_linkage_check`],
+      );
+      expect(c.rows).toHaveLength(1);
+      for (const k of ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date']) {
+        expect(c.rows[0].def).toContain(k);
+      }
+      const comment = await db.query(
+        `SELECT obj_description(('public.' || $1)::regclass, 'pg_class') AS comment`,
+        [table],
+      );
+      expect(comment.rows[0].comment).toContain('PMO register unification (decision 397)');
+      // Partial linkage on a real row is refused by the database itself (rolled back).
+      const any = await db.query(`SELECT 1 FROM public.${table} LIMIT 1`);
+      if (any.rows.length) {
+        await db.query('BEGIN');
+        await expect(
+          db.query(
+            `UPDATE public.${table} SET project_ref = 'PRJ-1', plan_item_ref = NULL,
+                    pmo_request_ref = NULL, responsible_ref = NULL, due_date = NULL
+              WHERE ctid = (SELECT ctid FROM public.${table} LIMIT 1)`,
+          ),
+        ).rejects.toMatchObject({ code: '23514' });
+        await db.query('ROLLBACK');
+      }
+    }
   });
 });

@@ -1,1 +1,1 @@
-- PMO register unification (decision 397, item 17): projects and portfolios one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage; no second register.
+- PMO register unification (decision 397, item 17): projects and portfolios one central PMO register, two perspectives, mandatory project/plan/request/responsible/due linkage enforced all-or-nothing by CHECK on projects and pmo_portfolios (partial linkage refused, unlinked central rows valid), existing table comments preserved and appended to; no second register, no grant change.

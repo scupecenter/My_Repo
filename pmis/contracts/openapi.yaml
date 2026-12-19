@@ -80258,7 +80258,7 @@ components:
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object
-      required: [ref_date, projects]
+      required: [ref_date, partial, excluded, projects]
       properties:
         ref_date: { type: string, format: date }
         weight_set_id: { type: [string, 'null'], format: uuid }
@@ -80266,6 +80266,7 @@ components:
         excluded:
           type: object
           description: 'P-03 (9395). Counts only of what is left out; no names, codes or figures.'
+          required: [sites, regions]
           properties:
             sites: { type: integer, minimum: 0 }
             regions: { type: integer, minimum: 0 }
