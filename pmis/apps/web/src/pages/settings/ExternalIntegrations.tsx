@@ -1,5 +1,5 @@
 import { PlugZap } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExternalIntegrations, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -148,24 +148,39 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   );
 }
 
-function TeamsActivity({ ar }: { ar: boolean }) {
+type ChannelMessage = { id: string; direction: string; event_type: string; title: string; status: string; created_at: string };
+type ChannelTestResult = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[] };
+type ChannelActivityProps = {
+  kind: 'teams' | 'slack';
+  ar: boolean;
+  list: { data?: { items: ChannelMessage[] }; isError: boolean; error: unknown; refetch: () => unknown };
+  notify: {
+    isPending: boolean; isError: boolean; error: unknown;
+    mutateAsync: (v: { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }) => Promise<unknown>;
+  };
+  testConnection: {
+    isPending: boolean;
+    mutate: (v: { reason: string }, opts: { onSuccess: (r: ChannelTestResult) => void; onError: (e: unknown) => void }) => void;
+  };
+  testReason: string;
+  extraAction?: ReactNode;
+};
+
+/** One channel-chat activity card (Teams/Slack): send form, connection test and the message log; only the hooks and the Teams dispatch button differ. */
+function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, extraAction }: ChannelActivityProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const list = useTeamsMessages();
-  const notify = useTeamsNotify();
-  const testConnection = useTeamsTestConnection();
-  const dispatch = useTeamsDispatch();
-  const [testResult, setTestResult] = useState<string>('');
+  const [testResult, setTestResult] = useState('');
   const [event, setEvent] = useState<string>('task_created');
   const [entity, setEntity] = useState<string>('task');
   const [localId, setLocalId] = useState('');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
+  if (!list.data) return <QueryFallback queries={[list]} testid={`${kind}-messages-loading`} />;
   return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
-      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
+    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
+      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.event')}</span>
@@ -196,23 +211,19 @@ function TeamsActivity({ ar }: { ar: boolean }) {
         </div>
       </form>
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid={`extint-${kind}-notify`} onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn text-sm" data-testid="extint-teams-test" disabled={testConnection.isPending}
-          onClick={() => testConnection.mutate({ reason: 'Teams connection test from settings.' }, {
+        <button type="button" className="btn text-sm" data-testid={`extint-${kind}-test`} disabled={testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: testReason }, {
             onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}`),
             onError: (e) => setTestResult(errText(e, t)),
           })}>{t('extint.test_connection')}</button>
-        <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
-          onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
-            onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
-            onError: (e) => toast(errText(e, t)),
-          })}>{t('extint.dispatch')}</button>
-        {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
+        {extraAction}
+        {testResult && <span className="text-sm text-mute" data-testid={`extint-${kind}-test-result`}>{testResult}</span>}
       </div>
       <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
       {list.data.items.length === 0 ? (
@@ -231,81 +242,33 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
-
-function SlackActivity({ ar }: { ar: boolean }) {
+function TeamsActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const dispatch = useTeamsDispatch();
+  const list = useTeamsMessages();
+  const notify = useTeamsNotify();
+  const testConnection = useTeamsTestConnection();
+  return (
+    <ChannelActivity kind="teams" ar={ar} list={list} notify={notify}
+      testConnection={testConnection} testReason="Teams connection test from settings."
+      extraAction={(
+        <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
+          onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
+            onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
+            onError: (e) => toast(errText(e, t)),
+          })}>{t('extint.dispatch')}</button>
+      )} />
+  );
+}
+
+function SlackActivity({ ar }: { ar: boolean }) {
   const list = useSlackMessages();
   const notify = useSlackNotify();
   const testConnection = useSlackTestConnection();
-  const [testResult, setTestResult] = useState('');
-  const [event, setEvent] = useState<string>('task_created');
-  const [entity, setEntity] = useState<string>('task');
-  const [localId, setLocalId] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
   return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
-      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
-      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
-            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
-          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
-          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </label>
-        <label className="block text-sm sm:col-span-2">
-          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
-          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <div className="sm:col-span-2 flex justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
-        </div>
-      </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-slack-notify" onSubmit={async (reason) => {
-        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
-        toast(t('settings.audited'));
-        setReasonOpen(false);
-      }} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn text-sm" data-testid="extint-slack-test" disabled={testConnection.isPending}
-          onClick={() => testConnection.mutate({ reason: 'Slack connection test from settings.' }, {
-            onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}`),
-            onError: (e) => setTestResult(errText(e, t)),
-          })}>{t('extint.test_connection')}</button>
-        {testResult && <span className="text-sm text-mute" data-testid="extint-slack-test-result">{testResult}</span>}
-      </div>
-      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
-      {list.data.items.length === 0 ? (
-        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {list.data.items.map((m) => (
-            <li key={m.id} className="py-2 text-sm">
-              <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ChannelActivity kind="slack" ar={ar} list={list} notify={notify}
+      testConnection={testConnection} testReason="Slack connection test from settings." />
   );
 }
 

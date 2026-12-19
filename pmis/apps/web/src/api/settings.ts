@@ -1022,7 +1022,7 @@ export const useTeamsNotify = () => {
 
 /** Channel chat (migration 12402): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
-export interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
