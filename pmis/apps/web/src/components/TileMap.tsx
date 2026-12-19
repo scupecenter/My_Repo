@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UiMap } from '@/api/mapSettings';
 import type { MapMark } from '@/lib/siteMap';
+import { googleTileTemplate } from '@/lib/googleMaps';
 import { CLUSTER_BELOW_ZOOM, place, type LegendItem } from '@/lib/tileMapCluster';
 import { fitView, fromScreen, pan, tileUrl, toScreen, visibleTiles, zoomAt, type Size, type View } from '@/lib/tileMap';
 
 /**
- * The site map on real tiles (field mode phase 2, migration 0412): square tiles from the admin's same-origin template, the sites as pins on top. No library.
+ * The site map on real tiles (field mode phase 2, migration 0412; Google Maps layer, migration 9635): square tiles from the admin's same-origin template,
+ * or from Google through this server when Google is the chosen tile source, the sites as pins on top. No library.
  * Drag to pan, wheel or the + / - buttons to zoom, arrow keys and + / - on the focused map. A pin opens the same site drawer as the outline map.
  * `resetKey` refits the view to the pins (the "Reset view" button of the toolbar).
  * MAPS-GOOGLE-PROVIDER (migration 8900): `onPick` turns a click on the empty map into a point (click-to-pin, drawn as `picked`), `line` draws a road route on top of the tiles.
@@ -42,6 +44,9 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
   }
 
   const tiles = useMemo(() => visibleTiles(view, size), [view, size]);
+  // the tile pictures: the self-hosted template, or the Google layer through this server when Google is the chosen tile source
+  const template = cfg.tile_source === 'google' ? googleTileTemplate(cfg.google_layer) : cfg.tile_url;
+  const attribution = cfg.attribution || (cfg.tile_source === 'google' ? '© Google' : '');
   const placed = useMemo(() => place(marks, view, size, CLUSTER_BELOW_ZOOM), [marks, view, size]);
   const zoom = (d: number, px?: number, py?: number) => setView((v) => zoomAt(v, d, cfg.min_zoom, cfg.max_zoom, size, px, py));
   const key = (e: React.KeyboardEvent) => {
@@ -57,7 +62,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
   };
 
   return (
-    <div ref={box} className="relative select-none overflow-hidden bg-lockBg" style={{ height, touchAction: 'none' }} data-testid={testid} role="application" aria-label={label} tabIndex={0}
+    <div ref={box} className="relative select-none overflow-hidden bg-lockBg" style={{ height, touchAction: 'none' }} data-testid={testid} role="region" aria-label={label} tabIndex={0}
       onKeyDown={key}
       onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
       onPointerMove={(e) => {
@@ -73,7 +78,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
       }} onPointerCancel={() => { drag.current = null; }}
       onWheel={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); zoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }}>
       {tiles.map((tl) => (
-        <img key={`${tl.z}/${tl.x}/${tl.y}/${tl.left}`} src={tileUrl(cfg.tile_url, tl)} alt="" draggable={false} loading="lazy" width={256} height={256} data-testid="tile"
+        <img key={`${tl.z}/${tl.x}/${tl.y}/${tl.left}`} src={tileUrl(template, tl)} alt="" draggable={false} loading="lazy" width={256} height={256} data-testid="tile"
           onError={() => setFailed((n) => n + 1)} className="pointer-events-none absolute max-w-none" style={{ left: tl.left, top: tl.top }} />
       ))}
       {line.length > 1 && (
@@ -111,7 +116,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
         <button type="button" className="btn px-2 py-1" aria-label={t('tileMap.zoom_out')} data-testid="tile-zoom-out" disabled={view.zoom <= cfg.min_zoom} onClick={() => zoom(-1)}><Minus size={14} /></button>
       </div>
       {failed > 0 && tiles.length > 0 && failed >= tiles.length && <p role="status" data-testid="tile-missing" className="absolute start-2 top-2 rounded bg-waitBg px-2 py-1 text-xs text-waitInk">{t('tileMap.missing')}</p>}
-      {cfg.attribution && <p className="absolute bottom-0 end-0 rounded-ss bg-white/80 px-1.5 py-0.5 text-[10px] text-ink" data-testid="tile-attribution">{cfg.attribution}</p>}
+      {attribution && <p className="absolute bottom-0 end-0 rounded-ss bg-white/80 px-1.5 py-0.5 text-[10px] text-ink" data-testid="tile-attribution">{attribution}</p>}
     </div>
   );
 }

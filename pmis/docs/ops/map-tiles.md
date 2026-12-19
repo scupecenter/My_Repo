@@ -5,6 +5,12 @@
 - The installer serves `/tiles/` from `TILES_DIR` only when that variable is set; the location repeats the four security headers and the CSP line like the other locations (`tools/install/test-nginx-headers.sh` checks them).
 - No new dependency, no outside account, no outside request.
 
+## Google Maps (optional, migration 9635)
+
+- The setting is the same `ui.features`, section `map`: `tile_source` (`self_hosted` | `google`, default `self_hosted`), `google_enabled` (off), `google_layer` (`roadmap` | `satellite`), `geocoding_provider` (`none` | `google`), `google_region` (empty or a two-letter country code). A Google tile layer or Google geocoding needs `google_enabled` on.
+- The API key is write-only: the admin enters it on Settings > Screens > Map; it is stored encrypted in the single-row table `map_google_key` (AES-256-GCM under `TOTP_ENC_KEY`) and never returned — reads say only whether a key is stored. Removing the key is refused while Google Maps is on.
+- Tiles and geocoding go through the server (`GET /maps/google/tiles/:layer/:z/:x/:y`, `GET /maps/google/geocode?q=...`): the browser never contacts Google, so the page security policy needs no change. The tile endpoint uses the Map Tiles API 2D with a cached session token; a stale session is made once more. Google bills the calls on the owner's Google Cloud account — set the quotas there; this carrier counts no usage (see the SEC-3453 usage work).
+
 ## Building the tiles on this server (`tools/install/install-map-tiles.sh`)
 
 - One command, once: `sudo bash tools/install/install-map-tiles.sh` (`--list` shows the tile counts, `--dry-run` checks the server and changes nothing). `tools/install/test-map-tiles.sh` checks the counts and the dry run without root or network.

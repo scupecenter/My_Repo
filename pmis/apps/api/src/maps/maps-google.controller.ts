@@ -1,41 +1,47 @@
-import { Controller, Get, Headers, Param, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Header, Headers, Param, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { Auth } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";
+import { Auth } from "../auth/decorators";
+import { etagHeader } from "../common/etag";
 import { MapsGoogleService } from "./maps-google.service";
 
-/** MAPS-GOOGLE-PROVIDER (contract 0.15.8900). Every route needs a signed-in person (the global guard); the settings are the section map.google of ui.features. */
-@Controller("maps/google")
+/** Google Maps as a settings option (contract 0.15.9635, migration 9635). The session guard is global; the database checks the rights. The key never appears in any response here. */
+@Controller()
 export class MapsGoogleController {
   constructor(private readonly svc: MapsGoogleService) {}
 
-  @Get("status")
-  status() { return this.svc.status(); }
+  @Get("maps/google/status")
+  status(@Auth() auth: AuthContext) {
+    return this.svc.status(auth);
+  }
 
-  @Get("usage")
-  usage() { return this.svc.usage(); }
+  @Get("maps/google/geocode")
+  @Header("Cache-Control", "no-store")
+  geocode(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.geocode(auth, query);
+  }
 
-  @Get("geocode")
-  geocode(@Auth() auth: AuthContext, @Query() q: unknown, @Headers("accept-language") l: string | undefined) { return this.svc.geocode(auth, q, l); }
+  @Get("maps/google/tiles/:layer/:z/:x/:y")
+  async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.tile(auth, params);
+    res.setHeader("Content-Type", r.contentType);
+    // Paid tiles behind sign-in: the browser may keep its own copy, no
+    // shared cache ever may (never "public").
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    return r.body;
+  }
 
-  @Get("reverse")
-  reverse(@Auth() auth: AuthContext, @Query() q: unknown, @Headers("accept-language") l: string | undefined) { return this.svc.reverse(auth, q, l); }
+  @Get("settings/map-google-key")
+  async key(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.keyJson(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
 
-  @Get("places/autocomplete")
-  autocomplete(@Auth() auth: AuthContext, @Query() q: unknown, @Headers("accept-language") l: string | undefined) { return this.svc.autocomplete(auth, q, l); }
-
-  @Get("places/:placeId")
-  place(@Auth() auth: AuthContext, @Param() p: unknown, @Query() q: unknown, @Headers("accept-language") l: string | undefined) { return this.svc.place(auth, p, q, l); }
-
-  @Get("route")
-  route(@Auth() auth: AuthContext, @Query() q: unknown, @Headers("accept-language") l: string | undefined) { return this.svc.route(auth, q, l); }
-
-  @Get("tiles/:layer/:z/:x/:y")
-  async tile(@Auth() auth: AuthContext, @Param() p: unknown, @Headers("accept-language") l: string | undefined, @Res() res: Response): Promise<void> {
-    const t = await this.svc.tile(auth, p, l);
-    res.setHeader("Content-Type", t.type);
-    res.setHeader("Cache-Control", "private, max-age=3600");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.end(t.data);
+  @Put("settings/map-google-key")
+  async saveKey(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveKey(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
   }
 }
