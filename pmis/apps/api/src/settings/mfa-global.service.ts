@@ -26,15 +26,16 @@ export interface MfaGlobalDto {
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
   can_edit: boolean;
-  /** The last 20 require_mfa_changed rows, newest first. */
+  /** The last 20 changes from either MFA screen, newest first. */
   audit_trail: MfaGlobalAuditEntry[];
 }
 
 /**
  * Audit gap P10 (Q621; migration 9633, contract 0.15.9633): the admin door for the global MFA switch
  * (setting require_mfa, seeded by 0142). Reads need admin.settings view on a security settings page; the write
- * goes through admin_set_require_mfa (admin.settings edit for all regions, reason, step-up, If-Match, change-only,
- * audited require_mfa_changed). Off by default; turning it on does not enrol anyone and never touches MFA enforced
+ * goes through admin_set_require_mfa (admin.settings edit for all regions, reason, step-up, If-Match, change-only),
+ * which delegates the write to the settings engine's one write door admin_save_setting (9640) — the same door the
+ * registry card in Settings > Security > Passkeys writes through (9642), audited setting_update. One writer only. Off by default; turning it on does not enrol anyone and never touches MFA enforced
  * by Entra Conditional Access — auth_mfa_required keeps reading the key and skipping exempted users.
  */
 @Injectable()

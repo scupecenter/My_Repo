@@ -31,10 +31,17 @@ describe('mfa global enforcement', () => {
     expect(mig).not.toMatch(/INSERT INTO settings/);
   });
 
-  it('the write is change-only, versioned and audited with before and after', () => {
+  it('the write is change-only and versioned, through the one settings-engine write door', () => {
     expect(mig).toContain('invalid_transition');
     expect(mig).toContain('precondition_failed');
-    expect(mig).toContain("log_audit_write('require_mfa_changed', 'setting', 'require_mfa', before, after, btrim(p_reason))");
+    // One write door: the MFA screen delegates to admin_save_setting (9640), the same door the registry
+    // card (9642) writes through — no second writer, no second audit action for require_mfa.
+    expect(mig).toContain("admin_save_setting('require_mfa', 'global', NULL::text, NULL::uuid, NULL::text, to_jsonb(p_enabled), btrim(p_reason), NULL::integer)");
+    expect(mig).not.toMatch(/UPDATE public\.settings SET/);
+    expect(mig).not.toContain("log_audit_write('require_mfa_changed'");
+    // The trail reads the engine audit rows from either screen, plus any legacy rows.
+    expect(mig).toContain("action IN ('setting_update', 'setting_delete')");
+    expect(mig).toContain("entity_id = 'require_mfa'");
     expect(mig).toContain('mfa_global_state()');
     expect(mig).toContain('audit_trail');
     expect(mig).toContain('exemptions_in_force');
