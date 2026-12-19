@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { mfaGlobal } from '@/mocks/mfaGlobal';
+import { mfaGlobal } from '@/mocks/handlers.settings';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
