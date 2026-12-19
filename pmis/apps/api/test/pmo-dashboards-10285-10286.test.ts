@@ -9,6 +9,7 @@ const mirror = (n: string) => readFileSync(join(root, 'db', 'sql', `${n}.sql`), 
 const a = read('10285_pmo_dashboard_templates');
 const b = read('10286_pmo_cross_filter_defaults');
 const hub = read('12413_pmo_hub_dashboard');
+const reg = read('9992_pmo_dashboards_registry_guard');
 
 describe('PMO dashboard templates 10285', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
@@ -114,8 +115,13 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
     expect(hub).toContain('pmo_funding_sources');
     expect(hub).toContain('pmo_funding_disbursements');
     expect(hub).toContain(`register_key IN ('car_dispatcher', 'financial_advances')`);
-    expect(hub).toContain('finance_hub_advances(30)');
-    expect(hub).toContain('finance_hub_outstanding()');
+    // PLAN14-07/08: totals come from the same authority-filtered reading as the detail,
+    // never from the narrower region-only helpers, and never with a fixed 30 days.
+    expect(hub).not.toContain('finance_hub_advances(30)');
+    expect(hub).not.toContain('finance_hub_outstanding()');
+    expect(hub).toContain("today - coalesce((cfg ->> 'settle_warn_days')::int, 30)");
+    expect(hub).toContain('FROM advances a LEFT JOIN public.sites st ON st.id = a.site_id');
+    expect(hub).toContain("(finance ->> 'advances_open')::bigint");
     for (const k of ['committed', 'received', 'remaining_to_receive', 'advances_open', 'advances_overdue',
       'vehicles_total', 'vehicles_available', 'bookings_reserved', 'bookings_on_trip', 'bookings_overdue_return',
       'booked_days_month', 'at_financial_advisor', 'at_car_dispatcher', 'letters_awaiting_pmo', 'open_field_trips', 'closed_today',
@@ -176,11 +182,18 @@ describe('PLAN14-07/08 hub dashboard: one source, one authority, settings catalo
     expect(hub).toContain("WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs))");
     expect(hub).toContain("(car_all OR r.is_global OR r.region_id = ANY(car_regs))) b");
   });
-  it('sister doors never replace a total or its detail (single source)', () => {
-    expect(hub).toContain('finance := door || finance;');
-    expect(hub).toContain('cars := door || cars;');
-    expect(hub).toContain('requests := door || requests;');
-    expect(hub).not.toContain("finance || door");
+  it('sister doors are nested with their own provenance, never merged into tab keys', () => {
+    expect(hub).toContain("'sister_door'");
+    expect(hub).toContain("'authority', 'door_defined_not_tab_authority'");
+    expect(hub).toContain("'period', jsonb_build_object('kind', 'range', 'from', today - 30, 'to', today)");
+    expect(hub).not.toContain('door || finance');
+    expect(hub).not.toContain('door || cars');
+    expect(hub).not.toContain('door || requests');
+    expect(hub).not.toContain('finance || door');
+  });
+  it('by_project detail sums to the totals: a no-project row carries the rest', () => {
+    expect(hub).toContain("'project_id', NULL, 'project_code', NULL, 'unassigned', true");
+    expect(hub).toContain('st.project_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.projects px WHERE px.id = st.project_id)');
   });
   it('provenance stamps source, period, definition and authority on every tab', () => {
     expect(hub).toContain("'provenance'");
@@ -188,12 +201,24 @@ describe('PLAN14-07/08 hub dashboard: one source, one authority, settings catalo
     expect(hub).toContain("'kind', 'live_as_of'");
     expect(hub).toContain("CASE WHEN fin_all THEN 'all' ELSE 'regions' END");
   });
-  it('every hub setting declares owner, scope, actual reader and disable effect', () => {
-    for (const k of ['tabs.finance.enabled', 'tabs.cars.enabled', 'tabs.requests.enabled', 'settle_warn_days']) {
+  it('every hub setting declares owner, scope, input, default, priority, policy version, reader, disable effect', () => {
+    for (const k of ['tabs.finance.enabled', 'tabs.finance.positions', 'tabs.cars.enabled', 'tabs.cars.positions',
+      'tabs.requests.enabled', 'tabs.requests.positions', 'settle_warn_days']) {
       expect(hub).toContain(`'key', '${k}'`);
     }
-    expect(hub).toContain("'reader', 'pmo_hub_dashboard_json()'");
-    expect(hub).toContain("'disable_effect'");
-    expect(hub).toContain("'owner', 'System Admin', 'scope', 'system'");
+    for (const f of ['owner', 'scope', 'input', 'default_value', 'priority', 'policy_version', 'reader', 'disable_effect']) {
+      expect(hub.split(`'${f}'`).length - 1).toBeGreaterThanOrEqual(7);
+    }
+    expect(hub).toContain("'reader', 'pmo_hub_dashboard_json() advances_overdue total and by_project overdue_advances detail'");
+  });
+  it('9992 registry consumers are the actual readers, with disable effect and priority per key', () => {
+    expect(mirror('9992_pmo_dashboards_registry_guard')).toBe(reg);
+    for (const r of ['pmo_dashboard_templates_json()', 'pmo_dashboard_create_from_template(text,text,text,text)',
+      'pmo_my_dashboard()', 'pmo_dashboard_read(text,jsonb)', 'pmo_hub_dashboard_json()', 'pmo_hub_dashboard_settings_json()']) {
+      expect(reg).toContain(`"reader":"${r}"`);
+    }
+    expect(reg.split('Disable effect:').length - 1).toBe(4);
+    expect(reg.split('Priority:').length - 1).toBe(4);
+    expect(reg.split('Policy version:').length - 1).toBe(4);
   });
 });
