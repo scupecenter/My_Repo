@@ -29,8 +29,11 @@ interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; 
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
 
 /**
- * Web Push for field engineers (item 13, contract 0.15.156). Off until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are set in the environment;
- * the keys are never created or stored by the app. A person manages only their own browsers (definer doors, own rows). The sender job runs only
+ * Web Push for field engineers (item 13, contract 0.15.156). The admin enters the VAPID public/private keys and subject in
+ * Settings — or generates a pair in the browser there, which fills the entry fields — switches them on and saves
+ * (migrations 12225/12412): web push then works at once, with no server environment file and no restart; the
+ * environment keys remain a fallback while the Settings switch is off. A person manages only their own browsers
+ * (definer doors, own rows). The sender job runs only
  * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
  * the e-mail are not touched.
  */

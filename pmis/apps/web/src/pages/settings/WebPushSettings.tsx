@@ -9,13 +9,10 @@ import { QueryFallback } from '@/components/States';
 import { VapidKeyGenerator } from './VapidKeyGenerator';
 
 /**
- * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment. Migrations 9623/12225 add the COMPLETE dormant VAPID settings surface
- * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
- * Nothing is activated here: web push stays dormant until the activation gate is lifted.
- * has its VAPID keys in the environment; nothing is set on the server from this screen. The admin can generate a fresh key pair here, in the
- * browser (VapidKeyGenerator) — the keys never leave this page and are never sent to or stored by the server — and place them in the server
- * environment file. Web push stays dormant until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT exist there.
+ * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. The VAPID public/private keys and
+ * subject are entered here (private key sealed write-only), or generated in the admin's browser below, which
+ * fills the public/private fields; switching them on and saving activates web push at once (migrations
+ * 12225/12412), with no server file and no restart. OFF by default.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
@@ -50,7 +47,7 @@ export function WebPushSettings() {
   return (
     <div className="space-y-4" data-testid="settings-web-push">
       <div><h2 className="font-bold">{t('wps.title')}</h2><p className="text-sm text-mute">{t('wps.note')}</p></div>
-      <VapidKeyGenerator />
+      <VapidKeyGenerator onGenerated={(pair) => { setPublicKey(pair.publicKey); setPrivateKey(pair.privateKey); setChecked(false); setClearSecret(false); }} />
       <p className={`card max-w-xl p-3 text-sm ${d.enabled ? '' : 'border-warn'}`} data-testid={d.enabled ? 'wps-on' : 'wps-off'}>{d.enabled ? t('wps.on') : t('wps.off')}</p>
       <dl className="grid max-w-xl grid-cols-2 gap-2">
         <div className="card p-3" data-testid="wps-browsers"><dt className="text-sm text-mute">{t('wps.browsers')}</dt><dd className="text-xl font-bold">{d.subscriptions}</dd></div>

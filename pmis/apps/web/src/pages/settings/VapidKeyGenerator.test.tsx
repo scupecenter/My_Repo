@@ -20,9 +20,9 @@ import { bytesToBase64Url, generateVapidKeyPair } from './vapidKeygen';
 
 /**
  * Audit gap #6: Settings > Alerts > Web push can generate a fresh VAPID key pair in the admin's browser
- * (Web Crypto, ECDH P-256). The pair never leaves the page and is never sent to or stored by the server;
- * the admin copies it into the server environment file. Web push stays dormant until the keys exist there.
- * Entry, validation and Check on this page are open PR #3889; this PR adds only generation.
+ * (Web Crypto, ECDH P-256). Generation fills the public/private entry fields; saving stores the private
+ * key sealed and write-only, and switching on and saving activates web push with no server file and no
+ * restart.
  */
 
 const PUB_BYTES = new Uint8Array(65);
@@ -65,9 +65,16 @@ describe('vapidKeygen', () => {
 });
 
 describe('Settings > Alerts > Web push: VAPID key generation', () => {
-  it('generates a pair in the browser and shows the environment lines', async () => {
+  it('generates a pair in the browser, fills the key fields and saves the private key sealed', async () => {
     vi.stubGlobal('crypto', { subtle: fakeSubtle });
     server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })));
+
+    let saved: Record<string, unknown> | null = null;
+
+    server.use(http.put(`${API_BASE}/admin/web-push/transport`, async ({ request }) => {
+      saved = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ channel: 'vapid', enabled: true, config: { public_key: PUB_B64, subject: 'mailto:admin@example.com' }, has_secret: true, version: 1, updated_at: null, effective_enabled: true, activation_gate: 'open' });
+    }));
 
     await signIn('pm');
 
@@ -85,7 +92,19 @@ describe('Settings > Alerts > Web push: VAPID key generation', () => {
 
     expect(within(done).getByTestId('wps-generated-public')).toHaveValue(PUB_B64);
     expect(within(done).getByTestId('wps-generated-private')).toHaveValue(PRIV_D);
-    expect(done).toHaveTextContent(`VAPID_PUBLIC_KEY=${PUB_B64}`);
-    expect(done).toHaveTextContent('VAPID_PRIVATE_KEY=••••••••');
+
+    const form = screen.getByTestId('wps-vapid');
+
+    expect(within(form).getByTestId('wps-public-key')).toHaveValue(PUB_B64);
+    expect(within(form).getByTestId('wps-private-key')).toHaveValue(PRIV_D);
+
+    await u.type(within(form).getByTestId('wps-subject'), 'mailto:admin@example.com');
+    await u.type(within(form).getByTestId('wps-reason'), 'generate and store the VAPID keys');
+    await u.click(within(form).getByTestId('wps-enabled'));
+    await u.click(within(form).getByTestId('wps-check'));
+
+    expect(await within(form).findByTestId('wps-checked')).toBeInTheDocument();
+    expect(saved).toMatchObject({ enabled: true, secret: PRIV_D, config: { public_key: PUB_B64, subject: 'mailto:admin@example.com' } });
+    expect(within(form).getByTestId('wps-private-key')).toHaveValue('');
   });
 });

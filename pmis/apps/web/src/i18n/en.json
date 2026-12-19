@@ -13944,13 +13944,13 @@
     "title": "Web push (device alerts)",
     "note": "Field engineers can turn on a short alert on their phone or computer (Profile > Notifications on this device). The alert carries no site or record text, only that something new is waiting in the inbox. The bell and the e-mail are unchanged.",
     "on": "Web push is on. A person turns it on for their own browser in Profile.",
-    "off": "Web push is off because the server has no push keys. It stays off until the administrator sets VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in the server environment. Nothing is sent and people see that device alerts are not available.",
+    "off": "Web push is off. Enter the VAPID keys below, switch them on and save; device alerts then work at once, with no server file and no restart.",
     "browsers": "Subscribed browsers",
     "people": "People",
     "last": "Last alert sent: {{at}}",
     "never": "No alert sent yet.",
     "vapid_title": "VAPID settings (web push keys)",
-    "vapid_note": "The complete web-push settings. The channel is off by default and stays dormant until the keys exist on the server. The app never creates or stores keys.",
+    "vapid_note": "The complete web-push settings. The private key is sealed write-only and never shown again. Saving with the switch on activates web push immediately.",
     "public_key": "VAPID public key",
     "private_key": "VAPID private key",
     "private_key_hint": "Write-only: it is never shown again.",
@@ -13960,12 +13960,12 @@
     "err_subject": "Enter a mailto: address or an https:// URL.",
     "check": "Check settings",
     "checked_ok": "The keys check out.",
-    "activation": "Place these values in the server environment file and restart the server; web push then works at once, with no more building.",
-    "enabled": "Stored choice on (dormant until activation)",
+    "activation": "Saved and active: web push works at once from these settings, with no server file and no restart.",
+    "enabled": "Switch on (activates on save)",
     "clear_secret": "Remove the stored private key",
     "reason": "Reason for the change",
     "save": "Save settings",
-    "saved": "VAPID settings saved (dormant)."
+    "saved": "VAPID settings saved."
   },
   "marks": {
     "title": "Signed and stamped copies",
@@ -20288,16 +20288,16 @@
   },
   "vapidgen": {
     "title": "Generate VAPID keys",
-    "note": "No keys yet? Generate a pair here, in this browser. The keys never leave this page and are never sent to or stored by the server — copy them into the server environment file.",
+    "note": "No keys yet? Generate a pair here, in this browser. Generation fills the public and private key fields below; saving stores the private key sealed and write-only.",
     "replace_note": "Generating a new pair replaces the keys: browsers subscribed under the old keys stop receiving pushes until they subscribe again.",
     "generate": "Generate keys",
     "regenerate": "Generate a new pair",
     "generating": "Generating…",
-    "generated_ok": "A new key pair was generated in this browser.",
-    "activation": "Place these values in the server environment file, with VAPID_SUBJECT (a mailto: address or an https:// URL), and restart the server; web push then works at once, with no more building.",
+    "generated_ok": "A new key pair was generated and filled into the fields below.",
+    "activation": "Enter the subject below, switch on and save; web push then works at once, with no server file, no restart and no more building.",
     "public_key": "VAPID public key (generated)",
     "private_key": "VAPID private key (generated)",
-    "private_key_hint": "Shown once: copy it into the server environment file now. It is never shown again and never leaves this page.",
+    "private_key_hint": "Shown once here and filled into the private key field below: save to store it sealed. It is never shown again after saving.",
     "err_generate": "The keys could not be generated in this browser."
   }
 }

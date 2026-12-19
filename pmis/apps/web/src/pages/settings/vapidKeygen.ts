@@ -2,9 +2,9 @@
  * VAPID key generation for Settings > Alerts > Web push (audit gap #6).
  *
  * The pair is generated here, in the admin's browser, with Web Crypto (ECDH P-256) — the same curve the
- * web-push sender uses. Nothing is sent to the server and nothing is stored: the admin copies the pair into
- * the server environment file (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT) and the channel stays
- * dormant until all three exist there. The server never creates or stores keys.
+ * web-push sender uses. Generation fills the Settings entry fields; saving then stores the private key
+ * sealed and write-only, and switching on and saving activates web push with no server file and no
+ * restart. The server never creates keys.
  */
 
 export interface VapidKeyPair {
@@ -12,7 +12,7 @@ export interface VapidKeyPair {
   privateKey: string;
 }
 
-/** base64url without padding (the form the VAPID_* environment values take). */
+/** base64url without padding (the form the VAPID key fields take). */
 export function bytesToBase64Url(bytes: Uint8Array): string {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);

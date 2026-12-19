@@ -6,13 +6,10 @@ import { generateVapidKeyPair, type VapidKeyPair } from './vapidKeygen';
 
 /**
  * Settings > Alerts > Web push: generate a fresh VAPID key pair (audit gap #6). The pair is generated in
- * the admin's browser with Web Crypto and never leaves this page: it is never sent to the server and never
- * stored. The admin copies it into the server environment file (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY, plus
- * VAPID_SUBJECT) and web push stays dormant until all three exist there.
- *
- * Entry, validation and Check on this page are open PR #3889. Until #3889 merges, the generated pair is
- * shown here as the environment lines to copy; after #3889 merges, this component's `onGenerated` is wired
- * to fill its entry fields instead.
+ * the admin's browser with Web Crypto and handed to the entry fields below through onGenerated: the public
+ * key fills its field and the private key fills the write-only field, so saving stores it sealed. Nothing
+ * is copied to a server file and no restart is needed; entering the subject, switching on and saving
+ * activates web push.
  */
 export function VapidKeyGenerator({ onGenerated }: { onGenerated?: (pair: VapidKeyPair) => void }) {
   const { t } = useTranslation();
@@ -54,11 +51,6 @@ export function VapidKeyGenerator({ onGenerated }: { onGenerated?: (pair: VapidK
           <p className="font-semibold">{t('vapidgen.generated_ok')}</p>
 
           <p className="text-xs text-mute">{t('vapidgen.activation')}</p>
-
-          <ul className="mt-1 list-disc ps-5 text-xs text-mute">
-            <li dir="ltr">VAPID_PUBLIC_KEY={pair.publicKey}</li>
-            <li>VAPID_PRIVATE_KEY=••••••••</li>
-          </ul>
 
           <label className="mt-2 block text-sm">{t('vapidgen.public_key')}
             <input className="input mt-1 w-full" dir="ltr" readOnly data-testid="wps-generated-public" value={pair.publicKey} autoComplete="off" />
