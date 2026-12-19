@@ -21,6 +21,7 @@ export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit',
 export interface FieldMovementDraft {
   record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn';
   site_id: string;
+  reason?: string;
   remark?: string;
   lines: { item_id: string; qty: number; item_label?: string }[];
 }
