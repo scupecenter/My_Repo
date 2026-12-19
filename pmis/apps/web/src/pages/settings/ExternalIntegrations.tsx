@@ -1,15 +1,31 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useM365Copy, useM365CreateFolder, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365ShareLink, useM365Status, useM365Test, useM365Upload, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'bool' | 'number'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
+
+const m365Fields = (target: FieldDef[]): FieldDef[] => [
+  { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+  { key: 'client_id', label: 'extint.client_id', type: 'text' },
+  { key: 'auth_mode', label: 'extint.auth_mode', type: 'select', options: [{ value: 'client_credentials', label: 'extint.auth_app' }, { value: 'delegated_refresh', label: 'extint.auth_delegated' }] },
+  { key: 'cloud', label: 'extint.cloud', type: 'select', options: ['global', 'gcc', 'gcc_high', 'dod', 'china'].map((v) => ({ value: v, label: `extint.cloud_${v}` })) },
+  ...target,
+  { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
+  { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
+  { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
+  { key: 'auto_link_decisions', label: 'extint.auto_link_decisions', type: 'bool' },
+  { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
+  { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
+  { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
+  { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+];
 
 const KIND_FIELDS: Record<string, FieldDef[]> = {
   teams: [
@@ -18,6 +34,13 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
   ],
+  sharepoint: m365Fields([
+    { key: 'site_hostname', label: 'extint.site_hostname', type: 'text' },
+    { key: 'site_path', label: 'extint.site_path', type: 'text' },
+  ]),
+  onedrive: m365Fields([
+    { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
+  ]),
   // __MORE_KIND_FIELDS__
 };
 
@@ -52,6 +75,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
               <input className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'bool' && (
+              <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
+            )}
+            {f.type === 'number' && (
+              <input className="input w-full" type="number" min={1} max={100} value={typeof config[f.key] === 'number' ? String(config[f.key]) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
               <select className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
@@ -167,8 +196,137 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function M365Activity({ kind, ar }: { kind: string; ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const status = useM365Status(kind);
+  const test = useM365Test(kind);
+  const enabled = status.data?.enabled === true;
+  const items = useM365Items(kind, enabled);
+  const links = useM365Links(kind);
+  const createFolder = useM365CreateFolder(kind);
+  const upload = useM365Upload(kind);
+  const shareLink = useM365ShareLink(kind);
+  const linkDecision = useM365LinkDecision(kind);
+  const processQueue = useM365ProcessQueue(kind);
+  const download = useM365Download(kind);
+  const copyItem = useM365Copy(kind);
+  const deleteItem = useM365DeleteItem(kind);
+  const permissions = useM365Permissions(kind);
+  const invite = useM365Invite(kind);
+  const oauthStart = useM365OAuthStart(kind);
+  const oauthCallback = useM365OAuthCallback(kind);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [permCount, setPermCount] = useState<number | null>(null);
+  const [folderName, setFolderName] = useState('');
+  const [decisionId, setDecisionId] = useState('');
+  const [sharedUrl, setSharedUrl] = useState('');
+  const [pending, setPending] = useState<{ run: (reason: string) => Promise<void> } | null>(null);
+  const ask = (run: (reason: string) => Promise<void>) => setPending({ run });
+  return (
+    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
+      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
+      <p className="text-sm text-mute">
+        {enabled ? t('extint.on') : t('extint.off')}
+        {status.data?.last_test ? ` · ${t('extint.last_test')}: ${status.data.last_test.ok ? t('extint.test_ok') : t('extint.test_failed')} · ${fmtDateTime(status.data.last_test.tested_at, ar ? 'ar' : 'en')}` : ''}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className="btn" disabled={!enabled || test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
+        <button className="btn" disabled={!enabled || processQueue.isPending} onClick={() => ask(async (reason) => { const r = await processQueue.mutateAsync({ reason }); toast(`${r.done}/${r.queued}`); })}>{t('extint.process_queue')}</button>
+        <button className="btn" disabled={oauthStart.isPending} onClick={() => ask(async (reason) => { const r = await oauthStart.mutateAsync({ reason }); window.open(r.authorize_url, '_blank', 'noopener'); })}>{t('extint.connect_oauth')}</button>
+        <button className="btn" disabled={oauthCallback.isPending} onClick={() => {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code') ?? '';
+          const state = params.get('state') ?? '';
+          if (!code || !state) { toast(t('extint.oauth_no_code')); return; }
+          ask(async (reason) => { await oauthCallback.mutateAsync({ code, state, reason }); toast(t('extint.connected')); });
+        }}>{t('extint.finish_oauth')}</button>
+      </div>
+      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await createFolder.mutateAsync({ name: folderName, reason }); setFolderName(''); toast(t('settings.audited')); }); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.folder_name')}</span>
+          <input className="input w-full" value={folderName} onChange={(e) => setFolderName(e.target.value)} required />
+        </label>
+        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !folderName || createFolder.isPending}>{t('extint.create_folder')}</button></div>
+      </form>
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.upload_file')}</span>
+        <input className="input w-full" type="file" disabled={!enabled || upload.isPending} onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          ask(async (reason) => {
+            const buf = new Uint8Array(await file.arrayBuffer());
+            let binary = '';
+            buf.forEach((byte) => { binary += String.fromCharCode(byte); });
+            await upload.mutateAsync({ name: file.name, content_base64: btoa(binary), content_type: file.type || undefined, reason });
+            toast(t('settings.audited'));
+          });
+        }} />
+      </label>
+      {upload.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(upload.error, t)}</p>}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await linkDecision.mutateAsync({ decision_id: decisionId, reason }); setDecisionId(''); toast(t('settings.audited')); }); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.decision_id')}</span>
+          <input className="input w-full" value={decisionId} onChange={(e) => setDecisionId(e.target.value)} required />
+        </label>
+        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !decisionId || linkDecision.isPending}>{t('extint.link_decision')}</button></div>
+      </form>
+      {linkDecision.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(linkDecision.error, t)}</p>}
+      <h4 className="mt-4 font-semibold">{t('extint.files')}</h4>
+      {!enabled || !items.data || items.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_files')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.data.items.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span>
+                <span className="font-medium">{item.name}</span>
+                <span className="text-mute"> · {item.is_folder ? t('extint.folder') : t('extint.file')}{item.modified_at ? ` · ${fmtDateTime(item.modified_at, ar ? 'ar' : 'en')}` : ''}</span>
+              </span>
+              <span className="flex gap-2">
+                {item.web_url && <a className="btn" href={item.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
+                <button className="btn" disabled={shareLink.isPending} onClick={() => ask(async (reason) => { const r = await shareLink.mutateAsync({ item_id: item.id, reason }); setSharedUrl(r.link.webUrl ?? ''); })}>{t('extint.share')}</button>
+                {!item.is_folder && <button className="btn" disabled={download.isPending} onClick={async () => { const r = await download.mutateAsync({ item_id: item.id }); window.open(r.download_url, '_blank', 'noopener'); }}>{t('extint.download')}</button>}
+                <button className="btn" disabled={copyItem.isPending} onClick={() => ask(async (reason) => { await copyItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.copy')}</button>
+                <button className="btn" disabled={permissions.isPending} onClick={async () => { const r = await permissions.mutateAsync({ item_id: item.id }); setPermCount(r.items.length); }}>{t('extint.permissions')}</button>
+                <button className="btn" disabled={!inviteEmail || invite.isPending} onClick={() => ask(async (reason) => { await invite.mutateAsync({ item_id: item.id, email: inviteEmail, reason }); toast(t('settings.audited')); })}>{t('extint.invite')}</button>
+                <button className="btn" disabled={deleteItem.isPending} onClick={() => ask(async (reason) => { await deleteItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.delete_item')}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sharedUrl && <p className="mt-2 break-all text-sm">{sharedUrl}</p>}
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.invite_email')}</span>
+        <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+      </label>
+      {permCount !== null && <p className="mt-2 text-sm">{t('extint.permissions')}: {permCount}</p>}
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {!links.data || links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((link) => (
+            <li key={link.id} className="py-2 text-sm">
+              <span className="font-medium">{link.name}</span>
+              <span className="text-mute"> · {link.entity_type} · {link.local_id} · {fmtDateTime(link.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)} title={t(`extint.kind_${kind}`)} testid={`extint-m365-${kind}`} onSubmit={async (reason) => {
+        await pending?.run(reason);
+        setPending(null);
+      }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

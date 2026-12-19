@@ -363,7 +363,7 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 10600 | role_responsibilities_one_click_grant | #3926 |
+| 99985 | m365_files_sharepoint_onedrive | #4053 (renumbered from 9984 (9984 contested by #3804/#3345; earlier from 9983: pmo_pack_versions_registry_guard on main; late lexicographic order kept, late lexicographic order kept: after 9997, before 9998 definer doors)|| 10600 | role_responsibilities_one_click_grant | #3926 |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |
 | 9974 | one_click_grant_registry_guard | #3926 (lexical order after the settings registry 9639: declares access_request.one_click_grant on a fresh install) |

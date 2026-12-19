@@ -12,9 +12,10 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
+import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'sharepoint', 'onedrive'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -34,6 +35,23 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
+  // Microsoft 365 files (migration 99985): SharePoint / OneDrive through Microsoft Graph.
+  tenant_id: z.string().trim().min(1).max(200).optional(),
+  client_id: z.string().trim().min(1).max(200).optional(),
+  auth_mode: z.enum(['client_credentials', 'delegated_refresh']).optional(),
+  cloud: z.enum(['global', 'gcc', 'gcc_high', 'dod', 'china']).optional(),
+  site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
+  site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
+  drive_id: z.string().trim().min(1).max(512).optional(),
+  user_principal_name: z.string().trim().email().max(320).optional(),
+  root_folder: z.string().trim().max(500).optional(),
+  decision_folder: z.string().trim().max(200).optional(),
+  auto_link_decisions: z.boolean().optional(),
+  sharing_scope: z.enum(['anonymous', 'organization', 'users']).optional(),
+  sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
+  max_upload_mb: z.number().int().min(1).max(100).optional(),
+  file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
+  oauth_redirect_uri: httpsUrl.optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -190,15 +208,39 @@ export class ExternalIntegrationsService {
       throw p;
     }
     const r = rows[0]?.r ?? {};
-    let secret: string | null = null;
-    if (typeof r.secret_enc === 'string' && r.secret_enc) {
-      try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
-      } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-      }
-    }
+    const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
+    if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+    }
+  }
+
+  /** Framework access for sibling connectors (Microsoft 365 files, migration 99985): the stored
+   *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
+  integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    return this.setting(kind);
+  }
+
+  integrationDoor(sql: Prisma.Sql): Promise<Json> {
+    return this.door(sql);
+  }
+
+  /** Scheduled-job access (migration 99985): the signed m365_files job reads the setting
+   *  through its own database door; no person and no request transaction are involved. */
+  async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
+    const secret = this.decryptStoredSecret(kind, r);
+    return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  integrationDoorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    return this.doorJob(sql, job);
   }
 
   // ---- Settings (System Admin) ----
@@ -214,6 +256,20 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && (kind === 'sharepoint' || kind === 'onedrive')) {
+      // Activation only: every value the Graph connector needs is entered here by the admin.
+      const missing: { path: string; code: string; message: string }[] = [];
+      if (!b.config.tenant_id) missing.push({ path: '/config/tenant_id', code: 'invalid', message: 'A tenant ID is required to enable this integration.' });
+      if (!b.config.client_id) missing.push({ path: '/config/client_id', code: 'invalid', message: 'A client ID is required to enable this integration.' });
+      if (kind === 'sharepoint' && !b.config.drive_id && !(b.config.site_hostname && b.config.site_path)) {
+        missing.push({ path: '/config/site_hostname', code: 'invalid', message: 'A site hostname and site path (or a drive ID) are required to enable SharePoint.' });
+      }
+      if (kind === 'onedrive' && !b.config.drive_id && !b.config.user_principal_name
+        && b.config.auth_mode !== 'delegated_refresh') {
+        missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
+      }
+      if (missing.length > 0) throw problems.validation(missing);
     }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
@@ -479,7 +535,7 @@ export class ExternalIntegrationsService {
 
   // ---- Team chat (migration 9619) ----
   private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
-    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : DEFAULT_DISPLAY_NAME;
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
     return {
       '@type': 'MessageCard', '@context': 'https://schema.org/extensions', summary: b.title, themeColor: '0078D4',

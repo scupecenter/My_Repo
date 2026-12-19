@@ -995,6 +995,81 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** SharePoint / OneDrive files (migration 99985): connection test, items, links, decision document. */
+type M365Item = { id: string; name: string; is_folder: boolean; size: number | null; web_url: string | null; mime_type: string | null; modified_at: string | null; child_count: number | null };
+type M365Link = { id: string; kind: string; item_id: string; name: string; web_url: string | null; entity_type: string; local_id: string; relation: string; created_at: string };
+export const useM365Status = (kind: string) => useQuery({ queryKey: ['m365-status', kind], retry: false, queryFn: () => api.get<{ kind: string; enabled: boolean; last_test: { ok: boolean; tested_at: string } | null }>(`/settings/integrations/external/${kind}/files/status`) });
+export const useM365Test = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ kind: string; ok: boolean; tested_at: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/test`, { body }),
+    onSettled: () => refresh(qc, 'm365-status'),
+  });
+};
+export const useM365Items = (kind: string, enabled: boolean) => useQuery({ queryKey: ['m365-items', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; path: string; items: M365Item[] }>(`/settings/integrations/external/${kind}/files/items`) });
+export const useM365Links = (kind: string) => useQuery({ queryKey: ['m365-links', kind], retry: false, queryFn: () => api.get<{ items: M365Link[] }>(`/settings/integrations/external/${kind}/files/links`) });
+export const useM365CreateFolder = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item }, ApiError, { name: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/folders`, { body }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365Upload = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item }, ApiError, { name: string; content_base64: string; content_type?: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/upload`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365ShareLink = (kind: string) => useMutation<{ link: { webUrl?: string; type?: string; scope?: string } }, ApiError, { item_id: string; reason: string }>({
+  mutationFn: ({ item_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/share-link`, { body: { reason } }),
+});
+export const useM365LinkDecision = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item; link: M365Link }, ApiError, { decision_id: string; reason: string }>({
+    mutationFn: ({ decision_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/decisions/${decision_id}/link-document`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-links'),
+  });
+};
+export const useM365Download = (kind: string) => useMutation<{ download_url: string }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/download`),
+});
+export const useM365Copy = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/copy`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365DeleteItem = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.del(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365Permissions = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/permissions`),
+});
+export const useM365Invite = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string; email: string; reason: string }>({
+  mutationFn: ({ item_id, email, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/invite`, { body: { recipients: [email], roles: ['read'], reason } }),
+});
+export const useM365OAuthStart = (kind: string) => useMutation<{ authorize_url: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/start`, { body }),
+});
+export const useM365OAuthCallback = (kind: string) => useMutation<{ connected: boolean }, ApiError, { code: string; state: string; reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/callback`, { body }),
+});
+export const useM365ProcessQueue = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ queued: number; done: number; failed: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/decisions/queue/process`, { body }),
+    onSettled: () => refresh(qc, 'm365-links'),
+  });
+};
+
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {
