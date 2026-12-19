@@ -138,7 +138,7 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
     expect(hub).toContain(`'visibility'`);
     expect(hub).toContain('CASE WHEN can_finance THEN finance ELSE NULL END');
   });
-  it('by-project readings, utilisation, and the sister-carrier doors win once merged', () => {
+  it('by-project readings, utilisation, and the sister-carrier doors add keys only (one source, PLAN14-07)', () => {
     for (const k of ['balance', 'allocated', 'spent', 'remaining', 'by_project', 'utilisation_percent', 'at_advisor', 'at_dispatcher', 'assignment_drafts_waiting_pmo']) {
       expect(hub).toContain(`'${k}'`);
     }
@@ -162,5 +162,38 @@ describe('PMO hub dashboard 12413 (one dashboard, one tab per hub, live readings
     expect(b).toContain("log_audit_write('pmo_dashboard_prefs_update'");
     expect(mirror('10285_pmo_dashboard_templates')).toBe(a);
     expect(mirror('10286_pmo_cross_filter_defaults')).toBe(b);
+  });
+});
+
+describe('PLAN14-07/08 hub dashboard: one source, one authority, settings catalogue', () => {
+  it('the 12413 migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror('12413_pmo_hub_dashboard')).toBe(hub);
+  });
+  it('totals and detail share one authority: region-limited actors leak no excluded project', () => {
+    expect(hub).toContain('fin_all boolean; car_all boolean;');
+    expect(hub).toContain("(r.register_key = 'financial_advances' AND (fin_all OR r.is_global OR r.region_id = ANY(fin_regs)))");
+    expect(hub).toContain("(r.register_key = 'car_dispatcher' AND (car_all OR r.is_global OR r.region_id = ANY(car_regs)))");
+    expect(hub).toContain("WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs))");
+    expect(hub).toContain("(car_all OR r.is_global OR r.region_id = ANY(car_regs))) b");
+  });
+  it('sister doors never replace a total or its detail (single source)', () => {
+    expect(hub).toContain('finance := door || finance;');
+    expect(hub).toContain('cars := door || cars;');
+    expect(hub).toContain('requests := door || requests;');
+    expect(hub).not.toContain("finance || door");
+  });
+  it('provenance stamps source, period, definition and authority on every tab', () => {
+    expect(hub).toContain("'provenance'");
+    expect(hub).toContain("'definition_version', 12413");
+    expect(hub).toContain("'kind', 'live_as_of'");
+    expect(hub).toContain("CASE WHEN fin_all THEN 'all' ELSE 'regions' END");
+  });
+  it('every hub setting declares owner, scope, actual reader and disable effect', () => {
+    for (const k of ['tabs.finance.enabled', 'tabs.cars.enabled', 'tabs.requests.enabled', 'settle_warn_days']) {
+      expect(hub).toContain(`'key', '${k}'`);
+    }
+    expect(hub).toContain("'reader', 'pmo_hub_dashboard_json()'");
+    expect(hub).toContain("'disable_effect'");
+    expect(hub).toContain("'owner', 'System Admin', 'scope', 'system'");
   });
 });

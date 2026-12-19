@@ -71,7 +71,16 @@ BEGIN
     'tabs', coalesce(s.value -> 'tabs', '{}'::jsonb),
     'positions', to_jsonb(public.pmo_hub_actor_positions()),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
-    'can_edit', public.app_actor_is_system_admin());
+    'can_edit', public.app_actor_is_system_admin(),
+    -- PLAN14-08 catalogue: every option declares owner, scope, its actual reader and the effect of disabling it.
+    'catalogue', jsonb_build_array(
+      jsonb_build_object('key', 'tabs.finance.enabled', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'finance tab returns null; no finance number, project row or link is sent'),
+      jsonb_build_object('key', 'tabs.finance.positions', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'empty list: only System Admin or financial_advances view holders open the tab, region-limited to their authority'),
+      jsonb_build_object('key', 'tabs.cars.enabled', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'cars tab returns null; no fleet number, project row or link is sent'),
+      jsonb_build_object('key', 'tabs.cars.positions', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'empty list: only System Admin or car_dispatcher view holders open the tab, region-limited to their authority'),
+      jsonb_build_object('key', 'tabs.requests.enabled', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'requests tab returns null; no request count is sent'),
+      jsonb_build_object('key', 'tabs.requests.positions', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json()', 'disable_effect', 'empty list: only System Admin or register view holders open the tab, region-limited to their authority'),
+      jsonb_build_object('key', 'settle_warn_days', 'owner', 'System Admin', 'scope', 'system', 'reader', 'pmo_hub_dashboard_json() by_project overdue_advances', 'disable_effect', 'not a switch: the value is the overdue threshold in days (1..365); raising it only delays the overdue flag')));
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_pmo_hub_dashboard_settings(p_settings jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -126,15 +135,29 @@ DECLARE
   fin_regs int[] := public.wf_actor_regions('financial_advances', 'view');
   car_regs int[] := public.wf_actor_regions('car_dispatcher', 'view');
   can_finance boolean; can_cars boolean; can_requests boolean;
+  fin_all boolean; car_all boolean;
   door jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'PMO hub dashboard: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
 
   SELECT * INTO adv FROM public.finance_hub_advances(30);
 
+  -- PLAN14-07: one authority for totals and detail. cfg/visibility are read BEFORE the readings so the
+  -- same authority filters every total and every by-project row: unrestricted only for System Admin, a
+  -- listed tab position, or an unrestricted (NULL) region grant; otherwise the actor's regions only, so
+  -- an excluded project leaks no count, amount, row or link.
+  SELECT value INTO cfg FROM public.settings WHERE key = 'pmo.hub_dashboard';
+  cfg := coalesce(cfg, '{"settle_warn_days": 30, "tabs": {}}'::jsonb);
+  fin_all := is_admin OR fin_regs IS NULL
+    OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'finance' -> 'positions')), ARRAY[]::text[]);
+  car_all := is_admin OR car_regs IS NULL
+    OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'cars' -> 'positions')), ARRAY[]::text[]);
+
   WITH latest AS (
     SELECT r.* FROM public.register_records r
     WHERE r.register_key IN ('car_dispatcher', 'financial_advances') AND r.state <> 'voided'
+      AND ((r.register_key = 'financial_advances' AND (fin_all OR r.is_global OR r.region_id = ANY(fin_regs)))
+        OR (r.register_key = 'car_dispatcher' AND (car_all OR r.is_global OR r.region_id = ANY(car_regs))))
       AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
   ),
   vehicles AS (SELECT * FROM latest WHERE register_key = 'car_dispatcher' AND record_type = 'vehicle'),
@@ -143,11 +166,20 @@ BEGIN
   expenses AS (SELECT * FROM latest WHERE register_key = 'financial_advances' AND record_type = 'expense')
   SELECT
     jsonb_build_object(
-      'committed', coalesce((SELECT sum(committed_amount) FROM public.pmo_funding_sources WHERE status = 'active'), 0),
-      'received', coalesce((SELECT sum(amount) FROM public.pmo_funding_disbursements), 0),
-      'sources_active', (SELECT count(*) FROM public.pmo_funding_sources WHERE status = 'active'),
+      'committed', coalesce((SELECT sum(s.committed_amount) FROM public.pmo_funding_sources s
+        LEFT JOIN public.sites st ON st.id = s.site_id
+        WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs))), 0),
+      'received', coalesce((SELECT sum(d.amount) FROM public.pmo_funding_disbursements d
+        JOIN public.pmo_funding_sources s ON s.id = d.source_id
+        LEFT JOIN public.sites st ON st.id = s.site_id
+        WHERE fin_all OR st.region_id = ANY(fin_regs)), 0),
+      'sources_active', (SELECT count(*) FROM public.pmo_funding_sources s
+        LEFT JOIN public.sites st ON st.id = s.site_id
+        WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs))),
       'by_currency', coalesce((SELECT jsonb_agg(jsonb_build_object('currency', currency, 'committed', committed) ORDER BY currency)
-        FROM (SELECT currency, sum(committed_amount) AS committed FROM public.pmo_funding_sources WHERE status = 'active' GROUP BY currency) c), '[]'::jsonb),
+        FROM (SELECT s.currency, sum(s.committed_amount) AS committed FROM public.pmo_funding_sources s
+              LEFT JOIN public.sites st ON st.id = s.site_id
+              WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs)) GROUP BY s.currency) c), '[]'::jsonb),
       'advances_open', adv.open_count,
       'advances_overdue', adv.overdue_count,
       'advances_open_amount', adv.open_amount,
@@ -283,9 +315,7 @@ BEGIN
     'available_balance', (finance ->> 'received')::numeric - (finance ->> 'allocated_total')::numeric);
 
 
-  -- By-project readings, utilisation, sister-carrier doors, visibility (see header).
-  SELECT value INTO cfg FROM public.settings WHERE key = 'pmo.hub_dashboard';
-  cfg := coalesce(cfg, '{"settle_warn_days": 30, "tabs": {}}'::jsonb);
+  -- By-project readings, utilisation, sister-carrier doors, visibility (see header; cfg read above).
   can_finance := coalesce((cfg -> 'tabs' -> 'finance' ->> 'enabled')::boolean, true)
     AND (is_admin
       OR my_positions && coalesce(ARRAY(SELECT jsonb_array_elements_text(cfg -> 'tabs' -> 'finance' -> 'positions')), ARRAY[]::text[])
@@ -322,11 +352,12 @@ BEGIN
         LEFT JOIN (
           SELECT st.project_id AS pid, sum(s.committed_amount) AS amount
           FROM public.pmo_funding_sources s JOIN public.sites st ON st.id = s.site_id
-          WHERE s.status = 'active' GROUP BY st.project_id) al ON al.pid = p.id
+          WHERE s.status = 'active' AND (fin_all OR st.region_id = ANY(fin_regs)) GROUP BY st.project_id) al ON al.pid = p.id
         LEFT JOIN (
           SELECT st.project_id AS pid, sum(nullif(e.data ->> 'amount', '')::numeric) AS amount
           FROM public.fa_latest('financial_advances') e JOIN public.sites st ON st.id = e.site_id
-          WHERE e.record_type = 'expense' AND e.state <> 'voided' GROUP BY st.project_id) sp ON sp.pid = p.id
+          WHERE e.record_type = 'expense' AND e.state <> 'voided'
+            AND (fin_all OR e.is_global OR e.region_id = ANY(fin_regs)) GROUP BY st.project_id) sp ON sp.pid = p.id
         LEFT JOIN (
           SELECT st.project_id AS pid,
                  count(*) FILTER (WHERE coalesce(a.data ->> 'advance_state', '') NOT IN ('settled', 'closed', 'cancelled')) AS open_count,
@@ -334,13 +365,13 @@ BEGIN
                                     AND nullif(a.data ->> 'disbursed_date', '')::date < today - coalesce((cfg ->> 'settle_warn_days')::int, 30)) AS overdue_count
           FROM public.fa_latest('financial_advances') a JOIN public.sites st ON st.id = a.site_id
           WHERE a.record_type = 'advance' AND a.state <> 'voided'
-            AND (fin_regs IS NULL OR a.is_global OR a.region_id = ANY(fin_regs))
+            AND (fin_all OR a.is_global OR a.region_id = ANY(fin_regs))
           GROUP BY st.project_id) ad ON ad.pid = p.id
         WHERE al.amount IS NOT NULL OR sp.amount IS NOT NULL OR ad.open_count IS NOT NULL
       ) y), '[]'::jsonb));
   IF to_regprocedure('public.pmo_finance_hub_dashboard(uuid)') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_finance_hub_dashboard(NULL::uuid)' INTO door;
-    IF door IS NOT NULL THEN finance := finance || door || jsonb_build_object('source', 'pmo_finance_hub_dashboard'); END IF;
+    IF door IS NOT NULL THEN finance := door || finance; END IF; -- PLAN14-07: one source; the door adds keys, never replaces a total or its detail
   END IF;
 
   cars := cars || jsonb_build_object(
@@ -370,18 +401,15 @@ BEGIN
           SELECT r.data, coalesce(nullif(r.data ->> 'project_id', '')::uuid, st.project_id) AS project_id
           FROM public.fa_latest('car_dispatcher') r
           LEFT JOIN public.sites st ON st.id::text = r.data ->> 'site_id'
-          WHERE r.record_type = 'booking' AND r.state <> 'voided') b
+          WHERE r.record_type = 'booking' AND r.state <> 'voided'
+            AND (car_all OR r.is_global OR r.region_id = ANY(car_regs))) b
         LEFT JOIN public.projects p ON p.id = b.project_id
         GROUP BY b.project_id, p.code
       ) y), '[]'::jsonb));
   IF to_regprocedure('public.fleet_pmo_report(date,date)') IS NOT NULL THEN
     EXECUTE 'SELECT public.fleet_pmo_report($1, $2)' INTO door USING today - 30, today;
     IF door IS NOT NULL THEN
-      cars := cars || jsonb_build_object(
-        'source', 'fleet_pmo_report',
-        'utilisation_percent', coalesce((door ->> 'utilisation_percent')::numeric, (cars ->> 'utilisation_percent')::numeric),
-        'by_project', coalesce(door -> 'by_project', cars -> 'by_project'),
-        'overdue_returns', coalesce(door -> 'overdue_returns', '[]'::jsonb));
+      cars := door || cars; -- PLAN14-07: one source; totals and by_project stay from the same reading
     END IF;
   END IF;
 
@@ -392,8 +420,30 @@ BEGIN
     'assignment_drafts_waiting_pmo', (requests ->> 'letters_awaiting_pmo')::int);
   IF to_regprocedure('public.pmo_requests_dashboard(uuid)') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_requests_dashboard(NULL::uuid)' INTO door;
-    IF door IS NOT NULL THEN requests := requests || door || jsonb_build_object('source', 'pmo_requests_dashboard'); END IF;
+    IF door IS NOT NULL THEN requests := door || requests; END IF; -- PLAN14-07: one source
   END IF;
+
+  -- PLAN14-07 provenance: source, period, definition and authority stamped on the one reading.
+  finance := finance || jsonb_build_object('provenance', jsonb_build_object(
+    'source', 'pmo_funding_sources+pmo_funding_disbursements+financial_advances register (latest versions)',
+    'period', jsonb_build_object('kind', 'live_as_of', 'as_of', today),
+    'definition_version', 12413,
+    'authority', jsonb_build_object('scope', CASE WHEN fin_all THEN 'all' ELSE 'regions' END,
+      'regions', CASE WHEN fin_all THEN NULL ELSE to_jsonb(fin_regs) END)));
+  cars := cars || jsonb_build_object('provenance', jsonb_build_object(
+    'source', 'car_dispatcher register (latest versions)',
+    'period', jsonb_build_object('kind', 'live_as_of', 'as_of', today,
+      'month_from', date_trunc('month', today)::date,
+      'month_to', (date_trunc('month', today) + interval '1 month - 1 day')::date),
+    'definition_version', 12413,
+    'authority', jsonb_build_object('scope', CASE WHEN car_all THEN 'all' ELSE 'regions' END,
+      'regions', CASE WHEN car_all THEN NULL ELSE to_jsonb(car_regs) END)));
+  requests := requests || jsonb_build_object('provenance', jsonb_build_object(
+    'source', 'financial_advances+car_dispatcher registers (latest versions, same authority-filtered reading)',
+    'period', jsonb_build_object('kind', 'live_as_of', 'as_of', today),
+    'definition_version', 12413,
+    'authority', jsonb_build_object('finance_scope', CASE WHEN fin_all THEN 'all' ELSE 'regions' END,
+      'cars_scope', CASE WHEN car_all THEN 'all' ELSE 'regions' END)));
 
   RETURN jsonb_build_object(
     'generated_at', now(),
