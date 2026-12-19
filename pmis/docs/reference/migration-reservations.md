@@ -55,7 +55,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
-| 12618 | pmo_unification_documents | #2038 (PMO register unification, documents/library/knowledge register, decision 397; within the 100) |
+| 12618 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |

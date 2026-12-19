@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assign, beginAs, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from './helpers';
 
 /**
- * Migration 12618 (Master decision 397): documents, library and knowledge is one central PMO
+ * Migration 12618 (Master decision 397): documents and library is one central PMO
  * register read from two perspectives (PMO read-only portfolio, PMIS project/site records),
  * with mandatory project/plan/request/responsible/due linkage enforced as a whole, project
  * isolation in row security, and no second register and no per-project copy. Two projects on
@@ -171,7 +171,7 @@ afterAll(async () => {
   await lockDb.end();
 });
 
-describe('PMO unification documents, library and knowledge (12618)', () => {
+describe('PMO unification documents and library (12618)', () => {
   it('carries the five linkage columns, the all-or-nothing check and the isolation policy on both tables, and re-runs cleanly', async () => {
     for (const table of ['library_form_templates', 'library_generated_docs']) {
       const c = await db.query(

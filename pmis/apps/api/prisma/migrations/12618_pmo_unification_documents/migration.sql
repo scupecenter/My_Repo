@@ -1,4 +1,4 @@
--- PMO register unification (Master decision 397, item(s) 27+28): documents, library and knowledge stays ONE central register,
+-- PMO register unification (Master decision 397, item(s) 27): documents and library stays ONE central register,
 -- owned by PMO, read from two perspectives (PMO sees all it is allowed; a project sees only its own
 -- records, filtered server- and database-side by project scope). No second register, no per-project copy.
 -- Every record carries the mandatory linkage: project + plan item + unified request + responsible + due date
