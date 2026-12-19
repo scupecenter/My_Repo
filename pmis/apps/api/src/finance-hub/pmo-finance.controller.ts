@@ -116,7 +116,7 @@ export class PmoFinanceController {
   /**
    * Disbursing is the Financial Advisor's act, admin or not: no admin gate on this route
    * or in the service — the `pmo_hub_disburse` database door refuses everyone who does
-   * not hold an active FINANCIAL_ADVISOR assignment, admins included. Allocation writes
+   * not hold an active FIN_ADVISOR assignment, admins included. Allocation writes
    * likewise carry no admin gate here: the door admits the advisor or an admin.
    */
   @Post('pmo-finance/hub/allocations/:id/disburse')
@@ -130,7 +130,7 @@ export class PmoFinanceController {
     return this.svc.hubAdvisor();
   }
 
-  /** Assign the FINANCIAL_ADVISOR position (admin only, at the `pmo_hub_advisor_assign` door). */
+  /** Assign the FIN_ADVISOR position (admin only, at the `pmo_hub_advisor_assign` door). */
   @Put('pmo-finance/hub/advisor')
   assignHubAdvisor(@Body() body: unknown) {
     return this.svc.assignHubAdvisor(body);
