@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
+import { downloadHeaders } from '../documents/naming';
 import { etagHeader } from '../common/etag';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
@@ -122,9 +123,7 @@ export class ReportsController {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.pdf"`);
-    res.setHeader('Cache-Control', 'no-store');
+    downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
     return new StreamableFile(buf);
   }
   /** The report as an Excel workbook (rows sheet and groups sheet). Follows the csv format setting. A file out of the system, so the export lock applies. */
