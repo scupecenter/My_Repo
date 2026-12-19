@@ -308,6 +308,12 @@ BEGIN
       FOR eng IN SELECT CASE WHEN kind = 'advance' THEN e ELSE NULL::uuid END
                  FROM (SELECT unnest(CASE WHEN cardinality(n.engineer_user_ids) > 0 THEN n.engineer_user_ids ELSE ARRAY[NULL::uuid] END) AS e) z
                  WHERE kind <> 'advance' OR e IS NOT NULL OR cardinality(n.engineer_user_ids) = 0 LOOP
+        -- A rejected request returns to the planner and never freezes the plan: regenerating
+        -- opens exactly one new attempt; an active (non-rejected) request is never duplicated.
+        CONTINUE WHEN EXISTS (SELECT 1 FROM public.pmo_requests x
+                              WHERE x.need_id = n.id AND x.kind = kind
+                                AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+                                AND x.state <> 'returned_for_gap');
         INSERT INTO public.pmo_requests (need_id, plan_id, region_id, site_id, project_id, kind, state,
             executor_position, executor_id, engineer_user_id, requester_id, amount, visit_reason, from_date, to_date, field_trip_ref,
             reason, source_key, plan_ref)
@@ -315,7 +321,14 @@ BEGIN
             role_code, named, CASE WHEN kind = 'advance' THEN eng END, n.created_by,
             CASE WHEN kind = 'advance' THEN n.advance_amount END, n.visit_reason, n.from_date, n.to_date, trip,
             coalesce(nullif(btrim(n.note), ''), 'Plan need: ' || kind),
-            'plan:' || n.id::text || ':' || kind || ':' || coalesce(eng::text, '-'), n.plan_id::text)
+            'plan:' || n.id::text || ':' || kind || ':' || coalesce(eng::text, '-')
+              || CASE WHEN EXISTS (SELECT 1 FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = kind
+                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+                                     AND x.state = 'returned_for_gap')
+                      THEN ':r' || (SELECT count(*) FROM public.pmo_requests x WHERE x.need_id = n.id AND x.kind = kind
+                                     AND x.engineer_user_id IS NOT DISTINCT FROM (CASE WHEN kind = 'advance' THEN eng END)
+                                     AND x.state = 'returned_for_gap')::text
+                      ELSE '' END, n.plan_id::text)
         ON CONFLICT (source_key) DO NOTHING
         RETURNING * INTO req;
         CONTINUE WHEN req.id IS NULL;  -- idempotent: already generated
@@ -393,16 +406,22 @@ CREATE OR REPLACE FUNCTION public.pmo_cycle_reflect(p_req public.pmo_requests) R
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE open_n int; need_state text;
 BEGIN
-  SELECT count(*) INTO open_n FROM public.pmo_requests WHERE need_id = p_req.need_id AND state NOT IN ('closed_pmo','returned_for_gap');
-  need_state := CASE WHEN open_n = 0 THEN
-      CASE WHEN EXISTS (SELECT 1 FROM public.pmo_requests WHERE need_id = p_req.need_id AND state = 'closed_pmo') THEN 'closed' ELSE 'rejected' END
-    ELSE 'generated' END;
+  -- Rejection does not freeze or finish the plan: a returned_for_gap request is open work
+  -- for the planner (regenerate exactly one new attempt); only closed_pmo finishes a need.
+  SELECT count(*) INTO open_n FROM public.pmo_requests WHERE need_id = p_req.need_id AND state <> 'closed_pmo'
+    AND NOT (state = 'returned_for_gap' AND EXISTS (
+      SELECT 1 FROM public.pmo_requests y WHERE y.need_id = p_req.need_id AND y.kind = pmo_requests.kind
+        AND y.engineer_user_id IS NOT DISTINCT FROM pmo_requests.engineer_user_id AND y.state <> 'returned_for_gap'));
+  need_state := CASE WHEN open_n = 0 THEN 'closed' ELSE 'generated' END;
   UPDATE public.daily_plan_row_needs SET status = need_state, updated_at = clock_timestamp() WHERE id = p_req.need_id;
-  UPDATE public.daily_plan_rows SET requests_state = CASE WHEN need_state IN ('closed','rejected') THEN need_state ELSE 'in_progress' END,
+  UPDATE public.daily_plan_rows SET requests_state = CASE WHEN need_state = 'closed' THEN 'closed' ELSE 'in_progress' END,
          updated_at = clock_timestamp()
    WHERE plan_id = p_req.plan_id AND site_id = p_req.site_id;
   -- every request of the plan closed: the cycle completes and the next day's plan opens (the plan continues)
-  IF NOT EXISTS (SELECT 1 FROM public.pmo_requests WHERE plan_id = p_req.plan_id AND state NOT IN ('closed_pmo','returned_for_gap'))
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_requests WHERE plan_id = p_req.plan_id AND state <> 'closed_pmo'
+                   AND NOT (state = 'returned_for_gap' AND EXISTS (
+                     SELECT 1 FROM public.pmo_requests y WHERE y.need_id = pmo_requests.need_id AND y.kind = pmo_requests.kind
+                       AND y.engineer_user_id IS NOT DISTINCT FROM pmo_requests.engineer_user_id AND y.state <> 'returned_for_gap')))
      AND EXISTS (SELECT 1 FROM public.pmo_requests WHERE plan_id = p_req.plan_id) THEN
     UPDATE public.daily_plans SET cycle_completed_at = clock_timestamp() WHERE id = p_req.plan_id AND cycle_completed_at IS NULL;
     INSERT INTO public.daily_plans (region_id, plan_date, created_by, updated_by)
@@ -411,6 +430,28 @@ BEGIN
     PERFORM public.pmo_cycle_notify(h.user_id, 'pmo_cycle', 'The plan requests are closed; the plan continues', p_req.plan_id::text, p_req.region_id)
     FROM public.dp_holders(p_req.region_id, 'entry') h LIMIT 20;
   END IF;
+END $$;
+
+-- Real evidence, never a bare specialist click (decision 429): a vehicle request completes
+-- only when its one booking record names a vehicle and is reserved/on_trip/returned; a custody
+-- advance only when its one advance record is disbursed or beyond; an assignment only when its
+-- draft is issued with the system letter. Checked on complete AND again on PMO close.
+CREATE OR REPLACE FUNCTION public.pmo_cycle_evidence_ok(p_req public.pmo_requests) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d jsonb;
+BEGIN
+  IF p_req.kind = 'assignment' THEN
+    RETURN EXISTS (SELECT 1 FROM public.pmo_assignment_drafts x
+                   WHERE x.request_id = p_req.id AND x.status = 'issued' AND nullif(btrim(coalesce(x.letter_text,'')),'') IS NOT NULL);
+  END IF;
+  SELECT r.data INTO d FROM public.register_records r
+   WHERE r.entity_id = p_req.register_entity_id AND r.is_current;
+  IF d IS NULL OR coalesce(d ->> 'pmo_request_id','') <> p_req.id::text THEN RETURN false; END IF;
+  IF p_req.kind = 'vehicle' THEN
+    RETURN nullif(btrim(coalesce(d ->> 'vehicle_id','')),'') IS NOT NULL
+       AND coalesce(d ->> 'booking_state','') IN ('reserved','on_trip','returned');
+  END IF;
+  RETURN coalesce(d ->> 'advance_state','') IN ('disbursed','settlement_in_progress','settled','closed');
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_request_transition(p_id uuid, p_action text, p_reason text DEFAULT NULL, p_body text DEFAULT NULL)
@@ -431,6 +472,10 @@ BEGIN
     IF req.kind = 'assignment' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'An assignment is drafted, approved and issued by the PMO.')); END IF;
     IF NOT is_spec THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the PMO specialist of this request completes it.')); END IF;
     IF prev <> 'in_preparation' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The request is not with the specialist.')); END IF;
+    IF NOT public.pmo_cycle_evidence_ok(req) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/evidence', 'required',
+        'Real evidence first: vehicle allocated on the booking, or custody disbursed on the advance.')));
+    END IF;
     UPDATE public.pmo_requests SET state = 'executed', completed_by = actor, completed_at = clock_timestamp(), updated_at = clock_timestamp()
      WHERE id = p_id RETURNING * INTO req;
   ELSIF p_action = 'reject' THEN
@@ -480,6 +525,10 @@ BEGIN
   ELSIF p_action = 'close' THEN
     IF NOT is_pmo THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the PMO closes the request.')); END IF;
     IF prev NOT IN ('executed','issued','returned_settled') THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The request is completed or issued before the PMO closes it.')); END IF;
+    IF NOT public.pmo_cycle_evidence_ok(req) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/evidence', 'required',
+        'The PMO closes only on real evidence: allocated vehicle, disbursed custody, or issued assignment letter.')));
+    END IF;
     UPDATE public.pmo_requests SET state = 'closed_pmo', locked = true, closed_by = actor, closed_at = clock_timestamp(), updated_at = clock_timestamp()
      WHERE id = p_id RETURNING * INTO req;
   ELSE
@@ -594,7 +643,7 @@ DO $$ DECLARE f text; BEGIN
     'pmo_cycle_is_specialist_for(uuid,text,uuid)','pmo_cycle_is_pmo(uuid)',
     'pmo_cycle_notify(uuid,text,text,text,integer)','pmo_cycle_event(uuid,text,text,text)',
     'dp_set_row_needs(integer,date,uuid,jsonb)','pmo_cycle_generate(uuid)','pmo_cycle_on_lock()',
-    'dp_generate_requests(integer,date)','pmo_cycle_reflect(public.pmo_requests)',
+    'dp_generate_requests(integer,date)','pmo_cycle_reflect(public.pmo_requests)','pmo_cycle_evidence_ok(public.pmo_requests)',
     'pmo_request_transition(uuid,text,text,text)','pmo_requests_json(text,text)','pmo_assignment_letter(uuid)',
     'pmo_requests_dashboard()','pmo_cycle_settings_json()','admin_set_pmo_cycle_settings(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

@@ -103,6 +103,10 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     expect(bad.status).toBe(403);
     const noReason = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'reject' });
     expect(noReason.status).toBe(422);
+    // no real evidence yet (booking still requested, no vehicle): completion is refused
+    const noEvidence = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' });
+    expect(noEvidence.status).toBe(422);
+    await db.query(`UPDATE register_records SET data = data || '{"vehicle_id":"veh-1","booking_state":"reserved"}'::jsonb WHERE id = $1`, [vehicle.register_record_id]);
     const done = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' });
     expect(done.body.status).toBe('executed');
     const badClose = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
@@ -110,8 +114,26 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     const closed = await pmo.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
     expect(closed.body.status).toBe('closed_pmo');
     const advance = (list.body as J[]).find((r) => r.site_id === siteId && r.kind === 'advance') as J;
+    expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422); // not disbursed yet
+    await db.query(`UPDATE register_records SET data = data || '{"advance_state":"disbursed"}'::jsonb WHERE id = $1`, [advance.register_record_id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).body.status).toBe('executed');
     expect((await pmo.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
+  });
+
+it('rejection returns to the planner without freezing; regeneration opens exactly one new attempt', async () => {
+    const list = await pmo.api.call('get', '/pmo-requests?kind=assignment');
+    const asg = (list.body as J[]).find((r) => r.site_id === siteId && r.kind === 'assignment') as J;
+    expect(asg).toBeTruthy(); // the Assignment inbox is this one list, kind-filtered
+    const rejected = await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'reject', reason: 'gap in the draft (synthetic)' });
+    expect(rejected.body.status).toBe('returned_for_gap');
+    const row = await db.query(
+      `SELECT r.requests_state FROM daily_plan_rows r JOIN daily_plans p ON p.id = r.plan_id
+       WHERE p.region_id = $1 AND p.plan_date = $2 AND r.site_id = $3`, [REGION, DATE, siteId]);
+    expect(row.rows[0].requests_state).toBe('in_progress'); // not frozen, not finished
+    const gen = await approver.api.call('post', `/daily-plans/${DATE}/regions/${REGION}/generate-requests`, {});
+    expect(gen.body.generated).toBe(1); // exactly one new attempt, the closed kinds never duplicate
+    const again = await approver.api.call('post', `/daily-plans/${DATE}/regions/${REGION}/generate-requests`, {});
+    expect(again.body.generated).toBe(0);
   });
 
   it('the assignment draft is prepared inside the system; the PMO alone approves, issues and closes', async () => {
