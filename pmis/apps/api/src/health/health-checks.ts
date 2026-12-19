@@ -88,8 +88,9 @@ export class HealthChecks {
   }
 
   pdf(): PdfWord {
-    const own = process.env.PDF_CHROMIUM_PATH?.trim();
-    for (const p of own ? [own, ...PDF_CHROMIUM_CANDIDATES] : PDF_CHROMIUM_CANDIDATES) {
+    // DIRECT-ACT-48: no server environment; an admin-entered path lives in Settings > PMO export,
+    // and this check reports the auto-detected usual paths.
+    for (const p of PDF_CHROMIUM_CANDIDATES) {
       try {
         accessSync(p, constants.X_OK);
         return 'ok';

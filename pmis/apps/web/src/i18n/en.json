@@ -19909,7 +19909,18 @@
     "include_cover": "Include cover page",
     "include_cover_hint": "On by default: each package starts with a cover page.",
     "notify_on_done": "Notify when export is ready",
-    "notify_on_done_hint": "Off by default."
+    "notify_on_done_hint": "Off by default.",
+    "pdf_engine_enabled": "PDF engine active",
+    "pdf_engine_enabled_hint": "On by default. Switch off to stop PDF and picture exports; Excel and Word keep working.",
+    "pdf_chromium_path": "PDF engine path on the server",
+    "pdf_chromium_path_hint": "Leave empty to auto-detect the usual paths. Enter an absolute path only when Chromium is installed elsewhere; no server environment is needed.",
+    "pdf_no_sandbox": "PDF engine without sandbox",
+    "pdf_no_sandbox_hint": "Off by default. Switch on only on a host that runs the system as root.",
+    "pdf_test": "Test PDF engine",
+    "pdf_test_ok": "PDF engine works ({{bytes}} bytes).",
+    "pdf_test_failed": "PDF engine test failed.",
+    "pdf_clear": "Clear PDF engine",
+    "pdf_clear_confirm": "Deactivate the PDF engine, clear the entered path and switch the sandbox back on? The other export rules are kept."
   },
   "gis": {
     "title": "GIS network layer",

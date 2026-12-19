@@ -20043,7 +20043,18 @@
     "include_cover": "تضمين صفحة غلاف",
     "include_cover_hint": "مفعّل افتراضياً: تبدأ كل حزمة بصفحة غلاف.",
     "notify_on_done": "إشعار عند جاهزية التصدير",
-    "notify_on_done_hint": "مغلق افتراضياً."
+    "notify_on_done_hint": "مغلق افتراضياً.",
+    "pdf_engine_enabled": "محرك PDF مفعّل",
+    "pdf_engine_enabled_hint": "مفعّل افتراضياً. أوقفه لإيقاف تصدير PDF والصور؛ يبقى Excel وWord يعملان.",
+    "pdf_chromium_path": "مسار محرك PDF على الخادم",
+    "pdf_chromium_path_hint": "اتركه فارغاً للاكتشاف التلقائي للمسارات المعتادة. أدخل مساراً مطلقاً فقط إذا كان Chromium مثبّتاً في موضع آخر؛ لا حاجة لأي بيئة خادم.",
+    "pdf_no_sandbox": "محرك PDF بلا صندوق حماية",
+    "pdf_no_sandbox_hint": "مغلق افتراضياً. فعّله فقط على مضيف يشغّل النظام بصلاحية الجذر.",
+    "pdf_test": "اختبار محرك PDF",
+    "pdf_test_ok": "محرك PDF يعمل ({{bytes}} بايت).",
+    "pdf_test_failed": "فشل اختبار محرك PDF.",
+    "pdf_clear": "مسح محرك PDF",
+    "pdf_clear_confirm": "إيقاف محرك PDF ومسح المسار المدخل وإعادة صندوق الحماية؟ تبقى قواعد التصدير الأخرى كما هي."
   },
   "gis": {
     "title": "طبقة شبكة GIS",

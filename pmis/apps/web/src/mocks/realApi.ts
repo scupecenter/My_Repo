@@ -2173,6 +2173,8 @@ export const REAL_API_AUTH_USERS = [
   // PMO-10 (migration 9630; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
   ['get', '/settings/pmo-exports'],
   ['put', '/settings/pmo-exports'],
+  ['post', '/settings/pmo-exports/pdf-test'],
+  ['delete', '/settings/pmo-exports/pdf-engine'],
   ['post', '/pmo/exports/site-package'],
   ['post', '/pmo/exports/bulk'],
   ['get', '/pmo/exports'],

@@ -59204,6 +59204,55 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/pmo-exports/pdf-test:
+    post:
+      tags: [settings]
+      operationId: testPmoPdfEngine
+      summary: Test the PDF engine activation before saving it (DIRECT-ACT-48, migration 99975)
+      description: |
+        0.15.99975. System Admin, or a delegation of `settings` edit for all regions. Renders one small test page through the same PDF engine and config (the saved `pmo_exports` settings, or the draft `pdf_engine_enabled` / `pdf_chromium_path` / `pdf_no_sandbox` sent with the test) and answers `ok` with the byte count, or `ok: false` with the reason. Saves nothing, returns no file and no path. The engine needs no server environment: an empty path auto-detects the usual server paths.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPdfEngineTestInput'}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPdfEngineTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-exports/pdf-engine:
+    delete:
+      tags: [settings]
+      operationId: clearPmoPdfEngine
+      summary: Clear the PDF engine activation (reason, If-Match, audited)
+      description: |
+        0.15.99975. Deactivates the PDF engine, clears the admin-entered Chromium path and switches the sandbox back on, through the same audited `admin_save_pmo_export_settings` door. The other export rules are kept exactly as they are.
+      x-db-path: admin_save_pmo_export_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPdfEngineClearInput'}
+      responses:
+        '200':
+          description: Cleared.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /pmo/exports/site-package:
     post:
       tags: [exports]
@@ -85962,7 +86011,7 @@ components:
       enum: [pdf, xlsx, docx, png]
     PmoExportSettings:
       type: object
-      required: [default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done, updated_at, updated_by, version, can_edit]
+      required: [default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done, pdf_engine_enabled, pdf_chromium_path, pdf_no_sandbox, updated_at, updated_by, version, can_edit]
       properties:
         default_format: {$ref: '#/components/schemas/PmoExportFormat'}
         pdf_orientation: {type: string, enum: [portrait, landscape]}
@@ -85970,6 +86019,9 @@ components:
         bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         version: {type: integer, minimum: 0}
@@ -85986,6 +86038,29 @@ components:
         bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
         include_cover: {type: boolean}
         notify_on_done: {type: boolean}
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
+    PmoPdfEngineTestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        pdf_engine_enabled: {type: boolean}
+        pdf_chromium_path: {type: [string, 'null'], maxLength: 300}
+        pdf_no_sandbox: {type: boolean}
+    PmoPdfEngineTestResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        bytes: {type: integer, minimum: 0}
+        detail: {type: string}
+    PmoPdfEngineClearInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
     PmoSitePackageRequest:
       type: object
       required: [site_id]

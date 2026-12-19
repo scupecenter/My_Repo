@@ -41544,6 +41544,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-exports/pdf-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the PDF engine activation before saving it (DIRECT-ACT-48, migration 99975)
+         * @description 0.15.99975. System Admin, or a delegation of `settings` edit for all regions. Renders one small test page through the same PDF engine and config (the saved `pmo_exports` settings, or the draft `pdf_engine_enabled` / `pdf_chromium_path` / `pdf_no_sandbox` sent with the test) and answers `ok` with the byte count, or `ok: false` with the reason. Saves nothing, returns no file and no path. The engine needs no server environment: an empty path auto-detects the usual server paths.
+         */
+        post: operations["testPmoPdfEngine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-exports/pdf-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear the PDF engine activation (reason, If-Match, audited)
+         * @description 0.15.99975. Deactivates the PDF engine, clears the admin-entered Chromium path and switches the sandbox back on, through the same audited `admin_save_pmo_export_settings` door. The other export rules are kept exactly as they are.
+         */
+        delete: operations["clearPmoPdfEngine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/exports/site-package": {
         parameters: {
             query?: never;
@@ -68088,6 +68128,9 @@ export interface components {
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
+            pdf_engine_enabled: boolean;
+            pdf_chromium_path: string | null;
+            pdf_no_sandbox: boolean;
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
@@ -68103,6 +68146,22 @@ export interface components {
             bulk_max_sites: number;
             include_cover: boolean;
             notify_on_done: boolean;
+            pdf_engine_enabled?: boolean;
+            pdf_chromium_path?: string | null;
+            pdf_no_sandbox?: boolean;
+        };
+        PmoPdfEngineTestInput: {
+            pdf_engine_enabled?: boolean;
+            pdf_chromium_path?: string | null;
+            pdf_no_sandbox?: boolean;
+        };
+        PmoPdfEngineTestResult: {
+            ok: boolean;
+            bytes?: number;
+            detail?: string;
+        };
+        PmoPdfEngineClearInput: {
+            reason: string;
         };
         PmoSitePackageRequest: {
             /** Format: uuid */
@@ -144142,6 +144201,66 @@ export interface operations {
         };
         responses: {
             /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testPmoPdfEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoPdfEngineTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPdfEngineTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearPmoPdfEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPdfEngineClearInput"];
+            };
+        };
+        responses: {
+            /** @description Cleared. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

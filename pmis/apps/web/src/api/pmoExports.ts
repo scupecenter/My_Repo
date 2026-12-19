@@ -12,6 +12,9 @@ export interface PmoExportSettings {
   bulk_max_sites: number;
   include_cover: boolean;
   notify_on_done: boolean;
+  pdf_engine_enabled: boolean;
+  pdf_chromium_path: string | null;
+  pdf_no_sandbox: boolean;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -46,7 +49,16 @@ export type PmoExportSettingsInput = {
   bulk_max_sites: number;
   include_cover: boolean;
   notify_on_done: boolean;
+  pdf_engine_enabled?: boolean;
+  pdf_chromium_path?: string | null;
+  pdf_no_sandbox?: boolean;
 };
+
+export interface PmoPdfEngineTest {
+  ok: boolean;
+  bytes?: number;
+  detail?: string;
+}
 
 export const usePmoExportSettings = () => useQuery({ queryKey: ['pmoExportSettings'], queryFn: () => api.get<PmoExportSettings>('/settings/pmo-exports') });
 
@@ -54,6 +66,21 @@ export const useSavePmoExportSettings = () => {
   const qc = useQueryClient();
   return useMutation<PmoExportSettings, ApiError, { version: number; body: PmoExportSettingsInput }>({
     mutationFn: ({ version, body }) => api.put('/settings/pmo-exports', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['pmoExportSettings'] }),
+  });
+};
+
+/** Test the PDF engine activation (saved settings or the draft values) without saving (DIRECT-ACT-48). */
+export const useTestPmoPdfEngine = () =>
+  useMutation<PmoPdfEngineTest, ApiError, { pdf_engine_enabled?: boolean; pdf_chromium_path?: string | null; pdf_no_sandbox?: boolean }>({
+    mutationFn: (body) => api.post('/settings/pmo-exports/pdf-test', { body }),
+  });
+
+/** Clear the PDF engine activation through the audited save door (reason, If-Match). */
+export const useClearPmoPdfEngine = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoExportSettings, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/pmo-exports/pdf-engine', { version, body: { reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['pmoExportSettings'] }),
   });
 };
