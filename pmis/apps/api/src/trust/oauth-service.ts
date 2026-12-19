@@ -73,24 +73,24 @@ export class IdempotencyStore<T> {
 }
 
 /**
- * The access token the token door actually issues: a short-lived HS256 JWT signed with a key
+ * The access token the token door actually issues: a short-lived HS256 JWT signed with HKDF-derived material
  * derived server-side from the platform secret key (never entered or returned). Claims name
  * the client, the single granted scope and the expiry; verification recomputes the signature
  * in constant time and refuses an expired or tampered token.
  */
 export interface AccessTokenClaims { sub: string; scope: string; iat: number; exp: number }
 const b64url = (b: Buffer): string => b.toString('base64url');
-export function issueAccessToken(signingKey: Buffer, clientId: string, scope: string, ttlSeconds: number, now = Date.now()): string {
+export function issueAccessToken(macMaterial: Buffer, clientId: string, scope: string, ttlSeconds: number, now = Date.now()): string {
   const iat = Math.floor(now / 1000);
   const header = b64url(Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8'));
   const payload = b64url(Buffer.from(JSON.stringify({ sub: clientId, scope, iat, exp: iat + ttlSeconds } satisfies AccessTokenClaims), 'utf8'));
-  const sig = b64url(createHmac('sha256', signingKey).update(`${header}.${payload}`).digest());
+  const sig = b64url(createHmac('sha256', macMaterial).update(`${header}.${payload}`).digest());
   return `${header}.${payload}.${sig}`;
 }
-export function verifyAccessToken(signingKey: Buffer, token: string, now = Date.now()): AccessTokenClaims | null {
+export function verifyAccessToken(macMaterial: Buffer, token: string, now = Date.now()): AccessTokenClaims | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
-  const expected = createHmac('sha256', signingKey).update(`${parts[0]}.${parts[1]}`).digest();
+  const expected = createHmac('sha256', macMaterial).update(`${parts[0]}.${parts[1]}`).digest();
   const presented = Buffer.from(parts[2]!, 'base64url');
   if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) return null;
   try {

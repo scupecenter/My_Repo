@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -237,8 +237,7 @@ export class TrustConditionalService {
     if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
     const wait = this.oauthQuota.hit(b.client_id, c!.quota_per_minute);
     if (wait > 0) throw problems.forbidden('action_forbidden', `OAuth grant refused: quota_exceeded, retry in ${wait} seconds.`);
-    const signingKey = createHmac('sha256', this.encKey()).update('trust:oauth-token').digest();
-    return { access_token: issueAccessToken(signingKey, b.client_id, b.scope, verdict.expires_in),
+    return { access_token: issueAccessToken(this.oauthMacMaterial(), b.client_id, b.scope, verdict.expires_in),
       token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
   }
 
@@ -326,11 +325,15 @@ export class TrustConditionalService {
     if (b.vc_generate_key) {
       generatedVcKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
     }
-    if (vcCfg.external_consumer_enabled && (b.verifiable_credential !== undefined || b.vc_signing_key_pem !== undefined || b.vc_generate_key)) {
-      if (!vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
-      const keyPem = generatedVcKey ?? b.vc_signing_key_pem ?? (await this.readSecret('verifiable_credential'));
-      if (!keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
-      try {
+    if (b.verifiable_credential !== undefined || b.vc_signing_key_pem !== undefined || b.vc_generate_key) {
+      // The live probe runs on every VC save that carries key material, enabled
+      // or not: no user-entered flag decides whether the security check runs,
+      // so a key saved while disabled is proven before it can ever be enabled.
+      if (vcCfg.external_consumer_enabled && !vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
+      const keyPem = generatedVcKey ?? b.vc_signing_key_pem
+        ?? (b.clear_vc_secret ? null : await this.readSecret('verifiable_credential'));
+      if (vcCfg.external_consumer_enabled && !keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
+      if (keyPem) try {
         const probe = issueCredential(vcCfg, keyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() });
         const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
         if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
@@ -345,12 +348,15 @@ export class TrustConditionalService {
     // slice). No user-supplied presence flag decides a security setting.
     const oauthCfg = normalizeOAuthSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
       Prisma.sql`SELECT value AS v FROM settings WHERE key = 'trust.oauth_service'`))[0]?.v);
-    if (oauthCfg.enabled && b.oauth_service !== undefined) {
-      // Activation gate: enabling OAuth re-runs the live signing probe and
-      // refuses the whole save when token signing cannot actually run
-      // (for example the platform secret key is not configured), so the
-      // slice is never enabled half-activated.
-      this.probeOAuth(oauthCfg);
+    if (b.oauth_service !== undefined) {
+      // Activation gate: every OAuth save re-runs the live signing probe, so
+      // no user-entered flag decides whether the security check runs. The
+      // save is refused when token signing cannot actually run (for example
+      // the platform secret key is not configured) and the slice would be
+      // enabled, so it is never enabled half-activated; disabling the slice
+      // is never blocked by a broken signing setup.
+      try { this.probeOAuth(oauthCfg); }
+      catch (e) { if (oauthCfg.enabled) throw e; }
     }
     writes.push(['trust.oauth_service', oauthCfg]);
     if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
@@ -386,7 +392,7 @@ export class TrustConditionalService {
   async testKeyProvider(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({
-      purpose: z.string().trim().min(1).max(80),
+      purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
       provider: z.enum(['hsm', 'kms', 'pkcs11']).optional(),
       key_id: z.string().trim().min(1).max(200).optional(),
       endpoint: z.string().trim().min(1).max(500).optional(),
@@ -408,11 +414,16 @@ export class TrustConditionalService {
       imposed: stored.imposed, tested_at: new Date().toISOString() };
   }
 
+  /** HKDF-derived MAC material for OAuth access tokens, from the platform secret key. */
+  private oauthMacMaterial(): Buffer {
+    return Buffer.from(hkdfSync('sha256', this.encKey(), 'trust:oauth-token', 'hmac-sha256-v1', 32));
+  }
+
   /** Live OAuth signing probe: issue a probe access token and verify it back, server-side. */
   private probeOAuth(cfg: { token_ttl_seconds: number }) {
-    const signingKey = createHmac('sha256', this.encKey()).update('trust:oauth-token').digest();
-    const probe = issueAccessToken(signingKey, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
-    const claims = verifyAccessToken(signingKey, probe);
+    const macMaterial = this.oauthMacMaterial();
+    const probe = issueAccessToken(macMaterial, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
+    const claims = verifyAccessToken(macMaterial, probe);
     if (!claims || claims.scope !== 'trust:test') {
       throw problems.badRequest('OAuth token signing test failed; the slice was not activated.');
     }
