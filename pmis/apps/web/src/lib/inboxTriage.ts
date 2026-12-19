@@ -1,7 +1,6 @@
 import type { Notification } from '@/api/types';
 
 export type TriageGroupBy = 'none' | 'record' | 'kind';
-export type TriageLater = 'tomorrow' | 'next_sunday' | 'in_a_week';
 export type TriageGroup = { key: string; kind: 'record' | 'kind' | 'all'; entity: string; items: Notification[] };
 
 /** UX-2: split the loaded rows into groups, keeping the order of the rows (the first row of a group places it). `record` groups by what the notice is about (entity type and id; notices with no record go together), `kind` by its category. */
