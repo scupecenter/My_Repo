@@ -67,21 +67,24 @@ const OG = (html: string, prop: string): string | undefined => {
   return c?.[1]?.trim() || undefined;
 };
 
+function robotsTextAllows(text: string, path: string): boolean {
+  let applies = false;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
+    if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
+    const dm = /^disallow:\s*(\S+)$/i.exec(line);
+    if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
+  }
+  return true;
+}
+
 /** A minimal robots.txt pass: honor a `Disallow` that covers our path for any UA group matching us or '*'. */
 async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string, timeoutMs: number): Promise<boolean> {
   try {
     const res = await fetchImpl(`${origin}/robots.txt`, { signal: AbortSignal.timeout(Math.min(timeoutMs, 2000)), redirect: 'error' });
     if (!res.ok) return true; // no robots file (or an error) means allowed
-    const text = (await res.text()).slice(0, 64_000);
-    let applies = false;
-    for (const rawLine of text.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
-      if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
-      const dm = /^disallow:\s*(\S+)$/i.exec(line);
-      if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
-    }
-    return true;
+    return robotsTextAllows((await res.text()).slice(0, 64_000), path);
   } catch {
     return true; // a robots fetch that fails must not block the preview
   }
@@ -110,15 +113,7 @@ async function pinnedGet(url: string, schemes: string[], timeoutMs: number, maxB
 async function robotsAllowPinned(origin: string, path: string, schemes: string[], timeoutMs: number): Promise<boolean> {
   const res = await pinnedGet(`${origin}/robots.txt`, schemes, Math.min(timeoutMs, 2000), 64_000);
   if (res === 'refused' || res === 'failed' || res.status < 200 || res.status >= 300) return true;
-  let applies = false;
-  for (const rawLine of res.text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
-    if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
-    const dm = /^disallow:\s*(\S+)$/i.exec(line);
-    if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
-  }
-  return true;
+  return robotsTextAllows(res.text, path);
 }
 
 /** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row.
