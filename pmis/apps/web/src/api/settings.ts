@@ -1082,13 +1082,13 @@ export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuer
   queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
   enabled: timeMin !== '' && timeMax !== '',
 });
-export interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/calendar/test-connection', { body }),
 });
 
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
-export interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
