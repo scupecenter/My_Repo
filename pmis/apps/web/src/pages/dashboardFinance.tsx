@@ -15,7 +15,7 @@ const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math
  * server sends figures only to a configured reader (setting dashboard.finance_readers), so for everyone else this card
  * renders nothing at all. Read only; never part of an export or a share link. No invoice ages: no invoice data exists.
  */
-export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boolean }) {
+export function OpsFinanceCard({ ops, listed = false, compare }: { ops: Ops; listed?: boolean; compare?: OpsCompare }) {
   const { t, i18n } = useTranslation();
   const f = ops?.finance;
   // DB-N: hidden by default; a caller whose saved layout lists the card gets the one no-access line instead of nothing (display only)
@@ -39,7 +39,7 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
         <section aria-label={t("dash.ops.finance_advances")}>
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.finance_advances")}</h4>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            {stat(t("dash.ops.finance_advances"), String(f.advances.total), "dash-finance-total")}
+            {stat(t("dash.ops.finance_advances"), String(f.advances.total), "dash-finance-total", f.advances.total, pf?.advances?.total)}
             {stat(t("dash.ops.finance_open"), String(f.advances.open), "dash-finance-open")}
             {f.advances.hidden_amounts > 0 && (
               <StatusChip tone="plain" data-testid="dash-finance-hidden">
@@ -48,8 +48,8 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
             )}
           </div>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            {stat(t("dash.ops.finance_approved"), lyd(f.amounts.approved, lang), "dash-finance-approved")}
-            {stat(t("dash.ops.finance_disbursed"), lyd(f.amounts.disbursed, lang), "dash-finance-disbursed")}
+            {stat(t("dash.ops.finance_approved"), lyd(f.amounts.approved, lang), "dash-finance-approved", f.amounts.approved, pf?.amounts?.approved)}
+            {stat(t("dash.ops.finance_disbursed"), lyd(f.amounts.disbursed, lang), "dash-finance-disbursed", f.amounts.disbursed, pf?.amounts?.disbursed)}
             {stat(t("dash.ops.finance_returned"), lyd(f.amounts.returned, lang), "dash-finance-returned")}
             {stat(t("dash.ops.finance_open_disbursed"), lyd(f.amounts.open_disbursed, lang), "dash-finance-open-disbursed")}
           </div>
