@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
 import { ErpSyncService } from "./erp-sync.service";
 
-/** The ERP sync (contract tag `settings`, 0.15.12312, FT-34). Off by default; the doors need admin.settings. */
+/** The ERP sync (contract tag `settings`, 0.15.12316, FT-34). Off by default; the doors need admin.settings. */
 @Controller("integrations/erp")
 export class ErpSyncController {
   constructor(private readonly svc: ErpSyncService) {}

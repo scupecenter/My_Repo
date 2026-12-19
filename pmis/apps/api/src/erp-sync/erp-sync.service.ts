@@ -14,11 +14,11 @@ const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 /**
- * FT-34 (contract 0.15.12312): the ERP item-master mirror, off by default. Direct activation only:
+ * FT-34 (contract 0.15.12316): the ERP item-master mirror, off by default. Direct activation only:
  * a System Admin enters the base URL and secret in Settings > External integrations (kind `erp`,
  * secret sealed, never returned), tests the connection and enables it; the interval and the
  * per-run cap ride in the same config. No environment variable and no restart. One-way inbound:
- * the job reads the item master and mirrors it in erp_items (migration 12312). The doors need
+ * the job reads the item master and mirrors it in erp_items (migration 12316). The doors need
  * admin.settings; the job_runs row `erp_sync` is the run record. The connection is pinned to the
  * validated public addresses (resolveWebhookUrl + requestPinnedHttpsBody), https only, redirects
  * never followed; a failure leaves the old mirror in place.

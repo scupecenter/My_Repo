@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The ERP sync status
-         * @description 0.15.12312. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
          */
         get: operations["getErpSyncStatus"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * The synced ERP items
-         * @description 0.15.12312. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
          */
         get: operations["getErpSyncItems"];
         put?: never;
@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Test the configured ERP connection (one read, nothing stored)
-         * @description 0.15.12312. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
          */
         post: operations["testErpSync"];
         delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Run the ERP sync now (reason, audited)
-         * @description 0.15.12312. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
+         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
          *     every admin write.
          */
         post: operations["runErpSync"];

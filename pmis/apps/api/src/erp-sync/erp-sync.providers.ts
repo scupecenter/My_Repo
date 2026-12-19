@@ -1,4 +1,4 @@
-/** FT-34 (0.15.12312): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
+/** FT-34 (0.15.12316): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
 
 export interface ErpItem {
   item_code: string;
