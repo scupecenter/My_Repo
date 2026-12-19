@@ -80,12 +80,30 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 - Incident investigation save, CAPA save and close check the region of the incident record: a System Admin, or an admin whose incidents (or settings) edit right covers that region.
 - A CAPA action of a closed investigation cannot be added or changed. No new table, no new permission key, no new grant.
 
+## B6 hook into the live approval path (migration 9124)
+The quorum is read by the real approval engine, not only by the stand-alone
+doors. While `advanced_ops.approval_quorum.enabled` is true, `wf_quorum_policy`
+picks the active policy of area `workflow_task` that matches the task: its
+task code (empty = every task) and, when the policy has a value band, the
+number in `task_instances.values` under `value_field` (a task without that
+number does not match a banded policy). The most specific policy wins.
+- Approve (`wf_complete_hw`): each eligible voter's approve is stored in
+  `approval_quorum_votes` (subject `workflow_task`, round = `level_round`);
+  the level passes at `quorum_n` approvals, then the usual completion runs
+  (step-up on the final level, successors unlock). Before that the call
+  records the step and answers `votes_missing`.
+- Reject (`wf_reject`): reject votes are stored the same way; the task returns
+  as today when `reject_n` people reject.
+- Someone outside `eligible_user_ids` (other than a System Admin) gets
+  `not_eligible_holder`; a second vote of the same person on a round is
+  refused; the reason rule of the area (`require_reason`) applies to the note.
+- No match, or the area off: nothing changes (two levels, `all_members`).
+- Settings page: the policy list and editor sit under the area switch;
+  `GET /settings/advanced-ops` returns `policies`. No new table, permission key
+  or grant. Votes are deleted with the task on reset, policies are kept.
 ## Closed investigation freeze (migration 9344)
-
 - `incident_investigation_save` refuses an investigation that is already closed, and a trigger on `incident_investigations` refuses any change to a closed row. No new table, no new permission key, no new grant.
-
 ## Review hardening (migration 9420)
-
 - `incident_capa_save` reads the investigation row `FOR UPDATE`, so a close that commits during a CAPA save cannot leave a CAPA on a closed investigation.
 - `document_review_stamp` needs the `sites.documents` edit right on the file's slot region, in addition to the view right. A view-only user cannot stamp. System Admin and global editors are unchanged.
 - `vendor_sla_assess` accepts client measured values only for the metrics of the party's active rules (the declared set), each a number from 0 to 1000000. An unknown metric, a non-object, a non-number or an out-of-range value is refused. `late_tasks` is still counted on the server and a sent value is ignored.

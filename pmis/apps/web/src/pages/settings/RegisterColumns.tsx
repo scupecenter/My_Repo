@@ -1,5 +1,8 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
+import { ShowIfEditor } from '@/components/ShowIfEditor';
+import { useRoles } from '@/api/sites';
+import { showIfSummary, type ShowIfRule } from '@/lib/showIf';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,15 +17,13 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
+import { LinkDerivePanel } from './LinkDerivePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 import { LoadingSkeleton } from '@/components/States';
-import { ShowIfEditor } from '@/components/ShowIfEditor';
-import { useRoles } from '@/api/sites';
-import { showIfSummary, type ShowIfRule } from '@/lib/showIf';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -91,6 +92,7 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
+      <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
@@ -132,6 +134,9 @@ function RegisterColumnsOf() {
   const [sval, setSval] = useState<ShowIfRule>({});
   const setDupWarn = useSetColumnWarnDuplicates(key);
   const [dval, setDval] = useState<unknown>('');
+  const setShowIf = useSetColumnShowIf(key);
+  const roleList = useRoles().data ?? [];
+  const [sval, setSval] = useState<ShowIfRule>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState({ en: '', ar: '' });
@@ -321,12 +326,6 @@ function RegisterColumnsOf() {
         })()}
       </FormDialog>
 
-      <FormDialog inline open={dlg?.k === 'prefill'} onClose={close} testid="column-prefill" title={dlg?.k === 'prefill' ? t('regcols.prefill_title', { code: dlg.c.code }) : ''} error={err} busy={setPrefill.isPending}
-        submitLabel={dlg?.k === 'prefill' && (dlg.c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_turn_off') : t('regcols.prefill_turn_on')}
-        onSubmit={(reason) => dlg?.k === 'prefill' && void run(() => setPrefill.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !(dlg.c as { prefill_from_last?: boolean }).prefill_from_last, reason }), t('regcols.saved'))}>
-        <p className="text-sm text-mute" data-testid="column-prefill-note">{t('regcols.prefill_note')}</p>
-      </FormDialog>
-
       <FormDialog inline open={dlg?.k === 'showif'} onClose={close} testid="column-showif" title={dlg?.k === 'showif' ? t('showIf.title', { code: dlg.c.code }) : ''} error={err} busy={setShowIf.isPending}
         onSubmit={(reason) => dlg?.k === 'showif' && void run(() => setShowIf.mutateAsync({ code: dlg.c.code, version: dlg.c.version, rule: Object.keys(sval).length ? sval : null, reason }), t('regcols.saved'))}>
         {dlg?.k === 'showif' && (
@@ -335,6 +334,12 @@ function RegisterColumnsOf() {
             <button type="button" className="btn btn-ghost text-sm" data-testid="column-showif-clear" onClick={() => setSval({})}>{t('showIf.clear')}</button>
           </div>
         )}
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'prefill'} onClose={close} testid="column-prefill" title={dlg?.k === 'prefill' ? t('regcols.prefill_title', { code: dlg.c.code }) : ''} error={err} busy={setPrefill.isPending}
+        submitLabel={dlg?.k === 'prefill' && (dlg.c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_turn_off') : t('regcols.prefill_turn_on')}
+        onSubmit={(reason) => dlg?.k === 'prefill' && void run(() => setPrefill.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !(dlg.c as { prefill_from_last?: boolean }).prefill_from_last, reason }), t('regcols.saved'))}>
+        <p className="text-sm text-mute" data-testid="column-prefill-note">{t('regcols.prefill_note')}</p>
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'dupwarn'} onClose={close} testid="column-dupwarn" title={dlg?.k === 'dupwarn' ? t('regcols.warn_duplicates_title', { code: dlg.c.code }) : ''} error={err} busy={setDupWarn.isPending}
