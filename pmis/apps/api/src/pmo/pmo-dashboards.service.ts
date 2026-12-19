@@ -3,8 +3,6 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { mapDbError } from '../common/db-errors';
-import { ProblemException } from '../common/problem';
 import { DbCallService } from '../db/db-call.service';
 import type { AuthContext } from '../auth/auth.types';
 
