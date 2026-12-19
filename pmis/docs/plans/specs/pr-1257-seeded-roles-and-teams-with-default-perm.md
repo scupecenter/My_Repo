@@ -36,6 +36,7 @@ No separate spec document covers this slice; this note is its spec.
 - leaves the existing roles and their profiles as they were, and the new ones are not platform-locked except FIN_ADVISOR (`apps/api/test/seed-role-presets.test.ts`)
 - Financial Advisor is a PMO position: PMO dashboard, central money modules, least-privilege defaults (`apps/api/test/seed-role-presets.test.ts`)
 - PMO ownership and exclusive disbursement guard: non-advisor refused, active holder passes, expired assignment and suspended holder refused (`apps/api/test/seed-role-presets.test.ts`)
+- two projects: region-scoped advisor passes project A and is refused for project B; money module required (`apps/api/test/seed-role-presets.test.ts`)
 - seeds the five teams as empty groups with no admin flag, and adds no assignment (`apps/api/test/seed-role-presets.test.ts`)
 
 ## Files
@@ -48,3 +49,4 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-11-30-seeded-role-presets.md`
 - `docs/spec/seeded-roles.md`
+
