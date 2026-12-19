@@ -79,7 +79,8 @@ export interface SteeringSubmission {
   ack_deadline?: string | null; escalated_level?: number;
   settings_snapshot?: Record<string, unknown>; settings_sources?: Record<string, { layer: string }>;
   connect_bridge?: SteeringConnectBridge;
-  tally?: { represented: number; needed: number; seats_total: number; quorum_met: boolean; no_response: number };
+  tally?: { represented: number; needed: number; seats_total: number; quorum_met: boolean; no_response: number;
+    veto?: number; veto_active?: boolean; veto_overridden?: boolean };
   effects?: SteeringEffect[]; notifications?: SteeringNotice[];
   responses: Array<{ actor_id: string; kind: string; note: string; gate_ref: string | null; created_at: string }>;
   acknowledgements: Array<{ user_id: string; level: string; decision_id: string | null; created_at: string }>;

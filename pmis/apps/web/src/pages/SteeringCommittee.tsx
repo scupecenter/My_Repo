@@ -194,9 +194,9 @@ export function SteeringCommittee() {
           ? (deleg.kinds_always_committee as string[]) : [];
         const toggleDelegKind = (kind: string, on: boolean) => setDeleg('kinds_always_committee',
           on ? [...delegKinds, kind] : delegKinds.filter((k) => k !== kind));
-        const boolField = (k: string, en: string, arText: string) => (
+        const boolField = (k: string, en: string, arText: string, def = false) => (
           <label key={k} className="flex items-center gap-1 text-xs">
-            <input type="checkbox" checked={Boolean(cfgd[k])} data-testid={`steering-cfg-${k}`}
+            <input type="checkbox" checked={Boolean(cfgd[k] ?? def)} data-testid={`steering-cfg-${k}`}
               onChange={(e) => setCfg(k, e.target.checked)} />{L(en, arText)}
           </label>);
         const numField = (k: string, en: string, arText: string) => (
@@ -302,6 +302,26 @@ export function SteeringCommittee() {
                 {boolField('require_coi_declaration', 'COI declaration required', 'إفصاح التعارض إلزامي')}
                 {boolField('allow_delegation', 'Delegation allowed', 'التفويض مسموح')}
                 {boolField('allow_alternate', 'Alternate allowed', 'البديل مسموح')}
+                {boolField('veto_enabled', 'Veto enabled', 'النقض مفعّل', true)}
+                {boolField('veto_delegable', 'Veto delegable', 'النقض قابل للتفويض')}
+                {boolField('veto_requires_note', 'Veto requires note', 'النقض يلزم تعليلًا', true)}
+                <label className="text-xs">{L('Veto override % (empty = never)', 'تجاوز النقض % (فارغ = أبدًا)')}
+                  <input type="number" min={51} max={100} className="input ms-1 w-20" data-testid="steering-cfg-veto_override_pct"
+                    value={cfgd.veto_override_pct == null ? '' : Number(cfgd.veto_override_pct)}
+                    onChange={(e) => setCfg('veto_override_pct', e.target.value === '' ? null : Number(e.target.value))} />
+                </label>
+                <span className="flex flex-wrap items-center gap-2 text-xs" data-testid="steering-cfg-veto_roles">
+                  {L('Veto roles', 'أدوار النقض')}:
+                  {['chair', 'vice_chair', 'member', 'sponsor', 'pmo_secretary'].map((r) => {
+                    const roles = Array.isArray(cfgd.veto_roles) ? (cfgd.veto_roles as string[]) : ['chair'];
+                    return (
+                      <label key={r} className="flex items-center gap-1">
+                        <input type="checkbox" checked={roles.includes(r)} data-testid={`steering-cfg-veto-role-${r}`}
+                          onChange={(e) => setCfg('veto_roles', e.target.checked
+                            ? [...roles, r] : roles.filter((x) => x !== r))} />{r}
+                      </label>);
+                  })}
+                </span>
                 {numField('voting_deadline_days', 'Voting deadline days', 'أيام مهلة التصويت')}
                 {numField('decision_due_days', 'Decision due days', 'أيام استحقاق القرار')}
                 {numField('condition_due_days', 'Condition due days', 'أيام استحقاق الشرط')}
@@ -704,10 +724,10 @@ export function SteeringCommittee() {
           {sel.stage === 'committee' && (
             <>
               <div className="flex flex-wrap gap-2" data-testid="steering-vote">
-                {(['approve', 'reject', 'advice', 'abstain', 'recuse'] as const).map((c) => (
+                {(['approve', 'reject', 'veto', 'advice', 'abstain', 'recuse'] as const).map((c) => (
                   <button key={c} type="button" className="btn" data-testid={`steering-vote-${c}`}
-                    onClick={() => needReason() && void run(ops.vote.mutateAsync({ id: sel.id, body: { reason, choice: c, coi_declared: coi, note: '' } }), L('Vote cast.', 'سُجل التصويت.'))}>
-                    {c}
+                    onClick={() => needReason() && void run(ops.vote.mutateAsync({ id: sel.id, body: { reason, choice: c, coi_declared: coi, note: c === 'veto' ? rationale : '' } }), L('Vote cast.', 'سُجل التصويت.'))}>
+                    {c === 'veto' ? L('veto', 'نقض') : c}
                   </button>))}
               </div>
               <label className="block text-sm">{L('Decision rationale', 'حيثيات القرار')}

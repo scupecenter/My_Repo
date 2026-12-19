@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionEscalation, completenessDeficiencies, decisionErrors, delegationCalc, loosenedKeys,
   nextStage, resolveSteeringSettings, supportedOutcome, tallyVotes, verifyEventChain,
-  type Member,
+  voteEligibility, type Member,
 } from "../src/steering-committee/steering-committee.rules";
 
 /**
@@ -77,6 +77,46 @@ describe("steering rules negatives (item 11)", () => {
       .toContain("amount_over_pmo_limit");
     expect(delegationCalc(withLimit, { kind: "gate_pmbok", amount: 1 }).reasons)
       .toContain("kind_always_committee");
+  });
+
+  it("veto: chair veto blocks approval and conditional approval, supports rejection", () => {
+    const votes = [
+      { seat_user_id: "chair", voter_id: "chair", choice: "veto" as const },
+      { seat_user_id: "m1", voter_id: "m1", choice: "approve" as const },
+      { seat_user_id: "m2", voter_id: "m2", choice: "approve" as const },
+      { seat_user_id: "m3", voter_id: "m3", choice: "approve" as const },
+    ];
+    const t = tallyVotes(members, votes, cfg, today);
+    expect(t).toMatchObject({ veto: 1, veto_active: true, veto_overridden: false, quorum_met: true });
+    expect(supportedOutcome(t, cfg)).toBe("rejected");
+    expect(decisionErrors("approved", t, [], cfg)).toContain("veto_blocks_approval");
+    expect(decisionErrors("approved_with_conditions", t, [{ title: "fix" }], cfg)).toContain("veto_blocks_approval");
+    expect(decisionErrors("rejected", t, [], cfg)).toEqual([]);
+    // Eligibility: chair personally with a note; member role and note-less veto refused.
+    expect(voteEligibility(members, "chair", cfg, today, true, { choice: "veto", note: "risk" }).ok).toBe(true);
+    expect(voteEligibility(members, "chair", cfg, today, true, { choice: "veto", note: "" }))
+      .toMatchObject({ ok: false, error: "veto_note_required" });
+    expect(voteEligibility(members, "m1", cfg, today, true, { choice: "veto", note: "risk" }))
+      .toMatchObject({ ok: false, error: "veto_role_not_allowed" });
+    const disabled = resolveSteeringSettings([{ veto_enabled: false }]);
+    expect(voteEligibility(members, "chair", disabled, today, true, { choice: "veto", note: "risk" }))
+      .toMatchObject({ ok: false, error: "veto_disabled" });
+    // Delegate cannot veto unless settings allow it.
+    const delegated = members.map((m) => m.user_id === "chair"
+      ? { ...m, delegate_user_id: "del-chair", delegate_from: "2026-12-01", delegate_to: "2026-12-31" } : m);
+    expect(voteEligibility(delegated, "del-chair", cfg, today, true, { choice: "veto", note: "risk" }))
+      .toMatchObject({ ok: false, error: "veto_not_delegable" });
+    const delegable = resolveSteeringSettings([{ veto_delegable: true }]);
+    expect(voteEligibility(delegated, "del-chair", delegable, today, true, { choice: "veto", note: "risk" }).ok).toBe(true);
+    // Override only at the configured weighted approval share; loosening is named.
+    const override = resolveSteeringSettings([{ veto_override_pct: 75 }]);
+    const t2 = tallyVotes(members, votes, override, today);
+    expect(t2).toMatchObject({ veto_active: false, veto_overridden: true });
+    expect(supportedOutcome(t2, override)).toBe("approved");
+    expect(loosenedKeys(cfg, { veto_enabled: false })).toContain("veto_enabled");
+    expect(loosenedKeys(cfg, { veto_override_pct: 75 })).toContain("veto_override_pct");
+    expect(loosenedKeys(cfg, { veto_roles: [] })).toContain("veto_roles");
+    expect(loosenedKeys(cfg, { veto_roles: ["chair", "sponsor"] })).toEqual([]);
   });
 
   it("completeness, stage return, escalation boundaries and empty chain", () => {

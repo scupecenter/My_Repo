@@ -15,7 +15,7 @@ export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "
 type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 export const EVIDENCE_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate", "document", "other"] as const;
 type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
-export const VOTE_CHOICES = ["approve", "reject", "advice", "abstain", "recuse"] as const;
+export const VOTE_CHOICES = ["approve", "reject", "veto", "advice", "abstain", "recuse"] as const;
 export type VoteChoice = (typeof VOTE_CHOICES)[number];
 export const DECISION_OUTCOMES = ["approved", "approved_with_conditions", "rejected", "returned", "advice", "deferred"] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
@@ -42,6 +42,16 @@ export interface SteeringSettings {
   require_coi_declaration: boolean;
   allow_delegation: boolean;
   allow_alternate: boolean;
+  /** Veto (act25): a settings-driven blocking vote. Only seats whose role is
+   *  in veto_roles may cast it, personally unless veto_delegable; an active
+   *  veto blocks approved/approved_with_conditions and supports rejected.
+   *  veto_override_pct null = never overridden; otherwise a weighted
+   *  approval share at or above it overrides the veto. */
+  veto_enabled: boolean;
+  veto_roles: MemberRole[];
+  veto_delegable: boolean;
+  veto_requires_note: boolean;
+  veto_override_pct: number | null;
   decision_due_days: number;
   voting_deadline_days: number;
   ack_deadline_days: number;
@@ -127,6 +137,8 @@ const DEFAULT_STEERING_SETTINGS: SteeringSettings = {
   sponsor_votes: false, secretary_votes: false,
   require_pmo_review: true, require_sponsor_review: false,
   require_coi_declaration: true, allow_delegation: true, allow_alternate: true,
+  veto_enabled: true, veto_roles: ["chair"], veto_delegable: false,
+  veto_requires_note: true, veto_override_pct: null,
   decision_due_days: 14, voting_deadline_days: 7, ack_deadline_days: 3,
   condition_due_days: 30, reminder_days_before: 3,
   escalate_after_days: 3, membership_warn_days: 30,
@@ -164,6 +176,7 @@ export function resolveSteeringSettings(scopes: Array<Partial<SteeringSettings> 
   out.quorum_pct = Math.min(100, Math.max(1, out.quorum_pct));
   out.quorum_min = Math.max(1, Math.floor(out.quorum_min));
   out.chair_weight = Math.max(1, out.chair_weight);
+  if (out.veto_override_pct != null) out.veto_override_pct = Math.min(100, Math.max(51, out.veto_override_pct));
   return out;
 }
 export interface SettingsSource { layer: SettingsLayer; row_id?: string; is_exception?: boolean; expires_at?: string | null }
@@ -185,12 +198,13 @@ export function resolveSteeringSettingsWithSources(
   }
   values.quorum_pct = Math.min(100, Math.max(1, values.quorum_pct));
   values.quorum_min = Math.max(1, Math.floor(values.quorum_min));
+  if (values.veto_override_pct != null) values.veto_override_pct = Math.min(100, Math.max(51, values.veto_override_pct));
   return { values, sources };
 }
 const HIGHER_TIGHTER = ["quorum_pct", "quorum_min", "assurance_level", "assurance_floor", "chair_weight", "nonbinding_min_represented"] as const;
 const LOWER_TIGHTER = ["decision_due_days", "voting_deadline_days", "ack_deadline_days", "condition_due_days", "escalate_after_days", "membership_warn_days", "max_voting_rounds"] as const;
-const TRUE_TIGHTER = ["require_chair_for_quorum", "require_pmo_review", "require_sponsor_review", "require_coi_declaration", "sign_decision", "sign_minutes", "prevent_self_approval", "coi_structural_block", "nonbinding_requires_quorum", "baseline_effect_required", "require_evidence_acceptance"] as const;
-const FALSE_TIGHTER = ["allow_delegation", "allow_alternate", "sponsor_votes", "secretary_votes"] as const;
+const TRUE_TIGHTER = ["require_chair_for_quorum", "require_pmo_review", "require_sponsor_review", "require_coi_declaration", "sign_decision", "sign_minutes", "prevent_self_approval", "coi_structural_block", "nonbinding_requires_quorum", "baseline_effect_required", "require_evidence_acceptance", "veto_enabled", "veto_requires_note"] as const;
+const FALSE_TIGHTER = ["allow_delegation", "allow_alternate", "sponsor_votes", "secretary_votes", "veto_delegable"] as const;
 /** Keys a lower scope tries to loosen against its parent; loosening needs a
  *  time-boxed exception with a second approver (enforced in the SQL door). */
 export function loosenedKeys(parent: SteeringSettings, next: Partial<SteeringSettings>): string[] {
@@ -203,6 +217,12 @@ export function loosenedKeys(parent: SteeringSettings, next: Partial<SteeringSet
     && next.delegation.pmo_max_amount > parent.delegation.pmo_max_amount) out.push("delegation.pmo_max_amount");
   if (next.delegation?.pmo_max_schedule_days != null && parent.delegation.pmo_max_schedule_days != null
     && next.delegation.pmo_max_schedule_days > parent.delegation.pmo_max_schedule_days) out.push("delegation.pmo_max_schedule_days");
+  // Veto loosening: adding an override, lowering it, or dropping a veto role.
+  if (next.veto_override_pct !== undefined
+    && ((parent.veto_override_pct == null && next.veto_override_pct != null)
+      || (parent.veto_override_pct != null && next.veto_override_pct != null
+        && next.veto_override_pct < parent.veto_override_pct))) out.push("veto_override_pct");
+  if (next.veto_roles !== undefined && parent.veto_roles.some((r) => !next.veto_roles!.includes(r))) out.push("veto_roles");
   return out;
 }
 
@@ -259,7 +279,7 @@ function roleVotes(role: MemberRole, cfg: SteeringSettings): boolean {
 export interface VoteEligibility { ok: boolean; seat_user_id: string | null; via: "self" | "alternate" | "delegate" | null; error: string | null }
 export function voteEligibility(
   members: Member[], voterId: string, cfg: SteeringSettings, today: string, coiDeclared: boolean,
-  subject?: { presenter_id?: string; amount?: number | null; kind?: string; choice?: VoteChoice; deadline?: string | null; now?: string },
+  subject?: { presenter_id?: string; amount?: number | null; kind?: string; choice?: VoteChoice; deadline?: string | null; now?: string; note?: string },
 ): VoteEligibility {
   if (subject?.deadline && subject.now && subject.now > subject.deadline) {
     return { ok: false, seat_user_id: null, via: null, error: "voting_deadline_passed" };
@@ -268,17 +288,25 @@ export function voteEligibility(
     && subject.choice && subject.choice !== "recuse" && subject.choice !== "abstain") {
     return { ok: false, seat_user_id: null, via: null, error: "structural_conflict_presenter_cannot_vote" };
   }
+  const isVeto = subject?.choice === "veto";
+  if (isVeto && !cfg.veto_enabled) return { ok: false, seat_user_id: null, via: null, error: "veto_disabled" };
+  if (isVeto && cfg.veto_requires_note && !(subject?.note ?? "").trim()) {
+    return { ok: false, seat_user_id: null, via: null, error: "veto_note_required" };
+  }
   const own = members.find((m) => m.user_id === voterId);
-  if (own && roleVotes(own.role, cfg)) {
+  if (own && (roleVotes(own.role, cfg) || (isVeto && cfg.veto_roles.includes(own.role)))) {
     if (!membershipActive(own, today)) return { ok: false, seat_user_id: null, via: null, error: membershipExpired(own, today) ? "membership_expired" : "membership_inactive" };
+    if (isVeto && !cfg.veto_roles.includes(own.role)) return { ok: false, seat_user_id: null, via: null, error: "veto_role_not_allowed" };
     if (cfg.require_coi_declaration && !coiDeclared && !own.coi_declared_at && subject?.choice !== "recuse") {
       return { ok: false, seat_user_id: null, via: null, error: "coi_declaration_required" };
     }
     return { ok: true, seat_user_id: own.user_id, via: "self", error: null };
   }
   for (const m of members) {
-    if (!roleVotes(m.role, cfg) || !membershipActive(m, today)) continue;
+    if (!(roleVotes(m.role, cfg) || (isVeto && cfg.veto_roles.includes(m.role))) || !membershipActive(m, today)) continue;
     if (cfg.allow_alternate && m.alternate_user_id === voterId) {
+      if (isVeto && !cfg.veto_delegable) return { ok: false, seat_user_id: null, via: null, error: "veto_not_delegable" };
+      if (isVeto && !cfg.veto_roles.includes(m.role)) return { ok: false, seat_user_id: null, via: null, error: "veto_role_not_allowed" };
       if (m.alternate_max_amount != null && subject?.amount != null && subject.amount > m.alternate_max_amount) {
         return { ok: false, seat_user_id: null, via: null, error: "alternate_over_value_cap" };
       }
@@ -287,6 +315,8 @@ export function voteEligibility(
     if (cfg.allow_delegation && m.delegate_user_id === voterId && !m.delegation_revoked_at
       && m.delegate_from && m.delegate_to
       && day(m.delegate_from) <= day(today) && day(m.delegate_to) >= day(today)) {
+      if (isVeto && !cfg.veto_delegable) return { ok: false, seat_user_id: null, via: null, error: "veto_not_delegable" };
+      if (isVeto && !cfg.veto_roles.includes(m.role)) return { ok: false, seat_user_id: null, via: null, error: "veto_role_not_allowed" };
       if (m.delegate_max_amount != null && subject?.amount != null && subject.amount > m.delegate_max_amount) {
         return { ok: false, seat_user_id: null, via: null, error: "delegate_over_value_cap" };
       }
@@ -302,13 +332,15 @@ export function voteEligibility(
 
 export interface CastVote { seat_user_id: string; voter_id: string; choice: VoteChoice }
 export interface Tally {
-  seats_total: number; represented: number; approve: number; reject: number; advice: number;
+  seats_total: number; represented: number; approve: number; reject: number; veto: number;
+  veto_active: boolean; veto_overridden: boolean; advice: number;
   abstain: number; recused: number; no_response: number; quorum_needed: number;
   quorum_met: boolean; chair_represented: boolean; chair_choice: VoteChoice | null;
   weighted_approve: number; weighted_reject: number;
 }
 export function tallyVotes(members: Member[], votes: CastVote[], cfg: SteeringSettings, today: string): Tally {
-  const seats = members.filter((m) => roleVotes(m.role, cfg) && membershipActive(m, today));
+  const seats = members.filter((m) => (roleVotes(m.role, cfg)
+    || (cfg.veto_enabled && cfg.veto_roles.includes(m.role))) && membershipActive(m, today));
   const seatIds = new Set(seats.map((m) => m.user_id));
   const chair = seats.find((m) => m.role === "chair");
   const bySeat = new Map<string, CastVote>();
@@ -321,9 +353,14 @@ export function tallyVotes(members: Member[], votes: CastVote[], cfg: SteeringSe
   const weight = (v: CastVote) => (chair && v.seat_user_id === chair.user_id ? Math.max(1, cfg.chair_weight) : 1);
   const weighted = (c: VoteChoice) => [...bySeat.values()].filter((v) => v.choice === c)
     .reduce((sum, v) => sum + weight(v), 0);
+  const veto = count("veto");
+  const weighted_veto = weighted("veto");
+  const veto_overridden = veto > 0 && cfg.veto_override_pct != null && weighted("approve") > 0
+    && weighted("approve") * 100 >= cfg.veto_override_pct * (weighted("approve") + weighted("reject") + weighted_veto);
   return {
     seats_total: seats.length, represented,
-    approve: count("approve"), reject: count("reject"), advice: count("advice"),
+    approve: count("approve"), reject: count("reject"), veto,
+    veto_active: veto > 0 && !veto_overridden, veto_overridden, advice: count("advice"),
     abstain: count("abstain"), recused: count("recuse"),
     no_response: Math.max(seats.length - represented - count("recuse"), 0),
     quorum_needed, chair_represented, chair_choice: chairVote?.choice ?? null,
@@ -335,6 +372,7 @@ export function tallyVotes(members: Member[], votes: CastVote[], cfg: SteeringSe
  *  tie-break is configured. No response is neither approval nor abstention. */
 export function supportedOutcome(t: Tally, cfg: SteeringSettings = DEFAULT_STEERING_SETTINGS): DecisionOutcome | null {
   if (!t.quorum_met) return null;
+  if (t.veto_active) return "rejected";
   if (t.weighted_approve > t.weighted_reject && t.approve > 0) return "approved";
   if (t.weighted_reject > t.weighted_approve && t.reject > 0) return "rejected";
   if (t.weighted_approve === t.weighted_reject && cfg.tie_break === "chair") {
@@ -354,6 +392,9 @@ export function decisionErrors(
   if (!binding && cfg.nonbinding_requires_quorum && !t.quorum_met) errors.push("quorum_not_met");
   if (!binding && t.represented < cfg.nonbinding_min_represented) errors.push("nonbinding_min_represented_not_met");
   const supported = supportedOutcome(t, cfg);
+  if ((outcome === "approved" || outcome === "approved_with_conditions") && t.veto_active) {
+    errors.push("veto_blocks_approval");
+  }
   if (outcome === "approved" || outcome === "approved_with_conditions") {
     if (supported !== "approved") errors.push("votes_do_not_support_approval");
   } else if (outcome === "rejected") {

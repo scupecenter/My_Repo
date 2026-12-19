@@ -377,9 +377,21 @@ export const pmoHandlers = [
   http.post(`${B}/steering-committee/submissions/:id/vote`, steeringDoor((s, b) => {
     (s.votes as SteeringRow[]).push({ seat_user_id: "", voter_id: "", via: "seat",
       choice: b.choice, coi_declared: b.coi_declared ?? false, note: b.note ?? "" });
+    const votes = s.votes as SteeringRow[];
+    const veto = votes.filter((v) => v.choice === "veto").length;
+    const overridePct = steeringSettings.veto_override_pct as number | null | undefined;
+    const approve = votes.filter((v) => v.choice === "approve").length;
+    const reject = votes.filter((v) => v.choice === "reject").length;
+    const vetoOverridden = veto > 0 && overridePct != null && approve > 0
+      && approve * 100 >= overridePct * (approve + reject + veto);
+    s.tally = { represented: votes.filter((v) => v.choice !== "recuse").length,
+      needed: 1, seats_total: votes.length, quorum_met: true, no_response: 0,
+      veto, veto_active: veto > 0 && !vetoOverridden, veto_overridden: vetoOverridden };
     steeringEvent(s, "vote_cast", { choice: b.choice });
   })),
   http.post(`${B}/steering-committee/submissions/:id/decide`, steeringDoor((s, b) => {
+    const tally = s.tally as SteeringRow | undefined;
+    if ((b.outcome === "approved" || b.outcome === "approved_with_conditions") && tally?.veto_active) return;
     const actions = ((b.actions as SteeringRow[] | undefined) ?? []).map((a, i) => ({
       id: `30000000-0000-4000-8000-${String(i + 201).padStart(12, "0")}`, kind: "condition",
       due_at: steeringNow(), status: "open", escalation_level: 0, evidence_note: null,

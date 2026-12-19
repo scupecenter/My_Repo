@@ -145947,7 +145947,7 @@ export interface operations {
                 "application/json": {
                     reason: string;
                     /** @enum {string} */
-                    choice: "approve" | "reject" | "advice" | "abstain" | "recuse";
+                    choice: "approve" | "reject" | "veto" | "advice" | "abstain" | "recuse";
                     coi_declared?: boolean;
                     note?: string;
                 };

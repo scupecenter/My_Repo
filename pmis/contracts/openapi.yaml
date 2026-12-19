@@ -60118,7 +60118,7 @@ paths:
               type: object
               additionalProperties: false
               required: [reason, choice]
-              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, choice: {type: string, enum: [approve, reject, advice, abstain, recuse]}, coi_declared: {type: boolean}, note: {type: string}}
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, choice: {type: string, enum: [approve, reject, veto, advice, abstain, recuse]}, coi_declared: {type: boolean}, note: {type: string}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

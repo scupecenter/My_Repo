@@ -39,6 +39,17 @@ requires conditions. The chair records and signs the decision and the
 minutes; both fingerprints include the evidence-pack fingerprint and the
 votes snapshot.
 
+Veto (settings-driven, activation only): `veto_enabled`, `veto_roles`
+(default chair only), `veto_delegable` (default false — the seat holder
+vetoes personally), `veto_requires_note` (default true) and
+`veto_override_pct` (default null = never overridden; otherwise a
+weighted approval share at or above it overrides). A cast veto counts
+toward quorum, blocks `approved` and `approved_with_conditions`
+(`veto_blocks_approval` in the rules and the SQL decide door) and
+supports `rejected`; a veto-only seat (for example a sponsor added to
+`veto_roles`) may veto without gaining an ordinary vote. Loosening any
+veto setting at a lower scope needs the time-boxed exception path.
+
 ## Conditions, tasks, escalation, closure
 Conditions/tasks/directions are generated from the decision with owner and
 due date, notified centrally, reminded before due, marked overdue, then

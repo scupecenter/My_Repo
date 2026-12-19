@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS steering_votes (
   seat_user_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
   voter_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
   via text NOT NULL DEFAULT 'self' CHECK (via IN ('self','alternate','delegate')),
-  choice text NOT NULL CHECK (choice IN ('approve','reject','advice','abstain','recuse')),
+  choice text NOT NULL CHECK (choice IN ('approve','reject','veto','advice','abstain','recuse')),
   coi_declared boolean NOT NULL DEFAULT false,
   note text NOT NULL DEFAULT '' CHECK (char_length(note) <= 2000),
   voting_round integer NOT NULL DEFAULT 1,
@@ -210,6 +210,10 @@ CREATE TABLE IF NOT EXISTS steering_votes (
   UNIQUE (submission_id, seat_user_id)
 );
 ALTER TABLE steering_votes ADD COLUMN IF NOT EXISTS voting_round integer NOT NULL DEFAULT 1;
+-- Veto (act25): widen the vote choice on databases created before the veto.
+ALTER TABLE steering_votes DROP CONSTRAINT IF EXISTS steering_votes_choice_check;
+ALTER TABLE steering_votes ADD CONSTRAINT steering_votes_choice_check
+  CHECK (choice IN ('approve','reject','veto','advice','abstain','recuse'));
 CREATE TABLE IF NOT EXISTS steering_decisions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
@@ -622,8 +626,9 @@ END $$;
 CREATE OR REPLACE FUNCTION steering_tally(p_submission uuid, p_cfg jsonb) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE s public.steering_submissions%ROWTYPE; seats int; represented int; needed int;
-  n_app int; n_rej int; n_adv int; n_abs int; n_rec int; chair_rep boolean;
-  w_app numeric; w_rej numeric; chair_choice text; supported text;
+  n_app int; n_rej int; n_veto int; n_adv int; n_abs int; n_rec int; chair_rep boolean;
+  w_app numeric; w_rej numeric; w_veto numeric; chair_choice text; supported text;
+  veto_overridden boolean; veto_active boolean;
   weight numeric := greatest(coalesce((p_cfg ->> 'chair_weight')::numeric, 1), 1);
 BEGIN
   SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission;
@@ -632,9 +637,12 @@ BEGIN
      AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
      AND (m.role IN ('chair','vice_chair','member')
        OR (m.role = 'sponsor' AND coalesce((p_cfg ->> 'sponsor_votes')::boolean, false))
-       OR (m.role = 'pmo_secretary' AND coalesce((p_cfg ->> 'secretary_votes')::boolean, false)));
+       OR (m.role = 'pmo_secretary' AND coalesce((p_cfg ->> 'secretary_votes')::boolean, false))
+       OR (coalesce((p_cfg ->> 'veto_enabled')::boolean, true)
+           AND coalesce(p_cfg -> 'veto_roles', '["chair"]'::jsonb) @> to_jsonb(m.role)));
   SELECT count(*) FILTER (WHERE v.choice <> 'recuse'),
          count(*) FILTER (WHERE v.choice = 'approve'), count(*) FILTER (WHERE v.choice = 'reject'),
+         count(*) FILTER (WHERE v.choice = 'veto'),
          count(*) FILTER (WHERE v.choice = 'advice'), count(*) FILTER (WHERE v.choice = 'abstain'),
          count(*) FILTER (WHERE v.choice = 'recuse'),
          coalesce(bool_or(v.choice <> 'recuse' AND EXISTS (SELECT 1 FROM public.steering_committee_members cm
@@ -647,15 +655,24 @@ BEGIN
            CASE WHEN EXISTS (SELECT 1 FROM public.steering_committee_members cm
              WHERE cm.committee_id = s.committee_id AND cm.user_id = v.seat_user_id AND cm.role = 'chair')
              THEN weight ELSE 1 END ELSE 0 END), 0),
+         coalesce(sum(CASE WHEN v.choice = 'veto' THEN
+           CASE WHEN EXISTS (SELECT 1 FROM public.steering_committee_members cm
+             WHERE cm.committee_id = s.committee_id AND cm.user_id = v.seat_user_id AND cm.role = 'chair')
+             THEN weight ELSE 1 END ELSE 0 END), 0),
          max(v.choice) FILTER (WHERE EXISTS (SELECT 1 FROM public.steering_committee_members cm
            WHERE cm.committee_id = s.committee_id AND cm.user_id = v.seat_user_id AND cm.role = 'chair'))
-    INTO represented, n_app, n_rej, n_adv, n_abs, n_rec, chair_rep, w_app, w_rej, chair_choice
+    INTO represented, n_app, n_rej, n_veto, n_adv, n_abs, n_rec, chair_rep, w_app, w_rej, w_veto, chair_choice
     FROM public.steering_votes v WHERE v.submission_id = p_submission;
   represented := coalesce(represented, 0); n_app := coalesce(n_app, 0); n_rej := coalesce(n_rej, 0);
+  n_veto := coalesce(n_veto, 0); w_veto := coalesce(w_veto, 0);
+  veto_overridden := n_veto > 0 AND (p_cfg ->> 'veto_override_pct') IS NOT NULL AND w_app > 0
+    AND w_app * 100 >= (p_cfg ->> 'veto_override_pct')::numeric * (w_app + w_rej + w_veto);
+  veto_active := n_veto > 0 AND NOT veto_overridden;
   needed := greatest(coalesce((p_cfg ->> 'quorum_min')::int, 2),
                      ceil(seats * coalesce((p_cfg ->> 'quorum_pct')::numeric, 50) / 100)::int);
   supported := CASE
     WHEN represented < needed OR (coalesce((p_cfg ->> 'require_chair_for_quorum')::boolean, true) AND NOT chair_rep) THEN NULL
+    WHEN veto_active THEN 'rejected'
     WHEN w_app > w_rej AND n_app > 0 THEN 'approved'
     WHEN w_rej > w_app AND n_rej > 0 THEN 'rejected'
     WHEN w_app = w_rej AND n_app > 0 AND coalesce(p_cfg ->> 'tie_break', 'none') = 'chair'
@@ -665,10 +682,12 @@ BEGIN
     WHEN coalesce(n_adv, 0) > 0 THEN 'advice'
     ELSE NULL END;
   RETURN jsonb_build_object('seats_total', seats, 'represented', represented, 'needed', needed,
-    'approve', n_app, 'reject', n_rej, 'advice', coalesce(n_adv,0), 'abstain', coalesce(n_abs,0),
+    'approve', n_app, 'reject', n_rej, 'veto', n_veto,
+    'veto_active', veto_active, 'veto_overridden', veto_overridden,
+    'advice', coalesce(n_adv,0), 'abstain', coalesce(n_abs,0),
     'recused', coalesce(n_rec,0), 'no_response', greatest(seats - represented - coalesce(n_rec,0), 0),
     'chair_represented', chair_rep, 'chair_choice', chair_choice,
-    'weighted_approve', w_app, 'weighted_reject', w_rej, 'chair_weight', weight,
+    'weighted_approve', w_app, 'weighted_reject', w_rej, 'weighted_veto', w_veto, 'chair_weight', weight,
     'quorum_met', represented >= needed AND (NOT coalesce((p_cfg ->> 'require_chair_for_quorum')::boolean, true) OR chair_rep),
     'supported_outcome', supported);
 END $$;
@@ -1061,8 +1080,8 @@ DECLARE a uuid := public.app_actor(); cfg jsonb := coalesce(p_body->'config','{}
   layer text; parent jsonb; k text; loosened text[] := '{}'; sid uuid; before_cfg jsonb;
   higher_tighter text[] := ARRAY['quorum_pct','quorum_min','assurance_level','assurance_floor','chair_weight','nonbinding_min_represented'];
   lower_tighter text[] := ARRAY['decision_due_days','voting_deadline_days','ack_deadline_days','condition_due_days','escalate_after_days','membership_warn_days','max_voting_rounds'];
-  true_tighter text[] := ARRAY['require_chair_for_quorum','require_pmo_review','require_sponsor_review','require_coi_declaration','sign_decision','sign_minutes','prevent_self_approval','coi_structural_block','nonbinding_requires_quorum','baseline_effect_required','require_evidence_acceptance'];
-  false_tighter text[] := ARRAY['allow_delegation','allow_alternate','sponsor_votes','secretary_votes'];
+  true_tighter text[] := ARRAY['require_chair_for_quorum','require_pmo_review','require_sponsor_review','require_coi_declaration','sign_decision','sign_minutes','prevent_self_approval','coi_structural_block','nonbinding_requires_quorum','baseline_effect_required','require_evidence_acceptance','veto_enabled','veto_requires_note'];
+  false_tighter text[] := ARRAY['allow_delegation','allow_alternate','sponsor_votes','secretary_votes','veto_delegable'];
 BEGIN
   IF a IS NULL OR NOT public.app_can('settings','edit') THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -1079,8 +1098,17 @@ BEGIN
   FOR k IN SELECT jsonb_object_keys(cfg) LOOP
     IF k = ANY (higher_tighter) AND (cfg->>k)::numeric < coalesce((parent->>k)::numeric, 0) THEN loosened := loosened || k; END IF;
     IF k = ANY (lower_tighter) AND (cfg->>k)::numeric > coalesce((parent->>k)::numeric, 999999) THEN loosened := loosened || k; END IF;
-    IF k = ANY (true_tighter) AND coalesce((parent->>k)::boolean, false) AND NOT coalesce((cfg->>k)::boolean, true) THEN loosened := loosened || k; END IF;
+    IF k = ANY (true_tighter) AND coalesce((parent->>k)::boolean, k IN ('veto_enabled','veto_requires_note')) AND NOT coalesce((cfg->>k)::boolean, true) THEN loosened := loosened || k; END IF;
     IF k = ANY (false_tighter) AND NOT coalesce((parent->>k)::boolean, true) AND coalesce((cfg->>k)::boolean, false) THEN loosened := loosened || k; END IF;
+    IF k = 'veto_override_pct' AND cfg->'veto_override_pct' IS NOT NULL
+       AND jsonb_typeof(cfg->'veto_override_pct') <> 'null'
+       AND ((parent->>'veto_override_pct') IS NULL
+            OR (cfg->>'veto_override_pct')::numeric < (parent->>'veto_override_pct')::numeric)
+      THEN loosened := loosened || ARRAY['veto_override_pct']; END IF;
+    IF k = 'veto_roles' AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(coalesce(parent->'veto_roles', '["chair"]'::jsonb)) pr
+         WHERE NOT (cfg->'veto_roles' @> to_jsonb(pr)))
+      THEN loosened := loosened || ARRAY['veto_roles']; END IF;
     IF k = 'delegation' THEN
       IF (cfg->'delegation'->>'pmo_max_amount') IS NOT NULL AND (parent->'delegation'->>'pmo_max_amount') IS NOT NULL
          AND (cfg->'delegation'->>'pmo_max_amount')::numeric > (parent->'delegation'->>'pmo_max_amount')::numeric
@@ -1334,7 +1362,9 @@ BEGIN
   SELECT * INTO own FROM public.steering_committee_members WHERE committee_id = s.committee_id AND user_id = a;
   IF FOUND AND (own.role IN ('chair','vice_chair','member')
       OR (own.role = 'sponsor' AND coalesce((cfg->>'sponsor_votes')::boolean,false))
-      OR (own.role = 'pmo_secretary' AND coalesce((cfg->>'secretary_votes')::boolean,false))) THEN
+      OR (own.role = 'pmo_secretary' AND coalesce((cfg->>'secretary_votes')::boolean,false))
+      OR (p_body->>'choice' = 'veto'
+          AND coalesce(cfg->'veto_roles', '["chair"]'::jsonb) @> to_jsonb(own.role))) THEN
     IF own.status <> 'active' OR own.term_start > current_date OR (own.term_end IS NOT NULL AND own.term_end < current_date) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail',
         CASE WHEN own.term_end IS NOT NULL AND own.term_end < current_date THEN 'membership_expired' ELSE 'membership_inactive' END));
@@ -1351,7 +1381,9 @@ BEGIN
       AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
       AND (m.role IN ('chair','vice_chair','member')
         OR (m.role = 'sponsor' AND coalesce((cfg->>'sponsor_votes')::boolean,false))
-        OR (m.role = 'pmo_secretary' AND coalesce((cfg->>'secretary_votes')::boolean,false)))
+        OR (m.role = 'pmo_secretary' AND coalesce((cfg->>'secretary_votes')::boolean,false))
+        OR (p_body->>'choice' = 'veto'
+            AND coalesce(cfg->'veto_roles', '["chair"]'::jsonb) @> to_jsonb(m.role)))
       AND ((coalesce((cfg->>'allow_alternate')::boolean,true) AND m.alternate_user_id = a)
         OR (coalesce((cfg->>'allow_delegation')::boolean,true) AND m.delegate_user_id = a
             AND m.delegate_from <= current_date AND m.delegate_to >= current_date
@@ -1382,18 +1414,33 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','structural_conflict_presenter_cannot_vote'));
     END IF;
   END IF;
+  IF p_body->>'choice' = 'veto' THEN
+    IF NOT coalesce((cfg->>'veto_enabled')::boolean, true) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','veto_disabled')); END IF;
+    IF NOT (coalesce(cfg->'veto_roles', '["chair"]'::jsonb) @> to_jsonb(seatm.role)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','veto_role_not_allowed','role',seatm.role)); END IF;
+    IF via <> 'self' AND NOT coalesce((cfg->>'veto_delegable')::boolean, false) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','veto_not_delegable','via',via)); END IF;
+    IF coalesce((cfg->>'veto_requires_note')::boolean, true)
+       AND btrim(coalesce(p_body->>'note','')) = '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','veto_note_required')); END IF;
+  ELSIF NOT (seatm.role IN ('chair','vice_chair','member')
+      OR (seatm.role = 'sponsor' AND coalesce((cfg->>'sponsor_votes')::boolean,false))
+      OR (seatm.role = 'pmo_secretary' AND coalesce((cfg->>'secretary_votes')::boolean,false))) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','role_cannot_vote','role',seatm.role));
+  END IF;
   INSERT INTO public.steering_votes (submission_id, seat_user_id, voter_id, via, choice, coi_declared, note, voting_round)
   VALUES (p_submission, seat, a, via, p_body->>'choice',
           coalesce((p_body->>'coi_declared')::boolean,false), coalesce(p_body->>'note',''), s.voting_round)
   ON CONFLICT (submission_id, seat_user_id) DO UPDATE SET voter_id = EXCLUDED.voter_id, via = EXCLUDED.via,
     choice = EXCLUDED.choice, coi_declared = EXCLUDED.coi_declared, note = EXCLUDED.note,
     voting_round = EXCLUDED.voting_round, updated_at = now();
-  IF s.quorum_policy_id IS NOT NULL AND p_body->>'choice' IN ('approve','reject','abstain')
+  IF s.quorum_policy_id IS NOT NULL AND p_body->>'choice' IN ('approve','reject','veto','abstain')
      AND to_regclass('public.approval_quorum_policies') IS NOT NULL THEN
     PERFORM public.approval_quorum_vote(jsonb_build_object(
       'policy_id', s.quorum_policy_id, 'subject_type', 'steering_submission',
       'subject_id', p_submission::text, 'round', s.voting_round,
-      'decision', p_body->>'choice', 'value_amount', s.amount,
+      'decision', CASE WHEN p_body->>'choice' = 'veto' THEN 'reject' ELSE p_body->>'choice' END, 'value_amount', s.amount,
       'note', coalesce(nullif(p_body->>'note',''), p_reason)));
   END IF;
   PERFORM public.steering_event(p_submission, s.committee_id, a, 'vote_cast',
@@ -1688,6 +1735,8 @@ BEGIN
   IF outcome IN ('approved','approved_with_conditions','rejected') THEN
     IF NOT (tally->>'quorum_met')::boolean THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','quorum_not_met','tally',tally)); END IF;
+    IF outcome IN ('approved','approved_with_conditions') AND coalesce((tally->>'veto_active')::boolean, false) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','veto_blocks_approval','tally',tally)); END IF;
     IF outcome IN ('approved','approved_with_conditions') AND tally->>'supported_outcome' IS DISTINCT FROM 'approved' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','votes_do_not_support_approval','tally',tally)); END IF;
     IF outcome = 'rejected' AND tally->>'supported_outcome' IS DISTINCT FROM 'rejected' THEN
