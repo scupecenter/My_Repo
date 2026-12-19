@@ -106,16 +106,27 @@ describe('the PMO cycle over the Daily Plan (12527)', () => {
     // no real evidence yet (booking still requested, no vehicle): completion is refused
     const noEvidence = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' });
     expect(noEvidence.status).toBe(422);
-    await db.query(`UPDATE register_records SET data = data || '{"vehicle_id":"veh-1","booking_state":"reserved"}'::jsonb WHERE id = $1`, [vehicle.register_record_id]);
+    // a reserved booking re-pointed at another project is not this request's evidence
+    await db.query(`UPDATE register_records SET data = data || '{"vehicle_id":"veh-1","booking_state":"reserved","project_id":"00000000-0000-4000-8000-000000000001"}'::jsonb WHERE id = $1`, [vehicle.register_record_id]);
+    expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{project_id}', to_jsonb($2::text)) WHERE id = $1`, [vehicle.register_record_id, projectId]);
     const done = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' });
     expect(done.body.status).toBe('executed');
     const badClose = await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
     expect(badClose.status).toBe(403);
     const closed = await pmo.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' });
     expect(closed.body.status).toBe('closed_pmo');
+    // replay closes nothing twice and duplicates nothing
+    expect((await dispatcher.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'complete' })).status).not.toBe(200);
+    expect((await pmo.api.call('post', `/pmo-requests/${vehicle.id}/transition`, { action: 'close' })).status).not.toBe(200);
+    const vehicleRows = await db.query('SELECT count(*)::int n FROM pmo_requests WHERE id = $1 AND state = $2', [vehicle.id, 'closed_pmo']);
+    expect(vehicleRows.rows[0].n).toBe(1);
     const advance = (list.body as J[]).find((r) => r.site_id === siteId && r.kind === 'advance') as J;
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422); // not disbursed yet
-    await db.query(`UPDATE register_records SET data = data || '{"advance_state":"disbursed"}'::jsonb WHERE id = $1`, [advance.register_record_id]);
+    // disbursed to another custodian is not this engineer's custody evidence
+    await db.query(`UPDATE register_records SET data = data || '{"advance_state":"disbursed"}'::jsonb || jsonb_build_object('custodian_user_id', $2::text) WHERE id = $1`, [advance.register_record_id, outsider.user.id]);
+    expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).status).toBe(422);
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{custodian_user_id}', to_jsonb($2::text)) WHERE id = $1`, [advance.register_record_id, engineer.user.id]);
     expect((await advisor.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'complete' })).body.status).toBe('executed');
     expect((await pmo.api.call('post', `/pmo-requests/${advance.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
   });
@@ -154,6 +165,9 @@ it('rejection returns to the planner without freezing; regeneration opens exactl
     const outsiderList = await outsider.api.call('get', '/pmo-requests');
     expect((outsiderList.body as J[]).some((r) => r.site_id === siteId)).toBe(false);
     expect(letter.body.letter_text).toContain('issued by the PMO');
+    expect(letter.body.letter_text).toContain('PMO stamp:');
+    const sealed = await db.query('SELECT sealed_ref FROM pmo_requests WHERE id = $1', [asg.id]);
+    expect(sealed.rows[0].sealed_ref).toBe(`PMO-SEAL:${asg.id}`);
     expect((await pmo.api.call('post', `/pmo-requests/${asg.id}/transition`, { action: 'close' })).body.status).toBe('closed_pmo');
     // closing reflected on the plan row and completed the cycle
     const row = await db.query(

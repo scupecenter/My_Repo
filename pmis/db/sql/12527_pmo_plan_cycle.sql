@@ -139,7 +139,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.pmo_cycle_has_role(p_user uuid, p_code text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT p_user IS NOT NULL AND p_code IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
+    SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id AND r.is_active
     JOIN public.users u ON u.id = ua.user_id AND u.status = 'active' AND u.deleted_at IS NULL
     WHERE ua.user_id = p_user AND r.code = p_code
       AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now()))
@@ -190,7 +190,7 @@ BEGIN
     RETURN public.pmo_cycle_has_role(p_user, p_code);
   END IF;
   RETURN EXISTS (
-    SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
+    SELECT 1 FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id AND r.is_active
     JOIN public.users u ON u.id = ua.user_id AND u.status = 'active' AND u.deleted_at IS NULL
     WHERE ua.user_id = p_user AND r.code = p_code
       AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now())
@@ -433,24 +433,34 @@ BEGIN
 END $$;
 
 -- Real evidence, never a bare specialist click (decision 429): a vehicle request completes
--- only when its one booking record names a vehicle and is reserved/on_trip/returned; a custody
--- advance only when its one advance record is disbursed or beyond; an assignment only when its
--- draft is issued with the system letter. Checked on complete AND again on PMO close.
+-- only when its one linked booking record names a vehicle and is reserved/on_trip/returned
+-- for this request's own project and site; a custody advance only when its one linked advance
+-- record is disbursed or beyond, for this project and this engineer; an assignment only when
+-- its draft is issued with the PMO-stamped system letter (sealed_ref set at issue). Evidence
+-- from another project's record never closes this request. Checked on complete AND again on
+-- PMO close, so a replayed or re-pointed record cannot close it twice or close it wrongly.
 CREATE OR REPLACE FUNCTION public.pmo_cycle_evidence_ok(p_req public.pmo_requests) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d jsonb;
 BEGIN
   IF p_req.kind = 'assignment' THEN
-    RETURN EXISTS (SELECT 1 FROM public.pmo_assignment_drafts x
-                   WHERE x.request_id = p_req.id AND x.status = 'issued' AND nullif(btrim(coalesce(x.letter_text,'')),'') IS NOT NULL);
+    RETURN nullif(btrim(coalesce(p_req.sealed_ref,'')),'') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM public.pmo_assignment_drafts x
+                   WHERE x.request_id = p_req.id AND x.status = 'issued'
+                     AND x.letter_text LIKE '%PMO stamp:%');
   END IF;
   SELECT r.data INTO d FROM public.register_records r
    WHERE r.entity_id = p_req.register_entity_id AND r.is_current;
   IF d IS NULL OR coalesce(d ->> 'pmo_request_id','') <> p_req.id::text THEN RETURN false; END IF;
+  IF p_req.project_id IS NOT NULL AND coalesce(d ->> 'project_id','') <> p_req.project_id::text THEN RETURN false; END IF;
   IF p_req.kind = 'vehicle' THEN
+    IF p_req.site_id IS NOT NULL AND nullif(btrim(coalesce(d ->> 'site_id','')),'') IS NOT NULL
+       AND (d ->> 'site_id') <> p_req.site_id::text THEN RETURN false; END IF;
     RETURN nullif(btrim(coalesce(d ->> 'vehicle_id','')),'') IS NOT NULL
        AND coalesce(d ->> 'booking_state','') IN ('reserved','on_trip','returned');
   END IF;
+  IF p_req.engineer_user_id IS NOT NULL AND nullif(btrim(coalesce(d ->> 'custodian_user_id','')),'') IS NOT NULL
+     AND (d ->> 'custodian_user_id') <> p_req.engineer_user_id::text THEN RETURN false; END IF;
   RETURN coalesce(d ->> 'advance_state','') IN ('disbursed','settlement_in_progress','settled','closed');
 END $$;
 
@@ -515,11 +525,13 @@ BEGIN
     IF prev <> 'ready_to_issue' OR req.approved_at IS NULL THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The PMO approves before it issues.')); END IF;
     SELECT * INTO draft FROM public.pmo_assignment_drafts WHERE request_id = p_id;
     letter := 'Assignment letter - issued by the PMO' || E'\n' || coalesce(draft.body, '')
-           || E'\nRequest: ' || req.id::text || E'\nIssued by PMO: ' || actor::text || E'\nDate: ' || to_char(clock_timestamp(), 'YYYY-MM-DD');
+           || E'\nRequest: ' || req.id::text || E'\nIssued by PMO: ' || actor::text || E'\nDate: ' || to_char(clock_timestamp(), 'YYYY-MM-DD')
+           || E'\nPMO stamp: issued and sealed by the PMO (seal ' || req.id::text || ')';
     UPDATE public.pmo_assignment_drafts SET status = 'issued', letter_text = letter, issued_by = actor,
            issued_at = clock_timestamp(), updated_at = clock_timestamp() WHERE request_id = p_id;
     UPDATE public.pmo_requests SET state = 'issued', issued_by = actor, issued_at = clock_timestamp(),
-           raised_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = p_id RETURNING * INTO req;
+           raised_at = clock_timestamp(), sealed_ref = 'PMO-SEAL:' || req.id::text,
+           updated_at = clock_timestamp() WHERE id = p_id RETURNING * INTO req;
     PERFORM public.pmo_cycle_notify(e, 'trip_assigned', 'You are assigned by the PMO', req.id::text, req.region_id)
     FROM unnest(coalesce((SELECT engineer_user_ids FROM public.daily_plan_row_needs WHERE id = req.need_id), '{}')) e;
   ELSIF p_action = 'close' THEN
