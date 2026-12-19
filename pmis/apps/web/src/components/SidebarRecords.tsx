@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { SiteDetail } from '@/api/types';
-import { usePinList } from '@/api/pins';
+import { usePinList } from '@/lib/pins';
 import { parseRecPin, recPinKey } from '@/lib/pinKeys';
 import { clearRecentRecords, recordChanged, setRecordPinned, siteSignature, useRecordMemory, type RecRef } from '@/lib/recordMemory';
 
@@ -48,14 +48,14 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
     return (
       <div key={`${pinned ? 'p' : 'r'}-${r.id}`} className="group flex items-center" data-testid={`rec-${pinned ? 'pin' : 'recent'}-${r.code}`}>
         <Link to={r.path} onClick={onNavigate} aria-current={activePath.startsWith(r.path) ? 'page' : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink hover:bg-hover">
+          className="carbon-nav-record-link flex min-w-0 flex-1 items-center gap-2 text-sm">
           <span className="mono shrink-0 text-xs text-mute">{r.code}</span>
           <span className="flex-1 truncate">{r.name}</span>
           {dot && <span data-testid={`rec-dot-${r.code}`} className="h-2 w-2 shrink-0 rounded-full bg-accent" role="img" aria-label={t('records.changed')} title={t('records.changed')} />}
         </Link>
         {pinned && (
           <button type="button" data-testid={`rec-unpin-${r.code}`} aria-label={`${t('records.unpin')}: ${r.code}`} onClick={() => { setRecordPinned(r, '', false); setPins(pinKeys.filter((k) => k !== recPinKey(r.id))); }}
-            className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink"><X size={14} aria-hidden /></button>
+            className="carbon-nav-action p-1"><X size={14} aria-hidden /></button>
         )}
       </div>
     );
@@ -63,14 +63,14 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
   return (
     <>
       {!!m.pins.length && (
-        <div className="mb-3" data-testid="nav-pinned-records">
-          <div className="px-2 py-1 text-xs font-semibold text-mute">{t('records.pinned')}</div>
+        <div className="carbon-nav-section" data-testid="nav-pinned-records">
+          <div className="carbon-nav-section-title">{t('records.pinned')}</div>
           {m.pins.map((r, i) => item(r, i, true))}
         </div>
       )}
       {!!recent.length && (
-        <div className="mb-3" data-testid="nav-recent-records">
-          <div className="flex items-center justify-between px-2 py-1 text-xs font-semibold text-mute">
+        <div className="carbon-nav-section" data-testid="nav-recent-records">
+          <div className="carbon-nav-section-title flex items-center justify-between">
             <span>{t('records.recent')}</span>
             <button type="button" data-testid="rec-clear" className="font-normal hover:text-ink" onClick={clearRecentRecords}>{t('records.clear')}</button>
           </div>

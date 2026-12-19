@@ -10,23 +10,19 @@ import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
 import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
+import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { StudioCard } from './StudioCard';
+
+export { StudioCard } from './StudioCard';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
-export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
-  return (
-    <section className="card space-y-3 rounded-xl p-4 sm:p-[18px]" data-testid={testid} aria-label={title}>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{title}</h3>{aside}</div>
-      {children}
-    </section>
-  );
-}
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
@@ -48,7 +44,7 @@ function SuccessorDialog({ task, all, onClose, onSubmit, busy, error }: { task: 
   );
 }
 
-export function slaProps(it: SlaWeightItem | undefined) {
+function slaProps(it: SlaWeightItem | undefined) {
   return {
     sla: it?.sla ? { min: it.sla.min_working_days, max: it.sla.max_working_days, rule_id: it.sla.id, unit: it.sla.unit, start_event: it.sla.start_event, calendar_code: it.sla.calendar_code, warning_pct: it.sla.warning_pct,
       breach_owner_role: it.sla.breach_owner_role, escalation_role: it.sla.escalation_role, pause_on_client_wait: it.sla.pause_on_client_wait } : undefined,
@@ -56,7 +52,7 @@ export function slaProps(it: SlaWeightItem | undefined) {
     estimate: { man_days: it?.est_man_days != null ? Number(it.est_man_days) : null, duration: it?.planned_duration_days ?? null, suggested: it?.suggested_weight != null ? Number(it.suggested_weight) : null },
   };
 }
-export function baseOf(it: SlaWeightItem | undefined) {
+function baseOf(it: SlaWeightItem | undefined) {
   return it ? { min: it.sla?.min_working_days, max: it.sla?.max_working_days, start_event: it.sla?.start_event, weight: it.counts_in_weight ? Number(it.weight_value) : undefined } : null;
 }
 
@@ -264,6 +260,11 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-ms-cps" value={(cps) ? 'true' : ''} onChange={(nv) => setCps((nv === 'true'))} disabled={dis} extra={{ className: "h-5 w-5", testid: "studio-ms-cps" }} />{t('studio.counts_in_status')}</label>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
+      </StudioCard>
+      <StudioCard title={t('wfe.ms_weight.title')} testid="studio-card-ms-weight">
+        <MilestoneWeightSection version={c.v.version} etag={c.etag} code={code} canEdit={c.can.edit} why={c.can.why}
+          weight={{ counts: m.counts_in_weight ?? false, value: Number(m.weight_value ?? 0), group: m.weight_group ?? null }}
+          taskWeightSum={Number(m.task_weight_sum ?? 0)} taskWeightTasks={Number(m.task_weight_tasks ?? 0)} />
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

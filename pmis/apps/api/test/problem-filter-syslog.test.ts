@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ProblemFilter } from '../src/common/problem.filter';
+import { ProblemFilter } from '../src/db/problem.filter';
 
 /** The System Log row of an unexpected error names an operating-system cause (owner request 2026-11-10), never the free text of other errors. */
 function run(e: unknown): Record<string, unknown> {
