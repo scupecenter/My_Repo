@@ -375,3 +375,5 @@ historical exceptions so the gate can run on any tree.
 | 9487 | definer_doors | #3669 (door rule on link_triggers_run and alert_rule_notify, grant-gate reason in email_in_receive; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9998 | definer_doors_strix | #3669 (Strix 2026-12-18: door rule on the 217 unguarded writing SECURITY DEFINER functions; 9998 sorts after every migration open at triage time except 9999_site_health_card, which defines no function, so the in-place body patch is final in lexicographic order) |
 | 12411 | ai_provider_adapters | #4056 |
+| 9999 | site_health_card | #1818 (dashboard site health card joins the settings catalogue; catalogue only, defines no function, so it sorts after 9998_definer_doors_strix without disturbing its final body patch) |
+| 99988 | ai_provider_adapters_late_binding | #4056 (late binding for 12411: lexicographic order replays 12411 before 1661/9735, whose later ai_cfg/admin_set_ai_config definers overwrite the adapter patch; 99988 sorts after 9999 and re-applies it idempotently) |

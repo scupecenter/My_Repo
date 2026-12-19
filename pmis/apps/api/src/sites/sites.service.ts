@@ -12,6 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { DbService } from '../db/db.service';
+import { fetchSiteHealthInputs } from '../common/site-health';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { HAS_COORDINATES } from '../common/site-coordinates';
 import { RegistersService } from '../registers/registers.service';
@@ -912,5 +913,32 @@ export class SitesService {
       });
       if (fields.length > 0) t.register_fields = fields;
     }
+  }
+
+  /**
+   * Dashboard site health list read (contract 0.15.9999, GET /dashboard/site-health): every active, non-cancelled site in the
+   * caller's dashboard regions with its current stage column (col) and closed flag, plus the shared site-health inputs for the
+   * open placed sites. Owned here with the sites queries (siteStageCtes) so the dashboard service adds no new raw SQL file.
+   */
+  async dashboardSiteHealth(regions: number[] | null, regionId: number | undefined, search: string | null) {
+    const placed = await this.db.tx.$queryRaw<
+      { site_id: string; site_code: string; site_name: string; region_id: number; col: string | null; closed: boolean }[]
+    >(Prisma.sql`
+      WITH vis AS (
+        SELECT s.id, s.site_code, s.name, s.region_id, s.workflow_version_id, s.overall_status::text AS overall_status
+        FROM sites s
+        WHERE s.is_active AND s.overall_status <> 'cancelled'
+          ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
+          ${regionId === undefined ? Prisma.empty : Prisma.sql`AND s.region_id = ${regionId}::int`}
+          ${search === null ? Prisma.empty : Prisma.sql`AND (s.site_code ILIKE ${search} ESCAPE '\' OR s.name ILIKE ${search} ESCAPE '\')`}
+      ), ${siteStageCtes()}
+      SELECT vis.id::text AS site_id, vis.site_code, vis.name AS site_name, vis.region_id,
+        CASE WHEN vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false)) THEN NULL
+          ELSE coalesce(ss.cur_stage, (SELECT st.code FROM stage_definitions st WHERE st.workflow_id = vis.workflow_version_id AND st.is_active ORDER BY st.seq LIMIT 1)) END AS col,
+        (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
+      FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
+    const open = placed.filter((x) => !x.closed && x.col !== null);
+    const inputs = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), undefined, { healthOnly: true });
+    return { placed, inputs };
   }
 }
