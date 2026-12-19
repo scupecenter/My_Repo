@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The ERP sync status
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
          */
         get: operations["getErpSyncStatus"];
         put?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test the configured ERP connection (one read, nothing stored)
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         * Test the configured ERP connection (one read through the saved mapping, nothing stored)
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
          */
         post: operations["testErpSync"];
         delete?: never;

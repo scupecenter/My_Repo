@@ -6,7 +6,7 @@ import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
+import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
 import { erpRunSchema } from "./erp-sync.schema";
 
 const TICK_MS = 60_000;
@@ -39,7 +39,11 @@ interface ErpApplyResult {
  * outbound pushes the mirror state to the saved push path, two_way does both in that order, and
  * the conflict policy decides what a differing row does (external wins overwrites, local wins
  * keeps the mirror row, manual parks the difference and counts it for the admin to resolve by
- * choosing a policy and running again). No environment variable and no restart. The doors need
+ * choosing a policy and running again). Any ERP fits from the same screen: the read path and
+ * method, the limit parameter, the response field mapping (items envelope path and each item
+ * field name) and the auth presentation (Bearer, api-key header, Basic user:password, or none)
+ * are saved config applied by the read, the push and the connection test alike, so no code
+ * follows activation. No environment variable and no restart. The doors need
  * admin.settings; the job_runs row `erp_sync` is the run record. The connection is pinned to the
  * validated public addresses (resolveWebhookUrl + requestPinnedHttpsBody), https only, redirects
  * never followed; a failure leaves the old mirror in place.
@@ -81,8 +85,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       direction: cfg.direction,
       conflict_policy: cfg.conflictPolicy,
       push_path: cfg.pushPath,
+      read_path: cfg.readPath,
+      read_method: cfg.readMethod,
+      read_limit_param: cfg.readLimitParam,
+      auth_type: cfg.authType,
+      auth_header: cfg.authHeader,
+      field_mapping: cfg.mapping,
       company_code: cfg.companyCode,
-      connected: Boolean(cfg.baseUrl && cfg.secret),
+      connected: Boolean(cfg.baseUrl && (cfg.secret || cfg.authType === "none")),
       base_url: cfg.baseUrl,
       mirror,
     };
@@ -94,18 +104,27 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_items_json() AS j`);
   }
 
-  /** POST /integrations/erp/test: one read of the configured ERP, nothing stored. */
+  /**
+   * POST /integrations/erp/test: one read of the configured ERP through the saved read path,
+   * method, auth and field mapping, nothing stored. Available before enabling and after, in
+   * every direction; the answer carries the first mapped item as the sample the admin checks
+   * the mapping against (never the secret).
+   */
   async testConnection() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection().catch(() => null);
-    // A read probe in every direction: it proves the base URL and secret and stores/pushes nothing.
     const items = await this.fetchItems(false);
     return {
       ok: items !== null,
       items: items?.length ?? 0,
+      sample: items?.[0] ?? null,
       direction: cfg?.direction ?? "inbound",
       conflict_policy: cfg?.conflictPolicy ?? "external_wins",
       push_path: cfg?.pushPath ?? "/sync",
+      read_path: cfg?.readPath ?? "/api/v1/items",
+      read_method: cfg?.readMethod ?? "GET",
+      auth_type: cfg?.authType ?? "bearer",
+      field_mapping: cfg?.mapping ?? null,
     };
   }
 
@@ -134,20 +153,26 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   /** One fetch of the item master. Returns the items, or null when the ERP did not answer as expected. Never throws. */
   async fetchItems(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<ErpItem[] | null> {
     const cfg = known ?? (await this.ext.erpConnection(job).catch(() => null));
-    if (!cfg?.baseUrl || !cfg.secret) return null;
-    const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun);
+    if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
+    const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
     if (!url) return null;
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return null;
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: "GET",
+        method: cfg.readMethod,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
-        headers: { accept: "application/json", authorization: erpAuthHeader(cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
+        headers: {
+          accept: "application/json",
+          ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
+          ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+          "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)",
+        },
+        ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun }) } : {}),
       });
       if (res.status !== 200) return null;
-      return parseErpItems(JSON.parse(res.body.toString("utf8")) as unknown);
+      return parseErpItems(JSON.parse(res.body.toString("utf8")) as unknown, cfg.mapping);
     } catch {
       return null;
     }
@@ -155,7 +180,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One outbound push of the mirror state to the saved push path, pinned like the read. Never throws. */
   private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[]): Promise<boolean> {
-    if (!cfg.baseUrl || !cfg.secret) return false;
+    if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return false;
     const resolved = await resolveWebhookUrl(url);
@@ -165,8 +190,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         method: "POST",
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
-        headers: { accept: "application/json", "content-type": "application/json", authorization: erpAuthHeader(cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
-        body: JSON.stringify(erpPushPayload(items, cfg.companyCode)),
+        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
+        body: JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping)),
       });
       return res.status >= 200 && res.status < 300;
     } catch {
@@ -191,7 +216,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
     };
     const run = await this.runs.start("erp_sync");
-    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret)) {
+    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)) {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }

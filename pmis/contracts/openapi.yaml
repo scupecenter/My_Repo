@@ -4,7 +4,7 @@ info:
   version: 0.15.12316
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.12316 (2026-12-19): FT-34, the ERP item-master mirror (migration 12316, mirror `db/sql/12316_erp_item_mirror.sql`). Additive, off by default, direct activation only: a System Admin enters the ERP base URL and secret in Settings > External integrations (kind `erp`, secret sealed and never returned), tests the connection and enables it; no environment variable and no restart. Doors need `admin.settings`: `GET /integrations/erp/status` and `GET /integrations/erp/items` (view), `POST /integrations/erp/test` (view, one read, nothing stored), `POST /integrations/erp/run` (edit, `reason` 3 to 1000). `DELETE /integrations/erp/connection` (edit, reason, audited) removes config and secret. The interval tick runs only while the `erp` integration is on and the configured interval has passed; the connection is pinned to validated public addresses, https only.
+    - 0.15.12316 (2026-12-19): FT-34, the ERP item-master mirror (migration 12316, mirror `db/sql/12316_erp_item_mirror.sql`). Additive, off by default, direct activation only: a System Admin enters the ERP base URL and secret in Settings > External integrations (kind `erp`, secret sealed and never returned), tests the connection and enables it; no environment variable and no restart. Doors need `admin.settings`: `GET /integrations/erp/status` and `GET /integrations/erp/items` (view), `POST /integrations/erp/test` (view, one read, nothing stored), `POST /integrations/erp/run` (edit, `reason` 3 to 1000). `DELETE /integrations/erp/connection` (edit, reason, audited) removes config and secret. The interval tick runs only while the `erp` integration is on and the configured interval has passed; the connection is pinned to validated public addresses, https only. Any ERP fits from the same screen: config `read_path`, `read_method` (GET or POST), `read_limit_param`, the field mapping `items_path` plus `field_item_code`/`field_name`/`field_unit`/`field_quantity_on_hand`/`field_erp_updated_at` (dotted ERP response field names), and `auth_type` (`bearer`, `api_key` with `auth_header`, `basic` with the secret as user:password, or `none`) with optional `auth_prefix`; unset keeps GET /api/v1/items?limit=N, the legacy field names and Bearer. The test read uses the same saved path, method, auth and mapping and answers the first mapped item as `sample`; status answers the applied read/auth/mapping (never the secret).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -1012,7 +1012,7 @@ paths:
       operationId: getErpSyncStatus
       summary: The ERP sync status
       description: |
-        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
       responses:
         '200':
           description: The status.
@@ -1041,9 +1041,9 @@ paths:
     post:
       tags: [settings]
       operationId: testErpSync
-      summary: Test the configured ERP connection (one read, nothing stored)
+      summary: Test the configured ERP connection (one read through the saved mapping, nothing stored)
       description: |
-        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+        0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
       responses:
         '200':
           description: The test result.
@@ -3457,7 +3457,7 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` also `read_path`, `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`, `field_erp_updated_at`, `auth_type`, `auth_header`, `auth_prefix`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:

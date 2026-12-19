@@ -27,6 +27,18 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
     { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
     { key: 'push_path', label: 'extint.push_path', type: 'text' },
+    { key: 'read_path', label: 'extint.read_path', type: 'text' },
+    { key: 'read_method', label: 'extint.read_method', type: 'select', options: [{ value: 'GET', label: 'extint.method_get' }, { value: 'POST', label: 'extint.method_post' }] },
+    { key: 'read_limit_param', label: 'extint.read_limit_param', type: 'text' },
+    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }] },
+    { key: 'auth_header', label: 'extint.auth_header', type: 'text' },
+    { key: 'auth_prefix', label: 'extint.auth_prefix', type: 'text' },
+    { key: 'items_path', label: 'extint.items_path', type: 'text' },
+    { key: 'field_item_code', label: 'extint.field_item_code', type: 'text' },
+    { key: 'field_name', label: 'extint.field_name', type: 'text' },
+    { key: 'field_unit', label: 'extint.field_unit', type: 'text' },
+    { key: 'field_quantity_on_hand', label: 'extint.field_quantity_on_hand', type: 'text' },
+    { key: 'field_erp_updated_at', label: 'extint.field_erp_updated_at', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -103,7 +115,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       </div>
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config: Object.fromEntries(Object.entries(config).filter(([, v]) => v !== '')), secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         setSecret('');
         setClearSecret(false);
@@ -195,7 +207,7 @@ function ErpActivity() {
       <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
       {s && (
         <p className="mt-1 text-sm text-mute">
-          {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {s.mirror.count}
+          {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -206,6 +218,11 @@ function ErpActivity() {
         <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
         <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
       </div>
+      {test.data?.sample && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
+          {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
+        </p>
+      )}
       {run.data && (
         <p className="mt-2 text-sm" role="status">
           {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}

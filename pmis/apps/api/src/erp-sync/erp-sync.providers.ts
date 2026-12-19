@@ -8,21 +8,143 @@ export interface ErpItem {
   erp_updated_at: string;
 }
 
-/** The items URL of one fetch. The base URL is the one the admin entered in Settings > External integrations; only https is allowed. */
-export function erpItemsUrl(baseUrl: string, maxItems: number): string | null {
+export type ErpDirection = "two_way" | "inbound" | "outbound";
+export type ErpConflictPolicy = "manual" | "external_wins" | "local_wins";
+/** How the sealed secret is presented to the ERP. `none` sends no credential (the admin chose it). */
+export type ErpAuthType = "bearer" | "api_key" | "basic" | "none";
+export type ErpReadMethod = "GET" | "POST";
+
+/**
+ * The admin-entered field mapping (Settings > External integrations, kind `erp`): the ERP's own
+ * response field names (dotted paths for nested objects, e.g. `stock.qty`) for each system field,
+ * plus `items_path`, the dotted path of the items array inside the response envelope. A null entry
+ * keeps the legacy alias reading (item_code/code, name, unit/uom, quantity_on_hand/quantity,
+ * updated_at/modified, bare array or `{ items: [...] }`), so an ERP that already matches the
+ * original contract needs no mapping; any other ERP is mapped from the screen, with no code change.
+ */
+export interface ErpFieldMapping {
+  items_path: string | null;
+  item_code: string | null;
+  name: string | null;
+  unit: string | null;
+  quantity_on_hand: string | null;
+  erp_updated_at: string | null;
+}
+
+export interface ErpAuth {
+  type: ErpAuthType;
+  /** Header name for `api_key` (default `X-Api-Key`); unused by the other types. */
+  header: string;
+  /** Scheme/prefix before the secret (default `Bearer` for bearer, none for api_key). */
+  prefix: string | null;
+}
+
+const FIELD_PATH = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/;
+const FORBIDDEN_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+const HEADER_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/;
+const FORBIDDEN_HEADERS = new Set([
+  "host", "content-length", "content-type", "connection", "transfer-encoding", "cookie",
+  "authorization", "accept", "user-agent", "expect", "te", "trailer", "upgrade",
+]);
+
+/** One mapped field name: a plain dotted path of identifier segments, never a prototype walk. */
+export function erpFieldPath(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!FIELD_PATH.test(s)) return null;
+  return s.split(".").some((seg) => FORBIDDEN_SEGMENTS.has(seg)) ? null : s;
+}
+
+/** The mapping the admin saved in the `erp` config; unset or invalid entries stay null (legacy aliases). */
+export function erpMappingFromConfig(config: Record<string, unknown>): ErpFieldMapping {
+  return {
+    items_path: erpFieldPath(config.items_path),
+    item_code: erpFieldPath(config.field_item_code),
+    name: erpFieldPath(config.field_name),
+    unit: erpFieldPath(config.field_unit),
+    quantity_on_hand: erpFieldPath(config.field_quantity_on_hand),
+    erp_updated_at: erpFieldPath(config.field_erp_updated_at),
+  };
+}
+
+export function erpAuthType(v: unknown): ErpAuthType {
+  return v === "api_key" || v === "basic" || v === "none" ? v : "bearer";
+}
+
+export function erpReadMethod(v: unknown): ErpReadMethod {
+  return v === "POST" ? "POST" : "GET";
+}
+
+/** The saved read path, applied: only a plain absolute path is honoured, anything else keeps /api/v1/items. */
+export function erpReadPath(v: unknown): string {
+  return typeof v === "string" && /^\/[A-Za-z0-9/_-]{0,200}$/.test(v.trim()) ? v.trim() : "/api/v1/items";
+}
+
+/** The query parameter that carries the per-run cap on the read (default `limit`). */
+export function erpLimitParam(v: unknown): string {
+  return typeof v === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(v.trim()) ? v.trim() : "limit";
+}
+
+/** The api-key header name, applied: a plain header token, never a framing or identity header. */
+export function erpAuthHeaderName(v: unknown): string {
+  if (typeof v !== "string") return "X-Api-Key";
+  const s = v.trim();
+  return HEADER_TOKEN.test(s) && !FORBIDDEN_HEADERS.has(s.toLowerCase()) ? s : "X-Api-Key";
+}
+
+/** The saved auth prefix/scheme, applied: short plain text only, so it can never smuggle a header line. */
+export function erpAuthPrefix(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  return /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/.test(s) ? s : null;
+}
+
+/** The auth the admin saved in the `erp` config; unset keeps the original Bearer reading. */
+export function erpAuthFromConfig(config: Record<string, unknown>): ErpAuth {
+  return {
+    type: erpAuthType(config.auth_type),
+    header: erpAuthHeaderName(config.auth_header),
+    prefix: erpAuthPrefix(config.auth_prefix),
+  };
+}
+
+/**
+ * The credential headers of one ERP call, from the saved auth type and the sealed secret (which is
+ * decrypted server-side only and never returned by any door). `basic` reads the secret as
+ * `user:password`; `none` sends nothing because the admin chose it.
+ */
+export function erpAuthHeaders(auth: ErpAuth, secret: string | null): Record<string, string> {
+  if (auth.type === "none" || !secret) return {};
+  if (auth.type === "basic") return { authorization: `Basic ${Buffer.from(secret, "utf8").toString("base64")}` };
+  if (auth.type === "api_key") return { [auth.header.toLowerCase()]: auth.prefix ? `${auth.prefix} ${secret}` : secret };
+  return { authorization: `${auth.prefix ?? "Bearer"} ${secret}` };
+}
+
+/** The Bearer header of the ERP REST read (the original reading, kept for the legacy callers). */
+export function erpAuthHeader(token: string): string {
+  return `Bearer ${token}`;
+}
+
+function basePath(baseUrl: string): { host: string; path: string } | null {
   let u: URL;
   try {
     u = new URL(baseUrl);
   } catch {
     return null;
   }
-  if (u.protocol !== "https:") return null;
-  const path = u.pathname.replace(/\/+$/, "");
-  return `https://${u.host}${path}/api/v1/items?limit=${maxItems}`;
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  return { host: u.host, path: u.pathname.replace(/\/+$/, "") };
 }
 
-export type ErpDirection = "two_way" | "inbound" | "outbound";
-export type ErpConflictPolicy = "manual" | "external_wins" | "local_wins";
+/**
+ * The items URL of one fetch: the admin-entered base URL plus the saved read path and limit
+ * parameter. Only https, never embedded credentials.
+ */
+export function erpItemsUrl(baseUrl: string, maxItems: number, readPath?: unknown, limitParam?: unknown): string | null {
+  const b = basePath(baseUrl);
+  if (!b) return null;
+  return `https://${b.host}${b.path}${erpReadPath(readPath)}?${erpLimitParam(limitParam)}=${maxItems}`;
+}
 
 /** The saved direction, applied: an unset or unknown value keeps the original one-way inbound mirror. */
 export function erpDirection(v: unknown): ErpDirection {
@@ -42,11 +164,12 @@ export function erpPushPath(v: unknown): string {
 /**
  * Whether one sync run may touch the ERP at all. Deactivation stops sync for real: a manual run
  * while the integration is off fails closed exactly like the scheduled tick, and a missing base
- * URL or secret never runs. The connection test is separate and stays available while off, so an
- * admin can prove the entered values before enabling.
+ * URL (or a missing secret, unless the admin chose auth `none`) never runs. The connection test
+ * is separate and stays available while off, so an admin can prove the entered values, the read
+ * path and the field mapping before enabling.
  */
-export function erpRunAllowed(enabled: boolean, baseUrl: string | null, secret: string | null): boolean {
-  return enabled && Boolean(baseUrl) && Boolean(secret);
+export function erpRunAllowed(enabled: boolean, baseUrl: string | null, secret: string | null, authType: ErpAuthType = "bearer"): boolean {
+  return enabled && Boolean(baseUrl) && (authType === "none" || Boolean(secret));
 }
 
 export function erpAllowsInbound(d: ErpDirection): boolean {
@@ -59,44 +182,113 @@ export function erpAllowsOutbound(d: ErpDirection): boolean {
 
 /** The outbound push URL: the admin-entered base plus the saved push path. Https only, like the read. */
 export function erpPushUrl(baseUrl: string, pushPath: unknown): string | null {
-  let u: URL;
-  try {
-    u = new URL(baseUrl);
-  } catch {
-    return null;
+  const b = basePath(baseUrl);
+  if (!b) return null;
+  return `https://${b.host}${b.path}${erpPushPath(pushPath)}`;
+}
+
+function setPath(obj: Record<string, unknown>, path: string, value: unknown): void {
+  const segs = path.split(".");
+  let cur: Record<string, unknown> = obj;
+  for (const seg of segs.slice(0, -1)) {
+    if (typeof cur[seg] !== "object" || cur[seg] === null) cur[seg] = {};
+    cur = cur[seg] as Record<string, unknown>;
   }
-  if (u.protocol !== "https:") return null;
-  const path = u.pathname.replace(/\/+$/, "");
-  return `https://${u.host}${path}${erpPushPath(pushPath)}`;
+  cur[segs[segs.length - 1]!] = value;
 }
 
-/** The outbound push body: the mirror state after the conflict policy was applied, never the raw fetch. */
-export function erpPushPayload(items: ErpItem[], companyCode: string | null): Record<string, unknown> {
-  return { system: "erp", company_code: companyCode, items };
+/**
+ * The outbound push body: the mirror state after the conflict policy was applied, never the raw
+ * fetch. With a field mapping the items carry the ERP's own field names (the reverse of the read
+ * mapping); without one they keep the system names.
+ */
+export function erpPushPayload(items: ErpItem[], companyCode: string | null, mapping?: ErpFieldMapping): Record<string, unknown> {
+  if (!mapping || (!mapping.item_code && !mapping.name && !mapping.unit && !mapping.quantity_on_hand && !mapping.erp_updated_at)) {
+    return { system: "erp", company_code: companyCode, items };
+  }
+  const mapped = items.map((it) => {
+    const o: Record<string, unknown> = {};
+    setPath(o, mapping.item_code ?? "item_code", it.item_code);
+    setPath(o, mapping.name ?? "name", it.name);
+    setPath(o, mapping.unit ?? "unit", it.unit);
+    setPath(o, mapping.quantity_on_hand ?? "quantity_on_hand", it.quantity_on_hand);
+    setPath(o, mapping.erp_updated_at ?? "erp_updated_at", it.erp_updated_at);
+    return o;
+  });
+  return { system: "erp", company_code: companyCode, items: mapped };
 }
 
-/** The Bearer header of the ERP REST read. */
-export function erpAuthHeader(token: string): string {
-  return `Bearer ${token}`;
+function getPath(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const seg of path.split(".")) {
+    if (typeof cur !== "object" || cur === null || FORBIDDEN_SEGMENTS.has(seg)) return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
 }
 
-/** One ERP items page to the mirror rows. Accepts a bare array or `{ items: [...] }`; anything not an item with a code and a name is skipped. */
-export function parseErpItems(j: unknown): ErpItem[] {
-  const list = Array.isArray(j) ? j : typeof j === "object" && j !== null && Array.isArray((j as { items?: unknown }).items) ? (j as { items: unknown[] }).items : null;
-  if (!list) return [];
+function asText(v: unknown): string | null {
+  if (typeof v === "string") return v.trim() === "" ? null : v;
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  return null;
+}
+
+function asQuantity(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.trim());
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** One updated-at value to an ISO timestamp: a date string, or epoch seconds/milliseconds. Anything else is not an item. */
+function asUpdatedAt(v: unknown): string | null {
+  if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+    const ms = v < 1e12 ? v * 1000 : v;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  if (typeof v === "string" && v.trim() !== "") {
+    const d = new Date(v.trim());
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  return null;
+}
+
+/**
+ * One ERP items page to the mirror rows, through the admin's field mapping. With `items_path` the
+ * array is read from that envelope path; without it a bare array or `{ items: [...] }` is read.
+ * A mapped field is read only from its mapped name; an unmapped field keeps the legacy aliases.
+ * Anything not an item with a code, a name and a readable updated-at is skipped.
+ */
+export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] {
+  const list = mapping?.items_path
+    ? getPath(j, mapping.items_path)
+    : Array.isArray(j)
+      ? j
+      : typeof j === "object" && j !== null && Array.isArray((j as { items?: unknown }).items)
+        ? (j as { items: unknown[] }).items
+        : null;
+  if (!Array.isArray(list)) return [];
+  const pick = (it: Record<string, unknown>, mapped: string | null | undefined, aliases: string[]): unknown => {
+    if (mapped) return getPath(it, mapped);
+    for (const a of aliases) if (it[a] !== undefined) return it[a];
+    return undefined;
+  };
   const out: ErpItem[] = [];
   for (const it of list) {
-    if (typeof it !== "object" || it === null) continue;
-    const f = it as { code?: unknown; item_code?: unknown; name?: unknown; unit?: unknown; uom?: unknown; quantity?: unknown; quantity_on_hand?: unknown; updated_at?: unknown; modified?: unknown };
-    const code = typeof f.item_code === "string" ? f.item_code : typeof f.code === "string" ? f.code : null;
-    const updated = typeof f.updated_at === "string" ? f.updated_at : typeof f.modified === "string" ? f.modified : null;
-    if (!code || typeof f.name !== "string" || f.name === "" || !updated) continue;
-    const qty = typeof f.quantity_on_hand === "number" ? f.quantity_on_hand : typeof f.quantity === "number" ? f.quantity : null;
+    if (typeof it !== "object" || it === null || Array.isArray(it)) continue;
+    const f = it as Record<string, unknown>;
+    const code = asText(pick(f, mapping?.item_code, ["item_code", "code"]));
+    const name = asText(pick(f, mapping?.name, ["name"]));
+    const updated = asUpdatedAt(pick(f, mapping?.erp_updated_at, ["updated_at", "modified"]));
+    if (!code || !name || !updated) continue;
     out.push({
       item_code: code.slice(0, 60),
-      name: f.name.slice(0, 500),
-      unit: (typeof f.unit === "string" ? f.unit : typeof f.uom === "string" ? f.uom : "").slice(0, 40) || null,
-      quantity_on_hand: qty,
+      name: name.slice(0, 500),
+      unit: (asText(pick(f, mapping?.unit, ["unit", "uom"])) ?? "").slice(0, 40) || null,
+      quantity_on_hand: asQuantity(pick(f, mapping?.quantity_on_hand, ["quantity_on_hand", "quantity"])),
       erp_updated_at: updated,
     });
   }

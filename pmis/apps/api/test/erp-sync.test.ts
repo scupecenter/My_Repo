@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { erpAllowsInbound, erpAllowsOutbound, erpAuthHeader, erpConflictPolicy, erpDirection, erpItemsUrl, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
+import { erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpConflictPolicy, erpDirection, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
@@ -110,7 +110,7 @@ describe('erp sync', () => {
     expect(erpRunAllowed(true, null, 'tok')).toBe(false);
     expect(erpRunAllowed(true, 'https://erp.acme.example', null)).toBe(false);
     const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
-    expect(svc).toContain('erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret)');
+    expect(svc).toContain('erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)');
     expect(svc).toContain('ERP integration is off');
     const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
     expect(ext).toContain('This integration is off. Enable it in Settings to push.');
@@ -124,6 +124,75 @@ describe('erp sync', () => {
     expect(mig).toContain("DELETE FROM public.ext_integration_settings WHERE kind = 'erp'");
     expect(mig).toContain("'erp_connection_delete', 'ext_integration_setting', 'erp'");
     expect(mig).toContain("calc_require_admin('admin.settings', true)");
+  });
+
+  it('any ERP: the saved read path, method inputs and limit parameter are applied, https only', () => {
+    expect(erpItemsUrl('https://erp.acme.example/base/', 50, '/odata/Items', 'pageSize')).toBe('https://erp.acme.example/base/odata/Items?pageSize=50');
+    expect(erpItemsUrl('https://erp.acme.example/', 50, 'https://evil.example/x', 'limit;drop')).toBe('https://erp.acme.example/api/v1/items?limit=50');
+    expect(erpItemsUrl('https://user:pass@erp.acme.example/', 50)).toBeNull();
+    const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+    expect(svc).toContain('method: cfg.readMethod');
+    expect(svc).toContain('erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam)');
+    expect(svc).toContain('parseErpItems(JSON.parse(res.body.toString("utf8")) as unknown, cfg.mapping)');
+  });
+
+  it('any ERP: the field mapping reads the envelope and nested ERP field names into system fields', () => {
+    const mapping = erpMappingFromConfig({
+      items_path: 'data.results', field_item_code: 'sku', field_name: 'title', field_unit: 'measure.code',
+      field_quantity_on_hand: 'stock.qty', field_erp_updated_at: 'modified_at',
+    });
+    const rows = parseErpItems({
+      data: { results: [
+        { sku: 1001, title: 'Cable drum', measure: { code: 'roll' }, stock: { qty: '12.5' }, modified_at: 1765000000 },
+        { sku: 'X-2', title: 'No date', stock: { qty: 1 }, modified_at: 'not-a-date' },
+        { code: 'LEGACY', name: 'Alias must not win over the mapping', updated_at: '2026-12-05T10:00:00Z' },
+      ] },
+    }, mapping);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ item_code: '1001', name: 'Cable drum', unit: 'roll', quantity_on_hand: 12.5 });
+    expect(rows[0]!.erp_updated_at).toBe(new Date(1765000000 * 1000).toISOString());
+    expect(parseErpItems({ items: [] }, mapping)).toEqual([]);
+    expect(erpFieldPath('__proto__.polluted')).toBeNull();
+    expect(erpFieldPath('a.b.c')).toBe('a.b.c');
+    expect(erpFieldPath('a b')).toBeNull();
+    const payload = erpPushPayload(rows, 'ACME', mapping);
+    expect(payload.items).toEqual([{ sku: '1001', title: 'Cable drum', measure: { code: 'roll' }, stock: { qty: 12.5 }, modified_at: rows[0]!.erp_updated_at }]);
+  });
+
+  it('any ERP: the saved auth type presents the sealed secret safely, none sends nothing', () => {
+    expect(erpAuthHeaders(erpAuthFromConfig({}), 'tok')).toEqual({ authorization: 'Bearer tok' });
+    expect(erpAuthHeaders(erpAuthFromConfig({ auth_type: 'bearer', auth_prefix: 'Token' }), 'tok')).toEqual({ authorization: 'Token tok' });
+    expect(erpAuthHeaders(erpAuthFromConfig({ auth_type: 'api_key', auth_header: 'X-Custom-Key' }), 'tok')).toEqual({ 'x-custom-key': 'tok' });
+    expect(erpAuthHeaders(erpAuthFromConfig({ auth_type: 'api_key', auth_header: 'Host' }), 'tok')).toEqual({ 'x-api-key': 'tok' });
+    expect(erpAuthHeaders(erpAuthFromConfig({ auth_type: 'basic' }), 'user:pass')).toEqual({ authorization: `Basic ${Buffer.from('user:pass').toString('base64')}` });
+    expect(erpAuthHeaders(erpAuthFromConfig({ auth_type: 'none' }), 'tok')).toEqual({});
+    expect(erpRunAllowed(true, 'https://erp.acme.example', null, 'none')).toBe(true);
+    expect(erpRunAllowed(true, 'https://erp.acme.example', null, 'api_key')).toBe(false);
+    const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
+    for (const key of ['read_path', 'read_method', 'read_limit_param', 'items_path', 'field_item_code', 'field_name', 'field_unit', 'field_quantity_on_hand', 'field_erp_updated_at', 'auth_type', 'auth_header', 'auth_prefix']) {
+      expect(ext).toContain(`${key}:`);
+    }
+    expect(ext).toContain('Basic auth needs the secret as user:password.');
+    expect(ext).toContain('erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)');
+    expect(ext).toContain('requestPinnedHttps(resolved.target');
+  });
+
+  it('the connection test proves the mapping with a sample, before and after enabling', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+    expect(svc).toContain('sample: items?.[0] ?? null');
+    expect(svc).toContain('field_mapping: cfg?.mapping ?? null');
+    expect(svc).toContain('erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)');
+    const web = readFileSync(join(root, 'apps', 'web', 'src', 'pages', 'settings', 'ExternalIntegrations.tsx'), 'utf8');
+    for (const key of ['read_path', 'read_method', 'auth_type', 'auth_header', 'items_path', 'field_item_code', 'field_quantity_on_hand']) {
+      expect(web).toContain(`key: '${key}'`);
+    }
+    expect(web).toContain('erp-test-sample');
+    for (const lang of ['en', 'ar']) {
+      const i18n = JSON.parse(readFileSync(join(root, 'apps', 'web', 'src', 'i18n', `${lang}.json`), 'utf8')) as { extint: Record<string, string> };
+      for (const key of ['read_path', 'read_method', 'auth_type', 'auth_api_key', 'auth_basic', 'auth_none', 'items_path', 'field_item_code', 'field_name', 'field_unit', 'field_quantity_on_hand', 'field_erp_updated_at', 'erp_test_sample']) {
+        expect(i18n.extint[key], `${lang}.${key}`).toBeTruthy();
+      }
+    }
   });
 
   it('a manual run needs a reason', () => {

@@ -11,7 +11,8 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
+import { erpAuthFromConfig, erpAuthHeaders, erpLimitParam, erpMappingFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -31,6 +32,22 @@ const configSchema = z.object({
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   max_items_per_run: z.number().int().min(1).max(500).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
+  // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
+  // unset keeps the original contract (GET /api/v1/items?limit=N, legacy field names, Bearer).
+  read_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  read_method: z.enum(['GET', 'POST']).optional(),
+  read_limit_param: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_-]{0,40}$/).optional(),
+  items_path: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_item_code: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_name: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
+    .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
+  auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -208,7 +225,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -223,6 +240,15 @@ export class ExternalIntegrationsService {
       conflictPolicy: s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins' ? s.config.conflict_policy : 'external_wins',
       pushPath: typeof s.config.push_path === 'string' && /^\/[A-Za-z0-9/_-]{0,200}$/.test(s.config.push_path.trim()) ? s.config.push_path.trim() : '/sync',
       companyCode: typeof s.config.company_code === 'string' && s.config.company_code.trim() ? s.config.company_code.trim() : null,
+      // The saved read path/method, field mapping and auth presentation, applied by every ERP
+      // read, push and connection test. Unset keeps the original contract.
+      readPath: erpReadPath(s.config.read_path),
+      readMethod: erpReadMethod(s.config.read_method),
+      readLimitParam: erpLimitParam(s.config.read_limit_param),
+      authType: erpAuthFromConfig(s.config).type,
+      authHeader: erpAuthFromConfig(s.config).header,
+      authPrefix: erpAuthFromConfig(s.config).prefix,
+      mapping: erpMappingFromConfig(s.config),
     };
   }
 
@@ -243,13 +269,17 @@ export class ExternalIntegrationsService {
       if (!base || base.protocol !== 'https:' || base.username || base.password) {
         throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' }]);
       }
-      if (b.clear_secret) {
+      const authType = b.config.auth_type ?? 'bearer';
+      if (b.clear_secret && authType !== 'none') {
         throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The secret cannot be cleared while this integration is enabled. Disable it first.' }]);
       }
-      if (!b.secret) {
-        const existing = await this.setting('erp');
-        if (!existing.secret) {
+      if (authType !== 'none') {
+        const effectiveSecret = b.secret ?? (await this.setting('erp')).secret;
+        if (!effectiveSecret) {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+        }
+        if (authType === 'basic' && !effectiveSecret.includes(':')) {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Basic auth needs the secret as user:password.' }]);
         }
       }
     }
@@ -452,26 +482,29 @@ export class ExternalIntegrationsService {
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = cfg;
     let error: string | null = null;
-    if (!s.secret || typeof s.config.base_url !== 'string') {
+    const authHeaders = system === 'erp'
+      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
+      : { authorization: `Bearer ${s.secret}` };
+    const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
+    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await fetch(url, {
+          const status = await requestPinnedHttps(resolved.target, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+            timeoutMs: 10_000,
+            headers: { 'content-type': 'application/json', ...authHeaders },
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (status < 200 || status >= 300) error = `provider answered ${status}`;
         } catch {
           error = 'provider request failed';
         }
