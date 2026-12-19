@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,7 +10,6 @@ import { oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DELEGABLE_RIGHTS, grantsFromRights, rightsFromGrants, TOP_LEVEL_KEYS } from '../permissions/catalogue';
-import { grantsFromModules, modulesFromGrants } from './delegation-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 
 const STATES = ['active', 'scheduled', 'expired', 'revoked', 'all'] as const;
@@ -121,18 +120,16 @@ export class DelegationsService {
     if (b.module_codes.length > 0) {
       const custom = await customModuleKeys(this.db);
       b.module_codes.forEach((m, i) => { if (!TOP_LEVEL_KEYS.has(m) && !custom.has(m)) errors.push({ path: `/module_codes/${i}`, code: 'unknown_module', message: `Unknown module ${m}.` }); });
-      if (b.scope !== 'full') errors.push({ path: '/module_codes', code: 'invalid', message: 'A delegation limited to modules is a full delegation on those modules: a partial one lists rights.' });
+      errors.push({ path: '/module_codes', code: 'not_supported', message: 'A delegation cannot be limited to modules yet: the database stores rights and regions only.' });
     }
     if (new Set(b.region_codes).size !== b.region_codes.length) errors.push({ path: '/region_codes', code: 'duplicate', message: 'A region appears twice.' });
     if (errors.length > 0 || !kind || !targetId) throw problems.validation(errors);
     await this.checkTarget(kind, targetId, byUser ? '/to_user_id' : '/target_id');
 
-    const byModules = b.module_codes.length > 0;
-    // Limited to modules: every action on those modules, stored as grants (not is_full), so deleg_covers and idm_delegate check it as any other grant set.
-    const grants = byModules ? grantsFromModules(b.module_codes) : b.scope === 'partial' ? grantsFromRights(b.rights ?? []) : [];
-    const parent = await this.parentFor(auth, b.scope === 'full' && !byModules, grants);
+    const grants = b.scope === 'partial' ? grantsFromRights(b.rights ?? []) : [];
+    const parent = await this.parentFor(auth, b.scope === 'full', grants);
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT idm_delegate(${kind}::"DelegationTarget", ${kind === 'user' ? targetId : null}::uuid,
-      ${kind === 'role' ? targetId : null}::uuid, ${kind === 'group' ? targetId : null}::uuid, ${b.scope === 'full' && !byModules}::boolean,
+      ${kind === 'role' ? targetId : null}::uuid, ${kind === 'group' ? targetId : null}::uuid, ${b.scope === 'full'}::boolean,
       ${JSON.stringify(grants)}::jsonb, ${b.region_codes.length === 0}::boolean, ${b.region_codes}::int[], ${validFrom}::timestamptz, ${validTo}::timestamptz,
       ${b.allow_redelegate}::boolean, ${parent}::uuid, ${b.reason}::text)::text AS id`);
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
@@ -216,7 +213,6 @@ export class DelegationsService {
         : kind === 'role' && r.target_role ? { kind, id: r.target_role.id, label: r.target_role.name_en }
         : { kind, id: r.target_group?.id ?? '', label: r.target_group?.name ?? '' };
       const state = r.revoked ? 'revoked' : r.valid_from > now ? 'scheduled' : r.valid_to !== null && r.valid_to <= now ? 'expired' : 'active';
-      const mods = r.is_full ? null : modulesFromGrants(r.grants);
       const revoker = r.revoked_by ? by.get(r.revoked_by) : undefined;
       return {
         id: r.id,
@@ -224,10 +220,10 @@ export class DelegationsService {
         to_user: r.target_user ? ref(r.target_user) : null,
         target_kind: kind,
         target,
-        scope: r.is_full || mods !== null ? 'full' : 'partial',
-        rights: r.is_full || mods !== null ? [] : rightsFromGrants(r.grants),
+        scope: r.is_full ? 'full' : 'partial',
+        rights: r.is_full ? [] : rightsFromGrants(r.grants),
         region_codes: r.all_regions ? [] : r.regions.map((x) => x.region_id).sort((a, b) => a - b),
-        module_codes: mods ?? [],
+        module_codes: [],
         allow_redelegate: r.allow_redelegate,
         valid_from: r.valid_from,
         valid_to: r.valid_to,
