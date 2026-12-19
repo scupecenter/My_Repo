@@ -253,10 +253,19 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog,
     'key_provider', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'key_provider'),
     'verifiable_credential', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'verifiable_credential'))
 $$;
+CREATE OR REPLACE FUNCTION public.trust_oauth_wipe()
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n integer;
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'trust oauth wipe: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  DELETE FROM public.oauth_service_clients;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END $$;
 DO $$
 DECLARE r text; f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['trust_secret_save(text, text, boolean)','trust_secret_read(text)','trust_secret_status()'] LOOP
+  FOREACH f IN ARRAY ARRAY['trust_secret_save(text, text, boolean)','trust_secret_read(text)','trust_secret_status()','trust_oauth_wipe()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

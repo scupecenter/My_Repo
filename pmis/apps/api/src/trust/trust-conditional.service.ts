@@ -12,7 +12,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbo
 import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { authorizeVerifiedClient, hashSecret, issueAccessToken, newClientSecret, normalizeOAuthSettings, QuotaWindow } from './oauth-service';
+import { authorizeVerifiedClient, hashSecret, issueAccessToken, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, verifyAccessToken } from './oauth-service';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -77,15 +77,24 @@ export class TrustConditionalService {
   async wipeSecret(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({
-      kind: z.enum(['key_provider', 'verifiable_credential']),
+      kind: z.enum(['key_provider', 'verifiable_credential', 'oauth_service']),
       reason: z.string().trim().min(3).max(500),
     }).strict(), raw);
+    if (b.kind === 'oauth_service') {
+      // Full delete for the OAuth slice: every service client (and its
+      // idempotency keys, by cascade) is deleted through the definer door
+      // and the entered config resets to the inert defaults, so turning
+      // the slice back on resurrects nothing.
+      const rows = await this.db.queryRows<{ n: number }[]>(
+        Prisma.sql`SELECT trust_oauth_wipe() AS n`);
+      await this.writeSetting('trust.oauth_service', { ...OAUTH_DEFAULTS }, b.reason);
+      return { kind: b.kind, wiped: true, deactivated: true, clients_deleted: Number(rows[0]?.n ?? 0) };
+    }
     await this.saveSecret(b.kind, null, true);
     if (b.kind === 'key_provider') {
       await this.writeSetting('trust.key_provider', { imposed: false, by_purpose: {} }, b.reason);
     } else {
-      const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
-      await this.writeSetting('trust.verifiable_credential', { external_consumer_enabled: false, issuer_did: '', status_path: cfg.status_path }, b.reason);
+      await this.writeSetting('trust.verifiable_credential', { external_consumer_enabled: false, issuer_did: '', status_path: '/api/v1/qr-labels/verify' }, b.reason);
     }
     return { kind: b.kind, wiped: true, deactivated: true };
   }
@@ -194,6 +203,7 @@ export class TrustConditionalService {
     this.requireAdmin(auth);
     const cfg = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
     if (!cfg.enabled) throw problems.forbidden('action_forbidden', 'The OAuth service API is turned off.');
+    this.encKey(); // a client created while token signing cannot run would be half-activated
     const b = parse(z.object({
       name: z.string().trim().min(1).max(120),
       scopes: z.array(z.string().trim().min(1).max(80)).min(1).max(50),
@@ -283,9 +293,18 @@ export class TrustConditionalService {
     // VC runs the live probe with the entered-or-stored secret/key first and refuses the
     // whole save when it fails, so a slice is never half-activated. Clearing a secret while
     // its slice stays active deactivates that slice in the same save.
+    if (b.clear_key_provider_secret && b.key_provider_secret !== undefined) {
+      throw problems.badRequest('Clearing the key provider secret and entering a new one in the same save is refused; do one or the other.');
+    }
+    if (b.clear_vc_secret && (b.vc_signing_key_pem !== undefined || b.vc_generate_key)) {
+      throw problems.badRequest('Clearing the VC signing key and entering or generating a new one in the same save is refused; do one or the other.');
+    }
     const storedProvider = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
     const providerCfg = b.key_provider !== undefined ? normalizeKeyProviderSettings(b.key_provider) : storedProvider;
-    if (b.clear_key_provider_secret && b.key_provider === undefined) providerCfg.imposed = false;
+    // Clearing the secret deactivates the slice in the same save even when
+    // the same save also carries an imposed config: never imposed without
+    // the secret the probe just used.
+    if (b.clear_key_provider_secret) providerCfg.imposed = false;
     if (providerCfg.imposed && (b.key_provider !== undefined || b.key_provider_secret !== undefined)) {
       const purposes = Object.entries(providerCfg.by_purpose).filter(([, c]) => c.provider !== 'local');
       if (purposes.length === 0) throw problems.badRequest('Imposing a key provider needs at least one purpose set to hsm, kms or pkcs11.');
@@ -297,12 +316,12 @@ export class TrustConditionalService {
       const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
       for (const [purpose] of purposes) await this.probeKeyProvider(providerCfg, purpose, secret);
     }
-    if (b.key_provider !== undefined || (b.clear_key_provider_secret && storedProvider.imposed)) {
+    if (b.key_provider !== undefined || b.clear_key_provider_secret) {
       writes.push(['trust.key_provider', providerCfg]);
     }
     const storedVc = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
     const vcCfg = b.verifiable_credential !== undefined ? normalizeVcSettings(b.verifiable_credential) : storedVc;
-    if (b.clear_vc_secret && b.verifiable_credential === undefined) vcCfg.external_consumer_enabled = false;
+    if (b.clear_vc_secret) vcCfg.external_consumer_enabled = false;
     let generatedVcKey: string | null = null;
     if (b.vc_generate_key) {
       generatedVcKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
@@ -317,7 +336,7 @@ export class TrustConditionalService {
         if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
       } catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
     }
-    if (b.verifiable_credential !== undefined || (b.clear_vc_secret && storedVc.external_consumer_enabled)) {
+    if (b.verifiable_credential !== undefined || b.clear_vc_secret) {
       writes.push(['trust.verifiable_credential', vcCfg]);
     }
     // The OAuth slice is always written from its normalized value: the
@@ -326,6 +345,13 @@ export class TrustConditionalService {
     // slice). No user-supplied presence flag decides a security setting.
     const oauthCfg = normalizeOAuthSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
       Prisma.sql`SELECT value AS v FROM settings WHERE key = 'trust.oauth_service'`))[0]?.v);
+    if (oauthCfg.enabled && b.oauth_service !== undefined) {
+      // Activation gate: enabling OAuth re-runs the live signing probe and
+      // refuses the whole save when token signing cannot actually run
+      // (for example the platform secret key is not configured), so the
+      // slice is never enabled half-activated.
+      this.probeOAuth(oauthCfg);
+    }
     writes.push(['trust.oauth_service', oauthCfg]);
     if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
       await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
@@ -380,6 +406,36 @@ export class TrustConditionalService {
     const r = await this.probeKeyProvider(cfg, b.purpose, secret);
     return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature_bytes,
       imposed: stored.imposed, tested_at: new Date().toISOString() };
+  }
+
+  /** Live OAuth signing probe: issue a probe access token and verify it back, server-side. */
+  private probeOAuth(cfg: { token_ttl_seconds: number }) {
+    const signingKey = createHmac('sha256', this.encKey()).update('trust:oauth-token').digest();
+    const probe = issueAccessToken(signingKey, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
+    const claims = verifyAccessToken(signingKey, probe);
+    if (!claims || claims.scope !== 'trust:test') {
+      throw problems.badRequest('OAuth token signing test failed; the slice was not activated.');
+    }
+    return claims;
+  }
+
+  /**
+   * Live OAuth test before or after activation: the draft ttl/quota from
+   * the screen when given, the stored ones otherwise. Testing never
+   * enables the slice and creates no client.
+   */
+  async testOAuth(auth: AuthContext, raw?: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      token_ttl_seconds: z.number().int().min(60).max(86400).optional(),
+      default_quota_per_minute: z.number().int().min(1).max(100000).optional(),
+    }).strict(), raw ?? {});
+    const stored = normalizeOAuthSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeOAuthSettings({ ...stored, ...b });
+    const claims = this.probeOAuth(cfg);
+    return { ok: true, scope: claims.scope, token_ttl_seconds: cfg.token_ttl_seconds,
+      default_quota_per_minute: cfg.default_quota_per_minute,
+      enabled: stored.enabled, tested_at: new Date().toISOString() };
   }
 
   async deviceWipeReport(raw: unknown) {

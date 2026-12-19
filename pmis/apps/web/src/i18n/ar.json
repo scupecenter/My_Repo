@@ -20473,5 +20473,7 @@
   "trust.device_revoked": "أُلغي الجهاز؛ تُمسح قائمته المختومة عند أول اتصال.",
   "trust.oauth_client_id": "معرف العميل للإلغاء",
   "trust.oauth_revoked": "أُلغي عميل OAuth؛ لم يعد سره يمنح توكنا.",
+  "trust.oauth_test_ok": "نجح اختبار توقيع توكن OAuth.",
+  "trust.oauth_wiped": "مُسحت شريحة OAuth: حُذف كل عميل وأُوقف التفعيل.",
   "settings.section_security_trust": "الثقة والتوقيع"
 }

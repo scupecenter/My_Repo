@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import type { ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useIssueVc, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestVc, useWipeTrustSecret,
+  useCreateOAuthClient, useIssueVc, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -35,6 +35,7 @@ export function TrustSettings() {
   const wipe = useWipeTrustSecret();
   const issueVc = useIssueVc();
   const testVc = useTestVc();
+  const testOAuth = useTestOAuth();
   const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string }>>({});
   const [providerSecret, setProviderSecret] = useState('');
   const [did, setDid] = useState('');
@@ -55,13 +56,13 @@ export function TrustSettings() {
   const [secret, setSecret] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
-  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending;
+  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok); } catch { /* error shown below */ }
   };
   const saveSettings = (patch: Record<string, unknown>) =>
     run(() => save.mutateAsync({ ...patch, reason: reason.trim() }), t('trust.saved'));
-  const err = errText((save.error || register.error || revoke.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error) as ApiError | null);
+  const err = errText((save.error || register.error || revoke.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error || testOAuth.error) as ApiError | null);
   return (
     <section className="card space-y-4 p-4" data-testid="page-trust-settings">
       <div>
@@ -164,6 +165,13 @@ export function TrustSettings() {
         <legend className="font-semibold">{t('trust.oauth')}</legend>
         <SwitchRow label={t('trust.oauth_enabled')} testid="trust-oauth-enabled" checked={s.oauth_service.enabled}
           onChange={(on) => void saveSettings({ oauth_service: { ...s.oauth_service, enabled: on } })} />
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className="btn" data-testid="trust-oauth-test" disabled={busy}
+            onClick={() => void run(() => testOAuth.mutateAsync({}), t('trust.oauth_test_ok'))}>{t('trust.test')}</button>
+          <button type="button" className="btn" data-testid="trust-oauth-wipe" disabled={busy || reason.trim().length < 3}
+            onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'oauth_service', reason: reason.trim() }); setSecret(''); setRevokeClientId(''); }, t('trust.oauth_wiped'))}>
+            {t('trust.wipe')}</button>
+        </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('trust.oauth_client_name')}
             <input className="input mt-1 font-normal" data-testid="trust-oauth-name" value={clientName} onChange={(e) => setClientName(e.target.value)} /></label>

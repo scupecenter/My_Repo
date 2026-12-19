@@ -20339,5 +20339,7 @@
   "trust.device_revoked": "Device revoked; its sealed queue is wiped on next contact.",
   "trust.oauth_client_id": "Client id to revoke",
   "trust.oauth_revoked": "OAuth client revoked; its secret no longer grants a token.",
+  "trust.oauth_test_ok": "OAuth token signing test passed.",
+  "trust.oauth_wiped": "OAuth slice wiped: every client deleted and the slice deactivated.",
   "settings.section_security_trust": "Trust and signing"
 }

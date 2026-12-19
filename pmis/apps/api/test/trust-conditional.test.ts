@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
-import { KEY_PROVIDER_DEFAULTS, httpExternalSigner, pinnedExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
 import { authorizeClient, authorizeVerifiedClient, IdempotencyStore, issueAccessToken, newClientSecret, normalizeOAuthSettings, OAUTH_DEFAULTS, QuotaWindow, secretMatches, verifyAccessToken, type OAuthSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
@@ -148,24 +148,15 @@ describe('conditional trust row security (migration 12524 audit repair)', () => 
 });
 
 describe('trust activation-only completion (admin screen doors)', () => {
-  it('the connected HTTP signer signs through the admin-entered endpoint and refuses plain http', async () => {
-    const seen: string[] = [];
-    const signer = httpExternalSigner(async (url, init) => {
-      seen.push(String(url));
-      const body = JSON.parse(String((init as RequestInit).body)) as { key_id: string; message_b64: string };
-      expect(body.key_id).toBe('k1');
-      expect(Buffer.from(body.message_b64, 'base64').toString()).toBe('probe');
-      return new Response(JSON.stringify({ signature_b64: Buffer.from('sig').toString('base64') }), { status: 200 });
-    });
-    await expect(signer.sign({ provider: 'kms', keyId: 'k1', endpoint: 'https://kms.example/sign', message: Buffer.from('probe') }))
-      .resolves.toEqual(Buffer.from('sig'));
-    expect(seen).toEqual(['https://kms.example/sign']);
-    await expect(signer.sign({ provider: 'kms', keyId: 'k1', endpoint: 'http://kms.example/sign', message: Buffer.from('probe') }))
-      .rejects.toBeInstanceOf(KeyProviderUnavailable);
+  it('no direct-fetch external signer remains; the pinned transport is the only connected signer', () => {
+    const kp = readFileSync(join(__dirname, '..', 'src', 'trust', 'key-provider.ts'), 'utf8');
+    expect(kp).not.toContain('httpExternalSigner');
+    expect(kp).not.toContain('fetchFn');
+    expect(kp).toContain('pinnedExternalSigner');
   });
   it('every trust write door is System Admin only and the settings door refuses half-activation', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
-    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider', 'wipeSecret', 'issueVc', 'testVc']) {
+    for (const door of ['registerKey', 'revokeKey', 'createOAuthClient', 'revokeOAuthClient', 'revokeDevice', 'saveSettings', 'testKeyProvider', 'wipeSecret', 'issueVc', 'testVc', 'testOAuth']) {
       const at = svc.indexOf(`async ${door}(`);
       expect(at, door).toBeGreaterThan(-1);
       expect(svc.slice(at, at + 220), door).toContain('this.requireAdmin(auth)');
@@ -242,5 +233,33 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
       expect(schema, name).toContain(`${name}: {`);
     }
     expect(schema).toContain('"/trust/oauth/clients/revoke"');
+  });
+  it('clearing a secret deactivates its slice in the same save and OAuth has a test, gate and full wipe', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
+    // No half-activation: clear + imposed/enabled in one save deactivates,
+    // and clear + new secret in one save is refused as ambiguous.
+    expect(svc).toContain('if (b.clear_key_provider_secret) providerCfg.imposed = false;');
+    expect(svc).toContain('if (b.clear_vc_secret) vcCfg.external_consumer_enabled = false;');
+    expect(svc).toContain('Clearing the key provider secret and entering a new one');
+    expect(svc).toContain('Clearing the VC signing key and entering or generating a new one');
+    // VC wipe deletes the entered status path too, not only the DID.
+    expect(svc).toContain("status_path: '/api/v1/qr-labels/verify'");
+    // OAuth: live test before/after, activation gate re-runs the probe,
+    // full wipe deletes clients and resets the entered config.
+    expect(svc).toContain('async testOAuth(');
+    expect(svc).toContain('this.probeOAuth(oauthCfg)');
+    expect(svc).toContain('trust_oauth_wipe()');
+    expect(svc).toContain('clients_deleted');
+    const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
+    expect(migration).toContain('CREATE OR REPLACE FUNCTION public.trust_oauth_wipe()');
+    expect(migration).toContain('DELETE FROM public.oauth_service_clients');
+    const schema = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
+    expect(schema).toContain('"/trust/oauth/test"');
+    expect(schema).toContain('post: operations["testTrustOAuth"]');
+    expect(schema).toContain('post: operations["saveTrustSettings"]');
+    expect(schema).toContain('post: operations["testTrustVc"]');
+    const screen = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'pages', 'settings', 'TrustSettings.tsx'), 'utf8');
+    expect(screen).toContain('trust-oauth-test');
+    expect(screen).toContain('trust-oauth-wipe');
   });
 });

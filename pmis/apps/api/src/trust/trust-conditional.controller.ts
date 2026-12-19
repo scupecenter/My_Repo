@@ -28,6 +28,9 @@ export class TrustConditionalController {
   @Post('oauth/clients/revoke') @HttpCode(200)
   revokeClient(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.revokeOAuthClient(auth, body); }
 
+  @Post('oauth/test') @HttpCode(200)
+  testOAuth(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.testOAuth(auth, body); }
+
   @Public() @Post('oauth/token') @HttpCode(200)
   token(@Body() body: unknown) { return this.svc.oauthToken(body); }
 

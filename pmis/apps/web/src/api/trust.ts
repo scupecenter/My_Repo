@@ -33,3 +33,4 @@ export const useWipeTrustSecret = () => useTrustMutation<{ kind: string; reason:
 export const useIssueVc = () => useTrustMutation<{ family: string; ref: string; code: string }>('/trust/vc/issue');
 export const useTestVc = () => useTrustMutation<{ issuer_did?: string; vc_signing_key_pem?: string }>('/trust/vc/test');
 export const useRevokeOAuthClient = () => useTrustMutation<{ client_id: string; reason: string }>('/trust/oauth/clients/revoke');
+export const useTestOAuth = () => useTrustMutation<{ token_ttl_seconds?: number; default_quota_per_minute?: number }>('/trust/oauth/test');

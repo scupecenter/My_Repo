@@ -42497,6 +42497,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/oauth/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live OAuth token-signing test, before or after activation (System Admin)
+         */
+        post: operations["testTrustOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trust/devices/revoke": {
         parameters: {
             query?: never;
@@ -42549,12 +42568,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Save conditional trust settings (System Admin)
          */
-        post: operations["trustRegisterKey"];
+        post: operations["saveTrustSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42571,12 +42587,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Live test of the external signer for one purpose, before or after imposing it
          */
-        post: operations["trustRegisterKey"];
+        post: operations["testTrustKeyProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42593,12 +42606,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Wipe a sealed trust activation secret (or the whole OAuth slice) and deactivate it
          */
-        post: operations["trustRegisterKey"];
+        post: operations["wipeTrustSecret"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42615,12 +42625,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Issue a verifiable credential server-side (QR payload)
          */
-        post: operations["trustRegisterKey"];
+        post: operations["issueTrustVc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42637,12 +42644,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Verify a presented verifiable credential
          */
-        post: operations["trustRegisterKey"];
+        post: operations["verifyTrustVc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -42659,12 +42663,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
+         * Live verifiable-credential issue/verify test
          */
-        post: operations["trustRegisterKey"];
+        post: operations["testTrustVc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -145891,6 +145892,215 @@ export interface operations {
         };
     };
 
+    saveTrustSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustKeyProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyProviderTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyProviderTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    wipeTrustSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
