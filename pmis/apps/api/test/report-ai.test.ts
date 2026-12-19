@@ -1,11 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, startApp, superDbFor } from './helpers';
+import { Api, beginAs, startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { actor, plainAdmin, type Actor } from './wf-helpers';
+import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 
 /**
  * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 1670 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
@@ -38,8 +38,8 @@ const makeView = async (ownerId: string, name: string): Promise<string> => {
 // site portfolio, issues for the issues overview) and saving a conversation needs the
 // separate reports draft permission; the anomaly scan and the settings door are
 // System Admin / delegation doors (calc_require_admin), so the admin is a plain admin.
-const aiUser = async (): Promise<Actor> =>
-  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view', 'draft'), ...G('sites', 'view'), ...G('dashboard', 'view'), ...G('issues', 'view'), ...G('quality', 'view')], regions: [5], modules: null });
+const aiUser = async (regions: number[] = [5]): Promise<Actor> =>
+  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view', 'draft'), ...G('sites', 'view'), ...G('dashboard', 'view'), ...G('issues', 'view'), ...G('quality', 'view')], regions, modules: null });
 const aiAdmin = async (): Promise<Actor> => plainAdmin(app, db);
 
 beforeAll(async () => {
@@ -198,6 +198,67 @@ describe('report AI and conversation (11721)', () => {
     expect(res.body.citations.length).toBeGreaterThan(0);
     expect(res.body.citations[0].scope).toEqual({ region_id: null, as_of: null });
     expect(res.body.text).toBe('generated answer');
+  });
+
+  it('non-empty region/as_of narrow the dictionary read at the gate and in summary/variance', async () => {
+    // sites_active is a direct count (9649): region_id filters the counted sites on top of the
+    // caller's dashboard regions, and as_of is the date the value is read under, echoed back by
+    // pmo_metric_value. Counts are differential: the shared test database may already hold sites.
+    const a = await aiUser([5, 6]);
+    const asOf = '2026-12-01';
+    const otherAsOf = '2026-11-01';
+    const gateDb = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_AIR as string });
+    await gateDb.connect();
+    const seeded: string[] = [];
+    try {
+      await gateDb.query('BEGIN');
+      await beginAs(gateDb, a.user.id);
+      const gate = async (region: number, date: string) => {
+        const r = await gateDb.query(
+          `SELECT report_ai_metric_values(ARRAY['sites_active'], $1::int, $2::date) AS r`, [region, date]);
+        return (r.rows[0].r as { key: string; value: number; denominator: number; as_of: string }[])[0]!;
+      };
+      const base5 = await gate(5, asOf);
+      const base6 = await gate(6, asOf);
+      for (let i = 0; i < 2; i += 1) seeded.push((await makeSite(db, 5)).id);
+      for (let i = 0; i < 3; i += 1) seeded.push((await makeSite(db, 6)).id);
+      const after5 = await gate(5, asOf);
+      const after6 = await gate(6, asOf);
+      expect(after5).toMatchObject({ key: 'sites_active', value: base5.value + 2, denominator: base5.denominator + 2, as_of: asOf });
+      expect(after6).toMatchObject({ key: 'sites_active', value: base6.value + 3, denominator: base6.denominator + 3, as_of: asOf });
+      // The gate passes region/as_of through unchanged to the dictionary door.
+      const direct = await gateDb.query(`SELECT pmo_metric_value('sites_active', $1::int, $2::date) AS r`, [5, asOf]);
+      expect(direct.rows[0].r).toMatchObject({ value: after5.value, denominator: after5.denominator, as_of: asOf });
+      const otherDate = await gate(5, otherAsOf);
+      expect(otherDate.as_of).toBe(otherAsOf);
+      expect(otherDate.value).toBe(after5.value);
+      await gateDb.query('ROLLBACK');
+
+      const variance = await a.api.call('post', '/reports/ai/variance', { metric_key: 'sites_active', region_id: 5, as_of: asOf });
+      expect(variance.status).toBe(200);
+      expect(variance.body.value.value).toBe(after5.value);
+      expect(variance.body.citations[0].value).toBe(after5.value);
+      expect(variance.body.citations[0].scope).toEqual({ region_id: 5, as_of: asOf });
+      expect(variance.body.citations[0].period.as_of).toBe(asOf);
+
+      const viewId = await makeView(a.user.id, 'Report AI test region as-of');
+      const summary = await a.api.call('post', '/reports/ai/summary', { report_view_id: viewId, metric_keys: ['sites_active'], region_id: 6, as_of: otherAsOf });
+      expect(summary.status).toBe(200);
+      expect(summary.body.citations[0].value).toBe(after6.value);
+      expect(summary.body.citations[0].scope).toEqual({ region_id: 6, as_of: otherAsOf });
+      expect(summary.body.citations[0].period.as_of).toBe(otherAsOf);
+
+      // A caller whose dashboard regions exclude region 6 gets a truthful 0 there, never its value.
+      const restricted = await aiUser([5]);
+      const leak = await restricted.api.call('post', '/reports/ai/variance', { metric_key: 'sites_active', region_id: 6, as_of: asOf });
+      expect(leak.status).toBe(200);
+      expect(leak.body.value.value).toBe(0);
+      expect(leak.body.citations[0].scope).toEqual({ region_id: 6, as_of: asOf });
+    } finally {
+      await gateDb.query('ROLLBACK').catch(() => undefined);
+      await gateDb.end().catch(() => undefined);
+      if (seeded.length) await db.query('DELETE FROM sites WHERE id = ANY($1::uuid[])', [seeded]).catch(() => undefined);
+    }
   });
 
   it('A5: the settings round-trip with reason and If-Match', async () => {
