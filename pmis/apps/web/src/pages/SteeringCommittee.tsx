@@ -38,6 +38,13 @@ export function SteeringCommittee() {
   const [meetingJoinUrl, setMeetingJoinUrl] = useState('');
   const [meetingLocation, setMeetingLocation] = useState('');
   const [alertChannels, setAlertChannels] = useState<string[] | null>(null);
+  // Activation-only setup (Ahmed 2026-12-19): the committee, its members and
+  // its settings are entered and activated here, never through the API door.
+  type MemberDraft = { user_id: string; role: string; term_start: string; term_end: string;
+    alternate_user_id: string; delegate_user_id: string; delegate_from: string; delegate_to: string; coi: boolean };
+  const [setup, setSetup] = useState<null | { code: string; name_en: string; name_ar: string;
+    scope_kind: string; project_code: string; party_key: string; enabled: boolean; members: MemberDraft[] }>(null);
+  const [cfgDraft, setCfgDraft] = useState<null | Record<string, unknown>>(null);
   const [alertEvents, setAlertEvents] = useState<string[] | null>(null);
   const d = q.data;
   const sel: SteeringSubmission | undefined = useMemo(
@@ -78,8 +85,8 @@ export function SteeringCommittee() {
 
       <section className="card p-4" data-testid="steering-members">
         <h2 className="font-semibold">{committee ? (ar && committee.name_ar ? committee.name_ar : committee.name_en) : L('No committee yet', 'لا لجنة بعد')}</h2>
-        {!committee && <EmptyState title={L('Create the committee through the API settings door (chair, members, sponsor, PMO secretary, presenter, observers).',
-          'أنشئ اللجنة من باب الإعدادات (رئيس، أعضاء، راعٍ، أمانة PMO، مقدم، مراقبون).')} />}
+        {!committee && <EmptyState title={L('No committee yet — create and activate it in the setup form below (chair, members, sponsor, PMO secretary, presenter, observers).',
+          'لا لجنة بعد — أنشئها وفعّلها من نموذج الإعداد أدناه (رئيس، أعضاء، راعٍ، أمانة PMO، مقدم، مراقبون).')} />}
         <ul className="mt-2 space-y-1 text-sm">
           {(committee?.members ?? []).map((m) => (
             <li key={m.user_id} data-testid={`steering-member-${m.user_id}`}>
@@ -100,6 +107,159 @@ export function SteeringCommittee() {
           {' · '}{L('alternate', 'البديل')} {cfg.allow_alternate ? L('on', 'مفعّل') : L('off', 'معطّل')}
         </p>
       </section>
+
+
+      {(() => {
+        const draft = setup ?? {
+          code: committee?.code ?? 'steering', name_en: committee?.name_en ?? 'Steering Committee',
+          name_ar: committee?.name_ar ?? '', scope_kind: committee?.scope_kind ?? 'global',
+          project_code: committee?.project_code ?? '', party_key: committee?.party_key ?? '',
+          enabled: committee?.enabled ?? true,
+          members: (committee?.members ?? []).map((m) => ({
+            user_id: m.user_id, role: m.role, term_start: m.term_start ?? '', term_end: m.term_end ?? '',
+            alternate_user_id: m.alternate_user_id ?? '', delegate_user_id: m.delegate_user_id ?? '',
+            delegate_from: m.delegate_from ?? '', delegate_to: m.delegate_to ?? '', coi: Boolean(m.coi_declared_at),
+          })),
+        };
+        const set = (patch: Partial<typeof draft>) => setSetup({ ...draft, ...patch });
+        const setMember = (i: number, patch: Partial<MemberDraft>) =>
+          set({ members: draft.members.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
+        const cfgd = cfgDraft ?? cfg;
+        const setCfg = (k: string, v: unknown) => setCfgDraft({ ...cfgd, [k]: v });
+        const boolField = (k: string, en: string, arText: string) => (
+          <label key={k} className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={Boolean(cfgd[k])} data-testid={`steering-cfg-${k}`}
+              onChange={(e) => setCfg(k, e.target.checked)} />{L(en, arText)}
+          </label>);
+        const numField = (k: string, en: string, arText: string) => (
+          <label key={k} className="text-xs">{L(en, arText)}
+            <input type="number" className="input ms-1 w-20" data-testid={`steering-cfg-${k}`}
+              value={Number(cfgd[k] ?? 0)} onChange={(e) => setCfg(k, Number(e.target.value))} />
+          </label>);
+        return (
+          <section className="card space-y-3 p-4" data-testid="steering-setup">
+            <h2 className="font-semibold">{L('Committee setup and activation', 'إعداد اللجنة وتفعيلها')}</h2>
+            <label className="block text-sm">{L('Reason (required)', 'السبب (إلزامي)')}
+              <input className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="steering-setup-reason" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input className="input" data-testid="steering-setup-code" value={draft.code}
+                onChange={(e) => set({ code: e.target.value })} placeholder={L('Code', 'الرمز')} />
+              <input className="input" data-testid="steering-setup-name-en" value={draft.name_en}
+                onChange={(e) => set({ name_en: e.target.value })} placeholder={L('Name (English)', 'الاسم بالإنجليزية')} />
+              <input className="input" data-testid="steering-setup-name-ar" value={draft.name_ar}
+                onChange={(e) => set({ name_ar: e.target.value })} placeholder={L('Name (Arabic)', 'الاسم بالعربية')} />
+              <select className="input" data-testid="steering-setup-scope" value={draft.scope_kind}
+                onChange={(e) => set({ scope_kind: e.target.value })}>
+                {['global', 'project', 'party', 'portfolio'].map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <input className="input" data-testid="steering-setup-project" value={draft.project_code}
+                onChange={(e) => set({ project_code: e.target.value })} placeholder={L('Project code', 'رمز المشروع')} />
+              <input className="input" data-testid="steering-setup-party" value={draft.party_key}
+                onChange={(e) => set({ party_key: e.target.value })} placeholder={L('Party key', 'مفتاح الجهة')} />
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" data-testid="steering-setup-enabled" checked={draft.enabled}
+                  onChange={(e) => set({ enabled: e.target.checked })} />{L('Enabled', 'مفعّلة')}
+              </label>
+            </div>
+            <div className="space-y-2" data-testid="steering-setup-members">
+              {draft.members.map((m, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2" data-testid={`steering-setup-member-${i}`}>
+                  <input className="input w-72" data-testid={`steering-member-user-${i}`} value={m.user_id}
+                    onChange={(e) => setMember(i, { user_id: e.target.value })}
+                    placeholder={L('Member user id', 'معرف المستخدم العضو')} />
+                  <select className="input" data-testid={`steering-member-role-${i}`} value={m.role}
+                    onChange={(e) => setMember(i, { role: e.target.value })}>
+                    {['chair', 'vice_chair', 'member', 'sponsor', 'pmo_secretary', 'presenter', 'observer']
+                      .map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                  <input type="date" className="input" data-testid={`steering-member-term-start-${i}`} value={m.term_start}
+                    onChange={(e) => setMember(i, { term_start: e.target.value })} />
+                  <input type="date" className="input" data-testid={`steering-member-term-end-${i}`} value={m.term_end}
+                    onChange={(e) => setMember(i, { term_end: e.target.value })} />
+                  <input className="input w-72" data-testid={`steering-member-alternate-${i}`} value={m.alternate_user_id}
+                    onChange={(e) => setMember(i, { alternate_user_id: e.target.value })}
+                    placeholder={L('Alternate user id', 'معرف البديل')} />
+                  <input className="input w-72" data-testid={`steering-member-delegate-${i}`} value={m.delegate_user_id}
+                    onChange={(e) => setMember(i, { delegate_user_id: e.target.value })}
+                    placeholder={L('Delegate user id', 'معرف المفوَّض')} />
+                  <input type="date" className="input" data-testid={`steering-member-delegate-from-${i}`} value={m.delegate_from}
+                    onChange={(e) => setMember(i, { delegate_from: e.target.value })} />
+                  <input type="date" className="input" data-testid={`steering-member-delegate-to-${i}`} value={m.delegate_to}
+                    onChange={(e) => setMember(i, { delegate_to: e.target.value })} />
+                  <label className="flex items-center gap-1 text-xs">
+                    <input type="checkbox" data-testid={`steering-member-coi-${i}`} checked={m.coi}
+                      onChange={(e) => setMember(i, { coi: e.target.checked })} />
+                    {L('Conflict declared', 'تعارض مُفصح')}
+                  </label>
+                  <button type="button" className="btn" data-testid={`steering-member-remove-${i}`}
+                    onClick={() => set({ members: draft.members.filter((_, j) => j !== i) })}>
+                    {L('Remove', 'إزالة')}
+                  </button>
+                </div>))}
+              <button type="button" className="btn" data-testid="steering-member-add"
+                onClick={() => set({ members: [...draft.members, { user_id: '', role: 'member', term_start: '',
+                  term_end: '', alternate_user_id: '', delegate_user_id: '', delegate_from: '', delegate_to: '', coi: false }] })}>
+                {L('Add member', 'إضافة عضو')}
+              </button>
+              <button type="button" className="btn btn-accent" data-testid="steering-setup-save"
+                onClick={() => needReason() && void run(ops.saveCommittee.mutateAsync({
+                  reason, code: draft.code, name_en: draft.name_en, name_ar: draft.name_ar || null,
+                  scope_kind: draft.scope_kind, project_code: draft.project_code || null,
+                  party_key: draft.party_key || null, enabled: draft.enabled,
+                  members: draft.members.filter((m) => m.user_id.trim()).map((m) => ({
+                    user_id: m.user_id.trim(), role: m.role, status: 'active',
+                    ...(m.term_start ? { term_start: m.term_start } : {}),
+                    term_end: m.term_end || null,
+                    alternate_user_id: m.alternate_user_id.trim() || null,
+                    delegate_user_id: m.delegate_user_id.trim() || null,
+                    delegate_from: m.delegate_from || null, delegate_to: m.delegate_to || null,
+                    coi_declared_at: m.coi ? new Date().toISOString() : null,
+                  })),
+                }), L('Committee saved and activated.', 'حُفظت اللجنة وفُعّلت.'))}>
+                {L('Save and activate committee', 'حفظ اللجنة وتفعيلها')}
+              </button>
+            </div>
+            <div className="space-y-2 border-t border-line pt-3" data-testid="steering-settings-form">
+              <h3 className="font-semibold">{L('Committee settings', 'إعدادات اللجنة')}</h3>
+              <div className="flex flex-wrap gap-3">
+                {boolField('enabled', 'Enabled', 'مفعّلة')}
+                {numField('quorum_pct', 'Quorum %', 'النصاب %')}
+                {numField('quorum_min', 'Quorum minimum', 'حد النصاب الأدنى')}
+                {boolField('require_chair_for_quorum', 'Chair required for quorum', 'الرئيس لازم للنصاب')}
+                {boolField('sponsor_votes', 'Sponsor votes', 'الراعي يصوت')}
+                {boolField('secretary_votes', 'Secretary votes', 'الأمانة تصوت')}
+                {boolField('require_pmo_review', 'PMO review required', 'مراجعة PMO إلزامية')}
+                {boolField('require_sponsor_review', 'Sponsor review required', 'مراجعة الراعي إلزامية')}
+                {boolField('require_coi_declaration', 'COI declaration required', 'إفصاح التعارض إلزامي')}
+                {boolField('allow_delegation', 'Delegation allowed', 'التفويض مسموح')}
+                {boolField('allow_alternate', 'Alternate allowed', 'البديل مسموح')}
+                {numField('voting_deadline_days', 'Voting deadline days', 'أيام مهلة التصويت')}
+                {numField('decision_due_days', 'Decision due days', 'أيام استحقاق القرار')}
+                {numField('condition_due_days', 'Condition due days', 'أيام استحقاق الشرط')}
+                {numField('reminder_days_before', 'Reminder days before', 'أيام التذكير قبل')}
+                {numField('escalate_after_days', 'Escalate after days', 'التصعيد بعد أيام')}
+                {boolField('sign_decision', 'Sign decision', 'توقيع القرار')}
+                {boolField('sign_minutes', 'Sign minutes', 'توقيع المحضر')}
+                {boolField('notify_members', 'Notify members', 'إشعار الأعضاء')}
+                {boolField('show_on_mobile', 'Show on mobile', 'إظهار على الجوال')}
+                <label className="text-xs">{L('Meeting mode', 'نمط الاجتماع')}
+                  <select className="input ms-1" data-testid="steering-cfg-meeting_mode"
+                    value={String(cfgd.meeting_mode ?? 'async')}
+                    onChange={(e) => setCfg('meeting_mode', e.target.value)}>
+                    {['async', 'virtual', 'hybrid', 'physical'].map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </label>
+              </div>
+              <button type="button" className="btn btn-accent" data-testid="steering-settings-save"
+                onClick={() => needReason() && void run(ops.saveSettings.mutateAsync({
+                  reason, committee_id: committee?.id ?? null, config: cfgd,
+                }), L('Committee settings saved.', 'حُفظت إعدادات اللجنة.'))}>
+                {L('Save settings', 'حفظ الإعدادات')}
+              </button>
+            </div>
+          </section>);
+      })()}
 
       <section className="card p-4" data-testid="steering-inbox">
         <h2 className="font-semibold">{L('Inbox', 'صندوق الوارد')}</h2>
