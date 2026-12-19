@@ -168,7 +168,7 @@ export class MeetingsService extends FeatureSettingsService {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT meeting_create(${b.title}::text, ${b.body ?? ''}::text, ${b.site_id ?? null}::uuid, ${b.starts_at}::timestamptz, ${b.ends_at}::timestamptz,
           ${b.provider ?? 'none'}::text, ${b.join_url ?? null}::text, ${b.location ?? null}::text, ${JSON.stringify(b.participants)}::jsonb)::text AS id`);
-      // 12401: a Teams meeting is created automatically when the admin switches say so (never blocks creation).
+      // 99986: a Teams meeting is created automatically when the admin switches say so (never blocks creation).
       if ((b.provider ?? 'none') === 'teams') await this.ext?.teamsAutoCreate(rows[0]!.id);
       return this.get(auth, rows[0]!.id);
     } catch (e) {

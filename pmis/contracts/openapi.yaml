@@ -5,7 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
-    - 0.15.12401 (2026-12-17): Microsoft Teams Graph completion (migration 12401, mirror db/sql/12401_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
+    - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
@@ -107,7 +107,7 @@ info:
     - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
-    - 0.15.12402 (2026-12-11): Channel chat as an external integration kind (migration 12402, mirror db/sql/12402_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
+    - 0.15.9986 (2026-12-11): Channel chat as an external integration kind (migration 9986, mirror db/sql/9986_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
@@ -3532,7 +3532,7 @@ paths:
       operationId: teamsTestConnection
       summary: Test the Teams Graph connection (recorded)
       description: |
-        0.15.12401. System Admin. Completeness, OAuth token, organizer and channel checks; every result is recorded.
+        0.15.99986. System Admin. Completeness, OAuth token, organizer and channel checks; every result is recorded.
       requestBody:
         required: true
         content:
@@ -3558,7 +3558,7 @@ paths:
       operationId: teamsDispatch
       summary: Dispatch queued Teams events and automatic meetings
       description: |
-        0.15.12401. System Admin. Sends queued trigger messages and creates queued automatic meetings.
+        0.15.99986. System Admin. Sends queued trigger messages and creates queued automatic meetings.
       requestBody:
         required: true
         content:
@@ -3584,7 +3584,7 @@ paths:
       operationId: teamsMeetingLink
       summary: The Teams link of a Connect meeting
       description: |
-        0.15.12401. Participant or System Admin. Join link, recording, transcript, attendance and status.
+        0.15.99986. Participant or System Admin. Join link, recording, transcript, attendance and status.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -3602,7 +3602,7 @@ paths:
       operationId: teamsMeetingCreate
       summary: Create the Teams meeting for a Connect meeting (idempotent)
       description: |
-        0.15.12401. Organizer or System Admin. Invitees come from the meeting participants.
+        0.15.99986. Organizer or System Admin. Invitees come from the meeting participants.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -3630,7 +3630,7 @@ paths:
       operationId: teamsMeetingUpdate
       summary: Push meeting changes to the Teams event
       description: |
-        0.15.12401. Organizer or System Admin.
+        0.15.99986. Organizer or System Admin.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -3658,7 +3658,7 @@ paths:
       operationId: teamsMeetingCancel
       summary: Cancel the Teams event
       description: |
-        0.15.12401. Organizer or System Admin.
+        0.15.99986. Organizer or System Admin.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -3686,7 +3686,7 @@ paths:
       operationId: teamsMeetingSync
       summary: Sync recording, transcript and attendance from Graph
       description: |
-        0.15.12401. Organizer or System Admin.
+        0.15.99986. Organizer or System Admin.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -3736,7 +3736,7 @@ paths:
       operationId: slackNotify
       summary: Post a notification to the channel now (reason, audited)
       description: |
-        0.15.12402. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
         `event_type` must be in the configured `notify_on` catalogue. The outbound call goes through pinnedFetch (SSRF/DNS-rebinding
         blocked, redirects never followed). `reason` 3 to 1000 characters.
       requestBody:
@@ -3799,7 +3799,7 @@ paths:
       operationId: listSlackMessages
       summary: The channel chat message log
       description: |
-        0.15.12402. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+        0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
       responses:
         '200':
           description: The channel chat messages.
@@ -3814,7 +3814,7 @@ paths:
       operationId: slackEvents
       summary: Inbound channel events (public, Slack-signed)
       description: |
-        0.15.12402. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+        0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
       security: []
       parameters:
       - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}

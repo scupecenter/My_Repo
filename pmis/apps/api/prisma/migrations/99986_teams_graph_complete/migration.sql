@@ -1,5 +1,5 @@
--- 12401_teams_graph_complete: Microsoft Teams complete on the 9619 kind (off by default, admin-activated).
--- Mirror: db/sql/12401_teams_graph_complete.sql (kept identical to prisma/migrations/12401_teams_graph_complete/migration.sql).
+-- 99986_teams_graph_complete: Microsoft Teams complete on the 9619 kind (off by default, admin-activated).
+-- Mirror: db/sql/99986_teams_graph_complete.sql (kept identical to prisma/migrations/99986_teams_graph_complete/migration.sql).
 --
 -- WHAT THIS CHANGES. 9619 gave Teams a channel webhook (messages out, HMAC events in). This completes
 -- the connector so a System Admin only enters data and activates: tenant/client/organizer/team/channel
@@ -357,4 +357,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('teams_graph_complete_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'teams_graph_complete',
           'tables', jsonb_build_array('teams_meeting_links', 'teams_connection_tests')),
-        'Teams Graph completion (migration 12401).');
+        'Teams Graph completion (migration 99986).');

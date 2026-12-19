@@ -2601,7 +2601,7 @@ export interface paths {
         put?: never;
         /**
          * Post a notification to the channel now (reason, audited)
-         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). The integration must be enabled (while off the send is refused with 403);
          *     `event_type` must be in the configured `notify_on` catalogue. The outbound call goes through pinnedFetch (SSRF/DNS-rebinding
          *     blocked, redirects never followed). `reason` 3 to 1000 characters.
          */
@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * The channel chat message log
-         * @description 0.15.12402. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.9986. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
         get: operations["listSlackMessages"];
         put?: never;
@@ -2667,7 +2667,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel events (public, Slack-signed)
-         * @description 0.15.12402. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
+         * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
          */
         post: operations["slackEvents"];
         delete?: never;

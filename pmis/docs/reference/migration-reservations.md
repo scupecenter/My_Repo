@@ -173,7 +173,7 @@ migrations are documented exceptions below, not renames.
 | 9894 | schedule_sync_registry_guard | #3886 |
 | 9895 | calendar_sync_registry_guard | #3884 |
 | 9896 | channel_chat_registry_guard | #3883 |
-| 12402 | external_integrations_slack | #3883 (renumbered from 9620 on 2026-12-19; 9620 keeper is #3885 task_due_reminder) |
+| 9986 | external_integrations_slack | #3883 (keeper of 9986; ai_cost_ledger in #4059 renumbered to 99987 on 2026-12-19) |
 | 9897 | team_chat_registry_guard | #3882 |
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
@@ -364,7 +364,7 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 12401 | teams_graph_complete | #4055 |
+| 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
 | 12311 | positions_catalogue | #3926 (positions catalogue, decision 362) |

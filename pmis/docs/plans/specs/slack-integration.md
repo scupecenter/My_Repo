@@ -1,6 +1,6 @@
 # Channel chat integration (Slack)
 
-Migration 12402, contract 0.15.12402. Kind code `slack`. Off by default; a System Admin
+Migration 9986, contract 0.15.9986. Kind code `slack`. Off by default; a System Admin
 enables it in Settings > Security > Integrations. No credentials, tokens or URLs are
 hardcoded anywhere: the secret is an admin-entered JSON envelope (separate Settings fields
 for `webhook_url`, `bot_token`, `signing_secret`) stored encrypted in
@@ -85,8 +85,8 @@ server environment and no later code.
 
 ## Files
 
-- `pmis/db/sql/12402_external_integrations_slack.sql` + Prisma mirror
-  `pmis/apps/api/prisma/migrations/12402_external_integrations_slack/migration.sql`
+- `pmis/db/sql/9986_external_integrations_slack.sql` + Prisma mirror
+  `pmis/apps/api/prisma/migrations/9986_external_integrations_slack/migration.sql`
   (byte-identical)
 - `pmis/apps/api/src/integrations/external-integrations.service.ts` — kind, config
   fields, `slackNotify`, `slackMessages`, `requireSlackEvents`, `slackEvents`
@@ -120,5 +120,5 @@ server environment and no later code.
 ## Merge order
 
 Sequence: #4054, then #4055, then #3883 (this carrier), then #4052, then #3884. Migrations
-12402 (Slack), 12401 (Teams, cumulative) and 9896 with their mirrors and reservations stay
+9986 (Slack), 99986 (Teams, cumulative) and 9896 with their mirrors and reservations stay
 intact; the jscpd baseline is not raised.

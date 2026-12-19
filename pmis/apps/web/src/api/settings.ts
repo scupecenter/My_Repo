@@ -985,7 +985,7 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
-/** Teams Graph (12401): connection test, dispatch, meeting link create/update/cancel/sync. */
+/** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
 type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
 type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
@@ -1020,7 +1020,7 @@ export const useTeamsNotify = () => {
   });
 };
 
-/** Channel chat (migration 12402): message log + post a notification now. */
+/** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
 interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
