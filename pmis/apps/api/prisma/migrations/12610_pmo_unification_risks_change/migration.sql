@@ -54,13 +54,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 SET check_function_bodies = on;
 
+-- Fresh-database order guard: lexicographic apply runs 12610 before 9643 creates
+-- public.projects/project_members, so grant only on tables that already exist.
+-- On a fresh database 9432 (applied later) grants SELECT on settings/projects/
+-- project_members to both definer roles; on an existing database the grants
+-- below apply immediately, unchanged.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.pmo_risks_change_linkage_visible(text, text, uuid) OWNER TO pmis_definer;
-    GRANT SELECT ON public.projects, public.project_members, public.settings TO pmis_definer;
+    IF to_regclass('public.projects') IS NOT NULL AND to_regclass('public.project_members') IS NOT NULL AND to_regclass('public.settings') IS NOT NULL THEN
+      GRANT SELECT ON public.projects, public.project_members, public.settings TO pmis_definer;
+    END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-    GRANT SELECT ON public.projects, public.project_members, public.settings TO sham_definer;
+    IF to_regclass('public.projects') IS NOT NULL AND to_regclass('public.project_members') IS NOT NULL AND to_regclass('public.settings') IS NOT NULL THEN
+      GRANT SELECT ON public.projects, public.project_members, public.settings TO sham_definer;
+    END IF;
   END IF;
 END $$;
 
