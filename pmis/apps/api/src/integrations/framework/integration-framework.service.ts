@@ -108,7 +108,7 @@ export class IntegrationFrameworkService {
   }
 
   /** Existing main connectors (4296/9619 kinds) run on this same framework: one vault, one test, no duplicate secret entry. */
-  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'teams'];
+  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'];
 
   private async extSetting(key: string): Promise<Json | null> {
     if (!IntegrationFrameworkService.EXT_KINDS.includes(key)) return null;

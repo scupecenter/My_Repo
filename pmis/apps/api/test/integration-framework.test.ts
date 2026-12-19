@@ -193,27 +193,38 @@ describe('integration framework doors (9981, database)', () => {
     expect([403, 422]).toContain(expired.status);
   });
 
-  it('adoption: a main connector (scim) stores its secret in the vault and tests/rotates through the framework, no duplicate entry', async () => {
+  it('adoption: a main connector (release) stores its secret in the vault and tests/rotates through the framework, no duplicate entry', async () => {
+    // Release is the adoption kind on purpose: no sibling suite drives it, and it is enabled by
+    // default, so this test never flips a shared kind other parallel suites depend on (the scim
+    // kind raced external-integrations/scim-patch on the shared database). It stays enabled
+    // throughout and is restored secret-free in finally, even when an assertion fails.
     const { api } = await adminApi(app, db);
-    const saved = await api.call('put', '/settings/integrations/external/scim', {
-      enabled: true, config: { issuer: 'framework-adoption' }, secret: 'adoption-secret-0123456789', reason,
-    });
-    expect(saved.status).toBe(200);
-    const row = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'scim'");
-    expect(row.rows[0].secret_enc).toMatch(/^v2:/);
-    const tested = await api.call('post', '/settings/integrations/connections/scim/test', { reason });
-    expect(tested.status).toBe(200);
-    expect(['ok', 'auth_failed', 'expired', 'unreachable', 'provider_error', 'not_configured']).toContain(tested.body.status);
-    const rotated = await api.call('post', '/settings/integrations/connections/scim/rotate-secret', { reason });
-    expect(rotated.status).toBe(200);
-    const after = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'scim'");
-    expect(after.rows[0].secret_enc).toMatch(/^v2:/);
-    expect(after.rows[0].secret_enc).not.toBe(row.rows[0].secret_enc);
-    expect(JSON.stringify(rotated.body)).not.toContain('adoption-secret');
-    // Restore the shared-database default so sibling suites see scim off with no secret.
-    const off = await api.call('put', '/settings/integrations/external/scim', {
-      enabled: false, config: {}, clear_secret: true, reason,
-    });
-    expect(off.status).toBe(200);
+    try {
+      const saved = await api.call('put', '/settings/integrations/external/release', {
+        enabled: true, config: {}, secret: 'adoption-secret-0123456789', reason,
+      });
+      expect(saved.status).toBe(200);
+      const row = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      expect(row.rows[0].secret_enc).toMatch(/^v2:/);
+      const tested = await api.call('post', '/settings/integrations/connections/release/test', { reason });
+      expect(tested.status).toBe(200);
+      expect(['ok', 'auth_failed', 'expired', 'unreachable', 'provider_error', 'not_configured']).toContain(tested.body.status);
+      const rotated = await api.call('post', '/settings/integrations/connections/release/rotate-secret', { reason });
+      expect(rotated.status).toBe(200);
+      const after = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'release'");
+      expect(after.rows[0].secret_enc).toMatch(/^v2:/);
+      expect(after.rows[0].secret_enc).not.toBe(row.rows[0].secret_enc);
+      expect(JSON.stringify(rotated.body)).not.toContain('adoption-secret');
+    } finally {
+      const restored = await api.call('put', '/settings/integrations/external/release', {
+        enabled: true, config: {}, clear_secret: true, reason,
+      });
+      expect(restored.status).toBe(200);
+      const connOff = await api.call('put', '/settings/integrations/connections', {
+        key: 'release', provider: 'release', display_name: 'release', enabled: false,
+        auth_type: 'api_key', config: {}, clear_secret: true, reason,
+      });
+      expect(connOff.status).toBe(200);
+    }
   });
 });

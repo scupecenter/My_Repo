@@ -60,6 +60,7 @@ export class IntegrationOAuthCallbackController {
 
   @Public()
   @Post('callback')
+  @HttpCode(200)
   callback(@Body() body: unknown) {
     return this.svc.oauthCallback(body);
   }
