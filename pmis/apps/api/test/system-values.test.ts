@@ -70,6 +70,26 @@ describe('system values, dash group (migration 2792)', () => {
   });
 });
 
+describe('system values, dash group, curve and weekly pack (migration 2793)', () => {
+  it('mirror is identical and the four numbers carry the former constants as defaults', () => {
+    const f = readFileSync(join(root, 'db', 'sql', '2793_system_values_dash2.sql'), 'utf8');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2793_system_values_dash2', 'migration.sql'), 'utf8')).toBe(f);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(f)![1]!) as { group: string; key: string; min: number; max: number; default: number }[];
+    expect(cat).toHaveLength(19);
+    const d = Object.fromEntries(cat.filter((c) => c.group === 'dash').map((c) => [c.key, [c.min, c.max, c.default]]));
+    expect(d).toMatchObject({ 'dashboard.curve_default_weeks': [2, 52, 12], 'dashboard.curve_max_weeks': [2, 52, 26], 'exports.weekly_pack_scurve_weeks': [4, 104, 26], 'exports.weekly_pack_top_risks': [1, 50, 10] });
+    expect(f).not.toMatch(/CREATE TABLE/i);
+  });
+  it('the services read the settings and keep the old numbers as fallback', () => {
+    const wp = readFileSync(join(__dirname, '..', 'src', 'exports', 'weekly-pack.service.ts'), 'utf8');
+    const pc = readFileSync(join(__dirname, '..', 'src', 'dashboard', 'progress-curve.service.ts'), 'utf8');
+    expect(wp).toContain("'exports.weekly_pack_scurve_weeks', SCURVE_WEEKS");
+    expect(wp).toContain("'exports.weekly_pack_top_risks', TOP_RISKS");
+    expect(pc).toContain("'dashboard.curve_max_weeks', MAX_WEEKS");
+    expect(pc).toContain("'dashboard.curve_default_weeks', DEFAULT_WEEKS");
+  });
+});
+
 describe('system values', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);
