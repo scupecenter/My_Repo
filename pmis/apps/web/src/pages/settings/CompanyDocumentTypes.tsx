@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCompanyDocumentTypes, useSaveCompanyDocumentTypes, type CompanyDocumentType } from '@/api/companies';
-import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
-import { useToast } from '@/components/Toast';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui';
+import { CompanyListSave, CompanyNewRow } from './CompanyCodeList';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -14,10 +13,8 @@ import { PlainInput } from '@/components/fieldTypeLibrary';
  */
 export function CompanyDocumentTypes() {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useCompanyDocumentTypes(), save = useSaveCompanyDocumentTypes();
   const [rows, setRows] = useState<CompanyDocumentType[] | null>(null);
-  const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
   if (!q.data) return <section className="card p-4" data-testid="page-company-doc-types"><QueryFallback queries={[q]} testid="cdt-loading" /></section>;
   const list = rows ?? q.data.types;
@@ -45,6 +42,8 @@ export function CompanyDocumentTypes() {
                     ))}
                   </div>
                 </td>
+                <td><input type="number" min={0} max={365} className="input w-20" disabled={!can} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /></td>
+                <td><Switch aria-label={t('companyDocs.shown')} disabled={!can} data-testid={`cdt-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
                 <td><PlainInput type="number" code="field" value={String((x.lead_days) ?? '')} onChange={(nv) => set(x.code, { lead_days: Number(nv) })} disabled={!can} extra={{ min: 0, max: 365, className: "input w-20", testid: `cdt-lead-${x.code}` }} /></td>
                 <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x.code, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `cdt-active-${x.code}` }} /></td>
               </tr>
@@ -52,6 +51,9 @@ export function CompanyDocumentTypes() {
           </tbody>
         </table>
       </div>
+      <CompanyNewRow prefix="cdt" can={can} n={n} setN={setN} addable={addable}
+        onAdd={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], lead_days: 30, has_expiry: true, is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }} />
+      <CompanyListSave prefix="cdt" titleKey="companyDocs.types_title" can={can} dirty={!!rows} errs={errs} version={q.data.version} save={save} body={body} onSaved={() => setRows(null)} />
       {can && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('companyDocs.code')}<PlainInput type="text" code="cdt-new-code" value={n.code} onChange={(nv) => setN({ ...n, code: nv })} extra={{ className: "input mt-1 font-normal", testid: "cdt-new-code" }} /></label>

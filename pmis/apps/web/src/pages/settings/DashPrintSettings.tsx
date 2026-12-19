@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -24,7 +25,7 @@ export function DashPrintSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dpr-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_print?: Partial<UiDashPrint> };
   const v: UiDashPrint = f ?? { ...DASH_PRINT_SEED, ...saved.dash_print };
   return (

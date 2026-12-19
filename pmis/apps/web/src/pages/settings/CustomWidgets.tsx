@@ -5,12 +5,13 @@ import { useRegisterDefs } from "@/api/registers";
 import { useFilterFields, useSavedViews, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { kindOf, WIDGET_KINDS } from "./widgetLibrary";
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const MEASURES = ["count", "share", "avg_days"] as const;
-const CHARTS = ["none", "bar", "donut"] as const;
+const CHARTS = ["none", "bar", "donut", "list"] as const;
 
 /** Settings, Dashboard, custom metric widgets (contract 0.15.594): the list, "Custom metric..." (add) and Remove. Own save, reason and audit row. */
 export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAddClose: () => void }) {
@@ -29,7 +30,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
   const [removing, setRemoving] = useState<string | null>(null);
   const fields = useFilterFields(reg ? `register-${reg}` : "", !!reg);
   const views = useSavedViews(reg ? `register-${reg}` : "");
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="custom-widgets-loading" />;
   const s = q.data;
   const dates = (fields.data?.items ?? []).filter((f) => f.type === "date");
   const regName = (k: string) => {

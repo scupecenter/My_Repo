@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCompanyOnboardingItems, useSaveCompanyOnboardingItems, type CompanyOnboardingItem } from '@/api/companies';
-import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
-import { useToast } from '@/components/Toast';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui';
+import { CompanyListSave, CompanyNewRow } from './CompanyCodeList';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -14,10 +13,8 @@ import { PlainInput } from '@/components/fieldTypeLibrary';
  */
 export function CompanyOnboardingItems() {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useCompanyOnboardingItems(), save = useSaveCompanyOnboardingItems();
   const [rows, setRows] = useState<CompanyOnboardingItem[] | null>(null);
-  const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
   if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
   const list = rows ?? q.data.items;
@@ -45,12 +42,16 @@ export function CompanyOnboardingItems() {
                     ))}
                   </div>
                 </td>
+                <td><Switch aria-label={t('companyDocs.shown')} disabled={!can} data-testid={`coi-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} /></td>
                 <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x.code, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `coi-active-${x.code}` }} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <CompanyNewRow prefix="coi" can={can} n={n} setN={setN} addable={addable}
+        onAdd={() => { setRows([...list, { code: n.code, label_en: n.label_en.trim(), label_ar: n.label_ar.trim() || null, required_for: [], is_active: true }]); setN({ code: '', label_en: '', label_ar: '' }); }} />
+      <CompanyListSave prefix="coi" titleKey="companyOnb.items_title" can={can} dirty={!!rows} errs={errs} version={q.data.version} save={save} body={body} onSaved={() => setRows(null)} />
       {can && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('companyDocs.code')}<PlainInput type="text" code="coi-new-code" value={n.code} onChange={(nv) => setN({ ...n, code: nv })} extra={{ className: "input mt-1 font-normal", testid: "coi-new-code" }} /></label>

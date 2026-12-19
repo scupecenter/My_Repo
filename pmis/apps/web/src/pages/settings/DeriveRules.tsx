@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -6,6 +8,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
@@ -30,10 +33,13 @@ export function DeriveRulesScreen() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
       <h2 className="font-bold">{t('deriveRules.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('deriveRules.note')}</p>
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.map((r, i) => (
         <fieldset key={i} className="grid gap-2 rounded-md border border-line p-2 md:grid-cols-3" data-testid={`derive-rule-${i}`}>
+          <Switch label={<>{t('deriveRules.enabled')}
+            <span className="mono text-xs font-normal text-mute">{r.key}</span></>} data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />
           <label className="flex items-center gap-2 text-sm font-semibold">
             <PlainInput type="yes_no" code="field" value={(r.enabled) ? 'true' : ''} onChange={(nv) => edit(i, { enabled: (nv === 'true') })} extra={{ testid: `derive-enabled-${i}` }} />{t('deriveRules.enabled')}
             <span className="mono text-xs font-normal text-mute">{r.key}</span>
@@ -64,6 +70,7 @@ export function DeriveRulesScreen() {
             </select>
           </label>
           {r.link_field && (
+            <SwitchRow label={t('deriveRules.site_fallback')} checked={r.site_fallback === true} testid={`derive-fallback-${i}`} onChange={(on) => edit(i, { site_fallback: on })} />
             <label className="flex items-center gap-2 text-sm">
               <PlainInput type="yes_no" code="field" value={(r.site_fallback === true) ? 'true' : ''} onChange={(nv) => edit(i, { site_fallback: (nv === 'true') })} extra={{ testid: `derive-fallback-${i}` }} />{t('deriveRules.site_fallback')}
             </label>
@@ -73,7 +80,7 @@ export function DeriveRulesScreen() {
       ))}
       <div className="flex gap-2">
         <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
-        <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+        <button className="btn btn-accent" data-testid="derive-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

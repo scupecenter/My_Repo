@@ -6,6 +6,8 @@ import { SELECT_ALL_SEED, useSaveTableDisplay, useTableDisplaySetting, type Disp
 import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
@@ -42,11 +44,15 @@ export function DisplaySettings() {
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
         <h2 className="font-bold">{t('tstd.settings_title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('tstd.settings_note')}</p>
       </div>
       {radio('size', ['sm', 'md', 'lg'] as const, v.size, (x) => setF({ ...v, size: x }), (x) => t(`tstd.size_${x}`))}
       {radio('align', ['start', 'center', 'end'] as const, v.align, (x) => setF({ ...v, align: x }), (x) => t(`tstd.align_${x}`))}
       {radio('density', DENSITIES, v.density, (x) => setF({ ...v, density: x }), (x) => t(`table.${x}`))}
+      <SwitchRow label={t('tstd.display_wrap')} checked={v.wrap} disabled={!can} testid="display-default-wrap" def={DISPLAY_SEED.wrap} onChange={(on) => setF({ ...v, wrap: on })} />
+      <SwitchRow label={t('tstd.display_zebra')} checked={v.zebra} disabled={!can} testid="display-default-zebra" def={DISPLAY_SEED.zebra} onChange={(on) => setF({ ...v, zebra: on })} />
+      <SwitchRow label={t('tstd.display_groupbar')} checked={v.groupbar} disabled={!can} testid="display-default-groupbar" def={DISPLAY_SEED.groupbar} onChange={(on) => setF({ ...v, groupbar: on })} />
       <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-wrap" value={(v.wrap) ? 'true' : ''} onChange={(nv) => setF({ ...v, wrap: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-wrap" }} />{t('tstd.display_wrap')}</label>
       <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-zebra" value={(v.zebra) ? 'true' : ''} onChange={(nv) => setF({ ...v, zebra: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-zebra" }} />{t('tstd.display_zebra')}</label>
       <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-groupbar" value={(v.groupbar) ? 'true' : ''} onChange={(nv) => setF({ ...v, groupbar: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-groupbar" }} />{t('tstd.display_groupbar')}</label>
@@ -56,6 +62,7 @@ export function DisplaySettings() {
         <p className="text-xs text-mute">{t('tstd.display_select_all_max_hint')}</p>
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
+      <SwitchRow label={t('tstd.display_rangeedit')} checked={v.rangeedit} disabled={!can} testid="display-default-rangeedit" def={DISPLAY_SEED.rangeedit} onChange={(on) => setF({ ...v, rangeedit: on })} />
       <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="display-default-rangeedit" value={(v.rangeedit) ? 'true' : ''} onChange={(nv) => setF({ ...v, rangeedit: (nv === 'true') })} disabled={!can} extra={{ testid: "display-default-rangeedit" }} />{t('tstd.display_rangeedit')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
@@ -70,7 +77,7 @@ export function DisplaySettings() {
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="display-save" data-sui-save="" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}
