@@ -145000,7 +145000,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-}
     getPasteLimit: {
         parameters: {
             query?: never;
@@ -145056,6 +145055,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+}
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
 };
