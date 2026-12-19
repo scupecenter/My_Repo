@@ -33,20 +33,34 @@ export const adoptedConfigShape = {
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
 };
+/** Property names that must never be written through a field map: assigning
+ *  them on a plain object mutates or shadows the prototype chain (CodeQL
+ *  js/remote-property-injection). The map is admin-defined, so the write
+ *  side is an allowlist: only targets literally present in the saved map
+ *  and not in this forbidden list are ever written. */
+const forbiddenPropertyNames: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 const fieldMapEntry = z.object({
-  source: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/),
-  target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/),
+  source: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/)
+    .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
+  target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/)
+    .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
   required: z.boolean().default(false),
 }).strict();
 export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
 
 /** Pure field-map preview: classifies rows against the saved map and writes nothing.
  *  A foreign (unmapped) key or a missing required source rejects that row; a duplicate
- *  source/target in the map itself is a map error and refuses the whole preview. */
+ *  source/target in the map itself is a map error and refuses the whole preview, as is
+ *  any __proto__/constructor/prototype source or target. Values are collected in a Map
+ *  and materialised with Object.fromEntries, so no computed property assignment ever
+ *  writes a map-controlled name onto a plain object. */
 export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record<string, unknown>[]):
   { previewed: number; rejected: number; items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[] } {
   const sources = new Set<string>(); const targets = new Set<string>();
   for (const e of fieldMap) {
+    if (forbiddenPropertyNames.has(e.source) || forbiddenPropertyNames.has(e.target)) {
+      throw problems.validation([{ path: '/config/field_map', code: 'invalid', message: 'The field map must not use __proto__, constructor or prototype as a field name; nothing was written.' }]);
+    }
     if (sources.has(e.source) || targets.has(e.target)) {
       throw problems.validation([{ path: '/config/field_map', code: 'invalid', message: 'The field map has a duplicate source or target; nothing was written.' }]);
     }
@@ -61,12 +75,16 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
       items.push({ row: i + 1, status: 'rejected', error: `Foreign field(s) not in the field map: ${foreign.join(', ')}` });
       return;
     }
-    const values: Record<string, unknown> = {}; let missing = '';
+    const entries = new Map<string, unknown>(); let missing = '';
     for (const e of fieldMap) {
       const v = row[e.source];
       if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
-      values[e.target] = v;
+      // Allowlist: write only a target literally present in the saved map and
+      // never a prototype-chain name; the Map keeps the write off any object.
+      if (!targets.has(e.target) || forbiddenPropertyNames.has(e.target)) continue;
+      entries.set(e.target, v);
     }
+    const values: Record<string, unknown> = Object.fromEntries(entries);
     if (missing) {
       rejected += 1;
       items.push({ row: i + 1, status: 'rejected', error: `Required source field is missing: ${missing}` });

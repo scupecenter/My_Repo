@@ -65,6 +65,16 @@ describe('generic connector field-map preview (PLAN14-12)', () => {
     expect(() => previewFieldMap([...map, { source: 'Other', target: 'name', required: false }], [])).toThrow();
     expect(() => previewFieldMap([...map, { source: 'UOM', target: 'other', required: false }], [])).toThrow();
   });
+  it('refuses prototype-chain field names and never pollutes Object.prototype', () => {
+    for (const bad of ['__proto__', 'constructor', 'prototype']) {
+      expect(() => previewFieldMap([{ source: 'X', target: bad, required: false }], [{ X: { polluted: true } }])).toThrow();
+      expect(() => previewFieldMap([{ source: bad, target: 'x', required: false }], [])).toThrow();
+    }
+    const r = previewFieldMap(map, [JSON.parse('{"ItemNumber":"A-9","ItemDescription":"Dish","__proto__":{"polluted":true}}') as Record<string, unknown>]);
+    expect(r.rejected).toBe(1);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty('polluted');
+  });
 });
 
 describe('generic OAuth2 + PKCE (9991)', () => {
