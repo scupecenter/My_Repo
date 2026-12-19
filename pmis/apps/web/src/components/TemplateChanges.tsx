@@ -8,7 +8,7 @@ import { Tip } from './Tip';
 const day = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
 
 /** The three lists of one comparison: columns added, removed and renamed. Nothing is deleted anywhere; this only reads the saved versions. */
-export function ChangeList({ c }: { c: TemplateChanges }) {
+function ChangeList({ c }: { c: TemplateChanges }) {
   const { t } = useTranslation();
   const none = !c.added.length && !c.removed.length && !c.renamed.length;
   return (

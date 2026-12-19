@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { docFlow, type DocFlow } from './doc-helpers';
 import { startApp, superDbDocs } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * The CW warehouse forms through the Library (spec docs/plans/spec-cw-warehouse-forms.md, migration 0712, contract 0.15.712): the CW sections of the
@@ -21,7 +22,7 @@ let admin: Actor;
 let flow: DocFlow;
 const R = 3; // WM: the other documents suites use regions 4 to 7
 const TAG = `CW${Date.now() % 100000}`;
-const DN_HTML = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'GSDN_CW_DN.tpl.html'), 'utf8');
+const DN_HTML = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'PMIS_CW_DN.tpl.html'), 'utf8');
 const RN_HTML = '<html><body><h1>RN {{doc.ref_no}}</h1><p>{{warehouse.name}}</p>{{#each lines}}{{no}} {{description}} {{qty}};{{/each}}'
   + '<p>{{rn.reason_other}}</p><p>{{signatories.applicant.name}}</p></body></html>';
 const PAC_HTML = '<html><body><h1>PAC {{doc.ref_no}}</h1><p>{{pac.dlp_start}} {{pac.dlp_expiry}} {{pac.dlp_duration}}</p>'
@@ -35,8 +36,7 @@ beforeAll(async () => {
   flow = await docFlow(app, db, 'A2', { region: R });
   // the contractor of the site: the party of its latest CW procurement row (design/forms/bindings.md)
   const party = (await db.query(`INSERT INTO external_parties (name, type) VALUES ($1, 'cw_contractor') RETURNING id`, [`Contractor ${TAG}`])).rows[0];
-  await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, party_id, po_wo_no, po_wo_date) VALUES ($1, $2, 'CW', $3, $4, '2026-02-01')`,
-    [flow.site.id, R, party.id, `PO-${TAG}`]);
+  await regRow(db, 'procurement', flow.site.id, R, { scope: 'CW', party_id: party.id, po_wo_no: `PO-${TAG}`, po_wo_date: '2026-02-01' });
 });
 afterAll(async () => {
   await db.end();
