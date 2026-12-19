@@ -35,7 +35,7 @@ UPDATE public.settings_registry SET
   screen = coalesce(nullif(btrim(screen), ''), '/settings/registry'),
   disable_effect = coalesce(nullif(btrim(disable_effect), ''),
     'Disabling ' || key || ' stops the ' || group_name || ' behaviour it switches and the registry default ('
-    || default_value::text || ') applies again; the stored value is kept, so re-enabling restores it.'),
+    || left(default_value::text, 120) || CASE WHEN length(default_value::text) > 120 THEN '…' ELSE '' END || ') applies again; the stored value is kept, so re-enabling restores it.'),
   policy_version = coalesce(policy_version, 1)
 WHERE owner_door IS NULL OR btrim(owner_door) = ''
    OR screen IS NULL OR btrim(screen) = ''
@@ -78,7 +78,7 @@ BEGIN
   IF NEW.screen IS NULL THEN NEW.screen := '/settings/registry'; END IF;
   IF NEW.disable_effect IS NULL THEN
     NEW.disable_effect := 'Disabling ' || NEW.key || ' stops the ' || NEW.group_name
-      || ' behaviour it switches and the registry default (' || NEW.default_value::text
+      || ' behaviour it switches and the registry default (' || left(NEW.default_value::text, 120) || CASE WHEN length(NEW.default_value::text) > 120 THEN '…' ELSE '' END
       || ') applies again; the stored value is kept, so re-enabling restores it.';
   END IF;
   IF NEW.policy_version IS NULL THEN NEW.policy_version := 1; END IF;
@@ -134,7 +134,7 @@ BEGIN
   INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_by, updated_at, disable_effect, policy_version)
   VALUES (key_, group_, p_kind, p_default, btrim(p_owner_door), btrim(p_screen), p_description, 'registered through the Settings registry', public.app_actor(), clock_timestamp(),
     'Disabling ' || key_ || ' stops the ' || group_ || ' behaviour it switches and the registry default ('
-    || p_default::text || ') applies again; the stored value is kept, so re-enabling restores it.', 1);
+    || left(p_default::text, 120) || CASE WHEN length(p_default::text) > 120 THEN '…' ELSE '' END || ') applies again; the stored value is kept, so re-enabling restores it.', 1);
   PERFORM public.log_audit_write('settings_registry_register', 'setting', key_, NULL,
     jsonb_build_object('key', key_, 'group', group_, 'kind', p_kind, 'default', p_default, 'owner_door', p_owner_door, 'screen', p_screen, 'policy_version', 1), btrim(p_reason));
   RETURN public.settings_registry_json();

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -96,5 +96,39 @@ describe('Registry key cards', () => {
     await u.click(screen.getByTestId('master-order-status-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('master-order-status-dialog')).not.toBeInTheDocument());
     expect(screen.getByTestId('master-order-status-field')).toHaveValue('delivery_date');
+  });
+});
+
+describe('Settings > Data > Settings registry (read-only list)', () => {
+  it('lists each key with its description and last change, and shows the value only on request', async () => {
+    await signIn('pm');
+    page('/admin/settings/data/registry-readonly');
+    expect(await screen.findByTestId('settings-registry-require_mfa')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-registry-count')).toHaveTextContent(/(\d+) of \1|(\d+) من \2/);
+    expect(screen.queryByTestId('settings-registry-value-require_mfa')).not.toBeInTheDocument();
+    const toggle = screen.getByTestId('settings-registry-toggle-require_mfa');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('settings-registry-value-require_mfa')).toHaveTextContent('false');
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('settings-registry-value-require_mfa')).not.toBeInTheDocument();
+  });
+
+  it('filters by key or description and reports the empty state', async () => {
+    await signIn('pm');
+    page('/admin/settings/data/registry-readonly');
+    const search = await screen.findByTestId('settings-registry-search');
+    fireEvent.change(search, { target: { value: 'require_mfa' } });
+    expect(screen.getByTestId('settings-registry-require_mfa')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'no-such-key' } });
+    expect(screen.queryByTestId('settings-registry-require_mfa')).not.toBeInTheDocument();
+    expect(screen.getByTestId('settings-registry-empty')).toBeInTheDocument();
+  });
+
+  it('is listed under the Data tab for a System Admin', async () => {
+    await signIn('pm');
+    page('/admin/settings/data');
+    expect(await screen.findByTestId('settings-section-data-registry')).toBeInTheDocument();
   });
 });
