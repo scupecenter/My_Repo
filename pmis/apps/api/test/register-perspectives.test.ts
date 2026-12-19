@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REGISTER_PERSPECTIVE_DOMAINS, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
+import { REGISTER_PERSPECTIVE_DOMAINS, isPmoDomainDoor, perspectiveOf, pmoWriteRefused, registerPerspectives } from '../src/registers/register-perspectives.rules';
 
 /** PMO register unification: procurement/warehouse/contracts/companies/contractors/tenders/tools — one register, two perspectives. */
 describe('register perspectives (procurement group)', () => {
@@ -66,6 +66,17 @@ describe('register perspectives (procurement group)', () => {
     expect(pmoWriteRefused('POST', '/registers/procurement/records', undefined)).toBe(false);
     expect(pmoWriteRefused('POST', '/registers/issues/records', 'pmo')).toBe(false);
     expect(pmoWriteRefused('POST', '/registers/perspectives', 'pmo')).toBe(false);
+  });
+
+  it('recognises every door of the 7 domains for strict perspective validation, reads included', () => {
+    for (const path of [
+      '/registers/procurement/records', '/registers/contract_boq/records/abc',
+      '/registers/contractors/records', '/registers/tenders/records/abc/history',
+      '/registers/tools_equipment/records', '/warehouse/movements', '/warehouse/stock',
+      '/companies', '/companies/abc', '/api/v1/companies/abc/score',
+    ]) expect(isPmoDomainDoor(path), path).toBe(true);
+    for (const path of ['/registers/issues/records', '/registers/perspectives', '/registers', '/projects/abc'])
+      expect(isPmoDomainDoor(path), path).toBe(false);
   });
 
   it('parses the perspective strictly', () => {

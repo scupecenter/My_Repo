@@ -120,13 +120,24 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * comments, locks, columns, versions — all of them). The API prefix, if
  * present, is ignored. Reads and PMIS writes pass.
  */
-export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {
-  if (perspectiveOf(perspective) !== 'pmo') return false;
-  if (READ_METHODS.has((method ?? '').toUpperCase())) return false;
+/**
+ * True when the path is a door of the seven domains, whatever the method:
+ * every path under /warehouse or /companies, and /registers/{key} for a
+ * register of the group. The API prefix, if present, is ignored. An
+ * unknown perspective value on such a door is refused on reads too, never
+ * a silent pass.
+ */
+export function isPmoDomainDoor(path: string): boolean {
   const segments = (path ?? '').split('?')[0].split('/').filter(Boolean);
   const at = segments.findIndex((s) => s === 'registers' || s === 'warehouse' || s === 'companies');
   if (at < 0) return false;
   if (segments[at] !== 'registers') return true;
   const key = segments[at + 1];
   return key !== undefined && isPmoDomainRegister(key);
+}
+
+export function pmoWriteRefused(method: string, path: string, perspective: unknown): boolean {
+  if (perspectiveOf(perspective) !== 'pmo') return false;
+  if (READ_METHODS.has((method ?? '').toUpperCase())) return false;
+  return isPmoDomainDoor(path);
 }

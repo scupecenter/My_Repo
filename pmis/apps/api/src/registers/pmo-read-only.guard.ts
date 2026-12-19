@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import { ProblemException } from '../common/problem';
-import { perspectiveOf, pmoWriteRefused } from './register-perspectives.rules';
+import { isPmoDomainDoor, perspectiveOf, pmoWriteRefused } from './register-perspectives.rules';
 
 /**
  * PMO read-only enforcement for the procurement group (procurement,
@@ -19,7 +19,7 @@ export class PmoReadOnlyGuard implements CanActivate {
   canActivate(ctx: ExecutionContext): boolean {
     const req = ctx.switchToHttp().getRequest<Request>();
     const perspective = (req.query as Record<string, unknown> | undefined)?.perspective;
-    if (perspectiveOf(perspective) === 'invalid' && pmoWriteRefused(req.method, req.path ?? req.url ?? '', 'pmo')) {
+    if (perspectiveOf(perspective) === 'invalid' && isPmoDomainDoor(req.path ?? req.url ?? '')) {
       throw new ProblemException(422, 'validation_failed', {
         detail: 'perspective is pmo or pmis.',
         errors: [{ path: '/perspective', code: 'invalid', message: 'perspective is pmo or pmis.' }],
