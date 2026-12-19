@@ -494,7 +494,37 @@ export function tokenFromSetCookie(res: request.Response): string | undefined {
   return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
 }
 
+/** The latest new-device code mailed to the account (0292), for the parallel-suite fallback in loggedIn. */
+const latestNewDeviceCode = async (userId: string): Promise<string> => {
+  const db = await superDb();
+  try {
+    const r = await db.query(
+      `SELECT body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.new_device_code' ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+    const code = r.rows[0] && /code is: ([0-9]{6})/.exec(r.rows[0].body_text as string)?.[1];
+    if (!code) throw new Error('the sign-in was asked for a new-device code but none was mailed');
+    return code;
+  } finally {
+    await db.end();
+  }
+};
+
 export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'email' | 'employeeId' | 'phone' = 'email'): Promise<Api> {
+  const api = new Api(app);
+  let res = await api.login(u[by], u.password);
+  // Suites run in parallel on one database: while new-device.test.ts has security.new_device_code switched on, a
+  // setup sign-in here meets the device gate, and the setting can even flip between the gate check and the session
+  // write of one sign-in, which answers a bare 403 (user-purge caught one). Retry a 403 once; when the gate asks
+  // for the mailed code, finish the step like a browser would so the setup gets its session anyway.
+  if (res.status === 403) res = await api.login(u[by], u.password);
+  if (res.status === 200 && (res.body as { next?: string }).next === 'device_code') {
+    const done = await api.pendingCall('/auth/local/2fa/device-code', { code: await latestNewDeviceCode(u.id) });
+    if (done.status === 200) api.adopt(done, done.body as { csrf_token: string });
+    res = done;
+  }
+  if (res.status !== 200) throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
+  return api;
   // new-device.test.ts switches the global new-device code setting on for a few seconds in the shared database. A sign-in of another test
   // file that straddles the switch gets 403 action_forbidden ("no recent new-device check") once. That answer is retried, a wrong password
   // or any other status is not.

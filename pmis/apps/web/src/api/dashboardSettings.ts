@@ -91,7 +91,7 @@ export function useSetSiteComplexityWeighting() {
   return useMutation<
     SiteComplexityWeighting,
     ApiError,
-    { version: number; body: { enabled: boolean; reason: string } }
+    { version: number; body: { enabled: boolean; min_coefficient?: number; max_coefficient?: number; reason: string } }
   >({
     mutationFn: ({ version, body }) =>
       api.put("/settings/dashboard/site-complexity-weighting", { version, body }),
