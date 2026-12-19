@@ -11,7 +11,7 @@ const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) 
 
 
 /** FR-8 (migration 1097): the scheduler registry — switch a named tick of the scheduler loop on or off (System Admin / admin.settings delegate; everyone else reads). */
-function JobRegistryPanel() {
+export function JobRegistryPanel() {
   const { t, i18n } = useTranslation();
   const q = useJobRegistry();
   const save = useSaveJobRegistry();

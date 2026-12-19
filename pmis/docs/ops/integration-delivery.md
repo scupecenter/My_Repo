@@ -14,14 +14,14 @@ What an operator needs to know when something that leaves the server does not ar
 
 ## Mail outbox (migration 0054)
 
-- Mail is written to `mail_outbox` and sent by the worker through the SMTP relay in the server configuration. Without SMTP the mail is marked `logged` (not sent) and the System Log says so.
+- Mail is written to `mail_outbox` and sent by the worker through the SMTP relay entered and switched on in Settings > Alerts > Mail (sealed secret, migration 12412; no server-environment fallback). Without it the mail is marked `logged` (not sent) and the System Log says so.
 - Retry: the setting `mail.retry_minutes` (default `[1, 5, 15, 60, 240]`) lists the minutes before each new attempt of a failed mail; each wait is kept between 1 minute and 24 hours. After the last attempt, or at once when the relay refuses the mail for good, the mail is `dead` and the System Admins get an in-app notice (at most one an hour; never by mail, because the mail channel is what failed).
 - Where to look: `GET /admin/mail/status` (state `disabled`, `unverified`, `verified` or `failing`; `failing` means a mail died in the last 24 hours), `GET /admin/mail/outbox` (filter by status: `queued`, `retrying`, `sending`, `sent`, `dead`, `logged`, `suppressed`), `POST /admin/mail/test` for a test mail. The System Log has one line for each attempt: `mail sent`, `mail delivery failed, retrying`, `mail given up`. Addresses are masked there.
 - Give a dead mail another go: `POST /admin/mail/outbox/{id}/retry` with a reason (it goes back to `queued`).
 
 ## Web Push (migration 0255, contract 0.15.156)
 
-- Off until `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are set in the server environment and the jobs are on (`JOBS_ENABLED`). The app never makes or stores these keys. Rotating them: set new keys and restart; browsers subscribed with the old public key should subscribe again (the browser, not the server, ties a subscription to the public key).
+- Off until the VAPID public/private keys and subject are entered and switched on in Settings > Alerts > Web push (sealed secret, migration 12412; no server-environment fallback) and the jobs are on (`JOBS_ENABLED`). Rotating them: enter new keys in Settings and save; browsers subscribed with the old public key should subscribe again (the browser, not the server, ties a subscription to the public key).
 - A person turns it on for their own browser (`POST /me/push/subscribe`) and off again (`POST /me/push/unsubscribe`). Only `https` endpoints are accepted.
 - The sender runs every 30 seconds. It pushes a fixed text (no notification content) to browsers that have new unread in-app notifications, 50 browsers at most per pass, with a one hour time to live.
 - Cleaning up: an endpoint the push service answers 404 or 410 (the browser unsubscribed or the subscription expired) is deleted at once. Any other failure adds one to the browser's failure count, which a success resets; a browser is removed after 10 failures in a row.

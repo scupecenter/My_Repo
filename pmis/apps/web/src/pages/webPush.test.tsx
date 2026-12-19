@@ -25,12 +25,25 @@ describe('Web Push', () => {
     server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })));
     await signIn('pm');
     const first = settings();
-    expect(await screen.findByTestId('wps-off')).toHaveTextContent('VAPID_PUBLIC_KEY');
+    expect(await screen.findByTestId('wps-off')).toHaveTextContent('Enter the VAPID keys below');
     first.unmount();
     server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: true, subscriptions: 5, users: 3, last_pushed_at: null })));
     settings('ar');
     expect(await screen.findByTestId('wps-on')).toBeInTheDocument();
     expect(screen.getByTestId('wps-browsers')).toHaveTextContent('5');
+  });
+
+  it('shows the push registration status (9496): Firebase and Supabase, registered or not, never the keys', async () => {
+    server.use(
+      http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })),
+      http.get(`${API_BASE}/admin/push-providers`, () => HttpResponse.json({ webpush: { enabled: false }, firebase: { registered: true, project_id: 'sham-pmis' }, supabase: { registered: false, url: null } })),
+    );
+    await signIn('pm');
+    settings();
+    expect(await screen.findByTestId('wps-prov-webpush')).toHaveTextContent('Not set yet');
+    expect(screen.getByTestId('wps-prov-firebase')).toHaveTextContent('Registered');
+    expect(screen.getByTestId('wps-prov-firebase')).toHaveTextContent('sham-pmis');
+    expect(screen.getByTestId('wps-prov-supabase')).toHaveTextContent('Not set yet');
   });
 
   it('decodes the public key bytes', () => {

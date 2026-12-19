@@ -59,8 +59,9 @@ const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "w
  *   - channel registry: `sendThroughAdapter()` sends through the registry, never naming a channel; the mock adapter proves the path.
  *
  * Connect stays a channel, not the owner: a notification may also appear as a chat message when a `chat` destination listens to its
- * kind, exactly as the outbound engine already does. No SMTP, VAPID or JOBS activation happens here: email stays
- * "configured → sends; not configured → logged" and web push stays dormant until its keys exist.
+ * kind, exactly as the outbound engine already does. SMTP and VAPID activate from Settings (migration 12412):
+ * readiness reads those sealed settings live on every call, so switching a channel on or off (or clearing
+ * its secret) is reflected at once, with no server-environment fallback.
  */
 @Injectable()
 export class NotificationCenterService {
@@ -107,17 +108,21 @@ export class NotificationCenterService {
 
   /** Whether each channel can actually send right now (transport readiness, not the policy choice). */
   async readiness(): Promise<Record<ChannelKey, ChannelReadiness>> {
+    // Live sealed-Settings reads (12412): the synchronous flags are only last-read
+    // snapshots, so readiness must never answer from them after an admin switches
+    // a channel on, off, or clears its secret.
+    const [mailCfg, vapid] = await Promise.all([this.mail.effectiveCfg(), this.push.effectiveVapid()]);
     const out: Record<ChannelKey, ChannelReadiness> = {
       in_app: { on: true, reason: "In-app notices are always written." },
-      email: this.mail.enabled
-        ? { on: true, reason: "SMTP is configured." }
-        : { on: false, reason: "SMTP is not configured: mail is only logged, not sent." },
+      email: mailCfg.enabled
+        ? { on: true, reason: "SMTP is switched on in Settings." }
+        : { on: false, reason: "SMTP is not switched on in Settings: mail is only logged, not sent." },
       sms: { on: false, reason: "The channels table is not installed yet." },
       whatsapp: { on: false, reason: "The channels table is not installed yet." },
       telegram: { on: false, reason: "The channels table is not installed yet." },
-      web_push: this.push.enabled
-        ? { on: true, reason: "VAPID is configured." }
-        : { on: false, reason: "VAPID is not configured: web push is dormant." },
+      web_push: vapid.enabled
+        ? { on: true, reason: "VAPID is switched on in Settings." }
+        : { on: false, reason: "VAPID is not switched on in Settings: web push is off." },
       webhook: { on: false, reason: "The outbound master switch is off." },
       chat: { on: false, reason: "The outbound master switch is off." },
     };

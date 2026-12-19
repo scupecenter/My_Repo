@@ -100,7 +100,7 @@ describe('the options matrix (migration 9623)', () => {
     }
   });
 
-  it('the sealed dormant transport store starts OFF with no secret and never reports effective (12225)', async () => {
+  it('the sealed transport store starts OFF with no secret and activates from settings only (12225+12412)', async () => {
     const rows = (await db.query(
       `SELECT channel, enabled, config, secret_enc IS NOT NULL AS has_secret FROM notification_transport_settings ORDER BY channel`,
     )).rows as { channel: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean }[];
@@ -110,7 +110,7 @@ describe('the options matrix (migration 9623)', () => {
       expect(r.has_secret).toBe(false);
       const j = (await db.query(`SELECT notification_transport_json($1) AS j`, [r.channel])).rows[0].j as Record<string, unknown>;
       expect(j.effective_enabled).toBe(false);
-      expect(j.activation_gate).toBe('server_environment');
+      expect(j.activation_gate).toBe('settings');
       expect(j).not.toHaveProperty('secret_enc');
     }
   });

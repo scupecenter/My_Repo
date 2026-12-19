@@ -1,6 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { encryptSecret, parseEncKey } from '../common/totp';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { applyContext, jobContext } from '../common/context';
 import type { AppConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
@@ -8,11 +9,13 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 
 /**
- * The sealed dormant store for the SMTP and VAPID settings (migration 12225). The admin enters the complete
- * values in Settings; the secret is sealed here (AES-256-GCM, the channel is the authenticated data, the
- * same pattern as outbound_channels.secret_enc) and never returned. Nothing is activated: both rows start
- * OFF, the runtime still reads SMTP/VAPID only from the server environment, and the stored choice takes
- * effect only when that activation gate is lifted. JOBS is untouched.
+ * The sealed SMTP and VAPID settings (migrations 12225/12412). The admin enters the complete values in
+ * Settings, switches the channel on and saves: the channel then works at once from these values, with no
+ * server environment file and no restart. The secret is sealed here (AES-256-GCM, the channel is the
+ * authenticated data, the same pattern as outbound_channels.secret_enc) and is never returned to a screen
+ * (has_secret only); the runtime reads it inside the server through the signed notification_transport job
+ * door (loadTransportRuntime). Both rows start OFF; while a row is off, incomplete or cleared the channel
+ * stays off (fail-closed) — there is no server-environment fallback. JOBS is untouched.
  */
 export type TransportChannel = 'smtp' | 'vapid';
 
@@ -58,7 +61,7 @@ async function run(db: DbService, sql: Prisma.Sql): Promise<Record<string, unkno
   }
 }
 
-/** GET the stored row (masked: has_secret only, effective_enabled always false while the gate stands). */
+/** GET the stored row (masked: has_secret only; effective_enabled is the stored switch, activation_gate is settings). */
 export function getTransport(db: DbService, channel: TransportChannel): Promise<Record<string, unknown>> {
   return run(db, Prisma.sql`SELECT admin_notification_transport(${channel}::text) AS j`);
 }
@@ -86,4 +89,38 @@ export async function saveTransport(
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret ?? false}::boolean,
       ${b.reason}::text, ${b.version ?? null}::integer) AS j`,
   );
+}
+
+/** The switched-on settings as the runtime uses them; the secret exists only inside this process. */
+export interface TransportRuntime {
+  config: Record<string, unknown>;
+  secret: string | null;
+}
+
+/**
+ * Loads the channel settings when the admin switched them on in Settings (migration 12412), decrypting the
+ * sealed secret in-process. Null when the row is off, incomplete or unreadable: the caller then stays off
+ * (fail-closed, never a server-environment fallback). The read carries the signed notification_transport job context,
+ * so no signed-in session can call the door; the secret never reaches a response or a log.
+ */
+export async function loadTransportRuntime(db: DbService, config: AppConfig, channel: TransportChannel): Promise<TransportRuntime | null> {
+  try {
+    const rows = await db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('notification_transport'));
+      return tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT notification_transport_runtime(${channel}::text) AS j`);
+    });
+    const j = rows[0]?.j;
+    if (!j || j.enabled !== true) return null;
+    let secret: string | null = null;
+    if (typeof j.secret_enc === 'string' && j.secret_enc !== '') {
+      const key = parseEncKey(config.totpEncKey);
+      if (!key) return null;
+      secret = decryptSecret(key, `notification-transport:${channel}`, j.secret_enc).toString('utf8');
+    }
+    const cfg = (j.config ?? {}) as Record<string, unknown>;
+    return { config: cfg, secret };
+  } catch {
+    return null;
+  }
 }

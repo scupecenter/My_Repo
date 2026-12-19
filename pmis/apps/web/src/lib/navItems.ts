@@ -100,6 +100,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'logs.activity_report', to: '/admin/logs/activity-report', icon: 'report', group: 'logs' },
   { key: 'logs.integrity', to: '/admin/logs/integrity', icon: 'integrity', group: 'logs' },
   { key: 'logs.mail', to: '/admin/logs/mail', icon: 'mail', group: 'logs' },
+  { key: 'logs.jobs', to: '/admin/jobs', icon: 'jobRuns', group: 'logs' },
 ];
 
 /** Entries opened by a grant rather than by the server's module list (security log, online now). */
@@ -112,9 +113,9 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'logs.jobs': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
-export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
+export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.jobs', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
 
 /** The pages that belong to the Data hub but sit outside /data-hub (a template batch opened from its tab): the menu keeps Data hub highlighted. */
