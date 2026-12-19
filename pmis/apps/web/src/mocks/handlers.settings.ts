@@ -3668,7 +3668,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ provider?: unknown }>(request);
     if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim' && b.provider !== 'ldap') return fields({ path: '/provider', code: 'invalid' });
-    const ok = b.provider === 'oidc' ? sso.enabled && sso.oidc_enabled : b.provider === 'ldap' ? sso.enabled && sso.ldap_enabled && !!sso.ldap_url : false;
+    const ok = b.provider === 'oidc' ? !!(sso.tenant_id || sso.oidc_issuer_url) && !!sso.oidc_client_id && sso.client_secret_set : b.provider === 'ldap' ? !!sso.ldap_url : false;
     return HttpResponse.json({ provider: b.provider, ok, detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */

@@ -354,6 +354,29 @@ describe('SSO settings (9632)', () => {
     expect(cleared.body.oidc_issuer_url).toBe('');
   });
 
+  it('the test verifies saved data before activation, and the settings read is admin-only', async () => {
+    const { api } = await adminApi(app, db);
+    // SCIM off with a stored token: the token itself is verified, the endpoint probe waits for activation.
+    const off = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: false, config: { issuer: 'test-idp' }, secret: SECRET, reason: 'scim test before activation',
+    });
+    expect(off.status).toBe(200);
+    const tested = await api.call('post', '/settings/sso/test-connection', { provider: 'scim' });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(false);
+    expect(tested.body.code).toBe('scim_disabled');
+    expect(tested.body.checks).toEqual({ enabled: false, has_secret: true, token_valid: true, endpoint_ok: false });
+    expect(JSON.stringify(tested.body)).not.toContain(SECRET);
+    // Restore SCIM on for any later suite sharing this database.
+    const on = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: true, config: { issuer: 'test-idp' }, secret: SECRET, reason: 'scim restore after test',
+    });
+    expect(on.status).toBe(200);
+    // The settings state names the tenant, client id and LDAP bind DN: no anonymous read.
+    const anon = await request(app.getHttpServer()).get(`${API}/settings/sso`);
+    expect(anon.status).toBe(401);
+  });
+
   it('SSO tables are closed by grants and forced RLS (batch D)', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class

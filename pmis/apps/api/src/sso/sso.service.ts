@@ -262,8 +262,11 @@ export class SsoService {
   }
 
   // ---- Settings (System Admin) ----
-  /** GET /settings/sso: every signed-in user reads it; can_edit says who may change it. */
+  /** GET /settings/sso: settings viewers only (the state names the tenant, client id, LDAP bind DN
+   *  and group mappings); can_edit says who may change it. The public door below is the only
+   *  unauthenticated read, and it carries only which carriers are on. */
   async get(): Promise<SsoSettingsDto> {
+    await this.access.requireAdmin('settings', 'view');
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_settings_state() AS r`);
     const state = rows[0]?.r ?? {};
     // Expiry warning surface (batch D): the SAML certificate expiry date, never the certificate.
@@ -393,9 +396,8 @@ export class SsoService {
     const b = { provider };
     if (b.provider === 'oidc') {
       const cfg = await this.settingsForActor();
-      if (!cfg.enabled || !cfg.oidc_enabled) {
-        return { provider: 'oidc', ok: false, detail: 'OIDC is off. Turn on single sign-on and OIDC in Settings first.' };
-      }
+      // The test runs on the saved data before activation (test, then enable): a carrier that is
+      // still off is tested exactly like an enabled one, and the answer says it is still off.
       if (!this.oidcConfigured(cfg)) {
         return { provider: 'oidc', ok: false, detail: 'OIDC is not fully configured: an Entra tenant id or a generic issuer URL, a client id and a client secret are all needed.' };
       }
@@ -406,7 +408,7 @@ export class SsoService {
       try {
         const d = await checkDiscovery(cfg.tenant_id, cfg.oidc_issuer_url ?? '');
         return d.jwksOk
-          ? { provider: 'oidc', ok: true, issuer: d.issuer, jwks_reachable: true, detail: 'The identity provider answered and its signing keys load.' + (expiry ? ` The client secret expires on ${expiry}.` : '') }
+          ? { provider: 'oidc', ok: true, issuer: d.issuer, jwks_reachable: true, detail: 'The identity provider answered and its signing keys load.' + (expiry ? ` The client secret expires on ${expiry}.` : '') + (cfg.enabled && cfg.oidc_enabled ? '' : ' OIDC is still off; turn it on in Settings to let people sign in.') }
           : { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, detail: 'The identity provider answered, but its signing keys do not load.' };
       } catch (e) {
         return { provider: 'oidc', ok: false, detail: e instanceof Error ? e.message : 'The identity provider cannot be reached.' };
@@ -455,9 +457,7 @@ export class SsoService {
     }
     if (b.provider === 'ldap') {
       const cfg = await this.settingsForActor();
-      if (!cfg.enabled || !cfg.ldap_enabled) {
-        return { provider: 'ldap', ok: false, detail: 'LDAP is off. Turn on single sign-on and LDAP in Settings first.' };
-      }
+      // Like OIDC: the bind test runs on the saved data before LDAP is turned on.
       const direct = cfg.ldap_bind_mode === 'direct';
       if (!cfg.ldap_url || (direct
         ? !(cfg.ldap_direct_bind_dn || '').includes('{username}')
@@ -487,7 +487,7 @@ export class SsoService {
         tls_reject_unauthorized: cfg.ldap_tls_reject_unauthorized !== false,
         ca_certificate: caCertificate,
       });
-      return { provider: 'ldap', ...r };
+      return { provider: 'ldap', ...r, detail: r.detail + (cfg.enabled && cfg.ldap_enabled ? '' : ' LDAP is still off; turn it on in Settings to let people sign in.') };
     }
     // SCIM test/verify (the #3895 door, inside the one SSO test): configuration, the stored token
     // itself (decrypted server-side, compared in constant time, never returned) and the real SCIM
@@ -496,15 +496,12 @@ export class SsoService {
     const ext = rows[0]?.r ?? {};
     const enabled = ext.enabled === true;
     const secretEnc = typeof ext.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
-    if (!enabled) {
-      return { provider: 'scim', ok: false, code: 'scim_disabled', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: false, has_secret: secretEnc !== null, token_valid: false, endpoint_ok: false },
-        detail: 'SCIM is off. Turn it on in Settings > Integrations and save a bearer token, then test again.' };
-    }
+    // The stored token is verified before activation too: an admin saves the token, tests it
+    // here, and only then turns SCIM on. The list doors themselves still refuse while it is off.
     if (!secretEnc) {
       return { provider: 'scim', ok: false, code: 'secret_missing', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: true, has_secret: false, token_valid: false, endpoint_ok: false },
-        detail: 'SCIM is on but no bearer token is stored. Save one in Settings > Integrations, then test again.' };
+        checks: { enabled, has_secret: false, token_valid: false, endpoint_ok: false },
+        detail: 'No SCIM bearer token is stored. Save one in Settings > Integrations, then test again.' };
     }
     let tokenValid = false;
     try {
@@ -513,8 +510,13 @@ export class SsoService {
     } catch { tokenValid = false; }
     if (!tokenValid) {
       return { provider: 'scim', ok: false, code: 'token_invalid', endpoint: '/api/v1/scim/v2',
-        checks: { enabled: true, has_secret: true, token_valid: false, endpoint_ok: false },
+        checks: { enabled, has_secret: true, token_valid: false, endpoint_ok: false },
         detail: 'The stored SCIM token cannot be read. Save a new bearer token in Settings > Integrations, then test again.' };
+    }
+    if (!enabled) {
+      return { provider: 'scim', ok: false, code: 'scim_disabled', endpoint: '/api/v1/scim/v2',
+        checks: { enabled: false, has_secret: true, token_valid: true, endpoint_ok: false },
+        detail: 'The stored SCIM token is valid, but SCIM is off. Turn it on in Settings > Integrations, then test again to probe the endpoint.' };
     }
     try {
       const users = await this.doorJob(Prisma.sql`SELECT scim_list(${null}::text) AS r`, 'scim_inbound');
