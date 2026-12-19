@@ -21,7 +21,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  * PATCH /pmo-finance/hub/allocations/:id, POST /pmo-finance/hub/allocations/:id/disburse,
  * GET|PUT /pmo-finance/hub/advisor. Every write is zod-strict with a mandatory reason.
  * Allocations are set by the Financial Advisor or an admin; only an active
- * FINANCIAL_ADVISOR assignment gives money out, admins included in the refusal — so no
+ * FIN_ADVISOR assignment gives money out, admins included in the refusal — so no
  * admin gate sits in the API and the doors decide. Giving never passes the allocation
  * cap or the funding source balance (received minus already given, source currency);
  * an allocation's currency is its funding source's currency, and one active allocation
@@ -137,7 +137,7 @@ describe('pmo financial hub', () => {
     await assignAdvisor();
     const advisorJson = (await admin.api.call('get', '/pmo-finance/hub/advisor')).body;
     expect(advisorJson).toMatchObject({ is_advisor: false, can_assign: true });
-    expect(advisorJson.role).toMatchObject({ code: 'FINANCIAL_ADVISOR', is_active: true });
+    expect(advisorJson.role).toMatchObject({ code: 'FIN_ADVISOR', is_active: true });
     expect(advisorJson.advisors).toContainEqual(expect.objectContaining({ user_id: advisorId, active: true, valid_to: null }));
     // Assigning an active holder again is refused, never stacked.
     expect([400, 422, 409]).toContain((await admin.api.call('put', '/pmo-finance/hub/advisor',
